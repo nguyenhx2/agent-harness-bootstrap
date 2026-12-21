@@ -34,6 +34,7 @@ import argparse
 import fnmatch
 import os
 import pathlib
+import re
 import subprocess
 import sys
 from collections.abc import Callable, Iterable
@@ -86,6 +87,53 @@ ALSO: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 
+# The viewer's build and tests read files OUTSIDE tools/harness-view: include_str! compiles
+# harness-bootstrap/assets/references/models-and-tools.json into the binary, and a test walks
+# ../../harness-bootstrap/assets and ../../.claude as its corpus. A change to any of those can
+# break `cargo test` without touching the crate, so they select the rust job. The list is read
+# from the Rust sources on every run rather than written here, so it cannot fall behind them.
+VIEWER = "tools/harness-view"
+RUST_LITERAL = re.compile(r'"((?:\.\./)+[^"\\\n]*)"')
+INCLUDE = re.compile(r'include_(?:str|bytes)!\(\s*"([^"]+)"\s*\)')
+
+
+def rust_sources(root: pathlib.Path = ROOT) -> list[pathlib.Path]:
+    crate = root / VIEWER
+    return sorted([*crate.glob("src/**/*.rs"), *crate.glob("tests/*.rs"), crate / "build.rs"])
+
+
+def _outside(path: pathlib.Path, root: pathlib.Path) -> str | None:
+    """`path` as a repo-relative pattern when it exists in the repo but outside the crate."""
+    try:
+        rel = path.resolve().relative_to(root.resolve()).as_posix()
+    except (ValueError, OSError):
+        return None
+    if rel == VIEWER or rel.startswith(VIEWER + "/") or not path.exists():
+        return None
+    return rel + "/*" if path.is_dir() else rel
+
+
+def rust_deps(root: pathlib.Path = ROOT) -> tuple[str, ...]:
+    """Repo paths outside the crate that its Rust sources name with a `../` literal.
+
+    A literal is resolved against its own file (how include_str! reads it) and against the crate
+    root (how a CARGO_MANIFEST_DIR join reads it); whichever lands on something that exists counts.
+    Literals that resolve to nothing - the path-traversal payloads the tests feed in - drop out.
+    """
+    found: set[str] = set()
+    for src in rust_sources(root):
+        try:
+            text = src.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        for lit in RUST_LITERAL.findall(text):
+            for base in (src.parent, root / VIEWER):
+                pat = _outside(base / lit, root)
+                if pat:
+                    found.add(pat)
+    return tuple(sorted(found))
+
+
 def has_mermaid(rel: str) -> bool:
     """True when the file as it is now carries a mermaid block. A deleted file has none."""
     p = ROOT / rel
@@ -96,8 +144,10 @@ def has_mermaid(rel: str) -> bool:
 
 
 def classify(files: Iterable[str], forced: str | None = None,
-             mermaid: Callable[[str], bool] = has_mermaid) -> tuple[dict[str, bool], list[str]]:
+             mermaid: Callable[[str], bool] = has_mermaid,
+             deps: tuple[str, ...] | None = None) -> tuple[dict[str, bool], list[str]]:
     """-> ({job: needed}, reasons). `forced` names a reason to run everything regardless."""
+    also_rules = (*ALSO, *((d, ("rust",)) for d in (rust_deps() if deps is None else deps)))
     files = sorted({f.replace("\\", "/").removeprefix("./") for f in files if f})
     if forced:
         return {j: True for j in JOBS}, [f"full run: {forced}"]
@@ -113,7 +163,7 @@ def classify(files: Iterable[str], forced: str | None = None,
         if rule is None:
             return {j: True for j in JOBS}, [f"full run: no rule knows {f}, and unknown means "
                                              f"full"]
-        also = [j for pat, jobs in ALSO if fnmatch.fnmatchcase(f, pat) for j in jobs]
+        also = [j for pat, jobs in also_rules if fnmatch.fnmatchcase(f, pat) for j in jobs]
         for jobs in (rule, also):
             for j in jobs:
                 if not need[j]:
@@ -149,13 +199,17 @@ SELF_TEST = (
     ("viewer source", ["tools/harness-view/src/scan.rs"], ("rust", "parity"),
      ("guardrails", "mermaid", "hooks")),
     ("viewer docs", ["tools/harness-view/SCHEMA.md"], (), JOBS),
+    # A viewer test reads harness-bootstrap/assets as its corpus, so an asset change selects rust.
     ("hook asset", ["harness-bootstrap/assets/claude/hooks/guard-egress.sh"],
-     ("guardrails", "parity", "hooks"), ("rust",)),
+     ("guardrails", "parity", "hooks", "rust"), ()),
+    # Compiled into the binary by include_str! in agentedit.rs (a Codex review finding).
+    ("embedded model list", ["harness-bootstrap/assets/references/models-and-tools.json"],
+     ("rust", "guardrails", "parity"), ("hooks",)),
     ("scaffolder", ["harness-bootstrap/scripts/scaffold.py"], ("guardrails", "parity"), ("rust",)),
     ("eval", ["eval/guardrail_eval.py"], ("guardrails", "parity"), ("rust",)),
     ("spec-builder", ["spec-builder/scripts/scaffold.py"], (), JOBS),
     ("cheap gate", ["scripts/check_numbers.py"], (), JOBS),
-    ("repo hook", [".claude/hooks/guard-pr-merge.sh"], ("hooks",), ("guardrails", "rust")),
+    ("repo hook", [".claude/hooks/guard-pr-merge.sh"], ("hooks", "rust"), ("guardrails",)),
     ("workflow", [".github/workflows/eval.yml"], JOBS, ()),
     ("funding links", [".github/FUNDING.yml"], (), JOBS),
     ("the scope rules", ["scripts/ci_scope.py"], JOBS, ()),
@@ -182,6 +236,24 @@ def self_test() -> list[str]:
     need, _ = classify([])
     if not all(need.values()):
         problems.append("an empty or unknown change set skipped a job instead of running all")
+    # Every include_str!/include_bytes! that reaches outside the crate, found by a grep that is
+    # independent of rust_deps(), must select the rust job.
+    for src in rust_sources():
+        try:
+            text = src.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        for lit in INCLUDE.findall(text):
+            target = (src.parent / lit).resolve()
+            try:
+                rel = target.relative_to(ROOT.resolve()).as_posix()
+            except ValueError:
+                continue
+            if rel.startswith(VIEWER + "/"):
+                continue
+            if not classify([rel], mermaid=lambda f: False)[0]["rust"]:
+                problems.append(f"{src.relative_to(ROOT).as_posix()} embeds {rel}, but a change "
+                                f"to it does not select the rust job")
     if changed_files(ZERO_SHA, "HEAD") is not None:
         problems.append("a new branch (zero base) produced a diff instead of a full run")
     return problems
