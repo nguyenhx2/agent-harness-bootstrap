@@ -59,11 +59,12 @@ sys.dont_write_bytecode = True
 
 HERE = pathlib.Path(__file__).resolve().parent
 
-# The public template project `setup --create-from-template` copies (section 9 of the design).
-# TEMPLATE_PROJECT stays 0 until the maintainer has published it; setup then builds the project
-# from scratch instead of copying.
+# The public template project `setup --create-from-template` copies (section 9 of the design):
+# https://github.com/users/nguyenhx2/projects/7 - Status, Priority, Task ID, Owner seat and seven
+# views, "By phase" grouped by Parent issue. When it is not reachable, setup builds the project
+# from scratch instead of copying. Set TEMPLATE_PROJECT to 0 to always build from scratch.
 TEMPLATE_OWNER = "nguyenhx2"
-TEMPLATE_PROJECT = 0
+TEMPLATE_PROJECT = 7
 
 SCHEMA = 1
 STATES = ("Planned", "Active", "Blocked", "Pending", "Done")

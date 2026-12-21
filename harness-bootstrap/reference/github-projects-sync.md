@@ -86,9 +86,11 @@ action anyone sees.
 Done when `python .claude/scripts/gh-sync.py --self-test` and `gh-sync.py check` both exit 0. A
 task with no issue yet is reported as `info` by `check`, so a board that has not been pushed passes.
 
-The template project (owned by the skill's maintainer) has Status options Planned, Active,
-Blocked, Pending, Done; Priority P0, P1, P2; text fields Task ID and Owner seat; and the views
-Task board, Kanban, By phase, In progress, Blocked and pending, Done, Phases.
+The template project (public, owned by the skill's maintainer:
+[nguyenhx2 project 7](https://github.com/users/nguyenhx2/projects/7)) has Status options Planned,
+Active, Blocked, Pending, Done; Priority P0, P1, P2; text fields Task ID and Owner seat; and the
+views Task board, Kanban, By phase (grouped by Parent issue), In progress, Blocked and pending,
+Done, Phases.
 
 ## Tokens
 
