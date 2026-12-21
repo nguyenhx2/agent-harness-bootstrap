@@ -74,7 +74,13 @@ class Refused(Exception):
 # ------------------------------------------------------------------------------------- file io
 
 def read(p: pathlib.Path) -> str:
-    return p.read_text(encoding="utf-8").replace("\r\n", "\n")
+    """The file as text. Not UTF-8 is a refusal naming the file: guessing at the bytes would
+    rewrite a board or a task file with the guess baked in."""
+    try:
+        return p.read_bytes().decode("utf-8").replace("\r\n", "\n")
+    except UnicodeDecodeError as e:
+        raise Refused(f"{p.as_posix()} is not valid UTF-8 ({e.reason} at byte {e.start}) - save "
+                      "it as UTF-8 and run this again")
 
 
 def write_atomic(p: pathlib.Path, text: str) -> None:
@@ -330,7 +336,8 @@ def set_checkpoint(text: str, values: dict[str, str]) -> str:
 
 def git(root: pathlib.Path, *args: str) -> str | None:
     try:
-        r = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, timeout=20)
+        r = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, timeout=20,
+                           encoding="utf-8", errors="replace")
     except (OSError, subprocess.TimeoutExpired):
         return None
     return r.stdout.strip() if r.returncode == 0 else None
@@ -428,7 +435,8 @@ def refresh_spec_index(board: Board) -> None:
     if not script.is_file() or not (board.root / "docs" / "specs").is_dir():
         return
     r = subprocess.run([sys.executable, str(script), "--target", str(board.root), "--write"],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       env={**os.environ, "PYTHONUTF8": "1"})
     if r.returncode == 0:
         print("  docs/specs/index.json and confirmation.md regenerated (spec-check.py --write)")
     else:
@@ -910,4 +918,24 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # Output is UTF-8 whatever the console or pipe defaults to (cp1252, cp932), so a non-ASCII
+    # path never ends the run, and a CLI error is one line and exit 2, never a traceback
+    # (HARNESS_DEBUG=1 shows the traceback).
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except Exception as exc:
+        import os as _os
+        if _os.environ.get("HARNESS_DEBUG"):
+            raise
+        if isinstance(exc, UnicodeDecodeError):
+            msg = (f"a file it read is not valid UTF-8 ({exc.reason} at byte {exc.start})"
+                   " - save it as UTF-8")
+        else:
+            msg = f"{type(exc).__name__}: {exc}"
+        print(f"{pathlib.Path(__file__).name}: error: {msg}", file=sys.stderr)
+        sys.exit(2)

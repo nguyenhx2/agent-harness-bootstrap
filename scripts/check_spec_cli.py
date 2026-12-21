@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """spec-builder's command-line tools must fail cleanly and never half-write a spec set.
 
-Two promises, both checked by running the shipped scripts in throwaway directories:
+Two promises, both checked by running the shipped scripts in throwaway directories. The
+all-or-nothing cases that concern the scaffolding engine run twice: against spec-builder's
+scaffold.py and against harness-bootstrap's, its twin, which carries the same engine.
 
 1. All or nothing (scaffold.py, ingest.py). A scaffold that fails validation - an unresolved
    variable in a body or in a destination path, a destination outside the target, two entries
@@ -26,6 +28,8 @@ and the tree comparison notices a single changed byte and a single added file.
 """
 from __future__ import annotations
 
+import functools
+import importlib.util
 import json
 import os
 import pathlib
@@ -37,6 +41,7 @@ from collections.abc import Callable
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SKILL = ROOT / "spec-builder"
 SCAFFOLD = SKILL / "scripts" / "scaffold.py"
+HB_SCAFFOLD = ROOT / "harness-bootstrap" / "scripts" / "scaffold.py"
 INGEST = SKILL / "scripts" / "ingest.py"
 ROUTE = SKILL / "scripts" / "route_sources.py"
 SPEC_CHECK = SKILL / "assets" / "scripts" / "spec-check.py"
@@ -103,10 +108,21 @@ def run(args: list[str], cwd: pathlib.Path | None = None,
     return r.returncode, r.stdout, r.stderr
 
 
+@functools.cache
+def load_scaffold(script: pathlib.Path):
+    """Import one scaffold.py by path. Both twins are named scaffold.py, so a plain import would
+    hand the second caller the first one's module."""
+    spec = importlib.util.spec_from_file_location(f"_scaffold_{script.parent.parent.name}",
+                                                  script)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod            # @dataclass looks its own module up while defining
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def selection() -> dict:
     """A recorded decision excluding every optional section, read from the manifest itself."""
-    sys.path.insert(0, str(SKILL / "scripts"))
-    import scaffold  # noqa: E402
+    scaffold = load_scaffold(SCAFFOLD)
     manifest = json.loads((SKILL / "assets" / "manifest.json").read_text(encoding="utf-8"))
     optional, _ = scaffold.section_map(manifest["files"])
     return {"version": 1, "selected": {},
@@ -131,6 +147,11 @@ def scaffold_target(base: pathlib.Path) -> pathlib.Path:
 
 def vars_file(base: pathlib.Path, variables: dict, flags: list | None = None) -> pathlib.Path:
     return write(base / "vars.json", json.dumps({"vars": variables, "flags": flags or []}))
+
+
+def twin_vars(base: pathlib.Path, script: pathlib.Path) -> pathlib.Path:
+    """harness-bootstrap's engine refuses a flag set without exactly one OS flag."""
+    return vars_file(base, VARS, ["posix"] if script == HB_SCAFFOLD else [])
 
 
 def mini_assets(base: pathlib.Path, entries: list[dict]) -> pathlib.Path:
@@ -178,23 +199,23 @@ def case_failed_rerun_keeps_prior_output(t: pathlib.Path) -> str | None:
     return None
 
 
-def case_placeholder_in_destination(t: pathlib.Path) -> str | None:
+def case_placeholder_in_destination(t: pathlib.Path, script: pathlib.Path = SCAFFOLD) -> str | None:
     target = t / "repo"
     assets = mini_assets(t, [{"src": "a.md", "dest": ".claude/commands/{{COMMAND_NAME}}.md"}])
-    rc, out, err = run([str(SCAFFOLD), "--target", str(target), "--vars", str(vars_file(t, VARS)),
-                        "--assets", str(assets)])
-    if rc != 1 or "COMMAND_NAME" not in err:
+    rc, out, err = run([str(script), "--target", str(target), "--vars",
+                        str(twin_vars(t, script)), "--assets", str(assets)])
+    if rc != 1 or "COMMAND_NAME" not in err + out:
         return f"expected exit 1 naming COMMAND_NAME, got {rc}: {(err or out).strip()[-300:]}"
     if snapshot(target):
         return f"wrote {sorted(snapshot(target))} although the destination had a placeholder"
     return None
 
 
-def case_destination_outside_target(t: pathlib.Path) -> str | None:
+def case_destination_outside_target(t: pathlib.Path, script: pathlib.Path = SCAFFOLD) -> str | None:
     target = t / "repo"
     assets = mini_assets(t, [{"src": "a.md", "dest": "../escaped.md"}])
-    rc, out, err = run([str(SCAFFOLD), "--target", str(target), "--vars", str(vars_file(t, VARS)),
-                        "--assets", str(assets)])
+    rc, out, err = run([str(script), "--target", str(target), "--vars",
+                        str(twin_vars(t, script)), "--assets", str(assets)])
     if rc != 1 or "outside the target" not in err:
         return f"expected exit 1 and 'outside the target', got {rc}: {(err or out).strip()[-300:]}"
     if (t / "escaped.md").exists() or snapshot(target):
@@ -202,11 +223,11 @@ def case_destination_outside_target(t: pathlib.Path) -> str | None:
     return None
 
 
-def case_duplicate_destination(t: pathlib.Path) -> str | None:
+def case_duplicate_destination(t: pathlib.Path, script: pathlib.Path = SCAFFOLD) -> str | None:
     target = t / "repo"
     assets = mini_assets(t, [{"src": "a.md", "dest": "x/a.md"}, {"src": "a.md", "dest": "x/a.md"}])
-    rc, out, err = run([str(SCAFFOLD), "--target", str(target), "--vars", str(vars_file(t, VARS)),
-                        "--assets", str(assets)])
+    rc, out, err = run([str(script), "--target", str(target), "--vars",
+                        str(twin_vars(t, script)), "--assets", str(assets)])
     if rc != 1 or "both write" not in err:
         return f"expected exit 1 and 'both write', got {rc}: {(err or out).strip()[-300:]}"
     if snapshot(target):
@@ -214,9 +235,8 @@ def case_duplicate_destination(t: pathlib.Path) -> str | None:
     return None
 
 
-def case_apply_failure_rolls_back(t: pathlib.Path) -> str | None:
-    sys.path.insert(0, str(SKILL / "scripts"))
-    import scaffold  # noqa: E402
+def case_apply_failure_rolls_back(t: pathlib.Path, script: pathlib.Path = SCAFFOLD) -> str | None:
+    scaffold = load_scaffold(script)
     target = t / "repo"
     write(target / "kept.md", "old\n")
     write(target / "blocker", "a FILE where the plan needs a folder\n")
@@ -233,7 +253,7 @@ def case_apply_failure_rolls_back(t: pathlib.Path) -> str | None:
     after = snapshot(target)
     if not same_tree(before, after):
         return f"a failed apply was not rolled back: {differs(before, after) or after}"
-    if any(p.name.startswith(".spec-builder-stage-") for p in target.iterdir()):
+    if _stages(target):
         return "a failed apply left its staging folder behind"
     return None
 
@@ -257,13 +277,13 @@ def _patched_replace(fail: Callable[[str, str], BaseException | None]):
 
 
 def _stages(target: pathlib.Path) -> list[pathlib.Path]:
-    return [p for p in target.iterdir() if p.name.startswith(".spec-builder-stage-")]
+    return [p for p in target.iterdir()
+            if p.name.startswith((".spec-builder-stage-", ".harness-bootstrap-stage-"))]
 
 
-def case_interrupt_rolls_back(t: pathlib.Path) -> str | None:
+def case_interrupt_rolls_back(t: pathlib.Path, script: pathlib.Path = SCAFFOLD) -> str | None:
     """Ctrl-C after the first file was replaced: everything goes back, nothing is left over."""
-    sys.path.insert(0, str(SKILL / "scripts"))
-    import scaffold  # noqa: E402
+    scaffold = load_scaffold(script)
     target = t / "repo"
     write(target / "kept.md", "old\n")
     before = snapshot(target)
@@ -286,14 +306,13 @@ def case_interrupt_rolls_back(t: pathlib.Path) -> str | None:
     return None
 
 
-def case_unrestorable_original_is_kept(t: pathlib.Path) -> str | None:
+def case_unrestorable_original_is_kept(t: pathlib.Path, script: pathlib.Path = SCAFFOLD) -> str | None:
     """The move fails, then putting the original back fails too (a Windows sharing violation).
 
     The original must survive in the staging folder with its journal, the error must say where,
     and --recover must finish the job once the file is free.
     """
-    sys.path.insert(0, str(SKILL / "scripts"))
-    import scaffold  # noqa: E402
+    scaffold = load_scaffold(script)
     target = t / "repo"
     write(target / "kept.md", "old\n")
     before = snapshot(target)
@@ -324,7 +343,7 @@ def case_unrestorable_original_is_kept(t: pathlib.Path) -> str | None:
         return "the original that could not be restored is not in the staging folder"
     if stages[0].name not in message or "--recover" not in message:
         return f"the error does not say where the original is or how to recover: {message}"
-    rc, out, err = run([str(SCAFFOLD), "--target", str(target), "--recover"])
+    rc, out, err = run([str(script), "--target", str(target), "--recover"])
     after = snapshot(target)
     if rc != 0 or not same_tree(before, after) or (target / "sub").exists():
         return (f"--recover did not restore the tree (exit {rc}, differs: "
@@ -350,21 +369,21 @@ scaffold.apply_plan([scaffold.Planned("kept.md", target / "kept.md", b"replaced\
 """
 
 
-def case_killed_run_is_recoverable(t: pathlib.Path) -> str | None:
+def case_killed_run_is_recoverable(t: pathlib.Path, script: pathlib.Path = SCAFFOLD) -> str | None:
     target = t / "repo"
     write(target / "kept.md", "old\n")
     before = snapshot(target)
     killer = write(t / "kill.py", KILL)
-    rc, out, err = run([str(killer), str(SKILL / "scripts"), str(target)])
+    rc, out, err = run([str(killer), str(script.parent), str(target)])
     if rc != 9:
         return f"the simulated kill did not happen (exit {rc}): {err.strip()[-200:]}"
     if (target / "kept.md").read_bytes() != b"replaced\n":
         return "the fixture did not get as far as replacing a file before the kill"
-    vars_path = vars_file(t, VARS)
-    rc, out, err = run([str(SCAFFOLD), "--target", str(target), "--vars", str(vars_path)])
+    rc, out, err = run([str(script), "--target", str(target), "--vars",
+                        str(twin_vars(t, script))])
     if rc != 1 or "--recover" not in err:
         return f"a run over an interrupted one was not refused (exit {rc}): {err.strip()[-200:]}"
-    rc, out, err = run([str(SCAFFOLD), "--target", str(target), "--recover"])
+    rc, out, err = run([str(script), "--target", str(target), "--recover"])
     after = snapshot(target)
     if rc != 0 or not same_tree(before, after) or (target / "sub").exists():
         return (f"--recover did not restore the tree (exit {rc}, differs: "
@@ -501,6 +520,20 @@ def case_no_tracebacks(t: pathlib.Path) -> str | None:
          [str(SCAFFOLD), "--target", str(write(t / "s2/repo/docs/specs/.sections.json",
                                                  "{oops").parents[2]),
           "--vars", str(vars_file(t / "s2", VARS))]),
+        ("harness-bootstrap scaffold: vars.json is not JSON", 2,
+         [str(HB_SCAFFOLD), "--target", str(t / "hb"), "--vars", str(t / "v1.json")]),
+        ("harness-bootstrap scaffold: vars.json is not UTF-8", 2,
+         [str(HB_SCAFFOLD), "--target", str(t / "hb"), "--vars", str(t / "v2.json")]),
+        ("harness-bootstrap scaffold: vars.json is a list", 2,
+         [str(HB_SCAFFOLD), "--target", str(t / "hb"), "--vars", str(t / "v3.json")]),
+        ("harness-bootstrap scaffold: flags is not a list", 2,
+         [str(HB_SCAFFOLD), "--target", str(t / "hb"), "--vars", str(t / "v4.json")]),
+        ("harness-bootstrap scaffold: vars.json missing", 2,
+         [str(HB_SCAFFOLD), "--target", str(t / "hb"), "--vars", str(t / "absent.json")]),
+        ("harness-bootstrap scaffold: a destination is a folder", 1,
+         [str(HB_SCAFFOLD), "--target", str(write(t / "hbd/repo/x/keep", "").parents[1]),
+          "--vars", str(twin_vars(t / "hbd", HB_SCAFFOLD)), "--assets",
+          str(mini_assets(t / "hbd", [{"src": "a.md", "dest": "x"}]))]),
         ("ingest: CP1252 text read as UTF-8", 2,
          [str(INGEST), str(latin1), "--via", "read", "--out", str(t / "o1.txt")]),
         ("ingest: source missing", 2, [str(INGEST), str(t / "absent.txt"), "--via", "read"]),
@@ -546,6 +579,16 @@ CASES: dict[str, Case] = {
     "Ctrl-C while applying rolls back": case_interrupt_rolls_back,
     "an original that cannot be restored is kept": case_unrestorable_original_is_kept,
     "a killed run is refused, then recovered": case_killed_run_is_recoverable,
+    # The same engine promises, against harness-bootstrap's twin scaffolder.
+    **{f"harness-bootstrap: {label}": functools.partial(fn, script=HB_SCAFFOLD) for label, fn in (
+        ("a placeholder left in a destination path is refused", case_placeholder_in_destination),
+        ("a destination outside the target is refused", case_destination_outside_target),
+        ("two entries writing one file are refused", case_duplicate_destination),
+        ("a failure while applying rolls back", case_apply_failure_rolls_back),
+        ("Ctrl-C while applying rolls back", case_interrupt_rolls_back),
+        ("an original that cannot be restored is kept", case_unrestorable_original_is_kept),
+        ("a killed run is refused, then recovered", case_killed_run_is_recoverable),
+    )},
     "an empty extraction fails and keeps the earlier output": case_ingest_empty_fails_and_keeps_output,
     "a sheet, table or slide heading alone is an empty extraction":
         case_ingest_headings_alone_are_empty,
