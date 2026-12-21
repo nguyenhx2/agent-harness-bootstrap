@@ -1,0 +1,60 @@
+# Third-party notices
+
+harness-view is licensed under AGPL-3.0-only (see `LICENSE.md` at the repository root). It
+contains or links the following work by others. Each archive of a release carries this file.
+
+## ccsk (Claude Session Keeper) - MIT
+
+Parts of harness-view 2.0 are adapted from ccsk, a desktop app by the same owner. Every adapted
+file starts with a line `// Adapted from ccsk (MIT), <original path>.` (or `#` in Python): the
+paths, store, log and i18n modules of `hv-core`, the shared Slint components in
+`crates/hv-app/ui/common/`, the renderer choice in `crates/hv-app/src/app.rs`, the catalogue extractor `i18n/extract.py` and the gate
+`scripts/check_i18n.py`.
+
+```text
+MIT License
+
+Copyright (c) 2026 Claude Session Keeper contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Slint - GPL-3.0-only
+
+The window of `harness-view-app` is drawn with [Slint](https://slint.dev) 1.19, used under the
+GNU General Public License version 3 (section 13 of the GPL and of the AGPL allows the
+combination, ADR 0001). The About page shows Slint's attribution. The Slint source is at
+https://github.com/slint-ui/slint.
+
+## Heroicons - MIT
+
+The interface icons in `crates/hv-app/ui/icons/` are [Heroicons](https://heroicons.com) v2.2.0,
+Copyright (c) Tailwind Labs, Inc., MIT licence. `crates/hv-app/ui/icons/SOURCES.md` lists each
+file and where it came from.
+
+## marked - MIT
+
+`crates/hv-cli/vendor/marked.min.js` (the 1.x web UI, removed in 2.0.0 with `serve`) carries its
+own licence in `crates/hv-cli/vendor/LICENSE.marked.txt`.
+
+## Rust crates
+
+Both executables link the crates listed in `Cargo.lock`, each under its own licence (MIT,
+Apache-2.0, BSD, ISC, Zlib, Unicode-3.0 and the like); every one is compatible with AGPL-3.0.
+`cargo tree -e normal --prefix none -p <package>` lists what one executable links.

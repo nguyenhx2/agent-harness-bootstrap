@@ -46,3 +46,18 @@ file.
 - View models are plain data and are unit-tested in `hv-core` without compiling Slint.
 - Cross-page features (the live overlay on the Harness graph) go through `hv-core` data, never
   through one page reading another page's global.
+
+## Note (slice S1, 2026-12-22): two additions to the `PageView` contract
+
+The skeleton found two states the trait in IMPLEMENTATION.md section 3.2 cannot express, and
+added the smallest thing for each:
+
+- `fn placeholder(Placeholder) -> View`, for a page with no snapshot to build from (a repository
+  is opening, none is open, or opening it failed). The worker calls it; the page decides what its
+  loading, empty and error states say. The presets of those states use it too.
+- `const NEEDS_REPOSITORY: bool = true`, false for a page that works with no repository open
+  (Settings; About when C1 fills it). Such a page is built from `Snapshot::empty()`.
+- `const STUB: bool = false`, true in every stub of the skeleton, so the preset test (ADR 0009)
+  skips a page until its slice fills it and sets it to false.
+
+A slice sets these in its own `view/<page>.rs`; none of them touches a shared file.
