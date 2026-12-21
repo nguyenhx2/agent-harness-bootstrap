@@ -78,14 +78,28 @@ fn check(name: &str, actual: &[u8], failures: &mut Vec<String>) {
 }
 
 /// Copy a fixture as its committed bytes: every fixture blob is LF, so CRLF in the working tree
-/// can only have come from the checkout.
+/// can only have come from the checkout, and a file `.gitignore` lists under `tests/` (an output
+/// an older tool wrote into the fixture) is not part of it. As `hv_core::testkit::copy_as_committed`.
 fn copy_as_committed(src: &Path, dst: &Path) {
+    let ignore = std::fs::read_to_string(tool_dir().join(".gitignore")).unwrap_or_default();
+    let skip: Vec<PathBuf> = ignore
+        .lines()
+        .map(str::trim)
+        .filter(|l| l.starts_with("tests/"))
+        .filter_map(|l| tool_dir().join(l).canonicalize().ok())
+        .collect();
+    copy_tree(src, dst, &skip);
+}
+
+fn copy_tree(src: &Path, dst: &Path, skip: &[PathBuf]) {
     std::fs::create_dir_all(dst).expect("mkdir");
     for entry in std::fs::read_dir(src).expect("read fixture") {
         let entry = entry.expect("dir entry");
         let to = dst.join(entry.file_name());
         if entry.file_type().expect("file type").is_dir() {
-            copy_as_committed(&entry.path(), &to);
+            copy_tree(&entry.path(), &to, skip);
+        } else if entry.path().canonicalize().is_ok_and(|p| skip.contains(&p)) {
+            continue;
         } else {
             let bytes = std::fs::read(entry.path()).expect("read fixture file");
             let mut out = Vec::with_capacity(bytes.len());
