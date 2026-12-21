@@ -303,3 +303,66 @@ fn multibyte_names_and_content_scan_and_assess_without_panicking() {
     assert!(report["findings"].is_array(), "assess produced no findings list");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+fn scratch_copy(tag: &str) -> (PathBuf, PathBuf) {
+    fn copy_dir(from: &std::path::Path, to: &std::path::Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for e in std::fs::read_dir(from).unwrap().flatten() {
+            let (p, t) = (e.path(), to.join(e.file_name()));
+            if p.is_dir() { copy_dir(&p, &t) } else { std::fs::copy(&p, &t).unwrap(); }
+        }
+    }
+    let base = std::env::temp_dir().join(format!("harness-view-out-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let (root, outside) = (base.join("repo"), base.join("outside"));
+    copy_dir(&fixture(), &root);
+    std::fs::create_dir_all(&outside).unwrap();
+    let _ = std::fs::remove_dir_all(root.join(".claude/state"));
+    (root, outside)
+}
+
+/// The default graph output is written unattended by watch mode, so a link in
+/// the scanned repository must not redirect it: a `.claude/state` linking out
+/// is refused, and a `harness-graph.json` linking anywhere is replaced by the
+/// graph rather than written through.
+#[test]
+fn the_default_graph_output_cannot_be_redirected_by_a_link() {
+    let (root, outside) = scratch_copy("dir");
+    #[cfg(unix)]
+    let linked = std::os::unix::fs::symlink(&outside, root.join(".claude/state")).is_ok();
+    #[cfg(windows)]
+    let linked = std::os::windows::fs::symlink_dir(&outside, root.join(".claude/state")).is_ok();
+    if !linked {
+        eprintln!("SKIP: this machine refused to create a symlink");
+        return;
+    }
+    let e = scan::scan_to_file(&root, None).unwrap_err();
+    assert!(e.to_string().contains("outside the repository"), "{e}");
+    assert_eq!(std::fs::read_dir(&outside).unwrap().count(), 0, "something was written outside");
+    std::fs::remove_dir_all(root.parent().unwrap()).unwrap();
+
+    let (root, outside) = scratch_copy("file");
+    std::fs::create_dir_all(root.join(".claude/state")).unwrap();
+    let victims = [outside.join("victim.txt"), root.join("README.md")];
+    std::fs::write(&victims[0], "not a graph\n").unwrap();
+    for victim in &victims {
+        let before = std::fs::read(victim).unwrap();
+        let link = root.join(".claude/state/harness-graph.json");
+        let _ = std::fs::remove_file(&link);
+        #[cfg(unix)]
+        let linked = std::os::unix::fs::symlink(victim, &link).is_ok();
+        #[cfg(windows)]
+        let linked = std::os::windows::fs::symlink_file(victim, &link).is_ok();
+        if !linked {
+            eprintln!("SKIP: this machine refused to create a file symlink");
+            return;
+        }
+        scan::scan_to_file(&root, None).unwrap();
+        assert_eq!(std::fs::read(victim).unwrap(), before, "{} was written through the link", victim.display());
+        let meta = std::fs::symlink_metadata(&link).unwrap();
+        assert!(meta.is_file(), "the link was not replaced by the graph");
+        let g: Value = serde_json::from_str(&std::fs::read_to_string(&link).unwrap()).unwrap();
+        assert!(g["nodes"].as_array().is_some_and(|n| !n.is_empty()));
+    }
+    std::fs::remove_dir_all(root.parent().unwrap()).unwrap();
+}

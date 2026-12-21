@@ -22,13 +22,20 @@
 //! The watch set is recomputed after every batch of events, so a directory
 //! created later is picked up: the root itself is watched (not recursively) and
 //! so is the nearest existing ancestor of every input directory that does not
-//! exist yet, which is where its creation shows up. A watcher error is reported
-//! and answered with a resync and a full rebuild, never ignored. A first build
-//! runs before the first wait, so the graph on disk is current from the start.
+//! exist yet, which is where its creation shows up. Per-folder instruction files
+//! can appear in ANY project folder, so every folder the scanner's nested search
+//! reads (`instruction::nest_dirs`: no dot-directories, no vendored or build
+//! trees, the same depth cap) is watched flat - not only the folders that held
+//! one when the watch started. A folder created or moved in triggers a resync,
+//! and a rebuild when it already holds an instruction file by the time its watch
+//! is registered, so a quick `mkdir -p a/b && echo > a/b/AGENTS.md` is not lost
+//! in the gap. A watcher error is reported and answered with a resync and a full
+//! rebuild, never ignored. A first build runs before the first wait, so the
+//! graph on disk is current from the start.
 //!
-//! What it still cannot see: a per-folder CLAUDE.md created in a directory that
-//! held none when the watch set was last computed is picked up at the next
-//! rebuild, not at once. Event-driven incremental caching is a separate item.
+//! At most NEST_WATCH_MAX folders are watched this way; past that (a huge
+//! monorepo), folders beyond the cap are seen at the next rebuild instead.
+//! Event-driven incremental caching is a separate item.
 
 use crate::{instruction, scan};
 
@@ -43,6 +50,11 @@ use std::time::{Duration, Instant};
 
 /// How long a burst of events is collected before one rebuild answers it.
 const DEBOUNCE: Duration = Duration::from_millis(300);
+
+/// The most project folders watched for new per-folder instruction files. On
+/// Linux each one is an inotify watch, a per-user budget shared with every other
+/// program, so the viewer takes a bounded share of it.
+const NEST_WATCH_MAX: usize = 4096;
 
 /// The CLI entry point: rebuild until interrupted.
 pub fn watch(root: PathBuf) -> Result<(), String> {
@@ -78,8 +90,19 @@ pub fn run(
         };
         let board = board(root);
         let mut hit = false;
-        let note = |res: notify::Result<notify::Event>, hit: &mut bool| match res {
-            Ok(ev) => *hit |= ev.paths.iter().any(|p| is_input(root, p, board.as_deref())),
+        // A project folder created or moved in: it needs a watch of its own
+        // before an instruction file inside it can be seen.
+        let mut new_dir = false;
+        let mut note = |res: notify::Result<notify::Event>, hit: &mut bool| match res {
+            Ok(ev) => {
+                *hit |= ev.paths.iter().any(|p| is_input(root, p, board.as_deref()));
+                let made = matches!(
+                    ev.kind,
+                    notify::EventKind::Create(_)
+                        | notify::EventKind::Modify(notify::event::ModifyKind::Name(_))
+                );
+                new_dir |= made && ev.paths.iter().any(|p| is_nest_dir(root, p));
+            }
             Err(e) => {
                 // A lost event is a change nobody saw: say so, and rebuild.
                 eprintln!("harness-view: watcher error ({e}) - resynchronising");
@@ -98,15 +121,25 @@ pub fn run(
                 Err(_) => break,
             }
         }
-        if !hit {
+        if !hit && !new_dir {
             continue;
         }
         // A batch may have created a directory that is now an input, or changed
         // where the board lives: re-register before rebuilding.
-        if let Err(e) = resync(root, &mut watcher, &mut registered) {
-            eprintln!("harness-view: could not re-register watches: {e}");
+        let added = match resync(root, &mut watcher, &mut registered) {
+            Ok(added) => added,
+            Err(e) => {
+                eprintln!("harness-view: could not re-register watches: {e}");
+                Vec::new()
+            }
+        };
+        // A file written into a new folder before its watch existed raised no
+        // event of its own: look for it now.
+        let names = instruction_names();
+        let missed = added.iter().any(|d| names.iter().any(|n| d.join(n).is_file()));
+        if hit || missed {
+            on_rebuild(rebuild(root));
         }
-        on_rebuild(rebuild(root));
     }
     Ok(())
 }
@@ -183,20 +216,33 @@ pub fn is_input(root: &Path, path: &Path, board: Option<&str>) -> bool {
     }
     // AGENTS.md / CLAUDE.md / GEMINI.md, at the root or in a project folder -
     // not inside tool state (a dot-directory) and not in vendored trees.
+    // The folders are the ones the scanner's nested search reads.
     let parts: Vec<&str> = rel.split('/').collect();
     let file = parts.last().copied().unwrap_or("");
+    let folders = &parts[..parts.len() - 1];
     instruction_names().contains(&file)
-        && !parts[..parts.len() - 1]
-            .iter()
-            .any(|p| p.starts_with('.') || matches!(*p, "node_modules" | "target" | "vendor"))
+        && folders.len() < instruction::NEST_MAX_DEPTH
+        && !folders.iter().any(|p| instruction::nest_skips(p))
 }
 
-/// Make the registered watches match what the inputs need right now.
+/// Is `path` a real directory (not a link) that the nested instruction search
+/// reads? Then it needs a watch of its own.
+fn is_nest_dir(root: &Path, path: &Path) -> bool {
+    let Ok(rel) = path.strip_prefix(root) else { return false };
+    let parts: Vec<String> = rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
+    !parts.is_empty()
+        && parts.len() < instruction::NEST_MAX_DEPTH
+        && !parts.iter().any(|p| instruction::nest_skips(p))
+        && std::fs::symlink_metadata(path).is_ok_and(|m| m.is_dir())
+}
+
+/// Make the registered watches match what the inputs need right now. Returns
+/// the directories newly registered.
 fn resync(
     root: &Path,
     watcher: &mut RecommendedWatcher,
     registered: &mut BTreeMap<PathBuf, bool>,
-) -> Result<(), String> {
+) -> Result<Vec<PathBuf>, String> {
     let board = board(root);
     // path -> recursive
     let mut want: BTreeMap<PathBuf, bool> = BTreeMap::new();
@@ -225,16 +271,12 @@ fn resync(
             a = dir.parent().map(Path::to_path_buf);
         }
     }
-    // Per-folder instruction copies: their folders, flat.
-    for (_, _, rel) in instruction::found(root) {
-        if let Some((dir, _)) = rel.rsplit_once('/') {
-            let mut p = root.to_path_buf();
-            for part in dir.split('/') {
-                p.push(part);
-            }
-            if p.is_dir() {
-                want.entry(p).or_insert(false);
-            }
+    // Every folder a per-folder instruction file may appear in, flat - whether
+    // or not it holds one yet. One already under a recursive watch needs none.
+    let recursive: Vec<PathBuf> = want.iter().filter(|(_, r)| **r).map(|(p, _)| p.clone()).collect();
+    for dir in instruction::nest_dirs(root, NEST_WATCH_MAX) {
+        if !recursive.iter().any(|r| dir.starts_with(r)) {
+            want.entry(dir).or_insert(false);
         }
     }
     // Drop what is gone or changed mode, add what is new.
@@ -247,13 +289,15 @@ fn resync(
         let _ = watcher.unwatch(&p);
         registered.remove(&p);
     }
+    let mut added = Vec::new();
     for (p, rec) in want {
         if registered.contains_key(&p) {
             continue;
         }
         let mode = if rec { RecursiveMode::Recursive } else { RecursiveMode::NonRecursive };
         watcher.watch(&p, mode).map_err(|e| format!("watch {}: {e}", p.display()))?;
-        registered.insert(p, rec);
+        registered.insert(p.clone(), rec);
+        added.push(p);
     }
-    Ok(())
+    Ok(added)
 }

@@ -1703,11 +1703,24 @@ pub fn scan_to_file(root: &Path, out: Option<&Path>) -> std::io::Result<(usize, 
     let graph = scan(root);
     let n = graph["nodes"].as_array().map(|a| a.len()).unwrap_or(0);
     let m = graph["edges"].as_array().map(|a| a.len()).unwrap_or(0);
-    let default_out = root.join(".claude").join("state").join("harness-graph.json");
-    let out_path = out.map(|p| p.to_path_buf()).unwrap_or(default_out);
-    if let Some(parent) = out_path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    fs::write(&out_path, to_canonical_json(&graph))?;
+    let out_path = match out {
+        // An explicit --out is the caller's own choice of place.
+        Some(p) => {
+            if let Some(parent) = p.parent().filter(|d| !d.as_os_str().is_empty()) {
+                fs::create_dir_all(parent)?;
+            }
+            p.to_path_buf()
+        }
+        // The default sits inside the scanned repository, whose own links must
+        // not carry the write anywhere else (watch mode rewrites it unattended).
+        None => {
+            let default_out = root.join(".claude").join("state").join("harness-graph.json");
+            crate::contain::replaceable_file(root, &default_out)
+                .map_err(|m| std::io::Error::new(std::io::ErrorKind::PermissionDenied, m))?
+        }
+    };
+    // Atomic: a reader (the page, a hook) never sees half a graph, and a link
+    // at the destination is replaced, not written through.
+    crate::toggle::atomic_write(&out_path, &to_canonical_json(&graph))?;
     Ok((n, m, out_path.to_string_lossy().to_string()))
 }

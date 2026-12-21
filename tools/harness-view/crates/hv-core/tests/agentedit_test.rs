@@ -299,18 +299,49 @@ fn find<'a>(list: &'a Value, key: &str, want: &str) -> Option<&'a Value> {
         .find(|e| e.get(key).and_then(|x| x.as_str()) == Some(want))
 }
 
+/// The ids (or names) of a seed or merged list, in order.
+fn keys(list: &Value, key: &str) -> Vec<String> {
+    list.as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e[key].as_str().unwrap().to_string())
+        .collect()
+}
+
 /// With no overlay the merged reference is exactly the shipped seed, including
 /// the entry that is honestly marked unverified. A merge that "tidied" that away
 /// would be the single most damaging change anyone could make to this file.
+///
+/// The expectations are read from the compiled-in seed, not typed here: a new
+/// model or effort level in the seed is data, and must not need this test
+/// edited to pass. What is checked is what the merge must never change - every
+/// vendor, its effort levels in order, every model and tool in order, and every
+/// entry's verified flag.
 #[test]
 fn the_seed_survives_an_empty_overlay_with_its_verified_flags() {
     let root = tmp("seed");
+    let seed = agentedit::seed_value().unwrap();
     let m = agentedit::merged(&root).unwrap();
     assert_eq!(m["overrides"], json!(false));
+    let seed_vendors = seed["vendors"].as_object().unwrap();
+    assert!(!seed_vendors.is_empty(), "the seed carries no vendors");
+    assert_eq!(
+        m["vendors"].as_object().unwrap().keys().collect::<Vec<_>>(),
+        seed_vendors.keys().collect::<Vec<_>>(),
+        "the merge added, dropped or reordered a vendor"
+    );
+    for (id, sv) in seed_vendors {
+        let mv = vendor(&m, id);
+        assert_eq!(mv["efforts"], sv["efforts"], "{id}: effort levels or their order changed");
+        for (list, key) in [("models", "id"), ("tools", "name")] {
+            assert_eq!(keys(&mv[list], key), keys(&sv[list], key), "{id}: {list} or their order changed");
+            for (me, se) in mv[list].as_array().unwrap().iter().zip(sv[list].as_array().unwrap()) {
+                assert_eq!(me["verified"], se["verified"], "{id}: the verified flag of {me} changed");
+            }
+        }
+    }
     let cc = vendor(&m, "claude-code");
-    assert_eq!(cc["efforts"], json!(["low", "medium", "high", "xhigh"]));
     assert!(cc["tools"].as_array().unwrap().len() >= 40, "the Claude tool list is short");
-    assert!(find(&cc["models"], "id", "opus").is_some());
     // the deliberately unverified Z.AI model is present AND still unverified
     let glm = find(&vendor(&m, "zai-glm")["models"], "id", "glm-4.5-air")
         .expect("the unverified model was dropped from the merged reference");
@@ -348,11 +379,11 @@ fn the_overlay_merges_over_the_seed_and_never_rewrites_it() {
     assert_eq!(added["custom"], json!(true), "a user-added entry must say so");
     assert_eq!(added["verified"], json!(false), "an unclaimed entry defaults to unverified");
     // seed entries are still there, in seed order, ahead of the added one
-    let ids: Vec<&str> = vendor(&m, "claude-code")["models"]
-        .as_array().unwrap().iter()
-        .map(|x| x["id"].as_str().unwrap()).collect();
-    assert_eq!(ids[0], "opus", "seed order was not preserved");
-    assert_eq!(*ids.last().unwrap(), "opus-4-5", "a custom entry jumped the seed order");
+    let ids = keys(&vendor(&m, "claude-code")["models"], "id");
+    let seed_ids = keys(&seed_before["vendors"]["claude-code"]["models"], "id");
+    assert_eq!(ids[..seed_ids.len()], seed_ids[..], "seed order was not preserved");
+    assert_eq!(ids.len(), seed_ids.len() + 1);
+    assert_eq!(ids.last().unwrap(), "opus-4-5", "a custom entry jumped the seed order");
 
     // correct a shipped tool's description
     agentedit::write_override(
@@ -588,4 +619,75 @@ console.log("ok");
     assert!(out.status.success(), "node rejected the editor logic:\n{stdout}\n{stderr}");
     assert!(stdout.contains("ok"), "{stdout}");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Every model and effort level the shipped reference offers for Claude Code -
+/// `fable` and `max` among them since #66 - saves through the agent editor and
+/// reads back out of the scanned graph unchanged.
+#[test]
+fn every_seed_model_and_effort_saves_and_round_trips() {
+    let seed = agentedit::seed_value().unwrap();
+    let cc = &seed["vendors"]["claude-code"];
+    let models = keys(&cc["models"], "id");
+    let efforts: Vec<String> =
+        cc["efforts"].as_array().unwrap().iter().map(|e| e.as_str().unwrap().to_string()).collect();
+    // #66: the two values this was written for are in the seed at all
+    assert!(models.iter().any(|m| m == "fable"), "the seed lost model fable: {models:?}");
+    assert!(efforts.iter().any(|e| e == "max"), "the seed lost effort max: {efforts:?}");
+
+    let root = tmp("roundtrip");
+    let path = root.join(".claude/agents/qa-test.md");
+    std::fs::write(&path, AGENT).unwrap();
+    let n = models.len().max(efforts.len());
+    for i in 0..n {
+        let (model, effort) = (&models[i % models.len()], &efforts[i % efforts.len()]);
+        agentedit::write_agent(&root, "qa-test", &json!({ "model": model, "effort": effort })).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains(&format!("\nmodel: {model}\n")), "model {model} was not written:\n{text}");
+        assert!(text.contains(&format!("\neffort: {effort}\n")), "effort {effort} was not written");
+        let g = hv_core::scan::scan(&root);
+        let node = g["nodes"].as_array().unwrap().iter()
+            .find(|x| x["id"] == "agent:qa-test").expect("the agent is not in the graph");
+        assert_eq!(node["meta"]["model"], json!(model), "model {model} did not read back");
+        assert_eq!(node["meta"]["effort"], json!(effort), "effort {effort} did not read back");
+    }
+    // the explicit pair, last, so the file is left holding it
+    agentedit::write_agent(&root, "qa-test", &json!({ "model": "fable", "effort": "max" })).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("\nmodel: fable\n") && text.contains("\neffort: max\n"), "{text}");
+
+    // and the page's editor, given the real merged reference, recognises both:
+    // the vendor is inferred from `fable`, the option is preselected, and `max`
+    // is an effort it offers.
+    if std::process::Command::new("node").arg("--version").output().is_err() {
+        eprintln!("skipping the page half: node is not on PATH");
+        let _ = std::fs::remove_dir_all(&root);
+        return;
+    }
+    let module = Path::new(env!("CARGO_MANIFEST_DIR")).join("../hv-cli/src/ui-agent.js").to_string_lossy().replace('\\', "/");
+    let reference = agentedit::merged(&root).unwrap();
+    let src = format!(
+        r#"
+const assert = require("assert");
+const ed = require("{module}");
+const reference = {reference};
+const m = ed.agentEditorModel({{ id: "agent:qa-test", meta: {{ model: "fable", effort: "max" }} }}, reference, "");
+assert.strictEqual(m.vendor, "claude-code");
+assert.deepStrictEqual(m.models.filter(x => x.selected).map(x => x.id), ["fable"]);
+assert.ok(m.efforts.includes("max"), "max is not offered: " + m.efforts);
+assert.strictEqual(m.effort, "max");
+assert.deepStrictEqual(
+  ed.agentChangedKeys({{ model: "opus", effort: "high", description: "d", tools: [] }},
+                      {{ model: "fable", effort: "max", description: "d", tools: [] }}),
+  {{ model: "fable", effort: "max" }});
+console.log("ok");
+"#
+    );
+    let file = root.join("check.js");
+    std::fs::write(&file, src).unwrap();
+    let out = std::process::Command::new("node").arg(&file).output().unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "the page editor rejected fable/max:\n{stdout}\n{stderr}");
+    let _ = std::fs::remove_dir_all(&root);
 }

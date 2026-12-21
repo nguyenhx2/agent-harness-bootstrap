@@ -127,6 +127,39 @@ fn every_route_refuses_a_foreign_or_missing_host() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
+/// A second Host (or Origin, Sec-Fetch-Site, token) header is refused, in
+/// either order: a gate that reads only the first lets a foreign value ride
+/// along behind a good one.
+#[test]
+fn every_route_refuses_a_repeated_gate_header() {
+    let d = tmp("dup");
+    let live = Live::start(&d);
+    let own = live.host();
+    let origin = format!("Origin: http://{own}\r\n");
+    for (method, path) in ROUTES {
+        let body = if method == "POST" { body_for(&d, path) } else { Vec::new() };
+        let mut cases = vec![
+            format!("Host: {own}\r\nHost: evil.example\r\nX-Harness-Token: {TOKEN}\r\n"),
+            format!("Host: evil.example\r\nHost: {own}\r\nX-Harness-Token: {TOKEN}\r\n"),
+            format!("Host: {own}\r\nHost: {own}\r\nX-Harness-Token: {TOKEN}\r\n"),
+        ];
+        if path != "/" {
+            cases.push(format!("Host: {own}\r\n{origin}Origin: http://evil.example\r\nX-Harness-Token: {TOKEN}\r\n"));
+            cases.push(format!("Host: {own}\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Site: cross-site\r\nX-Harness-Token: {TOKEN}\r\n"));
+            cases.push(format!("Host: {own}\r\nX-Harness-Token: {TOKEN}\r\nX-Harness-Token: {TOKEN}\r\n"));
+        }
+        for h in cases {
+            let headers = format!("{h}Content-Type: application/json\r\n");
+            let (code, _, text) = live.send(method, path, &headers, &body);
+            assert_eq!(code, 403, "{method} {path} with {h:?} must be 403, got {code}: {text}");
+        }
+        // and the same request with each header once still goes through the gate
+        let (code, _, text) = live.send(method, path, &live.ok_headers(&origin), &body);
+        assert_ne!(code, 403, "{method} {path}: the single-header control was refused: {text}");
+    }
+    let _ = std::fs::remove_dir_all(&d);
+}
+
 #[test]
 fn every_route_but_the_page_needs_the_token() {
     let d = tmp("token");
@@ -299,4 +332,31 @@ fn a_symlinked_write_target_outside_the_root_is_refused() {
     assert_eq!(std::fs::read_to_string(outside.join("go.md")).unwrap(), "# outside\n");
     assert!(std::fs::read_to_string(outside.join("app.md")).unwrap().contains("opus"));
     let _ = std::fs::remove_dir_all(&base);
+}
+
+/// A command file that is itself a link is not written through: the file it
+/// points to stays as it was, and the link stays a link.
+#[test]
+fn a_linked_command_file_is_not_written_through() {
+    let d = tmp("cmdlink");
+    let target = d.join("notes/go.md");
+    std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+    std::fs::write(&target, "# shared\n").unwrap();
+    let link = d.join(".claude/commands/go.md");
+    std::fs::remove_file(&link).unwrap();
+    #[cfg(unix)]
+    let ok = std::os::unix::fs::symlink(&target, &link).is_ok();
+    #[cfg(windows)]
+    let ok = std::os::windows::fs::symlink_file(&target, &link).is_ok();
+    if !ok {
+        eprintln!("SKIP: this machine refused to create a file symlink");
+        return;
+    }
+    let live = Live::start(&d);
+    let (code, _, text) = live.send("POST", "/command", &live.ok_headers(""), &body_for(&d, "/command"));
+    assert_ne!(code, 200, "a write through a linked command file was accepted: {text}");
+    assert!(text.contains("symbolic link"), "{text}");
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), "# shared\n");
+    assert!(std::fs::symlink_metadata(&link).unwrap().file_type().is_symlink());
+    let _ = std::fs::remove_dir_all(&d);
 }

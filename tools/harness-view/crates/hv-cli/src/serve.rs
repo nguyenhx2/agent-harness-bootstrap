@@ -424,8 +424,9 @@ fn resolve_command(root: &Path, name: &str) -> Result<PathBuf, String> {
         ));
     }
     // The name cannot climb, but a symlinked `.claude/commands` could still
-    // carry it out of the repository.
-    crate::contain::within_root(root, &p)
+    // carry it out of the repository, and a linked command file would be
+    // written through.
+    crate::contain::writable_file(root, &p)
 }
 
 /// Directory listing for the folder picker: subdirectory NAMES, a parent link,
@@ -601,14 +602,20 @@ impl Gate {
 
     /// `is_page` is true for `GET /` only.
     pub fn check(&self, headers: &[(String, String)], is_page: bool) -> Result<(), String> {
-        let get = |name: &str| {
-            headers
-                .iter()
-                .find(|(k, _)| k.eq_ignore_ascii_case(name))
-                .map(|(_, v)| v.trim().to_string())
+        // Each header the gate reads must appear at most once. Taking the first
+        // of several lets a request carry a second, foreign Host (or Origin)
+        // past a check that only ever looked at the first, while whatever sits
+        // in front of this server may read the last.
+        let get = |name: &str| -> Result<Option<String>, String> {
+            let mut found = headers.iter().filter(|(k, _)| k.eq_ignore_ascii_case(name));
+            let first = found.next().map(|(_, v)| v.trim().to_string());
+            if found.next().is_some() {
+                return Err(format!("refused: more than one {name} header"));
+            }
+            Ok(first)
         };
         let hosts = self.own_origins();
-        match get("Host") {
+        match get("Host")? {
             Some(h) if hosts.iter().any(|a| h.eq_ignore_ascii_case(a)) => {}
             Some(h) => return Err(format!("refused: unexpected Host `{h}`")),
             None => return Err("refused: no Host header".into()),
@@ -616,18 +623,18 @@ impl Gate {
         if is_page {
             return Ok(());
         }
-        if let Some(origin) = get("Origin") {
+        if let Some(origin) = get("Origin")? {
             if !hosts.iter().any(|a| origin.eq_ignore_ascii_case(&format!("http://{a}"))) {
                 return Err(format!("cross-origin request refused (Origin: {origin})"));
             }
         }
-        if let Some(site) = get("Sec-Fetch-Site") {
+        if let Some(site) = get("Sec-Fetch-Site")? {
             let s = site.to_ascii_lowercase();
             if s != "same-origin" && s != "none" {
                 return Err(format!("cross-origin request refused (Sec-Fetch-Site: {site})"));
             }
         }
-        match get(TOKEN_HEADER) {
+        match get(TOKEN_HEADER)? {
             Some(t) if same_secret(&t, &self.token) => Ok(()),
             Some(_) => Err(format!("refused: wrong {TOKEN_HEADER}")),
             None => Err(format!(

@@ -48,11 +48,18 @@
 //!
 //! - `op` is `disable`, `enable`, `agent` or `reference`; `item` is free text for
 //!   a human reading the file. Recovery uses only `originals` and `moves`.
-//! - Paths are repository-relative, `/`-separated, and must sit under `.claude/`.
-//!   `null` in `originals` means "did not exist: remove it on recovery".
+//! - Paths are repository-relative and `/`-separated, and name only the files a
+//!   mutation changes: `.claude/settings.json`, `.claude/disabled.json`,
+//!   `.claude/state/references.json`, or an item file (`.md`, `.sh`, `.ps1`)
+//!   directly in `.claude/{rules,commands,hooks,agents}/` or in the same
+//!   directories under `.claude/disabled/`. Each must still be inside `.claude/`
+//!   once symlinks are followed.
+//! - Every field is required. A value in `originals` is a string (the original
+//!   contents) or `null` ("did not exist: remove it on recovery"), nothing else.
 //! - Keys are sorted, indent 2, trailing newline, no timestamp.
-//! - A journal that does not parse, or names a path outside `.claude/`, is left
-//!   in place and reported, never guessed at.
+//! - A journal that does not parse, breaks this schema anywhere, or names any
+//!   other path is left in place and reported, never guessed at: it is checked
+//!   in full before recovery touches the disk.
 
 use crate::scan::sort_keys_deep;
 use serde_json::{json, Map, Value};
@@ -102,7 +109,7 @@ impl Held {
 
 /// Take the lock for `root`, then recover whatever an interrupted mutation left.
 pub fn lock(root: &Path) -> Result<Held, String> {
-    let path = crate::contain::within_root(root, &root.join(LOCK))?;
+    let path = crate::contain::writable_file(root, &root.join(LOCK))?;
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir).map_err(|e| format!("could not create .claude/state: {e}"))?;
     }
@@ -142,31 +149,77 @@ pub fn recover(root: &Path) -> Result<Option<String>, String> {
     Ok(Some(format!("rolled back an interrupted change recorded in {JOURNAL}")))
 }
 
-/// A repository-relative path a journal may name: under `.claude/`, plain
-/// components only, and resolving inside the root.
-fn resolve(root: &Path, rel: &str) -> Result<PathBuf, String> {
-    let ok = rel.starts_with(".claude/")
-        && !rel.contains('\\')
-        && rel.split('/').all(|p| !p.is_empty() && p != "." && p != ".." && !p.contains(':'));
-    if !ok {
-        return Err(format!("{JOURNAL} names `{rel}`, which is not a path under .claude/"));
+/// The only files a mutation ever changes, as repository-relative paths. A
+/// journal naming anything else did not come from a mutation and is refused.
+const FIXED_TARGETS: &[&str] =
+    &[".claude/settings.json", ".claude/disabled.json", ".claude/state/references.json"];
+/// The item directories a toggle moves between, active and quarantined.
+const ITEM_DIRS: &[&str] = &["rules", "commands", "hooks", "agents"];
+/// The extensions an item file carries.
+const ITEM_EXTS: &[&str] = &[".md", ".sh", ".ps1"];
+
+/// Is `rel` one of the files a mutation touches: a fixed file, or an item file
+/// directly in `.claude/<kind>s/` or `.claude/disabled/<kind>s/`?
+fn is_target(rel: &str) -> bool {
+    if FIXED_TARGETS.contains(&rel) {
+        return true;
     }
+    let parts: Vec<&str> = rel.split('/').collect();
+    let (dir, file) = match parts.as_slice() {
+        [".claude", dir, file] => (*dir, *file),
+        [".claude", "disabled", dir, file] => (*dir, *file),
+        _ => return false,
+    };
+    ITEM_DIRS.contains(&dir)
+        && ITEM_EXTS.iter().any(|ext| file.len() > ext.len() && file.ends_with(ext))
+        && !file.starts_with('.')
+}
+
+/// A repository-relative path a journal may name: plain `/`-separated
+/// components, one of the files a mutation touches (`is_target`), and - after
+/// every symlink is followed - still inside the repository's own `.claude/`.
+/// Checking against the root alone is not enough: a `.claude/agents` that is a
+/// link to `docs/` passes that check and would let a journal rewrite or delete
+/// `docs/<anything>.md`.
+fn resolve(root: &Path, rel: &str) -> Result<PathBuf, String> {
+    let plain = !rel.contains('\\')
+        && rel.split('/').all(|p| !p.is_empty() && p != "." && p != ".." && !p.contains(':'));
+    if !plain || !rel.starts_with(".claude/") {
+        return Err(format!("refused: {JOURNAL} names `{rel}`, which is not a path under .claude/"));
+    }
+    if !is_target(rel) {
+        return Err(format!(
+            "refused: {JOURNAL} names `{rel}`, which no toggle or editor ever changes"
+        ));
+    }
+    let claude = crate::contain::within_root(root, &root.join(".claude"))?;
     let mut p = root.to_path_buf();
     for part in rel.split('/') {
         p.push(part);
     }
-    crate::contain::within_root(root, &p)
+    // The entry itself, not what a link at the end points to: a move renames
+    // the link, and an original is never restored through one (see parse).
+    crate::contain::entry_within_root(&claude, &p).map_err(|_| {
+        format!("refused: {JOURNAL} names `{rel}`, which a symlink carries out of .claude/")
+    })
+}
+
+fn is_link(p: &Path) -> bool {
+    fs::symlink_metadata(p).is_ok_and(|m| m.file_type().is_symlink())
 }
 
 /// The repository-relative form of `path`, for the journal.
 pub fn rel(root: &Path, path: &Path) -> Result<String, String> {
     let root_c = root.canonicalize().map_err(|e| format!("root: {e}"))?;
-    let path_c = crate::contain::within_root(root, path)?;
+    let path_c = crate::contain::entry_within_root(root, path)?;
     let r = path_c
         .strip_prefix(&root_c)
         .map_err(|_| format!("{} is outside the repository", path.display()))?;
     let parts: Vec<String> = r.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
-    Ok(parts.join("/"))
+    let joined = parts.join("/");
+    // A mutation never journals a path its own recovery would refuse.
+    resolve(root, &joined)?;
+    Ok(joined)
 }
 
 /// What a mutation is about to do, written before it does any of it.
@@ -187,6 +240,9 @@ impl Plan {
     /// Record a file's current contents (or its absence) before it is changed.
     pub fn keep(&mut self, root: &Path, path: &Path) -> Result<(), String> {
         let r = rel(root, path)?;
+        if is_link(path) {
+            return Err(format!("refused: {r} is a symbolic link; harness-view does not write through a link"));
+        }
         let original = match fs::read_to_string(path) {
             Ok(t) => Some(t),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
@@ -221,7 +277,7 @@ impl Plan {
         let mut text = serde_json::to_string_pretty(&sort_keys_deep(&doc))
             .map_err(|e| format!("could not serialise the journal: {e}"))?;
         text.push('\n');
-        let path = crate::contain::within_root(root, &root.join(JOURNAL))?;
+        let path = crate::contain::writable_file(root, &root.join(JOURNAL))?;
         crate::toggle::atomic_write(&path, &text).map_err(|e| format!("could not write {JOURNAL}: {e}"))
     }
 }
@@ -248,6 +304,75 @@ pub fn commit(root: &Path) -> Result<(), String> {
     }
 }
 
+/// A journal, checked in full: every field present with the right type, every
+/// path a legitimate target. Nothing on disk is touched until this returns Ok,
+/// so a malformed journal changes nothing and stays where it is.
+struct Parsed {
+    moves: Vec<(PathBuf, PathBuf)>,
+    /// None: the file did not exist before the mutation, so recovery removes it.
+    originals: Vec<(PathBuf, Option<String>)>,
+}
+
+const OPS: &[&str] = &["disable", "enable", "agent", "reference"];
+
+fn parse(root: &Path, text: &str) -> Result<Parsed, String> {
+    let bad = |why: &str| {
+        format!(
+            "{JOURNAL} is left from an interrupted change but {why}; nothing was changed - \
+             fix or remove it by hand"
+        )
+    };
+    let doc: Value = serde_json::from_str(text).map_err(|e| bad(&format!("does not parse ({e})")))?;
+    let obj = doc.as_object().ok_or_else(|| bad("is not a JSON object"))?;
+    if let Some(k) = obj.keys().find(|k| !["version", "op", "item", "originals", "moves"].contains(&k.as_str())) {
+        return Err(bad(&format!("has an unknown field `{k}`")));
+    }
+    if obj.get("version").and_then(|v| v.as_u64()) != Some(1) {
+        return Err(bad("has a missing or unknown version"));
+    }
+    if !obj.get("op").and_then(|v| v.as_str()).is_some_and(|op| OPS.contains(&op)) {
+        return Err(bad("has a missing or unknown `op`"));
+    }
+    if !obj.get("item").is_some_and(|v| v.is_string()) {
+        return Err(bad("has no string `item`"));
+    }
+    let Some(moves_in) = obj.get("moves").and_then(|m| m.as_array()) else {
+        return Err(bad("has no `moves` array"));
+    };
+    let mut moves = Vec::new();
+    for (i, m) in moves_in.iter().enumerate() {
+        let pair = m.as_object().filter(|o| o.len() == 2).and_then(|o| {
+            Some((o.get("from")?.as_str()?, o.get("to")?.as_str()?))
+        });
+        let Some((from, to)) = pair else {
+            return Err(bad(&format!("move {i} is not {{\"from\": string, \"to\": string}}")));
+        };
+        moves.push((resolve(root, from)?, resolve(root, to)?));
+    }
+    let Some(originals_in) = obj.get("originals").and_then(|o| o.as_object()) else {
+        return Err(bad("has no `originals` object"));
+    };
+    let mut originals = Vec::new();
+    for (k, v) in originals_in {
+        let original = match v {
+            Value::String(t) => Some(t.clone()),
+            Value::Null => None,
+            _ => return Err(bad(&format!("records `{k}` as neither a string nor null"))),
+        };
+        let path = resolve(root, k)?;
+        // Restoring an original rewrites the file, so it must not be a link -
+        // the same rule every writer follows (contain::writable_file).
+        if is_link(&path) {
+            return Err(format!(
+                "refused: {JOURNAL} names `{k}`, which is a symbolic link; nothing was changed - \
+                 fix or remove it by hand"
+            ));
+        }
+        originals.push((path, original));
+    }
+    Ok(Parsed { moves, originals })
+}
+
 /// Roll a leftover journal back. Caller holds the lock.
 fn recover_locked(root: &Path) -> Result<(), String> {
     let jpath = root.join(JOURNAL);
@@ -256,24 +381,7 @@ fn recover_locked(root: &Path) -> Result<(), String> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
         Err(e) => return Err(format!("could not read {JOURNAL}: {e}")),
     };
-    let doc: Value = serde_json::from_str(&text).map_err(|e| {
-        format!("{JOURNAL} is left from an interrupted change but does not parse ({e}); fix or remove it by hand")
-    })?;
-    if doc.get("version").and_then(|v| v.as_u64()) != Some(1) {
-        return Err(format!("{JOURNAL} has an unknown version; fix or remove it by hand"));
-    }
-    // Validate every path before touching anything, so a bad entry cannot leave
-    // recovery half done.
-    let mut moves = Vec::new();
-    for m in doc.get("moves").and_then(|m| m.as_array()).cloned().unwrap_or_default() {
-        let from = m.get("from").and_then(|x| x.as_str()).unwrap_or("");
-        let to = m.get("to").and_then(|x| x.as_str()).unwrap_or("");
-        moves.push((resolve(root, from)?, resolve(root, to)?));
-    }
-    let mut originals = Vec::new();
-    for (k, v) in doc.get("originals").and_then(|o| o.as_object()).cloned().unwrap_or_default() {
-        originals.push((resolve(root, &k)?, v));
-    }
+    let Parsed { moves, originals } = parse(root, &text)?;
     for (from, to) in moves.iter().rev() {
         if to.exists() && !from.exists() {
             if let Some(dir) = from.parent() {
@@ -284,13 +392,13 @@ fn recover_locked(root: &Path) -> Result<(), String> {
     }
     for (path, original) in &originals {
         match original {
-            Value::String(t) => {
+            Some(t) => {
                 if fs::read_to_string(path).ok().as_deref() != Some(t.as_str()) {
                     crate::toggle::atomic_write(path, t)
                         .map_err(|e| format!("recovery: restore failed: {e}"))?;
                 }
             }
-            _ => {
+            None => {
                 if path.exists() {
                     fs::remove_file(path).map_err(|e| format!("recovery: remove failed: {e}"))?;
                 }

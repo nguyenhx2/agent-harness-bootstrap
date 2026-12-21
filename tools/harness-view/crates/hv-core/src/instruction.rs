@@ -78,7 +78,7 @@ pub struct Spec {
 ///
 /// Caps rather than an unbounded walk: this runs on every scan, and a vendored tree that slips past
 /// the skip list should cost a truncated list, not a hung viewer.
-const NEST_MAX_DEPTH: usize = 8;
+pub const NEST_MAX_DEPTH: usize = 8;
 const NEST_MAX_FILES: usize = 200;
 
 /// Directories a nested search never descends into. Vendored and build trees can hold instruction
@@ -228,6 +228,45 @@ pub fn bare_name_ok(n: &str) -> bool {
         && !n.starts_with('.')
 }
 
+/// Is a directory of this name left out of the nested search? Dot-directories
+/// (tool state) and the vendored and build trees of NEST_SKIP. Watch mode asks
+/// the same question, so it watches exactly the directories this search reads.
+pub fn nest_skips(name: &str) -> bool {
+    name.starts_with('.') || NEST_SKIP.contains(&name)
+}
+
+/// Every directory below the root that the nested search reads - the same walk
+/// as `nested_copies`, symlinks not followed - as absolute paths, at most `cap`
+/// of them. Watch mode registers these so that an instruction file created in a
+/// folder that had none is seen when it appears.
+pub fn nest_dirs(root: &Path, cap: usize) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let mut queue: Vec<(PathBuf, usize)> = vec![(root.to_path_buf(), 0)];
+    while let Some((dir, depth)) = queue.pop() {
+        // `nested_copies` reads a directory only while depth < NEST_MAX_DEPTH.
+        if depth + 1 >= NEST_MAX_DEPTH {
+            continue;
+        }
+        let Ok(rd) = fs::read_dir(&dir) else { continue };
+        for entry in rd.flatten() {
+            let Ok(ft) = entry.file_type() else { continue };
+            if !ft.is_dir() || ft.is_symlink() {
+                continue;
+            }
+            let Ok(name) = entry.file_name().into_string() else { continue };
+            if nest_skips(&name) {
+                continue;
+            }
+            if out.len() >= cap {
+                return out;
+            }
+            out.push(entry.path());
+            queue.push((entry.path(), depth + 1));
+        }
+    }
+    out
+}
+
 /// Every copy of `file_name` BELOW the root, repo-relative and sorted. The root copy is not
 /// included - `found` has already added it, and adding it twice would give one file two nodes.
 ///
@@ -255,7 +294,7 @@ fn nested_copies(root: &Path, file_name: &str) -> Vec<String> {
             if ft.is_dir() {
                 // Dot-directories are tool state, not the project's own contracts. `.claude` is
                 // covered by its own entries in FILES and must not be walked for these.
-                if name.starts_with('.') || NEST_SKIP.contains(&name.as_str()) {
+                if nest_skips(&name) {
                     continue;
                 }
                 let child = if prefix.is_empty() {
@@ -599,7 +638,7 @@ pub fn write(root: &Path, key: &str, name: &str, content: &str) -> Result<String
     }
     // Every component of the path was validated, but a linked `.cursor/rules`
     // (or a linked AGENTS.md) could still point the write outside the repository.
-    let path = crate::contain::within_root(root, &path)?;
+    let path = crate::contain::writable_file(root, &path)?;
     if s.json {
         if let Err(e) = serde_json::from_str::<Value>(content) {
             return Err(format!(

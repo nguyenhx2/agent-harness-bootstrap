@@ -58,6 +58,67 @@ pub fn within_root(root: &Path, target: &Path) -> Result<PathBuf, String> {
     Ok(out)
 }
 
+/// `target` with its DIRECTORY resolved and contained, and its last component
+/// kept as is - not followed. For a path that is renamed or replaced as a
+/// directory entry: renaming a link moves the link, and the file it points to
+/// stays where it is. `within_root` would follow that last link too, and a
+/// hook that links to `scripts/x.sh` would then quarantine `scripts/x.sh`.
+pub fn entry_within_root(root: &Path, target: &Path) -> Result<PathBuf, String> {
+    let shown = target.strip_prefix(root).unwrap_or(target).display().to_string();
+    let (Some(name), Some(parent)) = (target.file_name(), target.parent()) else {
+        return Err(format!("refused: {shown} is not a file path"));
+    };
+    if !matches!(Path::new(name).components().next(), Some(Component::Normal(_))) {
+        return Err(format!("refused: {shown} is not a plain path"));
+    }
+    Ok(within_root(root, parent)?.join(name))
+}
+
+/// A harness file about to be written - settings.json, disabled.json, the
+/// reference overlay, an agent, a command, an instruction file, the journal.
+/// Its directory must resolve inside `root`, and the file itself must not be a
+/// link. Writing through a link changes a file the editor never showed (a
+/// `settings.json` linking to `docs/shared.json` would rewrite that), and
+/// replacing the link instead would silently undo a setup the user made on
+/// purpose (`CLAUDE.md` linking to `AGENTS.md`). Refusing names the file to
+/// edit instead. The generated graph is the one exception: it is a cache the
+/// tool owns, so `replaceable_file` replaces a link there.
+pub fn writable_file(root: &Path, target: &Path) -> Result<PathBuf, String> {
+    let path = entry_within_root(root, target)?;
+    if fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_symlink()) {
+        let shown = target.strip_prefix(root).unwrap_or(target).display().to_string();
+        let to = fs::read_link(&path)
+            .map(|t| format!(" (it points to {})", t.display()))
+            .unwrap_or_default();
+        return Err(format!(
+            "refused: {shown} is a symbolic link{to}; harness-view does not write through a \
+             link - edit the file it points to, or replace the link with a regular file"
+        ));
+    }
+    Ok(path)
+}
+
+/// A file the caller will REPLACE (atomically, by renaming a sibling over it):
+/// its directory must resolve inside `root`, and the file's own name is kept
+/// as is rather than followed. `within_root` follows a link in the last
+/// component too, which is right for a file edited in place but would turn a
+/// `harness-graph.json` that links to `README.md` into a write to `README.md`.
+/// Renaming onto the link replaces the link, so the link's target is never
+/// touched, wherever it points. The directory is created if missing, after it
+/// has been checked.
+pub fn replaceable_file(root: &Path, target: &Path) -> Result<PathBuf, String> {
+    let shown = target.strip_prefix(root).unwrap_or(target).display().to_string();
+    let (Some(name), Some(parent)) = (target.file_name(), target.parent()) else {
+        return Err(format!("refused: {shown} is not a file path"));
+    };
+    let dir = within_root(root, parent)?;
+    fs::create_dir_all(&dir).map_err(|e| format!("could not create {}: {e}", dir.display()))?;
+    // Checked again now that it exists, so a link planted while it was being
+    // created is seen too.
+    let dir = within_root(root, &dir)?;
+    Ok(dir.join(name))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
