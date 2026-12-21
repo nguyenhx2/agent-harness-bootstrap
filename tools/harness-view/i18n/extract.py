@@ -1,0 +1,145 @@
+# Adapted from ccsk (MIT), i18n/extract.py.
+"""Collect the translatable strings of harness-view into i18n/harness-view-app.pot, and add new
+ones (untranslated) to every i18n/<lang>/LC_MESSAGES/harness-view-app.po, keeping what is
+translated there already. A build tool, not a gate: scripts/check_i18n.py is the gate (ADR 0003).
+
+UI: @tr("...") in crates/hv-app/ui/**/*.slint. Rust: tr("..."), trf("...", ...) and n_("...")
+in crates/*/src/**/*.rs. English is the source language, so the msgid is the English text.
+
+Deterministic on purpose (repository invariant 4): no POT-Creation-Date or PO-Revision-Date
+header, entries sorted by msgid, LF line endings, so running it twice changes nothing.
+
+Run from anywhere: python tools/harness-view/i18n/extract.py
+"""
+from __future__ import annotations
+
+import pathlib
+import re
+
+TOOL = pathlib.Path(__file__).resolve().parent.parent
+I18N = TOOL / "i18n"
+DOMAIN = "harness-view-app"
+LANGS = ["ja"]
+PLURAL = {"ja": "nplurals=1; plural=0;"}
+STR = r'"((?:[^"\\]|\\.)*)"'
+
+
+def unescape(s: str) -> str:
+    s = re.sub(r"\\u\{([0-9a-fA-F]+)\}", lambda m: chr(int(m.group(1), 16)), s)
+    out, i = [], 0
+    while i < len(s):
+        c = s[i]
+        if c == "\\" and i + 1 < len(s):
+            out.append({"n": "\n", "t": "\t", '"': '"', "\\": "\\"}.get(s[i + 1], "\\" + s[i + 1]))
+            i += 2
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
+def po_quote(s: str) -> str:
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\t", "\\t") + '"'
+
+
+def collect(tool: pathlib.Path = TOOL) -> dict[str, str]:
+    """msgid -> first place it appears, as `path:line` relative to tools/harness-view."""
+    found: dict[str, str] = {}
+
+    def scan(files, pattern):
+        for f in sorted(files):
+            text = f.read_text(encoding="utf-8")
+            for m in re.finditer(pattern, text):
+                line = text.count("\n", 0, m.start()) + 1
+                found.setdefault(unescape(m.group(1)), f"{f.relative_to(tool).as_posix()}:{line}")
+
+    scan((tool / "crates" / "hv-app" / "ui").rglob("*.slint"), r"@tr\(\s*" + STR)
+    scan((tool / "crates").glob("*/src/**/*.rs"), r"\b(?:tr|trf|n_)\(\s*" + STR)
+    found.pop("", None)
+    return found
+
+
+def eval_po(q: str) -> str:
+    q = q.strip()
+    return unescape(q[1:-1] if len(q) >= 2 and q[0] == q[-1] == '"' else q)
+
+
+def read_po(path: pathlib.Path) -> dict[str, dict]:
+    """msgid -> {"str": msgstr, "fuzzy": bool, "obsolete": bool}. The header is under ""."""
+    out: dict[str, dict] = {}
+    if not path.exists():
+        return out
+    cur: dict | None = None
+    part = None
+
+    def flush():
+        nonlocal cur
+        if cur is not None and cur.get("id") is not None:
+            out[cur["id"]] = {"str": cur.get("str", ""), "fuzzy": cur["fuzzy"], "obsolete": cur["obsolete"]}
+        cur = None
+
+    for raw in path.read_text(encoding="utf-8").splitlines() + [""]:
+        line = raw.strip()
+        obsolete = line.startswith("#~")
+        if obsolete:
+            line = line[2:].strip()
+        if not line:
+            flush()
+            part = None
+            continue
+        if cur is None:
+            cur = {"id": None, "fuzzy": False, "obsolete": False}
+        if obsolete:
+            cur["obsolete"] = True
+        if line.startswith("#,"):
+            cur["fuzzy"] = cur["fuzzy"] or "fuzzy" in line
+            continue
+        if line.startswith("#"):
+            continue
+        if line.startswith("msgid "):
+            if part == "str":
+                flush()
+                cur = {"id": None, "fuzzy": False, "obsolete": obsolete}
+            cur["id"] = eval_po(line[6:])
+            part = "id"
+        elif line.startswith("msgstr "):
+            cur["str"] = eval_po(line[7:])
+            part = "str"
+        elif line.startswith('"'):
+            if part == "id":
+                cur["id"] += eval_po(line)
+            elif part == "str":
+                cur["str"] = cur.get("str", "") + eval_po(line)
+    return out
+
+
+def write_po(path: pathlib.Path, lang: str | None, entries: dict[str, str], old: dict[str, dict]) -> None:
+    lines = ['msgid ""', 'msgstr ""', '"Content-Type: text/plain; charset=UTF-8\\n"']
+    if lang:
+        lines += [f'"Language: {lang}\\n"', f'"Plural-Forms: {PLURAL[lang]}\\n"']
+    lines.append("")
+    for msgid in sorted(entries):
+        lines.append(f"#: {entries[msgid]}")
+        lines.append("msgid " + po_quote(msgid))
+        prev = old.get(msgid)
+        keep = prev["str"] if prev and not prev["obsolete"] else ""
+        lines.append("msgstr " + po_quote(keep))
+        lines.append("")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines), encoding="utf-8", newline="\n")
+
+
+def main() -> int:
+    entries = collect()
+    write_po(I18N / f"{DOMAIN}.pot", None, entries, {})
+    for lang in LANGS:
+        p = I18N / lang / "LC_MESSAGES" / f"{DOMAIN}.po"
+        old = read_po(p)
+        write_po(p, lang, entries, old)
+        done = sum(1 for k in entries if old.get(k, {}).get("str"))
+        print(f"{lang}: {done}/{len(entries)} translated")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

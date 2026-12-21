@@ -21,6 +21,7 @@ Exit 0 = clean (prints one summary line). Exit 1 = problems (printed one per lin
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import pathlib
 import re
@@ -236,6 +237,17 @@ def main() -> int:
     expected = required or (next(iter(set(skill_md_versions.values())), None)
                             if len(set(skill_md_versions.values())) == 1 else None)
     errs.extend(check_workspace(ROOT / "tools" / "harness-view", expected))
+
+    # A release must not show an English string in the Japanese UI (ADR 0003): with a version
+    # argument the translation gate runs strict. Pull requests run it with --allow-untranslated
+    # from eval.yml instead, so a page can land English text before its translation.
+    if required and (ROOT / "scripts" / "check_i18n.py").is_file():
+        spec = importlib.util.spec_from_file_location("check_i18n", ROOT / "scripts" / "check_i18n.py")
+        if spec is not None and spec.loader is not None:
+            gate = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(gate)
+            problems, _ = gate.check(gate.TOOL, allow_untranslated=False)
+            errs.extend(f"i18n: {p}" for p in problems)
 
     # The tool's binaries are attached to the release, so the release body has to describe
     # them. scripts/release_notes.py reads this file; without an entry the download appears
