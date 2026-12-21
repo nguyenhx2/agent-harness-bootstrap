@@ -86,9 +86,11 @@ action anyone sees.
 Done when `python .claude/scripts/gh-sync.py --self-test` and `gh-sync.py check` both exit 0. A
 task with no issue yet is reported as `info` by `check`, so a board that has not been pushed passes.
 
-The template project (owned by the skill's maintainer) has Status options Planned, Active,
-Blocked, Pending, Done; Priority P0, P1, P2; text fields Task ID and Owner seat; and the views
-Task board, Kanban, By phase, In progress, Blocked and pending, Done, Phases.
+The template project (public, owned by the skill's maintainer:
+[nguyenhx2 project 7](https://github.com/users/nguyenhx2/projects/7)) has Status options Planned,
+Active, Blocked, Pending, Done; Priority P0, P1, P2; text fields Task ID and Owner seat; and the
+views Task board, Kanban, By phase (grouped by Parent issue), In progress, Blocked and pending,
+Done, Phases.
 
 ## Tokens
 
@@ -141,14 +143,32 @@ touches `docs/tasks/`, nightly, and on demand. It never pushes to the default br
 made on GitHub arrive as one pull request on `board-sync/update`, opened with the workflow token
 so it starts no further run. Merging it triggers one more sync, which finds nothing to do.
 
+- **While that PR is open**, each run continues on its branch with the default branch merged in,
+  syncs there and adds a commit with a plain push. It never force-pushes over what the PR
+  carries. A merge conflict between the two branches stops the run with an error that says so.
+- **Only when no board PR is open** is the branch replaced (force-pushed) and a new PR opened:
+  whatever the branch held was merged or closed.
+- **The default branch is read at run time** and the job refuses to run if it is
+  `board-sync/update` itself.
+
+Run locally on the default branch while that PR is open, `gh-sync.py` sees issue markers ahead
+of the map. A task whose file still holds what the stale map holds is left alone with the info
+line `waits in a board PR not merged yet` until the PR merges, so a change pulled on the PR
+branch is never pushed back. A change made in the file since is a real edit and syncs as usual.
+If no such PR exists (it was closed), `gh-sync.py pull --rebuild-map` takes the markers as the
+base.
+
 ## Turning sync off
 
-`/harness-tune`, dial 8. It asks whether to keep the map and whether to strip the markers from the
-issues first (`gh-sync.py unlink --all`, default no), removes the flags, runs
-`scaffold.py --prune gh_sync,gh_sync_ci` (a file is deleted only when it is exactly what the
-scaffolder wrote; an edited one is reported as `CONFLICT` and left), deletes the config, the
-outbox and the map unless kept, and re-renders the commands. It never touches GitHub unless the
-user chose `unlink --all`, and it reminds the user to delete the CI secret themselves.
+`/harness-tune`, dial 8. It asks whether to strip the markers from the issues first
+(`gh-sync.py unlink --all`, default no), removes the flags and runs
+`scaffold.py --prune gh_sync,gh_sync_ci`. A file is deleted only when it is exactly what the
+scaffolder wrote; an edited one is reported as `CONFLICT` and left. Before the script goes, the
+prune runs `gh-sync.py forget`, which deletes the config, the map and the outbox when each is in
+the form the script writes, says how many queued actions were never sent, and reports any it
+kept as `KEPT` because a person edited it. The map stays in git history. The prune re-renders
+the commands too. It never touches GitHub unless the user chose `unlink --all`, and it reminds
+the user to delete the CI secret themselves.
 
 ## Limits
 
@@ -182,6 +202,14 @@ user chose `unlink --all`, and it reminds the user to delete the CI secret thems
 - **`--prune` also re-renders a file whose gated blocks change** when the file is exactly what the
   scaffolder wrote, so the design's separate "re-run the scaffolder" step is not needed for those;
   an edited file is reported `CONFLICT` either way.
+- **A change waiting in an unmerged board PR holds its task** (see CI). The design trusted the
+  marker as the base whenever it was ahead, which pushed such a change back from the default
+  branch.
+- **NOT_FOUND counts as data only on the reads that expect it** (Discover, where the owner is a
+  user or an organization; Resolve, for a deleted issue). Every mutation must return what it
+  changed before its state is written or its queued line dropped; otherwise it stays queued.
+- **Everything printed is redacted**: token shapes, `Authorization` headers and credentials in a
+  URL, including what `gh` itself printed.
 - **The workflow detects board changes with `git status --porcelain -- docs/tasks`**, not
   `git diff --quiet`, which misses a file the run created. The token check step reads the secret as
   `TOKEN`, so the secret's name appears exactly three times (the off-state gate counts them).

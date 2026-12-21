@@ -614,6 +614,9 @@
       "subst": false,
       "when": [
         "gh_sync"
+      ],
+      "teardown": [
+        "forget"
       ]
     },
     {
