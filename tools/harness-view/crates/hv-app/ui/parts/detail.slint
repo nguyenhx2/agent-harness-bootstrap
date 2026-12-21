@@ -13,6 +13,7 @@ import { TipTrigger } from "../common/tip.slint";
 import { Selection } from "../globals.slint";
 import { MarkdownBlocks, MdBlock } from "markdown.slint";
 import { LineTree, TreeLine } from "linetree.slint";
+import { EditorState, TogglePanel } from "editors.slint";
 
 export { MdBlock, MdRow } from "markdown.slint";
 export { TreeLine } from "linetree.slint";
@@ -183,7 +184,7 @@ export component DetailPane inherits VerticalLayout {
     }
     if DetailState.status == 3: ScrollView {
         // Wrapped text prefers its unwrapped width; the page follows the window instead.
-        viewport-width: self.visible-width;
+        content-width: self.visible-width;
         VerticalLayout {
             padding: 16px;
             spacing: 16px;
@@ -234,6 +235,13 @@ export component DetailPane inherits VerticalLayout {
                         : @tr("Park it in .claude/disabled/; enabling restores it exactly");
                     clicked => { DetailState.toggle(); }
                 }
+            }
+            if EditorState.toggle-open && EditorState.toggle-node == DetailState.id: TogglePanel { }
+            if EditorState.notice != "": InfoBar {
+                severity: "success";
+                message: EditorState.notice;
+                closable: true;
+                close => { EditorState.dismiss(); }
             }
             VerticalLayout {
                 spacing: 6px;

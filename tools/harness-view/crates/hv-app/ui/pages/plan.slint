@@ -181,7 +181,7 @@ export component PlanPage inherits Rectangle {
     }
     if PlanState.status == 3: ScrollView {
         // Wrapped text prefers its unwrapped width; the page follows the window instead.
-        viewport-width: self.visible-width;
+        content-width: self.visible-width;
         VerticalLayout {
             padding: narrow ? 16px : 24px;
             spacing: 24px;
