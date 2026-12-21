@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""Decide which of eval.yml's jobs a change needs. The scope decision is itself a gate.
+
+The main CI used to run everything on every push: a typo fixed in a README paid for two hook
+flavors on three operating systems, every mermaid diagram rendered in headless Chrome, and a
+release build of the viewer. This script reads the changed files and turns each expensive job on
+only when something it checks changed. The cheap cross-file gates (figures, sections, plugin drift,
+release sync) are not scoped at all: they run on every change.
+
+The rules are conservative by construction:
+  - a schedule, a manual dispatch or a tag runs EVERYTHING (the nightly and release safety net);
+  - so does a diff that cannot be computed (a new branch, a force push past the base, no git);
+  - so does a change to the CI itself (.github/, this script, gate_prereq.py);
+  - so does any file no rule below recognises. A new top-level folder is unknown until a rule
+    names it, and unknown means full, never "nothing to run".
+
+Job flags (written to $GITHUB_OUTPUT as name=true|false):
+  guardrails  the guardrail eval, benchmark, integration, port adapter, cross-OS matrix
+  mermaid     render every mermaid diagram - only when a changed .md carries a mermaid block
+  rust        cargo test and cargo audit for tools/harness-view
+  parity      the two graph scanners agree (Rust side + harness-graph.py + fresh scaffolds)
+  hooks       shellcheck and PSScriptAnalyzer over the hook scripts
+
+    python scripts/ci_scope.py --base SHA --head SHA [--event push] [--ref refs/heads/main]
+    python scripts/ci_scope.py --files README.md tools/harness-view/src/scan.rs
+    python scripts/ci_scope.py --self-test
+
+In CI the inputs come from the environment (CI_EVENT, CI_REF, CI_BASE, CI_HEAD), never from
+template expansion into the script, so a crafted ref name is data.
+"""
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import os
+import pathlib
+import subprocess
+import sys
+from collections.abc import Callable, Iterable
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+JOBS = ("guardrails", "mermaid", "rust", "parity", "hooks")
+ZERO_SHA = "0" * 40
+
+# A change to any of these re-runs everything: they decide what every other job does.
+FULL = (".github/workflows/*", ".github/actions/*", ".github/codeql/*", "scripts/ci_scope.py",
+        "scripts/gate_prereq.py")
+
+# pattern -> the jobs a change matching it needs. The FIRST matching rule decides; fnmatch's `*`
+# crosses `/`. Order therefore matters: a narrow exception sits above the broad rule it carves out.
+RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    # The skill a harness is scaffolded from: the eval fires payloads at its hooks, and the
+    # parity gate scans a fresh scaffold with both scanners.
+    ("harness-bootstrap/assets/*", ("guardrails", "parity")),
+    ("harness-bootstrap/scripts/*", ("guardrails", "parity")),
+    ("harness-bootstrap/*", ()),                    # SKILL.md, README, CHANGELOG: cheap gates
+    ("eval/*", ("guardrails", "parity")),           # parity loads the eval's scaffold vars
+    ("benchmark/*", ("guardrails",)),
+    ("scripts/check_integration.py", ("guardrails",)),
+    ("tools/harness-view/*.md", ()),                # the viewer's README, SCHEMA, CHANGELOG
+    ("tools/harness-view/*", ("rust", "parity")),
+    ("scripts/check_graph_parity.py", ("parity",)),
+    ("scripts/check_mermaid.py", ("mermaid",)),
+    ("scripts/check_shell.py", ("hooks",)),
+    ("scripts/check_ps.py", ("hooks",)),
+    # Known, and covered by the always-on gates job alone.
+    ("scripts/*", ()),
+    ("spec-builder/*", ()),
+    ("plugins/*", ()),                              # generated; build_plugins --check gates it
+    (".claude-plugin/*", ()),
+    (".agents/*", ()),
+    (".claude/*", ()),
+    ("docs/*", ()),
+    ("site/*", ()),
+    ("presentation/*", ()),
+    ("video/*", ()),
+    ("*.md", ()),
+    (".github/*", ()),                              # FUNDING.yml, issue templates
+    (".gitignore", ()),
+    (".gitattributes", ()),
+)
+# Added on top of whichever rule decided: a hook script is linted wherever it lives.
+ALSO: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("*.sh", ("hooks",)),
+    ("*.ps1", ("hooks",)),
+)
+
+
+def has_mermaid(rel: str) -> bool:
+    """True when the file as it is now carries a mermaid block. A deleted file has none."""
+    p = ROOT / rel
+    try:
+        return "```mermaid" in p.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+
+
+def classify(files: Iterable[str], forced: str | None = None,
+             mermaid: Callable[[str], bool] = has_mermaid) -> tuple[dict[str, bool], list[str]]:
+    """-> ({job: needed}, reasons). `forced` names a reason to run everything regardless."""
+    files = sorted({f.replace("\\", "/").removeprefix("./") for f in files if f})
+    if forced:
+        return {j: True for j in JOBS}, [f"full run: {forced}"]
+    if not files:
+        return {j: True for j in JOBS}, ["full run: the change set is empty, so nothing narrows "
+                                         "it"]
+    need = {j: False for j in JOBS}
+    reasons: list[str] = []
+    for f in files:
+        if any(fnmatch.fnmatchcase(f, p) for p in FULL):
+            return {j: True for j in JOBS}, [f"full run: {f} changes the CI itself"]
+        rule = next((jobs for pat, jobs in RULES if fnmatch.fnmatchcase(f, pat)), None)
+        if rule is None:
+            return {j: True for j in JOBS}, [f"full run: no rule knows {f}, and unknown means "
+                                             f"full"]
+        also = [j for pat, jobs in ALSO if fnmatch.fnmatchcase(f, pat) for j in jobs]
+        for jobs in (rule, also):
+            for j in jobs:
+                if not need[j]:
+                    reasons.append(f"{j}: {f}")
+                need[j] = True
+        if f.endswith(".md") and not need["mermaid"] and mermaid(f):
+            need["mermaid"] = True
+            reasons.append(f"mermaid: {f} carries a mermaid block")
+    return need, reasons
+
+
+def changed_files(base: str, head: str) -> list[str] | None:
+    """-> the files changed between base and head, or None when that cannot be computed."""
+    if not base or not head or base == ZERO_SHA:
+        return None
+    try:
+        r = subprocess.run(["git", "diff", "--name-only", "--no-renames", f"{base}...{head}"],
+                           cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=120)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if r.returncode != 0:
+        return None
+    return [line.strip() for line in r.stdout.splitlines() if line.strip()]
+
+
+# (label, files, jobs that MUST be on, jobs that MUST be off). A row that loses a required job is
+# exactly the regression this file can introduce: a change merged without the check it needed.
+SELF_TEST = (
+    ("docs only", ["README.md", "docs/RELEASING.md", "site/index.html"], (), JOBS),
+    ("docs with a diagram", ["docs/FLOWS.md"], ("mermaid",),
+     ("guardrails", "rust", "parity", "hooks")),
+    ("viewer source", ["tools/harness-view/src/scan.rs"], ("rust", "parity"),
+     ("guardrails", "mermaid", "hooks")),
+    ("viewer docs", ["tools/harness-view/SCHEMA.md"], (), JOBS),
+    ("hook asset", ["harness-bootstrap/assets/claude/hooks/guard-egress.sh"],
+     ("guardrails", "parity", "hooks"), ("rust",)),
+    ("scaffolder", ["harness-bootstrap/scripts/scaffold.py"], ("guardrails", "parity"), ("rust",)),
+    ("eval", ["eval/guardrail_eval.py"], ("guardrails", "parity"), ("rust",)),
+    ("spec-builder", ["spec-builder/scripts/scaffold.py"], (), JOBS),
+    ("cheap gate", ["scripts/check_numbers.py"], (), JOBS),
+    ("repo hook", [".claude/hooks/guard-pr-merge.sh"], ("hooks",), ("guardrails", "rust")),
+    ("workflow", [".github/workflows/eval.yml"], JOBS, ()),
+    ("funding links", [".github/FUNDING.yml"], (), JOBS),
+    ("the scope rules", ["scripts/ci_scope.py"], JOBS, ()),
+    ("unknown file", ["Makefile"], JOBS, ()),
+    ("unknown folder", ["newthing/x.py"], JOBS, ()),
+)
+
+
+def self_test() -> list[str]:
+    problems = []
+    diagrams = {"docs/FLOWS.md"}
+    for label, files, on, off in SELF_TEST:
+        need, _ = classify(files, mermaid=lambda f: f in diagrams)
+        lost = [j for j in on if not need[j]]
+        extra = [j for j in off if need[j]]
+        if lost:
+            problems.append(f"{label} {files}: needs {lost} but they would be skipped")
+        if extra:
+            problems.append(f"{label} {files}: runs {extra}, which nothing in it touches")
+    for reason in ("schedule", "tag"):
+        need, _ = classify(["README.md"], forced=reason)
+        if not all(need.values()):
+            problems.append(f"a forced full run ({reason}) skipped a job")
+    need, _ = classify([])
+    if not all(need.values()):
+        problems.append("an empty or unknown change set skipped a job instead of running all")
+    if changed_files(ZERO_SHA, "HEAD") is not None:
+        problems.append("a new branch (zero base) produced a diff instead of a full run")
+    return problems
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Which eval.yml jobs does this change need?")
+    ap.add_argument("--files", nargs="*", help="classify these paths instead of a git diff")
+    ap.add_argument("--base", default=os.environ.get("CI_BASE", ""))
+    ap.add_argument("--head", default=os.environ.get("CI_HEAD", ""))
+    ap.add_argument("--event", default=os.environ.get("CI_EVENT", ""))
+    ap.add_argument("--ref", default=os.environ.get("CI_REF", ""))
+    ap.add_argument("--github-output", default=os.environ.get("GITHUB_OUTPUT", ""),
+                    help="append name=value lines here (default: $GITHUB_OUTPUT)")
+    ap.add_argument("--self-test", action="store_true", help="run only the self-test")
+    a = ap.parse_args()
+
+    problems = self_test()
+    if problems:
+        print("FAIL: ci_scope self-test - a change could skip a check it needs:")
+        for p in problems:
+            print(f"  {p}")
+        return 1
+    print(f"  self-test: {len(SELF_TEST)} change sets each select exactly the jobs they need")
+    if a.self_test:
+        return 0
+
+    forced = None
+    files: list[str] = []
+    if a.files is not None:
+        files = a.files
+    elif a.event in ("schedule", "workflow_dispatch"):
+        forced = f"{a.event} event"
+    elif a.ref.startswith("refs/tags/"):
+        forced = f"tag {a.ref[len('refs/tags/'):]}"
+    else:
+        got = changed_files(a.base, a.head)
+        if got is None:
+            forced = (f"no diff between {a.base[:12] or '?'} and {a.head[:12] or '?'} could be "
+                      f"computed")
+        else:
+            files = got
+            print(f"  {len(files)} changed file(s) between {a.base[:12]} and {a.head[:12]}")
+
+    need, reasons = classify(files, forced)
+    for r in reasons:
+        print(f"  {r}")
+    print("  jobs: " + ", ".join(f"{j}={'on' if v else 'off'}" for j, v in need.items()))
+    if a.github_output:
+        try:
+            with open(a.github_output, "a", encoding="utf-8", newline="\n") as f:
+                for j, v in need.items():
+                    f.write(f"{j}={'true' if v else 'false'}\n")
+        except OSError as e:
+            print(f"error: cannot write {a.github_output}: {e}", file=sys.stderr)
+            return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

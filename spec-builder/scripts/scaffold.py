@@ -9,6 +9,14 @@ resolving conditional blocks. Never overwrites an existing file unless --force:
 existing files are reported as KEPT (identical) or CONFLICT (differs), which is
 what reconciliation on an existing spec set needs.
 
+All or nothing. A run first PLANS every file (destination, bytes, mode) and
+VALIDATES the plan - unresolved variables in a path or a body, a destination
+outside the target, two entries writing one path. Any problem refuses the run
+before a byte is written, so a failed run leaves an existing docs/specs/ exactly
+as it was. A valid plan is STAGED in a temporary folder inside the target, then
+APPLIED by renaming each file into place; if applying fails part-way, the files
+already moved are rolled back.
+
 Sections are SELECTIVE, and the selection has to be a recorded decision before
 anything is written: see the section-selection gate below.
 
@@ -46,13 +54,14 @@ Manifest (assets/manifest.json) entries:
 from __future__ import annotations
 
 import argparse
-import filecmp
 import json
 import os
 import re
 import shutil
 import stat
 import sys
+import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 
 VAR_RE = re.compile(r"\{\{([A-Z0-9_]+)\}\}")
@@ -66,6 +75,83 @@ BLOCK_RE = re.compile(
 
 class ScaffoldError(Exception):
     pass
+
+
+@dataclass
+class Planned:
+    """One file a run will write: where, what, and whether it is executable."""
+    rel: str
+    dest: Path
+    payload: bytes
+    executable: bool
+
+
+def within(path: Path, root: Path) -> bool:
+    """True when `path` stays inside `root` once `..` and links are resolved."""
+    try:
+        path.resolve().relative_to(root.resolve())
+        return True
+    except ValueError:
+        return False
+
+
+EXEC_BITS = stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
+
+
+def apply_plan(plan: list[Planned], target: Path) -> None:
+    """Stage every payload, then move each into place; on any failure undo what was moved.
+
+    The staging folder sits inside the target so every move is a same-volume rename. Files a run
+    replaces (--force) are moved aside first and restored on rollback; folders the run created
+    are removed again if they end up empty.
+    """
+    if not plan:
+        return
+    target.mkdir(parents=True, exist_ok=True)
+    stage = Path(tempfile.mkdtemp(prefix=".spec-builder-stage-", dir=target))
+    applied: list[tuple[Path, Path | None]] = []
+    created: list[Path] = []
+    try:
+        staged: list[tuple[Path, Planned]] = []
+        for i, f in enumerate(plan):
+            tmp = stage / f"new-{i:04d}"
+            tmp.write_bytes(f.payload)
+            if f.executable:
+                tmp.chmod(tmp.stat().st_mode | EXEC_BITS)
+            staged.append((tmp, f))
+        for i, (tmp, f) in enumerate(staged):
+            missing = [d for d in (f.dest.parent, *f.dest.parent.parents)
+                       if not d.exists() and within(d, target)]
+            f.dest.parent.mkdir(parents=True, exist_ok=True)
+            created.extend(reversed(missing))
+            backup = None
+            if f.dest.exists():
+                backup = stage / f"old-{i:04d}"
+                os.replace(f.dest, backup)
+            try:
+                os.replace(tmp, f.dest)
+            except OSError:
+                if backup is not None:
+                    os.replace(backup, f.dest)
+                raise
+            applied.append((f.dest, backup))
+    except OSError:
+        for dest, backup in reversed(applied):
+            try:
+                if backup is not None:
+                    os.replace(backup, dest)
+                else:
+                    dest.unlink(missing_ok=True)
+            except OSError:
+                pass
+        for d in reversed(created):
+            try:
+                d.rmdir()
+            except OSError:
+                pass
+        raise
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
 
 
 def resolve_blocks(text: str, flags: set[str]) -> str:
@@ -445,9 +531,23 @@ def main() -> int:
     if not manifest_path.is_file():
         raise ScaffoldError(f"manifest not found: {manifest_path}")
 
-    cfg = json.loads(args.vars.read_text(encoding="utf-8"))
-    variables: dict[str, str] = cfg.get("vars", {})
-    flags: set[str] = {f.lower() for f in cfg.get("flags", [])}
+    try:
+        cfg = json.loads(args.vars.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise ScaffoldError(f"vars file not found: {args.vars}")
+    except UnicodeDecodeError as e:
+        raise ScaffoldError(f"{args.vars} is not UTF-8 text ({e.reason} at byte {e.start})")
+    except json.JSONDecodeError as e:
+        raise ScaffoldError(f"{args.vars} is not valid JSON: {e}")
+    if not isinstance(cfg, dict):
+        raise ScaffoldError(f"{args.vars} must be a JSON object with \"vars\" and \"flags\"")
+    variables = cfg.get("vars", {})
+    raw_flags = cfg.get("flags", [])
+    if not isinstance(variables, dict):
+        raise ScaffoldError(f'{args.vars}: "vars" must be an object of NAME -> value')
+    if not isinstance(raw_flags, list) or not all(isinstance(f, str) for f in raw_flags):
+        raise ScaffoldError(f'{args.vars}: "flags" must be a list of strings')
+    flags: set[str] = {f.lower() for f in raw_flags}
     flag_problems = validate_flags(flags)
     if flag_problems:
         for problem in flag_problems:
@@ -471,7 +571,10 @@ def main() -> int:
         for problem in module_problems:
             print(f"FAIL: {problem}", file=sys.stderr)
         return 1
-    manifest: list[dict] = json.loads(manifest_path.read_text(encoding="utf-8"))["files"]
+    try:
+        manifest: list[dict] = json.loads(manifest_path.read_text(encoding="utf-8"))["files"]
+    except (ValueError, KeyError, TypeError) as e:
+        raise ScaffoldError(f"{manifest_path} is not a valid manifest: {type(e).__name__}: {e}")
 
     target = args.target.resolve()
 
@@ -492,8 +595,6 @@ def main() -> int:
         if problems:
             refuse_selection(target, problems, optional_sections)
             return 1
-
-    target.mkdir(parents=True, exist_ok=True)
 
     added: list[str] = []
     kept: list[str] = []
@@ -532,6 +633,10 @@ def main() -> int:
 
     disabled_skips: list[str] = []
 
+    # ---- plan: every file, its bytes and its destination, before anything is written ----
+    plan: list[Planned] = []
+    problems: list[str] = []
+    claimed: dict[str, str] = {}
     for entry in manifest:
         src_rel = entry["src"]
         if args.only and not src_rel.startswith(args.only):
@@ -547,17 +652,35 @@ def main() -> int:
         if not src.is_file():
             raise ScaffoldError(f"manifest points at a missing asset: {src}")
 
-        dest_rel = entry["dest"]
-        dest_rel, _ = substitute(dest_rel, variables, src_rel)  # dest may be parameterised
+        # The destination may be parameterised, and a placeholder left in a PATH is the same
+        # failure as one left in a body: it used to be discarded here and written as a file
+        # literally named {{VAR}}.
+        dest_rel, dest_missing = substitute(entry["dest"], variables, src_rel)
+        if dest_missing:
+            all_missing.setdefault(src_rel, set()).update(dest_missing)
         do_subst = entry.get("subst", True)
 
         # One manifest entry can land in several places: a module-owned section is written once
         # per --module. Without --module this is the single unchanged dest it always was.
         for dest_rel, module_vars in dest_plan(dest_rel.replace("\\", "/"), modules):
             dest = target / dest_rel
+            if not within(dest, target):
+                problems.append(f"{src_rel}: destination `{dest_rel}` resolves outside the "
+                                f"target {target}")
+                continue
+            key = os.path.normcase(str(dest.resolve()))
+            if key in claimed:
+                problems.append(f"{src_rel} and {claimed[key]} both write `{dest_rel}`")
+                continue
+            claimed[key] = src_rel
 
             if do_subst:
-                raw = src.read_text(encoding="utf-8")
+                try:
+                    raw = src.read_text(encoding="utf-8")
+                except UnicodeDecodeError as e:
+                    raise ScaffoldError(f"asset {src_rel} is not UTF-8 text ({e.reason} at byte "
+                                        f"{e.start}); mark it \"subst\": false to copy it "
+                                        f"verbatim")
                 body = resolve_blocks(raw, flags)
                 body, missing = substitute(body, {**variables, **module_vars}, src_rel)
                 if missing:
@@ -568,6 +691,10 @@ def main() -> int:
             else:
                 payload = verbatim_payload(src)
 
+            if dest.is_dir():
+                problems.append(f"`{dest_rel}` is a directory in the target, so {src_rel} "
+                                f"cannot be written there")
+                continue
             if dest.exists():
                 existing = dest.read_bytes()
                 if existing == payload:
@@ -577,12 +704,30 @@ def main() -> int:
                 if not args.force:
                     continue
 
-            if not args.dry_run:
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                dest.write_bytes(payload)
-                if entry.get("exec"):
-                    dest.chmod(dest.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-            added.append(dest_rel)
+            plan.append(Planned(dest_rel, dest, payload, bool(entry.get("exec"))))
+
+    # ---- validate: any problem refuses the whole run, so nothing is half-written ----
+    if all_missing or problems:
+        if all_missing:
+            print("\nUNRESOLVED VARIABLES - nothing was written:", file=sys.stderr)
+            for src_rel, keys in sorted(all_missing.items()):
+                print(f"  {src_rel}: {', '.join(sorted(keys))}", file=sys.stderr)
+        for problem in problems:
+            print(f"  {problem}", file=sys.stderr)
+        print("\nFAIL: the plan is invalid, so nothing was written"
+              + (" - add the missing variables to vars.json and re-run." if all_missing
+                 else "."), file=sys.stderr)
+        return 1
+
+    # ---- stage and apply ----
+    if not args.dry_run:
+        try:
+            apply_plan(plan, target)
+        except OSError as e:
+            print(f"FAIL: could not write the spec set ({type(e).__name__}: {e}). Every file "
+                  f"this run had moved into place was rolled back.", file=sys.stderr)
+            return 2
+    added = [f.rel for f in plan]
 
     # ---- report -------------------------------------------------------------
     def show(label: str, items: list[str]) -> None:
@@ -612,11 +757,6 @@ def main() -> int:
         print(f"\nSKIPPED by flags ({len(skipped)}): {', '.join(sorted(skipped)[:8])}"
               f"{' ...' if len(skipped) > 8 else ''}")
 
-    if all_missing:
-        print("\nUNRESOLVED VARIABLES - placeholders were left in place:")
-        for src_rel, keys in sorted(all_missing.items()):
-            print(f"  {src_rel}: {', '.join(sorted(keys))}")
-
     print(
         f"\nSummary: {len(added)} written, {len(kept)} kept, "
         f"{len(conflicts)} conflict, {len(skipped)} skipped by flags, "
@@ -629,15 +769,28 @@ def main() -> int:
             "(keep-adapt-add-flag) - never clobber content the user wrote. Re-run with\n"
             "--force only for files you have decided to replace."
         )
-    if all_missing:
-        print("\nFAIL: unresolved variables. Add them to vars.json and re-run.")
-        return 1
     return 0
 
 
-if __name__ == "__main__":
+def cli() -> int:
+    """main() with one-line errors: an agent reads stderr, and a traceback is noise to it."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     try:
-        sys.exit(main())
-    except ScaffoldError as e:
-        print(f"error: {e}", file=sys.stderr)
-        sys.exit(2)
+        return main()
+    except KeyboardInterrupt:
+        return 130
+    except (ScaffoldError, OSError, ValueError) as e:
+        print(f"error: {' '.join(str(e).split())}", file=sys.stderr)
+        return 2
+    except Exception as e:  # noqa: BLE001 - reported in one line; the traceback is opt-in
+        if os.environ.get("SPEC_BUILDER_DEBUG"):
+            raise
+        print(f"error: unexpected {type(e).__name__}: {' '.join(str(e).split())} "
+              f"(set SPEC_BUILDER_DEBUG=1 for the traceback)", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(cli())

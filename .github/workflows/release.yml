@@ -6,8 +6,17 @@ name: release
 # a version nobody could install and nobody could identify once installed. Automating it means the
 # failure cannot recur through forgetfulness.
 #
-# The gates run BEFORE the artifacts are built. A release that ships a harness whose guardrails do
-# not block is worse than no release: it looks armed and is not.
+# Three jobs, and nothing is published until all of them are green:
+#
+#   gates     every check a release must pass, then the skill zips, built once
+#   binaries  each advertised harness-view target, built AND run on its own OS
+#   publish   creates the release with every artifact at once
+#
+# The gates run BEFORE anything is built. A release that ships a harness whose guardrails do not
+# block is worse than no release: it looks armed and is not. The binaries are run natively before
+# publication for the same reason: a release page offering a download that does not start is a
+# promise the project broke in public. Publishing in one step at the end also closes the window in
+# which a release existed with only some of its files attached.
 
 on:
   push:
@@ -20,17 +29,21 @@ on:
         required: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
+  gates:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.13"
+
+      - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable
 
       - name: Resolve version from the tag
         id: v
@@ -52,17 +65,53 @@ jobs:
 
       # --- gates: these must pass before anything is packaged ---
 
-      - name: Gate - guardrail eval must be green
-        run: python eval/guardrail_eval.py
+      # Each of these runs ONCE. Their output is kept outside dist/ (package.py wipes dist/) and
+      # attached to the release after packaging, so the published evaluation and benchmark are
+      # the very runs that gated it, not a second run that could differ from the first.
+      #
+      # Both hook flavors, with the same assertion eval.yml makes: the eval skips the .ps1 half
+      # cleanly when no PowerShell is found, and a release must not certify a single flavor.
+      - name: Gate - guardrail eval must be green (both hook flavors)
+        run: |
+          set -o pipefail
+          python eval/guardrail_eval.py --flavor ps1 2>&1 | tee "$RUNNER_TEMP/eval.log"
+          grep -q -- "--- POSIX (.sh) ---"    "$RUNNER_TEMP/eval.log" || { echo "::error::the POSIX half did not run";      exit 1; }
+          grep -q -- "--- Windows (.ps1) ---" "$RUNNER_TEMP/eval.log" || { echo "::error::the PowerShell half did not run"; exit 1; }
 
       - name: Gate - benchmark must run clean
-        run: python benchmark/benchmark.py
+        run: |
+          set -o pipefail
+          python benchmark/benchmark.py 2>&1 | tee "$RUNNER_TEMP/benchmark.log"
 
       - name: Gate - preflight (semver, CHANGELOG section, manifest)
         run: python scripts/package.py --version "${{ steps.v.outputs.version }}" --check
 
-      - name: Gate - per-skill CHANGELOGs valid and carry this version
+      - name: Gate - versions, CHANGELOGs and manifests carry this version
         run: python scripts/validate_release.py "${{ steps.v.outputs.version }}"
+
+      # The plugins/ tree is what Cursor, Codex and the other Agent Plugins clients install. A
+      # release whose copy differs from the skills ships last month's instructions under this
+      # month's version number.
+      - name: Gate - the plugin tree matches the skills it packages
+        run: python scripts/build_plugins.py --check
+
+      # The viewer's whole test suite, not just a build. Before this gate a release could compile
+      # every binary while a failing Rust test went unnoticed, because nothing in any workflow ran
+      # `cargo test`.
+      - name: Gate - harness-view tests must pass
+        working-directory: tools/harness-view
+        run: cargo test --locked
+
+      # Known-vulnerable dependencies, from the RustSec advisory database. cargo-audit is
+      # installed as a tool at a pinned version; it reads Cargo.lock, so it needs no config.
+      - name: Gate - no dependency with a known advisory
+        working-directory: tools/harness-view
+        run: |
+          cargo install cargo-audit --locked --version 0.23.0
+          cargo audit
+
+      - name: Gate - both graph scanners agree byte for byte
+        run: python scripts/check_graph_parity.py --require
 
       # --- build ---
 
@@ -70,24 +119,24 @@ jobs:
         run: python scripts/package.py --version "${{ steps.v.outputs.version }}"
 
       # Every release carries the eval and benchmark output for the exact commit it was cut from,
-      # so the eval result and the numbers are provable per version, not just at head. package.py wipes
-      # dist/ on build, so these are written AFTER it. They ship as release assets, not installables.
-      - name: Capture the eval and benchmark for this release
+      # so the eval result and the numbers are provable per version, not just at head. They ship as
+      # release assets, not installables.
+      - name: Attach the gating eval and benchmark output
         run: |
           V="${{ steps.v.outputs.version }}"
           {
             echo "# Guardrail eval - v$V"
             echo '```'
-            python eval/guardrail_eval.py 2>&1
+            cat "$RUNNER_TEMP/eval.log"
             echo '```'
           } > "dist/eval-results.md"
           {
             echo "# Benchmark - v$V"
             echo '```'
-            python benchmark/benchmark.py 2>&1
+            cat "$RUNNER_TEMP/benchmark.log"
             echo '```'
           } > "dist/benchmark-results.md"
-          echo "captured eval-results.md and benchmark-results.md"
+          echo "attached eval-results.md and benchmark-results.md"
 
       - name: Assert VERSION is inside every archive
         run: |
@@ -122,40 +171,32 @@ jobs:
             echo "- \`unzip spec-builder-v${{ steps.v.outputs.version }}.zip -d ~/.claude/skills/\`"
             echo "- Verify with \`sha256sum -c SHA256SUMS\`"
           } >> notes.md
-          cat notes.md
+          mv notes.md "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md"
 
-      - name: Publish the release with its artifacts
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          # notes.md is now assembled per-skill (release_notes.py), so there is no single
-          # hand-written theme line left to lift for the title - each skill's section says what
-          # changed in it. The tag is the title.
-          # Idempotent: a maintainer may have published the release by hand before this job ran.
-          # Creating over an existing release fails, so edit-and-clobber in that case instead.
-          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
-            gh release edit "${GITHUB_REF_NAME}" \
-              --title "${GITHUB_REF_NAME}" \
-              --notes-file notes.md
-            gh release upload "${GITHUB_REF_NAME}" dist/* --clobber
-          else
-            gh release create "${GITHUB_REF_NAME}" \
-              --title "${GITHUB_REF_NAME}" \
-              --notes-file notes.md \
-              dist/*
-          fi
-          echo "attached:"
-          gh release view "${GITHUB_REF_NAME}" --json assets -q '.assets[].name'
+      - name: Hand the skill artifacts to the publish job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: skills
+          path: dist/
+          if-no-files-found: error
 
-  # Standalone application builds. Separate job so a compiler problem on one OS cannot
-  # stop the skill zips from shipping, and so each target builds on its own runner
-  # rather than through a cross toolchain that would need its own maintenance.
+      - name: Hand the release notes to the publish job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notes
+          path: ${{ runner.temp }}/notes.md
+          if-no-files-found: error
+
+  # Standalone application builds, one runner per target, each on the OS and CPU it ships for.
+  # A binary is only "supported" here if it has been started on that platform: the two macOS
+  # targets used to be compiled and never run, because an arm64 runner cannot execute the x86_64
+  # slice. Each now has a native runner, so every advertised download is proven to start.
   #
-  # `needs: release` is deliberate: the gates (including the Cargo.toml version sync)
-  # live in that job, and the release has to exist before anything can be attached.
+  # A failure here fails the release: `publish` needs this job, so nothing is published while any
+  # advertised binary is broken.
   binaries:
-    needs: release
+    needs: gates
     strategy:
       fail-fast: false
       matrix:
@@ -163,10 +204,10 @@ jobs:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             ext: ".exe"
-          - os: macos-latest
+          - os: macos-latest            # arm64
             target: aarch64-apple-darwin
             ext: ""
-          - os: macos-latest
+          - os: macos-15-intel          # x86_64, so the Intel binary runs natively
             target: x86_64-apple-darwin
             ext: ""
           - os: ubuntu-latest
@@ -176,27 +217,16 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      - name: Resolve version from the tag
-        id: v
-        shell: bash
-        env:
-          INPUT_VERSION: ${{ github.event.inputs.version }}
-        run: |
-          if [ -n "$INPUT_VERSION" ]; then
-            V="$INPUT_VERSION"; V="${V#v}"
-          else
-            V="${GITHUB_REF_NAME#v}"
-          fi
-          echo "version=$V" >> "$GITHUB_OUTPUT"
-
       - name: Assert the crate version matches the release
         shell: bash
+        env:
+          V: ${{ needs.gates.outputs.version }}
         run: |
           # The binary stamps its own version from Cargo.toml, so a mismatch here
           # would ship an .exe whose Properties tab disagrees with the release page.
           CV=$(grep -m1 '^version = ' tools/harness-view/Cargo.toml | cut -d'"' -f2)
-          if [ "$CV" != "${{ steps.v.outputs.version }}" ]; then
-            echo "Cargo.toml is $CV but the release is ${{ steps.v.outputs.version }}" >&2
+          if [ "$CV" != "$V" ]; then
+            echo "Cargo.toml is $CV but the release is $V" >&2
             exit 1
           fi
           echo "crate version $CV matches the release"
@@ -215,29 +245,23 @@ jobs:
           # ship green. Harmless on non-Windows targets, which never embed one.
           HARNESS_VIEW_REQUIRE_RESOURCE: "1"
 
-      - name: Verify the built binary reports the release version
-        if: matrix.target == 'x86_64-pc-windows-msvc' || matrix.target == 'x86_64-unknown-linux-gnu'
-        shell: bash
-        run: |
-          # Only the natively-runnable targets: an aarch64 macOS runner cannot execute
-          # the x86_64 slice, so asserting there would be theatre.
-          BIN="tools/harness-view/target/${{ matrix.target }}/release/harness-view${{ matrix.ext }}"
-          OUT=$("$BIN" --version)
-          echo "$OUT"
-          [ "$OUT" = "harness-view ${{ steps.v.outputs.version }}" ]
-
       # --version proves what the binary PRINTS; this proves what Explorer's Properties
       # tab SHOWS. They come from different places (clap vs the compiled VERSIONINFO
       # resource), and only the second one is what a user calls "the file's metadata".
       # Nothing asserted it before, and build.rs used to swallow a failed embed, so an
       # exe with blank or stale Properties could ship while every gate stayed green.
-      - name: Verify the exe file metadata carries the release version
+      # The licence is read from Cargo.toml for the same reason the version is: the
+      # Properties tab once said "MIT licensed" while the crate was AGPL-3.0-only.
+      # build.rs writes LegalCopyright as "Licensed under " + CARGO_PKG_LICENSE.
+      - name: Verify the exe file metadata carries the release version and licence
         if: matrix.target == 'x86_64-pc-windows-msvc'
         shell: pwsh
+        env:
+          V: ${{ needs.gates.outputs.version }}
         run: |
-          $v = "${{ steps.v.outputs.version }}"
+          $v = $env:V
           $i = (Get-Item "tools/harness-view/target/${{ matrix.target }}/release/harness-view.exe").VersionInfo
-          "FileVersion=$($i.FileVersion) ProductVersion=$($i.ProductVersion) ProductName=$($i.ProductName)"
+          "FileVersion=$($i.FileVersion) ProductVersion=$($i.ProductVersion) ProductName=$($i.ProductName) LegalCopyright=$($i.LegalCopyright)"
           if ($i.FileVersion -ne $v -or $i.ProductVersion -ne $v) {
             Write-Error "VERSIONINFO says FileVersion=$($i.FileVersion) ProductVersion=$($i.ProductVersion), the release is $v - the Properties tab would lie about what this file is"
             exit 1
@@ -246,11 +270,22 @@ jobs:
             Write-Error "ProductName=$($i.ProductName), expected harness-view"
             exit 1
           }
+          $m = Select-String -Path tools/harness-view/Cargo.toml -Pattern '^license\s*=\s*"([^"]+)"' | Select-Object -First 1
+          if (-not $m) {
+            Write-Error "tools/harness-view/Cargo.toml has no license = line to compare against"
+            exit 1
+          }
+          $want = "Licensed under $($m.Matches[0].Groups[1].Value)"
+          if ($i.LegalCopyright -ne $want) {
+            Write-Error "LegalCopyright='$($i.LegalCopyright)', expected '$want' from Cargo.toml - the Properties tab would misstate the licence"
+            exit 1
+          }
 
       - name: Package
         shell: bash
+        env:
+          V: ${{ needs.gates.outputs.version }}
         run: |
-          V="${{ steps.v.outputs.version }}"
           NAME="harness-view-$V-${{ matrix.target }}"
           mkdir -p "stage/$NAME"
           cp "tools/harness-view/target/${{ matrix.target }}/release/harness-view${{ matrix.ext }}" "stage/$NAME/"
@@ -269,38 +304,99 @@ jobs:
           cd ..
           ls -la out/
 
-      - name: Assert VERSION is inside the archive
+      # Unpack the archive that will be published and run the binary FROM it, on this
+      # target's own OS and CPU. The staging folder and the target/ directory prove
+      # nothing about what was actually packed.
+      - name: Smoke-test the packaged binary natively
         shell: bash
+        env:
+          V: ${{ needs.gates.outputs.version }}
         run: |
-          # Read it back OUT OF the archive, not from the staging folder - the staging
-          # folder proves nothing about what was actually packed.
-          V="${{ steps.v.outputs.version }}"
           NAME="harness-view-$V-${{ matrix.target }}"
+          SMOKE="$RUNNER_TEMP/smoke"
+          # Git Bash on Windows hands RUNNER_TEMP over as D:\a\_temp; normalise it once.
+          if command -v cygpath >/dev/null; then SMOKE=$(cygpath -u "$SMOKE"); fi
+          rm -rf "$SMOKE" && mkdir -p "$SMOKE"
           if [ "${{ matrix.os }}" = "windows-latest" ]; then
-            GOT=$(7z e -so "out/$NAME.zip" "$NAME/VERSION" 2>/dev/null | tr -d '\r\n')
+            7z x -o"$SMOKE" "out/$NAME.zip" >/dev/null
           else
-            GOT=$(tar -xzOf "out/$NAME.tar.gz" "$NAME/VERSION" | tr -d '\r\n')
+            tar -xzf "out/$NAME.tar.gz" -C "$SMOKE"
           fi
+
+          GOT=$(tr -d '\r\n' < "$SMOKE/$NAME/VERSION")
           echo "archive VERSION: $GOT"
-          [ "$GOT" = "$V" ] || { echo "archive VERSION says '$GOT', expected '$V'" >&2; exit 1; }
+          [ "$GOT" = "$V" ] || { echo "::error::archive VERSION says '$GOT', expected '$V'"; exit 1; }
+
+          BIN="$SMOKE/$NAME/harness-view${{ matrix.ext }}"
+          if [ "$(uname -s)" = "Darwin" ]; then file "$BIN"; fi
+          OUT=$("$BIN" --version | tr -d '\r')
+          echo "$OUT"
+          [ "$OUT" = "harness-view $V" ] || { echo "::error::${{ matrix.target }} prints '$OUT', expected 'harness-view $V'"; exit 1; }
+
+          # One real unit of work: scan the test fixture (copied, so the checkout is never
+          # written to) and require a graph with nodes in it.
+          cp -R tools/harness-view/tests/fixture "$SMOKE/fixture"
+          "$BIN" scan "$SMOKE/fixture" -o "$SMOKE/graph.json"
+          grep -q '"nodes"' "$SMOKE/graph.json" || { echo "::error::scan wrote no graph"; exit 1; }
+          echo "${{ matrix.target }}: starts, reports $V, and scans"
 
       - name: Checksum
         shell: bash
         run: |
           cd out
-          for f in *; do
+          for f in ./*; do
+            f=${f#./}
             if command -v sha256sum >/dev/null; then sha256sum "$f" > "$f.sha256";
             else shasum -a 256 "$f" > "$f.sha256"; fi
           done
-          cat *.sha256
+          cat ./*.sha256
 
-      - name: Attach to the release
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
+      - name: Hand the binary to the publish job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bin-${{ matrix.target }}
+          path: out/
+          if-no-files-found: error
+
+  publish:
+    needs: [gates, binaries]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Collect every artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: collected
+
+      - name: Publish the release with all of its artifacts
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # --clobber keeps this idempotent, matching how the skill zips are attached:
-          # a re-run of the workflow replaces the asset instead of failing on a duplicate.
-          gh release upload "${GITHUB_REF_NAME}" out/* --clobber
-          echo "attached $(ls out | tr '\n' ' ')"
+          mkdir -p release
+          cp collected/skills/* release/
+          cp collected/bin-*/* release/
+          N=$(find release -maxdepth 1 -type f -name 'harness-view-*' ! -name '*.sha256' | wc -l)
+          [ "$N" -eq 4 ] || { echo "::error::expected 4 harness-view archives, found $N"; ls -la release; exit 1; }
+          ls -la release
+          # notes.md is assembled per-skill (release_notes.py), so there is no single
+          # hand-written theme line left to lift for the title - each skill's section says what
+          # changed in it. The tag is the title.
+          # Idempotent: a maintainer may have published the release by hand before this job ran.
+          # Creating over an existing release fails, so edit-and-clobber in that case instead.
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release edit "${GITHUB_REF_NAME}" \
+              --title "${GITHUB_REF_NAME}" \
+              --notes-file collected/notes/notes.md
+            gh release upload "${GITHUB_REF_NAME}" release/* --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" \
+              --title "${GITHUB_REF_NAME}" \
+              --notes-file collected/notes/notes.md \
+              release/*
+          fi
+          echo "attached:"
+          gh release view "${GITHUB_REF_NAME}" --json assets -q '.assets[].name'

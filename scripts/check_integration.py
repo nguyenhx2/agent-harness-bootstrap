@@ -305,7 +305,7 @@ def self_test(checker) -> list[str]:
             if "docs/blob.bin" in got:
                 dead.append("the crlf scan reported a binary file as a CRLF text file")
     r = subprocess.run([sys.executable, str(CHECKER), "--self-test"], capture_output=True,
-                       text=True)
+                       text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
         dead.append("harness-check.py --self-test failed:\n" + r.stdout + r.stderr)
     return dead
