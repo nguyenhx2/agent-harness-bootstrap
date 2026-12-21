@@ -1,0 +1,48 @@
+{
+  "comment": "The one source for every model price, ratio and context figure the harness publishes. scripts/check_numbers.py derives the cost-model table and every quoted ratio from this file, so changing a number here turns that gate red until the docs follow. Prices are USD per million tokens on the Claude API. default_effort is the Claude Code default; the Claude API default for fable is high. 'from' is true where the pricing page says 'from' (haiku is priced by prompt length: these are the rates up to 100,000 prompt tokens, and a prompt over that pays 5x). No date field on purpose: this file is committed, and the source URL is the provenance.",
+  "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+  "models_source": "https://platform.claude.com/docs/en/models/overview",
+  "effort_source": "https://code.claude.com/docs/en/model-config",
+  "models": {
+    "fable": {
+      "label": "Claude Fable 5.2",
+      "id": "claude-fable-5-2",
+      "input": 8,
+      "output": 40,
+      "cache_read": 0.2,
+      "context": "1M",
+      "default_effort": "medium",
+      "from": false
+    },
+    "opus": {
+      "label": "Claude Opus 5.5",
+      "id": "claude-opus-5-5",
+      "input": 4,
+      "output": 20,
+      "cache_read": 0.2,
+      "context": "1M",
+      "default_effort": "medium",
+      "from": false
+    },
+    "sonnet": {
+      "label": "Claude Sonnet 5.5",
+      "id": "claude-sonnet-5-5",
+      "input": 2,
+      "output": 10,
+      "cache_read": 0.1,
+      "context": "1M",
+      "default_effort": "medium",
+      "from": false
+    },
+    "haiku": {
+      "label": "Claude Haiku 5.5",
+      "id": "claude-haiku-5-5",
+      "input": 0.1,
+      "output": 0.5,
+      "cache_read": 0.01,
+      "context": "1M",
+      "default_effort": "medium",
+      "from": true
+    }
+  }
+}
