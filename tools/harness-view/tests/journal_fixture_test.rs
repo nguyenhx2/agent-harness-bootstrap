@@ -87,11 +87,7 @@ fn symlink(target: &str, link: &Path) -> std::io::Result<()> {
 /// Cases journal.rs is known to answer differently from harness-toggle.py,
 /// each with the reason. The test fails on any other disagreement, and on a
 /// listed one that has started to agree - so this list only ever shrinks.
-const KNOWN: &[(&str, &str)] = &[(
-    "a moved relative link that dangles in quarantine",
-    "recover_locked tests `to.exists()`, which follows the link: a dangling one reads as absent, \
-     the move back is skipped and the journal removed (harness-toggle.py uses lexists)",
-)];
+const KNOWN: &[(&str, &str)] = &[];
 
 #[test]
 fn journal_matches_the_shared_fixtures() {
