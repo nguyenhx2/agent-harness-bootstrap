@@ -71,10 +71,6 @@ inspected repository merely because it has an expected name.
   repository (`docs/tasks/master-plan.md`, `docs/specs`, ...). A bootstrapped repository records
   no harness version, so the paths are the only honest test; a missing one disables the
   operation with the path and a pointer to `/harness-update`.
-- **`harness-check.py` is not bundled.** Its spec check loads the repository's own
-  `.claude/scripts/spec-check.py` before the copy beside it, which is the execution this ADR rules
-  out. The Assess page is the native port of the checker, so nothing is lost; the script needs to
-  prefer its sibling before it can be bundled.
 - **Cancel (point 6)** ends the tree with `%SystemRoot%\System32\taskkill.exe /T /F` on Windows
   and SIGKILL to the child's own process group elsewhere. A job object would also catch a
   grandchild that broke away from the tree, but needs `windows-sys` features the workspace does
@@ -84,6 +80,7 @@ inspected repository merely because it has an expected name.
   `verify-plan.py` and `task.py` run git in the repository, and a repository's own git config can
   name a command.
 - **The editors** (steps, roster, reference, instruction) and the toggle are native operations in
-  the sense of point 2 but keep their own plan, diff and confirmation in the detail pane (slice
-  B2) rather than entries in `operations.json`; the catalogue's one native entry is
-  `graph-write`.
+  the sense of point 2 but keep their own plan and confirmation (slice B2) rather than entries in
+  `operations.json`: each editor shows its diff before the save, and the toggle asks in the shared
+  confirmation dialog with the files it changes and, for a protected item, the typed phrase. The
+  catalogue's one native entry is `graph-write`.

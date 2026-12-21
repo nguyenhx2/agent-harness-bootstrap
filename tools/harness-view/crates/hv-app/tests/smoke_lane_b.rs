@@ -44,6 +44,8 @@ fn lane_b_presets_draw_at_every_width() {
         ("editors:reference", "ja", 375, 800),
         ("editors:instruction", "en", 1440, 900),
         ("editors:error", "ja", 1024, 768),
+        ("editors:toggle-hard", "en", 375, 800),
+        ("editors:toggle-soft", "ja", 1440, 900),
         ("operations:normal", "en", 1440, 900),
         ("operations:plan", "ja", 375, 800),
         ("operations:running", "en", 1024, 768),

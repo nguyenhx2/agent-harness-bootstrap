@@ -1,10 +1,8 @@
-// What the four editor dialogs and the detail pane's toggle share (slice B2): the editors'
-// state, the diff a save would make, and the toggle's plan and confirmation. The toggle is asked
-// inline in the detail pane rather than in the shared ConfirmDialog, because that dialog's
-// accepted callback belongs to the shell. Data comes from hv_core::view::editors through
-// `EditorState`; nothing here decides anything.
+// What the four editor dialogs share (slice B2): the editors' state and the diff a save would
+// make. The toggle asks in the shared ConfirmDialog (src/pages/editors.rs fills it). Data comes
+// from hv_core::view::editors through `EditorState`; nothing here decides anything.
 
-import { LineEdit, Palette } from "std-widgets.slint";
+import { Palette } from "std-widgets.slint";
 import { Theme } from "../common/theme.slint";
 import { Btn } from "../common/button.slint";
 import { InfoBar } from "../common/infobar.slint";
@@ -63,18 +61,6 @@ export global EditorState {
     in property <string> ref-change;
     // Instruction.
     in-out property <string> text;
-    // The toggle of the selected node.
-    in property <bool> toggle-open;
-    // The node the toggle is for: the pane shows the panel only while that node is selected.
-    in property <string> toggle-node;
-    in property <bool> toggle-enable;
-    in property <bool> toggle-hard;
-    in property <string> toggle-name;
-    in property <string> toggle-phrase;
-    in property <[string]> toggle-files;
-    in property <string> toggle-problem;
-    in-out property <string> toggle-reason;
-    in-out property <string> toggle-typed;
     // The last write's result.
     in property <string> notice;
 
@@ -93,9 +79,6 @@ export global EditorState {
     callback text-edited(string);
     callback save();
     callback close();
-    callback toggle-reason-edited(string);
-    callback toggle-confirm(string);
-    callback toggle-cancel();
     callback dismiss();
 }
 
@@ -176,92 +159,5 @@ export component EditorButtons inherits HorizontalLayout {
         text: @tr("Save");
         enabled: EditorState.changed;
         clicked => { EditorState.save(); }
-    }
-}
-
-// The toggle's plan and confirmation, in the detail pane under its buttons. A HARD item keeps
-// the button disabled until the phrase is typed exactly; hv-core checks it again.
-export component TogglePanel inherits Rectangle {
-    border-width: 1px;
-    border-color: EditorState.toggle-hard ? Theme.critical : Theme.stroke;
-    border-radius: 6px;
-    background: Theme.surface;
-    VerticalLayout {
-        padding: 12px;
-        spacing: 10px;
-        Text {
-            text: EditorState.toggle-enable ? @tr("Enable {}?", EditorState.toggle-name) : @tr("Disable {}?", EditorState.toggle-name);
-            font-weight: 600;
-            wrap: word-wrap;
-        }
-        Text {
-            text: EditorState.toggle-enable ? @tr("It moves back where it was, and a hook's registration returns to settings.json.")
-                : @tr("It is parked in .claude/disabled/ and recorded in disabled.json, so enabling it restores it exactly.");
-            wrap: word-wrap;
-        }
-        VerticalLayout {
-            spacing: 2px;
-            Text {
-                text: @tr("Files it changes");
-                color: Theme.muted-text;
-                font-size: 12px;
-            }
-            for f in EditorState.toggle-files: Text {
-                text: f;
-                font-family: Theme.mono-font;
-                font-size: 12px;
-                wrap: word-wrap;
-            }
-        }
-        if !EditorState.toggle-enable: VerticalLayout {
-            spacing: 4px;
-            Text {
-                text: @tr("Reason (kept in disabled.json)");
-                font-size: 12px;
-                color: Theme.muted-text;
-            }
-            LineEdit {
-                text <=> EditorState.toggle-reason;
-                accessible-label: @tr("Reason");
-                edited(t) => { EditorState.toggle-reason-edited(t); }
-            }
-        }
-        if EditorState.toggle-hard: VerticalLayout {
-            spacing: 4px;
-            Text {
-                text: @tr("This item is protected. To go on, type:");
-                color: Theme.critical;
-                wrap: word-wrap;
-            }
-            Text {
-                text: EditorState.toggle-phrase;
-                font-family: Theme.mono-font;
-                font-weight: 600;
-            }
-            LineEdit {
-                text <=> EditorState.toggle-typed;
-                accessible-label: @tr("Confirmation phrase");
-            }
-        }
-        if EditorState.toggle-problem != "": InfoBar {
-            severity: "critical";
-            title: @tr("Not changed");
-            message: EditorState.toggle-problem;
-        }
-        HorizontalLayout {
-            spacing: 8px;
-            alignment: end;
-            Btn {
-                text: @tr("Cancel");
-                clicked => { EditorState.toggle-cancel(); }
-            }
-            Btn {
-                danger: !EditorState.toggle-enable;
-                primary: EditorState.toggle-enable;
-                text: EditorState.toggle-enable ? @tr("Enable") : @tr("Disable");
-                enabled: !EditorState.toggle-hard || EditorState.toggle-typed == EditorState.toggle-phrase;
-                clicked => { EditorState.toggle-confirm(EditorState.toggle-typed); }
-            }
-        }
     }
 }

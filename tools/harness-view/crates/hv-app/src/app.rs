@@ -7,7 +7,7 @@ use crate::dev::{self, Dev};
 use crate::on_screen::OnScreen;
 use crate::pages::{self, Ctx};
 use crate::worker::{Cmd, Out, Worker};
-use crate::{AppWindow, ConfirmDialogState, Dialogs, Nav, Repo, RepoDialogState, StatusBarState, TipHost};
+use crate::{AppWindow, Dialogs, Nav, Repo, RepoDialogState, StatusBarState, TipHost};
 use hv_core::config::Config;
 use hv_core::i18n;
 use hv_core::view::PageId;
@@ -132,18 +132,8 @@ fn wire_shell(ui: &AppWindow, ctx: &Ctx, live: bool) {
     });
     let c = ctx.clone();
     ui.global::<RepoDialogState>().on_open(move |p| c.send(Cmd::Open(PathBuf::from(p.as_str()))));
-    let weak = ui.as_weak();
-    ui.global::<ConfirmDialogState>().on_cancelled(move || {
-        if let Some(ui) = weak.upgrade() {
-            ui.global::<Dialogs>().set_open(s(""));
-        }
-    });
-    let weak = ui.as_weak();
-    ui.global::<ConfirmDialogState>().on_accepted(move || {
-        if let Some(ui) = weak.upgrade() {
-            ui.global::<Dialogs>().set_open(s(""));
-        }
-    });
+    // Routed to the page that asked (src/confirm.rs).
+    crate::confirm::wire(ui);
 }
 
 /// One message from the worker, on the UI thread.

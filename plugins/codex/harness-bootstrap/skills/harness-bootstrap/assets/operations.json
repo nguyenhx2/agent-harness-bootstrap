@@ -3,6 +3,22 @@
   "version": 1,
   "operations": [
     {
+      "id": "harness-check",
+      "kind": "script",
+      "group": "check",
+      "title": "Check the harness",
+      "summary": "Every link between the harness's parts points at something real: seats, hooks, rules, commands, skills, the board and the spec.",
+      "script": "harness-check.py",
+      "argv": [["--target", "{root}", "--bundled-only"], ["--stage", "{stage}"]],
+      "args": [
+        {"name": "stage", "type": "enum", "values": ["full", "scaffold"], "required": false, "label": "Stage"}
+      ],
+      "writes": [],
+      "requires": [".claude"],
+      "confirm": "none",
+      "timeout": 300
+    },
+    {
       "id": "board-check",
       "kind": "script",
       "group": "check",

@@ -77,7 +77,11 @@ pub fn apply_preset(ui: &AppWindow, st: &mut UiState, page: &str, state: &str) -
         other => PageId::parse(other).unwrap_or(PageId::Assess),
     };
     ui.global::<Nav>().set_page(id.index());
-    if !matches!(state, "empty" | "loading") {
+    // The fixture repository has a master plan, so the Plan entry shows as it would for it; with
+    // no repository open only the Plan page's own presets keep it.
+    let open = !matches!(state, "empty" | "loading");
+    ui.global::<Nav>().set_has_plan(open || id == PageId::Plan);
+    if open {
         let repo = ui.global::<Repo>();
         repo.set_open(true);
         repo.set_name(s("example-repo"));

@@ -61,10 +61,12 @@ refusal. Stdlib only.
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import os
 import pathlib
 import re
+import secrets
 import shutil
 import sys
 import time
@@ -104,16 +106,61 @@ class JournalError(Exception):
     pass
 
 
+def _within(base: str, p: str) -> bool:
+    try:
+        return os.path.normcase(os.path.commonpath([base, p])) == os.path.normcase(base)
+    except ValueError:   # another drive
+        return False
+
+
+def claude_dir(root: pathlib.Path) -> str:
+    """The repository's own .claude/, every link followed - refused unless it is still inside the
+    canonical repository root. Containment is measured against this, so a `.claude` that links to
+    /etc must not become the box everything else is checked against."""
+    root_c = os.path.realpath(root)
+    claude = os.path.realpath(root / ".claude")
+    if not _within(root_c, claude):
+        raise JournalError("refused: .claude resolves outside the repository (through a symlink "
+                           "or junction); nothing was changed")
+    return claude
+
+
+def entry_inside(root: pathlib.Path, p: pathlib.Path) -> None:
+    """`p`'s DIRECTORY, every link followed, is inside the repository's own .claude/; `p`'s own
+    name is not followed - a move renames a link, never the file it points to."""
+    if not _within(claude_dir(root), os.path.realpath(p.parent)):
+        raise JournalError(f"refused: {p.relative_to(root).as_posix()} is carried out of .claude/ "
+                           "by a symlink or junction; nothing was changed")
+
+
+def writable(root: pathlib.Path, p: pathlib.Path) -> None:
+    """A file about to be written or journaled: contained, and not itself a link. Writing through
+    a link changes a file nobody asked about; replacing the link silently undoes a setup the user
+    made on purpose. harness-view refuses the same way (contain::writable_file)."""
+    entry_inside(root, p)
+    if os.path.islink(p):
+        raise JournalError(f"refused: {p.relative_to(root).as_posix()} is a symbolic link; "
+                           "harness-toggle does not write through a link - edit the file it "
+                           "points to, or replace the link with a regular file")
+
+
 class Locked:
     """An exclusive hold on this harness's mutations, for the `with` block."""
 
     def __init__(self, root: pathlib.Path):
+        self.root = root
         self.path = root / LOCK
         self.fh = None
 
     def __enter__(self) -> "Locked":
+        # .claude/state is checked before and after it is made: a link there would put the lock
+        # (and the journal beside it) wherever it points.
+        writable(self.root, self.path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.fh = open(self.path, "a+b")
+        writable(self.root, self.path)
+        flags = (os.O_RDWR | os.O_CREAT | getattr(os, "O_BINARY", 0)
+                 | getattr(os, "O_NOFOLLOW", 0))
+        self.fh = os.fdopen(os.open(self.path, flags, 0o666), "r+b")
         start = time.monotonic()
         while True:
             try:
@@ -173,8 +220,9 @@ def resolve(root: pathlib.Path, rel: str) -> pathlib.Path:
         raise JournalError(f"refused: {JOURNAL} names `{rel}`, which no toggle or editor ever "
                            "changes")
     p = root.joinpath(*rel.split("/"))
-    claude = os.path.realpath(root / ".claude")
-    if os.path.commonpath([claude, os.path.realpath(p)]) != claude:
+    # The entry itself, not what a link at the end points to: a move renames the link, and an
+    # original is never restored through one (parse_journal refuses that).
+    if not _within(claude_dir(root), os.path.realpath(p.parent)):
         raise JournalError(f"refused: {JOURNAL} names `{rel}`, which a symlink carries out of "
                            ".claude/")
     return p
@@ -209,11 +257,80 @@ def replace(src: pathlib.Path, dst: pathlib.Path) -> None:
             time.sleep(0.05)
 
 
-def write_text_exact(p: pathlib.Path, text: str) -> None:
-    tmp = p.with_name(p.name + ".tmp")
-    with open(tmp, "w", encoding="utf-8", newline="") as fh:
-        fh.write(text)
-    replace(tmp, p)
+def write_file(root: pathlib.Path, p: pathlib.Path, text: str) -> None:
+    """Replace `p` with exactly `text` (UTF-8, newlines as given). The temporary file is created
+    exclusively, under a name nobody can have planted, in the checked directory: a fixed `x.tmp`
+    that already exists as a link would have been opened, truncated and written through."""
+    writable(root, p)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    writable(root, p)
+    tmp = p.with_name(f".{p.name}.{os.getpid()}.{secrets.token_hex(8)}.tmp")
+    flags = (os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+             | getattr(os, "O_NOFOLLOW", 0))
+    fd = os.open(tmp, flags, 0o666)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(text.encode("utf-8"))
+        replace(tmp, p)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def same_entry(a: pathlib.Path, b: pathlib.Path) -> bool:
+    """Are `a` and `b` one file under two names - what a move interrupted between its link and
+    its unlink leaves? Two links count as one when they point to the same place."""
+    try:
+        sa, sb = os.lstat(a), os.lstat(b)
+    except OSError:
+        return False
+    if os.path.islink(a) and os.path.islink(b):
+        return os.readlink(a) == os.readlink(b)
+    return sa.st_ino != 0 and (sa.st_ino, sa.st_dev) == (sb.st_ino, sb.st_dev)
+
+
+def move_noreplace(root: pathlib.Path, src: pathlib.Path, dst: pathlib.Path) -> None:
+    """Rename `src` to `dst`, never over an existing `dst` - decided by the filesystem in one
+    step, not by a check a process outside the lock can race. Windows: os.rename refuses an
+    existing target. POSIX: a hard link refuses one too, then the old name goes; a symlink is
+    recreated as a link (os.symlink also refuses an existing name), so it moves as a link and
+    whatever it points to stays put. Where hard links are unsupported, the check-then-rename
+    fallback is the best that filesystem allows."""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if os.name == "nt":
+            for attempt in range(40):
+                try:
+                    os.rename(src, dst)
+                    return
+                except FileExistsError:
+                    raise
+                except PermissionError:
+                    if attempt == 39:
+                        raise
+                    time.sleep(0.05)
+        elif os.path.islink(src):
+            os.symlink(os.readlink(src), dst)
+            os.unlink(src)
+        else:
+            try:
+                os.link(src, dst)
+            except OSError as e:
+                if isinstance(e, FileExistsError) or e.errno not in (
+                        errno.EPERM, errno.ENOTSUP, errno.EOPNOTSUPP, errno.EMLINK, errno.EXDEV):
+                    raise
+                if os.path.lexists(dst):
+                    raise FileExistsError(errno.EEXIST, "exists", str(dst)) from e
+                os.rename(src, dst)
+                return
+            os.unlink(src)
+    except FileExistsError:
+        raise JournalError(f"refused: {dst.relative_to(root).as_posix()} already exists, and "
+                           "moving onto it would destroy it - compare the two copies and remove "
+                           "the one you do not want first") from None
 
 
 class Plan:
@@ -227,6 +344,7 @@ class Plan:
 
     def keep(self, p: pathlib.Path) -> None:
         rel = rel_of(self.root, p)
+        writable(self.root, p)   # recovery would restore it through the link
         if rel not in self.originals:
             self.originals[rel] = read_original(p)
 
@@ -236,9 +354,8 @@ class Plan:
     def write(self) -> None:
         doc = {"version": 1, "op": self.op, "item": self.item,
                "originals": self.originals, "moves": self.moves}
-        jp = self.root / JOURNAL
-        jp.parent.mkdir(parents=True, exist_ok=True)
-        write_text_exact(jp, json.dumps(doc, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
+        write_file(self.root, self.root / JOURNAL,
+                   json.dumps(doc, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
 
     def step(self) -> None:
         """One filesystem change done. The test hook dies here, as a killed process would."""
@@ -268,7 +385,7 @@ def parse_journal(root: pathlib.Path, text: str):
     extra = sorted(set(doc) - {"version", "op", "item", "originals", "moves"})
     if extra:
         raise bad(f"has an unknown field `{extra[0]}`")
-    if doc.get("version") != 1 or isinstance(doc.get("version"), bool):
+    if type(doc.get("version")) is not int or doc["version"] != 1:   # not 1.0, not true
         raise bad("has a missing or unknown version")
     if doc.get("op") not in OPS:
         raise bad("has a missing or unknown `op`")
@@ -288,7 +405,13 @@ def parse_journal(root: pathlib.Path, text: str):
     for k, v in doc["originals"].items():
         if v is not None and not isinstance(v, str):
             raise bad(f"records `{k}` as neither a string nor null")
-        originals.append((resolve(root, k), v))
+        p = resolve(root, k)
+        # Restoring an original rewrites the file, so it must not be a link - the rule every
+        # writer here follows (writable), and harness-view's.
+        if os.path.islink(p):
+            raise JournalError(f"refused: {JOURNAL} names `{k}`, which is a symbolic link; "
+                               "nothing was changed - fix or remove it by hand")
+        originals.append((p, v))
     return moves, originals
 
 
@@ -300,17 +423,27 @@ def recover_locked(root: pathlib.Path) -> bool:
     except FileNotFoundError:
         return False
     moves, originals = parse_journal(root, text)
+    # lexists, not exists: a moved relative symlink can dangle in its new directory, and exists()
+    # would follow it, answer false, skip the move back and drop the journal with it.
     for src, dst in reversed(moves):
-        if dst.exists() and not src.exists():
-            src.parent.mkdir(parents=True, exist_ok=True)
-            replace(dst, src)
+        if not os.path.lexists(dst):
+            continue
+        if os.path.lexists(src):
+            if same_entry(src, dst):   # killed between a move's link and its unlink
+                os.unlink(dst)
+                continue
+            raise JournalError(
+                f"{JOURNAL} is left from an interrupted change, but both "
+                f"{src.relative_to(root).as_posix()} and {dst.relative_to(root).as_posix()} "
+                "exist, so moving one back would destroy the other; the journal is kept - "
+                "compare the two copies, remove the one you do not want, and run again")
+        move_noreplace(root, dst, src)
     for p, original in originals:
         if original is None:
-            if p.exists():
+            if os.path.lexists(p):
                 p.unlink()
         elif read_original(p) != original:
-            p.parent.mkdir(parents=True, exist_ok=True)
-            write_text_exact(p, original)
+            write_file(root, p, original)
     commit(root)
     return True
 
@@ -353,15 +486,9 @@ def load_json(p: pathlib.Path):
         return None
 
 
-def write_atomic(p: pathlib.Path, text: str) -> None:
-    tmp = p.with_suffix(p.suffix + ".tmp")
-    tmp.write_text(text, encoding="utf-8", newline="\n")
-    replace(tmp, p)
-
-
 def write_disabled(claude: pathlib.Path, entries: list[dict]) -> None:
     entries = sorted(entries, key=lambda e: (e["kind"], e["name"]))
-    write_atomic(claude / "disabled.json",
+    write_file(claude.parent, claude / "disabled.json",
                  json.dumps({"disabled": entries, "version": 1},
                             indent=2, sort_keys=True) + "\n")
 
@@ -388,7 +515,7 @@ def read_disabled(claude: pathlib.Path) -> list[dict]:
 
 def write_settings(claude: pathlib.Path, data: dict) -> None:
     # indent 2, key order preserved (NOT sorted - order is semantic here)
-    write_atomic(claude / "settings.json", json.dumps(data, indent=2) + "\n")
+    write_file(claude.parent, claude / "settings.json", json.dumps(data, indent=2) + "\n")
 
 
 def item_files(claude: pathlib.Path, kind: str, name: str,
@@ -566,7 +693,8 @@ def check_safety(kind: str, name: str, confirm: str | None, yes: bool) -> int:
 def refuse_occupied(root: pathlib.Path, dst: pathlib.Path) -> None:
     """A move never lands on an existing file: os.replace would destroy it without a word, and
     the journal records only the source. Checked for every move before the journal is written,
-    and again by move() itself."""
+    so the common case is refused before anything changes; a file that appears after this check
+    is still refused, by move_noreplace, and the journal is then kept for a person to resolve."""
     if os.path.lexists(dst):
         raise JournalError(f"refused: {dst.relative_to(root).as_posix()} already exists, and "
                            "moving onto it would destroy it - compare the two copies and remove "
@@ -574,9 +702,7 @@ def refuse_occupied(root: pathlib.Path, dst: pathlib.Path) -> None:
 
 
 def move(plan: Plan, src: pathlib.Path, dst: pathlib.Path) -> None:
-    refuse_occupied(plan.root, dst)
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    replace(src, dst)
+    move_noreplace(plan.root, src, dst)
     plan.step()
 
 

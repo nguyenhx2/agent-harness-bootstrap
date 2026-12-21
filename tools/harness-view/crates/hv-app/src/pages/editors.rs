@@ -1,6 +1,8 @@
 //! The editors (slice B2): the detail pane's edit and toggle buttons, the four editor dialogs, and
-//! `view::editors::View` into the editors' global. That global is `EditorState` in
-//! ui/parts/editors.slint; ui/app.slint re-exports it as `StepsDialogState` (see steps.slint).
+//! `view::editors::View` into the editors' global, `EditorState` (ui/parts/editors.slint). The
+//! toggle asks in the shared ConfirmDialog under the purpose "toggle" (src/confirm.rs): its plan
+//! is the list of files, a HARD item needs the typed phrase, and a toggle that fails keeps the
+//! dialog open with the reason.
 //!
 //! A text the user types is sent to the worker as it changes, and the field is written back only
 //! when an editor opens, or after a completion or an insert (which change the new-step box), so
@@ -10,8 +12,9 @@ use super::Ctx;
 use crate::convert::s;
 use crate::state::{Rows, UiState};
 use crate::worker::Cmd;
-use crate::{AppWindow, DetailState, Dialogs, DiffRow, EditChoice, StepItem, StepsDialogState as EditorState};
-use hv_core::view::editors::{keep_hyphens, Choice, DiffKind, Msg, Open, Tier, View};
+use crate::{AppWindow, ConfirmDialogState, DetailState, Dialogs, DiffRow, EditChoice, EditorState, StepItem};
+use hv_core::i18n::{tr, trf};
+use hv_core::view::editors::{keep_hyphens, Choice, DiffKind, Msg, Open, Tier, ToggleView, View};
 use hv_core::view::Msg as PageMsg;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
@@ -27,11 +30,14 @@ struct EditorRows {
     files: Rows<SharedString>,
 }
 
-/// The editor last shown, and whether hv-core is about to change the new-step box.
+/// The editor last shown, whether hv-core is about to change the new-step box, and whether the
+/// last view held a toggle (the dialog opens on the change, so a view built before a Cancel
+/// reached the worker does not open it again).
 #[derive(Default)]
 struct Shown {
     open: Option<(Open, String)>,
     insert_from_core: bool,
+    toggle: bool,
 }
 
 thread_local! {
@@ -63,7 +69,6 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
         g.set_efforts(r.efforts.model());
         g.set_tools(r.tools.model());
         g.set_ref_entries(r.entries.model());
-        g.set_toggle_files(r.files.model());
     });
     let send = |ctx: &Ctx, m: Msg| ctx.send(Cmd::Page(PageMsg::Editors(m)));
 
@@ -90,12 +95,27 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     let (c, w) = (ctx.clone(), ui.as_weak());
     d.on_toggle(move || {
         if let Some(ui) = w.upgrade() {
-            let e = ui.global::<EditorState>();
-            e.set_toggle_typed(s(""));
-            e.set_toggle_reason(s(""));
             send(&c, Msg::Toggle(ui.global::<DetailState>().get_id().to_string()));
         }
     });
+    // The toggle's answer. Accepting waits for hv-core: the dialog closes when the view's toggle
+    // does, and stays open with the problem when the toggle fails.
+    let c = ctx.clone();
+    crate::confirm::register(
+        TOGGLE,
+        move |ui| {
+            let g = ui.global::<ConfirmDialogState>();
+            send(&c, Msg::ToggleReason(g.get_note().to_string()));
+            send(&c, Msg::ToggleConfirm(g.get_typed().to_string()));
+        },
+        {
+            let c = ctx.clone();
+            move |ui| {
+                crate::confirm::close(ui);
+                send(&c, Msg::ToggleCancel);
+            }
+        },
+    );
 
     let c = ctx.clone();
     g.on_step_move(move |group, from, to| {
@@ -152,18 +172,6 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
         sent(|sh| sh.open = None);
         send(&c, Msg::Close);
     });
-    let c = ctx.clone();
-    g.on_toggle_reason_edited(move |t| send(&c, Msg::ToggleReason(t.to_string())));
-    let (c, w) = (ctx.clone(), ui.as_weak());
-    g.on_toggle_confirm(move |typed| {
-        if let Some(ui) = w.upgrade() {
-            let r = ui.global::<EditorState>().get_toggle_reason().to_string();
-            send(&c, Msg::ToggleReason(r));
-        }
-        send(&c, Msg::ToggleConfirm(typed.to_string()));
-    });
-    let c = ctx.clone();
-    g.on_toggle_cancel(move || send(&c, Msg::ToggleCancel));
     let c = ctx.clone();
     g.on_dismiss(move || send(&c, Msg::Dismiss));
 }
@@ -230,18 +238,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         rows.files.sync(v.toggle.as_ref().map(|t| t.files.iter().map(|f| s(keep_hyphens(f))).collect()).unwrap_or_default());
     });
 
-    match &v.toggle {
-        Some(t) => {
-            g.set_toggle_open(true);
-            g.set_toggle_node(s(&t.node));
-            g.set_toggle_enable(t.enable);
-            g.set_toggle_hard(t.tier == Tier::Hard);
-            g.set_toggle_name(s(&t.name));
-            g.set_toggle_phrase(s(&t.phrase));
-            g.set_toggle_problem(s(&t.problem));
-        }
-        None => g.set_toggle_open(false),
-    }
+    toggle(ui, v.toggle.as_ref());
 
     // Free text: written when the editor opens (see the module header). A picked reference entry
     // fills the id, so the reference fields follow hv-core whenever they differ from the field.
@@ -272,4 +269,45 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         }
         sh.open = key;
     });
+}
+
+/// The ConfirmDialog purpose of the toggle.
+const TOGGLE: &str = "toggle";
+
+/// The toggle's question in the ConfirmDialog: opened when the view gains a toggle, filled from
+/// it while it lasts, and taken down when hv-core drops it (done or cancelled).
+fn toggle(ui: &AppWindow, t: Option<&ToggleView>) {
+    let c = ui.global::<ConfirmDialogState>();
+    let asking = c.get_purpose() == TOGGLE && ui.global::<Dialogs>().get_open() == "confirm";
+    let was = SHOWN.with(|sh| std::mem::replace(&mut sh.borrow_mut().toggle, t.is_some()));
+    let Some(t) = t else {
+        if asking {
+            crate::confirm::close(ui);
+        }
+        return;
+    };
+    if was && !asking {
+        return; // cancelled here, and hv-core has not heard yet
+    }
+    if !was {
+        c.set_typed(s(""));
+        c.set_note(s(""));
+        c.set_purpose(s(TOGGLE));
+        ROWS.with(|r| c.set_items(r.borrow().files.model()));
+        ui.global::<Dialogs>().set_open(s("confirm"));
+    }
+    let hard = t.tier == Tier::Hard;
+    c.set_title(s(&if t.enable { trf("Enable {}?", &[&t.name]) } else { trf("Disable {}?", &[&t.name]) }));
+    let what = if t.enable {
+        tr("It moves back where it was, and a hook's registration returns to settings.json.")
+    } else {
+        tr("It is parked in .claude/disabled/ and recorded in disabled.json, so enabling it restores it exactly.")
+    };
+    c.set_message(s(&if hard { format!("{}\n\n{what}", tr("This item is protected.")) } else { what }));
+    c.set_confirm_text(s(&if t.enable { tr("Enable") } else { tr("Disable") }));
+    c.set_danger(!t.enable);
+    c.set_items_label(s(tr("Files it changes")));
+    c.set_note_label(s(&if t.enable { String::new() } else { tr("Reason (kept in disabled.json)") }));
+    c.set_phrase(s(if hard { &t.phrase } else { "" }));
+    c.set_problem(s(&t.problem));
 }
