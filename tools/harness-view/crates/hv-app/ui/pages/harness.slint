@@ -1,20 +1,502 @@
-// The Harness page. A stub of the skeleton slice; slice A1 owns this file (ADR 0002): the page
-// component and `export global HarnessState`, which ui/app.slint already re-exports.
+// The Harness page (IMPLEMENTATION.md section 6, ADR 0007): the harness graph as Flow or Force,
+// the legend that filters by kind, search, the trace of the selected node, badges and marks, the
+// live overlay, and the detail pane of the selected node (slice B1's `DetailPane`). The same
+// nodes are reachable as a plain list. Data comes from hv_core::view::harness through
+// `HarnessState`; nothing here decides anything.
 
-import { Theme } from "../common/theme.slint";
+import { ScrollView, ListView, LineEdit, Spinner, Palette } from "std-widgets.slint";
+import { Theme, InputMode } from "../common/theme.slint";
 import { PageHeader } from "../common/card.slint";
+import { Btn, ActBtn } from "../common/button.slint";
+import { FilterChip } from "../common/chip.slint";
+import { InfoBar } from "../common/infobar.slint";
+import { TipTrigger } from "../common/tip.slint";
+import { PaneSplitter } from "../common/splitter.slint";
+import { Selection, WindowSize } from "../globals.slint";
+import { GraphCanvas } from "../graph/canvas.slint";
+import { GraphNodeData, GraphEdgeData, GraphLabelData, GraphLiveData, GraphLook } from "../graph/node.slint";
+import { GraphLegendData, LegendChip } from "../graph/legend.slint";
+import { DetailPane } from "../parts/detail.slint";
+
+export struct GraphListRow {
+    id: string,
+    label: string,
+    kind: string,
+    kind-label: string,
+    badge: string,
+    tone: string,
+    disabled: bool,
+    selected: bool,
+}
 
 export global HarnessState {
-    in property <bool> ready;
+    // 0 loading, 1 empty (no repository), 2 normal, 3 error.
+    in property <int> status;
+    in property <string> message;
+    in property <[GraphNodeData]> nodes;
+    in property <[GraphEdgeData]> edges;
+    in property <[GraphLabelData]> labels;
+    in property <[GraphLiveData]> live;
+    in property <float> content-width;
+    in property <float> content-height;
+    in property <int> fit-key;
+    // Nodes in the layout (the canvas model holds only those near the viewport).
+    in property <int> total;
+    in property <[GraphLegendData]> legend;
+    // "flow" or "force".
+    in property <string> arrangement: "flow";
+    in property <bool> list-mode;
+    in property <[GraphListRow]> list;
+    in property <string> search;
+    in property <[GraphListRow]> matches;
+    in property <int> match-count;
+    in property <string> selected;
+    in property <string> selected-label;
+    in property <int> hidden-nodes;
+    in property <string> diagnostics;
+    // View state of the canvas, kept here so it survives a page switch.
+    in-out property <float> zoom: 1;
+    in-out property <length> pan-x;
+    in-out property <length> pan-y;
+    in-out property <string> drag-id;
+    in-out property <length> drag-dx;
+    in-out property <length> drag-dy;
+    in-out property <bool> pane-open;
+    in-out property <length> pane-w: 380px;
+
+    callback select(string);
+    callback step(string);
+    callback set-search(string);
+    callback show-kind(string, bool);
+    callback set-arrangement(string);
+    callback show-list(bool);
+    callback metrics(float, float);
+    callback moved(string, float, float);
+    callback reset-positions();
+    callback viewport(float, float, float, float, float);
+    callback open-repo();
+}
+
+// One node in the plain list and in the search results.
+component NodeRow inherits Rectangle {
+    in property <GraphListRow> item;
+    callback picked();
+    height: 34px;
+    border-radius: 4px;
+    background: item.selected ? Theme.selected-fill : touch.has-hover ? Theme.subtle-hover : transparent;
+    accessible-role: list-item;
+    accessible-label: item.label + ", " + item.kind-label + (item.badge != "" ? ", " + item.badge : "");
+    accessible-item-selected: item.selected;
+    accessible-action-default => {
+        root.picked();
+    }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 8px;
+        Rectangle {
+            width: 10px;
+            height: 10px;
+            border-radius: 3px;
+            cross-axis-self-alignment: center;
+            background: GraphLook.fill(item.kind, item.disabled);
+        }
+        name := Text {
+            text: item.label;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+            min-width: 0px;
+            max-width: self.preferred-width;
+            color: item.disabled ? Theme.muted-text : Palette.foreground;
+            accessible-role: none;
+        }
+        Text {
+            text: item.kind-label;
+            color: Theme.muted-text;
+            font-size: 12px;
+            vertical-alignment: center;
+            horizontal-stretch: 0;
+            accessible-role: none;
+        }
+        if item.badge != "": Rectangle {
+            cross-axis-self-alignment: center;
+            height: 18px;
+            width: bt.preferred-width + 10px;
+            border-radius: 4px;
+            background: GraphLook.badge-bg(item.tone);
+            horizontal-stretch: 0;
+            bt := Text {
+                text: item.badge;
+                font-size: 11px;
+                font-weight: 600;
+                color: GraphLook.badge-fg(item.tone);
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 0.0001;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.picked();
+        }
+    }
+    if name.width < name.preferred-width - 0.5px: TipTrigger {
+        tip: item.label;
+        hovered: touch.has-hover;
+        ax: root.absolute-position.x;
+        ay: root.absolute-position.y;
+        ah: root.height;
+    }
+}
+
+// The node detail beside the graph: a title row and slice B1's pane.
+component Pane inherits Rectangle {
+    in property <bool> full;
+    background: Theme.surface;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.card-border;
+    clip: true;
+    VerticalLayout {
+        HorizontalLayout {
+            padding: 8px;
+            padding-left: 12px;
+            spacing: 8px;
+            title := Text {
+                text: HarnessState.selected-label;
+                font-size: 16px;
+                font-weight: 600;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
+                min-width: 0px;
+                TipTrigger {
+                    tip: title.width < title.preferred-width - 0.5px ? HarnessState.selected-label : "";
+                    hovered: title-touch.has-hover;
+                    ax: title.absolute-position.x;
+                    ay: title.absolute-position.y;
+                    ah: title.height;
+                }
+                title-touch := TouchArea { }
+            }
+            ActBtn {
+                kind: "subtle";
+                icon: full ? @image-url("../icons/chevron-left.svg") : @image-url("../icons/x-mark.svg");
+                text: full ? @tr("Back to the graph") : "";
+                tip: @tr("Close the detail pane (Esc)");
+                clicked => {
+                    HarnessState.pane-open = false;
+                }
+            }
+        }
+        Rectangle {
+            height: 1px;
+            background: Theme.stroke;
+        }
+        DetailPane {
+            vertical-stretch: 1;
+        }
+    }
 }
 
 export component HarnessPage inherits Rectangle {
-    VerticalLayout {
-        padding: 24px;
+    property <bool> narrow: WindowSize.width < Theme.narrow-below;
+    property <bool> wide: WindowSize.width >= Theme.wide-from;
+    property <bool> show-pane: HarnessState.pane-open && HarnessState.selected != "";
+
+    function send-metrics() {
+        if (probe-latin.preferred-width > 0 && probe-wide.preferred-width > 0) {
+            HarnessState.metrics(probe-latin.preferred-width / 1px / 66, probe-wide.preferred-width / 1px / 9);
+        }
+    }
+
+    function open(id: string) {
+        HarnessState.select(id);
+        if (id != "") {
+            HarnessState.pane-open = true;
+        }
+    }
+
+    init => {
+        root.send-metrics();
+        // Arrived from "show the node" on another page.
+        if (Selection.node != "" && Selection.node != HarnessState.selected) {
+            root.open(Selection.node);
+        }
+    }
+
+    // Hidden probes at the node font: the layout multiplies a label's display width by these.
+    Rectangle {
+        width: 0px;
+        height: 0px;
+        clip: true;
+        probe-latin := Text {
+            text: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_./";
+            font-size: 12px;
+            changed preferred-width => {
+                root.send-metrics();
+            }
+        }
+        probe-wide := Text {
+            text: "設計書類を幅で測る";
+            font-size: 12px;
+            changed preferred-width => {
+                root.send-metrics();
+            }
+        }
+    }
+
+    if HarnessState.status == 0: VerticalLayout {
+        alignment: center;
         spacing: 12px;
+        Spinner {
+            indeterminate: true;
+            width: 32px;
+            height: 32px;
+            x: (parent.width - self.width) / 2;
+        }
+        Text {
+            text: @tr("Drawing the harness...");
+            horizontal-alignment: center;
+        }
+    }
+    if HarnessState.status == 1: VerticalLayout {
+        alignment: center;
+        spacing: 16px;
+        padding: 24px;
+        Text {
+            text: HarnessState.message;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            alignment: center;
+            Btn {
+                primary: true;
+                icon: @image-url("../icons/folder-open.svg");
+                text: @tr("Open a repository");
+                clicked => {
+                    HarnessState.open-repo();
+                }
+            }
+        }
+    }
+    if HarnessState.status == 3: VerticalLayout {
         alignment: start;
-        PageHeader {
+        padding: 24px;
+        spacing: 16px;
+        InfoBar {
+            severity: "critical";
+            title: @tr("This repository cannot be drawn");
+            message: HarnessState.message;
+            action-text: @tr("Open another repository");
+            action => {
+                HarnessState.open-repo();
+            }
+        }
+    }
+    if HarnessState.status == 2: VerticalLayout {
+        padding: narrow ? 12px : 16px;
+        padding-bottom: 12px;
+        spacing: 10px;
+        if !narrow: PageHeader {
             title: @tr("Harness");
+            subtitle: HarnessState.hidden-nodes > 0
+                ? @tr("{0} nodes shown, {1} hidden by the legend", HarnessState.total, HarnessState.hidden-nodes)
+                : @tr("{} nodes", HarnessState.total);
+        }
+        // The tools: arrangement, graph or list, search. They wrap between groups, never inside.
+        FlexboxLayout {
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 2px;
+                horizontal-stretch: 0;
+                FilterChip {
+                    text: @tr("Flow");
+                    no-count: true;
+                    selected: !HarnessState.list-mode && HarnessState.arrangement == "flow";
+                    clicked => {
+                        HarnessState.show-list(false);
+                        HarnessState.set-arrangement("flow");
+                    }
+                }
+                FilterChip {
+                    text: @tr("Force");
+                    no-count: true;
+                    selected: !HarnessState.list-mode && HarnessState.arrangement == "force";
+                    clicked => {
+                        HarnessState.show-list(false);
+                        HarnessState.set-arrangement("force");
+                    }
+                }
+                FilterChip {
+                    text: @tr("List");
+                    no-count: true;
+                    selected: HarnessState.list-mode;
+                    clicked => {
+                        HarnessState.show-list(true);
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                horizontal-stretch: 1;
+                min-width: 220px;
+                search := LineEdit {
+                    placeholder-text: @tr("Find a node by name");
+                    text: HarnessState.search;
+                    horizontal-stretch: 1;
+                    edited(t) => {
+                        HarnessState.set-search(t);
+                    }
+                    accepted(t) => {
+                        if (HarnessState.matches.length > 0) {
+                            root.open(HarnessState.matches[0].id);
+                        }
+                    }
+                }
+                if HarnessState.search != "": Text {
+                    text: HarnessState.match-count == 1 ? @tr("1 match") : @tr("{} matches", HarnessState.match-count);
+                    color: Theme.muted-text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 0;
+                }
+            }
+        }
+        FlexboxLayout {
+            spacing: 6px;
+            for item in HarnessState.legend: LegendChip {
+                // Narrow: only the kinds this repository has, to keep room for the graph.
+                visible: !narrow || item.present;
+                item: item;
+                toggled(on) => {
+                    HarnessState.show-kind(item.kind, on);
+                }
+            }
+        }
+        if HarnessState.diagnostics != "": InfoBar {
+            severity: "caution";
+            title: @tr("The last rebuild failed");
+            message: HarnessState.diagnostics;
+        }
+        HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: 4px;
+            if !(narrow && show-pane): Rectangle {
+                horizontal-stretch: 1;
+                if !HarnessState.list-mode: GraphCanvas {
+                    nodes: HarnessState.nodes;
+                    edges: HarnessState.edges;
+                    labels: HarnessState.labels;
+                    live: HarnessState.live;
+                    content-width: HarnessState.content-width;
+                    content-height: HarnessState.content-height;
+                    fit-key: HarnessState.fit-key;
+                    traced: HarnessState.selected != "";
+                    zoom <=> HarnessState.zoom;
+                    pan-x <=> HarnessState.pan-x;
+                    pan-y <=> HarnessState.pan-y;
+                    drag-id <=> HarnessState.drag-id;
+                    drag-dx <=> HarnessState.drag-dx;
+                    drag-dy <=> HarnessState.drag-dy;
+                    select(id) => {
+                        root.open(id);
+                    }
+                    activate(id) => {
+                        root.open(id);
+                    }
+                    escape => {
+                        if (HarnessState.pane-open) {
+                            HarnessState.pane-open = false;
+                        } else {
+                            HarnessState.select("");
+                        }
+                    }
+                    step(d) => {
+                        HarnessState.step(d);
+                    }
+                    moved(id, x, y) => {
+                        HarnessState.moved(id, x, y);
+                    }
+                    reset-positions => {
+                        HarnessState.reset-positions();
+                    }
+                    viewport(x, y, w, h, z) => {
+                        HarnessState.viewport(x, y, w, h, z);
+                    }
+                }
+                if HarnessState.list-mode: Rectangle {
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: Theme.card-border;
+                    ListView {
+                        for row in HarnessState.list: NodeRow {
+                            item: row;
+                            picked => {
+                                root.open(row.id);
+                            }
+                        }
+                    }
+                }
+                // Search results over the canvas, top left.
+                if !HarnessState.list-mode && HarnessState.search != "": Rectangle {
+                    x: 8px;
+                    y: 8px;
+                    width: min(parent.width - 16px, 420px);
+                    height: results.preferred-height;
+                    background: Theme.flyout;
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: Theme.card-border;
+                    drop-shadow-blur: 8px;
+                    drop-shadow-color: #0000002a;
+                    results := VerticalLayout {
+                        padding: 4px;
+                        if HarnessState.match-count == 0: HorizontalLayout {
+                            padding-left: 8px;
+                            height: 32px;
+                            Text {
+                                text: @tr("No node matches.");
+                                color: Theme.muted-text;
+                                vertical-alignment: center;
+                            }
+                        }
+                        for row in HarnessState.matches: NodeRow {
+                            item: row;
+                            picked => {
+                                root.open(row.id);
+                            }
+                        }
+                    }
+                }
+                if HarnessState.total == 0: VerticalLayout {
+                    alignment: center;
+                    padding: 24px;
+                    Text {
+                        text: @tr("Every kind is hidden. Turn one on in the legend above.");
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                        color: Theme.muted-text;
+                    }
+                }
+            }
+            if show-pane && !narrow: PaneSplitter {
+                pane-w <=> HarnessState.pane-w;
+                min-w: 280px;
+                max-w: WindowSize.width * 0.55;
+                tip: @tr("Drag to resize the detail pane");
+            }
+            if show-pane: Pane {
+                full: narrow;
+                width: narrow ? parent.width : min(HarnessState.pane-w, WindowSize.width * 0.55);
+                horizontal-stretch: narrow ? 1 : 0;
+            }
         }
     }
 }
