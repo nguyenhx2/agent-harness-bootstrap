@@ -33,7 +33,7 @@ Then run these sweeps and report each finding as `WHAT | WHERE | SUGGESTED ACTIO
 7. **Unreviewed module edge.** `python .claude/scripts/code-graph.py --check` exits 1: the code
    imports across a module line that `docs/context/code-graph.md` does not list. Name each edge it
    prints. Fix is a decision per edge - remove the import, or accept it with `/harness-bootstrap:code-graph` - never
-   ignoring it.
+   ignoring it. No map at all is not a finding: the map is opt-in, and `--check` exits 0 without one.
 
 End with a one-line verdict: `BOARD CLEAN` or `N findings - board needs reconciliation`, and if
 findings exist, the single next action that clears the most of them.

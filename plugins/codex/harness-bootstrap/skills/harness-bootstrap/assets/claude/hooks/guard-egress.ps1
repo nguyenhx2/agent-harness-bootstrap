@@ -20,11 +20,18 @@
 # Contract: reads the hook JSON payload on stdin. exit 2 = BLOCK (reason on stderr, shown to
 # Claude); exit 0 = allow, optionally with hookSpecificOutput JSON on stdout. Fails OPEN.
 
+# A blocking guard that cannot read its input refuses the call - it never waves it through
+# (hooks/README.md, "Failure modes").
+function Stop-Unreadable([string]$why) {
+    [Console]::Error.WriteLine("BLOCKED by guard-egress: $why, and a blocking guard never fails open.")
+    exit 2
+}
+
 try {
     $raw = [Console]::In.ReadToEnd()
-    if (-not $raw) { exit 0 }
+    if (-not $raw -or -not $raw.Trim()) { Stop-Unreadable 'the hook payload was empty' }
 } catch {
-    exit 0
+    Stop-Unreadable 'stdin could not be read'
 }
 
 # --- fast path: decide the common case without ConvertFrom-Json -------------------------------
@@ -58,14 +65,25 @@ try {
 try {
     $payload = $raw | ConvertFrom-Json
 } catch {
-    exit 0
+    Stop-Unreadable 'the hook payload could not be parsed as JSON (or ConvertFrom-Json is unavailable)'
 }
+if ($payload -isnot [System.Management.Automation.PSCustomObject]) { Stop-Unreadable 'the hook payload is not a JSON object' }
 
 $hookEvent = [string]$payload.hook_event_name
 $tool = [string]$payload.tool_name
 $cmd = [string]$payload.tool_input.command
 $url = [string]$payload.tool_input.url
 $baseCwd = if ($payload.cwd) { [string]$payload.cwd } else { (Get-Location).Path }
+# The harness root is the nearest directory, from the payload's cwd upward, that holds
+# .claude/hooks/egress-allowlist (a home directory's own .claude/ must not pass for a harness root):
+# a session that has cd'd into a subdirectory is still inside this harness, and stopping at the cwd
+# itself lost the allowlist and refused uploads to hosts the team listed.
+$root = $baseCwd
+while ($root -and -not (Test-Path -LiteralPath (Join-Path $root '.claude/hooks/egress-allowlist') -PathType Leaf)) {
+    $up = [System.IO.Path]::GetDirectoryName($root)
+    $root = if ($up -and $up -ne $root) { $up } else { $null }
+}
+if ($root) { $baseCwd = $root }
 $allowFile = Join-Path $baseCwd '.claude/hooks/egress-allowlist'
 
 $allow = @()

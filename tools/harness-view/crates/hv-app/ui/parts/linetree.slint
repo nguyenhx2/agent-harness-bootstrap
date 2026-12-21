@@ -1,4 +1,42 @@
-// A stub of the skeleton slice; slice B1 owns this file.
+// JSON or YAML as an indented tree of lines (slice B1), from hv_core::preview's line model. Keys
+// and values are plain strings drawn as text; a long value wraps between words, never inside one.
+
+import { Palette } from "std-widgets.slint";
+import { Theme } from "../common/theme.slint";
+
+// kind: 0 open ({, [ or a YAML key with children), 1 close, 2 string, 3 number, 4 bool,
+// 5 null, 6 comment, 7 other.
+export struct TreeLine {
+    depth: int,
+    key: string,
+    value: string,
+    kind: int,
+}
 
 export component LineTree inherits VerticalLayout {
+    in property <[TreeLine]> lines;
+    spacing: 2px;
+    for l in root.lines: HorizontalLayout {
+        padding-left: l.depth * 16px;
+        spacing: 6px;
+        if l.key != "": Text {
+            text: l.key + ":";
+            font-family: Theme.mono-font;
+            font-size: 13px;
+            color: Theme.kind-agent;
+            horizontal-stretch: 0;
+            min-width: self.preferred-width;
+        }
+        Text {
+            text: l.value;
+            font-family: Theme.mono-font;
+            font-size: 13px;
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+            color: l.kind == 2 ? Theme.kind-command
+                : l.kind == 3 || l.kind == 4 ? Theme.kind-rule
+                : l.kind == 5 || l.kind == 6 ? Theme.muted-text
+                : Palette.foreground;
+        }
+    }
 }

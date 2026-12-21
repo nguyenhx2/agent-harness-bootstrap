@@ -1,12 +1,39 @@
-// A stub of the skeleton slice; slice B2 owns this file. ui/app.slint shows `InstructionDialog` while
-// `Dialogs.open == "instruction"` and re-exports `InstructionDialogState`.
+// The instruction-file editor (slice B2): AGENTS.md, CLAUDE.md, the tool-specific rule files and
+// settings.json, with the change shown before it is saved (hv_core::instruction). The file keeps
+// its own line endings. ui/app.slint shows `InstructionDialog` while
+// `Dialogs.open == "instruction"`.
 
+import { ScrollView, TextEdit } from "std-widgets.slint";
+import { Theme } from "../common/theme.slint";
 import { MetaDialog } from "../common/dialog.slint";
+import { EditorState, EditorFoot, EditorButtons } from "../parts/editors.slint";
 
 export global InstructionDialogState {
     in property <string> title;
 }
 
 export component InstructionDialog inherits MetaDialog {
-    title: InstructionDialogState.title;
+    title: EditorState.title;
+    subtitle: EditorState.file;
+    card-w: 860px;
+    ScrollView {
+        content-width: self.visible-width;
+        preferred-height: lay.preferred-height;
+        min-height: 120px;
+        vertical-stretch: 1;
+        lay := VerticalLayout {
+            spacing: 14px;
+            padding-right: 12px;
+            TextEdit {
+                text <=> EditorState.text;
+                font-size: 13px;
+                wrap: word-wrap;
+                min-height: 280px;
+                accessible-label: EditorState.file;
+                edited(t) => { EditorState.text-edited(t); }
+            }
+            EditorFoot { }
+        }
+    }
+    EditorButtons { }
 }

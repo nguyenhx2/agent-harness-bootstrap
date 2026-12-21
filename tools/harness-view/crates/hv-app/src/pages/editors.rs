@@ -1,10 +1,275 @@
-//! The editors page's wiring. A stub of the skeleton slice; slice B2 owns this file.
+//! The editors (slice B2): the detail pane's edit and toggle buttons, the four editor dialogs, and
+//! `view::editors::View` into the editors' global. That global is `EditorState` in
+//! ui/parts/editors.slint; ui/app.slint re-exports it as `StepsDialogState` (see steps.slint).
+//!
+//! A text the user types is sent to the worker as it changes, and the field is written back only
+//! when an editor opens, or after a completion or an insert (which change the new-step box), so
+//! a view built from an older keystroke never moves the caret or undoes the newest one.
 
 use super::Ctx;
-use crate::state::UiState;
-use crate::AppWindow;
-use hv_core::view::editors::View;
+use crate::convert::s;
+use crate::state::{Rows, UiState};
+use crate::worker::Cmd;
+use crate::{AppWindow, DetailState, Dialogs, DiffRow, EditChoice, StepItem, StepsDialogState as EditorState};
+use hv_core::view::editors::{keep_hyphens, Choice, DiffKind, Msg, Open, Tier, View};
+use hv_core::view::Msg as PageMsg;
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use std::cell::RefCell;
 
-pub fn wire(_ui: &AppWindow, _ctx: &Ctx) {}
+#[derive(Default)]
+struct EditorRows {
+    diff: Rows<DiffRow>,
+    steps: Rows<StepItem>,
+    models: Rows<EditChoice>,
+    efforts: Rows<EditChoice>,
+    tools: Rows<EditChoice>,
+    entries: Rows<EditChoice>,
+    files: Rows<SharedString>,
+}
 
-pub fn apply(_ui: &AppWindow, _st: &mut UiState, _v: View) {}
+/// The editor last shown, and whether hv-core is about to change the new-step box.
+#[derive(Default)]
+struct Shown {
+    open: Option<(Open, String)>,
+    insert_from_core: bool,
+}
+
+thread_local! {
+    static ROWS: RefCell<EditorRows> = RefCell::new(EditorRows::default());
+    static SHOWN: RefCell<Shown> = RefCell::new(Shown::default());
+}
+
+fn dialog(open: Open) -> &'static str {
+    match open {
+        Open::Steps => "steps",
+        Open::Roster => "roster",
+        Open::Reference => "reference",
+        Open::Instruction => "instruction",
+        Open::None => "",
+    }
+}
+
+fn sent(f: impl FnOnce(&mut Shown)) {
+    SHOWN.with(|sh| f(&mut sh.borrow_mut()));
+}
+
+pub fn wire(ui: &AppWindow, ctx: &Ctx) {
+    let g = ui.global::<EditorState>();
+    ROWS.with(|r| {
+        let r = r.borrow();
+        g.set_diff(r.diff.model());
+        g.set_steps(r.steps.model());
+        g.set_models(r.models.model());
+        g.set_efforts(r.efforts.model());
+        g.set_tools(r.tools.model());
+        g.set_ref_entries(r.entries.model());
+        g.set_toggle_files(r.files.model());
+    });
+    let send = |ctx: &Ctx, m: Msg| ctx.send(Cmd::Page(PageMsg::Editors(m)));
+
+    // The detail pane's buttons act on the node it shows.
+    let d = ui.global::<DetailState>();
+    let (c, w) = (ctx.clone(), ui.as_weak());
+    d.on_edit_steps(move || {
+        if let Some(ui) = w.upgrade() {
+            send(&c, Msg::OpenSteps(ui.global::<DetailState>().get_id().to_string()));
+        }
+    });
+    let (c, w) = (ctx.clone(), ui.as_weak());
+    d.on_edit_roster(move || {
+        if let Some(ui) = w.upgrade() {
+            send(&c, Msg::OpenRoster(ui.global::<DetailState>().get_id().to_string()));
+        }
+    });
+    let (c, w) = (ctx.clone(), ui.as_weak());
+    d.on_edit_instruction(move || {
+        if let Some(ui) = w.upgrade() {
+            send(&c, Msg::OpenInstruction(ui.global::<DetailState>().get_id().to_string()));
+        }
+    });
+    let (c, w) = (ctx.clone(), ui.as_weak());
+    d.on_toggle(move || {
+        if let Some(ui) = w.upgrade() {
+            let e = ui.global::<EditorState>();
+            e.set_toggle_typed(s(""));
+            e.set_toggle_reason(s(""));
+            send(&c, Msg::Toggle(ui.global::<DetailState>().get_id().to_string()));
+        }
+    });
+
+    let c = ctx.clone();
+    g.on_step_move(move |group, from, to| {
+        if to >= 0 {
+            send(&c, Msg::StepMove { group: group as usize, from: from as usize, to: to as usize });
+        }
+    });
+    let c = ctx.clone();
+    g.on_step_enabled(move |group, index, on| send(&c, Msg::StepEnabled { group: group as usize, index: index as usize, on }));
+    let c = ctx.clone();
+    g.on_step_retitle(move |group, index, text| {
+        send(&c, Msg::StepRetitle { group: group as usize, index: index as usize, text: text.to_string() })
+    });
+    let c = ctx.clone();
+    g.on_insert_edited(move |t| send(&c, Msg::InsertText(t.to_string())));
+    let c = ctx.clone();
+    g.on_pick(move |i| {
+        sent(|sh| sh.insert_from_core = true);
+        send(&c, Msg::PickSuggestion(i.max(0) as usize));
+    });
+    let (c, w) = (ctx.clone(), ui.as_weak());
+    g.on_step_insert(move |group| {
+        // The box may hold a keystroke the worker has not seen yet.
+        if let Some(ui) = w.upgrade() {
+            send(&c, Msg::InsertText(ui.global::<EditorState>().get_insert_text().to_string()));
+        }
+        sent(|sh| sh.insert_from_core = true);
+        // At the end of the group.
+        send(&c, Msg::StepInsert { group: group as usize, index: usize::MAX });
+    });
+    let c = ctx.clone();
+    g.on_model(move |m| send(&c, Msg::RosterModel(m.to_string())));
+    let c = ctx.clone();
+    g.on_effort(move |e| send(&c, Msg::RosterEffort(e.to_string())));
+    let c = ctx.clone();
+    g.on_tool(move |name, on| send(&c, Msg::RosterTool { name: name.to_string(), on }));
+    let c = ctx.clone();
+    g.on_description_edited(move |t| send(&c, Msg::RosterDescription(t.to_string())));
+    let c = ctx.clone();
+    g.on_open_reference(move || send(&c, Msg::OpenReference));
+    let c = ctx.clone();
+    g.on_ref_field(move |field, value| {
+        send(&c, Msg::ReferenceField { field: field.to_string(), value: value.to_string() });
+    });
+    let c = ctx.clone();
+    g.on_text_edited(move |t| send(&c, Msg::InstructionText(t.to_string())));
+    let c = ctx.clone();
+    g.on_save(move || send(&c, Msg::Save));
+    let (c, w) = (ctx.clone(), ui.as_weak());
+    g.on_close(move || {
+        if let Some(ui) = w.upgrade() {
+            ui.global::<Dialogs>().set_open(s(""));
+        }
+        sent(|sh| sh.open = None);
+        send(&c, Msg::Close);
+    });
+    let c = ctx.clone();
+    g.on_toggle_reason_edited(move |t| send(&c, Msg::ToggleReason(t.to_string())));
+    let (c, w) = (ctx.clone(), ui.as_weak());
+    g.on_toggle_confirm(move |typed| {
+        if let Some(ui) = w.upgrade() {
+            let r = ui.global::<EditorState>().get_toggle_reason().to_string();
+            send(&c, Msg::ToggleReason(r));
+        }
+        send(&c, Msg::ToggleConfirm(typed.to_string()));
+    });
+    let c = ctx.clone();
+    g.on_toggle_cancel(move || send(&c, Msg::ToggleCancel));
+    let c = ctx.clone();
+    g.on_dismiss(move || send(&c, Msg::Dismiss));
+}
+
+fn choices(list: &[Choice]) -> Vec<EditChoice> {
+    list.iter().map(|c| EditChoice { value: s(&c.value), label: s(&c.label), on: c.on }).collect()
+}
+
+pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
+    let g = ui.global::<EditorState>();
+    g.set_title(s(&v.title));
+    g.set_file(s(&v.file));
+    g.set_changed(v.changed);
+    g.set_problem(s(&v.problem));
+    g.set_body(s(&v.steps.body));
+    g.set_suggestions(ModelRc::new(VecModel::from(v.steps.suggestions.iter().map(s).collect::<Vec<_>>())));
+    g.set_notice(s(&v.notice));
+    let r = &v.reference;
+    g.set_ref_op(s(&r.op));
+    g.set_ref_kind(s(&r.kind));
+    g.set_ref_vendor(s(&r.vendor));
+    g.set_ref_vendors(ModelRc::new(VecModel::from(r.vendors.iter().map(s).collect::<Vec<_>>())));
+    g.set_ref_change(s(&r.change));
+
+    let mut steps = Vec::new();
+    for grp in &v.steps.groups {
+        let n = grp.steps.len();
+        for (i, st) in grp.steps.iter().enumerate() {
+            steps.push(StepItem {
+                group: st.group as i32,
+                index: st.index as i32,
+                num: s(&st.num),
+                text: s(&st.text),
+                shown: s(&st.shown),
+                enabled: st.enabled,
+                can_disable: st.can_disable,
+                heading: s(&grp.heading),
+                first: i == 0,
+                last: i + 1 == n,
+            });
+        }
+    }
+    ROWS.with(|rows| {
+        let rows = rows.borrow();
+        rows.diff.sync(
+            v.diff
+                .iter()
+                .map(|l| DiffRow {
+                    kind: match l.kind {
+                        DiffKind::Same => 0,
+                        DiffKind::Added => 1,
+                        DiffKind::Removed => 2,
+                        DiffKind::Skipped => 3,
+                    },
+                    text: s(&l.text),
+                })
+                .collect(),
+        );
+        rows.steps.sync(steps);
+        rows.models.sync(choices(&v.roster.models));
+        rows.efforts.sync(choices(&v.roster.efforts));
+        rows.tools.sync(choices(&v.roster.tools));
+        rows.entries.sync(choices(&v.reference.entries));
+        rows.files.sync(v.toggle.as_ref().map(|t| t.files.iter().map(|f| s(keep_hyphens(f))).collect()).unwrap_or_default());
+    });
+
+    match &v.toggle {
+        Some(t) => {
+            g.set_toggle_open(true);
+            g.set_toggle_node(s(&t.node));
+            g.set_toggle_enable(t.enable);
+            g.set_toggle_hard(t.tier == Tier::Hard);
+            g.set_toggle_name(s(&t.name));
+            g.set_toggle_phrase(s(&t.phrase));
+            g.set_toggle_problem(s(&t.problem));
+        }
+        None => g.set_toggle_open(false),
+    }
+
+    // Free text: written when the editor opens (see the module header). A picked reference entry
+    // fills the id, so the reference fields follow hv-core whenever they differ from the field.
+    let key = (v.open != Open::None).then(|| (v.open, v.file.clone()));
+    SHOWN.with(|sh| {
+        let mut sh = sh.borrow_mut();
+        let opened = key.is_some() && sh.open != key;
+        if opened {
+            g.set_description(s(&v.roster.description));
+            g.set_text(s(&v.text));
+            g.set_ref_label(s(&r.label));
+            g.set_ref_note(s(&r.note));
+        }
+        if opened || std::mem::take(&mut sh.insert_from_core) {
+            g.set_insert_text(s(&v.steps.insert_text));
+        }
+        if opened || r.entries.iter().any(|e| e.on && e.value == r.id) {
+            g.set_ref_id(s(&r.id));
+        }
+        let dialogs = ui.global::<Dialogs>();
+        let showing = dialogs.get_open();
+        let mine = ["steps", "roster", "reference", "instruction"].contains(&showing.as_str());
+        match &key {
+            Some((open, _)) if opened => dialogs.set_open(s(dialog(*open))),
+            // Saved or closed in hv-core: take the dialog down.
+            None if sh.open.is_some() && mine => dialogs.set_open(s("")),
+            _ => {}
+        }
+        sh.open = key;
+    });
+}

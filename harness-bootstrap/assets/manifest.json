@@ -601,6 +601,11 @@
       "subst": false
     },
     {
+      "src": "operations.json",
+      "dest": ".claude/references/operations.json",
+      "subst": false
+    },
+    {
       "src": "skill-template/SKILL.md.tmpl",
       "dest": ".claude/templates/skill/SKILL.md",
       "subst": false

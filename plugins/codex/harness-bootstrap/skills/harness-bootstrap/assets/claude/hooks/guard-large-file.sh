@@ -21,20 +21,26 @@
 # EQUIVALENT - same limit, same extension list, same LFS exemption.
 #
 # Contract: reads the PreToolUse JSON payload on stdin. exit 2 = BLOCK (reason on stderr, shown
-# to Claude); exit 0 = allow. Fails OPEN on an unreadable payload or a missing git.
+# to Claude); exit 0 = allow. Fails CLOSED on an unreadable payload
+# (hooks/README.md, "Failure modes"); allows when git is missing, since nothing can be committed.
 
 LIMIT_KB=5120
 BIN_EXT='zip|tar|gz|tgz|bz2|xz|7z|rar|jar|war|exe|dll|so|dylib|bin|iso|dmg|msi|mp4|mov|avi|mkv|mp3|wav|flac|psd|sqlite|sqlite3|db|mdb|parquet|pkl|pickle|pt|pth|onnx|h5|ckpt|safetensors'
 
 json_fields() {
   local keys=("$@")
-  JF=()
-  if command -v jq >/dev/null 2>&1; then
-    local k
+  JF=() JF_OK=0 JF_PARSER=
+  if [[ $payload != *[![:space:]]* ]]; then
+    JF_PARSER=empty
+  elif command -v jq >/dev/null 2>&1; then
+    JF_PARSER=jq
+    local k v
     for k in "${keys[@]}"; do
-      JF+=("$(printf '%s' "$payload" | jq -r --arg k "$k" 'getpath($k | split(".")) | if type == "string" or type == "boolean" or type == "number" then tostring else empty end' 2>/dev/null)")
+      v=$(printf '%s' "$payload" | jq -r --arg k "$k" 'if type != "object" then error("not an object") else . end | (getpath($k | split(".")) | if type == "string" or type == "boolean" or type == "number" then tostring else empty end)' 2>/dev/null) && JF_OK=1
+      JF+=("$v")
     done
   elif command -v perl >/dev/null 2>&1; then
+    JF_PARSER=perl
     while IFS= read -r -d '' v; do JF+=("$v"); done < <(
       printf '%s' "$payload" | perl -0777 -MJSON::PP -e '
         local $/; my $d = eval { decode_json(<STDIN>) };
@@ -53,9 +59,11 @@ json_fields() {
           }
           print($o . "\0");
         }
+        print((ref($d) eq "HASH") ? "1\0" : "0\0");
       ' "${keys[@]}" 2>/dev/null
     )
   elif command -v python3 >/dev/null 2>&1; then
+    JF_PARSER=python3
     while IFS= read -r -d '' v; do JF+=("$v"); done < <(
       printf '%s' "$payload" | python3 -c '
 import json, sys
@@ -70,14 +78,31 @@ for k in sys.argv[1:]:
     if isinstance(v, bool): out.append("true" if v else "false")
     elif isinstance(v, (str, int, float)): out.append(str(v))
     else: out.append("")
+out.append("1" if isinstance(root, dict) else "0")
 sys.stdout.write("\0".join(out) + "\0")
 ' "${keys[@]}" 2>/dev/null
     )
   else
-    echo "guard-large-file: no jq/perl/python3 available to parse the hook payload; allowing." >&2
+    JF_PARSER=none
+  fi
+  if [ "$JF_PARSER" = perl ] || [ "$JF_PARSER" = python3 ]; then
+    # The parser appends one more slot: 1 when the payload was a JSON object.
+    if [ "${#JF[@]}" -eq $((${#keys[@]} + 1)) ] && [ "${JF[${#keys[@]}]}" = 1 ]; then JF_OK=1; fi
+    [ "${#JF[@]}" -gt "${#keys[@]}" ] && unset "JF[${#keys[@]}]"
   fi
   local i
   for ((i = ${#JF[@]}; i < ${#keys[@]}; i++)); do JF+=(""); done
+}
+
+# fail_closed [REASON]: this guard blocks, so input it cannot read is refused - never waved through
+# (hooks/README.md, "Failure modes"). Called when the payload is empty or JF_OK is not 1.
+fail_closed() {
+  case ${1:-$JF_PARSER} in
+    none)  echo "BLOCKED by guard-large-file: no jq, perl or python3 on PATH to read the hook payload, and a blocking guard never fails open. Install one of them (Git for Windows and macOS ship perl)." >&2 ;;
+    empty) echo "BLOCKED by guard-large-file: the hook payload was empty, and a blocking guard never fails open." >&2 ;;
+    *)     echo "BLOCKED by guard-large-file: the hook payload is not a JSON object ${JF_PARSER:-the parser} could read (perl needs its core JSON::PP module), and a blocking guard never fails open." >&2 ;;
+  esac
+  exit 2
 }
 
 # Copied verbatim from guard-agent-spawn.sh.
@@ -184,9 +209,11 @@ fast_unmatched() {
 }
 
 read_payload
+[[ $payload == *[![:space:]]* ]] || fail_closed empty
 # The guard only acts on `git ... add` and `git ... commit`.
 fast_str command && fast_unmatched '[Aa][Dd][Dd]|[Cc][Oo][Mm][Mm][Ii][Tt]' && exit 0
 json_fields tool_input.command cwd
+[ "$JF_OK" = 1 ] || fail_closed
 cmd="${JF[0]}"
 [ -z "$cmd" ] && exit 0
 printf '%s' "$cmd" | grep -Eq '(^|[^a-zA-Z0-9_-])git([^a-zA-Z0-9_-]|$)' || exit 0

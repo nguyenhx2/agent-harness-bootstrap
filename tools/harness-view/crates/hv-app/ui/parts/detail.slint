@@ -1,12 +1,357 @@
 // The detail pane of the Harness page (IMPLEMENTATION.md section 10: the one contact between
-// lanes A and B). A stub of the skeleton slice; slice B1 owns this file. A1 places `DetailPane`
-// beside the graph; the two share only `Selection` from ui/globals.slint.
+// lanes A and B; slice B1). A1 places `DetailPane` beside the graph; the two share only
+// `Selection` from ui/globals.slint: the pane follows `Selection.node`, and a neighbour clicked
+// here sets it. Data comes from hv_core::view::detail through `DetailState`; nothing here decides
+// anything.
 
+import { ScrollView, Spinner, Palette } from "std-widgets.slint";
+import { Theme } from "../common/theme.slint";
+import { Btn, ActBtn } from "../common/button.slint";
+import { InfoBar } from "../common/infobar.slint";
+import { Icon } from "../common/icon.slint";
+import { TipTrigger } from "../common/tip.slint";
 import { Selection } from "../globals.slint";
+import { MarkdownBlocks, MdBlock } from "markdown.slint";
+import { LineTree, TreeLine } from "linetree.slint";
+import { EditorState, TogglePanel } from "editors.slint";
+
+export { MdBlock, MdRow } from "markdown.slint";
+export { TreeLine } from "linetree.slint";
+
+export struct DetailFact {
+    label: string,
+    value: string,
+    mono: bool,
+}
+
+export struct DetailLink {
+    id: string,
+    label: string,
+    kind: string,
+    edge: string,
+    outgoing: bool,
+}
 
 export global DetailState {
-    in property <string> title;
+    // 0 loading, 1 empty (no repository), 2 nothing selected, 3 normal, 4 error.
+    in property <int> status;
+    in property <string> message;
+    in property <string> id;
+    in property <string> kind;
+    in property <string> label;
+    in property <bool> disabled;
+    in property <string> file;
+    in property <bool> followed;
+    in property <[DetailFact]> facts;
+    in property <[DetailLink]> neighbours;
+    // 0 nothing, 1 Markdown, 2 tree (JSON, YAML), 3 text, 4 a note.
+    in property <int> shown;
+    in property <[DetailFact]> frontmatter;
+    in property <[MdBlock]> blocks;
+    in property <[TreeLine]> lines;
+    in property <string> text;
+    in property <string> note;
+    in property <bool> raw;
+    in property <bool> can-raw;
+    // Which editors and toggles apply (slice B2 opens them).
+    in property <bool> can-toggle;
+    // With can-toggle: true when the node is disabled and the action enables it.
+    in property <bool> toggle-enables;
+    in property <bool> can-steps;
+    in property <bool> can-roster;
+    in property <bool> can-instruction;
+    callback select(string);
+    callback show-raw(bool);
+    callback open-link(string);
+    callback back();
+    callback toggle();
+    callback edit-steps();
+    callback edit-roster();
+    callback edit-instruction();
+}
+
+component Heading inherits Text {
+    font-size: 14px;
+    font-weight: 600;
+    accessible-role: text;
+}
+
+// A kind's colour and its name; the word is always shown, never the colour alone.
+component KindMark inherits HorizontalLayout {
+    in property <string> kind;
+    spacing: 6px;
+    alignment: start;
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        width: 10px;
+        height: 10px;
+        border-radius: 5px;
+        background: Theme.kind-color(root.kind);
+    }
+    Text {
+        text: root.kind;
+        font-size: 12px;
+        color: Theme.muted-text;
+        vertical-alignment: center;
+    }
+}
+
+component NeighbourRow inherits Rectangle {
+    in property <DetailLink> n;
+    border-radius: 4px;
+    background: touch.has-hover ? Theme.subtle-hover : transparent;
+    accessible-role: button;
+    accessible-label: n.outgoing ? @tr("{0} {1}", n.edge, n.label) : @tr("{1} {0} this", n.edge, n.label);
+    accessible-action-default => { Selection.node = n.id; }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { Selection.node = n.id; }
+    }
+    HorizontalLayout {
+        padding: 4px;
+        padding-left: 6px;
+        spacing: 8px;
+        Text {
+            text: n.outgoing ? "\u{2192}" : "\u{2190}";
+            color: Theme.muted-text;
+            horizontal-stretch: 0;
+            vertical-alignment: center;
+        }
+        Text {
+            text: n.edge;
+            font-size: 12px;
+            color: Theme.muted-text;
+            horizontal-stretch: 0;
+            min-width: self.preferred-width;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            y: (parent.height - self.height) / 2;
+            width: 8px;
+            height: 8px;
+            horizontal-stretch: 0;
+            border-radius: 4px;
+            background: Theme.kind-color(n.kind);
+        }
+        Text {
+            text: n.label;
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+        }
+    }
 }
 
 export component DetailPane inherits VerticalLayout {
+    // The pane follows the selection: on creation (the Harness page just opened, perhaps from
+    // the Assess page's "show in the harness") and on every change.
+    property <string> node: Selection.node;
+    changed node => {
+        DetailState.select(node);
+    }
+    init => {
+        DetailState.select(Selection.node);
+    }
+
+    if DetailState.status == 0: VerticalLayout {
+        alignment: center;
+        padding: 24px;
+        Spinner {
+            indeterminate: true;
+            width: 24px;
+            height: 24px;
+            x: (parent.width - self.width) / 2;
+        }
+    }
+    if DetailState.status == 1 || DetailState.status == 2: VerticalLayout {
+        alignment: center;
+        padding: 24px;
+        Text {
+            text: DetailState.message;
+            color: Theme.muted-text;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+    if DetailState.status == 4: VerticalLayout {
+        alignment: start;
+        padding: 16px;
+        InfoBar {
+            severity: "critical";
+            title: @tr("Nothing to show");
+            message: DetailState.message;
+        }
+    }
+    if DetailState.status == 3: ScrollView {
+        // Wrapped text prefers its unwrapped width; the page follows the window instead.
+        content-width: self.visible-width;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 16px;
+            alignment: start;
+            VerticalLayout {
+                spacing: 4px;
+                KindMark {
+                    kind: DetailState.kind;
+                }
+                Text {
+                    text: DetailState.label;
+                    font-size: 20px;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                    accessible-role: text;
+                }
+                if DetailState.disabled: Text {
+                    text: @tr("Disabled: parked in .claude/disabled/, not loaded by any tool.");
+                    color: Theme.caution;
+                    wrap: word-wrap;
+                }
+            }
+            if DetailState.can-toggle || DetailState.can-steps || DetailState.can-roster || DetailState.can-instruction: FlexboxLayout {
+                spacing: 8px;
+                if DetailState.can-steps: ActBtn {
+                    icon: @image-url("../icons/list-bullet.svg");
+                    text: @tr("Edit steps");
+                    tip: @tr("Reorder, switch off or retitle the command's steps");
+                    clicked => { DetailState.edit-steps(); }
+                }
+                if DetailState.can-roster: ActBtn {
+                    icon: @image-url("../icons/puzzle-piece.svg");
+                    text: @tr("Edit seat");
+                    tip: @tr("Model, effort, tools and description of this agent");
+                    clicked => { DetailState.edit-roster(); }
+                }
+                if DetailState.can-instruction: ActBtn {
+                    icon: @image-url("../icons/document-text.svg");
+                    text: @tr("Edit file");
+                    tip: @tr("Edit this instruction file, with the change shown before it is saved");
+                    clicked => { DetailState.edit-instruction(); }
+                }
+                if DetailState.can-toggle: ActBtn {
+                    kind: DetailState.toggle-enables ? "standard" : "subtle";
+                    icon: DetailState.toggle-enables ? @image-url("../icons/check-circle.svg") : @image-url("../icons/no-symbol.svg");
+                    text: DetailState.toggle-enables ? @tr("Enable") : @tr("Disable");
+                    tip: DetailState.toggle-enables ? @tr("Move it back from .claude/disabled/ and restore its registration")
+                        : @tr("Park it in .claude/disabled/; enabling restores it exactly");
+                    clicked => { DetailState.toggle(); }
+                }
+            }
+            if EditorState.toggle-open && EditorState.toggle-node == DetailState.id: TogglePanel { }
+            if EditorState.notice != "": InfoBar {
+                severity: "success";
+                message: EditorState.notice;
+                closable: true;
+                close => { EditorState.dismiss(); }
+            }
+            VerticalLayout {
+                spacing: 6px;
+                Heading { text: @tr("Facts"); }
+                GridLayout {
+                    spacing-horizontal: 12px;
+                    spacing-vertical: 4px;
+                    for f in DetailState.facts: Row {
+                        Text {
+                            text: f.label;
+                            color: Theme.muted-text;
+                            font-size: 12px;
+                            horizontal-stretch: 0;
+                            min-width: self.preferred-width;
+                        }
+                        Text {
+                            text: f.value;
+                            font-family: f.mono ? Theme.mono-font : "";
+                            wrap: word-wrap;
+                            horizontal-stretch: 1;
+                        }
+                    }
+                }
+            }
+            if DetailState.neighbours.length > 0: VerticalLayout {
+                spacing: 2px;
+                Heading { text: @tr("Connections ({})", DetailState.neighbours.length); }
+                for n in DetailState.neighbours: NeighbourRow { n: n; }
+            }
+            if DetailState.file != "": VerticalLayout {
+                spacing: 8px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: DetailState.file;
+                        font-family: Theme.mono-font;
+                        wrap: word-wrap;
+                        horizontal-stretch: 1;
+                        vertical-alignment: center;
+                    }
+                    if DetailState.followed: ActBtn {
+                        kind: "subtle";
+                        icon: @image-url("../icons/chevron-left.svg");
+                        text: @tr("Back");
+                        tip: @tr("Back to the node's own file");
+                        clicked => { DetailState.back(); }
+                    }
+                    if DetailState.can-raw: ActBtn {
+                        kind: "subtle";
+                        icon: @image-url("../icons/document-text.svg");
+                        text: DetailState.raw ? @tr("Rendered") : @tr("Raw");
+                        tip: DetailState.raw ? @tr("Show the file rendered") : @tr("Show the file's text as it is");
+                        clicked => { DetailState.show-raw(!DetailState.raw); }
+                    }
+                }
+                if DetailState.shown == 1 && DetailState.frontmatter.length > 0: Rectangle {
+                    border-radius: 6px;
+                    border-width: 1px;
+                    border-color: Theme.stroke;
+                    GridLayout {
+                        padding: 8px;
+                        spacing-horizontal: 12px;
+                        spacing-vertical: 4px;
+                        for f in DetailState.frontmatter: Row {
+                            Text {
+                                text: f.label;
+                                font-family: Theme.mono-font;
+                                font-size: 12px;
+                                color: Theme.muted-text;
+                                horizontal-stretch: 0;
+                                min-width: self.preferred-width;
+                            }
+                            Text {
+                                text: f.value;
+                                font-size: 13px;
+                                wrap: word-wrap;
+                                horizontal-stretch: 1;
+                            }
+                        }
+                    }
+                }
+                if DetailState.shown == 1: MarkdownBlocks {
+                    blocks: DetailState.blocks;
+                    link(u) => { DetailState.open-link(u); }
+                }
+                if DetailState.shown == 2: LineTree {
+                    lines: DetailState.lines;
+                }
+                if DetailState.shown == 3: Rectangle {
+                    border-radius: 6px;
+                    border-width: 1px;
+                    border-color: Theme.code-border;
+                    background: Theme.code-bg;
+                    VerticalLayout {
+                        padding: 10px;
+                        Text {
+                            text: DetailState.text;
+                            font-family: Theme.mono-font;
+                            font-size: 13px;
+                            color: Theme.code-text;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+                if DetailState.shown == 4: Text {
+                    text: DetailState.note;
+                    color: Theme.muted-text;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
 }

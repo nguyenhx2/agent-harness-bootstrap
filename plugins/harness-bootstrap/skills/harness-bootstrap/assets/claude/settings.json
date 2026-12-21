@@ -298,11 +298,6 @@
             "type": "command",
             "command": "{{HOOK_RUNNER}} .claude/hooks/specs-reminder.{{HOOK_EXT}}",
             "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/graph-stale.{{HOOK_EXT}}",
-            "timeout": 10
           }
         ]
       }
