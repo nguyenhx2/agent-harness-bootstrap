@@ -105,6 +105,16 @@ jobs:
       - name: Gate - the plugin tree matches the skills it packages
         run: python scripts/build_plugins.py --check
 
+      # The intro clips are not in the repository (about 30 MB of mp4 and gif); they are release
+      # assets, pinned by sha256 and size in video/RENDERED.json. This downloads them from the
+      # latest release, refuses any file that is not the pinned one, and hands them to the publish
+      # job, which attaches them to this release so the next release can carry them forward. It
+      # fails when they are not there: a release page whose links 404 is a promise broken in public.
+      - name: Gate - the rendered clips are published and match their pins
+        run: |
+          python scripts/check_media.py
+          python scripts/check_media.py --fetch "$RUNNER_TEMP/media"
+
       # The viewer's whole test suite, not just a build. Before this gate a release could compile
       # every binary while a failing Rust test went unnoticed, because nothing in any workflow ran
       # `cargo test`.
@@ -189,6 +199,13 @@ jobs:
         with:
           name: skills
           path: dist/
+          if-no-files-found: error
+
+      - name: Hand the rendered clips to the publish job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: media
+          path: ${{ runner.temp }}/media
           if-no-files-found: error
 
       - name: Hand the release notes to the publish job
@@ -400,6 +417,9 @@ jobs:
           mkdir -p release
           cp collected/skills/* release/
           cp collected/bin-*/* release/
+          # The six intro clips (flat asset names), verified against video/RENDERED.json by the
+          # gates job. They are not in the tree, so this is where a release acquires them.
+          cp collected/media/* release/
           N=$(find release -maxdepth 1 -type f -name 'harness-view-*' ! -name '*.sha256' | wc -l)
           [ "$N" -eq 4 ] || { echo "::error::expected 4 harness-view archives, found $N"; ls -la release; exit 1; }
           ls -la release

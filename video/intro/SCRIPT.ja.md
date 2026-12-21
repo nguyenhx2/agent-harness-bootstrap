@@ -1,7 +1,7 @@
 # 00 intro (Japanese) - script and captions
 
 The Japanese twin of `SCRIPT.md`: the narration, the burned-in captions and the scene cuts of
-`video/mp4/ja/00-intro.mp4` all come from this file. The scene ids, the order and the claims are
+the Japanese intro clip (`00-intro.mp4` in the `ja` folder) all come from this file. The scene ids, the order and the claims are
 the same as the English script; only the language differs. The format is the same: each `##`
 heading is a scene, each `-` line under it is one caption cue, and the narration sent to the voice
 is the cues joined with a space, so a caption can never say something the voice does not.

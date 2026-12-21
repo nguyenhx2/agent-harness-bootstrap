@@ -49,12 +49,12 @@ and it comes in three parts that work in order:
 <p align="center">
   <a href="https://nguyenhx2.github.io/agent-harness-bootstrap/video/">
     <picture>
-      <source media="(prefers-reduced-motion: reduce)" srcset="video/gif/00-intro-poster.png">
-      <img src="video/gif/00-intro.gif" alt="Intro clip: the questions teams ask once agents do real work - a team that fits, safety without waste, keys, the loop, specs, control and assessment - each answered by the mechanism that handles it" width="860">
+      <source media="(prefers-reduced-motion: reduce)" srcset="https://nguyenhx2.github.io/agent-harness-bootstrap/video/gif/00-intro-poster.png">
+      <img src="https://nguyenhx2.github.io/agent-harness-bootstrap/video/gif/00-intro.gif" alt="Intro clip: the questions teams ask once agents do real work - a team that fits, safety without waste, keys, the loop, specs, control and assessment - each answered by the mechanism that handles it" width="860">
     </picture>
   </a>
 </p>
-<p align="center"><a href="video/mp4/00-intro.mp4">Watch the intro as MP4</a> · <a href="https://nguyenhx2.github.io/agent-harness-bootstrap/video/">The intro, with chapters</a> · <a href="https://nguyenhx2.github.io/agent-harness-bootstrap/presentation/">Slides</a></p>
+<p align="center"><a href="https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/00-intro.mp4">Watch the intro as MP4</a> · <a href="https://nguyenhx2.github.io/agent-harness-bootstrap/video/">The intro, with chapters</a> · <a href="https://nguyenhx2.github.io/agent-harness-bootstrap/presentation/">Slides</a></p>
 
 ## Install
 
