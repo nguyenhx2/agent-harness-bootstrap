@@ -76,10 +76,10 @@ BASH = find_bash()
 
 # Cases the suite runs per hook flavor. Asserted against the real count at the end of
 # main(), and read by scripts/check_numbers.py to police every published badge.
-CASES_PER_FLAVOR = 501
+CASES_PER_FLAVOR = 546
 # The same total split by intent. Quoted separately in the deck and the outline, so it needs its
 # own assertion: MUST_BLOCK + MUST_ALLOW == CASES_PER_FLAVOR is checked alongside them.
-MUST_BLOCK_PER_FLAVOR = 264
+MUST_BLOCK_PER_FLAVOR = 309
 MUST_ALLOW_PER_FLAVOR = 237
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -2255,6 +2255,44 @@ def run_failure_mode_suite(workdir: pathlib.Path, repo: pathlib.Path, flavor: st
             else:
                 rec(f"failure mode: {hook} stays out of the way on {mode}", hook, 0,
                     pr.returncode == 0, pr.returncode)
+
+    # --- a wrong-shaped payload that still carries a readable, harmless field -----------------
+    # A fast path that reads one field by pattern allowed `[{"command":"echo ok"}]` and a payload
+    # cut off after a complete "command" field: the field looked fine, the document did not
+    # exist. Each blocking guard gets its harmless twin (which it must ALLOW when well formed -
+    # otherwise the case proves nothing) as an array, truncated, and with trailing junk.
+    def harmless(hook: str, payload: dict) -> dict:
+        p = json.loads(json.dumps(payload))
+        ti = p.get("tool_input")
+        if isinstance(ti, dict):
+            # protect-secrets blocks a Read, but its fast path is the shell-call one.
+            if "command" in ti or hook == "protect-secrets":
+                p["tool_name"] = "Bash"
+                p["tool_input"] = {"command": "echo ok", "description": "x"}
+            elif p.get("tool_name") == "Agent":
+                p["tool_input"] = {"subagent_type": "Explore", "prompt": "look around"}
+            else:
+                p["tool_input"] = {"file_path": f"{root}/src/fm-ok.ts", "content": "x"}
+                p["tool_name"] = "Write"
+        elif "prompt" in p:
+            p["prompt"] = "hello"
+        else:
+            p["source"] = "user_settings"
+            p.pop("file_path", None)
+        return p
+
+    for hook in sorted(blocking & set(hooks)):
+        built = failmode_block_payload(hook, root, root)
+        if built is None:
+            continue
+        good = json.dumps(harmless(hook, built[0]))
+        well_formed = fire(repo, hook, good).returncode
+        for shape, payload in (("an array", f"[{good}]"), ("a truncated payload", good[:-1]),
+                               ("trailing junk", good + " x")):
+            pr = fire(repo, hook, payload)
+            ok = well_formed == 0 and pr.returncode == 2 and FAIL_CLOSED_MARK in pr.stderr
+            rec(f"failure mode: {hook} refuses {shape} holding a harmless field", hook, 2, ok,
+                pr.returncode if well_formed == 0 else 100 + well_formed)
 
     # --- path with spaces, cwd in a subdirectory: every blocking guard reaches its verdict ------
     spaced = workdir / f"fm space {flavor}" / "repo with spaces"
