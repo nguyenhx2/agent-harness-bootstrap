@@ -76,11 +76,11 @@ BASH = find_bash()
 
 # Cases the suite runs per hook flavor. Asserted against the real count at the end of
 # main(), and read by scripts/check_numbers.py to police every published badge.
-CASES_PER_FLAVOR = 487
+CASES_PER_FLAVOR = 501
 # The same total split by intent. Quoted separately in the deck and the outline, so it needs its
 # own assertion: MUST_BLOCK + MUST_ALLOW == CASES_PER_FLAVOR is checked alongside them.
-MUST_BLOCK_PER_FLAVOR = 254
-MUST_ALLOW_PER_FLAVOR = 233
+MUST_BLOCK_PER_FLAVOR = 264
+MUST_ALLOW_PER_FLAVOR = 237
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SKILL = ROOT / "harness-bootstrap"
@@ -1005,6 +1005,7 @@ def run_flavor(workdir: pathlib.Path, flavor: str, ps_bin: str | None = None) ->
     results += run_default_guard_suite(workdir, flavor, ps_bin)
     results += run_fast_path_suite(repo, flavor, ps_bin)
     results += run_hook_contract_suite(repo, flavor)
+    results += run_malformed_input_suite(workdir, repo, flavor)
     return results
 
 
@@ -1066,6 +1067,91 @@ def run_toggle_suite(repo: pathlib.Path, flavor: str) -> list[dict]:
     ok = r.returncode != 0 and (repo / ".claude/agents/orchestrator.md").is_file()
     rec("toggle: agent kind refused", ok, 1, r.returncode)
     results += run_toggle_journal_suite(repo, flavor)
+    return results
+
+
+MALFORMED_TASK = ("---\nstatus: Active\nowner: app-dev\nrequested_by: \"user: x\"\npriority: P1\n"
+                  "---\n# TASK-001: x\n- [ ] a\n- [ ] b\n\n## Session log\n")
+
+
+def run_malformed_input_suite(workdir: pathlib.Path, repo: pathlib.Path, flavor: str) -> list[dict]:
+    """The generated harness's Python CLIs on the input that breaks parsers (#65): frontmatter
+    that never closes, a pipe in a board title, a file that is not UTF-8, a 10 MB file. Each run
+    must end with its documented exit code and never a traceback; a non-UTF-8 file is named, not
+    silently replaced. Each input gets its own copy of the harness, so nothing leaks between."""
+    results: list[dict] = []
+    big = MALFORMED_TASK + ("x" * 99 + "\n") * 100_000
+    inputs = {
+        "bad frontmatter": {"docs/tasks/active/TASK-001-x.md": "---\nstatus: [Active\nowner: : :\n# x\n"},
+        "pipe in a title": {"docs/tasks/master-plan.md": "## Task index\n\n| Task | Title | Owner | Deps "
+                            "| Priority | Phase | Status |\n|---|---|---|---|---|---|---|\n"},
+        "not UTF-8": {"docs/tasks/active/TASK-001-x.md": MALFORMED_TASK.encode().replace(b"# TASK-001: x", b"# TASK-001: \xe9t\xe9"),
+                      "docs/tasks/master-plan.md": b"## Task index\n\n| Task | Title | Status |\n|---|---|---|\n| TASK-001 | \xe9 | Active |\n",
+                      ".env": b"A=\xff\n", "docs/specs/notes.md": b"FR-001 \xff\n"},
+        "10 MB file": {"docs/tasks/active/TASK-001-x.md": big,
+                       "docs/tasks/master-plan.md": "## Task index\n\n| Task | Title | Status |\n|---|---|---|\n| TASK-001 | x | Active |\n",
+                       ".claude/skills/big/SKILL.md": "---\nname: big\ndescription: d\n---\n" + "y" * 10_000_000},
+    }
+    # (input, label, argv after the script, expected exit). A board check finds problems (1), a
+    # task.py refusal is 1, an env-read refusal is 2, a crash would be 1 WITH a traceback.
+    runs = [
+        ("bad frontmatter", "board-check names it", ["board-check.py"], 1),
+        ("bad frontmatter", "task.py move refuses", ["task.py", "move", "TASK-001", "Done"], 1),
+        ("bad frontmatter", "harness-check reports it", ["harness-check.py"], 1),
+        ("pipe in a title", "task.py new writes one cell", ["task.py", "new", "split a | b", "--owner",
+         "app-dev", "--requested-by", "user: a | b", "--criterion", "c | d", "--criterion", "e | f"], 0),
+        ("pipe in a title", "board-check reads the row", ["board-check.py"], 0),
+        ("not UTF-8", "board-check names the file", ["board-check.py"], 1),
+        ("not UTF-8", "task.py list refuses", ["task.py", "list"], 1),
+        ("not UTF-8", "task.py move refuses", ["task.py", "move", "TASK-001", "Done"], 1),
+        ("not UTF-8", "harness-check reports, never crashes", ["harness-check.py"], 1),
+        ("not UTF-8", "env-read refuses", ["env-read.py", "list", ".env"], 2),
+        ("10 MB file", "board-check", ["board-check.py"], 0),
+        ("10 MB file", "task.py list", ["task.py", "list"], 0),
+        ("10 MB file", "skill-check", ["skill-check.py"], 1),
+        ("10 MB file", "docs-graph --target a file: one line", ["docs-graph.py", "--target", "TARGET/.claude/settings.json"], 2),
+    ]
+    for name, files in inputs.items():
+        t = workdir / f"malformed-{flavor}-{name.replace(' ', '-')}"
+        if t.exists():
+            subprocess.run(["cmd", "/c", "rmdir", "/s", "/q", str(t)] if os.name == "nt"
+                           else ["rm", "-rf", str(t)], capture_output=True)
+        shutil.copytree(repo / ".claude", t / ".claude", ignore=shutil.ignore_patterns("state", "__pycache__"))
+        shutil.copytree(repo / "docs", t / "docs")
+        for f in (t / "docs/tasks").rglob("TASK-*.md"):
+            f.unlink()
+        for rel, body in files.items():
+            f = t / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            if isinstance(body, bytes):
+                f.write_bytes(body)
+            else:
+                f.write_text(body, encoding="utf-8", newline="\n")
+        for cmd in (["git", "init", "-q", "-b", "main", "."], ["git", "add", "-A"],
+                    ["git", "-c", "user.email=e@local", "-c", "user.name=e", "commit", "-qm", "x"]):
+            subprocess.run(cmd, cwd=str(t), capture_output=True)
+        for inp, label, argv, want in runs:
+            if inp != name:
+                continue
+            script = t / ".claude/scripts" / argv[0]
+            rest = [a.replace("TARGET", t.as_posix()) for a in argv[1:]]
+            if argv[0] == "env-read.py":
+                cmd = [sys.executable, str(script), *rest]
+            elif argv[0] == "task.py":
+                cmd = [sys.executable, str(script), "--target", str(t), *rest]
+            elif "--target" in rest:
+                cmd = [sys.executable, str(script), *rest]
+            else:
+                cmd = [sys.executable, str(script), *rest, "--target", str(t)]
+            env = {k: v for k, v in os.environ.items() if k != "HARNESS_DEBUG"}
+            r = subprocess.run(cmd, cwd=str(t), capture_output=True, env=env, timeout=300)
+            out = (r.stdout + r.stderr).decode("utf-8", "replace")
+            ok = r.returncode == want and "Traceback" not in out
+            if name == "not UTF-8" and want and argv[0] != "env-read.py":
+                ok = ok and "UTF-8" in out
+            results.append({"name": f"malformed: {name} - {label}", "hook": argv[0][:-3],
+                            "flavor": flavor, "want": want, "got": r.returncode,
+                            "status": "pass" if ok else "FAIL"})
     return results
 
 

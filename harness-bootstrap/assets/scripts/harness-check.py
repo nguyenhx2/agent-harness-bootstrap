@@ -896,6 +896,8 @@ def walk(root: pathlib.Path):
             yield pathlib.Path(dirpath) / f
 
 
+# Detectors that hand the work to another script; a crash there is reported, not raised.
+DELEGATED = {"check_board": "board", "check_skills": "skill-lint", "check_specs": "spec"}
 DETECTORS = (check_hooks, check_seats, check_tiers, check_refs, check_routing, check_purpose,
              check_nested, check_structure, check_instruction_length, check_board, check_skills, check_specs,
              check_model_override)
@@ -905,7 +907,18 @@ def run(root: pathlib.Path, stage: str = "full") -> list[Finding]:
     h = Harness(root.resolve())
     out: list[Finding] = []
     for det in DETECTORS:
-        det(h, out)
+        try:
+            det(h, out)
+        except Exception as e:
+            # A delegated checker that crashes on malformed input (a non-UTF-8 spec, say) is a
+            # finding for its check, not the end of every other check's report.
+            check = DELEGATED.get(det.__name__)
+            if check is None:
+                raise
+            why = (f"a file is not valid UTF-8 ({e.reason} at byte {e.start})"
+                   if isinstance(e, UnicodeDecodeError) else f"{type(e).__name__}: {e}")
+            out.append(Finding(check, None, None, f"the {check} checker stopped: {why}",
+                               "save the file as UTF-8, or run that checker alone to see where"))
     skip = STAGE_SKIPS.get(stage, set())
     return [f for f in out if f.check not in skip]
 
@@ -1054,6 +1067,21 @@ def self_test() -> list[str]:
         _build(d, {"CLAUDE.md": "@AGENTS.md\n" + "line\n" * 191})
         if any(f.check == "instruction-length" for f in run(d)):
             dead.append("`instruction-length` fired on a pair one line under the budget")
+        # A delegated checker that crashes is a finding for its check, never a traceback.
+        global DETECTORS
+        def _crash(h, out):
+            raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
+        _crash.__name__ = "check_specs"
+        saved, DETECTORS = DETECTORS, (_crash,)
+        try:
+            got = run(clean)
+        except Exception as e:
+            got = []
+            dead.append(f"a crashing delegated checker escaped run(): {type(e).__name__}")
+        finally:
+            DETECTORS = saved
+        if got and not any(f.check == "spec" and "UTF-8" in f.message for f in got):
+            dead.append("a crashing delegated checker was not reported as a `spec` finding")
         # A warning reports but never fails: the exit code reads errors() only.
         d = base / "warn-only"
         _build(d, FIXTURE)
@@ -1132,4 +1160,24 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # Output is UTF-8 whatever the console or pipe defaults to (cp1252, cp932), so a non-ASCII
+    # path never ends the run, and a CLI error is one line and exit 2, never a traceback
+    # (HARNESS_DEBUG=1 shows the traceback).
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except Exception as exc:
+        import os as _os
+        if _os.environ.get("HARNESS_DEBUG"):
+            raise
+        if isinstance(exc, UnicodeDecodeError):
+            msg = (f"a file it read is not valid UTF-8 ({exc.reason} at byte {exc.start})"
+                   " - save it as UTF-8")
+        else:
+            msg = f"{type(exc).__name__}: {exc}"
+        print(f"{pathlib.Path(__file__).name}: error: {msg}", file=sys.stderr)
+        sys.exit(2)
