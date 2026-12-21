@@ -15,6 +15,10 @@
 //!           the loop at all, so the page prompts for it and sends what the
 //!           human typed. Same phrase, same gate, two front ends.
 //!   SOFT  - refused (409) unless the caller passes an explicit acknowledgement
+//! Every toggle holds the repository's mutation lock and writes a journal of the
+//! original files and the moves before it changes anything, so a toggle killed
+//! half way is rolled back on the next run (journal.rs; same contract as
+//! harness-toggle.py).
 //! Agents ARE toggleable (a parked seat quarantines to .claude/disabled/agents/),
 //! but every seat is at least SOFT, and the seats the harness structurally
 //! assumes - the sole spawner and the review gates - are HARD.
@@ -109,10 +113,44 @@ fn kind_dir(kind: &str) -> &'static str {
 /// Atomic replace: write a temp file then rename over the target. fs::rename
 /// replaces the destination on both Windows and Unix, so the target never
 /// stops existing.
+///
+/// The temp file is a sibling with a per-process, per-call name, created with
+/// `create_new` so an existing file of that name - or a link planted there - is
+/// never written through, and flushed to disk before the rename so a crash
+/// cannot leave the target pointing at an empty file.
 pub fn atomic_write(path: &Path, content: &str) -> std::io::Result<()> {
-    let tmp = path.with_extension("tmp-write");
-    fs::write(&tmp, content)?;
-    fs::rename(&tmp, path)
+    use std::io::Write;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("file");
+    let tmp = path.with_file_name(format!(
+        ".{name}.{}.{}.tmp",
+        std::process::id(),
+        SEQ.fetch_add(1, Ordering::Relaxed)
+    ));
+    let written = (|| {
+        let mut f = fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+        f.write_all(content.as_bytes())?;
+        f.sync_all()
+    })();
+    if let Err(e) = written.and_then(|_| fs::rename(&tmp, path)) {
+        let _ = fs::remove_file(&tmp);
+        return Err(e);
+    }
+    Ok(())
+}
+
+/// A path toggle is about to write, move or create, refused (403) when it
+/// resolves outside the repository through a link. See contain.rs.
+fn guard(root: &Path, p: &Path) -> Result<PathBuf, ToggleError> {
+    // The entry, not what a link at the end points to: a quarantined hook that
+    // is a link moves as a link.
+    crate::contain::entry_within_root(root, p).map_err(|m| err(403, m))
+}
+
+/// A harness file toggle is about to rewrite: contained, and not a link (403).
+fn wguard(root: &Path, p: &Path) -> Result<PathBuf, ToggleError> {
+    crate::contain::writable_file(root, p).map_err(|m| err(403, m))
 }
 
 /// Canonical form for disabled.json: sorted keys at every depth, indent 2,
@@ -156,12 +194,37 @@ fn save_disabled(root: &Path, mut entries: Vec<Value>) -> Result<(), ToggleError
         )
     });
     let doc = json!({"disabled": entries, "version": 1});
-    let p = root.join(".claude").join("disabled.json");
+    let p = wguard(root, &root.join(".claude").join("disabled.json"))?;
     atomic_write(&p, &canonical_sorted(&doc))
         .map_err(|e| err(500, format!("write disabled.json: {e}")))
 }
 
-fn move_file(from: &Path, to: &Path) -> Result<(), ToggleError> {
+/// Refuse a move whose destination is already taken. `fs::rename` replaces an
+/// existing file without a word, and the journal records only the source - so a
+/// quarantined copy left behind, or an active file recreated after a disable,
+/// would be overwritten and lost for good. Called for every move before the
+/// journal is written (nothing changes), and again by `move_file` itself.
+fn refuse_occupied(root: &Path, to: &Path) -> Result<(), ToggleError> {
+    // symlink_metadata, not exists(): a dangling link is still in the way.
+    if fs::symlink_metadata(to).is_ok() {
+        let shown = crate::journal::rel(root, to).unwrap_or_else(|_| to.display().to_string());
+        return Err(err(
+            409,
+            format!(
+                "refused: {shown} already exists, and moving onto it would destroy it - \
+                 compare the two copies and remove the one you do not want first"
+            ),
+        ));
+    }
+    Ok(())
+}
+
+fn move_file(root: &Path, from: &Path, to: &Path) -> Result<(), ToggleError> {
+    let from = &guard(root, from)?;
+    let to = &guard(root, to)?;
+    // The lock serialises every mutation this tool makes, so between this check
+    // and the rename only an outside process could create `to`.
+    refuse_occupied(root, to)?;
     if let Some(parent) = to.parent() {
         fs::create_dir_all(parent).map_err(|e| err(500, format!("mkdir: {e}")))?;
     }
@@ -197,7 +260,7 @@ fn item_files(root: &Path, kind: &str, name: &str, disabled: bool) -> Vec<PathBu
 /// the removed objects with their coordinates, matching harness-toggle.py:
 /// [{event, matcher, group_index, hook_index, hook}]. Groups left without
 /// hooks are dropped; event keys are kept even when their group list empties.
-fn strip_registration(settings: &mut Value, hook_name: &str) -> Vec<Value> {
+fn strip_registration(settings: &mut Map<String, Value>, hook_name: &str) -> Vec<Value> {
     let mut removed = Vec::new();
     let needle = format!("hooks/{hook_name}.");
     let Some(events) = settings.get_mut("hooks").and_then(|h| h.as_object_mut()) else {
@@ -255,9 +318,9 @@ fn strip_registration(settings: &mut Value, hook_name: &str) -> Vec<Value> {
 /// Reinsert stored registrations at their recorded positions, matching
 /// harness-toggle.py: the group is found by matcher (created at group_index if
 /// missing) and the hook object is inserted at hook_index.
-fn restore_registration(settings: &mut Value, regs: &[Value]) {
-    if !settings.get("hooks").map(|h| h.is_object()).unwrap_or(false) {
-        settings["hooks"] = json!({});
+fn restore_registration(settings: &mut Map<String, Value>, regs: &[Value]) {
+    if !settings.get("hooks").is_some_and(|h| h.is_object()) {
+        settings.insert("hooks".into(), json!({}));
     }
     let Some(events) = settings.get_mut("hooks").and_then(|h| h.as_object_mut()) else {
         return;
@@ -293,16 +356,37 @@ fn restore_registration(settings: &mut Value, regs: &[Value]) {
     }
 }
 
-fn load_settings(root: &Path) -> Option<Value> {
+/// settings.json as the JSON object it must be, or None when there is none.
+/// Anything else is refused rather than skipped: a hook moved out while its
+/// registration stays behind is a broken harness, and indexing a JSON array or
+/// string by key panics.
+fn load_settings(root: &Path) -> Result<Option<Map<String, Value>>, ToggleError> {
     let sp = root.join(".claude").join("settings.json");
-    fs::read_to_string(&sp)
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
+    let text = match fs::read_to_string(&sp) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(err(500, format!("could not read .claude/settings.json: {e}"))),
+    };
+    match serde_json::from_str::<Value>(&text) {
+        Ok(Value::Object(m)) => Ok(Some(m)),
+        Ok(_) => Err(err(
+            400,
+            "refused: .claude/settings.json is not a JSON object, so no hook registration \
+             can be read or written in it; fix the file before toggling a hook",
+        )),
+        Err(e) => Err(err(
+            400,
+            format!(
+                "refused: .claude/settings.json does not parse ({e}); fix the file before \
+                 toggling a hook"
+            ),
+        )),
+    }
 }
 
-fn write_settings(root: &Path, settings: &Value) -> Result<(), ToggleError> {
-    let sp = root.join(".claude").join("settings.json");
-    atomic_write(&sp, &pretty_preserve(settings))
+fn write_settings(root: &Path, settings: &Map<String, Value>) -> Result<(), ToggleError> {
+    let sp = wguard(root, &root.join(".claude").join("settings.json"))?;
+    atomic_write(&sp, &pretty_preserve(&Value::Object(settings.clone())))
         .map_err(|e| err(500, format!("write settings.json: {e}")))
 }
 
@@ -363,7 +447,23 @@ pub fn toggle(
     }
 }
 
+/// A journal or lock failure as a toggle error: 409 when another change holds
+/// the lock (repeat it), 500 for anything else.
+fn jerr(m: String) -> ToggleError {
+    if m.starts_with("another change") {
+        err(409, m)
+    } else if m.starts_with("refused") {
+        err(403, m)
+    } else {
+        err(500, m)
+    }
+}
+
 fn do_disable(root: &Path, kind: &str, name: &str, reason: &str) -> Result<String, ToggleError> {
+    // Serialised and journaled: see journal.rs. Everything below is read under
+    // the lock, so a concurrent toggle cannot slip between the read of
+    // disabled.json and its rewrite.
+    let mut held = crate::journal::lock(root).map_err(jerr)?;
     let files = item_files(root, kind, name, false);
     if files.is_empty() {
         return Err(err(404, format!("no active {kind} named `{name}`")));
@@ -389,28 +489,65 @@ fn do_disable(root: &Path, kind: &str, name: &str, reason: &str) -> Result<Strin
     entry.insert("from".into(), json!(format!(".claude/{sub}/{first_name}")));
     entry.insert("reason".into(), json!(reason));
 
-    // settings first, then files: a mid-operation failure must never leave a
-    // quarantined hook still registered (harness-toggle.py's order)
+    // Work out every change before making any of them.
+    let mut new_settings = None;
     let mut removed_count = 0usize;
     if kind == "hook" {
-        if let Some(mut settings) = load_settings(root) {
+        if let Some(mut settings) = load_settings(root)? {
             let regs = strip_registration(&mut settings, name);
             if !regs.is_empty() {
                 removed_count = regs.len();
                 entry.insert("registration".into(), Value::Array(regs));
-                write_settings(root, &settings)?;
+                new_settings = Some(settings);
             }
         }
     }
-
     let qdir = root.join(".claude").join("disabled").join(sub);
+    let mut moves = Vec::new();
     for f in &files {
-        let to = qdir.join(f.file_name().unwrap());
-        move_file(f, &to)?;
+        // item_files() built every path from `<name>.<ext>`, so a file name is
+        // always there; a path without one is skipped, never unwrapped.
+        let Some(fname) = f.file_name() else { continue };
+        moves.push((guard(root, f)?, guard(root, &qdir.join(fname))?));
     }
-    let mut entries = entries;
-    entries.push(Value::Object(entry));
-    save_disabled(root, entries)?;
+
+    for (_, to) in &moves {
+        refuse_occupied(root, to)?;
+    }
+
+    // The journal: the original settings.json and disabled.json, and the moves.
+    // Written before anything changes, so an interruption at any later point is
+    // rolled back to exactly this state.
+    let mut plan = crate::journal::Plan::new("disable", format!("{kind}/{name}"));
+    if new_settings.is_some() {
+        plan.keep(root, &root.join(".claude").join("settings.json")).map_err(jerr)?;
+    }
+    plan.keep(root, &root.join(".claude").join("disabled.json")).map_err(jerr)?;
+    for (from, to) in &moves {
+        plan.moving(root, from, to).map_err(jerr)?;
+    }
+    plan.write(root).map_err(jerr)?;
+
+    // settings first, then files: a mid-operation failure must never leave a
+    // quarantined hook still registered (harness-toggle.py's order)
+    let applied = (|| {
+        if let Some(settings) = &new_settings {
+            write_settings(root, settings)?;
+            held.step().map_err(jerr)?;
+        }
+        for (from, to) in &moves {
+            move_file(root, from, to)?;
+            held.step().map_err(jerr)?;
+        }
+        let mut entries = entries;
+        entries.push(Value::Object(entry));
+        save_disabled(root, entries)?;
+        held.step().map_err(jerr)
+    })();
+    if let Err(e) = applied {
+        return Err(err(e.code, crate::journal::roll_back(root, &held, &e.msg)));
+    }
+    crate::journal::commit(root).map_err(jerr)?;
     Ok(if kind == "hook" {
         format!("disabled {kind}/{name} ({removed_count} registration(s) removed)")
     } else {
@@ -419,6 +556,7 @@ fn do_disable(root: &Path, kind: &str, name: &str, reason: &str) -> Result<Strin
 }
 
 fn do_enable(root: &Path, kind: &str, name: &str) -> Result<String, ToggleError> {
+    let mut held = crate::journal::lock(root).map_err(jerr)?;
     let entries = load_disabled(root);
     let idx = entries.iter().position(|e| {
         e.get("kind").and_then(|k| k.as_str()) == Some(kind)
@@ -431,12 +569,16 @@ fn do_enable(root: &Path, kind: &str, name: &str) -> Result<String, ToggleError>
         return Err(err(404, format!("{kind}/{name} is not disabled")));
     }
 
-    let adir = root.join(".claude").join(kind_dir(kind));
-    fs::create_dir_all(&adir).map_err(|e| err(500, format!("mkdir: {e}")))?;
+    let adir = guard(root, &root.join(".claude").join(kind_dir(kind)))?;
+    let mut moves = Vec::new();
     for f in &files {
-        let to = adir.join(f.file_name().unwrap());
-        move_file(f, &to)?;
+        let Some(fname) = f.file_name() else { continue };
+        moves.push((guard(root, f)?, guard(root, &adir.join(fname))?));
     }
+    for (_, to) in &moves {
+        refuse_occupied(root, to)?;
+    }
+    let mut new_settings = None;
     if kind == "hook" {
         if let Some(i) = idx {
             let regs = entries[i]
@@ -445,18 +587,48 @@ fn do_enable(root: &Path, kind: &str, name: &str) -> Result<String, ToggleError>
                 .cloned()
                 .unwrap_or_default();
             if !regs.is_empty() {
-                if let Some(mut settings) = load_settings(root) {
+                if let Some(mut settings) = load_settings(root)? {
                     restore_registration(&mut settings, &regs);
-                    write_settings(root, &settings)?;
+                    new_settings = Some(settings);
                 }
             }
         }
     }
-    if let Some(i) = idx {
-        let mut entries = entries;
-        entries.remove(i);
-        save_disabled(root, entries)?;
+
+    let mut plan = crate::journal::Plan::new("enable", format!("{kind}/{name}"));
+    if new_settings.is_some() {
+        plan.keep(root, &root.join(".claude").join("settings.json")).map_err(jerr)?;
     }
+    if idx.is_some() {
+        plan.keep(root, &root.join(".claude").join("disabled.json")).map_err(jerr)?;
+    }
+    for (from, to) in &moves {
+        plan.moving(root, from, to).map_err(jerr)?;
+    }
+    plan.write(root).map_err(jerr)?;
+
+    let applied = (|| -> Result<(), ToggleError> {
+        fs::create_dir_all(&adir).map_err(|e| err(500, format!("mkdir: {e}")))?;
+        for (from, to) in &moves {
+            move_file(root, from, to)?;
+            held.step().map_err(jerr)?;
+        }
+        if let Some(settings) = &new_settings {
+            write_settings(root, settings)?;
+            held.step().map_err(jerr)?;
+        }
+        if let Some(i) = idx {
+            let mut entries = entries;
+            entries.remove(i);
+            save_disabled(root, entries)?;
+            held.step().map_err(jerr)?;
+        }
+        Ok(())
+    })();
+    if let Err(e) = applied {
+        return Err(err(e.code, crate::journal::roll_back(root, &held, &e.msg)));
+    }
+    crate::journal::commit(root).map_err(jerr)?;
     Ok(format!("enabled {kind}/{name}"))
 }
 
@@ -468,7 +640,9 @@ pub fn canonicalize_settings(root: &Path) -> std::io::Result<()> {
     if sp.is_file() {
         let txt = fs::read_to_string(&sp)?;
         if let Ok(v) = serde_json::from_str::<Value>(&txt) {
-            fs::write(&sp, pretty_preserve(&v))?;
+            let sp = crate::contain::writable_file(root, &sp)
+                .map_err(|m| std::io::Error::new(std::io::ErrorKind::PermissionDenied, m))?;
+            atomic_write(&sp, &pretty_preserve(&v))?;
         }
     }
     Ok(())

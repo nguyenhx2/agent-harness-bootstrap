@@ -1,0 +1,296 @@
+2026-12-14T09:12:04.0031676Z Requested labels: ubuntu-latest
+2026-12-14T09:12:05.0039595Z Job defined at: example/invoicer/.github/workflows/ci.yml@refs/heads/release/0.4.0
+2026-12-14T09:12:06.0047514Z Waiting for a runner to pick up this job...
+2026-12-14T09:12:07.0055433Z Job is about to start running on the hosted runner: GitHub Actions 41 (hosted)
+2026-12-14T09:12:08.0063352Z ##[group]Operating System
+2026-12-14T09:12:09.0071271Z Ubuntu
+2026-12-14T09:12:10.0079190Z 24.04.1
+2026-12-14T09:12:11.0087109Z LTS
+2026-12-14T09:12:12.0095028Z ##[endgroup]
+2026-12-14T09:12:13.0102947Z ##[group]Runner Image
+2026-12-14T09:12:14.0110866Z Image: ubuntu-24.04
+2026-12-14T09:12:15.0118785Z Version: 20261208.1.0
+2026-12-14T09:12:16.0126704Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261208.1/images/ubuntu/Ubuntu2404-Readme.md#tool-00
+2026-12-14T09:12:17.0134623Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261208.1/images/ubuntu/Ubuntu2404-Readme.md#tool-01
+2026-12-14T09:12:18.0142542Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261208.1/images/ubuntu/Ubuntu2404-Readme.md#tool-02
+2026-12-14T09:12:19.0150461Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261208.1/images/ubuntu/Ubuntu2404-Readme.md#tool-03
+2026-12-14T09:12:20.0158380Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261208.1/images/ubuntu/Ubuntu2404-Readme.md#tool-04
+2026-12-14T09:12:21.0166299Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261208.1/images/ubuntu/Ubuntu2404-Readme.md#tool-05
+2026-12-14T09:12:22.0174218Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261208.1/images/ubuntu/Ubuntu2404-Readme.md#tool-06
+2026-12-14T09:12:23.0182137Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261208.1/images/ubuntu/Ubuntu2404-Readme.md#tool-07
+2026-12-14T09:12:24.0190056Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261208.1/images/ubuntu/Ubuntu2404-Readme.md#tool-08
+2026-12-14T09:12:25.0197975Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261208.1/images/ubuntu/Ubuntu2404-Readme.md#tool-09
+2026-12-14T09:12:26.0205894Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261208.1/images/ubuntu/Ubuntu2404-Readme.md#tool-10
+2026-12-14T09:12:27.0213813Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261208.1/images/ubuntu/Ubuntu2404-Readme.md#tool-11
+2026-12-14T09:12:28.0221732Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261208.1/images/ubuntu/Ubuntu2404-Readme.md#tool-12
+2026-12-14T09:12:29.0229651Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261208.1/images/ubuntu/Ubuntu2404-Readme.md#tool-13
+2026-12-14T09:12:30.0237570Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261208.1/images/ubuntu/Ubuntu2404-Readme.md#tool-14
+2026-12-14T09:12:31.0245489Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261208.1/images/ubuntu/Ubuntu2404-Readme.md#tool-15
+2026-12-14T09:12:32.0253408Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261208.1/images/ubuntu/Ubuntu2404-Readme.md#tool-16
+2026-12-14T09:12:33.0261327Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261208.1/images/ubuntu/Ubuntu2404-Readme.md#tool-17
+2026-12-14T09:12:34.0269246Z ##[endgroup]
+2026-12-14T09:12:35.0277165Z ##[group]GITHUB_TOKEN Permissions
+2026-12-14T09:12:36.0285084Z Actions: write
+2026-12-14T09:12:37.0293003Z Checks: write
+2026-12-14T09:12:38.0300922Z Contents: write
+2026-12-14T09:12:39.0308841Z Deployments: write
+2026-12-14T09:12:40.0316760Z Issues: write
+2026-12-14T09:12:41.0324679Z Metadata: read
+2026-12-14T09:12:42.0332598Z Packages: write
+2026-12-14T09:12:43.0340517Z Pages: write
+2026-12-14T09:12:44.0348436Z PullRequests: write
+2026-12-14T09:12:45.0356355Z Statuses: write
+2026-12-14T09:12:46.0364274Z ##[endgroup]
+2026-12-14T09:12:47.0372193Z Secret source: Actions
+2026-12-14T09:12:48.0380112Z Prepare workflow directory
+2026-12-14T09:12:49.0388031Z Prepare all required actions
+2026-12-14T09:12:50.0395950Z Getting action download info
+2026-12-14T09:12:51.0403869Z Download action repository 'actions/checkout@v4' (SHA:11bd71901bbe5b1630ceea73d27597364c9af683)
+2026-12-14T09:12:52.0411788Z Download action repository 'actions/setup-python@v5' (SHA:42375524e23c412d93fb67b49958b491fce71c38)
+2026-12-14T09:12:53.0419707Z Complete job name: test
+2026-12-14T09:12:54.0427626Z ##[group]Run actions/checkout@v4
+2026-12-14T09:12:55.0435545Z with:
+2026-12-14T09:12:56.0443464Z   repository: example/invoicer
+2026-12-14T09:12:57.0451383Z   token: ***
+2026-12-14T09:12:58.0459302Z   ssh-strict: true
+2026-12-14T09:12:59.0467221Z   ssh-user: git
+2026-12-14T09:13:00.0000000Z   persist-credentials: true
+2026-12-14T09:13:01.0007919Z   clean: true
+2026-12-14T09:13:02.0015838Z   sparse-checkout-cone-mode: true
+2026-12-14T09:13:03.0023757Z   fetch-depth: 1
+2026-12-14T09:13:04.0031676Z   fetch-tags: false
+2026-12-14T09:13:05.0039595Z   show-progress: true
+2026-12-14T09:13:06.0047514Z   lfs: false
+2026-12-14T09:13:07.0055433Z   submodules: false
+2026-12-14T09:13:08.0063352Z   set-safe-directory: true
+2026-12-14T09:13:09.0071271Z ##[endgroup]
+2026-12-14T09:13:10.0079190Z Syncing repository: example/invoicer
+2026-12-14T09:13:11.0087109Z ##[group]Getting Git version info
+2026-12-14T09:13:12.0095028Z Working directory is '/home/runner/work/invoicer/invoicer'
+2026-12-14T09:13:13.0102947Z [command]/usr/bin/git version
+2026-12-14T09:13:14.0110866Z git version 2.47.1
+2026-12-14T09:13:15.0118785Z ##[endgroup]
+2026-12-14T09:13:16.0126704Z Temporarily overriding HOME='/home/runner/work/_temp/5b0e' before making global git config changes
+2026-12-14T09:13:17.0134623Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-14T09:13:18.0142542Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/invoicer/invoicer
+2026-12-14T09:13:19.0150461Z Deleting the contents of '/home/runner/work/invoicer/invoicer'
+2026-12-14T09:13:20.0158380Z ##[group]Initializing the repository
+2026-12-14T09:13:21.0166299Z [command]/usr/bin/git init /home/runner/work/invoicer/invoicer
+2026-12-14T09:13:22.0174218Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-14T09:13:23.0182137Z hint: is subject to change. To configure the initial branch name to use in all
+2026-12-14T09:13:24.0190056Z hint: of your new repositories, which will suppress this warning, call:
+2026-12-14T09:13:25.0197975Z hint:
+2026-12-14T09:13:26.0205894Z hint: 	git config --global init.defaultBranch <name>
+2026-12-14T09:13:27.0213813Z hint:
+2026-12-14T09:13:28.0221732Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-14T09:13:29.0229651Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-14T09:13:30.0237570Z hint:
+2026-12-14T09:13:31.0245489Z hint: 	git branch -m <name>
+2026-12-14T09:13:32.0253408Z Initialized empty Git repository in /home/runner/work/invoicer/invoicer/.git/
+2026-12-14T09:13:33.0261327Z [command]/usr/bin/git remote add origin https://github.com/example/invoicer
+2026-12-14T09:13:34.0269246Z ##[endgroup]
+2026-12-14T09:13:35.0277165Z ##[group]Disabling automatic garbage collection
+2026-12-14T09:13:36.0285084Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-14T09:13:37.0293003Z ##[endgroup]
+2026-12-14T09:13:38.0300922Z ##[group]Setting up auth
+2026-12-14T09:13:39.0308841Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-14T09:13:40.0316760Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-14T09:13:41.0324679Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-14T09:13:42.0332598Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-14T09:13:43.0340517Z ##[endgroup]
+2026-12-14T09:13:44.0348436Z ##[group]Fetching the repository
+2026-12-14T09:13:45.0356355Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +4f1c2a9e0b7d3c5a8e6f1b2d4c7a9e0f3b5d8c1a:refs/remotes/origin/release/0.4.0
+2026-12-14T09:13:46.0364274Z remote: Counting objects: 9% (4/41)
+2026-12-14T09:13:47.0372193Z remote: Counting objects: 18% (8/41)
+2026-12-14T09:13:48.0380112Z remote: Counting objects: 27% (12/41)
+2026-12-14T09:13:49.0388031Z remote: Counting objects: 36% (16/41)
+2026-12-14T09:13:50.0395950Z remote: Counting objects: 45% (20/41)
+2026-12-14T09:13:51.0403869Z remote: Counting objects: 54% (24/41)
+2026-12-14T09:13:52.0411788Z remote: Counting objects: 63% (28/41)
+2026-12-14T09:13:53.0419707Z remote: Counting objects: 72% (32/41)
+2026-12-14T09:13:54.0427626Z remote: Counting objects: 81% (36/41)
+2026-12-14T09:13:55.0435545Z remote: Counting objects: 90% (40/41)
+2026-12-14T09:13:56.0443464Z remote: Counting objects: 99% (41/41)
+2026-12-14T09:13:57.0451383Z remote: Counting objects: 100% (41/41)
+2026-12-14T09:13:58.0459302Z remote: Total 41 (delta 3), reused 30 (delta 1), pack-reused 0 (from 0)
+2026-12-14T09:13:59.0467221Z From https://github.com/example/invoicer
+2026-12-14T09:14:00.0000000Z  * [new ref]         4f1c2a9e0b7d3c5a8e6f1b2d4c7a9e0f3b5d8c1a -> origin/release/0.4.0
+2026-12-14T09:14:01.0007919Z ##[endgroup]
+2026-12-14T09:14:02.0015838Z ##[group]Determining the checkout info
+2026-12-14T09:14:03.0023757Z ##[endgroup]
+2026-12-14T09:14:04.0031676Z [command]/usr/bin/git sparse-checkout disable
+2026-12-14T09:14:05.0039595Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-14T09:14:06.0047514Z ##[group]Checking out the ref
+2026-12-14T09:14:07.0055433Z [command]/usr/bin/git checkout --progress --force -B release/0.4.0 refs/remotes/origin/release/0.4.0
+2026-12-14T09:14:08.0063352Z Switched to a new branch 'release/0.4.0'
+2026-12-14T09:14:09.0071271Z branch 'release/0.4.0' set up to track 'origin/release/0.4.0'.
+2026-12-14T09:14:10.0079190Z ##[endgroup]
+2026-12-14T09:14:11.0087109Z [command]/usr/bin/git log -1 --format=%H
+2026-12-14T09:14:12.0095028Z 4f1c2a9e0b7d3c5a8e6f1b2d4c7a9e0f3b5d8c1a
+2026-12-14T09:14:13.0102947Z ##[group]Run actions/setup-python@v5
+2026-12-14T09:14:14.0110866Z with:
+2026-12-14T09:14:15.0118785Z   python-version: 3.12
+2026-12-14T09:14:16.0126704Z   check-latest: false
+2026-12-14T09:14:17.0134623Z   token: ***
+2026-12-14T09:14:18.0142542Z   update-environment: true
+2026-12-14T09:14:19.0150461Z   allow-prereleases: false
+2026-12-14T09:14:20.0158380Z   freethreaded: false
+2026-12-14T09:14:21.0166299Z ##[endgroup]
+2026-12-14T09:14:22.0174218Z ##[group]Installed versions
+2026-12-14T09:14:23.0182137Z Successfully set up CPython (3.12.8)
+2026-12-14T09:14:24.0190056Z ##[endgroup]
+2026-12-14T09:14:25.0197975Z Python toolcache entry 00: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_00
+2026-12-14T09:14:26.0205894Z Python toolcache entry 01: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_01
+2026-12-14T09:14:27.0213813Z Python toolcache entry 02: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_02
+2026-12-14T09:14:28.0221732Z Python toolcache entry 03: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_03
+2026-12-14T09:14:29.0229651Z Python toolcache entry 04: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_04
+2026-12-14T09:14:30.0237570Z Python toolcache entry 05: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_05
+2026-12-14T09:14:31.0245489Z Python toolcache entry 06: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_06
+2026-12-14T09:14:32.0253408Z Python toolcache entry 07: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_07
+2026-12-14T09:14:33.0261327Z Python toolcache entry 08: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_08
+2026-12-14T09:14:34.0269246Z Python toolcache entry 09: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_09
+2026-12-14T09:14:35.0277165Z Python toolcache entry 10: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_10
+2026-12-14T09:14:36.0285084Z Python toolcache entry 11: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_11
+2026-12-14T09:14:37.0293003Z Python toolcache entry 12: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_12
+2026-12-14T09:14:38.0300922Z Python toolcache entry 13: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_13
+2026-12-14T09:14:39.0308841Z Python toolcache entry 14: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_14
+2026-12-14T09:14:40.0316760Z Python toolcache entry 15: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_15
+2026-12-14T09:14:41.0324679Z Python toolcache entry 16: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_16
+2026-12-14T09:14:42.0332598Z Python toolcache entry 17: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_17
+2026-12-14T09:14:43.0340517Z Python toolcache entry 18: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_18
+2026-12-14T09:14:44.0348436Z Python toolcache entry 19: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_19
+2026-12-14T09:14:45.0356355Z Python toolcache entry 20: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_20
+2026-12-14T09:14:46.0364274Z Python toolcache entry 21: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_21
+2026-12-14T09:14:47.0372193Z Python toolcache entry 22: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_22
+2026-12-14T09:14:48.0380112Z Python toolcache entry 23: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_23
+2026-12-14T09:14:49.0388031Z Python toolcache entry 24: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_24
+2026-12-14T09:14:50.0395950Z Python toolcache entry 25: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_25
+2026-12-14T09:14:51.0403869Z Python toolcache entry 26: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_26
+2026-12-14T09:14:52.0411788Z Python toolcache entry 27: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_27
+2026-12-14T09:14:53.0419707Z Python toolcache entry 28: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_28
+2026-12-14T09:14:54.0427626Z Python toolcache entry 29: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_29
+2026-12-14T09:14:55.0435545Z Python toolcache entry 30: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_30
+2026-12-14T09:14:56.0443464Z Python toolcache entry 31: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_31
+2026-12-14T09:14:57.0451383Z Python toolcache entry 32: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_32
+2026-12-14T09:14:58.0459302Z Python toolcache entry 33: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_33
+2026-12-14T09:14:59.0467221Z Python toolcache entry 34: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_34
+2026-12-14T09:15:00.0000000Z Python toolcache entry 35: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_35
+2026-12-14T09:15:01.0007919Z Python toolcache entry 36: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_36
+2026-12-14T09:15:02.0015838Z Python toolcache entry 37: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_37
+2026-12-14T09:15:03.0023757Z Python toolcache entry 38: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_38
+2026-12-14T09:15:04.0031676Z Python toolcache entry 39: /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages/_cache_39
+2026-12-14T09:15:05.0039595Z ##[group]Run python -m compileall -q src
+2026-12-14T09:15:06.0047514Z python -m compileall -q src
+2026-12-14T09:15:07.0055433Z shell: /usr/bin/bash -e {0}
+2026-12-14T09:15:08.0063352Z env:
+2026-12-14T09:15:09.0071271Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.8/x64
+2026-12-14T09:15:10.0079190Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.8/x64/lib/pkgconfig
+2026-12-14T09:15:11.0087109Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.8/x64
+2026-12-14T09:15:12.0095028Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.8/x64
+2026-12-14T09:15:13.0102947Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.8/x64
+2026-12-14T09:15:14.0110866Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.8/x64/lib
+2026-12-14T09:15:15.0118785Z ##[endgroup]
+2026-12-14T09:15:16.0126704Z ##[group]Run python ci/check_version.py
+2026-12-14T09:15:17.0134623Z python ci/check_version.py
+2026-12-14T09:15:18.0142542Z shell: /usr/bin/bash -e {0}
+2026-12-14T09:15:19.0150461Z env:
+2026-12-14T09:15:20.0158380Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.8/x64
+2026-12-14T09:15:21.0166299Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.8/x64/lib
+2026-12-14T09:15:22.0174218Z ##[endgroup]
+2026-12-14T09:15:23.0182137Z check_version: version mismatch: pyproject.toml says 0.4.0, src/invoicer/__init__.py says 0.3.0
+2026-12-14T09:15:24.0190056Z ##[error]Process completed with exit code 1.
+2026-12-14T09:15:25.0197975Z Post job cleanup.
+2026-12-14T09:15:26.0205894Z [command]/usr/bin/git version
+2026-12-14T09:15:27.0213813Z git version 2.47.1
+2026-12-14T09:15:28.0221732Z Temporarily overriding HOME='/home/runner/work/_temp/9a1d' before making global git config changes
+2026-12-14T09:15:29.0229651Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-14T09:15:30.0237570Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/invoicer/invoicer
+2026-12-14T09:15:31.0245489Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-14T09:15:32.0253408Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-14T09:15:33.0261327Z http.https://github.com/.extraheader
+2026-12-14T09:15:34.0269246Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-14T09:15:35.0277165Z Cleaning up orphan processes
+2026-12-14T09:15:36.0285084Z Runner diagnostic: cache volume 212 released
+2026-12-14T09:15:37.0293003Z Runner diagnostic: cache volume 213 released
+2026-12-14T09:15:38.0300922Z Runner diagnostic: cache volume 214 released
+2026-12-14T09:15:39.0308841Z Runner diagnostic: cache volume 215 released
+2026-12-14T09:15:40.0316760Z Runner diagnostic: cache volume 216 released
+2026-12-14T09:15:41.0324679Z Runner diagnostic: cache volume 217 released
+2026-12-14T09:15:42.0332598Z Runner diagnostic: cache volume 218 released
+2026-12-14T09:15:43.0340517Z Runner diagnostic: cache volume 219 released
+2026-12-14T09:15:44.0348436Z Runner diagnostic: cache volume 220 released
+2026-12-14T09:15:45.0356355Z Runner diagnostic: cache volume 221 released
+2026-12-14T09:15:46.0364274Z Runner diagnostic: cache volume 222 released
+2026-12-14T09:15:47.0372193Z Runner diagnostic: cache volume 223 released
+2026-12-14T09:15:48.0380112Z Runner diagnostic: cache volume 224 released
+2026-12-14T09:15:49.0388031Z Runner diagnostic: cache volume 225 released
+2026-12-14T09:15:50.0395950Z Runner diagnostic: cache volume 226 released
+2026-12-14T09:15:51.0403869Z Runner diagnostic: cache volume 227 released
+2026-12-14T09:15:52.0411788Z Runner diagnostic: cache volume 228 released
+2026-12-14T09:15:53.0419707Z Runner diagnostic: cache volume 229 released
+2026-12-14T09:15:54.0427626Z Runner diagnostic: cache volume 230 released
+2026-12-14T09:15:55.0435545Z Runner diagnostic: cache volume 231 released
+2026-12-14T09:15:56.0443464Z Runner diagnostic: cache volume 232 released
+2026-12-14T09:15:57.0451383Z Runner diagnostic: cache volume 233 released
+2026-12-14T09:15:58.0459302Z Runner diagnostic: cache volume 234 released
+2026-12-14T09:15:59.0467221Z Runner diagnostic: cache volume 235 released
+2026-12-14T09:16:00.0000000Z Runner diagnostic: cache volume 236 released
+2026-12-14T09:16:01.0007919Z Runner diagnostic: cache volume 237 released
+2026-12-14T09:16:02.0015838Z Runner diagnostic: cache volume 238 released
+2026-12-14T09:16:03.0023757Z Runner diagnostic: cache volume 239 released
+2026-12-14T09:16:04.0031676Z Runner diagnostic: cache volume 240 released
+2026-12-14T09:16:05.0039595Z Runner diagnostic: cache volume 241 released
+2026-12-14T09:16:06.0047514Z Runner diagnostic: cache volume 242 released
+2026-12-14T09:16:07.0055433Z Runner diagnostic: cache volume 243 released
+2026-12-14T09:16:08.0063352Z Runner diagnostic: cache volume 244 released
+2026-12-14T09:16:09.0071271Z Runner diagnostic: cache volume 245 released
+2026-12-14T09:16:10.0079190Z Runner diagnostic: cache volume 246 released
+2026-12-14T09:16:11.0087109Z Runner diagnostic: cache volume 247 released
+2026-12-14T09:16:12.0095028Z Runner diagnostic: cache volume 248 released
+2026-12-14T09:16:13.0102947Z Runner diagnostic: cache volume 249 released
+2026-12-14T09:16:14.0110866Z Runner diagnostic: cache volume 250 released
+2026-12-14T09:16:15.0118785Z Runner diagnostic: cache volume 251 released
+2026-12-14T09:16:16.0126704Z Runner diagnostic: cache volume 252 released
+2026-12-14T09:16:17.0134623Z Runner diagnostic: cache volume 253 released
+2026-12-14T09:16:18.0142542Z Runner diagnostic: cache volume 254 released
+2026-12-14T09:16:19.0150461Z Runner diagnostic: cache volume 255 released
+2026-12-14T09:16:20.0158380Z Runner diagnostic: cache volume 256 released
+2026-12-14T09:16:21.0166299Z Runner diagnostic: cache volume 257 released
+2026-12-14T09:16:22.0174218Z Runner diagnostic: cache volume 258 released
+2026-12-14T09:16:23.0182137Z Runner diagnostic: cache volume 259 released
+2026-12-14T09:16:24.0190056Z Runner diagnostic: cache volume 260 released
+2026-12-14T09:16:25.0197975Z Runner diagnostic: cache volume 261 released
+2026-12-14T09:16:26.0205894Z Runner diagnostic: cache volume 262 released
+2026-12-14T09:16:27.0213813Z Runner diagnostic: cache volume 263 released
+2026-12-14T09:16:28.0221732Z Runner diagnostic: cache volume 264 released
+2026-12-14T09:16:29.0229651Z Runner diagnostic: cache volume 265 released
+2026-12-14T09:16:30.0237570Z Runner diagnostic: cache volume 266 released
+2026-12-14T09:16:31.0245489Z Runner diagnostic: cache volume 267 released
+2026-12-14T09:16:32.0253408Z Runner diagnostic: cache volume 268 released
+2026-12-14T09:16:33.0261327Z Runner diagnostic: cache volume 269 released
+2026-12-14T09:16:34.0269246Z Runner diagnostic: cache volume 270 released
+2026-12-14T09:16:35.0277165Z Runner diagnostic: cache volume 271 released
+2026-12-14T09:16:36.0285084Z Runner diagnostic: cache volume 272 released
+2026-12-14T09:16:37.0293003Z Runner diagnostic: cache volume 273 released
+2026-12-14T09:16:38.0300922Z Runner diagnostic: cache volume 274 released
+2026-12-14T09:16:39.0308841Z Runner diagnostic: cache volume 275 released
+2026-12-14T09:16:40.0316760Z Runner diagnostic: cache volume 276 released
+2026-12-14T09:16:41.0324679Z Runner diagnostic: cache volume 277 released
+2026-12-14T09:16:42.0332598Z Runner diagnostic: cache volume 278 released
+2026-12-14T09:16:43.0340517Z Runner diagnostic: cache volume 279 released
+2026-12-14T09:16:44.0348436Z Runner diagnostic: cache volume 280 released
+2026-12-14T09:16:45.0356355Z Runner diagnostic: cache volume 281 released
+2026-12-14T09:16:46.0364274Z Runner diagnostic: cache volume 282 released
+2026-12-14T09:16:47.0372193Z Runner diagnostic: cache volume 283 released
+2026-12-14T09:16:48.0380112Z Runner diagnostic: cache volume 284 released
+2026-12-14T09:16:49.0388031Z Runner diagnostic: cache volume 285 released
+2026-12-14T09:16:50.0395950Z Runner diagnostic: cache volume 286 released
+2026-12-14T09:16:51.0403869Z Runner diagnostic: cache volume 287 released
+2026-12-14T09:16:52.0411788Z Runner diagnostic: cache volume 288 released
+2026-12-14T09:16:53.0419707Z Runner diagnostic: cache volume 289 released
+2026-12-14T09:16:54.0427626Z Runner diagnostic: cache volume 290 released
+2026-12-14T09:16:55.0435545Z Runner diagnostic: cache volume 291 released
+2026-12-14T09:16:56.0443464Z Runner diagnostic: cache volume 292 released
+2026-12-14T09:16:57.0451383Z Runner diagnostic: cache volume 293 released
+2026-12-14T09:16:58.0459302Z Runner diagnostic: cache volume 294 released
+2026-12-14T09:16:59.0467221Z Runner diagnostic: cache volume 295 released

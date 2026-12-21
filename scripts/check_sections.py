@@ -85,7 +85,7 @@ def run_scaffold(target: pathlib.Path, flags: list[str],
     return subprocess.run(
         [sys.executable, str(SCAFFOLD), "--target", str(target), "--vars", str(vars_path),
          *(extra or [])],
-        capture_output=True, text=True, cwd=ROOT)
+        capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=ROOT)
 
 
 def sections_on_disk(target: pathlib.Path) -> set[str]:

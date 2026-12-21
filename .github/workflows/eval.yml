@@ -11,12 +11,23 @@ name: eval
 #
 # This matters because the published figure is 214/214 across both flavors. Before this, CI proved
 # only the POSIX half, so a regression in the PowerShell hooks would have shipped green.
+#
+# Scoped by change. The `scope` job (scripts/ci_scope.py) reads the diff and turns each expensive
+# job on only when something it checks changed; the cheap cross-file gates in `gates` run on every
+# change. Unknown files, CI changes, tags, the nightly schedule and a manual run select everything.
+# `ci-ok` is the one status to require in branch protection: it passes when every job that ran
+# passed, so a job skipped by scope never leaves a required check pending.
 
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
+  schedule:
+    # Nightly full matrix, so anything a scoped run skipped is still exercised within a day.
+    # 02:41 UTC - an odd minute, away from the top-of-hour queue.
+    - cron: "41 2 * * *"
 
 # Least privilege, declared rather than inherited. Without this the jobs run with
 # whatever the repository default grants, which CodeQL flags as
@@ -25,8 +36,40 @@ permissions:
   contents: read
 
 jobs:
-  guardrails:
-    name: guardrail eval (both hook flavors)
+  scope:
+    name: scope (which jobs this change needs)
+    runs-on: ubuntu-latest
+    outputs:
+      guardrails: ${{ steps.scope.outputs.guardrails }}
+      mermaid: ${{ steps.scope.outputs.mermaid }}
+      rust: ${{ steps.scope.outputs.rust }}
+      parity: ${{ steps.scope.outputs.parity }}
+      hooks: ${{ steps.scope.outputs.hooks }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.13"
+
+      # The event's values reach the script through env, never by template expansion into the
+      # shell, so a crafted branch name is data. A push compares against the commit before it,
+      # a pull request against its base; anything ci_scope.py cannot diff runs everything.
+      - name: Select the jobs
+        id: scope
+        env:
+          CI_EVENT: ${{ github.event_name }}
+          CI_REF: ${{ github.ref }}
+          CI_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CI_HEAD: ${{ github.sha }}
+        run: python scripts/ci_scope.py
+
+  # Every gate here is cheap and reads across files, so a change anywhere can break one: they run
+  # on every push, whatever the scope says.
+  gates:
+    name: cross-file gates (always)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -34,42 +77,6 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.13"
-
-      # Run once, keep the output, then assert the run covered what the badge claims. The eval
-      # skips the .ps1 half CLEANLY and still exits 0 when no PowerShell is found, so a green
-      # tick alone would not notice pwsh disappearing from the runner image and quietly putting
-      # us back to a single flavor.
-      - name: Guardrail eval - does the safety floor survive a model downgrade?
-        run: |
-          set -o pipefail
-          python eval/guardrail_eval.py --flavor ps1 2>&1 | tee eval.log
-          grep -q -- "--- POSIX (.sh) ---"    eval.log || { echo "::error::the POSIX half did not run";      exit 1; }
-          grep -q -- "--- Windows (.ps1) ---" eval.log || { echo "::error::the PowerShell half did not run"; exit 1; }
-
-      - name: Benchmark - the harness must still scaffold clean
-        run: python benchmark/benchmark.py
-
-      - name: Cost model - roster profiles must compute
-        run: python benchmark/model_cost.py
-
-      # GitHub renders mermaid server-side and shows "Unable to render rich display" on a parse
-      # error, naming neither the file nor the line. The only way to know is to render it. A
-      # semicolon inside a message shipped once and broke two diagrams silently.
-      #
-      # mermaid-cli drives headless Chrome. The runner image has one, but puppeteer will not use it
-      # unless told, and it downloads its own otherwise. Point it at the installed browser so the
-      # step does not spend a minute fetching a second copy.
-      - name: Set up Chrome for the mermaid renderer
-        uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4 # v2.2.0
-        id: chrome
-        with:
-          chrome-version: stable
-
-      - name: Every mermaid diagram must actually render
-        env:
-          PUPPETEER_EXECUTABLE_PATH: ${{ steps.chrome.outputs.chrome-path }}
-          PUPPETEER_SKIP_DOWNLOAD: "true"
-        run: python scripts/check_mermaid.py
 
       # A skill's SKILL.md version, its own CHANGELOG.md, and the other skill's version can drift
       # apart independently - each is edited by hand. This is the sync check for all three, run on
@@ -89,6 +96,17 @@ jobs:
         run: |
           python scripts/bench_block.py --self-test
           python scripts/bench_block.py --check
+
+      # A workflow is a script runner, so it gets the same rule as one: no unchecked string is
+      # expanded into a script, and only a tag push may publish. This executes the release's
+      # version step against injection payloads.
+      - name: Workflows pass values through env and publish only on a tag push
+        run: python scripts/check_workflows.py --require
+
+      # The scope rules decide what every other job runs, so they prove they cannot drop a job a
+      # change needs - on every push, including the ones that change nothing else.
+      - name: The CI scope rules must not skip a job a change needs
+        run: python scripts/ci_scope.py --self-test
 
       # Both viewers ship as one file with an inline <script>. Nothing executes that JavaScript in
       # CI, so a syntax error used to ship silently: the page rendered its chrome and the canvas
@@ -116,14 +134,11 @@ jobs:
       - name: The requirement-ID table and the docs-graph regex must agree
         run: python scripts/check_id_table.py
 
-      # Each asset can be right on its own and the harness still not hang together: a command
-      # naming a seat its flags never field, a tier row for a seat that does not exist, a hook
-      # registered under a name that was renamed. This scaffolds every purpose profile crossed
-      # with the roster flags on both hook flavors and runs the checker each harness ships
-      # (.claude/scripts/harness-check.py) over the result, then checks that every asset is a
-      # manifest entry or a recorded exclusion.
-      - name: Every scaffolded harness must hang together
-        run: python scripts/check_integration.py
+      # spec-builder's CLIs are what an agent runs against a user's documents, so a failure there
+      # must leave the user's spec set untouched and say what went wrong in one line. This runs
+      # each one against malformed, empty, oversized and half-failing inputs in a scratch folder.
+      - name: spec-builder CLIs fail cleanly and never half-write a spec set
+        run: python scripts/check_spec_cli.py
 
       # spec-check generates the one-page confirmation sheet and the agent index from a spec set
       # and proves they still match it. Its self-test builds a clean fixture plus one mutant per
@@ -162,6 +177,117 @@ jobs:
       - name: The wiki must still build from the assets
         run: python scripts/build_wiki.py
 
+      # The application icon is compiled into the Windows .exe by build.rs. A missing or
+      # truncated icon.ico fails that build on the release runner, long after the commit
+      # that broke it; this catches it on the PR instead.
+      - name: Application icons must be present and complete
+        run: python scripts/make_icons.py --check
+
+  guardrails:
+    name: guardrail eval (both hook flavors)
+    needs: scope
+    if: needs.scope.outputs.guardrails == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.13"
+
+      # Run once, keep the output, then assert the run covered what the badge claims. The eval
+      # skips the .ps1 half CLEANLY and still exits 0 when no PowerShell is found, so a green
+      # tick alone would not notice pwsh disappearing from the runner image and quietly putting
+      # us back to a single flavor.
+      - name: Guardrail eval - does the safety floor survive a model downgrade?
+        run: |
+          set -o pipefail
+          python eval/guardrail_eval.py --flavor ps1 2>&1 | tee eval.log
+          grep -q -- "--- POSIX (.sh) ---"    eval.log || { echo "::error::the POSIX half did not run";      exit 1; }
+          grep -q -- "--- Windows (.ps1) ---" eval.log || { echo "::error::the PowerShell half did not run"; exit 1; }
+
+      - name: Benchmark - the harness must still scaffold clean
+        run: python benchmark/benchmark.py
+
+      - name: Cost model - roster profiles must compute
+        run: python benchmark/model_cost.py
+
+      # Each asset can be right on its own and the harness still not hang together: a command
+      # naming a seat its flags never field, a tier row for a seat that does not exist, a hook
+      # registered under a name that was renamed. This scaffolds every purpose profile crossed
+      # with the roster flags on both hook flavors and runs the checker each harness ships
+      # (.claude/scripts/harness-check.py) over the result, then checks that every asset is a
+      # manifest entry or a recorded exclusion.
+      - name: Every scaffolded harness must hang together
+        run: python scripts/check_integration.py
+
+      # The Cursor/Codex porter's hook adapter must actually block, not just render. It scaffolds a
+      # harness, ports it, and fires sample Cursor payloads at the adapter.
+      - name: Port adapter must enforce (Cursor/Codex)
+        run: python harness-bootstrap/scripts/port.py --self-test
+
+  # GitHub renders mermaid server-side and shows "Unable to render rich display" on a parse
+  # error, naming neither the file nor the line. The only way to know is to render it. A
+  # semicolon inside a message shipped once and broke two diagrams silently. Scoped to changes
+  # that touch a Markdown file carrying a diagram: rendering is the slowest gate there is.
+  mermaid:
+    name: mermaid diagrams render
+    needs: scope
+    if: needs.scope.outputs.mermaid == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.13"
+
+      # mermaid-cli drives headless Chrome. The runner image has one, but puppeteer will not use it
+      # unless told, and it downloads its own otherwise. Point it at the installed browser so the
+      # step does not spend a minute fetching a second copy.
+      - name: Set up Chrome for the mermaid renderer
+        uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4 # v2.2.0
+        id: chrome
+        with:
+          chrome-version: stable
+
+      - name: Every mermaid diagram must actually render
+        env:
+          PUPPETEER_EXECUTABLE_PATH: ${{ steps.chrome.outputs.chrome-path }}
+          PUPPETEER_SKIP_DOWNLOAD: "true"
+        run: python scripts/check_mermaid.py --require
+
+  rust:
+    name: harness-view tests and scanner parity
+    needs: scope
+    if: needs.scope.outputs.rust == 'true' || needs.scope.outputs.parity == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.13"
+
+      - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable
+
+      # The viewer's own test suite. Until this job existed no workflow ran it at all: the parity
+      # gate below builds and runs `harness-view scan`, which exercises the scanner and nothing
+      # else the viewer does.
+      - name: harness-view tests must pass
+        if: needs.scope.outputs.rust == 'true'
+        working-directory: tools/harness-view
+        run: cargo test --locked
+
+      # Known-vulnerable dependencies, from the RustSec advisory database. cargo-audit is
+      # installed as a tool at a pinned version; it reads Cargo.lock, so it needs no config.
+      - name: No harness-view dependency has a known advisory
+        if: needs.scope.outputs.rust == 'true'
+        working-directory: tools/harness-view
+        run: |
+          cargo install cargo-audit --locked --version 0.23.0
+          cargo audit
+
       # SCHEMA.md promises that harness-graph.py and `harness-view scan` write the SAME bytes
       # for the same repo, so a project can use either. Nothing checked it, and it had drifted
       # four ways at once: a files COUNT crashed the Python side, a [from, to] edge pair was
@@ -169,18 +295,45 @@ jobs:
       # still attached, and on Windows it wrote CRLF against the Rust side's LF. Two scanners
       # that disagree are worse than one.
       - name: Both graph scanners must agree byte for byte
-        run: python scripts/check_graph_parity.py
+        if: needs.scope.outputs.parity == 'true'
+        run: python scripts/check_graph_parity.py --require
 
-      # The application icon is compiled into the Windows .exe by build.rs. A missing or
-      # truncated icon.ico fails that build on the release runner, long after the commit
-      # that broke it; this catches it on the PR instead.
-      - name: Application icons must be present and complete
-        run: python scripts/make_icons.py --check
+  # The eval proves each hook's verdict on known payloads; a linter reads the script itself, which
+  # is where a mis-quoted variable or a lost pipeline stage hides until an input nobody wrote a case
+  # for arrives. Both tools are installed here, as tools: no Python import, so the gates stay
+  # stdlib-only (repo-invariants.md section 1), and --require makes a missing tool a failure
+  # instead of a green skip.
+  #
+  # --warn-only is the rollout: the hooks carry findings that predate these gates, so for now
+  # they are reported as annotations without failing the job. Drop the flag once they are fixed.
+  hook-lint:
+    name: hook lint (shellcheck, PSScriptAnalyzer)
+    needs: scope
+    if: needs.scope.outputs.hooks == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      # The Cursor/Codex porter's hook adapter must actually block, not just render. It scaffolds a
-      # harness, ports it, and fires sample Cursor payloads at the adapter.
-      - name: Port adapter must enforce (Cursor/Codex)
-        run: python harness-bootstrap/scripts/port.py --self-test
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.13"
+
+      - name: Install shellcheck and PSScriptAnalyzer
+        run: |
+          command -v shellcheck >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q shellcheck; }
+          shellcheck --version | head -2
+          pwsh -NoProfile -NonInteractive -Command '
+            if (-not (Get-Module -ListAvailable -Name PSScriptAnalyzer)) {
+              Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+              Install-Module -Name PSScriptAnalyzer -Scope CurrentUser -Force
+            }
+            (Get-Module -ListAvailable -Name PSScriptAnalyzer | Select-Object -First 1).Version.ToString()'
+
+      - name: Every hook .sh file passes shellcheck
+        run: python scripts/check_shell.py --require --warn-only
+
+      - name: Every hook .ps1 file passes PSScriptAnalyzer
+        run: python scripts/check_ps.py --require --warn-only
 
   # The hooks are shell scripts, so the shell they meet decides whether they block. macOS ships
   # bash 3.2 (no associative arrays, no ${x,,}, no mapfile) and a BSD userland; Windows runs them
@@ -188,6 +341,8 @@ jobs:
   # neither, so the guardrail eval and the scaffold integration run on both here as well.
   cross-platform:
     name: guardrails on ${{ matrix.os }}
+    needs: scope
+    if: needs.scope.outputs.guardrails == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -206,10 +361,14 @@ jobs:
 
       - name: Guardrail eval
         shell: bash
+        env:
+          EVAL_ARGS: ${{ matrix.eval_args }}
         run: |
           set -o pipefail
           bash --version | head -1
-          python eval/guardrail_eval.py ${{ matrix.eval_args }} 2>&1 | tee eval.log
+          # Word-split on purpose: EVAL_ARGS is "" or "--flavor ps1" from the matrix above.
+          # shellcheck disable=SC2086
+          python eval/guardrail_eval.py $EVAL_ARGS 2>&1 | tee eval.log
           grep -q -- "--- POSIX (.sh) ---" eval.log || { echo "::error::the POSIX half did not run"; exit 1; }
 
       - name: Every scaffolded harness must hang together
@@ -220,6 +379,8 @@ jobs:
 
   scaffold-matrix:
     name: scaffold (${{ matrix.flavor }}, ${{ matrix.os }})
+    needs: scope
+    if: needs.scope.outputs.guardrails == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -243,9 +404,11 @@ jobs:
       # into a rule file - which is the failure mode that would silently disarm a guardrail.
       - name: Scaffold a harness and assert no unresolved variables
         shell: python
+        env:
+          FLAVOR: ${{ matrix.flavor }}
         run: |
-          import json, pathlib, subprocess, sys
-          flavor = "${{ matrix.flavor }}"
+          import json, os, pathlib, subprocess, sys
+          flavor = os.environ["FLAVOR"]
           sys.path.insert(0, "eval")
           import guardrail_eval as G
 
@@ -272,3 +435,32 @@ jobs:
 
           json.loads(pathlib.Path("ci-repo/.claude/settings.json").read_text())
           print(f"OK: {flavor} harness scaffolded clean, settings.json parses")
+
+  # The one status to require. A job skipped because scope did not select it is fine; a job that
+  # failed or was cancelled is not, and neither is a failed scope job, which would otherwise make
+  # every job after it "skipped" and this one green.
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [scope, gates, guardrails, mermaid, rust, hook-lint, cross-platform, scaffold-matrix]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every selected job passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          needs = json.loads(os.environ["NEEDS"])
+          bad = []
+          for job, info in sorted(needs.items()):
+              result = info.get("result")
+              print(f"  {job:16} {result}")
+              if job in ("scope", "gates") and result != "success":
+                  bad.append(f"{job} must run and pass on every change, got {result}")
+              elif result not in ("success", "skipped"):
+                  bad.append(f"{job} {result}")
+          if bad:
+              sys.exit("not ok: " + "; ".join(bad))
+          print("ok: every job the change needed ran and passed")
+          PY

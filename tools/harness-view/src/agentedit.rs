@@ -396,7 +396,9 @@ pub fn resolve_agent(root: &Path, name: &str) -> Result<PathBuf, String> {
             "no active agent named `{n}` - a disabled agent is not editable; enable it first"
         ));
     }
-    Ok(p)
+    // The name cannot climb, but a symlinked `.claude/agents` could still carry
+    // it out of the repository, and a linked agent file would be written through.
+    crate::contain::writable_file(root, &p)
 }
 
 fn check_slug(key: &str, v: &str) -> Result<String, String> {
@@ -492,6 +494,9 @@ pub fn changes_from_request(v: &Value) -> Result<Map<String, Value>, String> {
 /// page shows verbatim.
 pub fn write_agent(root: &Path, name: &str, body: &Value) -> Result<String, String> {
     let changes = changes_from_request(body)?;
+    // Serialised with every other mutation of this harness (journal.rs), so a
+    // toggle that parks this seat cannot interleave with the edit.
+    let mut held = crate::journal::lock(root)?;
     let path = resolve_agent(root, name)?;
     let text = fs::read_to_string(&path).map_err(|e| format!("could not read {name}.md: {e}"))?;
     if text.len() > AGENT_CAP {
@@ -501,7 +506,16 @@ pub fn write_agent(root: &Path, name: &str, body: &Value) -> Result<String, Stri
     if out == text {
         return Ok(format!("no change - {name}.md already reads that way"));
     }
-    crate::toggle::atomic_write(&path, &out).map_err(|e| format!("write failed: {e}"))?;
+    let mut plan = crate::journal::Plan::new("agent", format!("agent/{name}"));
+    plan.keep(root, &path)?;
+    plan.write(root)?;
+    if let Err(e) = crate::toggle::atomic_write(&path, &out)
+        .map_err(|e| format!("write failed: {e}"))
+        .and_then(|_| held.step())
+    {
+        return Err(crate::journal::roll_back(root, &held, &e));
+    }
+    crate::journal::commit(root)?;
     let mut wrote: Vec<&str> = changes.keys().map(|k| k.as_str()).collect();
     wrote.sort();
     Ok(format!("wrote {} in .claude/agents/{name}.md", wrote.join(", ")))
@@ -758,6 +772,9 @@ pub fn write_override(root: &Path, body: &Value) -> Result<String, String> {
     let seed = seed_value()?;
     let seed_vendors = obj(seed.get("vendors"));
 
+    // Serialised and journaled like every other mutation (journal.rs): the
+    // overlay is read, changed and written under one lock.
+    let mut held = crate::journal::lock(root)?;
     let mut store = load_overrides(root);
     if !store.is_object() {
         store = json!({ "version": 1, "vendors": {} });
@@ -865,7 +882,24 @@ pub fn write_override(root: &Path, body: &Value) -> Result<String, String> {
         vendors.insert(vendor_id.clone(), Value::Object(vendor));
     }
 
-    let path = overrides_path(root);
+    // `.claude/state` may be a link; the overlay is written only if it stays home.
+    let path = crate::contain::writable_file(root, &overrides_path(root))?;
+    let mut plan = crate::journal::Plan::new("reference", format!("{kind}/{op}"));
+    plan.keep(root, &path)?;
+    plan.write(root)?;
+    let result = write_overlay(&path, &vendors, &msg).and_then(|m| held.step().map(|_| m));
+    match result {
+        Ok(m) => {
+            crate::journal::commit(root)?;
+            Ok(m)
+        }
+        Err(e) => Err(crate::journal::roll_back(root, &held, &e)),
+    }
+}
+
+/// Write (or, when nothing is left in it, remove) the reference overlay.
+fn write_overlay(path: &Path, vendors: &Map<String, Value>, msg: &str) -> Result<String, String> {
+    let path = path.to_path_buf();
     if vendors.is_empty() {
         // Nothing left to say. Leaving an empty overlay behind would be a file
         // that means the same as no file, and this repository does not commit

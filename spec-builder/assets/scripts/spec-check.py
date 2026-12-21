@@ -48,6 +48,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import tempfile
@@ -230,6 +231,21 @@ def fr_sort_key(fr_id: str) -> tuple[str, int]:
     return ((m.group(1) or "") if m else "", int(m.group(2)) if m else 0)
 
 
+class CheckError(Exception):
+    """An input this checker cannot read at all. Reported in one line, exit 2."""
+
+
+def read_utf8(path: Path) -> str:
+    """A spec, task or sheet file as text, or a CheckError naming the file and the byte."""
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as e:
+        raise CheckError(f"{path} is not UTF-8 text ({e.reason} at byte {e.start}). Re-save it "
+                         f"as UTF-8; the checker will not guess an encoding for a spec.")
+    except OSError as e:
+        raise CheckError(f"{path} cannot be read: {e.strerror or e}")
+
+
 def read_spec(root: Path, rep: Report) -> dict:
     files = spec_files(root)
     if not files:
@@ -243,7 +259,7 @@ def read_spec(root: Path, rep: Report) -> dict:
 
     for path in files:
         rel = path.relative_to(root).as_posix()
-        text = blank_out(path.read_text(encoding="utf-8"))
+        text = blank_out(read_utf8(path))
         sec = section_of(path.relative_to(root / SPECS))
         lines = text.split("\n")
 
@@ -410,7 +426,7 @@ def read_tasks(root: Path, frs: dict[str, FR], rep: Report) -> None:
             continue
         for p in sorted(folder.glob("TASK-*.md")):
             tm = TASK_FILE.match(p.name)
-            text = p.read_text(encoding="utf-8")
+            text = read_utf8(p)
             fm = re.match(r"^---\n(.*?)\n---", text.replace("\r\n", "\n"), re.S)
             if not (tm and fm):
                 continue
@@ -428,7 +444,7 @@ def read_replies(sheet: Path, rep: Report) -> tuple[str, dict[str, list[str]]]:
     """The human-owned cells of an existing sheet, keyed by ID: (lang, {id: [reply cells]})."""
     if not sheet.is_file():
         return "", {}
-    text = sheet.read_text(encoding="utf-8")
+    text = read_utf8(sheet)
     lm = LANG_MARK.search(text)
     replies: dict[str, list[str]] = {}
     for head, rows in tables(text):
@@ -764,5 +780,25 @@ def main() -> int:
     return 1 if rep.errors else 0
 
 
+def cli() -> int:
+    """main() with one-line errors: an agent reads stderr, and a traceback is noise to it."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+    try:
+        return main()
+    except KeyboardInterrupt:
+        return 130
+    except (CheckError, OSError, ValueError) as e:
+        print(f"spec-check: error: {' '.join(str(e).split())}", file=sys.stderr)
+        return 2
+    except Exception as e:  # noqa: BLE001 - one line; the traceback is opt-in
+        if os.environ.get("SPEC_BUILDER_DEBUG"):
+            raise
+        print(f"spec-check: error: unexpected {type(e).__name__}: {' '.join(str(e).split())} "
+              f"(set SPEC_BUILDER_DEBUG=1 for the traceback)", file=sys.stderr)
+        return 2
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(cli())

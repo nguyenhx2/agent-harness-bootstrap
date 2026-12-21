@@ -596,6 +596,11 @@
       "subst": false
     },
     {
+      "src": "references/pricing.json",
+      "dest": ".claude/references/pricing.json",
+      "subst": false
+    },
+    {
       "src": "skill-template/SKILL.md.tmpl",
       "dest": ".claude/templates/skill/SKILL.md",
       "subst": false

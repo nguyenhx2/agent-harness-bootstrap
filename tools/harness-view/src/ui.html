@@ -3,7 +3,28 @@
 <head>
 <meta charset="utf-8">
 <title>harness-view</title>
+<!-- This process's token. serve.rs replaces the placeholder when it builds the
+     page; the server refuses every request except GET / that does not carry it
+     in X-Harness-Token. A script calling the endpoints reads it from here. -->
+<meta name="harness-view-token" content="__HARNESS_VIEW_TOKEN__">
 <script>
+// Every request this page makes goes through fetch, so the token is attached in
+// one place rather than at each of the call sites. The page only ever fetches its
+// own origin (tests/ui_test.rs fails on any URL literal), so the token never
+// leaves it. This runs before anything else on the page, the first scan below
+// included.
+(function () {
+  const meta = document.querySelector('meta[name="harness-view-token"]');
+  const token = meta ? meta.getAttribute("content") : "";
+  const plain = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    const opts = Object.assign({}, init || {});
+    const headers = new Headers(opts.headers || {});
+    headers.set("X-Harness-Token", token);
+    opts.headers = headers;
+    return plain(input, opts);
+  };
+})();
 // The first scan, asked for before the browser compiles the 400 KB of script
 // below, so the server walks the repository while the page is still parsing
 // instead of after it. load() takes this promise on its first call, once.

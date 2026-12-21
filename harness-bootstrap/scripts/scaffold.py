@@ -8,11 +8,24 @@ brownfield reconciliation needs. Entries listed in the target's
 .claude/disabled.json (written by harness-toggle.py) are reported as
 DISABLED and skipped, so a re-run never resurrects a toggled-off control.
 
+All or nothing. A run first PLANS every file (destination, bytes, mode) and
+VALIDATES the plan - unresolved variables in a path or a body, a destination
+outside the target, two entries writing one path, a destination that is a
+folder. Any problem refuses the run before a byte is written. A valid plan is
+STAGED in a temporary folder inside the target, then APPLIED by renaming each
+file into place. Every step is written to a journal in the staging folder
+BEFORE it happens, so a failure or a Ctrl-C part-way rolls back what was moved,
+and a run that was killed outright leaves the journal behind: the next run
+refuses to touch the target until `--recover` has put every file back as it
+was. A file that cannot be restored stays in the staging folder, never deleted,
+and the run says where.
+
 Stdlib only. No dependencies.
 
 Usage:
     python scaffold.py --target <repo> --vars vars.json [--dry-run] [--force]
     python scaffold.py --target <repo> --vars vars.json --only claude/rules
+    python scaffold.py --target <repo> --recover     # undo a run that was interrupted
 
 vars.json shape:
     {
@@ -64,13 +77,14 @@ manifest. Behavior fixes should land in both.
 from __future__ import annotations
 
 import argparse
-import filecmp
 import json
 import os
 import re
 import shutil
 import stat
 import sys
+import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 
 VAR_RE = re.compile(r"\{\{([A-Z0-9_]+)\}\}")
@@ -84,6 +98,152 @@ BLOCK_RE = re.compile(
 
 class ScaffoldError(Exception):
     pass
+
+
+@dataclass
+class Planned:
+    """One file a run will write: where, what, and whether it is executable."""
+    rel: str
+    dest: Path
+    payload: bytes
+    executable: bool
+
+
+def within(path: Path, root: Path) -> bool:
+    """True when `path` stays inside `root` once `..` and links are resolved."""
+    try:
+        path.resolve().relative_to(root.resolve())
+        return True
+    except ValueError:
+        return False
+
+
+EXEC_BITS = stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
+
+
+STAGE_PREFIX = ".harness-bootstrap-stage-"
+JOURNAL = "journal.json"
+
+
+def _write_journal(stage: Path, doc: dict) -> None:
+    """Replace the journal atomically: a crash leaves the old version or the new, never half."""
+    tmp = stage / (JOURNAL + ".tmp")
+    tmp.write_text(json.dumps(doc, indent=1), encoding="utf-8")
+    os.replace(tmp, stage / JOURNAL)
+
+
+def rollback(stage: Path, target: Path) -> list[str]:
+    """Undo the journaled moves in `stage`. -> what could not be restored (empty = all of it).
+
+    Each journal entry is written before its move, so an entry may describe a move that never
+    happened. The staging folder says which: a backup that is still there was moved aside and
+    goes back; a staged new file that is gone was moved into place and is removed again.
+    """
+    doc = json.loads((stage / JOURNAL).read_text(encoding="utf-8"))
+    problems: list[str] = []
+    for m in reversed(doc.get("moves", [])):
+        dest = target / m["dest"]
+        try:
+            if m.get("backup"):
+                backup = stage / m["backup"]
+                if backup.exists():
+                    os.replace(backup, dest)
+            elif not (stage / m["new"]).exists():
+                dest.unlink(missing_ok=True)
+        except OSError as e:
+            problems.append(f"{m['dest']}: {type(e).__name__}: {e}")
+    for rel in reversed(doc.get("created", [])):
+        try:
+            (target / rel).rmdir()
+        except OSError:
+            pass                                  # not empty, or already gone: leave it
+    return problems
+
+
+def apply_plan(plan: list[Planned], target: Path) -> None:
+    """Stage every payload, then move each into place; on any failure undo what was moved.
+
+    The staging folder sits inside the target so every move is a same-volume rename. Files a run
+    replaces (--force) are moved aside into it first. On any exception - an OSError, Ctrl-C, a
+    bug - the journal is rolled back; the staging folder is deleted only when the rollback
+    restored everything, so an original that could not be put back is never thrown away.
+    """
+    if not plan:
+        return
+    target.mkdir(parents=True, exist_ok=True)
+    stage = Path(tempfile.mkdtemp(prefix=STAGE_PREFIX, dir=target))
+    journal: dict = {"version": 1, "moves": [], "created": []}
+    try:
+        _write_journal(stage, journal)
+        staged: list[tuple[Path, Planned]] = []
+        for i, f in enumerate(plan):
+            tmp = stage / f"new-{i:04d}"
+            tmp.write_bytes(f.payload)
+            if f.executable:
+                tmp.chmod(tmp.stat().st_mode | EXEC_BITS)
+            staged.append((tmp, f))
+        for i, (tmp, f) in enumerate(staged):
+            missing = [d for d in (f.dest.parent, *f.dest.parent.parents)
+                       if not d.exists() and within(d, target)]
+            if missing:
+                journal["created"] += [d.relative_to(target).as_posix()
+                                       for d in reversed(missing)]
+                _write_journal(stage, journal)
+                f.dest.parent.mkdir(parents=True, exist_ok=True)
+            backup = f"old-{i:04d}" if f.dest.exists() else None
+            journal["moves"].append({"dest": f.dest.relative_to(target).as_posix(),
+                                     "new": tmp.name, "backup": backup})
+            _write_journal(stage, journal)
+            if backup:
+                os.replace(f.dest, stage / backup)
+            os.replace(tmp, f.dest)
+    except BaseException as exc:
+        try:
+            problems = rollback(stage, target)
+        except (OSError, ValueError) as e:
+            problems = [f"the journal could not be read back ({e})"]
+        if problems:
+            raise ScaffoldError(
+                f"the run failed ({type(exc).__name__}: {exc}) and {len(problems)} file(s) could "
+                f"not be restored: {'; '.join(problems)}. Nothing was deleted: the originals and "
+                f"the journal are in {stage}. Fix the cause (a file held open, a permission) and "
+                f"run again with --recover.") from exc
+        shutil.rmtree(stage, ignore_errors=True)
+        raise
+    shutil.rmtree(stage, ignore_errors=True)
+
+
+def leftover_stages(target: Path) -> list[Path]:
+    if not target.is_dir():
+        return []
+    return sorted(p for p in target.glob(STAGE_PREFIX + "*") if p.is_dir())
+
+
+def recover(target: Path) -> int:
+    """--recover: roll back every interrupted run found in `target`."""
+    stages = leftover_stages(target)
+    if not stages:
+        print(f"Nothing to recover: no interrupted run in {target}.")
+        return 0
+    failed = 0
+    for stage in stages:
+        if not (stage / JOURNAL).is_file():
+            shutil.rmtree(stage, ignore_errors=True)   # killed while staging: nothing was moved
+            print(f"  removed {stage.name}: it never moved a file")
+            continue
+        try:
+            problems = rollback(stage, target)
+        except (OSError, ValueError) as e:
+            problems = [f"the journal could not be read ({e})"]
+        if problems:
+            failed += 1
+            print(f"  FAIL {stage.name}: {'; '.join(problems)} - kept, run --recover again",
+                  file=sys.stderr)
+        else:
+            shutil.rmtree(stage, ignore_errors=True)
+            print(f"  restored {stage.name}: every file is back as it was before that run")
+    return 2 if failed else 0
+
 
 
 # The closed flag set. Keep in sync with assets/manifest.json's schema comment,
@@ -338,21 +498,48 @@ def wanted(entry: dict, flags: set[str]) -> bool:
 def main() -> int:
     ap = argparse.ArgumentParser(description="Scaffold an agent harness into a repo.")
     ap.add_argument("--target", required=True, type=Path, help="repo root to write into")
-    ap.add_argument("--vars", required=True, type=Path, help="path to vars.json")
+    ap.add_argument("--vars", type=Path, help="path to vars.json (required unless --recover)")
     ap.add_argument("--assets", type=Path, default=None, help="assets dir (default: ../assets)")
     ap.add_argument("--only", default=None, help="only process entries whose src starts with this")
     ap.add_argument("--dry-run", action="store_true", help="report actions, write nothing")
     ap.add_argument("--force", action="store_true", help="overwrite CONFLICT files")
+    ap.add_argument("--recover", action="store_true",
+                    help="undo a run that was interrupted part-way, then exit")
     args = ap.parse_args()
+    if args.recover:
+        return recover(args.target.resolve())
+    if args.vars is None:
+        ap.error("--vars is required (unless --recover)")
+    interrupted = [p for p in leftover_stages(args.target.resolve()) if (p / JOURNAL).is_file()]
+    if interrupted:
+        print(f"FAIL: an earlier run was interrupted part-way and left {len(interrupted)} "
+              f"journal(s) in {args.target}: {', '.join(p.name for p in interrupted)}. Nothing "
+              f"was written. Run `scaffold.py --target {args.target} --recover` to put every "
+              f"file back as it was before that run, then run this again.", file=sys.stderr)
+        return 1
 
     assets = (args.assets or Path(__file__).resolve().parent.parent / "assets").resolve()
     manifest_path = assets / "manifest.json"
     if not manifest_path.is_file():
         raise ScaffoldError(f"manifest not found: {manifest_path}")
 
-    cfg = json.loads(args.vars.read_text(encoding="utf-8"))
-    variables: dict[str, str] = cfg.get("vars", {})
-    raw_flags: set[str] = {f.lower() for f in cfg.get("flags", [])}
+    try:
+        cfg = json.loads(args.vars.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise ScaffoldError(f"vars file not found: {args.vars}")
+    except UnicodeDecodeError as e:
+        raise ScaffoldError(f"{args.vars} is not UTF-8 text ({e.reason} at byte {e.start})")
+    except json.JSONDecodeError as e:
+        raise ScaffoldError(f"{args.vars} is not valid JSON: {e}")
+    if not isinstance(cfg, dict):
+        raise ScaffoldError(f"{args.vars} must be a JSON object with \"vars\" and \"flags\"")
+    variables = cfg.get("vars", {})
+    raw = cfg.get("flags", [])
+    if not isinstance(variables, dict):
+        raise ScaffoldError(f'{args.vars}: "vars" must be an object of NAME -> value')
+    if not isinstance(raw, list) or not all(isinstance(f, str) for f in raw):
+        raise ScaffoldError(f'{args.vars}: "flags" must be a list of strings')
+    raw_flags: set[str] = {f.lower() for f in raw}
 
     problems = validate_flags(raw_flags)
     if problems:
@@ -374,10 +561,12 @@ def main() -> int:
             return 1
         variables[key] = derived
 
-    manifest: list[dict] = json.loads(manifest_path.read_text(encoding="utf-8"))["files"]
+    try:
+        manifest: list[dict] = json.loads(manifest_path.read_text(encoding="utf-8"))["files"]
+    except (ValueError, KeyError, TypeError) as e:
+        raise ScaffoldError(f"{manifest_path} is not a valid manifest: {type(e).__name__}: {e}")
 
     target = args.target.resolve()
-    target.mkdir(parents=True, exist_ok=True)
 
     # harness-toggle.py quarantines items and lists them here; a re-run must
     # not resurrect them. The `from` paths are dest-relative by contract.
@@ -416,7 +605,28 @@ def main() -> int:
                   "controls).", file=sys.stderr)
             return 1
 
-    pending: list[tuple[pathlib.Path, bytes, bool]] = []
+    # ---- plan: every file, its bytes and its destination, before anything is written ----
+    plan: list[Planned] = []
+    plan_problems: list[str] = []
+    claimed: dict[str, str] = {}
+
+    def claim(dest: Path, dest_rel: str, owner: str) -> bool:
+        """False (and a recorded problem) when `dest` escapes the target or is already taken."""
+        if not within(dest, target):
+            plan_problems.append(f"{owner}: destination `{dest_rel}` resolves outside the "
+                                 f"target {target}")
+            return False
+        key = os.path.normcase(str(dest.resolve()))
+        if key in claimed:
+            plan_problems.append(f"{owner} and {claimed[key]} both write `{dest_rel}`")
+            return False
+        claimed[key] = owner
+        if dest.is_dir():
+            plan_problems.append(f"`{dest_rel}` is a directory in the target, so {owner} cannot "
+                                 f"be written there")
+            return False
+        return True
+
     parked: list[str] = []
     park_entries: list[dict] = []
     added: list[str] = []
@@ -439,8 +649,12 @@ def main() -> int:
         if not src.is_file():
             raise ScaffoldError(f"manifest points at a missing asset: {src}")
 
-        dest_rel = entry["dest"]
-        dest_rel, _ = substitute(dest_rel, variables, src_rel)  # dest may be parameterised
+        # The destination may be parameterised, and a placeholder left in a PATH is the same
+        # failure as one left in a body: it used to be discarded here and written as a file
+        # literally named {{VAR}}.
+        dest_rel, dest_missing = substitute(entry["dest"], variables, src_rel)
+        if dest_missing:
+            all_missing.setdefault(src_rel, set()).update(dest_missing)
         if entry.get("park"):
             fname = dest_rel.replace("\\", "/").rsplit("/", 1)[-1]
             active_rel = f".claude/hooks/{fname}"
@@ -453,15 +667,21 @@ def main() -> int:
             disabled_skips.append(dest_rel)
             continue
         dest = target / dest_rel
+        if not claim(dest, dest_rel, src_rel):
+            continue
 
         do_subst = entry.get("subst", True)
 
         if do_subst:
-            raw = src.read_text(encoding="utf-8")
+            try:
+                raw = src.read_text(encoding="utf-8")
+            except UnicodeDecodeError as e:
+                raise ScaffoldError(f"asset {src_rel} is not UTF-8 text ({e.reason} at byte "
+                                    f"{e.start}); mark it \"subst\": false to copy it verbatim")
             body = resolve_blocks(raw, flags)
             body, missing = substitute(body, variables, src_rel)
             if missing:
-                all_missing[src_rel] = missing
+                all_missing.setdefault(src_rel, set()).update(missing)
             if dest_rel.replace("\\", "/") == ".claude/settings.json" and not missing:
                 body = drop_unset_commands(body)
             payload = body.encode("utf-8")
@@ -482,13 +702,13 @@ def main() -> int:
                 result = merge_hook_registrations(existing, payload, stems)
                 if result is not None:
                     new_bytes, added_regs = result
-                    pending.append((dest, new_bytes, False))
+                    plan.append(Planned(dest_rel, dest, new_bytes, False))
                     merged.append(f"{dest_rel}: registered {', '.join(added_regs)}")
             conflicts.append(dest_rel)
             if not args.force:
                 continue
 
-        pending.append((dest, payload, bool(entry.get("exec"))))
+        plan.append(Planned(dest_rel, dest, payload, bool(entry.get("exec"))))
         added.append(dest_rel)
 
     # ---- opt-in hooks: the ledger entry harness-toggle.py enables them from ----
@@ -500,8 +720,11 @@ def main() -> int:
         if new:
             entries = sorted(entries + new, key=lambda e: (str(e.get("kind")), str(e.get("name"))))
             body = json.dumps({"disabled": entries, "version": 1}, indent=2, sort_keys=True) + "\n"
-            pending.append((dj, body.encode("utf-8"), False))
-            parked += [f"hook/{e['name']}" for e in new]
+            # Planned like every other file: staged and applied in the same transaction, so a
+            # failed run never leaves a ledger entry for a hook file that was not written.
+            if claim(dj, ".claude/disabled.json", "parked hooks"):
+                plan.append(Planned(".claude/disabled.json", dj, body.encode("utf-8"), False))
+                parked += [f"hook/{e['name']}" for e in new]
 
     # ---- per-module CLAUDE.md ------------------------------------------------
     module_list = cfg.get("modules")
@@ -514,6 +737,8 @@ def main() -> int:
         for m in module_list:
             rel = str(m["path"]).replace("\\", "/").strip("/") + "/CLAUDE.md"
             dest = target / rel
+            if not claim(dest, rel, f"modules[{rel}]"):
+                continue
             if dest.exists():
                 module_kept.append(rel)  # never overwritten: it may be the team's own
                 continue
@@ -523,7 +748,7 @@ def main() -> int:
                 problems.append(f"{rel} renders to {n} lines, over the {MODULE_CLAUDE_MAX_LINES}-"
                                 "line budget - move detail into a path-scoped rule")
                 continue
-            pending.append((dest, body.encode("utf-8"), False))
+            plan.append(Planned(rel, dest, body.encode("utf-8"), False))
             module_written.append(rel)
             added.append(rel)
     if problems:
@@ -575,18 +800,25 @@ def main() -> int:
             "(keep-adapt-add-flag) - never clobber content the user wrote. Re-run with\n"
             "--force only for files you have decided to replace."
         )
+    if plan_problems:
+        print("\nFAIL: the plan is invalid, so nothing was written:", file=sys.stderr)
+        for line in plan_problems:
+            print(f"  {line}", file=sys.stderr)
+        return 1
     if all_missing:
         print("\nFAIL: unresolved variables. Add them to vars.json and re-run.")
         print("Nothing was written: the target is untouched, so a failed run cannot leave a "
               "half-built harness or a settings.json with a raw placeholder in it.")
         return 1
 
+    # ---- stage and apply: all of it, or (after a rollback) none of it ----
     if not args.dry_run:
-        for dest, payload, is_exec in pending:
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(payload)
-            if is_exec:
-                dest.chmod(dest.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+        try:
+            apply_plan(plan, target)
+        except OSError as e:
+            print(f"FAIL: could not write the harness ({type(e).__name__}: {e}). Every file "
+                  f"this run had moved into place was rolled back.", file=sys.stderr)
+            return 2
 
     # Spawn-boundary invariant: exactly one seat (the orchestrator) may hold the Agent tool.
     # A second Agent-holding seat is a second uncontrolled dispatch point - the exact escape the
@@ -807,9 +1039,25 @@ def seat_problems(target: pathlib.Path) -> list[str]:
             if f.check in SEAT_CHECKS]
 
 
-if __name__ == "__main__":
+def cli() -> int:
+    """main() with one-line errors: an agent reads stderr, and a traceback is noise to it."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     try:
-        sys.exit(main())
-    except ScaffoldError as e:
-        print(f"error: {e}", file=sys.stderr)
-        sys.exit(2)
+        return main()
+    except KeyboardInterrupt:
+        return 130
+    except (ScaffoldError, OSError, ValueError) as e:
+        print(f"error: {' '.join(str(e).split())}", file=sys.stderr)
+        return 2
+    except Exception as e:  # noqa: BLE001 - reported in one line; the traceback is opt-in
+        if os.environ.get("HARNESS_BOOTSTRAP_DEBUG"):
+            raise
+        print(f"error: unexpected {type(e).__name__}: {' '.join(str(e).split())} "
+              f"(set HARNESS_BOOTSTRAP_DEBUG=1 for the traceback)", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(cli())

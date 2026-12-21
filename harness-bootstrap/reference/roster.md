@@ -31,6 +31,22 @@ non-code deliverables while the code review gate keeps the code. **One `checker`
 non-code purpose** (one body section per purpose), so research + strategy + docs is five seats, not
 eight. Code-only flags are refused without `purpose_code`.
 
+## The models
+
+The `model:` column below takes these aliases. Prices and ids come from
+[`assets/references/pricing.json`](../assets/references/pricing.json); the reasoning is in
+[`cost-model.md`](cost-model.md). `fable` is on no seat: a human may field it for one hard,
+multi-hour mission, never as a default.
+
+<!-- pricing:begin roster -->
+| Alias | Model id | Input / output $ per 1M | Context |
+|---|---|---|---|
+| `fable` | `claude-fable-5-2` | $8.00 / $40.00 | 1M |
+| `opus` | `claude-opus-5-6` | $4.00 / $20.00 | 1M |
+| `sonnet` | `claude-sonnet-5-6` | $2.00 / $10.00 | 1M |
+| `haiku` | `claude-haiku-5-5` | from $0.10 / from $0.50 | 1M |
+<!-- pricing:end -->
+
 ## The allocation table
 
 Every seat carries `model:`, `effort:`, `tools:` and `maxTurns:`; `scaffold.py` refuses a seat

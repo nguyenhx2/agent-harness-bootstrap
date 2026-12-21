@@ -218,3 +218,151 @@ fn paths_outside_the_harness_tree_are_not_harness_references() {
     assert_eq!(from_dev, vec![("skill:lint".to_string(), "uses".to_string())], "{from_dev:?}");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// Lower-casing changes the UTF-8 length of some characters. Each of these
+/// lines used to slice the folded copy with an index found in the original and
+/// panic (or read the wrong span); now each is parsed from the string it came
+/// from. The declarations stay recognised and the value is the original text.
+#[test]
+fn skill_declarations_survive_case_folding_that_changes_byte_length() {
+    // U+023A grows from 2 bytes to 3 when lower-cased, so the colon index of the
+    // original lands inside a character of the folded copy.
+    assert_eq!(
+        scan::skill_decl_value("Skills available \u{023A}: webapp-testing"),
+        Some(" webapp-testing")
+    );
+    // U+1E9E shrinks from 3 bytes to 2: the index runs past the folded copy.
+    assert_eq!(
+        scan::skill_decl_value("\u{1E9E}\u{1E9E}\u{1E9E} Skills to load:x"),
+        Some("x")
+    );
+    // U+0130 expands to two characters.
+    assert_eq!(
+        scan::skill_decl_value("\u{0130}\u{0130} Skills in use: a, b"),
+        Some(" a, b")
+    );
+    // Japanese and emoji around a real declaration.
+    assert_eq!(
+        scan::skill_decl_value("読み込む Skills available \u{1F680}: 日本語-skill, webapp-testing"),
+        Some(" 日本語-skill, webapp-testing")
+    );
+    // Not declarations: no keyword before the colon, no colon, no mark, empty.
+    assert_eq!(scan::skill_decl_value("スキル: webapp-testing"), None);
+    assert_eq!(scan::skill_decl_value("Skills available \u{1F680} webapp-testing"), None);
+    assert_eq!(scan::skill_decl_value("Skills \u{1F680}\u{023A}: x"), None);
+    assert_eq!(scan::skill_decl_value("note: skills available later"), None);
+    assert_eq!(scan::skill_decl_value(""), None);
+    assert_eq!(scan::skill_decl_value(":"), None);
+}
+
+/// A whole repository in Japanese and emoji: names, descriptions, bodies,
+/// task files and the code graph. Scanning and assessing it must complete and
+/// keep every multi-byte name intact rather than unwinding half way through.
+#[test]
+fn multibyte_names_and_content_scan_and_assess_without_panicking() {
+    let root = std::env::temp_dir().join(format!("hv-scan-unicode-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    for d in [".claude/agents", ".claude/rules", ".claude/commands", ".claude/hooks", ".claude/state", "docs/tasks"] {
+        std::fs::create_dir_all(root.join(d)).unwrap();
+    }
+    let w = |p: &str, s: &str| std::fs::write(root.join(p), s).unwrap();
+    w(
+        ".claude/agents/日本語-dev.md",
+        "---\nname: 日本語-dev\ndescription: 実装担当 \u{1F680} \u{023A}\u{1E9E}\u{0130}\nmodel: sonnet\ntools: Read, Edit\n---\n\
+         # 日本語の担当\n\nSkills available \u{023A}: webapp-testing, 絵文字-skill \u{1F680}\n\
+         \u{0130}\u{0130} Skills to load when relevant: 日本語\n",
+    );
+    w(
+        ".claude/agents/orchestrator.md",
+        "---\nname: orchestrator\ndescription: ルーティング \u{1F9ED}\ntools: Agent, Read\n---\n\
+         | タスク | 担当 |\n|---|---|\n| 実装 | 日本語-dev |\n",
+    );
+    w(".claude/rules/テスト.md", "---\ndescription: テスト規約 \u{2705}\npaths: [\"src/**\"]\n---\n本文 \u{023A}\n");
+    w(".claude/commands/レビュー.md", "---\ndescription: レビュー \u{1F50D}\n---\n1. `.claude/rules/テスト.md` を読む\n");
+    w(".claude/hooks/絵文字.sh", "#!/bin/sh\n# \u{1F680} \u{1E9E}\nexit 0\n");
+    w(
+        ".claude/settings.json",
+        "{\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Edit\",\"hooks\":[{\"type\":\"command\",\"command\":\"bash .claude/hooks/絵文字.sh\"}]}]}}",
+    );
+    w("docs/tasks/TASK-日本.md", "---\nstatus: 完了 # \u{023A}\nowner: 日本語-dev\n---\n# \u{1F680}\n");
+    w(".claude/state/code-graph.json", "{\"modules\":[{\"id\":\"src/日本\",\"files\":3}],\"edges\":[]}");
+    w("CLAUDE.md", "# 契約 \u{1F680}\n\n| Tier | 内容 | Who runs it |\n|---|---|---|\n| Direct | \u{023A} | 日本語-dev |\n");
+
+    let g = scan::scan(&root);
+    let node_ids = ids(&g, "nodes");
+    assert!(node_ids.contains(&"agent:日本語-dev".to_string()), "{node_ids:?}");
+    assert!(node_ids.contains(&"rule:テスト".to_string()), "{node_ids:?}");
+    assert!(node_ids.contains(&"cmd:レビュー".to_string()), "{node_ids:?}");
+    let n = node(&g, "agent:日本語-dev");
+    let desc = n["meta"]["description"].as_str().or(n["description"].as_str()).unwrap_or("").to_string();
+    assert!(desc.contains("\u{1F680}"), "description lost its emoji: {desc:?}");
+    // the canonical form is still valid JSON after the round trip
+    let text = scan::to_canonical_json(&g);
+    assert!(serde_json::from_str::<Value>(&text).is_ok());
+    let report = harness_view::assess::assess(&root, &g);
+    assert!(report["findings"].is_array(), "assess produced no findings list");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+fn scratch_copy(tag: &str) -> (PathBuf, PathBuf) {
+    fn copy_dir(from: &std::path::Path, to: &std::path::Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for e in std::fs::read_dir(from).unwrap().flatten() {
+            let (p, t) = (e.path(), to.join(e.file_name()));
+            if p.is_dir() { copy_dir(&p, &t) } else { std::fs::copy(&p, &t).unwrap(); }
+        }
+    }
+    let base = std::env::temp_dir().join(format!("harness-view-out-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let (root, outside) = (base.join("repo"), base.join("outside"));
+    copy_dir(&fixture(), &root);
+    std::fs::create_dir_all(&outside).unwrap();
+    let _ = std::fs::remove_dir_all(root.join(".claude/state"));
+    (root, outside)
+}
+
+/// The default graph output is written unattended by watch mode, so a link in
+/// the scanned repository must not redirect it: a `.claude/state` linking out
+/// is refused, and a `harness-graph.json` linking anywhere is replaced by the
+/// graph rather than written through.
+#[test]
+fn the_default_graph_output_cannot_be_redirected_by_a_link() {
+    let (root, outside) = scratch_copy("dir");
+    #[cfg(unix)]
+    let linked = std::os::unix::fs::symlink(&outside, root.join(".claude/state")).is_ok();
+    #[cfg(windows)]
+    let linked = std::os::windows::fs::symlink_dir(&outside, root.join(".claude/state")).is_ok();
+    if !linked {
+        eprintln!("SKIP: this machine refused to create a symlink");
+        return;
+    }
+    let e = scan::scan_to_file(&root, None).unwrap_err();
+    assert!(e.to_string().contains("outside the repository"), "{e}");
+    assert_eq!(std::fs::read_dir(&outside).unwrap().count(), 0, "something was written outside");
+    std::fs::remove_dir_all(root.parent().unwrap()).unwrap();
+
+    let (root, outside) = scratch_copy("file");
+    std::fs::create_dir_all(root.join(".claude/state")).unwrap();
+    let victims = [outside.join("victim.txt"), root.join("README.md")];
+    std::fs::write(&victims[0], "not a graph\n").unwrap();
+    for victim in &victims {
+        let before = std::fs::read(victim).unwrap();
+        let link = root.join(".claude/state/harness-graph.json");
+        let _ = std::fs::remove_file(&link);
+        #[cfg(unix)]
+        let linked = std::os::unix::fs::symlink(victim, &link).is_ok();
+        #[cfg(windows)]
+        let linked = std::os::windows::fs::symlink_file(victim, &link).is_ok();
+        if !linked {
+            eprintln!("SKIP: this machine refused to create a file symlink");
+            return;
+        }
+        scan::scan_to_file(&root, None).unwrap();
+        assert_eq!(std::fs::read(victim).unwrap(), before, "{} was written through the link", victim.display());
+        let meta = std::fs::symlink_metadata(&link).unwrap();
+        assert!(meta.is_file(), "the link was not replaced by the graph");
+        let g: Value = serde_json::from_str(&std::fs::read_to_string(&link).unwrap()).unwrap();
+        assert!(g["nodes"].as_array().is_some_and(|n| !n.is_empty()));
+    }
+    std::fs::remove_dir_all(root.parent().unwrap()).unwrap();
+}

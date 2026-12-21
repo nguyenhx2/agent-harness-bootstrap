@@ -47,18 +47,32 @@ def skill_md_version(path: pathlib.Path) -> str | None:
     return m.group(1).lstrip("vV") if m else None
 
 
-def main() -> int:
-    required = sys.argv[1].lstrip("vV") if len(sys.argv) > 1 else None
-    if required and not re.fullmatch(r"\d+\.\d+\.\d+", required):
-        print(f"usage error: '{sys.argv[1]}' is not a semver version (X.Y.Z)")
-        return 1
+def load_object(path: pathlib.Path, root: pathlib.Path, errs: list[str]) -> dict | None:
+    """A JSON file that must hold an object, or None with the reason appended to errs.
 
+    Valid JSON of the wrong shape - an array, null, a bare string - is as broken as a syntax
+    error for every check below, and used to end the gate in an AttributeError traceback.
+    """
+    rel = path.relative_to(root).as_posix()
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (ValueError, OSError) as e:
+        errs.append(f"{rel} does not parse: {e}")
+        return None
+    if not isinstance(doc, dict):
+        errs.append(f"{rel} must be a JSON object, not {type(doc).__name__}")
+        return None
+    return doc
+
+
+def validate(root: pathlib.Path, required: str | None) -> tuple[list[str], dict[str, str]]:
+    """-> (problems, {skill: SKILL.md version}). Empty problems means the tree is releasable."""
     errs: list[str] = []
     changelog_versions: dict[str, str] = {}
     skill_md_versions: dict[str, str] = {}
 
     for skill in SKILLS:
-        base = ROOT / skill
+        base = root / skill
         changelog = base / "CHANGELOG.md"
         skill_md = base / "SKILL.md"
 
@@ -117,9 +131,12 @@ def main() -> int:
     # binary (Windows VERSIONINFO, `--version`, the served page footer). Cargo.toml is
     # the only place that number comes from, so a drift here means a downloaded .exe
     # reports a version the release never had. Checked here rather than left to a human.
-    cargo = ROOT / "tools" / "harness-view" / "Cargo.toml"
+    cargo = root / "tools" / "harness-view" / "Cargo.toml"
     cargo_v: str | None = None
-    if cargo.is_file():
+    if not cargo.is_file():
+        errs.append("tools/harness-view/Cargo.toml is missing - the binary's version and "
+                    "licence come from it, so nothing about them was checked")
+    else:
         text = cargo.read_text(encoding="utf-8")
         m = re.search(r'^version\s*=\s*"(\d+\.\d+\.\d+)"', text, re.M)
         if not m:
@@ -138,8 +155,11 @@ def main() -> int:
     # --locked, which refuses to update it. Bumping Cargo.toml alone therefore fails all four
     # platform builds AFTER the tag is pushed, leaving a published release with no binaries.
     # That happened on v1.12.1. Checked here so the failure lands before the tag instead.
-    lock = ROOT / "tools" / "harness-view" / "Cargo.lock"
-    if lock.is_file() and cargo_v is not None:
+    lock = root / "tools" / "harness-view" / "Cargo.lock"
+    if not lock.is_file():
+        errs.append("tools/harness-view/Cargo.lock is missing - the release builds with "
+                    "--locked, which needs it")
+    elif cargo_v is not None:
         m = re.search(r'^name\s*=\s*"harness-view"\s*\nversion\s*=\s*"(\d+\.\d+\.\d+)"',
                       lock.read_text(encoding="utf-8"), re.M)
         if not m:
@@ -155,7 +175,7 @@ def main() -> int:
     # The tool's binaries are attached to the release, so the release body has to describe
     # them. scripts/release_notes.py reads this file; without an entry the download appears
     # on the page with nothing saying what changed in it.
-    tool_cl = ROOT / "tools" / "harness-view" / "CHANGELOG.md"
+    tool_cl = root / "tools" / "harness-view" / "CHANGELOG.md"
     if not tool_cl.is_file():
         errs.append("tools/harness-view/CHANGELOG.md is missing - the release body needs it")
     elif required:
@@ -173,13 +193,16 @@ def main() -> int:
     # stale for five releases before it was gated. Each skill folder also carries its own
     # `.claude-plugin/plugin.json` (the Claude plugin directory requires it), and Claude Code
     # prefers that version over the marketplace entry's, so it is checked below as well.
-    mkt = ROOT / ".claude-plugin" / "marketplace.json"
-    if mkt.is_file():
-        try:
-            entries = json.loads(mkt.read_text(encoding="utf-8")).get("plugins", [])
-        except ValueError as e:
+    mkt = root / ".claude-plugin" / "marketplace.json"
+    if not mkt.is_file():
+        errs.append(".claude-plugin/marketplace.json is missing - plugin users would receive "
+                    "no update, and nothing here would say so")
+    else:
+        doc = load_object(mkt, root, errs)
+        entries = doc.get("plugins", []) if doc is not None else []
+        if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
+            errs.append('.claude-plugin/marketplace.json: "plugins" must be a list of objects')
             entries = []
-            errs.append(f".claude-plugin/marketplace.json does not parse: {e}")
         for entry in entries:
             name, mv = entry.get("name", "?"), entry.get("version")
             if not mv:
@@ -189,16 +212,15 @@ def main() -> int:
                 errs.append(f".claude-plugin/marketplace.json: plugin `{name}` is {mv}, the "
                             f"release is {required} - plugin users stay on the old build")
     for skill in SKILLS:
-        man = ROOT / skill / ".claude-plugin" / "plugin.json"
+        man = root / skill / ".claude-plugin" / "plugin.json"
         if not man.is_file():
             errs.append(f"{skill}/.claude-plugin/plugin.json is missing - the Claude plugin "
                         "directory refuses the plugin without it; run build_plugins.py")
             continue
-        try:
-            pv = json.loads(man.read_text(encoding="utf-8")).get("version")
-        except ValueError as e:
-            errs.append(f"{skill}/.claude-plugin/plugin.json does not parse: {e}")
+        doc = load_object(man, root, errs)
+        if doc is None:
             continue
+        pv = doc.get("version")
         if required and pv != required:
             errs.append(f"{skill}/.claude-plugin/plugin.json is {pv}, the release is {required} "
                         "- Claude Code reads this version first; run build_plugins.py")
@@ -208,13 +230,10 @@ def main() -> int:
     # v1.12.0 for two releases while the release page said v1.14.0. The retake script
     # records what it captured in docs/assets/CAPTURED.json; a release whose screenshots
     # were captured by any other version ships a picture of the wrong product.
-    cap = ROOT / "docs" / "assets" / "CAPTURED.json"
+    cap = root / "docs" / "assets" / "CAPTURED.json"
     if cap.is_file():
-        try:
-            cap_v = json.loads(cap.read_text(encoding="utf-8")).get("tool_version")
-        except ValueError as e:
-            cap_v = None
-            errs.append(f"docs/assets/CAPTURED.json does not parse: {e}")
+        doc = load_object(cap, root, errs)
+        cap_v = doc.get("tool_version") if doc is not None else None
         if required and cap_v and cap_v != required:
             errs.append(f"docs/assets/CAPTURED.json: the UI screenshots were captured from "
                         f"v{cap_v}, the release is {required} - retake them "
@@ -228,8 +247,11 @@ def main() -> int:
     # constant rather than read from LICENSE - so the two can disagree silently. They did: the
     # licence moved from MIT to PolyForm Noncommercial and all four manifests kept saying MIT,
     # which is the copy a user actually receives. Cheap to check, expensive to get wrong.
-    lic = ROOT / "LICENSE.md"
-    if lic.is_file():
+    lic = root / "LICENSE.md"
+    if not lic.is_file():
+        errs.append("LICENSE.md is missing - the plugin manifests' licence cannot be checked "
+                    "against it")
+    else:
         head = lic.read_text(encoding="utf-8", errors="replace")[:400]
         expected = ("AGPL-3.0-only" if "GNU AFFERO GENERAL PUBLIC LICENSE" in head
                     else "PolyForm-Noncommercial-1.0.0" if "PolyForm Noncommercial" in head
@@ -238,17 +260,16 @@ def main() -> int:
             errs.append("LICENSE does not name a licence this check knows - teach it the new one "
                         "rather than leaving the manifests unchecked")
         else:
-            for man in sorted([*ROOT.glob("plugins/**/plugin.json"),
-                               *(ROOT / s / ".claude-plugin" / "plugin.json" for s in SKILLS)]):
+            for man in sorted([*root.glob("plugins/**/plugin.json"),
+                               *(root / s / ".claude-plugin" / "plugin.json" for s in SKILLS)]):
                 if not man.is_file():
                     continue
-                try:
-                    got = json.loads(man.read_text(encoding="utf-8")).get("license")
-                except ValueError as e:
-                    errs.append(f"{man.relative_to(ROOT).as_posix()} does not parse: {e}")
+                doc = load_object(man, root, errs)
+                if doc is None:
                     continue
+                got = doc.get("license")
                 if got != expected:
-                    errs.append(f"{man.relative_to(ROOT).as_posix()} says license {got!r} but "
+                    errs.append(f"{man.relative_to(root).as_posix()} says license {got!r} but "
                                 f"LICENSE is {expected} - regenerate with build_plugins.py")
 
     # Both skills are released together under one repo version - a version present in one
@@ -264,6 +285,121 @@ def main() -> int:
         errs.append(f"CHANGELOG.md newest versions disagree across skills ({detail}) - they "
                     "must match, even if one skill's entry is a no-op note")
 
+    return errs, skill_md_versions
+
+
+# ------------------------------------------------------------------ self-test
+# A synthetic release tree, version 1.0.0, that passes every check. Each mutation below breaks
+# exactly one thing a release has shipped broken before, and must be reported.
+_FIXTURE = {
+    "harness-bootstrap/SKILL.md": "---\nname: harness-bootstrap\nversion: 1.0.0\n---\n",
+    "spec-builder/SKILL.md": "---\nname: spec-builder\nversion: 1.0.0\n---\n",
+    "harness-bootstrap/CHANGELOG.md": "# Changelog\n\n## [1.0.0] - 2026-01-02\n\n## [0.9.0] - 2026-01-01\n",
+    "spec-builder/CHANGELOG.md": "# Changelog\n\n## [1.0.0] - 2026-01-02\n",
+    "harness-bootstrap/.claude-plugin/plugin.json": '{"version": "1.0.0", "license": "AGPL-3.0-only"}',
+    "spec-builder/.claude-plugin/plugin.json": '{"version": "1.0.0", "license": "AGPL-3.0-only"}',
+    "tools/harness-view/Cargo.toml": '[package]\nname = "harness-view"\nversion = "1.0.0"\n',
+    "tools/harness-view/Cargo.lock": '[[package]]\nname = "harness-view"\nversion = "1.0.0"\n',
+    "tools/harness-view/CHANGELOG.md": "# Changelog\n\n## [1.0.0] - 2026-01-02\n",
+    ".claude-plugin/marketplace.json": '{"plugins": [{"name": "harness-bootstrap", "version": "1.0.0"}]}',
+    "docs/assets/CAPTURED.json": '{"tool_version": "1.0.0"}',
+    "LICENSE.md": "GNU AFFERO GENERAL PUBLIC LICENSE\nVersion 3\n",
+}
+# label -> (file, old, new, a phrase the resulting error must contain); new None deletes the
+# file. The phrase pins each mutation to the check meant to catch it: without it, a broken check
+# can hide behind a neighbour that happens to fire on the same edit.
+_MUTATIONS = {
+    "Cargo.toml behind the skills": ("tools/harness-view/Cargo.toml", '"1.0.0"', '"0.9.0"',
+                                     "Cargo.toml is 0.9.0 but the repo version"),
+    "Cargo.lock behind Cargo.toml": ("tools/harness-view/Cargo.lock", '"1.0.0"', '"0.9.0"',
+                                     "Cargo.lock says 0.9.0"),
+    "one skill bumped alone": ("spec-builder/SKILL.md", "1.0.0", "1.0.1",
+                               "SKILL.md versions disagree"),
+    "CHANGELOG behind SKILL.md": ("spec-builder/CHANGELOG.md", "[1.0.0]", "[0.9.9]",
+                                  "SKILL.md frontmatter says 1.0.0"),
+    "malformed CHANGELOG date": ("harness-bootstrap/CHANGELOG.md", "2026-01-02", "soon",
+                                 "is malformed"),
+    "entries out of order": ("harness-bootstrap/CHANGELOG.md", "[0.9.0]", "[1.1.0]",
+                             "not newest-first"),
+    "marketplace on the old version": (".claude-plugin/marketplace.json", "1.0.0", "0.9.0",
+                                       "plugin users stay on the old build"),
+    "plugin.json licence stale": ("spec-builder/.claude-plugin/plugin.json", "AGPL-3.0-only",
+                                  "MIT", "says license 'MIT'"),
+    "screenshots from another version": ("docs/assets/CAPTURED.json", "1.0.0", "0.9.0",
+                                         "captured from v0.9.0"),
+    "Cargo.toml missing": ("tools/harness-view/Cargo.toml", None, None,
+                           "Cargo.toml is missing"),
+    "Cargo.lock missing": ("tools/harness-view/Cargo.lock", None, None,
+                           "Cargo.lock is missing"),
+    "marketplace.json missing": (".claude-plugin/marketplace.json", None, None,
+                                 "marketplace.json is missing"),
+    "LICENSE missing": ("LICENSE.md", None, None, "LICENSE.md is missing"),
+    # Valid JSON of the wrong shape: each used to end the gate in a traceback.
+    "marketplace.json is an array": (".claude-plugin/marketplace.json",
+                                     '{"plugins": [{"name": "harness-bootstrap", "version": '
+                                     '"1.0.0"}]}', "[]", "marketplace.json must be a JSON object"),
+    "plugin.json is null": ("spec-builder/.claude-plugin/plugin.json",
+                            '{"version": "1.0.0", "license": "AGPL-3.0-only"}', "null",
+                            "plugin.json must be a JSON object"),
+    "CAPTURED.json is an array": ("docs/assets/CAPTURED.json", '{"tool_version": "1.0.0"}',
+                                  "[1]", "CAPTURED.json must be a JSON object"),
+    "plugins is not a list": (".claude-plugin/marketplace.json", '"plugins": [',
+                              '"plugins": "x", "y": [',
+                              '"plugins" must be a list of objects'),
+}
+
+
+def self_test() -> list[str]:
+    import tempfile
+    failures: list[str] = []
+
+    def build(base: pathlib.Path) -> pathlib.Path:
+        for rel, text in _FIXTURE.items():
+            f = base / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(text, encoding="utf-8", newline="\n")
+        return base
+
+    with tempfile.TemporaryDirectory() as td:
+        errs, _ = validate(build(pathlib.Path(td)), "1.0.0")
+        if errs:
+            failures.append(f"the clean fixture fails: {errs}")
+    for label, (rel, old, new, expect) in _MUTATIONS.items():
+        with tempfile.TemporaryDirectory() as td:
+            f = build(pathlib.Path(td)) / rel
+            if new is None:
+                f.unlink()
+            else:
+                text = f.read_text(encoding="utf-8")
+                if old not in text:
+                    failures.append(f"{label}: mutation anchor {old!r} not in the fixture")
+                    continue
+                f.write_text(text.replace(old, new, 1), encoding="utf-8", newline="\n")
+            errs, _ = validate(pathlib.Path(td), "1.0.0")
+            if not any(expect in e for e in errs):
+                failures.append(f"{label}: not detected (expected an error containing "
+                                f"{expect!r}, got {errs})")
+    return failures
+
+
+def main() -> int:
+    args = [a for a in sys.argv[1:] if a != "--self-test"]
+    dead = self_test()
+    if dead:
+        print("VALIDATION FAILED: the self-test shows this gate cannot be trusted:")
+        for d in dead:
+            print(f"  - DEAD CHECK: {d}")
+        return 1
+    if "--self-test" in sys.argv[1:]:
+        print(f"ok: self-test - the clean fixture passes, {len(_MUTATIONS)} mutations each "
+              f"detected")
+        return 0
+    required = args[0].lstrip("vV") if args else None
+    if required and not re.fullmatch(r"\d+\.\d+\.\d+", required):
+        print(f"usage error: '{args[0]}' is not a semver version (X.Y.Z)")
+        return 1
+    errs, skill_md_versions = validate(ROOT, required)
+    distinct_skill_md = set(skill_md_versions.values())
     if errs:
         print(f"VALIDATION FAILED ({len(errs)} problem(s)):")
         for e in errs:
