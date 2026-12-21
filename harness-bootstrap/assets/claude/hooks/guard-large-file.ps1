@@ -14,18 +14,26 @@
 # EQUIVALENT - same limit, same extension list, same LFS exemption.
 #
 # Contract: reads the PreToolUse JSON payload on stdin. exit 2 = BLOCK (reason on stderr, shown
-# to Claude); exit 0 = allow. Fails OPEN on an unreadable payload or a missing git.
+# to Claude); exit 0 = allow. Fails CLOSED on an unreadable payload
+# (hooks/README.md, "Failure modes"); allows when git is missing, since nothing can be committed.
 
 $LimitKB = 5120
 $BinExt = @('zip', 'tar', 'gz', 'tgz', 'bz2', 'xz', '7z', 'rar', 'jar', 'war', 'exe', 'dll', 'so', 'dylib',
     'bin', 'iso', 'dmg', 'msi', 'mp4', 'mov', 'avi', 'mkv', 'mp3', 'wav', 'flac', 'psd', 'sqlite', 'sqlite3',
     'db', 'mdb', 'parquet', 'pkl', 'pickle', 'pt', 'pth', 'onnx', 'h5', 'ckpt', 'safetensors')
 
+# A blocking guard that cannot read its input refuses the call - it never waves it through
+# (hooks/README.md, "Failure modes").
+function Stop-Unreadable([string]$why) {
+    [Console]::Error.WriteLine("BLOCKED by guard-large-file: $why, and a blocking guard never fails open.")
+    exit 2
+}
+
 try {
     $raw = [Console]::In.ReadToEnd()
-    if (-not $raw) { exit 0 }
+    if (-not $raw -or -not $raw.Trim()) { Stop-Unreadable 'the hook payload was empty' }
 } catch {
-    exit 0
+    Stop-Unreadable 'stdin could not be read'
 }
 
 # --- fast path: decide the common case without ConvertFrom-Json -------------------------------
@@ -58,8 +66,9 @@ try {
 try {
     $payload = $raw | ConvertFrom-Json
 } catch {
-    exit 0
+    Stop-Unreadable 'the hook payload could not be parsed as JSON (or ConvertFrom-Json is unavailable)'
 }
+if ($payload -isnot [System.Management.Automation.PSCustomObject]) { Stop-Unreadable 'the hook payload is not a JSON object' }
 
 function Unquote([string]$t) {
     if ($t.StartsWith('"')) { $t = $t.Substring(1) }

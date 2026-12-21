@@ -23,7 +23,9 @@
 # pattern list, same order, same labels, same documented-example allow-list.
 #
 # Contract: reads the hook JSON payload on stdin. exit 2 = block the prompt (reason on stderr, to
-# the user); exit 0 otherwise, optionally with hookSpecificOutput JSON on stdout. Fails OPEN.
+# the user); exit 0 otherwise, optionally with hookSpecificOutput JSON on stdout. Fails CLOSED on
+# an unreadable payload (hooks/README.md, "Failure modes"): exit 2 holds back a prompt, and on
+# PostToolUse only shows the reason to Claude.
 
 PATTERNS=(
   'Anthropic API key|sk-ant-[A-Za-z0-9_-]{20,}'
@@ -51,17 +53,23 @@ PATTERNS=(
 # JSON text (whatever its shape), so the scan sees every string in it.
 json_fields() {
   local keys=("$@")
-  JF=()
-  if command -v jq >/dev/null 2>&1; then
-    local k
+  JF=() JF_OK=0 JF_PARSER=
+  if [[ $payload != *[![:space:]]* ]]; then
+    JF_PARSER=empty
+  elif command -v jq >/dev/null 2>&1; then
+    JF_PARSER=jq
+    local k v
     for k in "${keys[@]}"; do
       if [ "$k" = "@response" ]; then
-        JF+=("$(printf '%s' "$payload" | jq -c '.tool_response // empty' 2>/dev/null)")
+        v=$(printf '%s' "$payload" | jq -c 'if type != "object" then error("not an object") else . end | (.tool_response // empty)' 2>/dev/null) && JF_OK=1
+        JF+=("$v")
       else
-        JF+=("$(printf '%s' "$payload" | jq -r --arg k "$k" 'getpath($k | split(".")) | if type == "string" or type == "boolean" or type == "number" then tostring else empty end' 2>/dev/null)")
+        v=$(printf '%s' "$payload" | jq -r --arg k "$k" 'if type != "object" then error("not an object") else . end | (getpath($k | split(".")) | if type == "string" or type == "boolean" or type == "number" then tostring else empty end)' 2>/dev/null) && JF_OK=1
+        JF+=("$v")
       fi
     done
   elif command -v perl >/dev/null 2>&1; then
+    JF_PARSER=perl
     while IFS= read -r -d '' v; do JF+=("$v"); done < <(
       printf '%s' "$payload" | perl -0777 -MJSON::PP -e '
         local $/; my $d = eval { decode_json(<STDIN>) };
@@ -88,9 +96,11 @@ json_fields() {
           $o =~ s/\0//g;
           print($o . "\0");
         }
+        print((ref($d) eq "HASH") ? "1\0" : "0\0");
       ' "${keys[@]}" 2>/dev/null
     )
   elif command -v python3 >/dev/null 2>&1; then
+    JF_PARSER=python3
     while IFS= read -r -d '' v; do JF+=("$v"); done < <(
       printf '%s' "$payload" | python3 -c '
 import json, sys
@@ -109,14 +119,31 @@ for k in sys.argv[1:]:
     if isinstance(v, bool): out.append("true" if v else "false")
     elif isinstance(v, (str, int, float)): out.append(str(v))
     else: out.append("")
+out.append("1" if isinstance(root, dict) else "0")
 sys.stdout.write("\0".join(o.replace("\0", "") for o in out) + "\0")
 ' "${keys[@]}" 2>/dev/null
     )
   else
-    echo "secret-guard: no jq/perl/python3 available to parse the hook payload; allowing. Deliberate: a missing tool degrades this guard to a warning, never to blocking every call." >&2
+    JF_PARSER=none
+  fi
+  if [ "$JF_PARSER" = perl ] || [ "$JF_PARSER" = python3 ]; then
+    # The parser appends one more slot: 1 when the payload was a JSON object.
+    if [ "${#JF[@]}" -eq $((${#keys[@]} + 1)) ] && [ "${JF[${#keys[@]}]}" = 1 ]; then JF_OK=1; fi
+    [ "${#JF[@]}" -gt "${#keys[@]}" ] && unset "JF[${#keys[@]}]"
   fi
   local i
   for ((i = ${#JF[@]}; i < ${#keys[@]}; i++)); do JF+=(""); done
+}
+
+# fail_closed [REASON]: this guard blocks, so input it cannot read is refused - never waved through
+# (hooks/README.md, "Failure modes"). Called when the payload is empty or JF_OK is not 1.
+fail_closed() {
+  case ${1:-$JF_PARSER} in
+    none)  echo "BLOCKED by secret-guard: no jq, perl or python3 on PATH to read the hook payload, and a blocking guard never fails open. Install one of them (Git for Windows and macOS ship perl)." >&2 ;;
+    empty) echo "BLOCKED by secret-guard: the hook payload was empty, and a blocking guard never fails open." >&2 ;;
+    *)     echo "BLOCKED by secret-guard: the hook payload is not a JSON object ${JF_PARSER:-the parser} could read (perl needs its core JSON::PP module), and a blocking guard never fails open." >&2 ;;
+  esac
+  exit 2
 }
 
 # Keys published in vendor documentation as placeholders. They match the patterns by design and
@@ -141,8 +168,21 @@ first_hit() {
   return 1
 }
 
-payload=$(cat)
+# read_payload: stdin without a fork, so the payload is read even where no external tool can be
+# found. Copied verbatim from the fast-path hooks.
+read_payload() {
+  payload=
+  # bash reads a pipe one byte per syscall: fine for a shell call's few hundred bytes, slower than
+  # one `cat` past a few KB (an Edit or Write payload), so the rest of a long one goes to cat.
+  if IFS= read -r -d '' -n 4096 payload; then
+    payload+=$(cat)
+  fi
+}
+
+read_payload
+[[ $payload == *[![:space:]]* ]] || fail_closed empty
 json_fields hook_event_name prompt tool_name @response
+[ "$JF_OK" = 1 ] || fail_closed
 event="${JF[0]}"
 
 case "$event" in

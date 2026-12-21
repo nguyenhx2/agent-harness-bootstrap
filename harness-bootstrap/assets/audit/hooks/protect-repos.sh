@@ -22,30 +22,122 @@
 
 # JSON extraction: jq is preferred but is NOT installed by default on macOS, and a missing jq
 # would make this hook silently fail OPEN - a read-only guard that permits every write. Fall back
-# to perl (core JSON::PP - ships with macOS and every Linux), then python3.
-json_str() {
-  if command -v jq >/dev/null 2>&1; then
-    printf '%s' "$payload" | jq -r --arg k "$1" 'getpath($k | split(".")) // empty' 2>/dev/null
+# to perl (core JSON::PP - ships with macOS and every Linux), then python3. With no extractor at
+# all, or a payload it cannot read, the write is refused: a blocking guard never fails open
+# (hooks/README.md, "Failure modes").
+json_fields() {
+  local keys=("$@")
+  JF=() JF_OK=0 JF_PARSER=
+  if [[ $payload != *[![:space:]]* ]]; then
+    JF_PARSER=empty
+  elif command -v jq >/dev/null 2>&1; then
+    JF_PARSER=jq
+    local k v
+    for k in "${keys[@]}"; do
+      v=$(printf '%s' "$payload" | jq -r --arg k "$k" 'if type != "object" then error("not an object") else . end | (getpath($k | split(".")) // empty)' 2>/dev/null) && JF_OK=1
+      JF+=("$v")
+    done
   elif command -v perl >/dev/null 2>&1; then
-    printf '%s' "$payload" | perl -0777 -MJSON::PP -e 'my $k=shift; local $/; my $d=eval{decode_json(<STDIN>)}; exit 0 unless $d; for my $p (split /\./,$k){ $d = (ref($d) eq "HASH") ? $d->{$p} : undef; last unless defined $d } print $d if defined $d && !ref $d' "$1" 2>/dev/null
+    JF_PARSER=perl
+    while IFS= read -r -d '' v; do JF+=("$v"); done < <(
+      printf '%s' "$payload" | perl -0777 -MJSON::PP -e '
+        local $/; my $d = eval { decode_json(<STDIN>) };
+        for my $k (@ARGV) {
+          my $v = $d;
+          if ($d) {
+            for my $p (split /\./, $k) {
+              $v = (ref($v) eq "HASH") ? $v->{$p} : undef;
+              last unless defined $v;
+            }
+          } else { $v = undef; }
+          print(((defined $v && !ref $v) ? $v : "") . "\0");
+        }
+        print((ref($d) eq "HASH") ? "1\0" : "0\0");
+      ' "${keys[@]}" 2>/dev/null
+    )
   elif command -v python3 >/dev/null 2>&1; then
-    printf '%s' "$payload" | python3 -c 'import json,sys
-try: d = json.load(sys.stdin)
-except Exception: sys.exit(0)
-for p in sys.argv[1].split("."):
-    d = d.get(p) if isinstance(d, dict) else None
-    if d is None: break
-sys.stdout.write(d if isinstance(d, str) else "")' "$1" 2>/dev/null
+    JF_PARSER=python3
+    while IFS= read -r -d '' v; do JF+=("$v"); done < <(
+      printf '%s' "$payload" | python3 -c '
+import json, sys
+try: root = json.load(sys.stdin)
+except Exception: root = None
+out = []
+for k in sys.argv[1:]:
+    v = root
+    for p in k.split("."):
+        v = v.get(p) if isinstance(v, dict) else None
+        if v is None: break
+    out.append(v if isinstance(v, str) else "")
+out.append("1" if isinstance(root, dict) else "0")
+sys.stdout.write("\0".join(out) + "\0")
+' "${keys[@]}" 2>/dev/null
+    )
   else
-    echo "protect-repos: no jq/perl/python3 available to parse the hook payload; allowing. Install jq - the settings.json deny rules are your only remaining read-only guard." >&2
+    JF_PARSER=none
+  fi
+  if [ "$JF_PARSER" = perl ] || [ "$JF_PARSER" = python3 ]; then
+    # The parser appends one more slot: 1 when the payload was a JSON object.
+    if [ "${#JF[@]}" -eq $((${#keys[@]} + 1)) ] && [ "${JF[${#keys[@]}]}" = 1 ]; then JF_OK=1; fi
+    [ "${#JF[@]}" -gt "${#keys[@]}" ] && unset "JF[${#keys[@]}]"
+  fi
+  local i
+  for ((i = ${#JF[@]}; i < ${#keys[@]}; i++)); do JF+=(""); done
+}
+
+# fail_closed [REASON]: this guard blocks, so input it cannot read is refused - never waved through
+# (hooks/README.md, "Failure modes"). Called when the payload is empty or JF_OK is not 1.
+fail_closed() {
+  case ${1:-$JF_PARSER} in
+    none)  echo "BLOCKED by protect-repos: no jq, perl or python3 on PATH to read the hook payload, and a blocking guard never fails open. Install one of them (Git for Windows and macOS ship perl)." >&2 ;;
+    empty) echo "BLOCKED by protect-repos: the hook payload was empty, and a blocking guard never fails open." >&2 ;;
+    *)     echo "BLOCKED by protect-repos: the hook payload is not a JSON object ${JF_PARSER:-the parser} could read (perl needs its core JSON::PP module), and a blocking guard never fails open." >&2 ;;
+  esac
+  exit 2
+}
+
+
+# read_payload: stdin without a fork, so the payload is read even where no external tool can be
+# found. Copied verbatim from the fast-path hooks.
+read_payload() {
+  payload=
+  # bash reads a pipe one byte per syscall: fine for a shell call's few hundred bytes, slower than
+  # one `cat` past a few KB (an Edit or Write payload), so the rest of a long one goes to cat.
+  if IFS= read -r -d '' -n 4096 payload; then
+    payload+=$(cat)
   fi
 }
 
-payload=$(cat)
-path=$(json_str tool_input.file_path)
+# lexical_norm PATH: `.` and `..` collapsed by text alone, for when nothing on disk can resolve the
+# path. macOS realpath has no -m, and a Write into a directory that does not exist yet has no
+# directory to cd into; both used to end in `exit 0`, which let every such write into a product
+# repo through.
+lexical_norm() {
+  local p=$1 seg lead= drive= parts out=()
+  case $p in
+    [A-Za-z]:/*) drive=${p%%/*}; p=${p#*/}; lead=/ ;;
+    /*) lead=/ ;;
+  esac
+  IFS=/ read -r -a parts <<< "$p"
+  for seg in "${parts[@]}"; do
+    case $seg in
+      ''|.) ;;
+      ..) [ "${#out[@]}" -gt 0 ] && unset "out[$((${#out[@]} - 1))]" ;;
+      *) out+=("$seg") ;;
+    esac
+  done
+  local IFS=/
+  printf '%s%s%s' "$drive" "$lead" "${out[*]}"
+}
+
+read_payload
+[[ $payload == *[![:space:]]* ]] || fail_closed empty
+json_fields tool_input.file_path cwd
+[ "$JF_OK" = 1 ] || fail_closed
+path=${JF[0]}
 [ -z "$path" ] && exit 0
 
-base=$(json_str cwd)
+base=${JF[1]}
 [ -z "$base" ] && base=$(pwd)
 
 case "$path" in
@@ -54,13 +146,15 @@ case "$path" in
 esac
 abs=${abs//\\//}
 
+norm=
 if command -v realpath >/dev/null 2>&1; then
-  norm=$(realpath -m "$abs" 2>/dev/null) || exit 0   # -m: target may not exist yet (Write); unparseable -> let deny globs decide
-else
-  dir=$(dirname "$abs"); file=$(basename "$abs")
-  resolved=$(cd "$dir" 2>/dev/null && pwd -P) || exit 0   # unparseable path: let deny globs decide
-  norm="$resolved/$file"
+  norm=$(realpath -m "$abs" 2>/dev/null)   # -m: target may not exist yet (Write)
 fi
+if [ -z "$norm" ]; then
+  dir=${abs%/*} file=${abs##*/}
+  resolved=$(cd "$dir" 2>/dev/null && pwd -P) && norm="$resolved/$file"
+fi
+[ -n "$norm" ] || norm=$(lexical_norm "$abs")
 norm=${norm//\\//}
 norm=${norm%/}
 
