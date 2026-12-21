@@ -224,7 +224,7 @@ fi
 [ -z "$cmd" ] && exit 0
 
 # --- 2. download piped into an interpreter ----------------------------------------------------
-if printf '%s' "$cmd" | grep -Eiq '(curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)[^|]*\|[[:space:]]*(sudo[[:space:]]+)?(sh|bash|zsh|dash|python3?|node|perl|ruby|iex|Invoke-Expression|pwsh|powershell)([^a-zA-Z0-9_-]|$)'; then
+if printf '%s' "$cmd" | grep -Eiq '(curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)[^|]*\|[[:space:]]*(sudo[[:space:]]+)?(sh|bash|zsh|dash|python(3(\.[0-9]+)?)?|py([[:space:]]+-3(\.[0-9]+)?)?|node|perl|ruby|iex|Invoke-Expression|pwsh|powershell)([^a-zA-Z0-9_-]|$)'; then
   block "piping a download into an interpreter runs code nobody reviewed and nothing pins. Download the script to a file, read it, pin its version or checksum, then run it - or ask the user to."
 fi
 if printf '%s' "$cmd" | grep -Eiq '(iex|Invoke-Expression)[[:space:]]*\(?[[:space:]]*\(?[[:space:]]*(irm|iwr|Invoke-RestMethod|Invoke-WebRequest|New-Object)'; then

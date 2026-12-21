@@ -80,7 +80,9 @@ $cmd = [string]$payload.tool_input.command
 if ($cmd) {
     $c = $cmd -replace '\\', '/'
     if ($c -match '\.claude/(settings(\.local)?\.json|hooks/)') {
-        $writeRe = '(>|(^|[^a-zA-Z0-9_-])(sed\s+-i|tee|cp|mv|rm|truncate|chmod|ln|install|dd|perl|python3?|node|ruby|Set-Content|Add-Content|Out-File|Remove-Item|Move-Item|Copy-Item|New-Item|ri|del|move|copy)([^a-zA-Z0-9_-]|$))'
+        # The interpreter in any form the scaffolder renders it as: python, python3, python3.N, or the Windows
+        # py launcher with its version switch. A bare `py` would match a .py file name.
+        $writeRe = '(>|(^|[^a-zA-Z0-9_-])(sed\s+-i|tee|cp|mv|rm|truncate|chmod|ln|install|dd|perl|python(3(\.\d+)?)?|py\s+-3(\.\d+)?|node|ruby|Set-Content|Add-Content|Out-File|Remove-Item|Move-Item|Copy-Item|New-Item|ri|del|move|copy)([^a-zA-Z0-9_-]|$))'
         if ($c -match $writeRe) {
             [Console]::Error.WriteLine('BLOCKED by protect-harness: this command writes to a file that enforces the harness (.claude/settings or .claude/hooks). Change it with the Edit tool, which asks the user, or switch a control off on purpose with /harness-toggle.')
             exit 2

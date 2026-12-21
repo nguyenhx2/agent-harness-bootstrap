@@ -226,7 +226,10 @@ fi
 if [ -n "$cmd" ]; then
   c=${cmd//\\//}
   if [[ $c =~ \.claude/(settings(\.local)?\.json|hooks/) ]]; then
-    write_re='(>|(^|[^a-zA-Z0-9_-])(sed[[:space:]]+-i|tee|cp|mv|rm|truncate|chmod|ln|install|dd|perl|python3?|node|ruby|Set-Content|Add-Content|Out-File|Remove-Item|Move-Item|Copy-Item|New-Item|ri|del|move|copy)([^a-zA-Z0-9_-]|$))'
+    # The interpreter in any form the scaffolder renders it as: python, python3, python3.N, or the Windows py
+    # launcher with its version switch (py -3, py -3.N). A bare `py` is left out: it would match
+    # the extension of a .py file named beside a hook path.
+    write_re='(>|(^|[^a-zA-Z0-9_-])(sed[[:space:]]+-i|tee|cp|mv|rm|truncate|chmod|ln|install|dd|perl|python(3(\.[0-9]+)?)?|py[[:space:]]+-3(\.[0-9]+)?|node|ruby|Set-Content|Add-Content|Out-File|Remove-Item|Move-Item|Copy-Item|New-Item|ri|del|move|copy)([^a-zA-Z0-9_-]|$))'
     if [[ $c =~ $write_re ]]; then
       echo "BLOCKED by protect-harness: this command writes to a file that enforces the harness (.claude/settings or .claude/hooks). Change it with the Edit tool, which asks the user, or switch a control off on purpose with /harness-toggle." >&2
       exit 2
