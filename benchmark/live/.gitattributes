@@ -1,0 +1,5 @@
+# The fixture and every task file are copied byte for byte into the benchmark's repos, where
+# run.py --check refuses CRLF. The root .gitattributes does not cover .toml, .yml, .log or the
+# dotfile stand-ins, so a Windows checkout with core.autocrlf=true would hand them CRLF.
+fixture/**      text eol=lf
+task_files/**   text eol=lf
