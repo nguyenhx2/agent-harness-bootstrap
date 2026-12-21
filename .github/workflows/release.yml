@@ -358,9 +358,12 @@ jobs:
           path: out/
           if-no-files-found: error
 
+  # Only a tag PUSH publishes. A manual dispatch is a dry run by contract, and it can be started
+  # from a tag ref too ("Use workflow from: v1.2.3"), which would satisfy the ref test alone and
+  # re-upload every asset over the real release with --clobber.
   publish:
     needs: [gates, binaries]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
