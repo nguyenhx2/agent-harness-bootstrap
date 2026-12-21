@@ -17,6 +17,7 @@ export global OpRunDialogState {
 export component OpRunDialog inherits MetaDialog {
     title: OperationsState.run-title;
     card-w: 860px;
+    content-pref: out.preferred-width + 16px;
     close => { OperationsState.close-run(); }
     HorizontalLayout {
         spacing: 12px;

@@ -1728,6 +1728,7 @@ name = "harness-view-app"
 version = "1.23.0"
 dependencies = [
  "hv-core",
+ "i-slint-backend-testing",
  "png",
  "rfd",
  "serde_json",

@@ -8,10 +8,14 @@ fn main() {
     let config = slint_build::CompilerConfiguration::new()
         .with_style("fluent".into())
         .with_bundled_translations("../../i18n")
-        .with_default_translation_context(slint_build::DefaultTranslationContext::None);
+        .with_default_translation_context(slint_build::DefaultTranslationContext::None)
+        // Element names for the UI behaviour tests (src/ui_tests.rs, Slint's ElementHandle):
+        // debug and test builds only, so a release binary carries none of it.
+        .with_debug_info(std::env::var("PROFILE").is_ok_and(|p| p == "debug"));
     println!("cargo:rerun-if-changed=../../i18n");
     println!("cargo:rerun-if-changed=../../assets/icon.ico");
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-env-changed=PROFILE");
     if let Err(e) = slint_build::compile_with_config("ui/app.slint", config) {
         panic!("compile ui/app.slint: {e}");
     }
