@@ -26,13 +26,15 @@ if (-not $base) { $base = "." }
 
 # The interpreter: the one the scaffolder found running ({{PY}}) first, then python, python3 and
 # the py launcher. Trying the scaffolded one first matters on Windows, where `python` can be the
-# Microsoft Store alias, which is on PATH and starts no Python. -> @(exe, leading args), or $null.
+# Microsoft Store alias, which is on PATH and starts no Python. -> {Exe, Pre (leading args)}, or
+# $null. An object, not an array: PowerShell unrolls a one-element array returned from a function
+# into its element, and indexing that string gave its first letter instead of the path.
 function Resolve-Py {
     foreach ($cand in '{{PY}}', 'python', 'python3', 'py -3') {
         $parts = @($cand -split ' ')
         $c = Get-Command $parts[0] -CommandType Application -ErrorAction SilentlyContinue |
             Select-Object -First 1
-        if ($c) { return @($c.Source) + @($parts | Select-Object -Skip 1) }
+        if ($c) { return [pscustomobject]@{ Exe = $c.Source; Pre = @($parts | Select-Object -Skip 1) } }
     }
     return $null
 }
@@ -41,8 +43,8 @@ function Invoke-Py {
     param([string[]]$PyArgs)
     $py = Resolve-Py
     if (-not $py) { return }
-    $pre = @($py | Select-Object -Skip 1)
-    & $py[0] @pre @PyArgs *> $null
+    $pre = @($py.Pre)
+    & $py.Exe @pre @PyArgs *> $null
 }
 
 $norm = $path -replace '\\', '/'
@@ -72,7 +74,7 @@ if (-not ((Test-Path (Join-Path $base "docs/context/code-graph.md")) -or
 # is the hook's output, so it is passed through rather than discarded.
 $py = Resolve-Py
 if (-not $py) { exit 0 }
-$pre = @($py | Select-Object -Skip 1)
-$out = & $py[0] @pre $helper --target $base --file $path --hook 2>$null
+$pre = @($py.Pre)
+$out = & $py.Exe @pre $helper --target $base --file $path --hook 2>$null
 if ($out) { Write-Output ($out -join "`n") }
 exit 0
