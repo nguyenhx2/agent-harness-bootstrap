@@ -20,10 +20,12 @@ this script exists to prevent - so ui.js is checked by path in JS_SOURCES, and
 those entries are REQUIRED: a missing or shrunken one fails the run instead of
 warning past it.
 
-This runs `node --check` over every block and every listed file. Node is a soft
-dependency: when it is missing the check SKIPS loudly and exits 0, because a
-missing optional tool must not fail a build - but a silent skip would be worse
-than no check at all, so the skip is printed.
+This runs `node --check` over every block and every listed file. Locally node is
+a soft dependency: when it is missing the check SKIPS loudly and exits 0, so a
+contributor without node can still run the rest. A required run - `--require`,
+or `CI=true`, which every GitHub Actions job sets - FAILS instead, because there
+the skip would be a green tick over a check that never ran (invariant 2). The
+policy is the same as `scripts/gate_prereq.py`'s.
 
 It also enforces repository invariant 5 for the viewer: no first-party script of
 `tools/harness-view` (every `src/*.js` and the inline blocks of `src/ui.html`)
@@ -37,13 +39,17 @@ nodes; a sink is how that stops being true without anyone noticing. This part
 is pure Python and runs whether or not node is installed. `self_test()` proves
 the detector still fires before its verdict is trusted.
 
-    python scripts/check_js.py
+    python scripts/check_js.py [--require]
 
-Exit 0 = everything parses (or node is unavailable), 1 = something is broken or
-a required file went missing.
+Exit 0 = everything parses (or node is unavailable on an optional run), 1 =
+something is broken, a required file went missing, or node is missing on a
+required run.
 """
 from __future__ import annotations
 
+import contextlib
+import io
+import os
 import pathlib
 import re
 import shutil
@@ -157,6 +163,30 @@ def html_sinks(js: str) -> list[tuple[int, str]]:
     return sorted(out.items())
 
 
+def prereq_required(argv: list[str]) -> bool:
+    """True when a missing node must fail the run instead of skipping it.
+
+    The same policy as `scripts/gate_prereq.py`'s `required()`: `--require`, or
+    the environment saying it is CI.
+    """
+    if "--require" in argv:
+        return True
+    return os.environ.get("CI", "").strip().lower() in ("true", "1", "yes")
+
+
+def prereq_absent(tool: str, consequence: str, install: str, require: bool) -> int:
+    """Report a missing tool and return the exit code: 1 when required, else 0.
+
+    The same wording and codes as `scripts/gate_prereq.py`'s `absent()`.
+    """
+    if require:
+        print(f"FAIL: {tool} is not available, so {consequence}.")
+        print(f"      This run requires it (--require, or CI=true). {install}")
+        return 1
+    print(f"SKIP: {tool} is not available, so {consequence}.")
+    print(f"      {install} CI runs this gate with --require, where a missing {tool} fails.")
+    return 0
+
 
 def self_test() -> list[str]:
     """Prove the sink detector can still fire, and still lets clean code through.
@@ -222,6 +252,25 @@ def self_test() -> list[str]:
     # A hit is reported on the line where it starts, so the report points at it.
     if html_sinks("a();\nb();\nel.innerHTML\n  = s;") != [(3, "el.innerHTML")]:
         problems.append("self-test: a multi-line sink is reported on the wrong line")
+    # The missing-node policy must answer both ways, or CI goes green unchecked.
+    saved = os.environ.pop("CI", None)
+    try:
+        if prereq_required([]):
+            problems.append("self-test: a run with no flag and no CI variable is required")
+        if not prereq_required(["--require"]):
+            problems.append("self-test: --require does not make the run required")
+        os.environ["CI"] = "true"
+        if not prereq_required([]):
+            problems.append("self-test: CI=true does not make the run required")
+    finally:
+        os.environ.pop("CI", None)
+        if saved is not None:
+            os.environ["CI"] = saved
+    with contextlib.redirect_stdout(io.StringIO()):
+        if prereq_absent("x", "y", "z", require=True) != 1:
+            problems.append("self-test: a required run without node does not fail")
+        if prereq_absent("x", "y", "z", require=False) != 0:
+            problems.append("self-test: an optional run without node fails instead of skipping")
     return problems
 
 
@@ -306,7 +355,8 @@ def parses(node: str, js: str) -> tuple[bool, str]:
     return False, "\n        ".join(d for d in detail[:6])
 
 
-def main() -> int:
+def main(argv: list[str]) -> int:
+    require = prereq_required(argv)
     # The sink check first, and regardless of node: it is pure Python, and a
     # missing optional tool must not switch off a security invariant.
     sink_problems, sink_files = check_sinks()
@@ -315,9 +365,10 @@ def main() -> int:
 
     node = shutil.which("node")
     if node is None:
-        print("SKIP: node is not on PATH, so the embedded JavaScript was NOT syntax-checked.")
-        print("      Install Node to enable this gate (CI runners have it by default).")
-        return 1 if sink_problems else 0
+        code = prereq_absent(
+            "node", "the embedded JavaScript was NOT syntax-checked",
+            "Install Node.js to enable this gate.", require)
+        return 1 if sink_problems else code
 
     problems = 0
     checked = 0
@@ -396,4 +447,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
