@@ -119,7 +119,9 @@ if ($cfg.permissions -and [string]$cfg.permissions.defaultMode -ceq 'bypassPermi
 if ($cfg.env -is [System.Management.Automation.PSCustomObject]) {
     $envNames = @($cfg.env.PSObject.Properties | ForEach-Object { $_.Name })
     foreach ($var in @('CLAUDE_CODE_SUBAGENT_MODEL', 'CLAUDE_CODE_SUBAGENT_MODEL_FORCE', 'CLAUDE_CODE_EFFORT_LEVEL', 'CLAUDE_CODE_SUBAGENT_EFFORT')) {
-        if ($envNames -ccontains $var) {
+        # Case-insensitive: Windows reads environment names that way, so one settings file with
+        # `claude_code_subagent_model` takes effect there - the .sh flavour answers the same.
+        if ($envNames -icontains $var) {
             Refuse "env $var overrides the model or effort every roster seat pins in its frontmatter, so the cost and capability decided in .claude/rules/model-tiers.md stop applying."
         }
     }

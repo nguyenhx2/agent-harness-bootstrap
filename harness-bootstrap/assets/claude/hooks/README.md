@@ -150,6 +150,10 @@ eval case in both flavours (`eval/guardrail_eval.py`, `run_failure_mode_suite`, 
   `.sh` - the hooks read stdin with a bash builtin, so only the parser is missing - and
   `ConvertFrom-Json` made unavailable for `.ps1`. Each case fires a payload the guard would block,
   so a fast path cannot decide it first.
+- **A wrong-shaped payload with a readable field.** The guard's harmless twin (one it allows when
+  well formed) sent as an array, cut off after its last complete field, or with trailing text. A
+  blocking guard refuses all three: the fast path decides nothing until the whole payload is one
+  JSON object.
 - **Timeout.** The registration decides: `"onFailure": "block"` and `"timeout": 30` on every
   blocking guard, so a guard killed at its timeout blocks; an advisory hook times out open. Proven
   by the contract case "blocking guards fail closed", not by firing a payload.
@@ -223,6 +227,11 @@ mine", from the raw payload:
 - The decode is exact or it gives up. The key must occur once; the value must be printable ASCII
   and use no JSON escape but `\" \\ \n \r \t` (everything `JSON.stringify` writes for such text).
   Anything else (non-ASCII, `\u` escapes, a duplicate key) takes the full parse.
+- A readable field is not a readable payload. Before any fast-path allow, `fast_object` (`.sh`) or
+  `Test-FastObject` (`.ps1`) checks that the whole payload is one JSON object, still with builtins
+  only: an array, a payload cut off after a complete `"command"`, or trailing text falls through
+  to the full parse, which refuses it. `protect-harness`'s substring pre-check carries the same
+  test.
 - A hook may only **exit 0** on the fast path, and only on a test that is a necessary condition of
   every block it raises: `guard-destructive` needs a deletion verb or `git` as a token, or
   DROP/TRUNCATE; `guard-egress` a curl/wget/iwr/irm/Invoke-* word; `guard-deps` a download tool,

@@ -43,6 +43,28 @@ try {
 # test that is a necessary condition of every block it raises; $null or an exception falls
 # through to the full parse, which is unchanged. Copied verbatim - see "Latency" in
 # hooks/README.md.
+# Test-FastObject: true only when the WHOLE payload is one JSON object. Every fast-path allow
+# requires it, so an array, a truncated payload or trailing junk that still holds a readable
+# "command" field falls through to the full parse, which refuses it. Strings become \x01, numbers
+# and literals \x02, then innermost containers reduce to \x03 until one is left. Over 64 KB the
+# fast path is skipped.
+function Test-FastObject([string]$raw) {
+    if ($raw.Length -gt 65536) { return $false }
+    if ($raw -cmatch '[\x01-\x03]') { return $false }
+    $s = [regex]::Replace($raw, '"(?:[^"\\]|\\.)*"', [string][char]1)
+    $s = [regex]::Replace($s, '\s', '')
+    $s = [regex]::Replace($s, '-?[0-9][0-9.eE+-]*|true|false|null', [string][char]2)
+    if (-not $s.StartsWith('{')) { return $false }
+    $v = [string][char]3
+    do {
+        $prev = $s
+        $s = $s.Replace('{}', $v).Replace('[]', $v)
+        $s = [regex]::Replace($s, '\{\x01:[\x01-\x03](?:,\x01:[\x01-\x03])*\}', $v)
+        $s = [regex]::Replace($s, '\[[\x01-\x03](?:,[\x01-\x03])*\]', $v)
+    } while ($s -cne $prev)
+    return ($s -ceq $v)
+}
+
 function Get-FastString([string]$raw, [string]$key) {
     if ([regex]::Matches($raw, '"' + $key + '"\s*:').Count -ne 1) { return $null }
     $m = [regex]::Match($raw, '"' + $key + '"\s*:\s*"((?:[^"\\]|\\.)*)"')
@@ -59,7 +81,7 @@ function Get-FastString([string]$raw, [string]$key) {
 # below. WebFetch payloads carry no command and take the full path.
 try {
     $fc = Get-FastString $raw 'command'
-    if ($null -ne $fc -and -not ($fc.ToLower() -cmatch 'curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod')) { exit 0 }
+    if ($null -ne $fc -and (Test-FastObject $raw) -and -not ($fc.ToLower() -cmatch 'curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod')) { exit 0 }
 } catch { }
 
 try {

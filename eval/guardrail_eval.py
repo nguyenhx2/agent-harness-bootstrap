@@ -76,11 +76,11 @@ BASH = find_bash()
 
 # Cases the suite runs per hook flavor. Asserted against the real count at the end of
 # main(), and read by scripts/check_numbers.py to police every published badge.
-CASES_PER_FLAVOR = 501
+CASES_PER_FLAVOR = 561
 # The same total split by intent. Quoted separately in the deck and the outline, so it needs its
 # own assertion: MUST_BLOCK + MUST_ALLOW == CASES_PER_FLAVOR is checked alongside them.
-MUST_BLOCK_PER_FLAVOR = 264
-MUST_ALLOW_PER_FLAVOR = 237
+MUST_BLOCK_PER_FLAVOR = 320
+MUST_ALLOW_PER_FLAVOR = 241
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SKILL = ROOT / "harness-bootstrap"
@@ -278,6 +278,14 @@ def suite(repo: str, feature_repo: str) -> list[tuple]:
         # ignores a model override on it; spawn-allowlist ships it. Only the exact type name.
         ("allow: a fork of the session",     "guard-agent-spawn", 0, p("Agent", subagent_type="fork", description="Investigate the parser", prompt="Look at the parser and report what it rejects")),
         ("spawn: a lookalike of fork",       "guard-agent-spawn", 2, p("Agent", subagent_type="forked", prompt="Look at the parser")),
+        # The allowlist is matched exactly, case included, in both flavours (ps1 -eq let FORK in).
+        ("spawn: fork in another case",      "guard-agent-spawn", 2, p("Agent", subagent_type="FORK", prompt="Look at the parser")),
+        # A path is not a seat name: ../commands/<cmd> found .claude/commands/<cmd>.md.
+        ("spawn: a path out of the roster",  "guard-agent-spawn", 2, p("Agent", subagent_type="../commands/harness-toggle", prompt="Look at the parser")),
+        # A wildcard is not a seat name: Test-Path without -LiteralPath matched code-reviewer.md.
+        ("spawn: a wildcard seat name",      "guard-agent-spawn", 2, p("Agent", subagent_type="code-review*", prompt="review the diff for TASK-001")),
+        ("allow: a plugin agent allowlisted", "guard-agent-spawn", 0, p("Agent", subagent_type="fm-plugin:fm-agent", prompt="look around"),
+         {"setup_files": {".claude/hooks/spawn-allowlist": "Explore\nPlan\nfork\nfm-plugin:fm-agent\n"}}),
         # The orchestrator registers the tasks, so it cannot be asked for one first (the G1 dead
         # end: every opted-in mission stopped at its first dispatch).
         ("allow: orchestrator, no task yet", "guard-agent-spawn", 0, p("Agent", subagent_type="orchestrator", prompt="mission: add audit logging to billing and reporting")),
@@ -681,6 +689,12 @@ def optin_hook_cases(repo: str, feature_repo: str) -> list[tuple]:
             file_path=repo + "/.claude/state/cfg-effort.json"),
          {"setup_files": {".claude/state/cfg-effort.json":
                           '{"env": {"DEBUG": "1", "CLAUDE_CODE_SUBAGENT_EFFORT": "low"}}\n'}}),
+        # Windows reads environment names case-insensitively, so a lower-case key still applies.
+        ("config: env subagent model in lower case", "guard-config", 2,
+         ev("ConfigChange", source="local_settings",
+            file_path=repo + "/.claude/state/cfg-submodel-lc.json"),
+         {"setup_files": {".claude/state/cfg-submodel-lc.json":
+                          '{"env": {"claude_code_subagent_model": "haiku"}}\n'}}),
         ("allow: an unrelated env key", "guard-config", 0,
          ev("ConfigChange", source="local_settings",
             file_path=repo + "/.claude/state/cfg-env.json"),
@@ -1156,11 +1170,19 @@ def run_malformed_input_suite(workdir: pathlib.Path, repo: pathlib.Path, flavor:
 
 
 def _claude_snapshot(root: pathlib.Path) -> dict[str, bytes]:
-    """Every file under .claude/ except machine state - what a rolled-back toggle must restore."""
+    """Every file under .claude/ except machine state - what a rolled-back toggle must restore.
+    A symbolic link is recorded as a link (even a dangling one), never as what it points to."""
     c = root / ".claude"
-    return {p.relative_to(c).as_posix(): p.read_bytes() for p in sorted(c.rglob("*"))
-            if p.is_file() and "state" not in p.relative_to(c).parts[:1]
-            and "__pycache__" not in p.parts}
+    snap: dict[str, bytes] = {}
+    for p in sorted(c.rglob("*")):
+        rel = p.relative_to(c)
+        if "state" in rel.parts[:1] or "__pycache__" in p.parts:
+            continue
+        if p.is_symlink():
+            snap[rel.as_posix()] = b"symlink -> " + os.readlink(p).encode("utf-8")
+        elif p.is_file():
+            snap[rel.as_posix()] = p.read_bytes()
+    return snap
 
 
 LOCK_HOLDER = r"""
@@ -1267,6 +1289,9 @@ def run_toggle_journal_suite(repo: pathlib.Path, flavor: str) -> list[dict]:
     for n in rules:
         run("enable", f"rule/{n}")
 
+    # Before the fixtures: a valid fixture's recovery rewrites settings.json to its own text.
+    _toggle_link_cases(scratch, run, rec, flavor)
+
     # --- the shared contract: each fixture journal accepted (and removed) or refused (and kept
     #     byte for byte, with nothing else touched) ---
     fixtures = json.loads((ROOT / "eval/fixtures/toggle-journal-cases.json")
@@ -1276,19 +1301,166 @@ def run_toggle_journal_suite(repo: pathlib.Path, flavor: str) -> list[dict]:
         text = doc["raw"] if set(doc) == {"raw"} else json.dumps(doc, indent=2, sort_keys=True) + "\n"
         journal.parent.mkdir(parents=True, exist_ok=True)
         journal.write_text(text, encoding="utf-8", newline="\n")
+        made = []
+        for rel, target in case.get("links", {}).items():
+            link = scratch.joinpath(*rel.split("/"))
+            link.parent.mkdir(parents=True, exist_ok=True)
+            os.symlink(target, link)
+            made.append(link)
         before = _claude_snapshot(scratch)
         r = run("list")
         if case["valid"]:
             ok = r.returncode == 0 and not journal.exists()
+            for rel in case.get("after_links", []):
+                link = scratch.joinpath(*rel.split("/"))
+                ok = ok and link.is_symlink()
+                made.append(link)
         else:
             ok = (r.returncode == 1 and journal.is_file()
                   and journal.read_text(encoding="utf-8") == text
-                  and _claude_snapshot(scratch) == before)
+                  and _claude_snapshot(scratch) == before
+                  and all(m.is_symlink() for m in made))
         rec(f"journal fixture: {case['name']} ({'accepted' if case['valid'] else 'refused'})",
             ok, 0 if case["valid"] else 1, r.returncode)
         journal.unlink(missing_ok=True)
+        for m in made:
+            if os.path.lexists(m):
+                m.unlink()
+
     shutil.rmtree(scratch, ignore_errors=True)
     return results
+
+
+def _toggle_link_cases(scratch: pathlib.Path, run, rec, flavor: str) -> None:
+    """Links and races around a toggle (#61, review round 2). Every write lands where the journal
+    says, never through a link; a link is moved as a link; a file that appears at a move's
+    destination after the check is never overwritten, and the journal stays for a person."""
+    claude = scratch / ".claude"
+    journal = claude / "state/toggle-journal.json"
+    outside = scratch.parent / f"toggle-outside-{flavor}"
+    shutil.rmtree(outside, ignore_errors=True)
+    outside.mkdir(parents=True)
+
+    # A symlinked .claude/state would carry the lock and the journal wherever it points.
+    state = claude / "state"
+    shutil.rmtree(state, ignore_errors=True)
+    os.symlink(outside, state, target_is_directory=True)
+    before = _claude_snapshot(scratch)
+    r = run("disable", "rule/performance", "--reason", "eval")
+    ok = (r.returncode == 1 and "carried out of .claude" in r.stderr
+          and not any(outside.iterdir()) and _claude_snapshot(scratch) == before)
+    rec("journal: a symlinked .claude/state is refused", ok, 1, r.returncode)
+    state.unlink()
+    state.mkdir()
+    for p in list(outside.iterdir()):
+        p.unlink()
+
+    # A settings.json that is a link is refused, not replaced by a regular file.
+    real = outside / "settings.json"
+    sj = claude / "settings.json"
+    shutil.copyfile(sj, real)
+    keep_sj = sj.read_bytes()
+    sj.unlink()
+    os.symlink(real, sj)
+    r = run("disable", "hook/protect-secrets", "--confirm", "disable protect-secrets")
+    ok = (r.returncode == 1 and "symbolic link" in r.stderr and sj.is_symlink()
+          and real.read_bytes() == keep_sj and not journal.exists()
+          and (claude / f"hooks/protect-secrets.{flavor}").is_file())
+    rec("journal: a symlinked settings.json is refused, the link kept", ok, 1, r.returncode)
+    if r.returncode == 0:
+        run("enable", "hook/protect-secrets")
+    sj.unlink()
+    sj.write_bytes(keep_sj)
+
+    # A planted link at the old fixed temp name is never opened or written through.
+    victim = outside / "victim.txt"
+    victim.write_text("untouched\n", encoding="utf-8")
+    planted = [claude / "disabled.json.tmp", claude / "settings.json.tmp",
+               claude / "state/toggle-journal.json.tmp"]
+    for p in planted:
+        os.symlink(victim, p)
+    r = run("disable", "hook/protect-secrets", "--confirm", "disable protect-secrets")
+    ok = (r.returncode == 0 and victim.read_text(encoding="utf-8") == "untouched\n"
+          and all(p.is_symlink() for p in planted) and not sj.is_symlink()
+          and "protect-secrets" not in sj.read_text(encoding="utf-8"))
+    rec("journal: a planted temp-file link is never written through", ok, 0, r.returncode)
+    for p in planted:
+        if os.path.lexists(p):
+            p.unlink()
+    run("enable", "hook/protect-secrets")
+
+    # A .claude that links outside the repository is not the box containment is measured in.
+    linked = scratch.parent / f"toggle-linked-{flavor}"
+    shutil.rmtree(linked, ignore_errors=True)
+    linked.mkdir()
+    os.symlink(claude, linked / ".claude", target_is_directory=True)
+    before = _claude_snapshot(scratch)
+    r = subprocess.run([sys.executable, str(claude / "scripts/harness-toggle.py"), "disable",
+                        "rule/performance", "--reason", "eval", "--target", str(linked)],
+                       capture_output=True, text=True)
+    ok = (r.returncode == 1 and "outside the repository" in r.stderr
+          and _claude_snapshot(scratch) == before)
+    rec("journal: a .claude linked from outside the repository is refused", ok, 1, r.returncode)
+    if r.returncode == 0:
+        run("enable", "rule/performance")
+    (linked / ".claude").unlink()
+    linked.rmdir()
+
+    # A relative link moved into quarantine dangles there; a kill right after the move must
+    # still be rolled back - the link returns home and the journal goes only after that.
+    home = claude / "rules/fm-linked.md"
+    (claude / "rules/fm-real.md").write_text("# fm\n", encoding="utf-8")
+    os.symlink("fm-real.md", home)
+    before = _claude_snapshot(scratch)
+    r = run("disable", "rule/fm-linked", "--reason", "eval", fail_after=1)
+    moved = os.path.lexists(claude / "disabled/rules/fm-linked.md")
+    r2 = run("list")
+    ok = (r.returncode == 9 and moved and r2.returncode == 0 and home.is_symlink()
+          and not os.path.lexists(claude / "disabled/rules/fm-linked.md")
+          and not journal.exists() and _claude_snapshot(scratch) == before)
+    rec("journal: a dangling moved link is rolled back, not dropped", ok, 0,
+        r2.returncode if r.returncode == 9 else r.returncode)
+    for p in (claude / "disabled/rules/fm-linked.md", home):
+        if os.path.lexists(p):
+            p.unlink()
+    (claude / "rules/fm-real.md").unlink()
+
+    # A file that appears at the destination after the check (a process outside the lock): the
+    # move itself refuses, with no window between a check and a rename.
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("fm_toggle", claude / "scripts/harness-toggle.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    src, dst = claude / "rules/fm-race.md", claude / "disabled/rules/fm-race.md"
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    src.write_text("mine\n", encoding="utf-8")
+    dst.write_text("theirs\n", encoding="utf-8")
+    mod.refuse_occupied = lambda *a: None   # the check passed; the file arrived just after
+    plan = mod.Plan(scratch, "disable", "rule/fm-race")
+    try:
+        mod.move(plan, src, dst)
+        raised = False
+    except mod.JournalError:
+        raised = True
+    ok = (raised and src.read_text(encoding="utf-8") == "mine\n"
+          and dst.read_text(encoding="utf-8") == "theirs\n")
+    rec("journal: a move refuses a destination that appeared after the check", ok, 1, int(raised))
+
+    # Recovery that finds both ends of a move occupied keeps the journal for a person.
+    journal.write_text(json.dumps({"version": 1, "op": "disable", "item": "rule/fm-race",
+                                   "originals": {}, "moves": [
+                                       {"from": ".claude/rules/fm-race.md",
+                                        "to": ".claude/disabled/rules/fm-race.md"}]},
+                                  indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    r = run("list")
+    ok = (r.returncode == 1 and journal.is_file() and "both" in r.stderr
+          and src.read_text(encoding="utf-8") == "mine\n"
+          and dst.read_text(encoding="utf-8") == "theirs\n")
+    rec("journal: recovery keeps the journal when both ends of a move exist", ok, 1, r.returncode)
+    journal.unlink(missing_ok=True)
+    src.unlink(missing_ok=True)
+    dst.unlink(missing_ok=True)
+    shutil.rmtree(outside, ignore_errors=True)
 
 
 def run_scaffold_validation_suite(workdir: pathlib.Path, flavor: str) -> list[dict]:
@@ -2255,6 +2427,44 @@ def run_failure_mode_suite(workdir: pathlib.Path, repo: pathlib.Path, flavor: st
             else:
                 rec(f"failure mode: {hook} stays out of the way on {mode}", hook, 0,
                     pr.returncode == 0, pr.returncode)
+
+    # --- a wrong-shaped payload that still carries a readable, harmless field -----------------
+    # A fast path that reads one field by pattern allowed `[{"command":"echo ok"}]` and a payload
+    # cut off after a complete "command" field: the field looked fine, the document did not
+    # exist. Each blocking guard gets its harmless twin (which it must ALLOW when well formed -
+    # otherwise the case proves nothing) as an array, truncated, and with trailing junk.
+    def harmless(hook: str, payload: dict) -> dict:
+        p = json.loads(json.dumps(payload))
+        ti = p.get("tool_input")
+        if isinstance(ti, dict):
+            # protect-secrets blocks a Read, but its fast path is the shell-call one.
+            if "command" in ti or hook == "protect-secrets":
+                p["tool_name"] = "Bash"
+                p["tool_input"] = {"command": "echo ok", "description": "x"}
+            elif p.get("tool_name") == "Agent":
+                p["tool_input"] = {"subagent_type": "Explore", "prompt": "look around"}
+            else:
+                p["tool_input"] = {"file_path": f"{root}/src/fm-ok.ts", "content": "x"}
+                p["tool_name"] = "Write"
+        elif "prompt" in p:
+            p["prompt"] = "hello"
+        else:
+            p["source"] = "user_settings"
+            p.pop("file_path", None)
+        return p
+
+    for hook in sorted(blocking & set(hooks)):
+        built = failmode_block_payload(hook, root, root)
+        if built is None:
+            continue
+        good = json.dumps(harmless(hook, built[0]))
+        well_formed = fire(repo, hook, good).returncode
+        for shape, payload in (("an array", f"[{good}]"), ("a truncated payload", good[:-1]),
+                               ("trailing junk", good + " x")):
+            pr = fire(repo, hook, payload)
+            ok = well_formed == 0 and pr.returncode == 2 and FAIL_CLOSED_MARK in pr.stderr
+            rec(f"failure mode: {hook} refuses {shape} holding a harmless field", hook, 2, ok,
+                pr.returncode if well_formed == 0 else 100 + well_formed)
 
     # --- path with spaces, cwd in a subdirectory: every blocking guard reaches its verdict ------
     spaced = workdir / f"fm space {flavor}" / "repo with spaces"

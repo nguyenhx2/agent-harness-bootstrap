@@ -276,8 +276,10 @@ facts=$(settings_facts "$file")
 printf '%s\n' "$facts" | grep -qx 'unparseable' && refuse "${file##*/} does not parse as a JSON object, so this guard cannot check it."
 printf '%s\n' "$facts" | grep -qx 'disableAllHooks=true' && refuse "disableAllHooks: true switches off every guardrail hook."
 printf '%s\n' "$facts" | grep -qx 'defaultMode=bypassPermissions' && refuse "defaultMode bypassPermissions removes every permission prompt."
+# Case-insensitive: Windows reads environment names that way, so `claude_code_subagent_model`
+# takes effect there, and one settings file serves every OS.
 for var in CLAUDE_CODE_SUBAGENT_MODEL CLAUDE_CODE_SUBAGENT_MODEL_FORCE CLAUDE_CODE_EFFORT_LEVEL CLAUDE_CODE_SUBAGENT_EFFORT; do
-  printf '%s\n' "$facts" | grep -qx "env=$var" && refuse "env $var overrides the model or effort every roster seat pins in its frontmatter, so the cost and capability decided in .claude/rules/model-tiers.md stop applying."
+  printf '%s\n' "$facts" | grep -qix "env=$var" && refuse "env $var overrides the model or effort every roster seat pins in its frontmatter, so the cost and capability decided in .claude/rules/model-tiers.md stop applying."
 done
 while IFS= read -r rule; do
   [ -n "$rule" ] || continue
