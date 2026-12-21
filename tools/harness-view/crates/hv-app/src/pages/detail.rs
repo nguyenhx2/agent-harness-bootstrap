@@ -1,10 +1,216 @@
-//! The detail page's wiring. A stub of the skeleton slice; slice B1 owns this file.
+//! The detail pane (slice B1): callbacks to `view::detail::Msg`, and the view into `DetailState`.
+//! The Markdown block mapping here is shared with the Plan page.
 
 use super::Ctx;
-use crate::state::UiState;
-use crate::AppWindow;
-use hv_core::view::detail::View;
+use crate::convert::s;
+use crate::state::{Rows, UiState};
+use crate::worker::Cmd;
+use crate::{AppWindow, DetailFact, DetailLink, DetailState, MdBlock, MdRow, TreeLine};
+use hv_core::markdown::{Align, Block, Inline};
+use hv_core::preview::LineKind;
+use hv_core::view::detail::{Msg, Shown, Status, View};
+use hv_core::view::Msg as PageMsg;
+use slint::{ComponentHandle, ModelRc, StyledText, VecModel};
+use std::cell::RefCell;
 
-pub fn wire(_ui: &AppWindow, _ctx: &Ctx) {}
+/// The pane's rows, kept on the UI thread and updated in place (ADR 0002). Here rather than in
+/// `state.rs`, which belongs to the skeleton.
+#[derive(Default)]
+struct DetailRows {
+    facts: Rows<DetailFact>,
+    neighbours: Rows<DetailLink>,
+    frontmatter: Rows<DetailFact>,
+    blocks: Rows<MdBlock>,
+    lines: Rows<TreeLine>,
+}
 
-pub fn apply(_ui: &AppWindow, _st: &mut UiState, _v: View) {}
+thread_local! {
+    static ROWS: RefCell<DetailRows> = RefCell::new(DetailRows::default());
+}
+
+/// Inline text for Slint: the Markdown hv-core wrote, or the plain text when the renderer refuses
+/// it (rule 7 of IMPLEMENTATION.md section 1).
+pub fn styled(i: &Inline) -> StyledText {
+    StyledText::from_markdown(&i.md).unwrap_or_else(|_| StyledText::from_plain_text(&i.plain))
+}
+
+fn styled_list(list: &[Inline]) -> ModelRc<StyledText> {
+    ModelRc::new(VecModel::from(list.iter().map(styled).collect::<Vec<_>>()))
+}
+
+/// hv-core's blocks as the rows `MarkdownBlocks` draws.
+pub fn md_blocks(blocks: &[Block]) -> Vec<MdBlock> {
+    let empty = StyledText::from_plain_text("");
+    blocks
+        .iter()
+        .map(|b| {
+            let mut m = MdBlock {
+                kind: 1,
+                level: 0,
+                depth: 0,
+                marker: s(""),
+                done: false,
+                text: empty.clone(),
+                code: s(""),
+                align: ModelRc::default(),
+                header: ModelRc::default(),
+                rows: ModelRc::default(),
+            };
+            match b {
+                Block::Heading { level, text } => {
+                    m.kind = 0;
+                    m.level = i32::from(*level);
+                    m.text = styled(text);
+                }
+                Block::Paragraph(text) => m.text = styled(text),
+                Block::ListItem { depth, marker, text } => {
+                    m.kind = 2;
+                    m.depth = *depth as i32;
+                    m.marker = s(marker);
+                    m.text = styled(text);
+                }
+                Block::TaskItem { depth, done, text } => {
+                    m.kind = 3;
+                    m.depth = *depth as i32;
+                    m.done = *done;
+                    m.text = styled(text);
+                }
+                Block::Code { text, .. } => {
+                    m.kind = 4;
+                    m.code = s(text);
+                }
+                Block::Table { align, header, rows } => {
+                    m.kind = 5;
+                    m.align = ModelRc::new(VecModel::from(
+                        align
+                            .iter()
+                            .map(|a| match a {
+                                Align::Center => 1,
+                                Align::Right => 2,
+                                _ => 0,
+                            })
+                            .collect::<Vec<i32>>(),
+                    ));
+                    m.header = styled_list(header);
+                    m.rows = ModelRc::new(VecModel::from(
+                        rows.iter().map(|r| MdRow { cells: styled_list(r) }).collect::<Vec<_>>(),
+                    ));
+                }
+                Block::Quote { depth, text } => {
+                    m.kind = 6;
+                    m.depth = *depth as i32;
+                    m.text = styled(text);
+                }
+                Block::Rule => m.kind = 7,
+                Block::Html(text) => {
+                    m.kind = 8;
+                    m.code = s(text);
+                }
+            }
+            m
+        })
+        .collect()
+}
+
+fn line_kind(k: LineKind) -> i32 {
+    match k {
+        LineKind::Open => 0,
+        LineKind::Close => 1,
+        LineKind::String => 2,
+        LineKind::Number => 3,
+        LineKind::Bool => 4,
+        LineKind::Null => 5,
+        LineKind::Comment => 6,
+        LineKind::Other => 7,
+    }
+}
+
+pub fn wire(ui: &AppWindow, ctx: &Ctx) {
+    let g = ui.global::<DetailState>();
+    ROWS.with(|r| {
+        let r = r.borrow();
+        g.set_facts(r.facts.model());
+        g.set_neighbours(r.neighbours.model());
+        g.set_frontmatter(r.frontmatter.model());
+        g.set_blocks(r.blocks.model());
+        g.set_lines(r.lines.model());
+    });
+    let send = |ctx: &Ctx, m: Msg| ctx.send(Cmd::Page(PageMsg::Detail(m)));
+    let c = ctx.clone();
+    g.on_select(move |id| send(&c, Msg::Select(id.to_string())));
+    let c = ctx.clone();
+    g.on_show_raw(move |on| send(&c, Msg::ShowRaw(on)));
+    let c = ctx.clone();
+    g.on_open_link(move |href| send(&c, Msg::OpenLink(href.to_string())));
+    let c = ctx.clone();
+    g.on_back(move || send(&c, Msg::Back));
+}
+
+pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
+    let g = ui.global::<DetailState>();
+    g.set_status(match v.status {
+        Status::Loading => 0,
+        Status::Empty => 1,
+        Status::Unselected => 2,
+        Status::Normal => 3,
+        Status::Error => 4,
+    });
+    g.set_message(s(&v.message));
+    g.set_id(s(&v.id));
+    g.set_kind(s(&v.kind));
+    g.set_label(s(&v.label));
+    g.set_disabled(v.disabled);
+    g.set_file(s(&v.file));
+    g.set_followed(v.followed);
+    g.set_raw(v.raw);
+    g.set_can_raw(v.can_raw);
+    g.set_can_toggle(v.actions.toggle.is_some());
+    g.set_toggle_enables(v.actions.toggle == Some(true));
+    g.set_can_steps(v.actions.steps);
+    g.set_can_roster(v.actions.roster);
+    g.set_can_instruction(v.actions.instruction);
+    let (shown, mut front, mut blocks, mut lines, mut text, mut note) =
+        (0, Vec::new(), Vec::new(), Vec::new(), String::new(), String::new());
+    let shown = match &v.shown {
+        Shown::None => shown,
+        Shown::Markdown { frontmatter, blocks: b } => {
+            front = frontmatter
+                .iter()
+                .map(|(k, val)| DetailFact { label: s(k), value: s(val), mono: false })
+                .collect();
+            blocks = md_blocks(b);
+            1
+        }
+        Shown::Tree(l) => {
+            lines = l
+                .iter()
+                .map(|x| TreeLine { depth: x.depth as i32, key: s(&x.key), value: s(&x.value), kind: line_kind(x.kind) })
+                .collect();
+            2
+        }
+        Shown::Text(t) => {
+            text = t.clone();
+            3
+        }
+        Shown::Note(n) => {
+            note = n.clone();
+            4
+        }
+    };
+    g.set_shown(shown);
+    g.set_text(s(&text));
+    g.set_note(s(&note));
+    ROWS.with(|r| {
+        let r = r.borrow();
+        r.facts.sync(v.facts.iter().map(|f| DetailFact { label: s(&f.label), value: s(&f.value), mono: f.mono }).collect());
+        r.neighbours.sync(
+            v.neighbours
+                .iter()
+                .map(|n| DetailLink { id: s(&n.id), label: s(&n.label), kind: s(&n.kind), edge: s(&n.edge), outgoing: n.outgoing })
+                .collect(),
+        );
+        r.frontmatter.sync(front);
+        r.blocks.sync(blocks);
+        r.lines.sync(lines);
+    });
+}
