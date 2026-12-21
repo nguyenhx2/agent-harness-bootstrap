@@ -764,6 +764,15 @@ pub fn serve_gated(server: Server, gate: Gate, root: PathBuf) -> Result<(), Stri
     if !root.join(".claude").is_dir() {
         println!("harness-view: no harness here yet - choose a folder in the browser");
     }
+    // A toggle or agent edit killed half way leaves a journal; put the harness
+    // back the way it was before anything reads it. See journal.rs.
+    if root.join(".claude").is_dir() {
+        match crate::journal::recover(&root) {
+            Ok(Some(msg)) => println!("harness-view: {msg}"),
+            Ok(None) => {}
+            Err(e) => eprintln!("harness-view: {e}"),
+        }
+    }
     // Built once: the token is fixed for the life of the process.
     let page_html = page(&gate.token);
     // The previous assessment (and its graph) per root, so a re-check answers

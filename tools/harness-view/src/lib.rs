@@ -12,6 +12,7 @@ pub mod agentedit;
 pub mod assess;
 pub mod contain;
 pub mod instruction;
+pub mod journal;
 pub mod refs;
 pub mod rubric;
 pub mod scan;
