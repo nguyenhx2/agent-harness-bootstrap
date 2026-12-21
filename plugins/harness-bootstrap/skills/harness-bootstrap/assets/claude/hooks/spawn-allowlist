@@ -1,6 +1,11 @@
 # Built-in agent types the guard-agent-spawn hook permits BESIDES the roster in .claude/agents/.
-# One name per line. Keep this list short and read-only: anything here runs without a roster
+# One name per line, matched exactly. Keep this list short: anything here runs without a roster
 # seat's scope, model budget, or maxTurns cap. Adding a writable type (like general-purpose)
 # re-opens the escape the hook exists to close - that is a team decision, not an agent's.
 Explore
 Plan
+# A fork is this session split in two, not a new agent: it inherits the session's tools, model,
+# permissions, hooks and context, and Claude Code ignores a model override on it. It reaches
+# nothing the session could not already reach, so a roster seat would add no control. Delete the
+# line to forbid forks.
+fork

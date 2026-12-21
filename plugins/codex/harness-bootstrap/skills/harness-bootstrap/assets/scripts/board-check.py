@@ -54,6 +54,17 @@ def task_files(root: pathlib.Path) -> list[pathlib.Path]:
             and not SKIP_DIRS & set(p.relative_to(tasks_dir).parts[:-1])]
 
 
+def read_utf8(p: pathlib.Path) -> str:
+    """The file as text, or UnicodeDecodeError. Never a silent replacement: a replaced byte in a
+    status cell reads as a status nobody wrote, and the finding blames the wrong thing."""
+    return p.read_bytes().decode("utf-8").replace("\r\n", "\n")
+
+
+def not_utf8(rel: str, e: UnicodeDecodeError) -> str:
+    return (f"{rel}: not valid UTF-8 ({e.reason} at byte {e.start}) - save it as UTF-8; it was "
+            "not checked")
+
+
 def board_rows(root: pathlib.Path) -> dict[str, str] | None:
     """TASK code -> the Status cell of its master-plan row. A `<placeholder>` title is the
     template's example row, not a task. None when there is no board file at all."""
@@ -61,7 +72,7 @@ def board_rows(root: pathlib.Path) -> dict[str, str] | None:
     if not index.is_file():
         return None
     rows: dict[str, str] = {}
-    for line in index.read_text(encoding="utf-8", errors="replace").splitlines():
+    for line in read_utf8(index).splitlines():
         m = ROW.match(line)
         if not m:
             continue
@@ -135,10 +146,17 @@ def check(root: pathlib.Path) -> tuple[int, list[str]]:
     records: list[tuple[str, str, dict[str, str]]] = []
 
     for p in files:
-        text = p.read_text(encoding="utf-8", errors="replace")
-        fm = parse_frontmatter(text)
-        code = task_code(p, fm)
         rel = p.relative_to(root).as_posix()
+        try:
+            text = read_utf8(p)
+        except UnicodeDecodeError as e:
+            findings.append(not_utf8(rel, e))
+            text = ""
+        fm = parse_frontmatter(text)
+        if text and not FRONTMATTER.match(text):
+            findings.append(f"{rel}: no frontmatter block (--- ... ---) at the top, so its status, "
+                            "owner and deps cannot be read")
+        code = task_code(p, fm)
         codes[code] = p
         records.append((rel, code, fm))
 
@@ -173,7 +191,11 @@ def check(root: pathlib.Path) -> tuple[int, list[str]]:
     for cycle in find_cycles(graph):
         findings.append(f"dependency cycle: {' -> '.join(cycle)}")
 
-    rows = board_rows(root)
+    try:
+        rows = board_rows(root)
+    except UnicodeDecodeError as e:
+        findings.append(not_utf8("docs/tasks/master-plan.md", e))
+        rows = None
     for rel, code, fm in records:
         status = fm.get("status")
         folder = pathlib.PurePosixPath(rel).parent.name
@@ -228,6 +250,15 @@ def self_test() -> list[str]:
         # Front matter that would be a finding if the archive were scanned as a task file.
         "log archive is not a task": ({"log/log-TASK-001.md": "---\nstatus: Archived\n---\n"},
                                       None, 0),
+        # Malformed input is a finding, never a traceback or a silently replaced byte.
+        "task file not UTF-8": ({"active/TASK-001-a.md": task("TASK-001", "Active").encode()
+                                 .replace(b"Active", b"Active\xff")}, None, 1),
+        "board not UTF-8": ({}, board.encode().replace(b"| a |", b"| \xe9 |"), 1),
+        "frontmatter never closed": ({"active/TASK-001-a.md": "---\nstatus: [Active\n# x\n"},
+                                     None, 1),
+        "a pipe in a board title": ({}, board.replace("| a | Active |", "| a | b | Active |"), 0),
+        "a 10 MB task file": ({"active/TASK-001-a.md": task("TASK-001", "Active")
+                               + ("x" * 99 + "\n") * 100_000}, None, 0),
     }
     for name, (over, brd, want) in cases.items():
         with tempfile.TemporaryDirectory() as td:
@@ -239,9 +270,18 @@ def self_test() -> list[str]:
                     continue
                 f = root / "docs" / "tasks" / rel
                 f.parent.mkdir(parents=True, exist_ok=True)
-                f.write_text(body, encoding="utf-8")
-            (root / "docs/tasks/master-plan.md").write_text(brd or board, encoding="utf-8")
-            _n, findings = check(root)
+                if isinstance(body, bytes):
+                    f.write_bytes(body)
+                else:
+                    f.write_text(body, encoding="utf-8")
+            brd = brd or board
+            (root / "docs/tasks/master-plan.md").write_bytes(
+                brd if isinstance(brd, bytes) else brd.encode("utf-8"))
+            try:
+                _n, findings = check(root)
+            except Exception as e:  # a crash is the defect these cases exist to catch
+                dead.append(f"{name}: check() raised {type(e).__name__}: {e}")
+                continue
             if bool(findings) != bool(want):
                 dead.append(f"{name}: expected {'findings' if want else 'clean'}, got "
                             f"{findings or 'clean'}")
@@ -272,4 +312,24 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # Output is UTF-8 whatever the console or pipe defaults to (cp1252, cp932), so a non-ASCII
+    # path never ends the run, and a CLI error is one line and exit 2, never a traceback
+    # (HARNESS_DEBUG=1 shows the traceback).
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except Exception as exc:
+        import os as _os
+        if _os.environ.get("HARNESS_DEBUG"):
+            raise
+        if isinstance(exc, UnicodeDecodeError):
+            msg = (f"a file it read is not valid UTF-8 ({exc.reason} at byte {exc.start})"
+                   " - save it as UTF-8")
+        else:
+            msg = f"{type(exc).__name__}: {exc}"
+        print(f"{pathlib.Path(__file__).name}: error: {msg}", file=sys.stderr)
+        sys.exit(2)

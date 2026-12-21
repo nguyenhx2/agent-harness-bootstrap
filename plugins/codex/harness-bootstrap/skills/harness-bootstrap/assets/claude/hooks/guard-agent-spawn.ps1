@@ -14,7 +14,8 @@
 # overrides are documented in .claude/hooks/README.md, never in a block message.
 #
 # Read-only built-in types may be permitted in .claude/hooks/spawn-allowlist (one name per line,
-# '#' comments). The shipped default allows Explore and Plan - both read-only - and nothing else.
+# '#' comments). The shipped default allows Explore and Plan - both read-only - and fork, which
+# is the session itself (its tools, model and hooks), and nothing else.
 #
 # Contract: reads the PreToolUse JSON payload on stdin. exit 2 = BLOCK (message on stderr, shown
 # to Claude); exit 0 = allow.
@@ -34,26 +35,38 @@ $noBom = New-Object System.Text.UTF8Encoding $false
 try { [Console]::InputEncoding = $noBom } catch { }
 $OutputEncoding = $noBom
 
-$payload = $null
-try {
-    $raw = [Console]::In.ReadToEnd()
-    if ($raw) { $payload = $raw | ConvertFrom-Json }
-} catch {
-    $payload = $null
+# A blocking guard that cannot read its input refuses the call - it never waves it through
+# (hooks/README.md, "Failure modes"). An unreadable spawn cannot be shown to name a roster seat.
+function Stop-Unreadable([string]$why) {
+    [Console]::Error.WriteLine("BLOCKED by guard-agent-spawn: $why, so this spawn cannot be shown to name a roster seat, and a blocking guard never fails open. Re-issue the dispatch naming a subagent_type from .claude/agents/.")
+    exit 2
 }
 
-$baseCwd = if ($payload -and $payload.cwd) { $payload.cwd } else { (Get-Location).Path }
+try {
+    $raw = [Console]::In.ReadToEnd()
+    if (-not $raw -or -not $raw.Trim()) { Stop-Unreadable 'the hook payload was empty' }
+    $payload = $raw | ConvertFrom-Json
+} catch {
+    Stop-Unreadable 'the hook payload could not be parsed as JSON (or ConvertFrom-Json is unavailable)'
+}
+if ($payload -isnot [System.Management.Automation.PSCustomObject]) { Stop-Unreadable 'the hook payload is not a JSON object' }
+
+$baseCwd = if ($payload.cwd) { [string]$payload.cwd } else { (Get-Location).Path }
+# The harness root is the nearest directory, from the payload's cwd upward, that holds
+# .claude/hooks/guard-agent-spawn.ps1 (a home directory's own .claude/ must not pass for a harness
+# root): a session that has cd'd into a subdirectory is still inside this harness, and stopping at
+# the cwd itself let every spawn from a subdirectory through unchecked.
+$root = $baseCwd
+while ($root -and -not (Test-Path -LiteralPath (Join-Path $root '.claude/hooks/guard-agent-spawn.ps1') -PathType Leaf)) {
+    $up = [System.IO.Path]::GetDirectoryName($root)
+    $root = if ($up -and $up -ne $root) { $up } else { $null }
+}
+# No harness in this repo: nothing to guard against, do not break other projects.
+if (-not $root -or -not (Test-Path -LiteralPath (Join-Path $root '.claude/agents') -PathType Container)) { exit 0 }
+$baseCwd = $root
 $agentsDir = Join-Path $baseCwd '.claude/agents'
 $allowlist = Join-Path $baseCwd '.claude/hooks/spawn-allowlist'
 
-# No harness in this repo: nothing to guard against, do not break other projects. Checked BEFORE
-# the unreadable-payload refusal, matching the .sh ordering.
-if (-not (Test-Path $agentsDir)) { exit 0 }
-
-if (-not $payload) {
-    [Console]::Error.WriteLine("BLOCKED: this spawn's payload could not be read, so it cannot be shown to name a roster seat. Re-issue the dispatch naming a subagent_type from .claude/agents/.")
-    exit 2
-}
 
 $stype = $payload.tool_input.subagent_type
 

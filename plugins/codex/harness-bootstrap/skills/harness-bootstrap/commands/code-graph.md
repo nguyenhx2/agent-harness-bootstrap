@@ -20,7 +20,7 @@ What exists:
 
 What keeps it honest, without anyone reading it:
 
-- The `graph-stale` hook runs `code-graph.py --file` on every source edit and names, once, any
+- The `graph-stale` hook (opt-in, step 4) runs `code-graph.py --file` on every source edit and names, once, any
   cross-module import that the map does not list - on the edit that adds it.
 - `python .claude/scripts/code-graph.py --check` exits 1 when the code has an edge the map lacks.
   Run it in review or CI.
@@ -28,13 +28,17 @@ What keeps it honest, without anyone reading it:
 Procedure:
 
 1. Check first: `python .claude/scripts/code-graph.py --check`. Clean and the map exists: say so,
-   stop.
+   stop. No map yet is not a failure (the map is opt-in, and `--check` exits 0); building one is
+   `python .claude/scripts/code-graph.py`, then step 4.
 2. Each NEW edge it lists is a decision, not a refresh. Find the import it names, then either
    remove it (reach the module through its published interface) or accept it. Accepting is
    rebuilding: `python .claude/scripts/code-graph.py`. Then refresh the wiring graph:
-   `python .claude/scripts/harness-graph.py --html` (module owners feed into it).
+   `python .claude/scripts/harness-graph.py` (module owners feed into it).
 3. Report what the rebuild changed (`git diff docs/context/code-graph.md`): every added module or
    edge, by name. That diff is what review approves.
+4. The `graph-stale` hook ships parked: a repo with no map pays nothing for it on each edit. Once a
+   map exists, and `.claude/disabled/hooks/` still holds `graph-stale`, turn it on with
+   `python .claude/scripts/harness-toggle.py enable hook/graph-stale` and say so in the report.
 
 How agents use it:
 
