@@ -175,13 +175,21 @@ def classify(files: Iterable[str], forced: str | None = None,
     return need, reasons
 
 
-def changed_files(base: str, head: str) -> list[str] | None:
-    """-> the files changed between base and head, or None when that cannot be computed."""
-    if not base or not head or base == ZERO_SHA:
+def changed_files(base: str, head: str, event: str = "push",
+                  repo: pathlib.Path = ROOT) -> list[str] | None:
+    """-> the files changed between base and head, or None when that cannot be computed.
+
+    A pull request is compared from the merge base (three dots): what the branch adds to its
+    base. A push is compared tree to tree, before..after (two endpoints): after a force push the
+    old tip is not an ancestor of the new one, and a merge-base diff would silently drop every
+    path the rewritten commits had touched.
+    """
+    if not base or not head or base.strip("0") == "":
         return None
+    spec = f"{base}...{head}" if event == "pull_request" else f"{base}..{head}"
     try:
-        r = subprocess.run(["git", "diff", "--name-only", "--no-renames", f"{base}...{head}"],
-                           cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8",
+        r = subprocess.run(["git", "diff", "--name-only", "--no-renames", spec],
+                           cwd=str(repo), capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=120)
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -256,7 +264,59 @@ def self_test() -> list[str]:
                                 f"to it does not select the rust job")
     if changed_files(ZERO_SHA, "HEAD") is not None:
         problems.append("a new branch (zero base) produced a diff instead of a full run")
+    if changed_files("", "HEAD") is not None:
+        problems.append("a push with no `before` produced a diff instead of a full run")
+    problems += force_push_test()
     return problems
+
+
+def force_push_test() -> list[str]:
+    """A force push replaced commit B (touching b.txt) with C (touching c.txt) on top of A.
+
+    before=B, after=C: the push diff must name BOTH files, because b.txt changed back. A
+    merge-base diff names only c.txt. Built in a throwaway repository; skipped without git.
+    """
+    import shutil
+    import tempfile
+    if shutil.which("git") is None:
+        return []
+    with tempfile.TemporaryDirectory() as td:
+        repo = pathlib.Path(td)
+
+        def git(*args: str) -> str:
+            r = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c",
+                                "commit.gpgsign=false", *args], cwd=str(repo),
+                               capture_output=True, text=True, encoding="utf-8", timeout=60)
+            if r.returncode != 0:
+                raise RuntimeError(r.stderr.strip())
+            return r.stdout.strip()
+
+        try:
+            git("init", "-q")
+            (repo / "a.txt").write_text("a\n", encoding="utf-8")
+            git("add", "a.txt")
+            git("commit", "-q", "-m", "A")
+            a = git("rev-parse", "HEAD")
+            (repo / "b.txt").write_text("b\n", encoding="utf-8")
+            git("add", "b.txt")
+            git("commit", "-q", "-m", "B")
+            b = git("rev-parse", "HEAD")
+            git("reset", "-q", "--hard", a)
+            (repo / "c.txt").write_text("c\n", encoding="utf-8")
+            git("add", "c.txt")
+            git("commit", "-q", "-m", "C")
+            c = git("rev-parse", "HEAD")
+        except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+            return [f"could not build the force-push fixture: {e}"]
+        problems = []
+        push = changed_files(b, c, "push", repo)
+        if sorted(push or []) != ["b.txt", "c.txt"]:
+            problems.append(f"a force push from B to C reported {push}, expected b.txt and c.txt "
+                            f"- a path the rewrite removed would skip its checks")
+        pr = changed_files(a, c, "pull_request", repo)
+        if pr != ["c.txt"]:
+            problems.append(f"a pull request from A to C reported {pr}, expected only c.txt")
+        return problems
 
 
 def main() -> int:
@@ -290,7 +350,7 @@ def main() -> int:
     elif a.ref.startswith("refs/tags/"):
         forced = f"tag {a.ref[len('refs/tags/'):]}"
     else:
-        got = changed_files(a.base, a.head)
+        got = changed_files(a.base, a.head, a.event)
         if got is None:
             forced = (f"no diff between {a.base[:12] or '?'} and {a.head[:12] or '?'} could be "
                       f"computed")
