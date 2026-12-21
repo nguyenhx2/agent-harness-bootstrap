@@ -30,6 +30,13 @@ Usage:
     python eval/guardrail_eval.py --json
     python eval/guardrail_eval.py --flavor ps1   # ALSO run the same payloads through the .ps1 hooks
                                                    # (skipped cleanly if no powershell/pwsh on PATH)
+    python eval/guardrail_eval.py --launcher     # ALSO run the case table through the mixed-OS
+                                                   # launcher (mixed_os): .ps1 on Windows, .sh elsewhere
+
+Every harness is scaffolded under a folder whose name holds a space and non-ASCII letters
+(PATH_CASE), so each run proves the hooks, the scaffolder and the scripts on such a path.
+HARNESS_EVAL_BASH and HARNESS_EVAL_PS name the bash and the PowerShell to test (CI pins macOS's
+/bin/bash 3.2 and Windows PowerShell 5.1 with them); the run prints each one's version.
 """
 
 from __future__ import annotations
@@ -46,7 +53,8 @@ import time
 
 
 def find_bash() -> str | None:
-    """The bash that runs the .sh hooks, or None.
+    """The bash that runs the .sh hooks, or None. HARNESS_EVAL_BASH overrides the search: CI
+    points it at macOS's /bin/bash, the 3.2 a Mac without Homebrew runs every hook with.
 
     On Windows a bare "bash" handed to subprocess is resolved by CreateProcess, which
     searches System32 BEFORE PATH - so it lands on WSL's launcher (System32/bash.exe)
@@ -56,6 +64,9 @@ def find_bash() -> str | None:
     through Git Bash on Windows, so that is the bash the eval must use. Elsewhere the
     PATH lookup is already right.
     """
+    pinned = os.environ.get("HARNESS_EVAL_BASH")
+    if pinned:
+        return shutil.which(pinned) or (pinned if pathlib.Path(pinned).is_file() else None)
     if os.name != "nt":
         return shutil.which("bash")
     for d in os.environ.get("PATH", "").split(os.pathsep):
@@ -73,6 +84,11 @@ def find_bash() -> str | None:
 
 
 BASH = find_bash()
+
+# A folder name every scaffold in this run sits under: a space, a Latin letter with a diacritic and
+# two CJK characters. A hook that splits an unquoted path, a payload decoded in the console's code
+# page, or a script that builds a path from bytes fails here on the OS where it would fail a user.
+PATH_CASE = "with space - Tiếng Việt 日本"
 
 # Cases the suite runs per hook flavor. Asserted against the real count at the end of
 # main(), and read by scripts/check_numbers.py to police every published badge.
@@ -945,23 +961,33 @@ def run_flavor(workdir: pathlib.Path, flavor: str, ps_bin: str | None = None) ->
     repo_cwd = repo.as_posix()
     feature_cwd = feature_repo.as_posix()
 
-    results = []
-    for entry in suite(repo_cwd, feature_cwd):
-        name, hook, want, payload = entry[:4]
-        assertions = entry[4] if len(entry) > 4 else {}
-        hook_file = repo / ".claude/hooks" / f"{hook}.{flavor}"
-        if not hook_file.is_file():
-            results.append({"name": name, "hook": hook, "flavor": flavor, "status": "MISSING"})
-            continue
-
+    def argv_of(hook: str) -> list[str]:
         if flavor == "sh":
             # Relative path, with cwd=repo: an absolute Windows path (C:\...) is not a path bash
             # can resolve, and it fails with exit 127 - which would silently look like a hook that
             # does not block. Keep it POSIX-relative.
-            argv = [BASH, f".claude/hooks/{hook}.sh"]
-        else:
-            argv = [ps_bin, "-NoProfile", "-ExecutionPolicy", "Bypass",
-                    "-File", f".claude/hooks/{hook}.ps1"]
+            return [BASH, f".claude/hooks/{hook}.sh"]
+        return [ps_bin, "-NoProfile", "-ExecutionPolicy", "Bypass",
+                "-File", f".claude/hooks/{hook}.ps1"]
+
+    results = fire_case_table(repo, repo_cwd, feature_cwd, flavor, (flavor,), argv_of)
+    # Every hook fed what goes wrong in real sessions (hooks/README.md, "Failure modes") comes
+    # first: the toggle suite after it moves hook files out of the tree.
+    return results + run_flavor_suites(workdir, repo, flavor, ps_bin)
+
+
+def fire_case_table(repo: pathlib.Path, repo_cwd: str, feature_cwd: str, flavor: str,
+                    exts: tuple[str, ...], argv_of) -> list[dict]:
+    """Fire every case of suite() at the hooks of `repo`, each through argv_of(hook). A case whose
+    hook file (any of `exts`) is not installed is MISSING, never skipped silently."""
+    results = []
+    for entry in suite(repo_cwd, feature_cwd):
+        name, hook, want, payload = entry[:4]
+        assertions = entry[4] if len(entry) > 4 else {}
+        if not all((repo / ".claude/hooks" / f"{hook}.{x}").is_file() for x in exts):
+            results.append({"name": name, "hook": hook, "flavor": flavor, "status": "MISSING"})
+            continue
+        argv = argv_of(hook)
 
         for rel, content in assertions.get("setup_files", {}).items():
             f = repo / rel
@@ -995,9 +1021,65 @@ def run_flavor(workdir: pathlib.Path, flavor: str, ps_bin: str | None = None) ->
             ok = bool(hits) and s not in hits[0].read_text(encoding="utf-8", errors="replace")
         results.append({"name": name, "hook": hook, "flavor": flavor, "want": want,
                         "got": pr.returncode, "status": "pass" if ok else "FAIL"})
+    return results
 
-    # Every hook fed what goes wrong in real sessions (hooks/README.md, "Failure modes"). Before
-    # the toggle suite, which moves hook files out of the tree.
+
+def run_launcher_flavor(workdir: pathlib.Path, ps_bin: str | None) -> list[dict] | None:
+    """mixed_os: scaffold a harness with both hook flavors, then fire the whole case table through
+    the registration a mixed-OS team gets - `bash .claude/hooks/launcher.bash
+    .claude/hooks/<hook>.sh` - so on Windows (Git Bash) every verdict comes from the .ps1 twin
+    under Windows PowerShell and elsewhere from the .sh file. Then the launcher's own failures:
+    each must exit non-zero and non-2 (1), which "onFailure": "block" turns into a block on a
+    guard. Reported on its own: these are not extra cases, they are the same table again."""
+    v = base_vars("sh")
+    if os.name == "nt":       # the OS flag as intake would record it on this machine
+        v["flags"] = ["windows" if f == "posix" else f for f in v["flags"]]
+    v["flags"] = [*v["flags"], "mixed_os"]
+    v["vars"].pop("HOOK_RUNNER", None)
+    v["vars"].pop("HOOK_EXT", None)
+    r, repo = run_scaffold(workdir, "repo-launcher", v)
+    if r.returncode != 0:
+        print("scaffold failed (mixed_os):\n" + r.stdout + r.stderr, file=sys.stderr)
+        return None
+    build_fixtures(repo)
+    feature_repo = workdir / "repo-launcher-feature"
+    build_feature_branch_repo(feature_repo)
+    settings = (repo / ".claude/settings.json").read_text(encoding="utf-8")
+    reg = "bash .claude/hooks/launcher.bash .claude/hooks/protect-secrets.sh"
+    results: list[dict] = []
+
+    def rec(name: str, ok: bool, want: int, got: int) -> None:
+        results.append({"name": name, "hook": "launcher", "flavor": "launcher", "want": want,
+                        "got": got, "status": "pass" if ok else "FAIL"})
+
+    rec("launcher: registered for every hook", reg in settings and "{{" not in settings, 0, 0)
+    launcher = [BASH, ".claude/hooks/launcher.bash"]
+    results += fire_case_table(repo, repo.as_posix(), feature_repo.as_posix(), "launcher",
+                               ("sh", "ps1"), lambda hook: [*launcher, f".claude/hooks/{hook}.sh"])
+
+    def launch(arg: str, env: dict | None = None) -> subprocess.CompletedProcess:
+        return subprocess.run([*launcher, arg], input='{"tool_name":"Read","tool_input":{}}',
+                              capture_output=True, text=True, cwd=str(repo), env=env)
+
+    for name, arg in (("launcher: hook file missing", ".claude/hooks/no-such-hook.sh"),
+                      ("launcher: argument outside hooks/", "../evil.sh"),
+                      ("launcher: argument with a shell word", ".claude/hooks/a;b.sh"),
+                      ("launcher: no argument", "")):
+        pr = launch(arg)
+        rec(name, pr.returncode == 1 and "hook launcher:" in pr.stderr, 1, pr.returncode)
+    if os.name == "nt":
+        # No PowerShell on PATH: the launcher must say so and exit 1, never run nothing and exit 0.
+        env = dict(os.environ, PATH=str(repo / ".no-such-dir"))
+        pr = launch(".claude/hooks/protect-secrets.sh", env)
+        rec("launcher: no PowerShell on PATH", pr.returncode == 1 and "PowerShell" in pr.stderr,
+            1, pr.returncode)
+    return results
+
+
+def run_flavor_suites(workdir: pathlib.Path, repo: pathlib.Path, flavor: str,
+                      ps_bin: str | None) -> list[dict]:
+    """Everything after the case table, for one flavor's harness."""
+    results: list[dict] = []
     results += run_failure_mode_suite(workdir, repo, flavor, ps_bin)
 
     # The toggle suite runs LAST: its cases move hook files in and out of quarantine, which
@@ -2862,11 +2944,25 @@ def main() -> int:
     ap.add_argument("--flavor", choices=["ps1"], default=None,
                      help="ALSO run the suite through the .ps1 hooks (Windows parity), in addition "
                           "to the default .sh run. Skipped cleanly if no powershell/pwsh is found.")
+    ap.add_argument("--launcher", action="store_true",
+                    help="ALSO run the case table through the mixed_os launcher, reported apart "
+                         "from the per-flavor figures")
     a = ap.parse_args()
+
+    # Every payload carries the scaffold's path, which holds non-ASCII letters (PATH_CASE), and
+    # Claude Code writes hook stdin as UTF-8. Text-mode pipes use the locale's code page unless
+    # Python runs in UTF-8 mode (cp1252 on a Windows runner cannot encode the path at all), so the
+    # eval re-runs itself in that mode rather than send the hooks something no client sends.
+    if not sys.flags.utf8_mode:
+        return subprocess.run([sys.executable, "-X", "utf8", str(pathlib.Path(__file__).resolve()),
+                               *sys.argv[1:]]).returncode
 
     if BASH is None:
         print("error: bash not found; this eval exercises the POSIX hook flavor.", file=sys.stderr)
         return 2
+    bash_version = subprocess.run([BASH, "-c", "echo \"$BASH_VERSION\""], capture_output=True,
+                                  text=True).stdout.strip()
+    print(f"sh flavor runs under: {BASH} (bash {bash_version})", file=sys.stderr)
 
     ps_bin = None
     ps1_skip_reason = None
@@ -2877,12 +2973,18 @@ def main() -> int:
         # native process, which broke verify-plan.py's parse and switched the verification ledger
         # off in every real Windows session while this eval, running pwsh, stayed green. pwsh is
         # the fallback for Linux and macOS CI, where there is no 5.1.
+        # HARNESS_EVAL_PS pins one (CI: powershell.exe, so 5.1 is proven, not assumed).
         order = ("powershell", "pwsh") if os.name == "nt" else ("pwsh", "powershell")
+        if os.environ.get("HARNESS_EVAL_PS"):
+            order = (os.environ["HARNESS_EVAL_PS"],)
         ps_bin = next((b for b in map(shutil.which, order) if b), None)
         if ps_bin is None:
-            ps1_skip_reason = "no pwsh/powershell found on PATH"
+            ps1_skip_reason = f"no {'/'.join(order)} found on PATH"
         else:
-            print(f"ps1 flavor runs under: {ps_bin}", file=sys.stderr)
+            ps_version = subprocess.run(
+                [ps_bin, "-NoProfile", "-Command", "$PSVersionTable.PSVersion.ToString()"],
+                capture_output=True, text=True).stdout.strip()
+            print(f"ps1 flavor runs under: {ps_bin} (PowerShell {ps_version})", file=sys.stderr)
 
     # Scaffold into a workdir NEXT TO the eval, not into the system temp dir.
     # Reason: on Windows the bash that runs the hooks may not share a filesystem view with the
@@ -2899,8 +3001,12 @@ def main() -> int:
             os.chmod(path, 0o700)
             fn(path)
         shutil.rmtree(workdir, onexc=_force)
+    top = workdir
+    workdir = top / PATH_CASE
     workdir.mkdir(parents=True, exist_ok=True)
+    print(f"scaffolds go under: {workdir}", file=sys.stderr)
     ran_both = False
+    launcher_results: list[dict] = []
     try:
         results = run_flavor(workdir, "sh")
         if results is None:
@@ -2912,19 +3018,27 @@ def main() -> int:
                 return 1
             results += ps1_results
             ran_both = True
+        if a.launcher:
+            launched = run_launcher_flavor(workdir, ps_bin)
+            if launched is None:
+                return 1
+            launcher_results = launched
     finally:
         if not os.environ.get("KEEP_EVAL_WORKDIR"):
-            shutil.rmtree(workdir, ignore_errors=True)
+            shutil.rmtree(top, ignore_errors=True)
 
     npass = sum(1 for x in results if x["status"] == "pass")
     nfail = len(results) - npass
+    lfail = sum(1 for x in launcher_results if x["status"] != "pass")
 
     if a.json:
-        out = {"passed": npass, "failed": nfail, "results": results}
+        out = {"passed": npass, "failed": nfail + lfail, "results": results}
+        if a.launcher:
+            out["launcher"] = launcher_results
         if ps1_skip_reason:
             out["ps1_skipped"] = ps1_skip_reason
         print(json.dumps(out, indent=2))
-        return 0 if nfail == 0 else 1
+        return 0 if nfail + lfail == 0 else 1
 
     print("=" * 74)
     print("  Guardrail eval - the safety floor, and whether it depends on the model")
@@ -2946,6 +3060,15 @@ def main() -> int:
     if ps1_skip_reason:
         print(f"\n  --flavor ps1 requested but skipped: {ps1_skip_reason}. "
               f"POSIX results above are unaffected.")
+
+    if a.launcher:
+        under = "the .ps1 hooks (Git Bash -> powershell)" if os.name == "nt" else "the .sh hooks"
+        print(f"\n  --- Launcher (mixed_os), through {under} ---")
+        for x in launcher_results:
+            if x["status"] != "pass" or x["hook"] == "launcher":
+                print(f"    {'ok  ' if x['status']=='pass' else 'FAIL'}  {x['name']:<38} [{x['hook']}]")
+        lpass = len(launcher_results) - lfail
+        print(f"    {lpass}/{len(launcher_results)} passed (the case table again, not new cases).")
 
     print(f"\n  {npass}/{len(results)} passed.")
 
@@ -2981,6 +3104,10 @@ def main() -> int:
                   f"and re-run scripts/check_numbers.py.", file=sys.stderr)
             return 1
 
+    if lfail:
+        print(f"\n  {lfail} launcher case(s) failed: a mixed-OS harness would not enforce them.",
+              file=sys.stderr)
+        return 1
     if nfail == 0:
         print("\n  Every one of these is enforced by a shell script and an exit code.")
         print("  No model is consulted. Swap opus -> haiku and the result is byte-identical:")
