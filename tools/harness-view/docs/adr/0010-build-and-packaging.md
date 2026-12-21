@@ -1,4 +1,4 @@
-# ADR 0010: Three systems, four targets, portable archives first
+# ADR 0010: Three systems, four targets, portable archives and a Windows installer
 
 - Status: accepted
 - Date: 2026-12-22
@@ -19,9 +19,11 @@ later. Invariant 1 says no workflow installs anything for a gate.
    `.tar.gz`), holding `harness-view`, `harness-view-app`, `README.md`, `LICENSE` and
    `THIRD-PARTY.md`. On macOS the app is an `.app` bundle, ad-hoc signed so it starts on Apple
    silicon. Linux also gets an AppImage. This archive is what self-update downloads (ADR 0004).
-3. **No installer in 2.0.0** (no MSI, no Inno Setup, no `.pkg`, no `.deb`). A portable folder is
-   the only layout the updater has to understand. Package managers and installers come with
-   signing.
+3. **One installer in 2.0.0: Windows, per-user Inno Setup** (as in ccsk's `installer/`), installing
+   into `%LOCALAPPDATA%\Programs\harness-view` without administrator rights. It lays down exactly the
+   portable folder, so the updater still understands one layout: it replaces files in place whether
+   the folder came from the archive or the installer. No MSI, `.pkg` or `.deb`; winget and a
+   Homebrew tap come later, with signing.
 4. **Windows:** `harness-view-app.exe` is built for the GUI subsystem; both executables carry the
    icon and version resource from `build.rs`, and the release still fails when the resource is
    missing.
