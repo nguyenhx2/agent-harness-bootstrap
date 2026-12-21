@@ -60,6 +60,8 @@ Manifest (assets/manifest.json) entries:
   - "when_not" skips the entry if ANY listed flag is set (e.g. the split
     reviewers carry "when_not": ["solo_review"]).
   - "subst": false copies bytes verbatim (use for anything containing literal braces).
+  - "teardown": [args] - `--prune` runs `python <dest> <args> --target <repo>` before deleting an
+    unedited script, so the runtime state it wrote leaves with it (gh-sync.py: `forget`).
   - "park": {"event", "matcher", "hook", "reason"} ships an OPT-IN hook parked: its file goes to
     .claude/disabled/hooks/ and .claude/disabled.json gains the entry harness-toggle.py would
     have written, so `harness-toggle.py enable hook/<name>` registers it exactly. A harness that
@@ -84,6 +86,7 @@ import os
 import re
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
@@ -548,6 +551,16 @@ def prune(args: argparse.Namespace, assets: Path, manifest: list[dict], variable
         before = render_payload(entry, assets, on, variables)
         if not wanted(entry, off):
             if same_content(existing, before):
+                if entry.get("teardown"):
+                    r = subprocess.run([sys.executable, str(dest), *entry["teardown"], "--target",
+                                        str(target)] + (["--dry-run"] if args.dry_run else []),
+                                       capture_output=True, text=True, encoding="utf-8",
+                                       errors="replace")
+                    for line in (r.stdout + r.stderr).splitlines():
+                        print(f"  {dest_rel}: {line.strip()}")
+                    if r.returncode != 0:
+                        conflicts.append(dest_rel)
+                        continue
                 removed.append(dest_rel)
                 if not args.dry_run:
                     dest.unlink()
