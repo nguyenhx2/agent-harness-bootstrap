@@ -1,5 +1,5 @@
 {
-  "_comment": "Shared fixtures for the toggle journal contract (.claude/state/toggle-journal.json): harness-toggle.py and harness-view's journal.rs must accept every `valid: true` journal and refuse, without touching the disk, every `valid: false` one. `journal` is the document, or {\"raw\": text} for one that is not a JSON object.",
+  "_comment": "Shared fixtures for the toggle journal contract (.claude/state/toggle-journal.json): harness-toggle.py and harness-view's journal.rs must accept every `valid: true` journal and refuse, without touching the disk, every `valid: false` one. `journal` is the document, or {\"raw\": text} for one that is not a JSON object. `links` (optional) are symbolic links {path: target} made before the journal is read; `after_links` (optional) are paths that must be symbolic links once a valid journal is recovered.",
   "cases": [
     {
       "name": "a disable: settings, ledger, one move",
@@ -448,6 +448,57 @@
         "moves": []
       },
       "valid": false
+    },
+    {
+      "name": "version 1.0",
+      "journal": {
+        "version": 1.0,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {
+          ".claude/settings.json": "{}\n"
+        },
+        "moves": []
+      },
+      "valid": false
+    },
+    {
+      "name": "an original that is a symbolic link",
+      "journal": {
+        "version": 1,
+        "op": "reference",
+        "item": "reference/x",
+        "originals": {
+          ".claude/state/references.json": "{}\n"
+        },
+        "moves": []
+      },
+      "links": {
+        ".claude/state/references.json": "../settings.json"
+      },
+      "valid": false
+    },
+    {
+      "name": "a moved relative link that dangles in quarantine",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": "hook/fm-linked",
+        "originals": {},
+        "moves": [
+          {
+            "from": ".claude/hooks/fm-linked.sh",
+            "to": ".claude/disabled/hooks/fm-linked.sh"
+          }
+        ]
+      },
+      "links": {
+        ".claude/disabled/hooks/fm-linked.sh": "fm-target.sh"
+      },
+      "after_links": [
+        ".claude/hooks/fm-linked.sh"
+      ],
+      "valid": true
     }
   ]
 }

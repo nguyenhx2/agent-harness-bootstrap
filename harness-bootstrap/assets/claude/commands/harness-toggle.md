@@ -19,6 +19,10 @@ Procedure:
    Each run holds `.claude/state/toggle.lock` and journals what it changes in
    `.claude/state/toggle-journal.json` first; a run that was killed half way is rolled back
    by the next one ("rolled back an interrupted change"), and the toggle is simply repeated.
+   It never writes through a symbolic link (a linked `settings.json` is refused, not replaced),
+   moves a linked item file as the link, and never moves onto an existing file. If recovery
+   finds both ends of a move occupied it keeps the journal and names the two files: compare
+   them, remove the one you do not want, and run again.
 5. Record the change in `docs/context/tool-changelog.md` (what, why, who asked).
 
 Safety tiers the script enforces (do not try to route around them):
