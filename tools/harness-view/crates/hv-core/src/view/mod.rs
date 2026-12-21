@@ -236,8 +236,10 @@ impl States {
                 PageId::Maps
             }
             Msg::Activity(m) => {
+                // Revoke and the text switch come from Settings, which must show the result.
+                let from_settings = matches!(m, activity::Msg::Revoke(_) | activity::Msg::SetText(_));
                 activity::Page::update(&mut self.activity, m, snap, env);
-                PageId::Activity
+                if from_settings { PageId::Settings } else { PageId::Activity }
             }
             Msg::Operations(m) => {
                 operations::Page::update(&mut self.operations, m, snap, env);

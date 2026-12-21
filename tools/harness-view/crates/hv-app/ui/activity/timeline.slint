@@ -1,4 +1,73 @@
-// A stub of the skeleton slice; slice C3 owns this file.
+// The activity timeline (slice C3): one lane for the session, one per agent and one for hook
+// verdicts, over the last hour. Positions arrive as fractions of the span (hv_core::timeline).
+// Adapted from ccsk (MIT), ui/app.slint (the timeline components).
 
-export component ActivityTimeline inherits Rectangle {
+import { Theme } from "../common/theme.slint";
+
+export struct ActBar {
+    from: float,
+    to: float,
+    // 0 running, 1 done, 2 failed, 3 unknown.
+    code: int,
+}
+
+export struct ActMark {
+    at: float,
+    // 0 block, 1 ask, 2 allow.
+    code: int,
+}
+
+export struct ActLane {
+    label: string,
+    // 0 session, 1 agent, 2 hooks.
+    kind: int,
+    bars: [ActBar],
+    marks: [ActMark],
+}
+
+// The label on its own line above the track, so a long agent name is never cut.
+component Lane inherits VerticalLayout {
+    in property <ActLane> lane;
+    spacing: 2px;
+    Text {
+        text: root.lane.label;
+        font-size: 11px;
+        font-family: Theme.mono-font;
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+    track := Rectangle {
+        height: 14px;
+        background: Theme.subtle-hover;
+        border-radius: 3px;
+        for b in root.lane.bars: Rectangle {
+            x: b.from * track.width;
+            width: max(3px, (b.to - b.from) * track.width);
+            y: 2px;
+            height: track.height - 4px;
+            border-radius: 2px;
+            background: b.code == 0 ? Theme.attention : b.code == 1 ? Theme.success : b.code == 2 ? Theme.critical : Theme.neutral;
+        }
+        for m in root.lane.marks: Rectangle {
+            x: m.at * track.width - 4px;
+            y: (track.height - 8px) / 2;
+            width: 8px;
+            height: 8px;
+            border-radius: 4px;
+            background: m.code == 0 ? Theme.critical : m.code == 1 ? Theme.caution : Theme.success;
+        }
+    }
+}
+
+export component Timeline inherits VerticalLayout {
+    in property <[ActLane]> lanes;
+    spacing: 6px;
+    Text {
+        text: @tr("The last hour");
+        font-size: 11px;
+        color: Theme.muted-text;
+    }
+    for l in root.lanes: Lane {
+        lane: l;
+    }
 }
