@@ -26,6 +26,8 @@ Usage:
     python scaffold.py --target <repo> --vars vars.json [--dry-run] [--force]
     python scaffold.py --target <repo> --vars vars.json --only claude/rules
     python scaffold.py --target <repo> --recover     # undo a run that was interrupted
+    python scaffold.py --target <repo> --vars vars.json --prune gh_sync,gh_sync_ci
+        # turn flags off in an existing harness (the flags already removed from vars.json)
 
 vars.json shape:
     {
@@ -262,7 +264,7 @@ KNOWN_FLAGS = {
     "light", "unit", "e2e", "tests", "deploy_ask", "long", "solo_review",
     "windows", "posix", "terse", "rtk", "hooks_strict", "pr_cli", "target_cursor",
     "target_codex", "purpose_code", "purpose_research", "purpose_strategy", "purpose_docs",
-    "merge_gate",
+    "merge_gate", "gh_sync", "gh_sync_ci",
 }
 
 # Purpose profiles. A profile is an ordinary flag, so it gates manifest entries and template blocks
@@ -397,6 +399,11 @@ def validate_flags(raw: set[str]) -> list[str]:
             problems.append(f"{', '.join(stray)} describe code, but the purpose set "
                             f"({', '.join(sorted(flags & set(PURPOSE_FLAGS)))}) has no "
                             "'purpose_code'. Add 'purpose_code' for a mixed repo, or drop them.")
+    if "gh_sync" in flags and "pr_cli" not in flags:
+        problems.append("'gh_sync' requires 'pr_cli': GitHub Projects sync is offered only on "
+                        "GitHub with gh installed and authenticated.")
+    if "gh_sync_ci" in flags and "gh_sync" not in flags:
+        problems.append("'gh_sync_ci' requires 'gh_sync'.")
     return problems
 
 
@@ -495,6 +502,81 @@ def wanted(entry: dict, flags: set[str]) -> bool:
     return True
 
 
+def render_payload(entry: dict, assets: Path, flags: set[str], variables: dict) -> bytes:
+    """-> the bytes the scaffolder writes for `entry` under `flags` (the plan loop's rendering)."""
+    src = assets / entry["src"]
+    if not entry.get("subst", True):
+        return verbatim_payload(src)
+    body = resolve_blocks(src.read_text(encoding="utf-8"), flags)
+    body, _ = substitute(body, variables, entry["src"])
+    if entry["dest"].replace("\\", "/") == ".claude/settings.json":
+        body = drop_unset_commands(body)
+    return body.encode("utf-8")
+
+
+def prune(args: argparse.Namespace, assets: Path, manifest: list[dict], variables: dict,
+          raw_flags: set[str], target: Path) -> int:
+    """Turn flags off in an existing harness: `--prune gh_sync,gh_sync_ci`, run after the flags
+    were removed from vars.json. A file only those flags installed is deleted when it is exactly
+    what the scaffolder wrote; a file whose gated blocks change is re-rendered when it is exactly
+    what the scaffolder wrote. Anything edited since is reported as CONFLICT and left alone.
+    Honours --dry-run and --only."""
+    listed = {f.strip().lower() for f in args.prune.split(",") if f.strip()}
+    unknown = sorted(listed - KNOWN_FLAGS)
+    if unknown:
+        print(f"FAIL: --prune names unknown flag(s): {', '.join(unknown)}", file=sys.stderr)
+        return 1
+    still = sorted(listed & raw_flags)
+    if still:
+        print(f"FAIL: {', '.join(still)} still set in vars.json; remove the flag(s) first, then "
+              "prune what they installed.", file=sys.stderr)
+        return 1
+    on, off = effective_flags(raw_flags | listed), effective_flags(raw_flags)
+    removed: list[str] = []
+    updated: list[str] = []
+    conflicts: list[str] = []
+    for entry in manifest:
+        if args.only and not entry["src"].startswith(args.only):
+            continue
+        if not wanted(entry, on):
+            continue
+        dest_rel, missing = substitute(entry["dest"], variables, entry["src"])
+        dest = target / dest_rel
+        if missing or not within(dest, target) or not dest.is_file():
+            continue
+        existing = dest.read_bytes()
+        before = render_payload(entry, assets, on, variables)
+        if not wanted(entry, off):
+            if same_content(existing, before):
+                removed.append(dest_rel)
+                if not args.dry_run:
+                    dest.unlink()
+            else:
+                conflicts.append(dest_rel)
+            continue
+        after = render_payload(entry, assets, off, variables)
+        if same_content(before, after) or same_content(existing, after):
+            continue
+        if same_content(existing, before):
+            updated.append(dest_rel)
+            if not args.dry_run:
+                fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=".prune-", suffix=".tmp")
+                with os.fdopen(fd, "wb") as f:
+                    f.write(after)
+                os.chmod(tmp, stat.S_IMODE(dest.stat().st_mode))
+                os.replace(tmp, dest)
+        else:
+            conflicts.append(dest_rel)
+    verb = "would be " if args.dry_run else ""
+    for label, items in (("REMOVED", removed), ("UPDATED", updated), ("CONFLICT", conflicts)):
+        for rel in items:
+            print(f"  {label:<8} {rel}")
+    print(f"prune {', '.join(sorted(listed))}: {len(removed)} {verb}removed, {len(updated)} "
+          f"{verb}re-rendered, {len(conflicts)} conflict(s) left for you"
+          + (" - each differs from what the scaffolder wrote" if conflicts else ""))
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Scaffold an agent harness into a repo.")
     ap.add_argument("--target", required=True, type=Path, help="repo root to write into")
@@ -505,6 +587,8 @@ def main() -> int:
     ap.add_argument("--force", action="store_true", help="overwrite CONFLICT files")
     ap.add_argument("--recover", action="store_true",
                     help="undo a run that was interrupted part-way, then exit")
+    ap.add_argument("--prune", default=None, metavar="FLAG[,FLAG]",
+                    help="remove what these flags installed (already removed from vars.json)")
     args = ap.parse_args()
     if args.recover:
         return recover(args.target.resolve())
@@ -567,6 +651,12 @@ def main() -> int:
         raise ScaffoldError(f"{manifest_path} is not a valid manifest: {type(e).__name__}: {e}")
 
     target = args.target.resolve()
+    if "gh_sync" in flags and variables.get("GIT_PLATFORM", "GitHub") != "GitHub":
+        print(f"FAIL: 'gh_sync' mirrors the board to GitHub Projects, but GIT_PLATFORM is "
+              f"{variables.get('GIT_PLATFORM')!r}.", file=sys.stderr)
+        return 1
+    if args.prune:
+        return prune(args, assets, manifest, variables, raw_flags, target)
 
     # harness-toggle.py quarantines items and lists them here; a re-run must
     # not resurrect them. The `from` paths are dest-relative by contract.
