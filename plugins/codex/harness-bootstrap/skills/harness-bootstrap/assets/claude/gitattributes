@@ -1,0 +1,9 @@
+# Line endings that belong to the harness, kept INSIDE .claude/ for the same reason as .gitignore:
+# git applies a nested .gitattributes relative to its own directory, so this never has to be merged
+# into the repo's root file and never conflicts with it.
+#
+# A .sh hook checked out with CRLF (core.autocrlf=true on Windows, the repo then used from WSL,
+# Linux or macOS) does not parse under bash: a blocking guard then fails on every call, which
+# onFailure: block turns into a blocked call, and an advisory hook goes silent. LF on every OS.
+hooks/*.sh text eol=lf
+disabled/hooks/*.sh text eol=lf

@@ -5,33 +5,54 @@ table.
 
 ## The pricing that actually applies
 
-| Model | Alias | Input $/1M | Output $/1M | Context |
-|---|---|---|---|---|
-| Claude Fable 5 | `fable` | $10.00 | $50.00 | 1M |
-| Claude Opus 4.8 | `opus` | $5.00 | $25.00 | 1M |
-| Claude Sonnet 5 | `sonnet` | $3.00 | $15.00 | 1M |
-| Claude Haiku 4.5 | `haiku` | $1.00 | $5.00 | 200K |
+Every figure below is generated from [`assets/references/pricing.json`](../assets/references/pricing.json),
+the one source for prices, ids, context windows and default effort. Its `source` field is the pricing
+page they came from; `scripts/check_numbers.py` fails when this table or a ratio quoted in prose
+disagrees with it. Prices are the Claude API list prices.
 
-Cache reads cost ~0.1x input. Cache writes cost 1.25x (5-minute TTL) or 2x (1-hour TTL).
+<!-- pricing:begin cost-model -->
+| Model | Alias | Id | Input $/1M | Output $/1M | Cache read $/1M | Context | Default effort |
+|---|---|---|---|---|---|---|---|
+| Claude Fable 5.2 | `fable` | `claude-fable-5-2` | $8.00 | $40.00 | $0.20 | 1M | `medium` |
+| Claude Opus 5.6 | `opus` | `claude-opus-5-6` | $4.00 | $20.00 | $0.20 | 1M | `medium` |
+| Claude Sonnet 5.6 | `sonnet` | `claude-sonnet-5-6` | $2.00 | $10.00 | $0.10 | 1M | `medium` |
+| Claude Haiku 5.5 | `haiku` | `claude-haiku-5-5` | from $0.10 | from $0.50 | from $0.01 | 1M | `medium` |
+<!-- pricing:end -->
 
-**Opus is 1.67x Sonnet, not 5x.** Downgrading a reviewer to Sonnet saves ~40% of that seat's tokens
-and weakens the seat whose job is catching what generation got wrong. Haiku is a genuine 3x saving
-against Sonnet and 5x against Opus - the cheap end of the ladder is where tier selection pays.
+Haiku is priced "from": the rate shown applies to a prompt up to 100,000 tokens, and a longer prompt
+pays 5x. Cache reads cost 0.05x input on Opus and Sonnet and 0.025x on Fable, so a stable prefix is
+worth even more than the old "~0.1x" rule of thumb. Cache writes cost 1.25x (5-minute TTL) or 2x
+(1-hour TTL). Every model has a 1M context window.
+
+**Opus is 2x Sonnet, not 5x.** Downgrading a reviewer to Sonnet saves half of that seat's tokens and
+weakens the seat whose job is catching what generation got wrong. **Haiku is 20x cheaper than
+Sonnet** and 40x cheaper than Opus at list price - the cheap end of the ladder is where tier
+selection pays, so reader and mechanical work belongs on `haiku`.
+
+### Prices and aliases depend on your provider
+
+The table is the Claude API. The aliases `opus`, `sonnet` and `haiku` resolve to the models above only
+there. On Amazon Bedrock, Google Cloud (Vertex) and Microsoft Foundry an alias can resolve to an
+older model, and those platforms bill their own prices (regional endpoints carry about a 10 percent
+premium). Read the model id the alias resolves to on the provider named in intake Q24 before
+trusting this table, and pin the `model:` field to a full id when the provider matters.
 
 ## The four levers, ranked by how much they move the bill
 
 ### 1. `effort:` - the biggest lever, and the one most rosters never set
 
-`effort` (`low` | `medium` | `high` | `xhigh` | `max`) sets thinking depth and work per turn. Unset, it
-inherits the session level - usually `high` or `xhigh` - which on a ten-seat roster is a large,
-silent spend. Lower effort cuts thinking tokens, output tokens and turn count, so it compounds.
+`effort` (`low` | `medium` | `high` | `xhigh` | `max`) sets thinking depth and work per turn. In
+Claude Code all four models default to `medium` when `effort:` is unset, and a session level the
+user picked can still override it. Thinking is adaptive and steered by effort, so `effort` is the
+only depth dial. Lower effort cuts thinking tokens, output tokens and turn count, so it compounds.
+Always set it on a seat anyway: an unset `effort:` is whatever the session happens to use.
 
 | Effort | Use for | Notes |
 |---|---|---|
 | `low` | Mechanical, low-judgment work: archiving, summarizing an append-only log, running a fixed pipeline | Genuinely scoped work only - at `low` the model will not go above and beyond, which is the point |
-| `medium` | Structured output against a settled contract: writing tests to stated criteria, seeding, checking a diff against a checklist | The cost-saving step-down. On Sonnet 5, `medium` ≈ Sonnet 4.6 at `high` |
-| `high` | The default. Implementation, review, spec work - anything intelligence-sensitive | Recommended minimum for work where being wrong is expensive |
-| `xhigh` | The hardest coding and agentic work: a cross-cutting refactor, a root-cause hunt | Best setting for coding/agentic on Opus 4.8 and Sonnet 5. Do **not** reach for it reflexively |
+| `medium` | Structured output against a settled contract: writing tests to stated criteria, seeding, checking a diff against a checklist | The default on all four models, and enough for settled work |
+| `high` | Implementation against a loose brief, review, spec work - anything intelligence-sensitive | Recommended for work where being wrong is expensive, such as the review gates |
+| `xhigh` | The hardest coding and agentic work: a cross-cutting refactor, a root-cause hunt | Do **not** reach for it reflexively |
 | `max` | Effectively never, in a generated roster | Prone to overthinking, diminishing returns. Reserve for a human deciding a specific hard case |
 
 **Dev seats run at `medium`.** A `<domain>-dev` seat works against a settled contract: in the
@@ -40,10 +61,11 @@ edge cases; in Direct work the change is one reversible module. The brief suppli
 the anti-loop rule re-dispatches the third attempt one `effort:` tier higher (`task-control.md`).
 Raise a dev seat to `high` only when its attempts show it (repeated `scope` failures on clear
 briefs), and record it in `model-tiers.md`. Seats that make the calls - `ba-analyst`,
-`data-modeler`, the reviewers, `strategist`, `checker` - stay at `high`.
+`data-modeler`, the reviewers, `strategist`, `checker` - stay at `high`. The main session is the
+user's: the harness never changes its model or effort, and the Guarded-tier text tells the user to
+raise effort for hard work.
 
-- **Do not default everything to `xhigh`.** On Opus 4.8 start at `high`; move to `xhigh` after
-  measuring.
+- **Do not default everything to `xhigh`.** Start at `high`; move to `xhigh` after measuring.
 - **Do not starve a judgment seat.** Tight scoping at `low`/`medium` is right for
   `history-tracker` and wrong for `debugger`. Shallow reasoning on a hard problem means raise
   `effort`, not prompt around it.
@@ -101,17 +123,17 @@ Apply in this order and stop at the first match:
 | Does it make consequential judgment calls (planning, decomposition, root-cause) or exist to catch *other* agents' mistakes (a review or merge gate)? | `opus` |
 | Otherwise - producing code, tests, docs, or structured output against a settled spec | `sonnet` |
 
-**Test for mechanical first** - that is where tier selection buys 3-5x. Opus versus Sonnet is a
-1.67x dial; decide it on quality.
+**Test for mechanical first** - that is where tier selection buys 20x or more. Opus versus Sonnet
+is a 2x dial; decide it on quality.
 
-`fable` is on no seat by default: it costs 2x Opus, and its strength - very long autonomous runs -
+`fable` is on no seat by default: Fable costs 2x Opus, and its strength - very long autonomous runs -
 is not what a bounded, supervised task seat does. Field it only when a human asks, for a specific
 hard problem.
 
 **Never leave `model:` unset.** It defaults to `inherit`: a mechanical seat then summarizes a log at
-Opus prices.
+the session model's prices.
 
-### 4. Prompt-cache stability - a 90% discount you get or lose for free
+### 4. Prompt-cache stability - a 90% to 97.5% discount you get or lose for free
 
 Caching is a **prefix match** (`tools` → `system` → `messages`); one changed byte invalidates
 everything after it.

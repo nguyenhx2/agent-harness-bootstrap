@@ -21,11 +21,18 @@
 # Contract: reads the PreToolUse JSON payload on stdin. exit 2 = BLOCK (message on stderr, shown
 # to Claude); exit 0 = allow.
 
+# A blocking guard that cannot read its input refuses the call - it never waves it through
+# (hooks/README.md, "Failure modes").
+function Stop-Unreadable([string]$why) {
+    [Console]::Error.WriteLine("BLOCKED by protect-secrets: $why, and a blocking guard never fails open.")
+    exit 2
+}
+
 try {
     $raw = [Console]::In.ReadToEnd()
-    if (-not $raw) { exit 0 }
+    if (-not $raw -or -not $raw.Trim()) { Stop-Unreadable 'the hook payload was empty' }
 } catch {
-    exit 0
+    Stop-Unreadable 'stdin could not be read'
 }
 
 $secretPattern = '(^|/)\.env(\.[^/]+)?$|(^|/)(secrets?|credentials?)/|\.(pem|key|pfx|p12|ppk|asc|gpg)$|service[-_]?account.*\.json$|(^|/)id_(rsa|dsa|ecdsa|ed25519)(\.pub)?$|(^|/)\.(npmrc|pypirc|netrc)$|(^|/)\.aws/credentials$|(^|/)\.ssh/'
@@ -85,8 +92,9 @@ try {
 try {
     $payload = $raw | ConvertFrom-Json
 } catch {
-    exit 0
+    Stop-Unreadable 'the hook payload could not be parsed as JSON (or ConvertFrom-Json is unavailable)'
 }
+if ($payload -isnot [System.Management.Automation.PSCustomObject]) { Stop-Unreadable 'the hook payload is not a JSON object' }
 
 function Block-Env([string]$why) {
     [Console]::Error.WriteLine("BLOCKED: $why Values never enter the transcript. Read .env.example for the variable list, or use .claude/scripts/env-read.py (list/check/diff, or run to execute with the values loaded but never printed).")

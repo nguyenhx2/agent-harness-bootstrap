@@ -11,10 +11,10 @@ into `.claude/settings.json`). The two flavors are behaviorally equivalent by co
 | `check-commit-msg` | PreToolUse | `Bash`, `PowerShell` (`if` `*git *`) | A `git commit -m` subject (global options before `commit` included) that violates conventional-commits: bad type, >72 chars, trailing period, uppercase description. | PS **must** use `-cmatch`/`-cnotmatch`; bash `grep -E` is case-sensitive already. Plain `-match` silently passes `Feat:`. |
 | `protect-secrets` | PreToolUse | `Read\|Edit\|Write\|Bash\|PowerShell` | Reads/edits of `.env*` (except `.env.example`), `*.pem/key/pfx/p12`, `secrets?/` + `credentials?/` dirs, service-account JSON; shell commands that read/copy `.env` - also once the shell has rewritten the name (a glob such as `.e?v` or `.env*`, quotes split inside it, a pipe or bracket right after it) and a recursive `grep` through the working directory or a directory holding a `.env`, with no `--include` or env `--exclude`; destructive DB commands (`{{DB_RESET_PATTERN}}`). | Parity-locked: identical globs, command patterns and block conditions in both flavors. Matching is case-INSENSITIVE on purpose (`-match` / `grep -Ei`). |
 | `protect-harness` | PreToolUse | `Edit\|Write\|MultiEdit\|NotebookEdit\|Bash\|PowerShell` (no `if`: a redirect target is invisible to one) | An Edit or Write to `.claude/settings.json`, `.claude/settings.local.json` or anything under `.claude/hooks/` **asks the user** (`permissionDecision: "ask"`); a shell command that writes there is **blocked**. Every other guard is only as strong as these files; `/harness-toggle` is the recorded way to switch one off and never meets this hook. | Ask for edits because `/harness-tune` edits the deny list and the spawn allowlist legitimately; block shell writes because nothing legitimate makes them and, verified live, an "ask" is waved through in `bypassPermissions` mode while an exit 2 is not. Case-insensitive in both flavors. Shell writes are matched best-effort (a writing verb or redirect next to the path). |
-| `guard-agent-spawn` | PreToolUse | `Agent\|Task` | Four checks on every subagent dispatch: 1) roster membership - `subagent_type` must have a `.claude/agents/<type>.md` or be on the `spawn-allowlist`; 2) model pinning - a spawn cannot override a roster seat's `model:`; 3) task linkage - a write-capable seat (`Edit`/`Write` in `tools:`) must name a registered `TASK-NNN` in the dispatch prompt; 4) the verification ledger (`verify-plan.py --dispatch-check`, see below) - no re-run on content that passed, at most two dispatches of a seat on one content with no result, two review rounds, no identical brief, and a per-task dispatch budget. | Allowlist is `.claude/hooks/spawn-allowlist` (one type per line, `#` comments); ships with `Explore` and `Plan`. |
+| `guard-agent-spawn` | PreToolUse | `Agent\|Task` | Four checks on every subagent dispatch: 1) roster membership - `subagent_type` must have a `.claude/agents/<type>.md` or be on the `spawn-allowlist`; 2) model pinning - a spawn cannot override a roster seat's `model:`; 3) task linkage - a write-capable seat (`Edit`/`Write` in `tools:`) must name a registered `TASK-NNN` in the dispatch prompt; 4) the verification ledger (`verify-plan.py --dispatch-check`, see below) - no re-run on content that passed, at most two dispatches of a seat on one content with no result, two review rounds, no identical brief, and a per-task dispatch budget. | Allowlist is `.claude/hooks/spawn-allowlist` (one type per line, `#` comments); ships with `Explore`, `Plan` and `fork` - a fork is the session itself, with its tools, model and hooks, so no roster seat is needed; delete the line to forbid forks. |
 | `guard-agent-scope` | PreToolUse | `Edit\|Write` | Nothing - **advisory, not enforced**. The Edit/Write payload names no calling subagent (see the hook's header and "Gotchas" below), so it cannot block a write to a module a different seat owns. Instead it emits `additionalContext` when a write falls outside the sole Active task's declared "Related files and modules" AND the target module's owner (`.claude/state/code-graph.json`) differs from the task's `owner:`. Silent whenever the picture is ambiguous. | Non-blocking, always exit 0. Needs perl or python3 for the graph comparison; jq alone cannot express it (same call as `agent-history`'s transcript parsing). |
 | `specs-reminder` | PostToolUse | `Edit\|Write` | Nothing. Emits `additionalContext` when `docs/specs/` changes: update `13-revision-history.md`, sync the PRD. | Non-blocking, always exit 0. |
-| `graph-stale` | PostToolUse | `Edit\|Write` | Nothing. Two tiers by edited path: a harness file (`.claude/` agents/rules/commands/hooks, `settings.json`, `disabled.json`) regenerates `harness-graph.json` + its HTML immediately (cheap scan); a source file, once the module-boundary map exists, is checked with `code-graph.py --file`, and any cross-module import the map does not list is named once in `additionalContext` until the next{{#IF_PURPOSE_CODE}} `/code-graph`{{/IF_PURPOSE_CODE}} rebuild accepts it. The docs graph is not rebuilt here: it is a check run on demand (`/docs-graph`). | Non-blocking, always exit 0. Script-driven mutations (scaffold re-runs, `harness-toggle.py`) do not fire this hook - those tools regenerate the graph themselves. |
+| `graph-stale` | PostToolUse | `Edit\|Write` | Nothing. **Opt-in:** ships parked (`.claude/disabled/hooks/`, registration saved in `disabled.json`){{#IF_PURPOSE_CODE}} and `/code-graph` enables it once a module-boundary map exists{{/IF_PURPOSE_CODE}}; `harness-toggle.py enable hook/graph-stale` does the same by hand. Two tiers by edited path: a harness file (`.claude/` agents/rules/commands/hooks, `settings.json`, `disabled.json`) regenerates `harness-graph.json` immediately (cheap scan); a source file, once the module-boundary map exists, is checked with `code-graph.py --file`, and any cross-module import the map does not list is named once in `additionalContext` until the next{{#IF_PURPOSE_CODE}} `/code-graph`{{/IF_PURPOSE_CODE}} rebuild accepts it. The docs graph is not rebuilt here: it is a check run on demand (`/docs-graph`). | Non-blocking, always exit 0. Script-driven mutations (scaffold re-runs, `harness-toggle.py`) do not fire this hook - those tools regenerate the graph themselves. |
 | `agent-history` | SubagentStop | `*` | Nothing. Archives each finished subagent run to `.claude/state/history/` at the detail level set in `.claude/state/history-level` (line 1: `full`/`summary`/`minimal`/`off`; line 2: retention count - only the newest N per-run files are kept, `index.md` never pruned). Missing/unreadable config means `full`/200, the historical behavior. | Non-blocking, always exit 0. Change the level with `/harness-tune` dial 6. |
 | `guard-board` | PreToolUse | `Edit\|Write` | A hand edit to a task row of `docs/tasks/master-plan.md`: an Edit whose `old_string`/`new_string` touches a `\| TASK-NNN \|` row, a Write that replaces an existing board, any MultiEdit of it. Task state lives in three places (row, `status:`, folder) and `python .claude/scripts/task.py move` changes all three and reads the row back. The message names that command. | `task.py` writes through Bash, so it never meets this hook. The first Write that creates the board is allowed; so are Edits to the Phases table and prose, which have no CLI verb. |
 
@@ -43,7 +43,7 @@ column says which and why.
 | `research-sources` | `purpose_research` | PostToolUse `Edit\|Write` | A Markdown note under `research/`, `findings/`, `notes/`, `report(s)/`, `brief(s)/`, `sources/` or `literature/` with 400+ characters and no URL, DOI, arXiv id, footnote, Sources section or explicit `Assumption:`/`Unsourced:` label. | **Warn.** Notes are written in passes - claims first, sources while checking - and blocking the draft stops the work that finds the sources. |
 | `docs-links` | `purpose_docs` | PostToolUse `Edit\|Write` | Relative Markdown links whose target does not exist, resolved from the file's own directory (fenced code, schemes, `#anchors` and `/site-absolute` paths skipped). Names up to 5. | **Warn.** A restructure breaks links between its steps; blocking each write would stop the restructure. A full link check belongs in CI. |
 | `secret-guard` | `hooks_strict` | UserPromptSubmit; PostToolUse `Bash\|PowerShell\|Read\|Grep` | Vendor-format keys (AWS, GitHub, GitLab, Slack, Anthropic, OpenAI, ElevenLabs, Groq, xAI, Hugging Face, npm, PyPI, SendGrid, DigitalOcean, Shopify, Stripe live, Google API and OAuth client secrets) and PEM private-key headers, in a prompt or in tool output. No generic `password=` rule. | **Block the prompt** (exit 2: it is never sent, and the user - not Claude - sees why). **Warn on output**: it is already in the transcript, so the warning stops it spreading and asks for rotation. |
-| `guard-config` | `hooks_strict` | ConfigChange `user_settings\|project_settings\|local_settings` | A mid-session settings change that sets `disableAllHooks`, sets `defaultMode: bypassPermissions`, adds an allow rule that pre-approves any command (bare `Bash`/`PowerShell`; wildcard-only specifiers such as `Bash(**)`, `Bash(*:*)`, `Bash( *)`; a shell or wrapper by name such as `Bash(bash:*)`, `Bash(sh -c:*)`, `Bash(env:*)`), removes any rule from `permissions.deny` (compared with the last accepted list in `.claude/state/config-guard/`, or the committed HEAD version of project settings), unregisters a hook still installed in `.claude/hooks/`, or deletes `.claude/settings.json`. | **Block.** It switches a guard off while the work it watches is running. The change stays on disk and loads next session; `/harness-toggle` passes because it moves the file and the registration together. Claude Code shows a blocked ConfigChange to nobody, so each refusal is logged to `.claude/state/config-guard.log`. |
+| `guard-config` | `hooks_strict` | ConfigChange `user_settings\|project_settings\|local_settings` | A mid-session settings change that sets `disableAllHooks`, sets `defaultMode: bypassPermissions`, adds an allow rule that pre-approves any command (bare `Bash`/`PowerShell`; wildcard-only specifiers such as `Bash(**)`, `Bash(*:*)`, `Bash( *)`; a shell or wrapper by name such as `Bash(bash:*)`, `Bash(sh -c:*)`, `Bash(env:*)`), removes any rule from `permissions.deny` (compared with the last accepted list in `.claude/state/config-guard/`, or the committed HEAD version of project settings), unregisters a hook still installed in `.claude/hooks/`, deletes `.claude/settings.json`, or sets an `env` override of every seat's pinned model or effort (`CLAUDE_CODE_SUBAGENT_MODEL`, `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`, `CLAUDE_CODE_EFFORT_LEVEL`, `CLAUDE_CODE_SUBAGENT_EFFORT`; `harness-check.py` warns about the same keys at rest). | **Block.** It switches a guard off while the work it watches is running. The change stays on disk and loads next session; `/harness-toggle` passes because it moves the file and the registration together. Claude Code shows a blocked ConfigChange to nobody, so each refusal is logged to `.claude/state/config-guard.log`. |
 | `agent-trace` | `long` | SubagentStart `*`, InstructionsLoaded, PermissionDenied `*` | One line per event in `.claude/state/trace.log`: subagent starts, every rule or memory file that entered context and why (`path_glob_match`, `session_start`...), and what auto mode refused. Keeps the newest 1500 lines. | **Log only**, never in context. The only direct evidence that a path-scoped rule fired; nothing here needs Claude to act. |
 
 Not shipped, on purpose:
@@ -67,7 +67,8 @@ Not shipped, on purpose:
 | `guard-agent-spawn` | PreToolUse | always | Always. |
 | `guard-main-commit`, `check-commit-msg` | PreToolUse | always | Always. |
 | `protect-adr`, `guard-task-scope`, `guard-board` | PreToolUse | always | Always. |
-| `guard-agent-scope`, `specs-reminder`, `graph-stale` | PreToolUse / PostToolUse | always | Always (advisory only). |
+| `guard-agent-scope`, `specs-reminder` | PreToolUse / PostToolUse | always | Always (advisory only). |
+| `graph-stale` | PostToolUse | parked (opt-in) | You keep a module-boundary map{{#IF_PURPOSE_CODE}} (`/code-graph` turns it on){{/IF_PURPOSE_CODE}}. It spawns a process on every Edit/Write. |
 | `agent-history` | SubagentStop | always | Always; tune detail with `/harness-tune`. |
 | `rtk-rewrite` | PreToolUse | `rtk` | You installed `rtk` and want smaller command output. |
 | `protect-repos` | PreToolUse | `audit` | Audit workspaces only. |
@@ -117,14 +118,13 @@ scaffold or a hand edit brings a disabled hook back, `harness-toggle.py reapply`
   must never stop work. (`onFailure` has no effect on Stop/SubagentStop, so `stop-evidence` is
   unaffected.) The eval's contract suite fails if a blocking guard loses the field or an
   advisory hook gains it.
-- **A missing tool is not a failure.** When a bash guard finds no jq, perl or python3 to parse its
-  payload, it prints a warning and exits 0. That is deliberate: a missing interpreter would
-  otherwise turn every guard into a wall that blocks all work, and a harness that blocks
-  everything gets switched off. The `settings.json` deny rules and the rules files remain the
-  backstop. **One deliberate exception**: `guard-agent-spawn` refuses a dispatch whose payload it
-  cannot read, because an unreadable spawn cannot be shown to name a roster seat, and letting an
-  unverifiable spawn through is precisely the thing that hook exists to stop. The eval pins this
-  so it stays a decision rather than an accident.
+- **A blocking guard never fails open on input it cannot read.** An empty stdin, a payload that is
+  not a JSON object, or no parser to read it with (`.sh`: no jq, perl or python3; `.ps1`:
+  `ConvertFrom-Json` unavailable) is refused with exit 2 and a message ending in "a blocking guard
+  never fails open". This replaced v1.23's "a missing tool is not a failure", where every guard
+  but `guard-agent-spawn` warned and allowed: a guard that cannot see the call cannot show it is
+  safe, and Git for Windows, macOS and every mainstream Linux ship perl. Advisory hooks still exit
+  0 on anything they cannot read. See "Failure modes" below.
 - Fast, no network, plain-ASCII messages. Blocking hooks have no side effects.
 - **`if` keeps cheap calls cheap.** A handler with `"if": "<permission rule>"` only starts when the
   tool call matches. The git-only guards (`guard-main-commit`, `check-commit-msg`,
@@ -138,6 +138,66 @@ scaffold or a hand edit brings a disabled hook back, `harness-toggle.py reapply`
   the Bash tool: 4 hook processes -> 2 in a default harness, 9 -> 6 with `hooks_strict`, `long`
   and `rtk`. Fewer processes is half of it; the other half is what each one costs - see
   "Latency" below.
+
+## Failure modes
+
+What each hook does when its input is not what a session normally sends. Every cell below is an
+eval case in both flavours (`eval/guardrail_eval.py`, `run_failure_mode_suite`, the cases named
+"failure mode: ...").
+
+- **Empty stdin, malformed JSON, no parser.** A blocking guard refuses (exit 2, "a blocking guard
+  never fails open", naming the cause); every other hook exits 0. "No parser" is `PATH` emptied for
+  `.sh` - the hooks read stdin with a bash builtin, so only the parser is missing - and
+  `ConvertFrom-Json` made unavailable for `.ps1`. Each case fires a payload the guard would block,
+  so a fast path cannot decide it first.
+- **Timeout.** The registration decides: `"onFailure": "block"` and `"timeout": 30` on every
+  blocking guard, so a guard killed at its timeout blocks; an advisory hook times out open. Proven
+  by the contract case "blocking guards fail closed", not by firing a payload.
+- **Path with spaces, cwd in a subdirectory.** The guard's must-block payload, fired from a copy of
+  the harness under a path with spaces and with the payload `cwd` set to `src/fm sub/`, must reach
+  its real verdict (exit 2 without the fail-closed message). The guards that read files under
+  `.claude/` find the harness root by walking up from `cwd` to the directory that holds their own
+  hook file (`guard-egress`: its allowlist), never stopping at a home directory's `.claude/`.
+- **CRLF.** `.claude/.gitattributes` pins `hooks/*.sh` to LF, because a CRLF `.sh` does not parse
+  under bash on Linux, macOS or WSL (case "pinned to LF"). Data files a guard reads are read
+  CR-tolerant: a seat's frontmatter, an ADR's status.
+
+| Hook | Class | Empty stdin | Malformed JSON | No parser | Timeout | Spaces | Subdirectory | CRLF data |
+|---|---|---|---|---|---|---|---|---|
+| `protect-adr` | block | 2 | 2 | 2 | blocks | verdict | verdict | ADR status read |
+| `guard-task-scope` | block | 2 | 2 | 2; also with no Python to check the bar | blocks | verdict | verdict | - |
+| `guard-board` | block | 2 | 2 | 2 | blocks | verdict | verdict | - |
+| `protect-harness` | block | 2 | 2 | 2 | blocks | verdict | verdict | - |
+| `protect-secrets` | block | 2 | 2 | 2 | blocks | verdict | verdict | - |
+| `guard-main-commit` | block | 2 | 2 | 2 | blocks | verdict | verdict | - |
+| `check-commit-msg` | block | 2 | 2 | 2 | blocks | verdict | verdict | - |
+| `guard-destructive` | block | 2 | 2 | 2 | blocks | verdict | verdict | - |
+| `guard-large-file` | block | 2 | 2 | 2 | blocks | verdict | verdict | - |
+| `guard-egress` | block | 2 | 2 | 2 | blocks | verdict | verdict, allowlist found | - |
+| `guard-deps` | block | 2 | 2 | 2 | blocks | verdict | verdict | - |
+| `guard-migration` | block | 2 | 2 | 2 | blocks | verdict | verdict | - |
+| `guard-agent-spawn` | block | 2 | 2 | 2 | blocks | verdict | verdict, roster found | pinned model and write tools read |
+| `secret-guard` | block | 2 | 2 | 2 | blocks | verdict | verdict | - |
+| `guard-config` | block | 2, logged | 2, logged | 2, logged | blocks | verdict | verdict, root found | - |
+| `protect-repos` (audit) | block | 2 | 2 | 2 | blocks | - | - | - |
+| `guard-agent-scope`, `specs-reminder`, `graph-stale`, `agent-history`, `rtk-rewrite`, `retry-budget`, `stop-evidence`, `compact-checkpoint`, `session-context`, `agent-trace` | advisory | 0 | 0 | 0 | open | - | - | - |
+
+`protect-repos` ships only in an audit workspace; the eval scaffolds one and adds two cases: a
+write into a product-repo directory that does not exist yet is blocked, also with no
+`realpath -m` (macOS has none). Both used to end in "allow". `secret-guard`'s exit 2 on
+PostToolUse blocks nothing (the tool already ran); it shows the reason to Claude. `guard-config`
+also refuses a settings file that does not parse, rather than guessing what Claude Code makes of
+it. Git missing is not in the table: `guard-main-commit`, `guard-large-file` and
+`guard-migration` allow then, since nothing can be committed or compared without it.
+
+**`set -u`: no shipped hook uses it**, blocking or advisory (`guard-task-scope` dropped its own).
+macOS ships bash 3.2, where `"${a[@]}"` of an empty array is an unbound-variable error, so a hook
+correct on Linux and Git Bash would abort on ordinary input on macOS only. On a blocking guard
+that abort is exit 1, which `onFailure: block` turns into a block whose message is bash's, not
+the guard's; on an advisory hook it silently drops the work (Codex F19). What `set -u` would catch
+is closed explicitly instead: every value a hook takes from outside comes from `json_fields`,
+which pads every requested key, and a blocking guard refuses a payload that did not parse before
+any field is used.
 
 ## Latency
 
