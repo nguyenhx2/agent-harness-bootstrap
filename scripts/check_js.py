@@ -29,7 +29,9 @@ It also enforces repository invariant 5 for the viewer: no first-party script of
 `tools/harness-view` (every `src/*.js` and the inline blocks of `src/ui.html`)
 may contain an HTML sink - an `innerHTML` or `outerHTML` assignment,
 `insertAdjacentHTML`, `document.write`, `srcdoc`, `createContextualFragment`,
-`setHTML`/`setHTMLUnsafe`, or a `DOMParser`. The viewer renders another
+`setHTML`/`setHTMLUnsafe`, a `DOMParser`, a jQuery-style `.html(value)`, or a
+`setAttribute` of an `on...` event handler or of `srcdoc`. The match runs over
+the whole file, not line by line, so a sink split across lines is still a sink. The viewer renders another
 repository's files, so every node it builds goes through createElement and text
 nodes; a sink is how that stops being true without anyone noticing. This part
 is pure Python and runs whether or not node is installed. `self_test()` proves
@@ -115,13 +117,20 @@ SINK_PAGES = ["tools/harness-view/src/ui.html"]
 # and `el.outerHTML = x` all do. `==`/`===` comparisons are not assignments.
 SINK_RE = re.compile(r"""
       \.\s*(?:inner|outer)HTML\s*\+?=(?!=)
-    | \[\s*(['"`])(?:inner|outer)HTML\1\s*\]
+    | \[\s*(?P<q1>['"`])(?:inner|outer)HTML(?P=q1)\s*\]
     | \binsertAdjacentHTML\b
     | \bdocument\s*\.\s*write(?:ln)?\s*\(
     | \.\s*srcdoc\s*=(?!=)
     | \bcreateContextualFragment\b
     | \bsetHTML(?:Unsafe)?\s*\(
     | \bDOMParser\b
+    # jQuery and its look-alikes: `.html(value)` writes markup; `.html()` reads it.
+    | \.\s*html\s*\(\s*[^\s)]
+    # An event-handler attribute is code, and srcdoc is a whole document. A
+    # namespaced call carries the namespace first. The name is matched only as a
+    # literal: a computed name cannot be read without running the code.
+    | \bsetAttribute(?:NS)?\s*\(\s*(?:[^,()]+,\s*)?
+      (?P<q2>['"`])\s*(?i:on[a-z][\w-]*|srcdoc)\s*(?P=q2)
 """, re.X)
 
 # A line that is only a comment cannot assign anything. Trailing comments are
@@ -132,14 +141,21 @@ COMMENT_LINE_RE = re.compile(r"^\s*(?://|/\*|\*)")
 
 
 def html_sinks(js: str) -> list[tuple[int, str]]:
-    """-> [(1-based line, the line)] for every line of `js` holding an HTML sink."""
-    out = []
-    for n, line in enumerate(js.splitlines(), 1):
-        if COMMENT_LINE_RE.match(line):
-            continue
-        if SINK_RE.search(line):
-            out.append((n, line.strip()))
-    return out
+    """-> [(1-based line, the line)] for every line of `js` where an HTML sink starts.
+
+    Comment-only lines are blanked (not removed, so line numbers hold), and the
+    pattern runs over the whole text: `\\s` spans newlines, so `el.innerHTML`
+    on one line and `= html` on the next is caught. Scanning line by line missed
+    exactly that shape.
+    """
+    lines = js.split("\n")
+    kept = "\n".join("" if COMMENT_LINE_RE.match(line) else line for line in lines)
+    out: dict[int, str] = {}
+    for m in SINK_RE.finditer(kept):
+        n = kept.count("\n", 0, m.start()) + 1
+        out.setdefault(n, lines[n - 1].strip())
+    return sorted(out.items())
+
 
 
 def self_test() -> list[str]:
@@ -164,6 +180,21 @@ def self_test() -> list[str]:
         'el.setHTML(s);',
         'el.setHTMLUnsafe(s);',
         'const d = new DOMParser().parseFromString(s, "text/html");',
+        '$(box).html(s);',
+        'jq.html (  "<b>" + s);',
+        'el.setAttribute("onclick", s);',
+        "el.setAttribute('ONLOAD', s);",
+        'el.setAttribute(`onerror`, s);',
+        'el.setAttributeNS(null, "onmouseover", s);',
+        'frame.setAttribute("srcdoc", s);',
+        # split across lines: the line-by-line scan missed every one of these
+        'el.innerHTML\n    = s;',
+        'el\n  .innerHTML = s;',
+        'el.\n  outerHTML\n  += s;',
+        'el[\n  "innerHTML"\n] = s;',
+        'el.innerHTML\n// a comment line between\n  = s;',
+        'el.setAttribute(\n  "onclick",\n  s);',
+        'frame\n  .srcdoc = s;',
     ]
     clean = [
         '// body.innerHTML = never; a comment cannot assign',
@@ -173,14 +204,24 @@ def self_test() -> list[str]:
         'const said = "never reaches innerHTML";',
         'node.textContent = s;',
         'el.setAttribute("title", s);',
+        'el.setAttribute("data-on", s);',
+        'el.setAttribute(name, s);',
+        'const html = $(box).html();',
+        'const t = toHtml(s);',
+        'label.htmlFor = id;',
+        'if (el.innerHTML\n    === "") return;',
+        'node.textContent\n  = s;',
     ]
     problems = []
     for line in sinks:
         if not html_sinks(line):
-            problems.append(f"self-test: the sink detector missed `{line}`")
+            problems.append(f"self-test: the sink detector missed `{line!r}`")
     for line in clean:
         if html_sinks(line):
-            problems.append(f"self-test: the sink detector flagged clean code `{line}`")
+            problems.append(f"self-test: the sink detector flagged clean code `{line!r}`")
+    # A hit is reported on the line where it starts, so the report points at it.
+    if html_sinks("a();\nb();\nel.innerHTML\n  = s;") != [(3, "el.innerHTML")]:
+        problems.append("self-test: a multi-line sink is reported on the wrong line")
     return problems
 
 
