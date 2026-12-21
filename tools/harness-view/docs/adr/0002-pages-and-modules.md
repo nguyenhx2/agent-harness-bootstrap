@@ -1,0 +1,48 @@
+# ADR 0002: One page, one `.slint` file, one global, one Rust module
+
+- Status: accepted
+- Date: 2026-12-22
+
+## Context
+
+ccsk grew into a single `ui/app.slint` and a single app source file. Both are now its largest debt.
+harness-view 2 is built by up to three implementers at once, so two people must never need the same
+file.
+
+## Decision
+
+1. **Navigation.** A left pane, as in ccsk (full at 1008 px and wider, icons only from 640 px, a
+   single column below). Pages, top to bottom: Harness, Assess, Plan, Maps, Activity, Operations,
+   Skills; at the bottom Settings and About. Plan is listed only when the repository has
+   `docs/tasks/master-plan.md`. The repository picker sits in the title row of every page.
+2. **Per page, exactly these files**, all created as stubs by the skeleton slice:
+
+   | File | Content |
+   |---|---|
+   | `crates/hv-app/ui/pages/<page>.slint` | the page component and `export global <Page>State` |
+   | `crates/hv-app/src/pages/<page>.rs` | `wire(ui, ctx)` and `apply(ui, state, view)` |
+   | `crates/hv-core/src/view/<page>.rs` | `build(snapshot, view_state) -> <Page>View`, pure |
+
+   A page reads and writes only its own global. Shared controls live in `ui/common/`, one component
+   family per file. `ui/app.slint` only imports pages and places them under `if Nav.page == N`.
+3. **Threads.** The UI thread never reads a file. One worker thread owns the repository snapshot
+   and builds view models; it hands each one to the UI with `slint::invoke_from_event_loop`. Long
+   jobs (the activity tracker, a running operation, an update download) get their own thread and
+   report the same way. `apply` updates the rows of a `VecModel` in place and never replaces a
+   model per tick.
+4. **Only the page on screen is built.** The worker knows the current page and whether the window
+   is on screen (shown and not minimized). Off screen, file events only set a dirty flag.
+5. **Lists** that can grow use `ListView`. Text that may be cut carries the full value in the
+   window-drawn tooltip (`TipHost`), because Slint's own tooltip is not kept inside the window.
+6. **Dialogs** are components in `ui/dialogs/`, one file each, opened through a `Dialogs` global.
+7. Layout is checked at 1440, 1024 and 375 px in English and Japanese: no fixed label widths, no
+   `ch` caps, a token never breaks, a line never wraps beside free space.
+
+## Consequences
+
+- A page slice touches three files plus its dialogs and nothing else; merges do not collide.
+- A new page costs three stub files and one line each in `app.slint`, `pages/mod.rs` and
+  `view/mod.rs`. The skeleton slice writes those lines for every planned page.
+- View models are plain data and are unit-tested in `hv-core` without compiling Slint.
+- Cross-page features (the live overlay on the Harness graph) go through `hv-core` data, never
+  through one page reading another page's global.
