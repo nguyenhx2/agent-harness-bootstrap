@@ -54,7 +54,7 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     let c = ctx.clone();
     g.on_set_arrangement(move |a| c.send(msg(Msg::SetArrangement(a.to_string()))));
     let c = ctx.clone();
-    g.on_metrics(move |cell, wide| c.send(msg(Msg::Metrics(Metrics { cell, wide, ..Metrics::default() }))));
+    g.on_metrics(move |cell, upper, wide| c.send(msg(Msg::Metrics(Metrics { cell, upper, wide, ..Metrics::default() }))));
     let c = ctx.clone();
     g.on_viewport(move |x, y, width, height, zoom| send_viewport(&c, Viewport { x, y, width, height, zoom }));
     let weak = ui.as_weak();

@@ -8,7 +8,8 @@ use crate::convert::{int, s};
 use crate::state::{Rows, UiState};
 use crate::worker::Cmd;
 use crate::{
-    AppWindow, Dialogs, GraphEdgeData, GraphLabelData, GraphLegendData, GraphListRow, GraphLiveData, GraphNodeData, HarnessState,
+    AppWindow, Dialogs, GraphEdgeData, GraphFit, GraphFitData, GraphLabelData, GraphLegendData, GraphListRow, GraphLiveData,
+    GraphNodeData, HarnessState,
     Selection,
 };
 use hv_core::layout::{Dir, Metrics, Scene, Viewport};
@@ -119,6 +120,11 @@ fn msg(m: Msg) -> Cmd {
 }
 
 pub fn wire(ui: &AppWindow, ctx: &Ctx) {
+    // The canvas of this page and of Maps asks here for its fitted view.
+    ui.global::<GraphFit>().on_fit(|cw, ch, w, h, flow| match hv_core::layout::fit(cw, ch, w, h, flow) {
+        Some(f) => GraphFitData { ok: true, zoom: f.zoom, pan_x: f.pan_x, pan_y: f.pan_y },
+        None => GraphFitData::default(),
+    });
     let g = ui.global::<HarnessState>();
     ROWS.with(|r| {
         g.set_nodes(r.scene.nodes.model());
@@ -160,7 +166,7 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     let c = ctx.clone();
     g.on_show_list(move |on| c.send(msg(Msg::ShowList(on))));
     let c = ctx.clone();
-    g.on_metrics(move |cell, wide| c.send(msg(Msg::Metrics(Metrics { cell, wide, ..Metrics::default() }))));
+    g.on_metrics(move |cell, upper, wide| c.send(msg(Msg::Metrics(Metrics { cell, upper, wide, ..Metrics::default() }))));
     let c = ctx.clone();
     g.on_moved(move |id, x, y| c.send(msg(Msg::Moved { id: id.to_string(), x, y })));
     let c = ctx.clone();

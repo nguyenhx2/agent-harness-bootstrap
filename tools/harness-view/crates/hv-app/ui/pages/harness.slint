@@ -70,7 +70,8 @@ export global HarnessState {
     callback show-kind(string, bool);
     callback set-arrangement(string);
     callback show-list(bool);
-    callback metrics(float, float);
+    // Column width of Latin text, of a capital letter, of a wide character (layout::Metrics).
+    callback metrics(float, float, float);
     callback moved(string, float, float);
     callback reset-positions();
     callback viewport(float, float, float, float, float);
@@ -211,8 +212,12 @@ export component HarnessPage inherits Rectangle {
     property <bool> show-pane: HarnessState.pane-open && HarnessState.selected != "";
 
     function send-metrics() {
-        if (probe-latin.preferred-width > 0 && probe-wide.preferred-width > 0) {
-            HarnessState.metrics(probe-latin.preferred-width / 1px / 66, probe-wide.preferred-width / 1px / 9);
+        // Measured at 11 px, the smallest a fitted view draws a label, where hinting makes text
+        // relatively widest, and scaled to the 12 px the layout works in. The probes leave out the
+        // narrow letters (i, l, t, punctuation), so a box is never too small for its label.
+        if (probe-latin.preferred-width > 0 && probe-upper.preferred-width > 0 && probe-wide.preferred-width > 0) {
+            HarnessState.metrics(probe-latin.preferred-width / 1px / 28 * 12 / 11, probe-upper.preferred-width / 1px / 24 * 12 / 11,
+                probe-wide.preferred-width / 1px / 9 * 12 / 11);
         }
     }
 
@@ -237,15 +242,22 @@ export component HarnessPage inherits Rectangle {
         height: 0px;
         clip: true;
         probe-latin := Text {
-            text: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_./";
-            font-size: 12px;
+            text: "abcdeghknopqsuvxyz0123456789";
+            font-size: 11px;
+            changed preferred-width => {
+                root.send-metrics();
+            }
+        }
+        probe-upper := Text {
+            text: "ABCDEFGHKLMNOPQRSTUVWXYZ";
+            font-size: 11px;
             changed preferred-width => {
                 root.send-metrics();
             }
         }
         probe-wide := Text {
             text: "設計書類を幅で測る";
-            font-size: 12px;
+            font-size: 11px;
             changed preferred-width => {
                 root.send-metrics();
             }
@@ -397,6 +409,7 @@ export component HarnessPage inherits Rectangle {
                     live: HarnessState.live;
                     content-width: HarnessState.content-width;
                     content-height: HarnessState.content-height;
+                    flow: HarnessState.arrangement == "flow";
                     fit-key: HarnessState.fit-key;
                     traced: HarnessState.selected != "";
                     zoom <=> HarnessState.zoom;
