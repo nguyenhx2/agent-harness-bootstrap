@@ -105,3 +105,28 @@ now, with Windows code signing and Apple notarisation later.
   against a release published into a folder, with this crate's own `harness-view` as the staged
   copy, and requires the installed copy to be byte-identical and still starting afterwards.
   Disabling the signature check fails three of its tests and the `hv-release` test.
+
+## Note (slice C2, 2026-12-22): skills
+
+- **Where.** `hv-core/src/skills.rs` searches Claude Code (`<repo>/.claude/skills`,
+  `$CLAUDE_CONFIG_DIR/skills`, its plugin cache), Codex (`<repo>/.agents/skills`,
+  `~/.agents/skills`, the older `$CODEX_HOME/skills`, its plugin cache) and Cursor
+  (`<repo>/.cursor/skills`, `~/.cursor/skills`). A place is offered for a new install only when
+  the client's folder exists. The Codex and Cursor folders follow those clients' documentation at
+  the time of writing; they are one table (`places`) to correct.
+- **Plugin copies are never written (deviation from point 8).** The app runs no shell, so "where
+  Claude Code's own plugin command exists it is used" became: a plugin copy is listed with the
+  client's own update command to run there (`/plugin update <skill>@agent-harness-bootstrap`).
+  The verified zip is used for every other copy.
+- **Local changes.** `<data dir>/skills/installed.json` records the SHA-256 of every file
+  harness-view wrote per skill folder. A file that differs from both the new version and that
+  record is a local change; the plan lists it and keeps it unless the user turns on "Replace my
+  changes too". A copy installed by other means has no record, so each of its differing files
+  counts as a local change: the safe reading. Nothing is deleted.
+- **Links.** A skill folder that is a link, or below a link inside its client folder, is not
+  written; through a link the install would land in the link's target, often a repository's
+  own source tree.
+- **Job.** The thread is `hv-app/src/jobs/skills.rs`, registered with one line in `jobs/mod.rs`.
+  It posts Skills page messages (`Msg::Detected`, `Planned`, `Done`) rather than
+  `Feed::Skills`, which the worker does not route; the inventory lives in the page's state.
+  Automatic update (off by default) runs once at start and skips any copy with a local change.

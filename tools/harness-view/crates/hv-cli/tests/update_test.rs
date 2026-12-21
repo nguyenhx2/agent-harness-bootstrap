@@ -397,3 +397,40 @@ fn rollback_without_a_kept_version_is_refused() {
     let up = Updater { fetch: &fetch, keys: vec![w.key.b64()], current: NEW.into(), target: Some(TARGET.into()) };
     assert_eq!(up.rollback(&w.layout, &mut State::default()), Err(Problem::Refused(Refusal::NoPrevious)));
 }
+
+/// Slice C2: a skill is fetched only through the signed manifest of the app's own version, with
+/// the same size and digest checks as the app itself.
+#[test]
+fn a_skill_comes_only_from_the_signed_manifest() {
+    use hv_core::skills::{fetch_skill, SkillError};
+    let w = World::new();
+    let skill = archive(Format::Zip, Some("harness-bootstrap"), &[("SKILL.md", b"---\nversion: 1\n---\n".to_vec())]);
+    let asset = format!("harness-bootstrap-v{NEW}.zip");
+    let sha256: String = Sha256::digest(&skill).iter().map(|b| format!("{b:02x}")).collect();
+    let publish = |signer: &Key| {
+        let art = Artifact { asset: asset.clone(), kind: "skill".into(), sha256: sha256.clone(), size: skill.len() as u64, target: "any".into() };
+        w.publish(NEW, Format::Zip, b"app", |m| m.artifacts.push(art), |_| {}, signer);
+        std::fs::write(w.rel.join(format!("v{NEW}")).join(&asset), &skill).unwrap();
+    };
+    let fetch = FolderFetch::new(&w.rel);
+    let up = Updater { fetch: &fetch, keys: vec![w.key.b64()], current: NEW.into(), target: Some(TARGET.into()) };
+    let work = w.sb.home.join("skills");
+
+    publish(&w.key);
+    let got = fetch_skill(&up, "harness-bootstrap", &work).expect("a good skill zip is fetched");
+    assert_eq!(std::fs::read(&got).unwrap(), skill);
+    assert_eq!(
+        fetch_skill(&up, "spec-builder", &work),
+        Err(SkillError::Fetch(Problem::Refused(Refusal::NoArtifact))),
+        "a skill the manifest does not list"
+    );
+
+    let mut flipped = skill.clone();
+    let mid = flipped.len() / 2;
+    flipped[mid] ^= 1;
+    std::fs::write(w.rel.join(format!("v{NEW}")).join(&asset), &flipped).unwrap();
+    assert_eq!(fetch_skill(&up, "harness-bootstrap", &work), Err(SkillError::Fetch(Problem::Refused(Refusal::DigestMismatch))));
+
+    publish(&Key::new());
+    assert_eq!(fetch_skill(&up, "harness-bootstrap", &work), Err(SkillError::Fetch(Problem::Refused(Refusal::BadSignature))));
+}
