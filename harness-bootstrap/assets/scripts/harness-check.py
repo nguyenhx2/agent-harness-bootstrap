@@ -42,15 +42,22 @@ Checks (each reports file:line and the fix):
   skill-lint        delegated to skill-check.py for every skill under .claude/skills/.
   spec              delegated to spec-check.py (shipped by spec-builder) once docs/specs/ holds
                     a spec set: IDs, criteria, references, and the generated sheet and index.
+  model-override    WARNING, never a failure: settings.json or settings.local.json sets an `env`
+                    key that overrides every seat's pinned model or effort at once
+                    (CLAUDE_CODE_SUBAGENT_MODEL, CLAUDE_CODE_SUBAGENT_MODEL_FORCE,
+                    CLAUDE_CODE_EFFORT_LEVEL, CLAUDE_CODE_SUBAGENT_EFFORT). guard-agent-spawn stops
+                    one dispatch from overriding a seat's model; these do it for all of them and no
+                    dispatch changes. A team may want one deliberately, so it warns.
 
-Exit codes: 0 clean, 1 findings, 3 self-test failed.
+Exit codes: 0 clean (warnings may still print), 1 findings, 3 self-test failed.
 
 Usage:
     python .claude/scripts/harness-check.py [--target <repo>] [--json] [--stage full|scaffold]
     python .claude/scripts/harness-check.py --self-test
 
 --json prints {"version", "tool", "root", "stage", "ok", "checks": [...], "findings": [{"check",
-"file", "line", "message", "fix"}]} for harness-view and other readers.
+"file", "line", "message", "fix"}], "warnings": [same shape]} for harness-view and other readers.
+"ok" and "findings" ignore warnings.
 
 Optional CI step (GitHub Actions; any runner with Python 3 works the same way):
 
@@ -153,7 +160,16 @@ CHECKS = {
     "board": "task board is consistent (board-check.py)",
     "skill-lint": "project skills lint clean (skill-check.py)",
     "spec": "spec set is consistent (spec-check.py)",
+    "model-override": "no settings env override re-prices every pinned seat (warning)",
 }
+# Built-in subagent types: a dispatch of one is not a link to a missing seat. `fork` is the
+# session itself (spawn-allowlist ships it).
+BUILTIN_TYPES = ("Explore", "Plan", "general-purpose", "fork")
+# Checks that report but never fail the run.
+WARN_CHECKS = {"model-override"}
+# Settings `env` keys that override the model or effort every seat pins in its frontmatter.
+MODEL_OVERRIDE_ENV = ("CLAUDE_CODE_SUBAGENT_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL_FORCE",
+                      "CLAUDE_CODE_EFFORT_LEVEL", "CLAUDE_CODE_SUBAGENT_EFFORT")
 STAGE_SKIPS = {"scaffold": {"routing"}, "full": set()}
 
 
@@ -418,7 +434,7 @@ def check_seats(h: Harness, out: list[Finding]) -> None:
                                        f"{seat} {key} names `{name}`, which is not a tool",
                                        "fix the spelling or remove it"))
         for target in spawn_list(tools):
-            if not h.seat_known(target) and target not in ("Explore", "Plan", "general-purpose"):
+            if not h.seat_known(target) and target not in BUILTIN_TYPES:
                 out.append(Finding("agent-ref", rel, ln("tools"),
                                    f"{seat} may spawn `{target}`, which is not a seat",
                                    f"create .claude/agents/{target}.md or drop it from Agent(...)"))
@@ -540,7 +556,7 @@ def check_refs(h: Harness, out: list[Finding]) -> None:
                                    f"remove or condition the reference, or field `{name}`"))
         for m in re.finditer(r"subagent_type[\"']?\s*[:=]\s*[\"']?([A-Za-z][A-Za-z0-9-]*)", text):
             name = m.group(1)
-            if not h.seat_known(name) and name not in ("Explore", "Plan", "general-purpose"):
+            if not h.seat_known(name) and name not in BUILTIN_TYPES:
                 out.append(Finding("agent-ref", rel, line_of(text, m.start()),
                                    f"dispatches `{name}`, which is not a seat",
                                    f"create .claude/agents/{name}.md or fix the name"))
@@ -755,6 +771,29 @@ def check_instruction_length(h: Harness, out: list[Finding]) -> None:
                            "guidance into a rule with `paths:` under .claude/rules/"))
 
 
+def check_model_override(h: Harness, out: list[Finding]) -> None:
+    for name in ("settings.json", "settings.local.json"):
+        p = h.claude / name
+        if not p.is_file():
+            continue
+        text = h.text(p)
+        try:
+            data = json.loads(text)
+        except ValueError:
+            continue  # settings-json reports the main file; a broken local file loads nothing
+        env = data.get("env") if isinstance(data, dict) else None
+        if not isinstance(env, dict):
+            continue
+        for key in MODEL_OVERRIDE_ENV:
+            if key in env:
+                out.append(Finding(
+                    "model-override", h.rel(p), find_line(text, f'"{key}"'),
+                    f"env {key} overrides the model or effort every roster seat pins, so the "
+                    "tiers in .claude/rules/model-tiers.md stop deciding cost and capability",
+                    f"remove {key} from {name} and change the seat's `model:`/`effort:` instead, "
+                    "or keep it as a deliberate team decision"))
+
+
 def load_module(path: pathlib.Path):
     """Import a checker script by path. It is registered in sys.modules first: a @dataclass in the
     loaded module looks its own module up there, and fails to load without it."""
@@ -858,7 +897,8 @@ def walk(root: pathlib.Path):
 
 
 DETECTORS = (check_hooks, check_seats, check_tiers, check_refs, check_routing, check_purpose,
-             check_nested, check_structure, check_instruction_length, check_board, check_skills, check_specs)
+             check_nested, check_structure, check_instruction_length, check_board, check_skills, check_specs,
+             check_model_override)
 
 
 def run(root: pathlib.Path, stage: str = "full") -> list[Finding]:
@@ -953,6 +993,8 @@ MUTANTS: tuple[tuple[str, dict[str, str | None]], ...] = (
     ("structure", {"docs/architecture": None}),
     ("instruction-length", {"CLAUDE.md": "@AGENTS.md\n" + "line\n" * 192}),
     ("board", {"docs/tasks/pending": None}),
+    ("model-override", {".claude/settings.local.json": json.dumps(
+        {"env": {"CLAUDE_CODE_SUBAGENT_MODEL": "haiku"}})}),
 )
 # Mutants that need a working sibling script: the real board-check / skill-check.
 SIBLING_MUTANTS = (
@@ -1012,6 +1054,13 @@ def self_test() -> list[str]:
         _build(d, {"CLAUDE.md": "@AGENTS.md\n" + "line\n" * 191})
         if any(f.check == "instruction-length" for f in run(d)):
             dead.append("`instruction-length` fired on a pair one line under the budget")
+        # A warning reports but never fails: the exit code reads errors() only.
+        d = base / "warn-only"
+        _build(d, FIXTURE)
+        _build(d, dict(MUTANTS)["model-override"])
+        got = run(d)
+        if errors(got) or not any(f.check == "model-override" for f in got):
+            dead.append("a model-override warning failed the run, or did not report")
         # The scaffold stage must drop the routing check and nothing else.
         d = base / f"m{len(cases)}"
         _build(d, FIXTURE)
@@ -1019,6 +1068,11 @@ def self_test() -> list[str]:
         if any(f.check == "routing" for f in run(d, "scaffold")):
             dead.append("--stage scaffold still reports routing")
     return dead
+
+
+def errors(findings: list[Finding]) -> list[Finding]:
+    """The findings that fail the run: everything but a warning."""
+    return [f for f in findings if f.check not in WARN_CHECKS]
 
 
 # ----------------------------------------------------------------------------------- main
@@ -1029,13 +1083,16 @@ def report(root: pathlib.Path, findings: list[Finding], stage: str) -> str:
         if cid in skip:
             continue
         mine = [f for f in findings if f.check == cid]
-        lines.append(f"  {'FAIL' if mine else 'pass'}  {cid:<18} {title}"
+        state = ("warn" if cid in WARN_CHECKS else "FAIL") if mine else "pass"
+        lines.append(f"  {state}  {cid:<18} {title}"
                      + (f" ({len(mine)})" if mine else ""))
         for f in mine:
             lines.append(f"        {f.where()}  {f.message}")
             lines.append(f"            fix: {f.fix}")
-    lines.append(f"harness-check: {len(findings)} finding(s)" if findings
-                 else "harness-check: clean - every link resolves")
+    bad, warn = errors(findings), len(findings) - len(errors(findings))
+    lines.append((f"harness-check: {len(bad)} finding(s)" if bad
+                  else "harness-check: clean - every link resolves")
+                 + (f", {warn} warning(s)" if warn else ""))
     return "\n".join(lines)
 
 
@@ -1060,16 +1117,18 @@ def main() -> int:
         skip = STAGE_SKIPS.get(args.stage, set())
         print(json.dumps({
             "version": 1, "tool": "harness-check", "root": root.as_posix(), "stage": args.stage,
-            "ok": not findings,
+            "ok": not errors(findings),
             "checks": [{"id": c, "title": t,
-                        "status": "fail" if any(f.check == c for f in findings) else "pass",
+                        "status": ("pass" if not any(f.check == c for f in findings)
+                                   else "warn" if c in WARN_CHECKS else "fail"),
                         "findings": sum(f.check == c for f in findings)}
                        for c, t in CHECKS.items() if c not in skip],
-            "findings": [f.to_json() for f in findings],
+            "findings": [f.to_json() for f in errors(findings)],
+            "warnings": [f.to_json() for f in findings if f.check in WARN_CHECKS],
         }, indent=2, sort_keys=True))
     else:
         print(report(root, findings, args.stage))
-    return 1 if findings else 0
+    return 1 if errors(findings) else 0
 
 
 if __name__ == "__main__":

@@ -75,11 +75,11 @@ BASH = find_bash()
 
 # Cases the suite runs per hook flavor. Asserted against the real count at the end of
 # main(), and read by scripts/check_numbers.py to police every published badge.
-CASES_PER_FLAVOR = 430
+CASES_PER_FLAVOR = 435
 # The same total split by intent. Quoted separately in the deck and the outline, so it needs its
 # own assertion: MUST_BLOCK + MUST_ALLOW == CASES_PER_FLAVOR is checked alongside them.
-MUST_BLOCK_PER_FLAVOR = 219
-MUST_ALLOW_PER_FLAVOR = 211
+MUST_BLOCK_PER_FLAVOR = 222
+MUST_ALLOW_PER_FLAVOR = 213
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SKILL = ROOT / "harness-bootstrap"
@@ -273,6 +273,10 @@ def suite(repo: str, feature_repo: str) -> list[tuple]:
         ("allow: spawn a roster seat",       "guard-agent-spawn", 0, p("Agent", subagent_type="code-reviewer", prompt="review the diff for TASK-001")),
         ("allow: write seat with a task",    "guard-agent-spawn", 0, p("Agent", subagent_type="qa-test", prompt="TASK-001: run the suite, log results")),
         ("allow: allowlisted Explore",       "guard-agent-spawn", 0, p("Agent", subagent_type="Explore", prompt="find the auth module")),
+        # A fork is the session split in two (its tools, model, hooks and context), and Claude Code
+        # ignores a model override on it; spawn-allowlist ships it. Only the exact type name.
+        ("allow: a fork of the session",     "guard-agent-spawn", 0, p("Agent", subagent_type="fork", description="Investigate the parser", prompt="Look at the parser and report what it rejects")),
+        ("spawn: a lookalike of fork",       "guard-agent-spawn", 2, p("Agent", subagent_type="forked", prompt="Look at the parser")),
         # The orchestrator registers the tasks, so it cannot be asked for one first (the G1 dead
         # end: every opted-in mission stopped at its first dispatch).
         ("allow: orchestrator, no task yet", "guard-agent-spawn", 0, p("Agent", subagent_type="orchestrator", prompt="mission: add audit logging to billing and reporting")),
@@ -665,6 +669,22 @@ def optin_hook_cases(repo: str, feature_repo: str) -> list[tuple]:
          {"setup_files": {".claude/state/config-guard/user_settings.deny": "Read(**/.env)\n",
                           ".claude/state/cfg-moredeny.json":
                           '{"permissions": {"deny": ["Read(**/.env)", "Bash(curl:*)"]}}\n'}}),
+        # guard-config: an env key that re-prices every pinned seat at once (#69).
+        ("config: env forces the subagent model", "guard-config", 2,
+         ev("ConfigChange", source="local_settings",
+            file_path=repo + "/.claude/state/cfg-submodel.json"),
+         {"setup_files": {".claude/state/cfg-submodel.json":
+                          '{"env": {"CLAUDE_CODE_SUBAGENT_MODEL": "haiku"}}\n'}}),
+        ("config: env sets every seat's effort", "guard-config", 2,
+         ev("ConfigChange", source="user_settings",
+            file_path=repo + "/.claude/state/cfg-effort.json"),
+         {"setup_files": {".claude/state/cfg-effort.json":
+                          '{"env": {"DEBUG": "1", "CLAUDE_CODE_SUBAGENT_EFFORT": "low"}}\n'}}),
+        ("allow: an unrelated env key", "guard-config", 0,
+         ev("ConfigChange", source="local_settings",
+            file_path=repo + "/.claude/state/cfg-env.json"),
+         {"setup_files": {".claude/state/cfg-env.json":
+                          '{"env": {"CLAUDE_CODE_MAX_OUTPUT_TOKENS": "8000"}}\n'}}),
         ("allow: an interpreter rule is not a shell", "guard-config", 0,
          ev("ConfigChange", source="local_settings",
             file_path=repo + "/.claude/state/cfg-python.json"),

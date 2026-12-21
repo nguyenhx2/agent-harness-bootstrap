@@ -20,7 +20,8 @@
 #   message this hook prints.
 #
 # Read-only built-in types may be permitted in .claude/hooks/spawn-allowlist (one name per line,
-# '#' comments). The shipped default allows Explore and Plan - both read-only - and nothing else.
+# '#' comments). The shipped default allows Explore and Plan - both read-only - and fork, which
+# is the session itself (its tools, model and hooks), and nothing else.
 #
 # Contract: reads the PreToolUse JSON payload on stdin. exit 2 = BLOCK (message on stderr, shown
 # to Claude); exit 0 = allow.

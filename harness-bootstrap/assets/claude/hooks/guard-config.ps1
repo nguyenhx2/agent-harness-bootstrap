@@ -7,9 +7,10 @@
 # PowerShell, a wildcard-only specifier such as Bash(**) or Bash(*:*), or a shell or wrapper by
 # name such as Bash(bash:*) or Bash(sh -c:*)), removes a rule from permissions.deny (compared with
 # the last accepted list in .claude/state/config-guard/, or HEAD for project settings), unregisters
-# a hook still installed in .claude/hooks/ (project settings), or deletes .claude/settings.json.
-# The blocked change stays on disk and loads
-# in the next session. Claude Code shows a blocked ConfigChange to nobody, so every refusal is also
+# a hook still installed in .claude/hooks/ (project settings), deletes .claude/settings.json, or
+# sets an env override of every seat's pinned model or effort (CLAUDE_CODE_SUBAGENT_MODEL,
+# CLAUDE_CODE_SUBAGENT_MODEL_FORCE, CLAUDE_CODE_EFFORT_LEVEL, CLAUDE_CODE_SUBAGENT_EFFORT). The
+# blocked change stays on disk and loads in the next session. Claude Code shows a blocked ConfigChange to nobody, so every refusal is also
 # appended to .claude/state/config-guard.log.
 #
 # WHY BLOCK: see guard-config.sh.
@@ -112,6 +113,16 @@ if ($cfg -isnot [System.Management.Automation.PSCustomObject]) {
 if ($cfg.disableAllHooks -eq $true) { Refuse 'disableAllHooks: true switches off every guardrail hook.' }
 if ($cfg.permissions -and [string]$cfg.permissions.defaultMode -ceq 'bypassPermissions') {
     Refuse 'defaultMode bypassPermissions removes every permission prompt.'
+}
+# An env entry that re-prices every pinned seat at once; guard-agent-spawn never sees it, because no
+# dispatch changes.
+if ($cfg.env -is [System.Management.Automation.PSCustomObject]) {
+    $envNames = @($cfg.env.PSObject.Properties | ForEach-Object { $_.Name })
+    foreach ($var in @('CLAUDE_CODE_SUBAGENT_MODEL', 'CLAUDE_CODE_SUBAGENT_MODEL_FORCE', 'CLAUDE_CODE_EFFORT_LEVEL', 'CLAUDE_CODE_SUBAGENT_EFFORT')) {
+        if ($envNames -ccontains $var) {
+            Refuse "env $var overrides the model or effort every roster seat pins in its frontmatter, so the cost and capability decided in .claude/rules/model-tiers.md stop applying."
+        }
+    }
 }
 if ($cfg.permissions -and $cfg.permissions.allow) {
     foreach ($a in @($cfg.permissions.allow)) {

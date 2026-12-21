@@ -16,6 +16,10 @@
 #     shape of a guard silenced by deleting its registration instead of through /harness-toggle
 #     (which moves the file out and drops the registration together, and so passes this check)
 #   - deleting .claude/settings.json outright
+#   - an `env` entry that re-prices every pinned seat at once: CLAUDE_CODE_SUBAGENT_MODEL,
+#     CLAUDE_CODE_SUBAGENT_MODEL_FORCE, CLAUDE_CODE_EFFORT_LEVEL, CLAUDE_CODE_SUBAGENT_EFFORT.
+#     guard-agent-spawn keeps a dispatch from overriding a seat's model; these do it for every
+#     dispatch without any of them changing, so that guard never sees it.
 # A blocked change is not applied to the RUNNING session. It is still on disk, so the next session
 # loads it: this guard stops an agent - or a prompt injection driving one - from switching off its
 # own guardrails mid-task, and a person who really means the change restarts the session.
@@ -117,13 +121,15 @@ fail_closed() {
 }
 
 # settings_facts FILE -> lines "disableAllHooks=<true|false>", "defaultMode=<mode>",
-# "allow=<entry>" and "deny=<entry>" (one per rule). Prints "unparseable" if the file is not JSON.
+# "allow=<entry>", "deny=<entry>" (one per rule) and "env=<name>" (one per env key). Prints
+# "unparseable" if the file is not JSON.
 settings_facts() {
   if command -v jq >/dev/null 2>&1; then
     jq -r '"disableAllHooks=" + ((.disableAllHooks // false) | tostring),
            "defaultMode=" + ((.permissions.defaultMode // "") | tostring),
            ((.permissions.allow // [])[] | "allow=" + tostring),
-           ((.permissions.deny // [])[] | "deny=" + tostring)' "$1" 2>/dev/null || echo unparseable
+           ((.permissions.deny // [])[] | "deny=" + tostring),
+           ((.env // {}) | if type == "object" then keys[] else empty end | "env=" + .)' "$1" 2>/dev/null || echo unparseable
   elif command -v perl >/dev/null 2>&1; then
     perl -0777 -MJSON::PP -e '
       local $/; open(my $fh, "<", $ARGV[0]) or do { print "unparseable\n"; exit 0 };
@@ -135,6 +141,7 @@ settings_facts() {
       print "defaultMode=" . (defined $p->{defaultMode} && !ref $p->{defaultMode} ? $p->{defaultMode} : "") . "\n";
       if (ref($p->{allow}) eq "ARRAY") { for (@{$p->{allow}}) { print "allow=$_\n" unless ref } }
       if (ref($p->{deny}) eq "ARRAY") { for (@{$p->{deny}}) { print "deny=$_\n" unless ref } }
+      if (ref($d->{env}) eq "HASH") { print "env=$_\n" for sort keys %{$d->{env}} }
     ' "$1" 2>/dev/null
   elif command -v python3 >/dev/null 2>&1; then
     python3 -c '
@@ -152,6 +159,8 @@ for a in p.get("allow") or []:
     if isinstance(a, str): print("allow=" + a)
 for a in p.get("deny") or []:
     if isinstance(a, str): print("deny=" + a)
+if isinstance(d.get("env"), dict):
+    for k in sorted(d["env"]): print("env=" + k)
 ' "$1" 2>/dev/null
   else
     echo unparseable
@@ -267,6 +276,9 @@ facts=$(settings_facts "$file")
 printf '%s\n' "$facts" | grep -qx 'unparseable' && refuse "${file##*/} does not parse as a JSON object, so this guard cannot check it."
 printf '%s\n' "$facts" | grep -qx 'disableAllHooks=true' && refuse "disableAllHooks: true switches off every guardrail hook."
 printf '%s\n' "$facts" | grep -qx 'defaultMode=bypassPermissions' && refuse "defaultMode bypassPermissions removes every permission prompt."
+for var in CLAUDE_CODE_SUBAGENT_MODEL CLAUDE_CODE_SUBAGENT_MODEL_FORCE CLAUDE_CODE_EFFORT_LEVEL CLAUDE_CODE_SUBAGENT_EFFORT; do
+  printf '%s\n' "$facts" | grep -qx "env=$var" && refuse "env $var overrides the model or effort every roster seat pins in its frontmatter, so the cost and capability decided in .claude/rules/model-tiers.md stop applying."
+done
 while IFS= read -r rule; do
   [ -n "$rule" ] || continue
   unrestricted_shell "$rule" && refuse "the allow rule '$rule' pre-approves every command (a bare wildcard, or a shell or wrapper launched by name)."
