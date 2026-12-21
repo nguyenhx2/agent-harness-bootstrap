@@ -143,7 +143,14 @@ pub fn atomic_write(path: &Path, content: &str) -> std::io::Result<()> {
 /// A path toggle is about to write, move or create, refused (403) when it
 /// resolves outside the repository through a link. See contain.rs.
 fn guard(root: &Path, p: &Path) -> Result<PathBuf, ToggleError> {
-    crate::contain::within_root(root, p).map_err(|m| err(403, m))
+    // The entry, not what a link at the end points to: a quarantined hook that
+    // is a link moves as a link.
+    crate::contain::entry_within_root(root, p).map_err(|m| err(403, m))
+}
+
+/// A harness file toggle is about to rewrite: contained, and not a link (403).
+fn wguard(root: &Path, p: &Path) -> Result<PathBuf, ToggleError> {
+    crate::contain::writable_file(root, p).map_err(|m| err(403, m))
 }
 
 /// Canonical form for disabled.json: sorted keys at every depth, indent 2,
@@ -187,7 +194,7 @@ fn save_disabled(root: &Path, mut entries: Vec<Value>) -> Result<(), ToggleError
         )
     });
     let doc = json!({"disabled": entries, "version": 1});
-    let p = guard(root, &root.join(".claude").join("disabled.json"))?;
+    let p = wguard(root, &root.join(".claude").join("disabled.json"))?;
     atomic_write(&p, &canonical_sorted(&doc))
         .map_err(|e| err(500, format!("write disabled.json: {e}")))
 }
@@ -378,7 +385,7 @@ fn load_settings(root: &Path) -> Result<Option<Map<String, Value>>, ToggleError>
 }
 
 fn write_settings(root: &Path, settings: &Map<String, Value>) -> Result<(), ToggleError> {
-    let sp = guard(root, &root.join(".claude").join("settings.json"))?;
+    let sp = wguard(root, &root.join(".claude").join("settings.json"))?;
     atomic_write(&sp, &pretty_preserve(&Value::Object(settings.clone())))
         .map_err(|e| err(500, format!("write settings.json: {e}")))
 }
@@ -633,7 +640,9 @@ pub fn canonicalize_settings(root: &Path) -> std::io::Result<()> {
     if sp.is_file() {
         let txt = fs::read_to_string(&sp)?;
         if let Ok(v) = serde_json::from_str::<Value>(&txt) {
-            fs::write(&sp, pretty_preserve(&v))?;
+            let sp = crate::contain::writable_file(root, &sp)
+                .map_err(|m| std::io::Error::new(std::io::ErrorKind::PermissionDenied, m))?;
+            atomic_write(&sp, &pretty_preserve(&v))?;
         }
     }
     Ok(())

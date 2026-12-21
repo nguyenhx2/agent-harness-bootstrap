@@ -424,8 +424,9 @@ fn resolve_command(root: &Path, name: &str) -> Result<PathBuf, String> {
         ));
     }
     // The name cannot climb, but a symlinked `.claude/commands` could still
-    // carry it out of the repository.
-    crate::contain::within_root(root, &p)
+    // carry it out of the repository, and a linked command file would be
+    // written through.
+    crate::contain::writable_file(root, &p)
 }
 
 /// Directory listing for the folder picker: subdirectory NAMES, a parent link,
