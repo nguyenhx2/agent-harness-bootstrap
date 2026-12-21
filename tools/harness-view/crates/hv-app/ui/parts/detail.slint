@@ -13,7 +13,7 @@ import { TipTrigger } from "../common/tip.slint";
 import { Selection } from "../globals.slint";
 import { MarkdownBlocks, MdBlock } from "markdown.slint";
 import { LineTree, TreeLine } from "linetree.slint";
-import { EditorState, TogglePanel } from "editors.slint";
+import { EditorState } from "editors.slint";
 
 export { MdBlock, MdRow } from "markdown.slint";
 export { TreeLine } from "linetree.slint";
@@ -236,7 +236,6 @@ export component DetailPane inherits VerticalLayout {
                     clicked => { DetailState.toggle(); }
                 }
             }
-            if EditorState.toggle-open && EditorState.toggle-node == DetailState.id: TogglePanel { }
             if EditorState.notice != "": InfoBar {
                 severity: "success";
                 message: EditorState.notice;

@@ -1,19 +1,35 @@
 // A confirmation (slice S1), used by every write that asks first. The hard tier asks the user to
 // type a phrase, as /harness-toggle does: the button stays disabled until it matches.
+//
+// Any page can ask it: src/confirm.rs routes `accepted` and `cancelled` to the handler that page
+// registered for `purpose`. A page that wants a reason fills `note-label`; one that writes files
+// lists them in `items`; a write that failed leaves the dialog open with `problem` set.
 
 import { LineEdit } from "std-widgets.slint";
 import { Theme } from "../common/theme.slint";
 import { MetaDialog } from "../common/dialog.slint";
 import { Btn } from "../common/button.slint";
+import { InfoBar } from "../common/infobar.slint";
 
 export global ConfirmDialogState {
+    // Which page's question this is; "" closes on either answer and does nothing else.
+    in property <string> purpose;
     in property <string> title;
     in property <string> message;
     in property <string> confirm-text;
     in property <bool> danger;
+    // Shown above the list of items, e.g. "Files it changes".
+    in property <string> items-label;
+    // Paths, shown one per line in the monospace face.
+    in property <[string]> items;
+    // Non-empty: a free-text field with this label, kept in `note`.
+    in property <string> note-label;
+    in-out property <string> note;
     // Empty for a soft confirmation; else the exact text the user must type.
     in property <string> phrase;
     in-out property <string> typed;
+    // Why the last attempt did not go through; the dialog stays open.
+    in property <string> problem;
     callback accepted();
     callback cancelled();
 }
@@ -21,13 +37,45 @@ export global ConfirmDialogState {
 export component ConfirmDialog inherits MetaDialog {
     title: ConfirmDialogState.title;
     close => { ConfirmDialogState.cancelled(); }
+    // Nothing stretches: in a full-window dialog the space left over goes above the buttons.
     VerticalLayout {
         spacing: 12px;
         Text {
             text: ConfirmDialogState.message;
             wrap: word-wrap;
+            vertical-stretch: 0;
+        }
+        if ConfirmDialogState.items.length > 0: VerticalLayout {
+            vertical-stretch: 0;
+            spacing: 2px;
+            Text {
+                text: ConfirmDialogState.items-label;
+                color: Theme.muted-text;
+                font-size: 12px;
+            }
+            for f in ConfirmDialogState.items: Text {
+                text: f;
+                font-family: Theme.mono-font;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+        }
+        if ConfirmDialogState.note-label != "": VerticalLayout {
+            vertical-stretch: 0;
+            spacing: 4px;
+            Text {
+                text: ConfirmDialogState.note-label;
+                font-size: 12px;
+                color: Theme.muted-text;
+                wrap: word-wrap;
+            }
+            LineEdit {
+                text <=> ConfirmDialogState.note;
+                accessible-label: ConfirmDialogState.note-label;
+            }
         }
         if ConfirmDialogState.phrase != "": VerticalLayout {
+            vertical-stretch: 0;
             spacing: 6px;
             Text {
                 text: @tr("Type {} to confirm.", ConfirmDialogState.phrase);
@@ -38,7 +86,15 @@ export component ConfirmDialog inherits MetaDialog {
                 accessible-label: @tr("Confirmation phrase");
             }
         }
+        if ConfirmDialogState.problem != "": InfoBar {
+            severity: "critical";
+            title: @tr("Not changed");
+            message: ConfirmDialogState.problem;
+            vertical-stretch: 0;
+        }
+        Rectangle { vertical-stretch: 1; }
         HorizontalLayout {
+            vertical-stretch: 0;
             spacing: 8px;
             alignment: end;
             Btn {

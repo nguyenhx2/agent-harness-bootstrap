@@ -15,6 +15,7 @@ mod ui {
 pub use ui::*;
 
 mod app;
+mod confirm;
 mod convert;
 mod dev;
 mod jobs;

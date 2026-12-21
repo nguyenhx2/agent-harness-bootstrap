@@ -8,11 +8,6 @@ import { MetaDialog } from "../common/dialog.slint";
 import { Btn, RowAction } from "../common/button.slint";
 import { EditorState, EditorFoot, EditorButtons, StepItem } from "../parts/editors.slint";
 
-// The editors' state lives in parts/editors.slint, shared by the four dialogs and the detail
-// pane. ui/app.slint re-exports only the dialog globals it already names, so the shared one
-// reaches Rust under this file's name.
-export { EditorState as StepsDialogState } from "../parts/editors.slint";
-
 component StepRow inherits VerticalLayout {
     in property <StepItem> step;
     property <bool> editing;

@@ -80,6 +80,7 @@ inspected repository merely because it has an expected name.
   `verify-plan.py` and `task.py` run git in the repository, and a repository's own git config can
   name a command.
 - **The editors** (steps, roster, reference, instruction) and the toggle are native operations in
-  the sense of point 2 but keep their own plan, diff and confirmation in the detail pane (slice
-  B2) rather than entries in `operations.json`; the catalogue's one native entry is
-  `graph-write`.
+  the sense of point 2 but keep their own plan and confirmation (slice B2) rather than entries in
+  `operations.json`: each editor shows its diff before the save, and the toggle asks in the shared
+  confirmation dialog with the files it changes and, for a protected item, the typed phrase. The
+  catalogue's one native entry is `graph-write`.

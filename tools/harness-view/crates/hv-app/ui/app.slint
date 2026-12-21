@@ -27,10 +27,11 @@ import { SettingsUpdatesState } from "settings/updates.slint";
 import { SettingsActivityState } from "settings/activity.slint";
 import { SettingsSkillsState } from "settings/skills.slint";
 import { DetailState } from "parts/detail.slint";
+import { EditorState } from "parts/editors.slint";
 
 import { RepoDialog, RepoDialogState } from "dialogs/repo.slint";
 import { ConfirmDialog, ConfirmDialogState } from "dialogs/confirm.slint";
-import { StepsDialog, StepsDialogState } from "dialogs/steps.slint";
+import { StepsDialog } from "dialogs/steps.slint";
 import { RosterDialog, RosterDialogState } from "dialogs/roster.slint";
 import { ReferenceDialog, ReferenceDialogState } from "dialogs/reference.slint";
 import { InstructionDialog, InstructionDialogState } from "dialogs/instruction.slint";
@@ -40,8 +41,8 @@ import { OpRunDialog, OpRunDialogState } from "dialogs/op-run.slint";
 
 export { Theme, Motion, Nav, Repo, Selection, Dialogs, Toasts, StatusBarState, TipHost }
 export { HarnessState, AssessState, PlanState, MapsState, ActivityState, OperationsState, SkillsState, SettingsState, AboutState }
-export { SettingsGeneralState, SettingsUpdatesState, SettingsActivityState, SettingsSkillsState, DetailState }
-export { RepoDialogState, ConfirmDialogState, StepsDialogState, RosterDialogState, ReferenceDialogState }
+export { SettingsGeneralState, SettingsUpdatesState, SettingsActivityState, SettingsSkillsState, DetailState, EditorState }
+export { RepoDialogState, ConfirmDialogState, RosterDialogState, ReferenceDialogState }
 export { InstructionDialogState, UpdateDialogState, OpPlanDialogState, OpRunDialogState }
 
 export component AppWindow inherits Window {
@@ -225,13 +226,14 @@ export component AppWindow inherits Window {
         }
     }
 
-    // Dialogs, one at a time, over everything.
+    // Dialogs, one at a time, over everything. Esc or a click on the scrim closes an editor the
+    // way its Close button does, so hv-core forgets the edit too.
     if Dialogs.open == "repo": RepoDialog { full: narrow; close => { Dialogs.open = ""; } }
     if Dialogs.open == "confirm": ConfirmDialog { full: narrow; }
-    if Dialogs.open == "steps": StepsDialog { full: narrow; close => { Dialogs.open = ""; } }
-    if Dialogs.open == "roster": RosterDialog { full: narrow; close => { Dialogs.open = ""; } }
-    if Dialogs.open == "reference": ReferenceDialog { full: narrow; close => { Dialogs.open = ""; } }
-    if Dialogs.open == "instruction": InstructionDialog { full: narrow; close => { Dialogs.open = ""; } }
+    if Dialogs.open == "steps": StepsDialog { full: narrow; close => { EditorState.close(); } }
+    if Dialogs.open == "roster": RosterDialog { full: narrow; close => { EditorState.close(); } }
+    if Dialogs.open == "reference": ReferenceDialog { full: narrow; close => { EditorState.close(); } }
+    if Dialogs.open == "instruction": InstructionDialog { full: narrow; close => { EditorState.close(); } }
     if Dialogs.open == "update": UpdateDialog { full: narrow; close => { Dialogs.open = ""; } }
     if Dialogs.open == "op-plan": OpPlanDialog { full: narrow; close => { Dialogs.open = ""; } }
     if Dialogs.open == "op-run": OpRunDialog { full: narrow; close => { Dialogs.open = ""; } }
