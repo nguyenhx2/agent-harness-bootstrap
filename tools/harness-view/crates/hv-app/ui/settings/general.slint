@@ -1,0 +1,91 @@
+// Settings, General section: language, theme, renderer, data folder (slice S1).
+
+import { Theme } from "../common/theme.slint";
+import { SettingsCard } from "../common/card.slint";
+import { FitComboBox } from "../common/combo.slint";
+import { InfoBar } from "../common/infobar.slint";
+import { WindowSize } from "../globals.slint";
+
+export global SettingsGeneralState {
+    in property <[string]> languages;
+    in property <int> language;
+    in property <[string]> themes;
+    in property <int> theme;
+    in property <[string]> renderers;
+    in property <int> renderer;
+    in property <string> data-dir;
+    in property <string> problem;
+    callback set-language(int);
+    callback set-theme(int);
+    callback set-renderer(int);
+}
+
+export component SettingsGeneralSection inherits VerticalLayout {
+    // Too narrow for a description beside its control: put the control under the text.
+    property <bool> stack: WindowSize.width < 760px;
+    spacing: 8px;
+    Text {
+        text: @tr("General");
+        font-size: 16px;
+        font-weight: 600;
+    }
+    if SettingsGeneralState.problem != "": InfoBar {
+        severity: "critical";
+        title: @tr("Not saved");
+        message: SettingsGeneralState.problem;
+    }
+    SettingsCard {
+        stacked: root.stack;
+        icon: @image-url("../icons/language.svg");
+        header: @tr("Language");
+        description: @tr("The language of the window. Changes at once.");
+        FitComboBox {
+            label: @tr("Language");
+            model: SettingsGeneralState.languages;
+            current-index: SettingsGeneralState.language;
+            selected => {
+                SettingsGeneralState.set-language(self.current-index);
+            }
+        }
+    }
+    SettingsCard {
+        stacked: root.stack;
+        icon: @image-url("../icons/sun.svg");
+        header: @tr("Theme");
+        description: @tr("Light, dark, or the same as the system.");
+        FitComboBox {
+            label: @tr("Theme");
+            model: SettingsGeneralState.themes;
+            current-index: SettingsGeneralState.theme;
+            selected => {
+                SettingsGeneralState.set-theme(self.current-index);
+            }
+        }
+    }
+    SettingsCard {
+        stacked: root.stack;
+        icon: @image-url("../icons/bolt.svg");
+        header: @tr("Renderer");
+        description: @tr("Software drawing works without a GPU driver. Takes effect the next time the app starts.");
+        FitComboBox {
+            label: @tr("Renderer");
+            model: SettingsGeneralState.renderers;
+            current-index: SettingsGeneralState.renderer;
+            selected => {
+                SettingsGeneralState.set-renderer(self.current-index);
+            }
+        }
+    }
+    SettingsCard {
+        stacked: root.stack;
+        icon: @image-url("../icons/folder-open.svg");
+        header: @tr("Data folder");
+        description: @tr("Settings, caches and the log. Set HV_HOME to move it.");
+        Text {
+            text: SettingsGeneralState.data-dir;
+            font-family: Theme.mono-font;
+            wrap: word-wrap;
+            vertical-alignment: center;
+        }
+    }
+}

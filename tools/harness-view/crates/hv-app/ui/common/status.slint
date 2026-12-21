@@ -1,0 +1,154 @@
+// Adapted from ccsk (MIT), ui/app.slint.
+
+import { Palette } from "std-widgets.slint";
+import { Theme, InputMode } from "theme.slint";
+import { Icon } from "icon.slint";
+import { TipHost, TipTrigger } from "tip.slint";
+
+// One clickable part of the status bar (its content: the children, an icon and short text):
+// hover fill, keyboard, a button for screen readers, and `tip` on hover.
+export component StatusItem inherits Rectangle {
+    // What a screen reader says.
+    in property <string> label;
+    in property <string> tip;
+    callback clicked;
+    border-radius: 4px;
+    min-width: lay.preferred-width;
+    horizontal-stretch: 0;
+    background: touch.pressed ? Theme.subtle-pressed : touch.has-hover ? Theme.subtle-hover : transparent;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-description: tip;
+    accessible-action-default => {
+        root.clicked();
+    }
+    lay := HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        spacing: 6px;
+        @children
+    }
+    focus := FocusScope {
+        key-pressed(e) => {
+            InputMode.keyboard = true;
+            if (e.text == " " || e.text == "\n") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            InputMode.keyboard = false;
+            TipHost.shown = false;
+            root.clicked();
+        }
+    }
+    if focus.has-focus && InputMode.keyboard: Rectangle {
+        border-width: Theme.focus-ring-width;
+        border-radius: 4px;
+        border-color: Theme.focus-ring;
+    }
+    TipTrigger {
+        tip: root.tip;
+        hovered: touch.has-hover;
+        ax: root.absolute-position.x;
+        ay: root.absolute-position.y;
+        ah: root.height;
+    }
+}
+
+// The window's status bar. The page-specific items (StatusItem each) are the children, on the
+// left; on the right the bar itself shows a new version (accent colour and an icon, on every
+// width), the errors in the log, and the version. `compact` (narrow windows) keeps the
+// essentials: the words go, the tooltips say the rest.
+export component StatusBar inherits Rectangle {
+    in property <int> errors;
+    in property <string> version;
+    in property <bool> compact;
+    // "available", "downloading" or "installing" shows the update item; anything else hides it.
+    in property <string> update-state;
+    in property <string> update-version;
+    // 0 to 1, while downloading.
+    in property <float> update-progress;
+    callback errors-clicked;
+    callback version-clicked;
+    callback update-clicked;
+
+    height: 28px;
+    background: Theme.pane;
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        padding-top: 2px;
+        padding-bottom: 2px;
+        spacing: 4px;
+        @children
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+        if update-state == "available" || update-state == "downloading" || update-state == "installing": StatusItem {
+            property <string> words: update-state == "downloading" ? @tr("Updating: {}%", round(update-progress * 100))
+                : update-state == "installing" ? @tr("Installing the update")
+                : @tr("Update {} available", update-version);
+            label: @tr("{}. Open About", words);
+            tip: update-state == "available" ? @tr("Version {} is available. Open About to update.", update-version) : words;
+            clicked => {
+                root.update-clicked();
+            }
+            Icon {
+                width: 14px;
+                height: 14px;
+                cross-axis-self-alignment: center;
+                tint: Palette.accent-background;
+                source: update-state == "installing" ? @image-url("../icons/arrow-path.svg") : @image-url("../icons/arrow-down-tray.svg");
+            }
+            Text {
+                text: !compact ? words : update-state == "downloading" ? round(update-progress * 100) + "%" : update-version;
+                font-size: 12px;
+                font-weight: 600;
+                color: Palette.accent-background;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+        if errors > 0: StatusItem {
+            label: @tr("Errors in the log: {}. Open the log", errors);
+            tip: @tr("Open the log");
+            clicked => {
+                root.errors-clicked();
+            }
+            Icon {
+                width: 14px;
+                height: 14px;
+                cross-axis-self-alignment: center;
+                tint: Theme.critical;
+                source: @image-url("../icons/exclamation-triangle.svg");
+            }
+            Text {
+                text: compact ? errors : @tr("Errors: {}", errors);
+                font-size: 12px;
+                color: Theme.critical;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+        if !compact && version != "": StatusItem {
+            label: @tr("Version {}. Open About", version);
+            tip: @tr("Open About");
+            clicked => {
+                root.version-clicked();
+            }
+            Text {
+                text: @tr("Version {}", version);
+                font-size: 12px;
+                color: Theme.muted-text;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+    }
+}

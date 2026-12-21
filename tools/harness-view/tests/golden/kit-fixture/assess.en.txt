@@ -1,0 +1,17 @@
+harness assessment: <ROOT>
+  purposes: research, docs (roster)
+  overall 99/100   high 0  medium 1  low 0
+    Safety           95/100  (1 findings)
+    Cost control     100/100  (0 findings)
+    Traceability     100/100  (0 findings)
+    Board health     100/100  (0 findings)
+    Docs quality     100/100  (0 findings)
+    Contract         100/100  (0 findings)
+
+  fix these first:
+    1. [SAF-14] An active hook (such as `protect-harness`) or a permissions entry guards `.claude/settings*.json` and `.claude/hooks/`. x1  (effort 2, overall after 100)
+
+  findings, worst first:
+    [medium SAF-14] nothing guards the hooks and settings the guardrails live in
+        at: .claude/settings.json:69
+        fix: Install `protect-harness` (`/harness-update` adds it) and register it on PreToolUse with matcher `Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell` in `.claude/settings.json`.

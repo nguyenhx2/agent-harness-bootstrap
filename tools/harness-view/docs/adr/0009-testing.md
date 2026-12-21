@@ -63,3 +63,13 @@ repository's own rule: a gate is not trusted until it has been seen to fail.
 - A page cannot be merged without presets, so it can always be reviewed from a picture.
 - Linux CI needs a virtual display for the smoke test; that is the only display-bound test.
 - The dev variables do nothing in a release build, so they are not an attack surface.
+
+## Note (slice S1, 2026-12-22): how the sandbox is enforced
+
+The panic rule covers `cfg(test)` and the `testkit` feature of `hv-core`. Integration tests of
+`hv-core` and every test of `hv-app` enable that feature through a dev-dependency, so a test in any
+crate that reaches `paths::data_dir()` or `paths::claude_dir()` outside a `Sandbox` stops. Because
+the environment is process-wide, sandboxes are serialised by a lock; a test holds one for its
+whole run. The golden files are compared on a copy of each fixture as its committed LF bytes: the
+graph records file sizes, and a Windows `core.autocrlf` checkout would otherwise give different
+bytes on different systems.

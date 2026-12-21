@@ -1,0 +1,155 @@
+// Adapted from ccsk (MIT), ui/app.slint.
+
+import { Palette } from "std-widgets.slint";
+import { Theme, InputMode } from "theme.slint";
+import { Icon } from "icon.slint";
+import { TipTrigger } from "tip.slint";
+
+// A filter choice in a row of chips (a tab strip): the name, an optional count and an optional
+// coloured dot (a node kind's colour, say). Sized to its content; place several in a
+// FlexboxLayout so a row that runs out of room wraps between chips, never inside one.
+export component FilterChip inherits Rectangle {
+    in property <string> text;
+    in property <int> count;
+    // A choice without a count.
+    in property <bool> no-count;
+    in property <bool> selected;
+    // A coloured dot before the text.
+    in property <bool> has-dot;
+    in property <color> dot;
+    callback clicked;
+
+    height: 32px;
+    min-width: lay.preferred-width;
+    preferred-width: lay.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: 4px;
+    background: selected ? Theme.selected-fill : touch.has-hover ? Theme.subtle-hover : transparent;
+    accessible-role: tab;
+    accessible-label: no-count ? text : text + " " + count;
+    accessible-item-selected: selected;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    lay := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 6px;
+        if has-dot: Rectangle {
+            width: 8px;
+            height: 8px;
+            border-radius: 4px;
+            background: dot;
+            cross-axis-self-alignment: center;
+        }
+        Text {
+            text: root.text;
+            font-size: 14px;
+            font-weight: selected ? 600 : 400;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        if !no-count: Text {
+            text: count;
+            font-size: 12px;
+            color: Theme.muted-text;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+
+    if selected: Rectangle {
+        y: parent.height - 3px;
+        height: 3px;
+        width: 16px;
+        border-radius: 1.5px;
+        background: Palette.accent-background;
+    }
+
+    focus := FocusScope {
+        key-pressed(e) => {
+            InputMode.keyboard = true;
+            if (e.text == " " || e.text == "\n") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            InputMode.keyboard = false;
+            root.clicked();
+        }
+    }
+
+    // Fluent focus visual, keyboard only.
+    if focus.has-focus && InputMode.keyboard: Rectangle {
+        border-width: Theme.focus-ring-width;
+        border-radius: 4px;
+        border-color: Theme.focus-ring;
+    }
+}
+
+// A status: icon and word in its colour on a tinted pill, never colour alone.
+// `status`: "success" | "caution" | "critical" | "attention" | anything else neutral (see
+// Theme.status-color). `icon` overrides the status's own icon; `tint` its colour.
+// Sized to its content; elided only in a column dragged narrower than the word, the word then in
+// the tooltip.
+export component StatusPill inherits Rectangle {
+    in property <string> status;
+    in property <string> label;
+    in property <image> icon: status == "success" ? @image-url("../icons/check-circle.svg")
+        : status == "caution" ? @image-url("../icons/exclamation-triangle.svg")
+        : status == "critical" ? @image-url("../icons/x-circle.svg")
+        : status == "attention" ? @image-url("../icons/arrow-path.svg")
+        : @image-url("../icons/information-circle.svg");
+    in property <color> tint: Theme.status-color(status);
+    in property <string> font-family: Theme.mono-font;
+    height: 24px;
+    min-width: 32px;
+    preferred-width: lay.preferred-width;
+    max-width: lay.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: 12px;
+    background: tint.with-alpha(0.14);
+    accessible-role: text;
+    accessible-label: label;
+    lay := HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 10px;
+        spacing: 6px;
+        Icon {
+            source: root.icon;
+            tint: root.tint;
+            width: 14px;
+            height: 14px;
+            cross-axis-self-alignment: center;
+        }
+        Text {
+            text: label;
+            font-family: root.font-family;
+            font-size: 13px;
+            font-weight: 600;
+            color: tint;
+            vertical-alignment: center;
+            overflow: elide;
+            min-width: 0px;
+            accessible-role: none;
+        }
+    }
+    // Only when elided, so a pill in a clickable row does not take the row's clicks otherwise.
+    if root.width < lay.preferred-width - 0.5px: Rectangle {
+        touch := TouchArea { }
+        TipTrigger {
+            tip: root.label;
+            hovered: touch.has-hover;
+            ax: root.absolute-position.x;
+            ay: root.absolute-position.y;
+            ah: root.height;
+        }
+    }
+}

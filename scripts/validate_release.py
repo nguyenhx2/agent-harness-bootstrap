@@ -16,14 +16,18 @@ With a version argument, additionally:
 Exit 0 = clean (prints one summary line). Exit 1 = problems (printed one per line).
 
     py -3.13 scripts/validate_release.py           # structure + sync only
-    py -3.13 scripts/validate_release.py 1.8.0     # plus: both skills carry a 1.8.0 entry
+    py -3.13 scripts/validate_release.py 1.8.0     # plus: both skills carry a 1.8.0 entry,
+                                                   # and every Japanese UI string is translated
+    py -3.13 scripts/validate_release.py --self-test
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import pathlib
 import re
 import sys
+import tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SKILLS = ("harness-bootstrap", "spec-builder")
@@ -45,6 +49,75 @@ def skill_md_version(path: pathlib.Path) -> str | None:
     text = path.read_text(encoding="utf-8")
     m = re.search(r"^version:\s*(.+?)\s*$", text, re.MULTILINE)
     return m.group(1).lstrip("vV") if m else None
+
+
+def check_workspace(tool: pathlib.Path, expected: str | None) -> list[str]:
+    """The harness-view workspace carries one version, and Cargo.lock agrees with it.
+
+    - the root Cargo.toml has `[workspace.package] version = "X.Y.Z"`, equal to `expected`;
+    - every crate under `crates/` takes `version.workspace = true` - a crate with a literal version
+      of its own is the drift this exists to stop, even when the number happens to match today;
+    - Cargo.lock lists every workspace package at that version. The release builds with --locked,
+      which refuses to update the lock, so a stale entry fails all four platform builds AFTER the
+      tag is pushed. That happened on v1.12.1.
+    """
+    rel = "tools/harness-view"
+    errs: list[str] = []
+    root_toml = tool / "Cargo.toml"
+    if not root_toml.is_file():
+        return [f"{rel}/Cargo.toml is missing - the binaries' version and licence come from it, "
+                "so nothing about them was checked"]
+    try:
+        root = tomllib.loads(root_toml.read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as e:
+        return [f"{rel}/Cargo.toml does not parse: {e}"]
+    ws_v = root.get("workspace", {}).get("package", {}).get("version")
+    if not isinstance(ws_v, str) or not re.fullmatch(r"\d+\.\d+\.\d+", ws_v):
+        return [f"{rel}/Cargo.toml has no [workspace.package] version = \"X.Y.Z\""]
+    if expected and ws_v != expected:
+        errs.append(f"{rel}/Cargo.toml is {ws_v} but the repo version is {expected} - bump it, "
+                    "or the released binaries report the wrong version")
+
+    packages: list[str] = []
+    crates = sorted(p for p in (tool / "crates").glob("*/Cargo.toml"))
+    if not crates:
+        errs.append(f"{rel}/crates/ holds no crate - the workspace has nothing to release")
+    for man in crates:
+        where = man.relative_to(tool).as_posix()
+        try:
+            pkg = tomllib.loads(man.read_text(encoding="utf-8")).get("package", {})
+        except tomllib.TOMLDecodeError as e:
+            errs.append(f"{rel}/{where} does not parse: {e}")
+            continue
+        name = pkg.get("name")
+        if not isinstance(name, str):
+            errs.append(f"{rel}/{where} has no package name")
+            continue
+        packages.append(name)
+        if pkg.get("version") != {"workspace": True}:
+            errs.append(f"{rel}/{where}: package `{name}` sets its own version "
+                        f"({pkg.get('version')!r}) - use `version.workspace = true`, the "
+                        "workspace has one version")
+
+    lock = tool / "Cargo.lock"
+    if not lock.is_file():
+        errs.append(f"{rel}/Cargo.lock is missing - the release builds with --locked")
+        return errs
+    try:
+        locked = tomllib.loads(lock.read_text(encoding="utf-8")).get("package", [])
+    except tomllib.TOMLDecodeError as e:
+        return errs + [f"{rel}/Cargo.lock does not parse: {e}"]
+    local = {p.get("name"): p.get("version") for p in locked if "source" not in p}
+    for name in packages:
+        got = local.get(name)
+        if got is None:
+            errs.append(f"{rel}/Cargo.lock has no entry for the workspace package `{name}` - "
+                        "`cargo update --workspace` regenerates it")
+        elif got != ws_v:
+            errs.append(f"{rel}/Cargo.lock says `{name}` is {got} but the workspace is {ws_v} - "
+                        "run `cargo update --workspace`, or the release workflow's "
+                        "`cargo build --locked` fails on every platform")
+    return errs
 
 
 def load_object(path: pathlib.Path, root: pathlib.Path, errs: list[str]) -> dict | None:
@@ -127,50 +200,25 @@ def validate(root: pathlib.Path, required: str | None) -> tuple[list[str], dict[
                 f"SKILL.md frontmatter says {skill_v} - bump one to match the other"
             )
 
-    # The native viewer ships as a release artifact with its version compiled into the
-    # binary (Windows VERSIONINFO, `--version`, the served page footer). Cargo.toml is
-    # the only place that number comes from, so a drift here means a downloaded .exe
-    # reports a version the release never had. Checked here rather than left to a human.
-    cargo = root / "tools" / "harness-view" / "Cargo.toml"
-    cargo_v: str | None = None
-    if not cargo.is_file():
-        errs.append("tools/harness-view/Cargo.toml is missing - the binary's version and "
-                    "licence come from it, so nothing about them was checked")
-    else:
-        text = cargo.read_text(encoding="utf-8")
-        m = re.search(r'^version\s*=\s*"(\d+\.\d+\.\d+)"', text, re.M)
-        if not m:
-            errs.append("tools/harness-view/Cargo.toml has no 'version = \"X.Y.Z\"' line")
-        else:
-            cargo_v = m.group(1)
-            expected = required or (next(iter(set(skill_md_versions.values())), None)
-                                    if len(set(skill_md_versions.values())) == 1 else None)
-            if expected and cargo_v != expected:
-                errs.append(
-                    f"tools/harness-view/Cargo.toml is {cargo_v} but the repo version is "
-                    f"{expected} - bump it, or the released binary reports the wrong version"
-                )
+    # The native viewer ships as release artifacts with the version compiled into each binary
+    # (Windows VERSIONINFO, `--version`). tools/harness-view is a Cargo workspace with ONE version,
+    # declared in its root manifest; a drift here means a downloaded .exe reports a version the
+    # release never had. Checked here rather than left to a human.
+    expected = required or (next(iter(set(skill_md_versions.values())), None)
+                            if len(set(skill_md_versions.values())) == 1 else None)
+    errs.extend(check_workspace(root / "tools" / "harness-view", expected))
 
-    # Cargo.lock records the crate's own version too, and the release workflow builds with
-    # --locked, which refuses to update it. Bumping Cargo.toml alone therefore fails all four
-    # platform builds AFTER the tag is pushed, leaving a published release with no binaries.
-    # That happened on v1.12.1. Checked here so the failure lands before the tag instead.
-    lock = root / "tools" / "harness-view" / "Cargo.lock"
-    if not lock.is_file():
-        errs.append("tools/harness-view/Cargo.lock is missing - the release builds with "
-                    "--locked, which needs it")
-    elif cargo_v is not None:
-        m = re.search(r'^name\s*=\s*"harness-view"\s*\nversion\s*=\s*"(\d+\.\d+\.\d+)"',
-                      lock.read_text(encoding="utf-8"), re.M)
-        if not m:
-            errs.append("tools/harness-view/Cargo.lock has no version for the harness-view "
-                        "package - `cargo update -p harness-view` regenerates it")
-        elif m.group(1) != cargo_v:
-            errs.append(
-                f"tools/harness-view/Cargo.lock says {m.group(1)} but Cargo.toml says "
-                f"{cargo_v} - run `cargo update -p harness-view`, or the release workflow's "
-                "`cargo build --locked` fails on every platform"
-            )
+    # A release must not show an English string in the Japanese UI (ADR 0003): with a version
+    # argument the translation gate runs strict. Pull requests run it with --allow-untranslated
+    # from eval.yml instead, so a page can land English text before its translation.
+    gate_py = root / "scripts" / "check_i18n.py"
+    if required and gate_py.is_file():
+        spec = importlib.util.spec_from_file_location("check_i18n", gate_py)
+        if spec is not None and spec.loader is not None:
+            gate = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(gate)
+            problems, _ = gate.check(root / "tools" / "harness-view", allow_untranslated=False)
+            errs.extend(f"i18n: {p}" for p in problems)
 
     # The tool's binaries are attached to the release, so the release body has to describe
     # them. scripts/release_notes.py reads this file; without an entry the download appears
@@ -298,8 +346,11 @@ _FIXTURE = {
     "spec-builder/CHANGELOG.md": "# Changelog\n\n## [1.0.0] - 2026-01-02\n",
     "harness-bootstrap/.claude-plugin/plugin.json": '{"version": "1.0.0", "license": "AGPL-3.0-only"}',
     "spec-builder/.claude-plugin/plugin.json": '{"version": "1.0.0", "license": "AGPL-3.0-only"}',
-    "tools/harness-view/Cargo.toml": '[package]\nname = "harness-view"\nversion = "1.0.0"\n',
-    "tools/harness-view/Cargo.lock": '[[package]]\nname = "harness-view"\nversion = "1.0.0"\n',
+    "tools/harness-view/Cargo.toml": '[workspace]\nmembers = ["crates/*"]\n\n[workspace.package]\nversion = "1.0.0"\n',
+    "tools/harness-view/crates/hv-core/Cargo.toml": '[package]\nname = "hv-core"\nversion.workspace = true\n',
+    "tools/harness-view/crates/hv-cli/Cargo.toml": '[package]\nname = "harness-view"\nversion.workspace = true\n',
+    "tools/harness-view/Cargo.lock": ('[[package]]\nname = "harness-view"\nversion = "1.0.0"\n\n'
+                                      '[[package]]\nname = "hv-core"\nversion = "1.0.0"\n'),
     "tools/harness-view/CHANGELOG.md": "# Changelog\n\n## [1.0.0] - 2026-01-02\n",
     ".claude-plugin/marketplace.json": '{"plugins": [{"name": "harness-bootstrap", "version": "1.0.0"}]}',
     "docs/assets/CAPTURED.json": '{"tool_version": "1.0.0"}',
@@ -312,7 +363,13 @@ _MUTATIONS = {
     "Cargo.toml behind the skills": ("tools/harness-view/Cargo.toml", '"1.0.0"', '"0.9.0"',
                                      "Cargo.toml is 0.9.0 but the repo version"),
     "Cargo.lock behind Cargo.toml": ("tools/harness-view/Cargo.lock", '"1.0.0"', '"0.9.0"',
-                                     "Cargo.lock says 0.9.0"),
+                                     "Cargo.lock says `harness-view` is 0.9.0"),
+    "a crate with its own version": ("tools/harness-view/crates/hv-core/Cargo.toml",
+                                     "version.workspace = true", 'version = "1.0.0"',
+                                     "package `hv-core` sets its own version"),
+    "a crate missing from Cargo.lock": ("tools/harness-view/Cargo.lock",
+                                        '\n[[package]]\nname = "hv-core"\nversion = "1.0.0"\n', "",
+                                        "no entry for the workspace package `hv-core`"),
     "one skill bumped alone": ("spec-builder/SKILL.md", "1.0.0", "1.0.1",
                                "SKILL.md versions disagree"),
     "CHANGELOG behind SKILL.md": ("spec-builder/CHANGELOG.md", "[1.0.0]", "[0.9.9]",

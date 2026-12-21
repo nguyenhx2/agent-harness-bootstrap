@@ -1,0 +1,12 @@
+// A stub of the skeleton slice; slice B3 owns this file. ui/app.slint shows `OpPlanDialog` while
+// `Dialogs.open == "op-plan"` and re-exports `OpPlanDialogState`.
+
+import { MetaDialog } from "../common/dialog.slint";
+
+export global OpPlanDialogState {
+    in property <string> title;
+}
+
+export component OpPlanDialog inherits MetaDialog {
+    title: OpPlanDialogState.title;
+}

@@ -1,0 +1,12 @@
+// A stub of the skeleton slice; slice B2 owns this file. ui/app.slint shows `InstructionDialog` while
+// `Dialogs.open == "instruction"` and re-exports `InstructionDialogState`.
+
+import { MetaDialog } from "../common/dialog.slint";
+
+export global InstructionDialogState {
+    in property <string> title;
+}
+
+export component InstructionDialog inherits MetaDialog {
+    title: InstructionDialogState.title;
+}

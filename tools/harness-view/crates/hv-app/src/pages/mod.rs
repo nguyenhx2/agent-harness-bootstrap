@@ -1,0 +1,81 @@
+//! One module per page (ADR 0002), each with exactly `wire(ui, ctx)` and `apply(ui, st, view)`.
+//! This file only dispatches; a page slice edits its own module and never this one.
+
+use crate::state::UiState;
+use crate::worker::Cmd;
+use crate::AppWindow;
+use hv_core::view::Built;
+use std::sync::mpsc::Sender;
+
+pub mod about;
+pub mod activity;
+pub mod assess;
+pub mod detail;
+pub mod editors;
+pub mod harness;
+pub mod maps;
+pub mod operations;
+pub mod plan;
+pub mod settings;
+pub mod skills;
+
+/// What a page's callbacks need: the way to the worker.
+#[derive(Clone)]
+pub struct Ctx {
+    pub tx: Sender<Cmd>,
+}
+
+impl Ctx {
+    pub fn send(&self, cmd: Cmd) {
+        let _ = self.tx.send(cmd);
+    }
+}
+
+pub fn wire(ui: &AppWindow, ctx: &Ctx) {
+    harness::wire(ui, ctx);
+    detail::wire(ui, ctx);
+    editors::wire(ui, ctx);
+    assess::wire(ui, ctx);
+    plan::wire(ui, ctx);
+    maps::wire(ui, ctx);
+    activity::wire(ui, ctx);
+    operations::wire(ui, ctx);
+    skills::wire(ui, ctx);
+    settings::wire(ui, ctx);
+    about::wire(ui, ctx);
+}
+
+/// Apply views built at `generation`; a view older than what its part last showed is dropped.
+pub fn apply(ui: &AppWindow, st: &mut UiState, generation: u64, views: Vec<Built>) {
+    for v in views {
+        let part = match &v {
+            Built::Harness(_) => "harness",
+            Built::Detail(_) => "detail",
+            Built::Editors(_) => "editors",
+            Built::Assess(_) => "assess",
+            Built::Plan(_) => "plan",
+            Built::Maps(_) => "maps",
+            Built::Activity(_) => "activity",
+            Built::Operations(_) => "operations",
+            Built::Skills(_) => "skills",
+            Built::Settings(_) => "settings",
+            Built::About(_) => "about",
+        };
+        if !st.fresh(part, generation) {
+            continue;
+        }
+        match v {
+            Built::Harness(v) => harness::apply(ui, st, v),
+            Built::Detail(v) => detail::apply(ui, st, v),
+            Built::Editors(v) => editors::apply(ui, st, v),
+            Built::Assess(v) => assess::apply(ui, st, v),
+            Built::Plan(v) => plan::apply(ui, st, v),
+            Built::Maps(v) => maps::apply(ui, st, v),
+            Built::Activity(v) => activity::apply(ui, st, v),
+            Built::Operations(v) => operations::apply(ui, st, v),
+            Built::Skills(v) => skills::apply(ui, st, v),
+            Built::Settings(v) => settings::apply(ui, st, v),
+            Built::About(v) => about::apply(ui, st, v),
+        }
+    }
+}

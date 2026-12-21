@@ -1,0 +1,30 @@
+// The Settings page: General (slice S1), Updates (C1), Activity (C3), Skills (C2). Each section
+// is its own file in ui/settings/ with its own global; this file only places them.
+
+import { ScrollView } from "std-widgets.slint";
+import { PageHeader } from "../common/card.slint";
+import { SettingsGeneralSection } from "../settings/general.slint";
+import { SettingsUpdatesSection } from "../settings/updates.slint";
+import { SettingsActivitySection } from "../settings/activity.slint";
+import { SettingsSkillsSection } from "../settings/skills.slint";
+
+export global SettingsState {
+    in property <bool> ready;
+}
+
+export component SettingsPage inherits Rectangle {
+    ScrollView {
+        VerticalLayout {
+            padding: 24px;
+            spacing: 24px;
+            alignment: start;
+            PageHeader {
+                title: @tr("Settings");
+            }
+            SettingsGeneralSection { }
+            SettingsUpdatesSection { }
+            SettingsActivitySection { }
+            SettingsSkillsSection { }
+        }
+    }
+}

@@ -1,25 +1,49 @@
-[package]
-name = "harness-view"
-# Tracks the repo release version (the two skills' SKILL.md frontmatter), NOT an
-# independent number. scripts/validate_release.py fails the gate when they drift,
-# so a tagged build cannot ship a binary stamped with a stale version.
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+# `cargo run` and a bare `cargo build` mean the CLI, as they did before the split: the parity gate
+# (`scripts/check_graph_parity.py`) runs `cargo run -- scan` here. CI and the release name the
+# packages they build explicitly.
+default-members = ["crates/hv-cli"]
+
+# One version for every crate. Tracks the repo release version (the two skills' SKILL.md
+# frontmatter), NOT an independent number: scripts/validate_release.py fails the gate when they
+# drift, so a tagged build cannot ship a binary stamped with a stale version.
+[workspace.package]
 version = "1.23.0"
-edition = "2021"
-description = "Deterministic analyzer and viewer for a .claude/ agent harness: scan, serve, watch"
+edition = "2024"
 license = "AGPL-3.0-only"
 authors = ["nguyenhx2"]
 repository = "https://github.com/nguyenhx2/agent-harness-bootstrap"
 
-[dependencies]
-serde_json = { version = "1", features = ["preserve_order"] }
-tiny_http = "0.12"
+# Every dependency of every crate is declared here once (IMPLEMENTATION.md section 3 and 5), so
+# a later slice uses `name.workspace = true` in its own crate and never edits this file.
+[workspace.dependencies]
+hv-core = { path = "crates/hv-core" }
+anyhow = "1.0.105"
+chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
+flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
+minisign-verify = "0.2"
 notify = "6"
-
-# Windows-only: writes the VERSIONINFO resource and the icon into the .exe, so
-# Explorer shows the mark and the file properties carry a real version. Gated by
-# target so the unix builds never see it.
-[target.'cfg(windows)'.build-dependencies]
+png = "0.18"
+pulldown-cmark = { version = "0.13", default-features = false }
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.11.3"
+slint = { version = "=1.19.1", features = ["unstable-winit-030"] }
+slint-build = "=1.19.1"
+tar = { version = "0.4.46", default-features = false }
+tiny_http = "0.12"
+unicode-width = "0.2.3"
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Storage_FileSystem", "Win32_System_Console"] }
 winresource = "0.1"
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2"] }
 
+# ADR 0010: small and fast enough for a desktop tool.
 [profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
 strip = true

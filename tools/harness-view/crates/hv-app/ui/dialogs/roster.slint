@@ -1,0 +1,12 @@
+// A stub of the skeleton slice; slice B2 owns this file. ui/app.slint shows `RosterDialog` while
+// `Dialogs.open == "roster"` and re-exports `RosterDialogState`.
+
+import { MetaDialog } from "../common/dialog.slint";
+
+export global RosterDialogState {
+    in property <string> title;
+}
+
+export component RosterDialog inherits MetaDialog {
+    title: RosterDialogState.title;
+}

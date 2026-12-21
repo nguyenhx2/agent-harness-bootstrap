@@ -22,7 +22,7 @@ Job flags (written to $GITHUB_OUTPUT as name=true|false):
   hooks       shellcheck and PSScriptAnalyzer over the hook scripts
 
     python scripts/ci_scope.py --base SHA --head SHA [--event push] [--ref refs/heads/main]
-    python scripts/ci_scope.py --files README.md tools/harness-view/src/scan.rs
+    python scripts/ci_scope.py --files README.md tools/harness-view/crates/hv-core/src/scan.rs
     python scripts/ci_scope.py --self-test
 
 In CI the inputs come from the environment (CI_EVENT, CI_REF, CI_BASE, CI_HEAD), never from
@@ -98,8 +98,18 @@ INCLUDE = re.compile(r'include_(?:str|bytes)!\(\s*"([^"]+)"\s*\)')
 
 
 def rust_sources(root: pathlib.Path = ROOT) -> list[pathlib.Path]:
-    crate = root / VIEWER
-    return sorted([*crate.glob("src/**/*.rs"), *crate.glob("tests/*.rs"), crate / "build.rs"])
+    # A Cargo workspace since 2.0: each crate under crates/ has its own src/, tests/, build.rs.
+    ws = root / VIEWER
+    return sorted([*ws.glob("crates/*/src/**/*.rs"), *ws.glob("crates/*/tests/*.rs"),
+                   *ws.glob("crates/*/build.rs")])
+
+
+def crate_dir(src: pathlib.Path, root: pathlib.Path) -> pathlib.Path:
+    """The crate a source file belongs to: the nearest folder above it with a Cargo.toml."""
+    for p in src.parents:
+        if (p / "Cargo.toml").is_file():
+            return p
+    return root / VIEWER
 
 
 def _outside(path: pathlib.Path, root: pathlib.Path) -> str | None:
@@ -116,7 +126,7 @@ def _outside(path: pathlib.Path, root: pathlib.Path) -> str | None:
 def rust_deps(root: pathlib.Path = ROOT) -> tuple[str, ...]:
     """Repo paths outside the crate that its Rust sources name with a `../` literal.
 
-    A literal is resolved against its own file (how include_str! reads it) and against the crate
+    A literal is resolved against its own file (how include_str! reads it) and against its crate's
     root (how a CARGO_MANIFEST_DIR join reads it); whichever lands on something that exists counts.
     Literals that resolve to nothing - the path-traversal payloads the tests feed in - drop out.
     """
@@ -127,7 +137,7 @@ def rust_deps(root: pathlib.Path = ROOT) -> tuple[str, ...]:
         except (OSError, UnicodeDecodeError):
             continue
         for lit in RUST_LITERAL.findall(text):
-            for base in (src.parent, root / VIEWER):
+            for base in (src.parent, crate_dir(src, root)):
                 pat = _outside(base / lit, root)
                 if pat:
                     found.add(pat)
@@ -204,7 +214,7 @@ SELF_TEST = (
     ("docs only", ["README.md", "docs/RELEASING.md", "site/index.html"], (), JOBS),
     ("docs with a diagram", ["docs/FLOWS.md"], ("mermaid",),
      ("guardrails", "rust", "parity", "hooks")),
-    ("viewer source", ["tools/harness-view/src/scan.rs"], ("rust", "parity"),
+    ("viewer source", ["tools/harness-view/crates/hv-core/src/scan.rs"], ("rust", "parity"),
      ("guardrails", "mermaid", "hooks")),
     ("viewer docs", ["tools/harness-view/SCHEMA.md"], (), JOBS),
     # A viewer test reads harness-bootstrap/assets as its corpus, so an asset change selects rust.

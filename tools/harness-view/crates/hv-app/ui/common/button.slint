@@ -1,0 +1,273 @@
+// Adapted from ccsk (MIT), ui/app.slint.
+//
+// Buttons: `Btn` (the standard Fluent button), `ActBtn` (lighter, three weights) and `RowAction`
+// (a small icon-only button for actions inside a list row). All are sized to their content,
+// show a focus ring for keyboard use only, and press with Space or Enter.
+
+import { Palette, Spinner } from "std-widgets.slint";
+import { Theme, InputMode, Motion } from "theme.slint";
+import { Icon } from "icon.slint";
+import { TipHost, TipTrigger } from "tip.slint";
+
+// Fluent look, pointer cursor, and a red icon and text for destructive actions.
+// Icon-only when `text` is empty (give it a `tip` then: it is also the accessible label).
+export component Btn inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> primary;
+    in property <bool> danger;
+    // Stands out without being the page's primary action: accent outline and tint.
+    in property <bool> accent;
+    in property <bool> enabled: true;
+    in property <string> tip;
+    // A spinner in place of the icon (a static icon when the system asks for less motion).
+    in property <bool> busy;
+    // The icon's own colour, such as green for done; transparent: the text's.
+    in property <color> icon-color: transparent;
+    // The label is at least this wide, so a label that changes does not move its neighbours.
+    in property <length> reserve;
+    callback clicked;
+
+    property <bool> has-icon: icon.width > 0;
+    property <color> fg: primary ? Palette.accent-foreground : danger ? Theme.critical : accent ? Palette.accent-background : Palette.foreground;
+
+    height: 32px;
+    min-width: max(32px, lay.preferred-width);
+    preferred-width: lay.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: 4px;
+    border-width: primary ? 0px : accent ? 1.5px : 1px;
+    border-color: accent ? Palette.accent-background : Theme.control-border;
+    opacity: enabled ? 1 : 0.45;
+    background: primary
+        ? (touch.pressed ? Palette.accent-background.with-alpha(0.8) : touch.has-hover ? Palette.accent-background.with-alpha(0.9) : Palette.accent-background)
+        : accent ? Palette.accent-background.with-alpha(touch.pressed ? 0.24 : touch.has-hover ? 0.18 : 0.1)
+        : (touch.pressed ? Theme.control-pressed : touch.has-hover ? Theme.control-hover : Theme.control-fill);
+    accessible-role: button;
+    accessible-label: text != "" ? text : tip;
+    accessible-enabled: enabled;
+    accessible-action-default => {
+        if (enabled) {
+            root.clicked();
+        }
+    }
+
+    lay := HorizontalLayout {
+        padding-left: text == "" ? 8px : 12px;
+        padding-right: text == "" ? 8px : 12px;
+        spacing: 8px;
+        alignment: center;
+        if busy && !Motion.reduce: Spinner {
+            width: 16px;
+            height: 16px;
+            indeterminate: true;
+            cross-axis-self-alignment: center;
+        }
+        if has-icon && !(busy && !Motion.reduce): Icon {
+            source: icon;
+            tint: icon-color.alpha > 0 ? icon-color : fg;
+            cross-axis-self-alignment: center;
+        }
+        if text != "": Text {
+            text: root.text;
+            min-width: max(root.reserve, self.preferred-width);
+            font-size: 14px;
+            color: fg;
+            font-weight: accent ? 600 : 400;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            InputMode.keyboard = true;
+            if (e.text == " " || e.text == "\n") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => {
+            InputMode.keyboard = false;
+            TipHost.shown = false;
+            root.clicked();
+        }
+    }
+
+    if focus.has-focus && InputMode.keyboard: Rectangle {
+        border-width: Theme.focus-ring-width;
+        border-radius: 4px;
+        border-color: Theme.focus-ring;
+    }
+
+    TipTrigger {
+        tip: root.tip;
+        hovered: touch.has-hover;
+        ax: root.absolute-position.x;
+        ay: root.absolute-position.y;
+        ah: root.height;
+    }
+}
+
+// A lighter button in three weights: "primary" (the accent fill: one per pane at most),
+// "standard" (the neutral control fill and a thin stroke, the stroke and icon turning accent
+// under the pointer or with the keyboard's focus) and "subtle" (no fill or stroke until hovered).
+// 28 px tall, 13 px text.
+export component ActBtn inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <string> kind: "standard";
+    in property <bool> enabled: true;
+    in property <string> tip;
+    callback clicked;
+
+    property <bool> primary: kind == "primary";
+    property <bool> subtle: kind == "subtle";
+    property <bool> hot: enabled && (touch.has-hover || (focus.has-focus && InputMode.keyboard));
+    property <color> fg: primary ? Palette.accent-foreground : Palette.foreground;
+
+    height: 28px;
+    min-width: max(28px, lay.preferred-width);
+    preferred-width: lay.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: 4px;
+    border-width: primary || subtle ? 0px : 1px;
+    border-color: hot ? Palette.accent-background.with-alpha(0.7) : Theme.control-border;
+    opacity: enabled ? 1 : 0.45;
+    background: primary ? Palette.accent-background.with-alpha(touch.pressed ? 0.8 : touch.has-hover ? 0.9 : 1)
+        : subtle ? (touch.pressed ? Theme.subtle-pressed : touch.has-hover ? Theme.selected-fill : transparent)
+        : (touch.pressed ? Theme.control-pressed : touch.has-hover ? Theme.control-hover : Theme.control-fill);
+    accessible-role: button;
+    accessible-label: text != "" ? text : tip;
+    accessible-enabled: enabled;
+    accessible-action-default => {
+        if (enabled) {
+            root.clicked();
+        }
+    }
+
+    lay := HorizontalLayout {
+        padding-left: text == "" ? 6px : subtle ? 8px : 10px;
+        padding-right: text == "" ? 6px : 10px;
+        spacing: 6px;
+        alignment: center;
+        if icon.width > 0: Icon {
+            width: 14px;
+            height: 14px;
+            source: root.icon;
+            tint: root.primary ? root.fg : root.hot ? Palette.accent-background : root.subtle ? Theme.muted-text : root.fg;
+            cross-axis-self-alignment: center;
+        }
+        if text != "": Text {
+            text: root.text;
+            font-size: 13px;
+            color: root.fg;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            InputMode.keyboard = true;
+            if (e.text == " " || e.text == "\n") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => {
+            InputMode.keyboard = false;
+            TipHost.shown = false;
+            root.clicked();
+        }
+    }
+    if focus.has-focus && InputMode.keyboard: Rectangle {
+        border-width: Theme.focus-ring-width;
+        border-radius: 4px;
+        border-color: Theme.focus-ring;
+    }
+    TipTrigger {
+        tip: root.tip;
+        hovered: touch.has-hover;
+        ax: root.absolute-position.x;
+        ay: root.absolute-position.y;
+        ah: root.height;
+    }
+}
+
+// A small icon-only button for actions inside a list row. `label` names the action: it is the
+// accessible label and the tooltip.
+export component RowAction inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <bool> danger;
+    callback clicked;
+
+    width: 28px;
+    height: 28px;
+    border-radius: 4px;
+    background: !enabled ? transparent : touch.pressed ? Theme.subtle-pressed : touch.has-hover ? Theme.selected-fill : transparent;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-enabled: enabled;
+    accessible-action-default => {
+        if (enabled) {
+            root.clicked();
+        }
+    }
+
+    Icon {
+        source: icon;
+        tint: danger && enabled ? Theme.critical : touch.has-hover && enabled ? Palette.foreground : Theme.muted-text;
+        opacity: enabled ? 1 : 0.35;
+    }
+
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            InputMode.keyboard = true;
+            if (e.text == " " || e.text == "\n") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => {
+            InputMode.keyboard = false;
+            TipHost.shown = false;
+            root.clicked();
+        }
+    }
+
+    if focus.has-focus && InputMode.keyboard: Rectangle {
+        border-width: Theme.focus-ring-width;
+        border-radius: 4px;
+        border-color: Theme.focus-ring;
+    }
+
+    TipTrigger {
+        tip: root.label;
+        hovered: touch.has-hover;
+        ax: root.absolute-position.x;
+        ay: root.absolute-position.y;
+        ah: root.height;
+    }
+}

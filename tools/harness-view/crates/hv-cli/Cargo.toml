@@ -1,0 +1,29 @@
+[package]
+name = "harness-view"
+version.workspace = true
+edition.workspace = true
+description = "Deterministic analyzer for a .claude/ agent harness: scan, assess, rubric, watch"
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+# The library exists only so the tests of `serve` can reach it; `serve` and this library go away
+# with the web UI in 2.0.0 (ADR 0008).
+[lib]
+name = "harness_view"
+path = "src/lib.rs"
+
+[[bin]]
+name = "harness-view"
+path = "src/main.rs"
+
+[dependencies]
+hv-core.workspace = true
+serde_json.workspace = true
+tiny_http.workspace = true
+
+# Windows-only: writes the VERSIONINFO resource and the icon into the .exe, so
+# Explorer shows the mark and the file properties carry a real version. Gated by
+# target so the unix builds never see it.
+[target.'cfg(windows)'.build-dependencies]
+winresource.workspace = true

@@ -1,0 +1,3 @@
+# The catalogues are compiled into both binaries and compared by scripts/check_i18n.py.
+*.po   text eol=lf
+*.pot  text eol=lf

@@ -1,0 +1,20 @@
+// The Plan page. A stub of the skeleton slice; slice B1 owns this file (ADR 0002): the page
+// component and `export global PlanState`, which ui/app.slint already re-exports.
+
+import { Theme } from "../common/theme.slint";
+import { PageHeader } from "../common/card.slint";
+
+export global PlanState {
+    in property <bool> ready;
+}
+
+export component PlanPage inherits Rectangle {
+    VerticalLayout {
+        padding: 24px;
+        spacing: 12px;
+        alignment: start;
+        PageHeader {
+            title: @tr("Plan");
+        }
+    }
+}

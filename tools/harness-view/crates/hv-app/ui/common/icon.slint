@@ -1,0 +1,15 @@
+// Adapted from ccsk (MIT), ui/app.slint.
+//
+// Icons are Heroicons outline 24 px (MIT, see ../icons/SOURCES.md), drawn black and tinted here.
+
+import { Palette } from "std-widgets.slint";
+
+export component Icon inherits Image {
+    in property <color> tint: Palette.foreground;
+    width: 16px;
+    height: 16px;
+    colorize: tint;
+    image-fit: contain;
+    // Decorative: the text next to every icon carries the meaning.
+    accessible-role: none;
+}
