@@ -21,6 +21,7 @@ export component ReferenceDialog inherits MetaDialog {
     title: EditorState.title;
     subtitle: EditorState.file;
     card-w: 760px;
+    content-pref: lay.preferred-width + 16px;
     ScrollView {
         content-width: self.visible-width;
         preferred-height: lay.preferred-height;

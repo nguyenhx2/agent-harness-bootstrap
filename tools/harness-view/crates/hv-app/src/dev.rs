@@ -12,7 +12,7 @@
 
 use crate::convert::s;
 use crate::state::UiState;
-use crate::{AppWindow, Dialogs, HarnessState, StepsDialogState as EditorState, Nav, Repo, RepoDialogState, Selection};
+use crate::{AppWindow, Dialogs, HarnessState, Nav, Repo, RepoDialogState, Selection};
 use hv_core::view::PageId;
 use slint::ComponentHandle;
 use std::path::PathBuf;
@@ -64,7 +64,7 @@ pub fn apply_preset(ui: &AppWindow, st: &mut UiState, page: &str, state: &str) -
     let graph = if page == "harness" && state == "toggle" { "selected" } else { state };
     let Some(mut views) = hv_core::view::preset(page, graph) else { return false };
     // `harness:selected`: the graph with a node selected and the detail pane open beside it;
-    // `harness:toggle`: the same with the pane's disable panel open.
+    // `harness:toggle`: the same with the disable confirmation open over it.
     let selected = (page == "harness" && matches!(state, "selected" | "toggle")).then_some("agent:app-dev");
     if selected.is_some() {
         views.extend(hv_core::view::preset("detail", "normal").unwrap_or_default());
@@ -91,8 +91,6 @@ pub fn apply_preset(ui: &AppWindow, st: &mut UiState, page: &str, state: &str) -
     if let Some(id) = selected {
         ui.global::<Selection>().set_node(s(id));
         ui.global::<HarnessState>().set_pane_open(true);
-        // The editors preset parks another node; show its panel on this one.
-        ui.global::<EditorState>().set_toggle_node(s(id));
     }
     true
 }

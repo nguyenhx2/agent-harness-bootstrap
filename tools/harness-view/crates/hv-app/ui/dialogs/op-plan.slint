@@ -51,6 +51,7 @@ export component OpPlanDialog inherits MetaDialog {
     title: OperationsState.plan-title;
     subtitle: OperationsState.plan-summary;
     card-w: 720px;
+    content-pref: lay.preferred-width + 16px;
     close => { OperationsState.close-plan(); }
     ScrollView {
         content-width: self.visible-width;

@@ -7,13 +7,18 @@ import { RowAction } from "button.slint";
 // title, an optional subtitle, a close button and the content (the children). Esc closes.
 // Place it over the window (it fills its parent) under `if Dialogs.<name>:`; call `focus()` on it
 // after opening so Esc works before anything inside has the focus.
-// `full` (narrow windows): the card takes the whole window.
+// `full` (narrow windows): the card takes the whole window. Otherwise the card is as wide as its
+// content wants (a file path or a command stays on one line), at least `card-w`, and at most
+// the window less 16 px a side; only then does a long line wrap. Content in a ScrollView does not
+// report its width through the scroller, so such a dialog passes it as `content-pref`.
 export component MetaDialog inherits Rectangle {
     in property <bool> full;
     in property <string> title;
     in property <string> subtitle;
-    // The card's width when the window has room; the window's width less 32 px otherwise.
-    in property <length> card-w: 560px;
+    // The card's least width when the window has room.
+    in property <length> card-w: 440px;
+    // The width the dialog's scrolled content wants, when it has some (see above).
+    in property <length> content-pref: 0px;
     // The width its content gets.
     out property <length> content-w: card.width - 40px;
     callback close();
@@ -26,7 +31,7 @@ export component MetaDialog inherits Rectangle {
     }
     property <length> top: full ? 0px : max(24px, root.height * 0.08);
     card := Rectangle {
-        width: full ? root.width : min(root.card-w, root.width - 32px);
+        width: full ? root.width : min(max(root.card-w, lay.preferred-width, root.content-pref + 40px), root.width - 32px);
         height: full ? root.height : min(lay.preferred-height, root.height - 2 * top);
         x: (root.width - self.width) / 2;
         y: top;
