@@ -45,7 +45,7 @@ pub struct State {
 type Stamp = Option<(u64, SystemTime)>;
 /// What a layout was made under: root, generation, source, file stamp, opened folders,
 /// arrangement and font metrics (as bits).
-type LayoutKey = (PathBuf, u64, Source, Stamp, Vec<String>, Arrangement, [u32; 3]);
+type LayoutKey = (PathBuf, u64, Source, Stamp, Vec<String>, Arrangement, [u32; 4]);
 
 #[derive(Debug, Default)]
 struct Cache {
@@ -201,8 +201,11 @@ pub fn render(p: &Prepared, look: &Look) -> View {
         .collect();
     let usable = matches!(state, FileState::Fresh | FileState::Stale(_));
     let selected = if usable && p.input.find(look.selected).is_some() { look.selected } else { "" };
+    // Flow spreads its rows over a canvas taller than the fitted picture.
+    let r = if usable && look.arrangement == Arrangement::Flow { layout::spread_for(&p.layout, &look.viewport) } else { 1.0 };
+    let spread = (r > 1.0).then(|| layout::spread(&p.input, &p.layout, look.arrangement, r));
     let scene = if usable {
-        layout::scene(&p.input, &p.layout, selected, &BTreeSet::new(), &look.viewport, &[])
+        layout::scene(&p.input, spread.as_ref().unwrap_or(&p.layout), selected, &BTreeSet::new(), &look.viewport, &[])
     } else {
         Scene::default()
     };
@@ -220,6 +223,7 @@ pub fn render(p: &Prepared, look: &Look) -> View {
         fit.push(',');
     }
     fit.push_str(state_word(&state));
+    fit.push_str(&format!("|{r}"));
     View {
         status: Status::Normal,
         message: String::new(),
@@ -280,7 +284,7 @@ impl State {
             *stamp,
             self.expanded.iter().cloned().collect::<Vec<_>>(),
             self.arrangement,
-            [self.metrics.cell.to_bits(), self.metrics.wide.to_bits(), self.metrics.node_height.to_bits()],
+            [self.metrics.cell.to_bits(), self.metrics.upper.to_bits(), self.metrics.wide.to_bits(), self.metrics.node_height.to_bits()],
         );
         let mut c = self.cache.lock().unwrap_or_else(|e| e.into_inner());
         if c.layout_key.as_ref() == Some(&key) {
@@ -336,7 +340,7 @@ impl PageView for Page {
             Msg::CollapseAll => state.expanded.clear(),
             Msg::SetArrangement(a) => state.arrangement = Arrangement::parse(&a),
             Msg::Metrics(m) => {
-                if m.cell.is_finite() && m.wide.is_finite() && m.cell > 1.0 && m.wide > 1.0 {
+                if m.cell.is_finite() && m.upper.is_finite() && m.wide.is_finite() && m.cell > 1.0 && m.upper > 1.0 && m.wide > 1.0 {
                     state.metrics = Metrics { node_height: state.metrics.node_height, ..m };
                 }
             }

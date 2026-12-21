@@ -64,7 +64,8 @@ export global MapsState {
     callback collapse(string);
     callback collapse-all();
     callback set-arrangement(string);
-    callback metrics(float, float);
+    // Column width of Latin text, of a capital letter, of a wide character (layout::Metrics).
+    callback metrics(float, float, float);
     callback viewport(float, float, float, float, float);
     callback open-repo();
 }
@@ -183,8 +184,12 @@ export component MapsPage inherits Rectangle {
     property <bool> drawn: MapsState.state == "fresh" || MapsState.state == "stale";
 
     function send-metrics() {
-        if (probe-latin.preferred-width > 0 && probe-wide.preferred-width > 0) {
-            MapsState.metrics(probe-latin.preferred-width / 1px / 66, probe-wide.preferred-width / 1px / 9);
+        // Measured at 11 px, the smallest a fitted view draws a label, where hinting makes text
+        // relatively widest, and scaled to the 12 px the layout works in. The probes leave out the
+        // narrow letters (i, l, t, punctuation), so a box is never too small for its label.
+        if (probe-latin.preferred-width > 0 && probe-upper.preferred-width > 0 && probe-wide.preferred-width > 0) {
+            MapsState.metrics(probe-latin.preferred-width / 1px / 28 * 12 / 11, probe-upper.preferred-width / 1px / 24 * 12 / 11,
+                probe-wide.preferred-width / 1px / 9 * 12 / 11);
         }
     }
 
@@ -198,15 +203,22 @@ export component MapsPage inherits Rectangle {
         height: 0px;
         clip: true;
         probe-latin := Text {
-            text: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_./";
-            font-size: 12px;
+            text: "abcdeghknopqsuvxyz0123456789";
+            font-size: 11px;
+            changed preferred-width => {
+                root.send-metrics();
+            }
+        }
+        probe-upper := Text {
+            text: "ABCDEFGHKLMNOPQRSTUVWXYZ";
+            font-size: 11px;
             changed preferred-width => {
                 root.send-metrics();
             }
         }
         probe-wide := Text {
             text: "設計書類を幅で測る";
-            font-size: 12px;
+            font-size: 11px;
             changed preferred-width => {
                 root.send-metrics();
             }
@@ -356,6 +368,7 @@ export component MapsPage inherits Rectangle {
             live: MapsState.live;
             content-width: MapsState.content-width;
             content-height: MapsState.content-height;
+            flow: MapsState.arrangement == "flow";
             fit-key: MapsState.fit-key;
             draggable: false;
             traced: MapsState.selected != "";

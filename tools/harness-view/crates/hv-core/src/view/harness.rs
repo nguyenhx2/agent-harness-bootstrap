@@ -70,7 +70,7 @@ struct Key {
     root: PathBuf,
     arrangement: Arrangement,
     hidden: Vec<String>,
-    metrics: [u32; 3],
+    metrics: [u32; 4],
     pinned_version: u64,
 }
 
@@ -412,7 +412,10 @@ pub fn render(p: &Prepared, look: &Look) -> View {
         }
     }
     let selected = if p.input.find(look.selected).is_some() { look.selected } else { "" };
-    let scene = layout::scene(&p.input, &p.layout, selected, &hits, &look.viewport, look.live);
+    // Flow spreads its rows over a canvas taller than the fitted picture.
+    let r = if look.arrangement == Arrangement::Flow { layout::spread_for(&p.layout, &look.viewport) } else { 1.0 };
+    let spread = (r > 1.0).then(|| layout::spread(&p.input, &p.layout, look.arrangement, r));
+    let scene = layout::scene(&p.input, spread.as_ref().unwrap_or(&p.layout), selected, &hits, &look.viewport, look.live);
     let mut count: BTreeMap<&str, usize> = BTreeMap::new();
     for n in &look.model.nodes {
         *count.entry(n.kind.as_str()).or_default() += 1;
@@ -451,6 +454,7 @@ pub fn render(p: &Prepared, look: &Look) -> View {
         fit.push(',');
     }
     fit.push_str(if p.input.nodes.is_empty() { "|0" } else { "|1" });
+    fit.push_str(&format!("|{r}"));
     View {
         status: Status::Normal,
         message: String::new(),
@@ -546,7 +550,7 @@ impl State {
             root: snap.root.clone(),
             arrangement,
             hidden: hv,
-            metrics: [self.metrics.cell.to_bits(), self.metrics.wide.to_bits(), self.metrics.node_height.to_bits()],
+            metrics: [self.metrics.cell.to_bits(), self.metrics.upper.to_bits(), self.metrics.wide.to_bits(), self.metrics.node_height.to_bits()],
             pinned_version: c.pinned_version,
         };
         if c.key.as_ref() == Some(&key) {
@@ -595,7 +599,7 @@ impl PageView for Page {
             }
             Msg::ShowList(on) => state.list = on,
             Msg::Metrics(m) => {
-                if m.cell.is_finite() && m.wide.is_finite() && m.cell > 1.0 && m.wide > 1.0 {
+                if m.cell.is_finite() && m.upper.is_finite() && m.wide.is_finite() && m.cell > 1.0 && m.upper > 1.0 && m.wide > 1.0 {
                     state.metrics = Metrics { node_height: state.metrics.node_height, ..m };
                 }
             }
@@ -603,6 +607,11 @@ impl PageView for Page {
                 if snap.root.as_os_str().is_empty() || !x.is_finite() || !y.is_finite() {
                     return;
                 }
+                // The drop is on the picture as drawn, perhaps with its rows spread.
+                let p = state.prepared(snap, env);
+                let arrangement = Arrangement::parse(&prefs(env, &snap.root).arrangement);
+                let r = if arrangement == Arrangement::Flow { layout::spread_for(&p.layout, &env.viewport) } else { 1.0 };
+                let y = layout::unspread_y(y, state.metrics.node_height, r);
                 let mut c = state.cache.lock().unwrap_or_else(|e| e.into_inner());
                 c.load_pinned(&snap.root);
                 c.pinned.insert(id, (layout::round1(x), layout::round1(y)));

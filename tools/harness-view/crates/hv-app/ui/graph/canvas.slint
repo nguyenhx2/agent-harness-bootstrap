@@ -13,6 +13,23 @@ import { Theme, Motion, InputMode } from "../common/theme.slint";
 import { ActBtn } from "../common/button.slint";
 import { GraphNode, GraphNodeData, GraphEdgeData, GraphLabelData, GraphLiveData, GraphLook } from "node.slint";
 
+// The fitted view, computed in Rust (hv_core::layout::fit, where it is tested): the largest zoom
+// that shows the whole layout, at most 1.6, and never so small that a node label is under 11 px;
+// a fit that would go below keeps 11 px and the user pans. A Flow layout arrives with its rows
+// already spread over a tall canvas (hv_core::layout::spread), so one zoom serves both axes.
+export struct GraphFitData {
+    ok: bool,
+    zoom: float,
+    pan-x: float,
+    pan-y: float,
+}
+
+export global GraphFit {
+    // Layout width and height, canvas width and height, and whether the picture is a Flow
+    // (one too wide for the canvas then starts at its left edge, where the flow starts).
+    pure callback fit(float, float, float, float, bool) -> GraphFitData;
+}
+
 export component GraphCanvas inherits Rectangle {
     in property <[GraphNodeData]> nodes;
     in property <[GraphEdgeData]> edges;
@@ -24,6 +41,8 @@ export component GraphCanvas inherits Rectangle {
     // A new value fits the picture to the canvas again.
     in property <int> fit-key;
     in property <bool> draggable: true;
+    // The picture is a Flow, read from the left.
+    in property <bool> flow;
     // True while a trace is shown: its edges pulse.
     in property <bool> traced;
     in-out property <float> zoom: 1;
@@ -62,12 +81,13 @@ export component GraphCanvas inherits Rectangle {
     accessible-label: @tr("Graph");
 
     public function fit() {
-        if (root.content-width <= 0 || root.width <= 0) {
+        let f = GraphFit.fit(root.content-width, root.content-height, root.width / 1px, root.height / 1px, root.flow);
+        if (!f.ok) {
             return;
         }
-        root.zoom = clamp(min(root.width / (root.content-width * 1px), root.height / (root.content-height * 1px)), 0.15, 1.0);
-        root.pan-x = (root.width - root.content-width * 1px * root.zoom) / 2;
-        root.pan-y = (root.height - root.content-height * 1px * root.zoom) / 2;
+        root.zoom = f.zoom;
+        root.pan-x = f.pan-x * 1px;
+        root.pan-y = f.pan-y * 1px;
         root.touched = false;
         root.notify();
     }

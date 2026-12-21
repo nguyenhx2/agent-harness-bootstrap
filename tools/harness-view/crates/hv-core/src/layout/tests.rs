@@ -267,3 +267,59 @@ fn the_scene_batches_edges_by_style_and_dims_outside_the_trace() {
     assert_eq!(lit.d.matches(" C ").count(), tr.edges.len());
     assert!(t.nodes.iter().any(|n| n.selected && n.id == "agent:orchestrator"));
 }
+
+/// The fitted view (#86): at every canvas the app is checked at, both arrangements of both
+/// fixtures are drawn with labels at least `LABEL_FLOOR_PX` and never above `FIT_MAX_ZOOM`. When
+/// the zoom is above the floor the layout's bounding box lies inside the canvas and one axis
+/// fills it. A Flow picture on a canvas taller than it has its rows spread, as the page draws it,
+/// and the spread picture still fits at the same zoom while using the height.
+#[test]
+fn a_fit_shows_the_whole_layout_with_readable_labels() {
+    // Canvas sizes of the Harness and Maps pages at 1440, 1024 and 375 wide, a tall and a tiny one.
+    let canvases = [(1270.0, 640.0), (1270.0, 540.0), (850.0, 480.0), (460.0, 470.0), (350.0, 400.0), (2400.0, 1400.0), (120.0, 90.0)];
+    let floor = LABEL_FLOOR_PX / NODE_FONT_PX;
+    for json in [FIXTURE, KIT_FIXTURE] {
+        let (_, _, i) = input(json);
+        for arr in [Arrangement::Flow, Arrangement::Force] {
+            let base = layout(&i, arr, &Metrics::default(), &BTreeMap::new());
+            for (cw, ch) in canvases {
+                let vp = Viewport { x: 0.0, y: 0.0, width: cw, height: ch, zoom: 1.0 };
+                let r = if arr == Arrangement::Flow { spread_for(&base, &vp) } else { 1.0 };
+                let l = if r > 1.0 { spread(&i, &base, arr, r) } else { base.clone() };
+                let flow = arr == Arrangement::Flow;
+                let f = fit(l.width, l.height, cw, ch, flow).expect("a fit");
+                let at = format!("{arr:?} {}x{} spread {r} on {cw}x{ch}: {f:?}", l.width, l.height);
+                assert!(NODE_FONT_PX * f.zoom >= LABEL_FLOOR_PX - 1e-3, "labels below the floor: {at}");
+                assert!(f.zoom <= FIT_MAX_ZOOM + 1e-6, "{at}");
+                let (w, h) = (l.width * f.zoom, l.height * f.zoom);
+                // Centred, overflowing or not, except a Flow too wide: that starts at its left edge.
+                let want_x = if flow && w > cw { 0.0 } else { (cw - w) / 2.0 };
+                assert!((f.pan_x - want_x).abs() < 0.5 && (f.pan_y - (ch - h) / 2.0).abs() < 0.5, "not placed as promised: {at}");
+                if f.zoom > floor + 1e-6 {
+                    assert!(f.pan_x >= -0.5 && f.pan_y >= -0.5, "the picture starts off the canvas: {at}");
+                    assert!(f.pan_x + w <= cw + 0.5 && f.pan_y + h <= ch + 0.5, "the layout spills out: {at}");
+                    let full = w >= cw - 0.5 || h >= ch - 0.5 || f.zoom >= FIT_MAX_ZOOM - 1e-6;
+                    assert!(full, "the fit leaves both axes short: {at}");
+                }
+                if r > 1.0 {
+                    // Spreading never changes the zoom, and leaves less than a tenth of the height.
+                    let unspread = fit(base.width, base.height, cw, ch, true).expect("a fit");
+                    assert!((unspread.zoom - f.zoom).abs() < 1e-4, "the spread changed the zoom: {at}");
+                    assert!(h <= ch + 0.5 && (r >= MAX_SPREAD || h >= ch * 0.85), "the spread leaves the height unused: {at}");
+                    for (a, b) in base.nodes.iter().zip(&l.nodes) {
+                        assert_eq!((a.x, a.w, a.h), (b.x, b.w, b.h), "a spread moved or resized a box sideways");
+                        let back = unspread_y(b.y + b.h / 2.0, b.h, r);
+                        assert!((back - (a.y + a.h / 2.0)).abs() < 0.2, "a drop on the spread picture lands elsewhere: {at}");
+                    }
+                }
+            }
+        }
+    }
+    // The fixture's Flow on the 1440 canvas is short and wide: it must spread.
+    let (_, _, i) = input(FIXTURE);
+    let base = layout(&i, Arrangement::Flow, &Metrics::default(), &BTreeMap::new());
+    assert!(spread_for(&base, &Viewport { x: 0.0, y: 0.0, width: 1270.0, height: 640.0, zoom: 1.0 }) > 1.0);
+    assert_eq!(spread_for(&base, &Viewport::default()), 1.0, "an unmeasured canvas spreads nothing");
+    assert_eq!(fit(0.0, 10.0, 100.0, 100.0, false), None, "nothing to fit");
+    assert_eq!(fit(10.0, 10.0, 0.0, 100.0, true), None, "a canvas not measured yet");
+}

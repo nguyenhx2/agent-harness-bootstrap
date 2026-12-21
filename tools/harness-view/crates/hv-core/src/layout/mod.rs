@@ -38,13 +38,15 @@ pub struct Viewport {
     pub zoom: f32,
 }
 
-/// The font as the page measured it (ADR 0007, point 3): the width of one Latin column and of
-/// one wide (CJK) character at the node font, and the node height. The page measures two hidden
-/// probe texts and sends these; tests use the defaults.
+/// The font as the page measured it (ADR 0007, point 3): the width of one Latin column, of one
+/// capital letter, and of one wide (CJK) character at the node font, and the node height. The
+/// page measures hidden probe texts and sends these; tests use the defaults.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Metrics {
-    /// Width of one display column of Latin text.
+    /// Width of one display column of Latin text other than capitals.
     pub cell: f32,
+    /// Width of one capital letter (A to Z), wider than the rest: `CLAUDE.md` needs it.
+    pub upper: f32,
     /// Width of one wide character (display width 2).
     pub wide: f32,
     pub node_height: f32,
@@ -52,7 +54,7 @@ pub struct Metrics {
 
 impl Default for Metrics {
     fn default() -> Self {
-        Metrics { cell: 7.0, wide: 12.0, node_height: 28.0 }
+        Metrics { cell: 7.0, upper: 7.0, wide: 12.0, node_height: 28.0 }
     }
 }
 
@@ -182,6 +184,7 @@ pub fn text_width(text: &str, m: &Metrics) -> f32 {
     for c in text.chars() {
         match c.width() {
             Some(2) => w += m.wide,
+            Some(_) if c.is_ascii_uppercase() => w += m.upper,
             Some(n) => w += m.cell * n as f32,
             None => {}
         }
@@ -261,6 +264,74 @@ pub fn layout(input: &GraphInput, arrangement: Arrangement, m: &Metrics, pinned:
     let width = nodes.iter().map(|b| b.x + b.w).fold(0.0, f32::max) + MARGIN;
     let height = nodes.iter().map(|b| b.y + b.h).fold(0.0, f32::max) + MARGIN;
     Layout { nodes, edges, width: round1(width), height: round1(height) }
+}
+
+/// The node label's font size at zoom 1, in logical pixels (`ui/graph/node.slint`).
+pub const NODE_FONT_PX: f32 = 12.0;
+/// The smallest a node label may be drawn at a fitted zoom; a fit that would go below keeps this
+/// size and leaves the rest of the picture to a pan.
+pub const LABEL_FLOOR_PX: f32 = 11.0;
+/// The largest zoom a fit picks, so a handful of nodes does not fill the canvas with giant boxes.
+pub const FIT_MAX_ZOOM: f32 = 1.6;
+/// How far a Flow picture's rows may be spread apart to use a canvas taller than the picture.
+/// Node boxes and text keep their size; only the gaps between rows grow (`spread`).
+pub const MAX_SPREAD: f32 = 2.0;
+
+/// The view transform that fits a layout to a canvas: `zoom` scales the layout, `pan_x` and
+/// `pan_y` put its origin on the canvas, in logical pixels. `zoom_y` (at least `zoom`) is the
+/// vertical scale the rows would need to fill the canvas height; `spread_for` turns it into a
+/// spread of the layout itself, so the canvas only ever draws at one scale.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Fit {
+    pub zoom: f32,
+    pub zoom_y: f32,
+    pub pan_x: f32,
+    pub pan_y: f32,
+}
+
+/// Fit a layout of `content_w` by `content_h` (layout units) to a canvas of `canvas_w` by
+/// `canvas_h` (logical pixels). The zoom is the largest that shows the whole layout, capped at
+/// [`FIT_MAX_ZOOM`] and never below the one that draws labels at [`LABEL_FLOOR_PX`]; below that
+/// the picture overflows and the user pans. With `flow` (rows short and wide, read from the
+/// left), `zoom_y` says how far a canvas taller than the picture could spread the rows, up to
+/// [`MAX_SPREAD`] times the zoom, and a picture too wide starts at its left edge, where the flow
+/// starts. Everything else is centred, overflowing or not. `None` until both sizes are known.
+pub fn fit(content_w: f32, content_h: f32, canvas_w: f32, canvas_h: f32, flow: bool) -> Option<Fit> {
+    let ok = |v: f32| v.is_finite() && v > 0.0;
+    if !(ok(content_w) && ok(content_h) && ok(canvas_w) && ok(canvas_h)) {
+        return None;
+    }
+    let floor = LABEL_FLOOR_PX / NODE_FONT_PX;
+    let zoom = (canvas_w / content_w).min(canvas_h / content_h).clamp(floor, FIT_MAX_ZOOM);
+    let zoom_y = if flow { (canvas_h / content_h).clamp(zoom, zoom * MAX_SPREAD) } else { zoom };
+    let used_w = content_w * zoom;
+    let pan_x = if flow && used_w > canvas_w { 0.0 } else { (canvas_w - used_w) / 2.0 };
+    Some(Fit { zoom, zoom_y, pan_x, pan_y: (canvas_h - content_h * zoom) / 2.0 })
+}
+
+/// How far to spread the rows of the Flow layout `l` on the canvas of `vp` (1 when the canvas is
+/// not measured or not taller than the fitted picture). Depends on the canvas size only, never on
+/// pan or zoom, and comes in steps of 0.1 so a resize by a pixel does not lay the rows out again.
+pub fn spread_for(l: &Layout, vp: &Viewport) -> f32 {
+    match fit(l.width, l.height, vp.width, vp.height, true) {
+        Some(f) => ((f.zoom_y / f.zoom * 10.0).floor() / 10.0).clamp(1.0, MAX_SPREAD),
+        None => 1.0,
+    }
+}
+
+/// `l` with its rows `r` times as far apart, measured from the top margin: boxes keep their size,
+/// edges are routed again. Dragged positions are part of `l`, so they spread with the rest.
+pub fn spread(input: &GraphInput, l: &Layout, arrangement: Arrangement, r: f32) -> Layout {
+    let nodes: Vec<NodeBox> = l.nodes.iter().map(|b| NodeBox { y: round1(MARGIN + (b.y - MARGIN) * r), ..*b }).collect();
+    let edges = route::route(input, &nodes, arrangement);
+    let height = nodes.iter().map(|b| b.y + b.h).fold(0.0, f32::max) + MARGIN;
+    Layout { nodes, edges, width: l.width, height: round1(height) }
+}
+
+/// The layout-space centre y of a box of height `h` whose centre is at `y` in a layout spread by
+/// `r`: where a node dropped on the spread picture belongs in the layout.
+pub fn unspread_y(y: f32, h: f32, r: f32) -> f32 {
+    MARGIN + (y - h / 2.0 - MARGIN) / r + h / 2.0
 }
 
 /// The nodes whose box meets the viewport widened by `margin` screen pixels on every side, in
