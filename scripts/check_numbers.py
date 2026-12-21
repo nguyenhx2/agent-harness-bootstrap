@@ -192,7 +192,8 @@ def _cap() -> dict:
 
 def canonical() -> dict[str, int]:
     r = subprocess.run([sys.executable, str(ROOT / "benchmark/benchmark.py"), "--json"],
-                       capture_output=True, text=True, cwd=ROOT)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       cwd=ROOT)
     if r.returncode != 0:
         sys.exit(f"benchmark failed:\n{r.stderr}")
     d = json.loads(r.stdout)

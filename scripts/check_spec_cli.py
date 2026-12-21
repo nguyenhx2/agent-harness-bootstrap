@@ -286,6 +286,15 @@ def case_no_tracebacks(t: pathlib.Path) -> str | None:
           str(a_file / "o.txt")]),
         ("ingest: 10 MB text", 0,
          [str(INGEST), str(big), "--via", "read", "--out", str(t / "o2.txt")]),
+        ("route_sources: plan under a file", 2,
+         [str(ROUTE), str(t / "ok.txt"), "-o", str(a_file / "plan.json")]),
+        ("route_sources: 10 MB text", 0, [str(ROUTE), str(big), "-o", str(t / "plan.json")]),
+        ("spec-check: malformed frontmatter and a pipe in a title", None,
+         [str(SPEC_CHECK), "--target", str(specs.parents[1])]),
+        ("spec-check: a spec file that is not UTF-8", 2,
+         [str(SPEC_CHECK), "--target", str(bad_specs.parents[1])]),
+        ("spec-check: a 10 MB spec file", None,
+         [str(SPEC_CHECK), "--target", str(huge_specs.parents[1])]),
     ]
     failures = []
     for label, want, args in runs:
