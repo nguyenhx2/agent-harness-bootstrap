@@ -3,11 +3,15 @@
 //! sections 3.2 and 8).
 //!
 //! `SnapshotService` owns the current snapshot. A rebuild that fails keeps the previous snapshot
-//! and records why in `diagnostics`, so a half-written file never blanks the window. Until slice
-//! A3, `rebuild` runs `scan::scan` and `assess::assess` whole; A3 replaces the inside with a
-//! cached, per-kind scan behind the same interface.
+//! and records why in `diagnostics`, so a half-written file never blanks the window.
+//!
+//! The service keeps what the scan read (`scan::Files`) between builds. `rebuild` with the paths
+//! the watcher reported reads those again and trusts the rest; with no paths (a watcher error, a
+//! Reload) it starts from nothing. Either way the graph is the bytes a clean scan gives
+//! (`tests/incremental.rs`). The assessment is computed whole every time.
 
 use crate::model::Graph;
+use crate::scan::Files;
 use crate::{assess, scan};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -69,6 +73,7 @@ impl std::error::Error for CoreError {}
 pub struct SnapshotService {
     root: PathBuf,
     current: Arc<Snapshot>,
+    files: Files,
 }
 
 impl SnapshotService {
@@ -76,8 +81,9 @@ impl SnapshotService {
     pub fn open(root: &Path) -> Result<SnapshotService, CoreError> {
         // The same root the CLI uses, so the assessment is the same bytes.
         let root = root.canonicalize().map_err(|_| CoreError::NotFound(root.to_path_buf()))?;
-        let snap = build(&root, 1)?;
-        Ok(SnapshotService { root, current: Arc::new(snap) })
+        let mut files = Files::new(&root);
+        let snap = build(&root, 1, &mut files)?;
+        Ok(SnapshotService { root, current: Arc::new(snap), files })
     }
 
     pub fn root(&self) -> &Path {
@@ -89,10 +95,12 @@ impl SnapshotService {
     }
 
     /// Build again after `changed` (absolute paths; empty means "everything", as after a watcher
-    /// error or a Reload). On failure the previous snapshot stays current with the reason added
-    /// to its diagnostics, and the error is returned.
-    pub fn rebuild(&mut self, _changed: &[PathBuf]) -> Result<Arc<Snapshot>, CoreError> {
-        match build(&self.root, self.current.generation + 1) {
+    /// error or a Reload, and nothing read before is trusted). On failure the previous snapshot
+    /// stays current with the reason added to its diagnostics, and the error is returned.
+    pub fn rebuild(&mut self, changed: &[PathBuf]) -> Result<Arc<Snapshot>, CoreError> {
+        // False when the list cannot be trusted; the cache is then empty and the scan clean.
+        self.files.changed(changed);
+        match build(&self.root, self.current.generation + 1, &mut self.files) {
             Ok(s) => {
                 self.current = Arc::new(s);
                 Ok(self.current.clone())
@@ -107,7 +115,7 @@ impl SnapshotService {
     }
 }
 
-fn build(root: &Path, generation: u64) -> Result<Snapshot, CoreError> {
+fn build(root: &Path, generation: u64, files: &mut Files) -> Result<Snapshot, CoreError> {
     if !root.is_dir() {
         return Err(CoreError::NotFound(root.to_path_buf()));
     }
@@ -117,11 +125,16 @@ fn build(root: &Path, generation: u64) -> Result<Snapshot, CoreError> {
     // Repository text reaches every line of the scanner; a panic there must cost one rebuild,
     // not the window.
     let r = root.to_path_buf();
-    let built = std::panic::catch_unwind(move || {
-        let graph = scan::scan(&r);
+    let fx = &*files;
+    let built = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+        let graph = scan::scan_with(fx);
         let assessment = assess::assess(&r, &graph);
         (graph, assessment)
-    });
+    }));
+    if built.is_err() {
+        // Whatever the scan held may be half of a state; the next build starts from nothing.
+        files.clear();
+    }
     let (graph, assessment) = built.map_err(|p| {
         let msg = p
             .downcast_ref::<&str>()

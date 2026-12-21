@@ -61,3 +61,17 @@ added the smallest thing for each:
   skips a page until its slice fills it and sets it to false.
 
 A slice sets these in its own `view/<page>.rs`; none of them touches a shared file.
+
+## Note (slice A3, 2026-12-22): the scan cache lives in memory only
+
+IMPLEMENTATION.md section 8 lists `scan-cache/<root id>.json` for the scan. Slice A3 keeps the
+cache in the `SnapshotService` instead (`scan::Files`: texts with their size and time, directory
+listings, the instruction file list, the references per file) and writes nothing to disk. A cold
+scan of a 2,000-node harness already reads in parallel within its 500 ms budget, so a file on
+disk would save little at start-up, and it would be a copy of the repository's text, or a second
+serialised form of every collector's facts to keep in step, in the data folder. If start-up on a
+much larger repository needs it, the in-memory cache is the shape to persist.
+
+`rebuild(&[])` serves a watcher error, a Reload and a rebuild after the page was off screen:
+all three start from nothing. A path the watcher names is always read again; below a named
+folder, size and time decide; a path that cannot be placed under the root empties the cache.
