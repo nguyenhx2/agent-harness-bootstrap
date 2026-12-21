@@ -17,19 +17,46 @@
 # PARITY CONTRACT: guard-config.sh and guard-config.ps1 must stay behaviorally EQUIVALENT.
 #
 # Contract: reads the ConfigChange JSON payload on stdin. exit 2 = block the change; exit 0 =
-# allow. Fails OPEN on an unreadable payload or an unparseable settings file.
+# allow. Fails CLOSED on an unreadable payload or an unparseable settings file (hooks/README.md,
+# "Failure modes").
+
+# A blocking guard that cannot read its input refuses the call - it never waves it through
+# (hooks/README.md, "Failure modes").
+# Logged like every other refusal, because Claude Code shows a blocked ConfigChange to nobody.
+function Stop-Unreadable([string]$why) {
+    try {
+        if (Test-Path -LiteralPath '.claude' -PathType Container) {
+            New-Item -ItemType Directory -Force -Path '.claude/state' | Out-Null
+            $stamp = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+            [System.IO.File]::AppendAllText((Join-Path (Get-Location).Path '.claude/state/config-guard.log'), "$stamp`tunknown`t$why.`n")
+        }
+    } catch { }
+    [Console]::Error.WriteLine("BLOCKED by guard-config: $why, and a blocking guard never fails open.")
+    exit 2
+}
 
 try {
     $raw = [Console]::In.ReadToEnd()
-    if (-not $raw) { exit 0 }
+    if (-not $raw -or -not $raw.Trim()) { Stop-Unreadable 'the hook payload was empty' }
     $payload = $raw | ConvertFrom-Json
 } catch {
-    exit 0
+    Stop-Unreadable 'the hook payload could not be parsed as JSON (or ConvertFrom-Json is unavailable)'
 }
+if ($payload -isnot [System.Management.Automation.PSCustomObject]) { Stop-Unreadable 'the hook payload is not a JSON object' }
 
 $src = [string]$payload.source
 if (@('user_settings', 'project_settings', 'local_settings') -cnotcontains $src) { exit 0 }
 $baseCwd = if ($payload.cwd) { [string]$payload.cwd } else { (Get-Location).Path }
+# The harness root is the nearest directory, from the payload's cwd upward, that holds
+# .claude/hooks/guard-config.ps1 (a home directory's own .claude/ must not pass for a harness root):
+# a session that has cd'd into a subdirectory is still inside this harness, and stopping at the cwd
+# itself lost the snapshots, the HEAD baseline and the hook list, and allowed what it should refuse.
+$root = $baseCwd
+while ($root -and -not (Test-Path -LiteralPath (Join-Path $root '.claude/hooks/guard-config.ps1') -PathType Leaf)) {
+    $up = [System.IO.Path]::GetDirectoryName($root)
+    $root = if ($up -and $up -ne $root) { $up } else { $null }
+}
+if ($root) { $baseCwd = $root }
 $file = [string]$payload.file_path
 if (-not $file) {
     if ($src -ceq 'project_settings') { $file = Join-Path $baseCwd '.claude/settings.json' }
@@ -73,9 +100,13 @@ if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
 try {
     $text = [System.IO.File]::ReadAllText($file)
     $cfg = $text | ConvertFrom-Json
-    if ($null -eq $cfg -or $cfg -is [string] -or $cfg -is [array]) { exit 0 }
 } catch {
-    exit 0
+    $cfg = $null
+}
+# A settings file that does not parse is refused, not waved through: what Claude Code makes of a
+# broken file is not this hook's to guess, and a fixed file arrives as a new change.
+if ($cfg -isnot [System.Management.Automation.PSCustomObject]) {
+    Refuse "$(Split-Path -Leaf $file) does not parse as a JSON object, so this guard cannot check it."
 }
 
 if ($cfg.disableAllHooks -eq $true) { Refuse 'disableAllHooks: true switches off every guardrail hook.' }

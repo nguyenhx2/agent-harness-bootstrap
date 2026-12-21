@@ -24,8 +24,9 @@
 
 # JSON extraction: jq is preferred but is NOT installed by default on macOS, and a missing jq
 # would make this hook silently fail OPEN - a security hook that allows everything. Fall back to
-# perl (core JSON::PP - ships with macOS and every Linux), then python3. With no extractor at all
-# we warn loudly and allow; the settings.json deny rules remain the backstop.
+# perl (core JSON::PP - ships with macOS and every Linux), then python3. With no extractor at all,
+# or a payload it cannot read, the call is refused: a blocking guard never fails open
+# (hooks/README.md, "Failure modes").
 #
 # json_fields fetches every field this hook needs in ONE parser invocation instead of one per
 # field: jq's startup is a few ms, cheap enough that its branch below still does one call per
@@ -34,13 +35,18 @@
 # Sets the array JF, one slot per requested key, always the same length as the argument list.
 json_fields() {
   local keys=("$@")
-  JF=()
-  if command -v jq >/dev/null 2>&1; then
-    local k
+  JF=() JF_OK=0 JF_PARSER=
+  if [[ $payload != *[![:space:]]* ]]; then
+    JF_PARSER=empty
+  elif command -v jq >/dev/null 2>&1; then
+    JF_PARSER=jq
+    local k v
     for k in "${keys[@]}"; do
-      JF+=("$(printf '%s' "$payload" | jq -r --arg k "$k" 'getpath($k | split(".")) // empty' 2>/dev/null)")
+      v=$(printf '%s' "$payload" | jq -r --arg k "$k" 'if type != "object" then error("not an object") else . end | (getpath($k | split(".")) // empty)' 2>/dev/null) && JF_OK=1
+      JF+=("$v")
     done
   elif command -v perl >/dev/null 2>&1; then
+    JF_PARSER=perl
     while IFS= read -r -d '' v; do JF+=("$v"); done < <(
       printf '%s' "$payload" | perl -0777 -MJSON::PP -e '
         local $/; my $d = eval { decode_json(<STDIN>) };
@@ -54,9 +60,11 @@ json_fields() {
           } else { $v = undef; }
           print(((defined $v && !ref $v) ? $v : "") . "\0");
         }
+        print((ref($d) eq "HASH") ? "1\0" : "0\0");
       ' "${keys[@]}" 2>/dev/null
     )
   elif command -v python3 >/dev/null 2>&1; then
+    JF_PARSER=python3
     while IFS= read -r -d '' v; do JF+=("$v"); done < <(
       printf '%s' "$payload" | python3 -c '
 import json, sys
@@ -69,14 +77,31 @@ for k in sys.argv[1:]:
         v = v.get(p) if isinstance(v, dict) else None
         if v is None: break
     out.append(v if isinstance(v, str) else "")
+out.append("1" if isinstance(root, dict) else "0")
 sys.stdout.write("\0".join(out) + "\0")
 ' "${keys[@]}" 2>/dev/null
     )
   else
-    echo "protect-secrets: no jq/perl/python3 available to parse the hook payload; allowing. Install jq - the settings.json deny rules are your only remaining secret guard." >&2
+    JF_PARSER=none
+  fi
+  if [ "$JF_PARSER" = perl ] || [ "$JF_PARSER" = python3 ]; then
+    # The parser appends one more slot: 1 when the payload was a JSON object.
+    if [ "${#JF[@]}" -eq $((${#keys[@]} + 1)) ] && [ "${JF[${#keys[@]}]}" = 1 ]; then JF_OK=1; fi
+    [ "${#JF[@]}" -gt "${#keys[@]}" ] && unset "JF[${#keys[@]}]"
   fi
   local i
   for ((i = ${#JF[@]}; i < ${#keys[@]}; i++)); do JF+=(""); done
+}
+
+# fail_closed [REASON]: this guard blocks, so input it cannot read is refused - never waved through
+# (hooks/README.md, "Failure modes"). Called when the payload is empty or JF_OK is not 1.
+fail_closed() {
+  case ${1:-$JF_PARSER} in
+    none)  echo "BLOCKED by protect-secrets: no jq, perl or python3 on PATH to read the hook payload, and a blocking guard never fails open. Install one of them (Git for Windows and macOS ship perl)." >&2 ;;
+    empty) echo "BLOCKED by protect-secrets: the hook payload was empty, and a blocking guard never fails open." >&2 ;;
+    *)     echo "BLOCKED by protect-secrets: the hook payload is not a JSON object ${JF_PARSER:-the parser} could read (perl needs its core JSON::PP module), and a blocking guard never fails open." >&2 ;;
+  esac
+  exit 2
 }
 
 secret_pattern='(^|/)\.env(\.[^/]+)?$|(^|/)(secrets?|credentials?)/|\.(pem|key|pfx|p12|ppk|asc|gpg)$|service[-_]?account.*\.json$|(^|/)id_(rsa|dsa|ecdsa|ed25519)(\.pub)?$|(^|/)\.(npmrc|pypirc|netrc)$|(^|/)\.aws/credentials$|(^|/)\.ssh/'
@@ -154,6 +179,7 @@ fast_unmatched() {
 }
 
 read_payload
+[[ $payload == *[![:space:]]* ]] || fail_closed empty
 # A shell call can only be blocked here for naming a .env file or for matching the DB-reset
 # pattern. The pattern is user-supplied, so it is tried here only when this bash can match
 # case-insensitively (nocasematch on =~ is proven on the spot) and the pattern is plain ASCII with
@@ -180,6 +206,7 @@ case $payload in
        && fast_unmatched '[Gg][Rr][Ee][Pp]' && fast_db_unmatched && exit 0 ;;
 esac
 json_fields tool_input.file_path tool_input.command cwd
+[ "$JF_OK" = 1 ] || fail_closed
 path="${JF[0]}"
 cmd="${JF[1]}"
 cwd_posix=${JF[2]//\\//}

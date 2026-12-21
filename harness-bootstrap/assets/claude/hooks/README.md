@@ -117,14 +117,13 @@ scaffold or a hand edit brings a disabled hook back, `harness-toggle.py reapply`
   must never stop work. (`onFailure` has no effect on Stop/SubagentStop, so `stop-evidence` is
   unaffected.) The eval's contract suite fails if a blocking guard loses the field or an
   advisory hook gains it.
-- **A missing tool is not a failure.** When a bash guard finds no jq, perl or python3 to parse its
-  payload, it prints a warning and exits 0. That is deliberate: a missing interpreter would
-  otherwise turn every guard into a wall that blocks all work, and a harness that blocks
-  everything gets switched off. The `settings.json` deny rules and the rules files remain the
-  backstop. **One deliberate exception**: `guard-agent-spawn` refuses a dispatch whose payload it
-  cannot read, because an unreadable spawn cannot be shown to name a roster seat, and letting an
-  unverifiable spawn through is precisely the thing that hook exists to stop. The eval pins this
-  so it stays a decision rather than an accident.
+- **A blocking guard never fails open on input it cannot read.** An empty stdin, a payload that is
+  not a JSON object, or no parser to read it with (`.sh`: no jq, perl or python3; `.ps1`:
+  `ConvertFrom-Json` unavailable) is refused with exit 2 and a message ending in "a blocking guard
+  never fails open". This replaced v1.23's "a missing tool is not a failure", where every guard
+  but `guard-agent-spawn` warned and allowed: a guard that cannot see the call cannot show it is
+  safe, and Git for Windows, macOS and every mainstream Linux ship perl. Advisory hooks still exit
+  0 on anything they cannot read. See "Failure modes" below.
 - Fast, no network, plain-ASCII messages. Blocking hooks have no side effects.
 - **`if` keeps cheap calls cheap.** A handler with `"if": "<permission rule>"` only starts when the
   tool call matches. The git-only guards (`guard-main-commit`, `check-commit-msg`,
@@ -138,6 +137,66 @@ scaffold or a hand edit brings a disabled hook back, `harness-toggle.py reapply`
   the Bash tool: 4 hook processes -> 2 in a default harness, 9 -> 6 with `hooks_strict`, `long`
   and `rtk`. Fewer processes is half of it; the other half is what each one costs - see
   "Latency" below.
+
+## Failure modes
+
+What each hook does when its input is not what a session normally sends. Every cell below is an
+eval case in both flavours (`eval/guardrail_eval.py`, `run_failure_mode_suite`, the cases named
+"failure mode: ...").
+
+- **Empty stdin, malformed JSON, no parser.** A blocking guard refuses (exit 2, "a blocking guard
+  never fails open", naming the cause); every other hook exits 0. "No parser" is `PATH` emptied for
+  `.sh` - the hooks read stdin with a bash builtin, so only the parser is missing - and
+  `ConvertFrom-Json` made unavailable for `.ps1`. Each case fires a payload the guard would block,
+  so a fast path cannot decide it first.
+- **Timeout.** The registration decides: `"onFailure": "block"` and `"timeout": 30` on every
+  blocking guard, so a guard killed at its timeout blocks; an advisory hook times out open. Proven
+  by the contract case "blocking guards fail closed", not by firing a payload.
+- **Path with spaces, cwd in a subdirectory.** The guard's must-block payload, fired from a copy of
+  the harness under a path with spaces and with the payload `cwd` set to `src/fm sub/`, must reach
+  its real verdict (exit 2 without the fail-closed message). The guards that read files under
+  `.claude/` find the harness root by walking up from `cwd` to the directory that holds their own
+  hook file (`guard-egress`: its allowlist), never stopping at a home directory's `.claude/`.
+- **CRLF.** `.claude/.gitattributes` pins `hooks/*.sh` to LF, because a CRLF `.sh` does not parse
+  under bash on Linux, macOS or WSL (case "pinned to LF"). Data files a guard reads are read
+  CR-tolerant: a seat's frontmatter, an ADR's status.
+
+| Hook | Class | Empty stdin | Malformed JSON | No parser | Timeout | Spaces | Subdirectory | CRLF data |
+|---|---|---|---|---|---|---|---|---|
+| `protect-adr` | block | 2 | 2 | 2 | blocks | verdict | verdict | ADR status read |
+| `guard-task-scope` | block | 2 | 2 | 2; also with no Python to check the bar | blocks | verdict | verdict | - |
+| `guard-board` | block | 2 | 2 | 2 | blocks | verdict | verdict | - |
+| `protect-harness` | block | 2 | 2 | 2 | blocks | verdict | verdict | - |
+| `protect-secrets` | block | 2 | 2 | 2 | blocks | verdict | verdict | - |
+| `guard-main-commit` | block | 2 | 2 | 2 | blocks | verdict | verdict | - |
+| `check-commit-msg` | block | 2 | 2 | 2 | blocks | verdict | verdict | - |
+| `guard-destructive` | block | 2 | 2 | 2 | blocks | verdict | verdict | - |
+| `guard-large-file` | block | 2 | 2 | 2 | blocks | verdict | verdict | - |
+| `guard-egress` | block | 2 | 2 | 2 | blocks | verdict | verdict, allowlist found | - |
+| `guard-deps` | block | 2 | 2 | 2 | blocks | verdict | verdict | - |
+| `guard-migration` | block | 2 | 2 | 2 | blocks | verdict | verdict | - |
+| `guard-agent-spawn` | block | 2 | 2 | 2 | blocks | verdict | verdict, roster found | pinned model and write tools read |
+| `secret-guard` | block | 2 | 2 | 2 | blocks | verdict | verdict | - |
+| `guard-config` | block | 2, logged | 2, logged | 2, logged | blocks | verdict | verdict, root found | - |
+| `protect-repos` (audit) | block | 2 | 2 | 2 | blocks | - | - | - |
+| `guard-agent-scope`, `specs-reminder`, `graph-stale`, `agent-history`, `rtk-rewrite`, `retry-budget`, `stop-evidence`, `compact-checkpoint`, `session-context`, `agent-trace` | advisory | 0 | 0 | 0 | open | - | - | - |
+
+`protect-repos` ships only in an audit workspace; the eval scaffolds one and adds two cases: a
+write into a product-repo directory that does not exist yet is blocked, also with no
+`realpath -m` (macOS has none). Both used to end in "allow". `secret-guard`'s exit 2 on
+PostToolUse blocks nothing (the tool already ran); it shows the reason to Claude. `guard-config`
+also refuses a settings file that does not parse, rather than guessing what Claude Code makes of
+it. Git missing is not in the table: `guard-main-commit`, `guard-large-file` and
+`guard-migration` allow then, since nothing can be committed or compared without it.
+
+**`set -u`: no shipped hook uses it**, blocking or advisory (`guard-task-scope` dropped its own).
+macOS ships bash 3.2, where `"${a[@]}"` of an empty array is an unbound-variable error, so a hook
+correct on Linux and Git Bash would abort on ordinary input on macOS only. On a blocking guard
+that abort is exit 1, which `onFailure: block` turns into a block whose message is bash's, not
+the guard's; on an advisory hook it silently drops the work (Codex F19). What `set -u` would catch
+is closed explicitly instead: every value a hook takes from outside comes from `json_fields`,
+which pads every requested key, and a blocking guard refuses a payload that did not parse before
+any field is used.
 
 ## Latency
 

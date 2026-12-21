@@ -606,6 +606,11 @@
       "subst": false
     },
     {
+      "src": "claude/gitattributes",
+      "dest": ".claude/.gitattributes",
+      "subst": false
+    },
+    {
       "src": "claude/settings.json",
       "dest": ".claude/settings.json"
     },
