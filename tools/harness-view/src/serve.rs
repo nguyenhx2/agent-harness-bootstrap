@@ -61,10 +61,14 @@ const UI_STEPS_JS: &str = include_str!("ui-steps.js");
 // rather than by a hook inside ui.js. It rides the UI_STEPS placeholder rather
 // than claiming a new one in ui.html, so the page template needs no edit.
 const UI_AGENT_JS: &str = include_str!("ui-agent.js");
+// The Markdown renderer: marked's tokens in, DOM nodes out, no HTML string at
+// any point (repo invariant 5). Pure and DOM-agnostic for the same reason as the
+// two above, so tests/ui_test.rs can drive it with node; it rides the same
+// placeholder, ahead of ui.js, which calls it.
+const UI_MARKDOWN_JS: &str = include_str!("ui-markdown.js");
 // Vendored, committed, and inlined rather than fetched: the page must work with
 // no network. See vendor/README.md for versions, licences and provenance.
 const MARKED_JS: &str = include_str!("../vendor/marked.min.js");
-const PURIFY_JS: &str = include_str!("../vendor/purify.min.js");
 
 /// The page with its vendored libraries and its own UI script spliced in. Built
 /// once per process. Both splices are plain placeholder replacement rather than
@@ -73,8 +77,8 @@ const PURIFY_JS: &str = include_str!("../vendor/purify.min.js");
 /// viewer guarantees: it works with no network and serves from one response.
 fn page() -> String {
     PAGE_TEMPLATE
-        .replace("/*__VENDOR__*/", &format!("{MARKED_JS}\n{PURIFY_JS}\n"))
-        .replace("/*__UI_STEPS__*/", &format!("{UI_STEPS_JS}\n{UI_AGENT_JS}"))
+        .replace("/*__VENDOR__*/", &format!("{MARKED_JS}\n"))
+        .replace("/*__UI_STEPS__*/", &format!("{UI_STEPS_JS}\n{UI_AGENT_JS}\n{UI_MARKDOWN_JS}"))
         .replace("/*__UI_JS__*/", UI_JS)
 }
 
@@ -1125,10 +1129,22 @@ mod tests {
             html.contains("function agentEditorModel("),
             "the served page carries no agent editor"
         );
-        assert!(html.contains("DOMPurify"), "the served page carries no sanitiser");
         assert!(
-            html.len() > PAGE_TEMPLATE.len() + UI_JS.len() + UI_STEPS_JS.len() + UI_AGENT_JS.len(),
+            html.contains("function mdTokensToDom("),
+            "the served page carries no Markdown renderer"
+        );
+        assert!(
+            html.len()
+                > PAGE_TEMPLATE.len()
+                    + UI_JS.len()
+                    + UI_STEPS_JS.len()
+                    + UI_AGENT_JS.len()
+                    + UI_MARKDOWN_JS.len(),
             "the splice lost content"
+        );
+        assert!(
+            html.find("function mdTokensToDom(").unwrap() < html.find("function select(").unwrap(),
+            "the Markdown renderer must be spliced in before the UI that calls it"
         );
         // Order is not cosmetic: ui.js calls parseCommandSteps, and a `const` in
         // an earlier classic script is what puts it in scope for a later one.

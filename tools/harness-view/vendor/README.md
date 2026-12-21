@@ -7,24 +7,27 @@ package manager in this repo.
 | File | Library | Version | Licence | Source |
 |---|---|---|---|---|
 | `marked.min.js` | [marked](https://github.com/markedjs/marked) | 12.0.2 | MIT (`LICENSE.marked.txt`) | `https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js` |
-| `purify.min.js` | [DOMPurify](https://github.com/cure53/DOMPurify) | 3.4.16 | Apache-2.0 OR MPL-2.0 (`LICENSE.dompurify.txt`) | `https://cdn.jsdelivr.net/npm/dompurify@3.4.16/dist/purify.min.js` |
 
-## Why these two
+## Why marked
 
 `marked` replaced a hand-rolled markdown parser. The hand-rolled one did not implement GFM tables
 faithfully, and every fix to it was a fix nobody else had reviewed. It is small, fast, and its
 table support is the specific thing that was broken.
 
-`DOMPurify` exists because `marked` returns an HTML **string** and the markdown comes from the
-repository being inspected. Putting that string into `innerHTML` unsanitised would undo the
-injection fix made earlier in this tool, and the page it would run in is same-origin with a
-mutating `POST /toggle` endpoint. Writing that sanitiser by hand is exactly the kind of security
-code that should not be first-party, so it is vendored rather than improvised.
+Only its **lexer** is used. `src/ui-markdown.js` turns the tokens into DOM nodes with
+`createElement` and text nodes, so no HTML string is ever produced from repository text and nothing
+needs sanitising. DOMPurify was vendored here until v1.24.0 to clean marked's HTML output before an
+`innerHTML` assignment; it was removed with that assignment, because sanitised markup is a weaker
+promise than no markup (repository invariant 5).
 
-Raw mode never goes near either library: it is `textContent` and stays byte-exact.
+Raw mode never goes near the library: it is `textContent` and stays byte-exact.
 
 ## Updating
 
 Download the new minified file and its LICENSE to this directory, update the version in the table
 above, then re-run the checks. `scripts/check_js.py` parses every embedded script, so a corrupt or
 truncated download fails there rather than in a browser.
+
+The renderer depends on the token shapes of the vendored version (marked 12 hands back inline text
+HTML-escaped, and `ui-markdown.js` decodes it). `tests/ui_test.rs` drives the renderer with this
+exact file, so an upgrade that changes those shapes fails there too.

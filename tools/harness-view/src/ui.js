@@ -11,7 +11,8 @@
 // files existed, so the CodeQL matrix ran actions, python and rust and nothing
 // ever looked at the one file that renders a scanned repository's own text into
 // the DOM. `node --check` proved the syntax parsed; no analysis proved an
-// innerHTML sink was safe. A file with a .js extension is what makes the
+// innerHTML sink was safe. (There is no innerHTML sink left: scripts/check_js.py
+// fails on any HTML sink in the viewer's own scripts.) A file with a .js extension is what makes the
 // javascript-typescript extractor pick this up.
 //
 // Consequences of that splice, both load-bearing:
@@ -210,15 +211,24 @@ const ICON_IDS = new Set([
 /// it is aria-hidden because the control beside it already says the action, and
 /// an icon-only control gets its accessible name from aria-label instead.
 ///
-/// The markup is assembled from ICON_IDS - a constant in this file - and never
-/// from anything a scanned repository can influence, which is why an innerHTML
-/// hop is safe here where it would not be for repository text.
+/// Built with createElementNS like everything else on the page: the name comes
+/// from ICON_IDS, a constant in this file, but a page with no HTML sink at all is
+/// one scripts/check_js.py can hold to that by a plain search.
+// The SVG namespace, read off the sprite ui.html already carries rather than
+// spelled out: page_makes_no_external_requests (tests/ui_test.rs) rightly fails
+// on any URL literal in this file, and a namespace is an identifier that only
+// looks like one.
+const SVG_NS = document.querySelector("svg.ui-sprite").namespaceURI;
 function icon(name) {
   if (!ICON_IDS.has(name)) throw new Error("unknown icon: " + name);
-  const box = document.createElement("span");
-  box.innerHTML = '<svg class="ico" aria-hidden="true" focusable="false"><use href="#i-' +
-    name + '"></use></svg>';
-  return box.firstChild;
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("class", "ico");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  const use = document.createElementNS(SVG_NS, "use");
+  use.setAttribute("href", "#i-" + name);
+  svg.appendChild(use);
+  return svg;
 }
 
 // The two markdown-mode glyphs, named so the mode button reads as intent.
@@ -607,24 +617,10 @@ function iconize(id, key) {
   if (!b.getAttribute("aria-label")) b.setAttribute("aria-label", b.title || text);
 }
 
-// GFM on for tables and task lists; no mangling, and headings get no auto ids
-// we do not use. Configured once rather than per render.
+// GFM on for tables and task lists, no soft-break-to-<br>. Configured once
+// rather than per render. Only marked's LEXER is used: its tokens are turned into
+// DOM nodes by mdTokensToDom (ui-markdown.js), and its HTML renderer never runs.
 window.marked.setOptions({ gfm: true, breaks: false });
-// An allow-list, not a deny-list: anything the markdown subset does not need is
-// simply not permitted, so a new HTML trick in a repo file has nothing to land on.
-const PURIFY_OPTS = {
-  // No form controls: a viewer never needs one, and DOMPurify strips `type` off
-  // an input as DOM-clobbering protection anyway, which silently turned every
-  // GFM task checkbox into a bare (therefore text) input 170px wide. Task items
-  // become inert glyphs in taskGlyphs() below instead.
-  ALLOWED_TAGS: ["p","br","hr","strong","em","del","code","pre","blockquote",
-                 "h1","h2","h3","h4","h5","h6","ul","ol","li",
-                 "table","thead","tbody","tr","th","td","a","span"],
-  ALLOWED_ATTR: ["href","title","align","class"],
-  ALLOWED_URI_REGEXP: /^(?:https?:|mailto:|#|\/|\.)/i,
-  FORBID_TAGS: ["script","style","iframe","object","embed","form"],
-  FORBID_ATTR: ["srcset","src","onerror","onload","onclick","style"],
-};
 
 function mdMode(key) { return localStorage.getItem(key) === "raw" ? "raw" : "formatted"; }
 // The button reports the mode it will switch TO, and its pressed state reports
@@ -2424,26 +2420,16 @@ function renderRaw(host, md) {
   host.append(pre);
 }
 
-// A deliberately small markdown subset rendered through DOM APIs. No library,
-// and no raw HTML from the file: every value lands via textContent.
+// Markdown is parsed by marked and BUILT by mdTokensToDom (ui-markdown.js):
+// createElement and text nodes only, raw HTML shown as text, links limited to
+// http and https. No repository byte reaches innerHTML on this path.
 // One renderer serves both the plan tab and the sidebar; they differ only in
 // what they do with frontmatter, which is the `frontmatter` option:
 //   "strip"  - drop it (the plan tab: metadata about the file is not the plan)
 //   "render" - show it as a keyed block (the sidebar: model, tools and
 //              description are the most useful lines in an agent file)
-// GFM task items arrive from marked as `<li><input type="checkbox" ...>text`.
-// The sanitiser strips the input (see PURIFY_OPTS), so we convert the item to an
-// inert glyph BEFORE sanitising and mark it with a class the CSS can style.
-function taskGlyphs(html) {
-  return html.replace(
-    /<li([^>]*)>\s*<input([^>]*?)type="checkbox"([^>]*?)>\s*/gi,
-    (m, liAttr, a, b) => {
-      const checked = /checked/i.test(a + b);
-      const cls = checked ? "tick done" : "tick todo";
-      const glyph = checked ? "☑" : "☐";
-      return `<li${liAttr} class="taskitem"><span class="${cls}">${glyph}</span> `;
-    });
-}
+// GFM task items become an inert glyph (`li.taskitem` > `span.tick`), never a
+// form control: a viewer has nothing to tick.
 
 // GFM ends a table at the first blank line. A file that puts one in the middle of
 // a table therefore renders the remaining rows as a paragraph of pipes - correct
@@ -2499,13 +2485,12 @@ function renderMarkdown(host, md, opts) {
       }
     }
   }
-  // marked renders the markdown (GFM tables included, which is what the
-  // hand-rolled parser got wrong); DOMPurify makes the result safe to insert,
-  // because this HTML is built from a file in the repository being inspected
-  // and the page it lands in is same-origin with the mutating /toggle endpoint.
+  // marked parses the markdown (GFM tables included, which is what the
+  // hand-rolled parser got wrong) and mdTokensToDom builds the nodes. This text
+  // is a file in the repository being inspected, and the page it lands in is
+  // same-origin with the mutating endpoints, so it never becomes markup.
   const body = document.createElement("div");
-  body.innerHTML = window.DOMPurify.sanitize(
-    taskGlyphs(window.marked.parse(src)), PURIFY_OPTS);
+  mdTokensToDom(document, body, window.marked.lexer(src));
   // A wide table keeps its natural width and scrolls in its own container
   // instead of being crushed to fit the panel it happens to be in.
   for (const t of [...body.querySelectorAll("table")]) {
