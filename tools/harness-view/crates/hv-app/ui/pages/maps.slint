@@ -255,7 +255,6 @@ export component MapsPage inherits Rectangle {
         InfoBar {
             severity: "critical";
             title: @tr("This repository cannot be mapped");
-            stacked: root.narrow;
             message: MapsState.message;
             action-text: @tr("Open another repository");
             action => {

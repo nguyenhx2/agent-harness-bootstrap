@@ -22,6 +22,7 @@ use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
 
 pub use crate::rubric::Sev;
 use crate::rubric::{self, Applies};
@@ -147,6 +148,8 @@ impl Finding {
 
 struct Ctx<'a> {
     root: &'a Path,
+    /// Every read goes through the scan's cache, so a rebuild after one edit reads one file.
+    fx: &'a crate::scan::Files,
     nodes: Vec<&'a Value>,
     edges: &'a [Value],
 }
@@ -180,8 +183,26 @@ impl<'a> Ctx<'a> {
             _ => Vec::new(),
         }
     }
-    fn text(&self, rel: &str) -> String {
-        fs::read_to_string(self.root.join(rel)).unwrap_or_default()
+    fn text(&self, rel: &str) -> Arc<str> {
+        self.fx.text(&self.root.join(rel)).unwrap_or_default()
+    }
+
+    /// `fs::read_to_string`, None when it fails.
+    fn read(&self, rel: &str) -> Option<Arc<str>> {
+        self.fx.text(&self.root.join(rel))
+    }
+
+    /// `dir.join(name).is_file()`, from the cached listing of `dir`; a name that differs only
+    /// in case is left to the disk (a case-insensitive disk answers yes for it).
+    fn has_file(&self, dir: &Path, name: &str) -> bool {
+        let Some(listing) = self.fx.list(dir) else { return false };
+        if listing.iter().any(|e| e.name.as_deref() == Some(name) && e.is_file) {
+            return true;
+        }
+        if listing.iter().any(|e| e.name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(name))) {
+            return dir.join(name).is_file();
+        }
+        false
     }
 }
 
@@ -388,15 +409,17 @@ fn check_hook_wiring(c: &Ctx, out: &mut Vec<Finding>) {
         .ok()
         .and_then(|v| v.get("hooks").map(|h| crate::scan::hook_regs("settings", h)))
         .unwrap_or_default();
-    regs.extend(crate::scan::agent_hook_regs(c.root));
+    regs.extend(crate::scan::agent_hook_regs_with(c.fx));
     let registered_names: BTreeSet<String> = regs.iter().filter_map(|r| r.hook.clone()).collect();
     // Any flavour on disk satisfies a registration: `.sh`, `.ps1`, or a `.py`
     // hook the graph does not draw as a node.
-    let on_disk_stems: BTreeSet<String> = fs::read_dir(&hooks_dir)
-        .map(|rd| {
-            rd.flatten()
-                .filter(|e| e.path().is_file())
-                .filter_map(|e| e.path().file_stem().and_then(|x| x.to_str()).map(String::from))
+    let on_disk_stems: BTreeSet<String> = c
+        .fx
+        .list(&hooks_dir)
+        .map(|l| {
+            l.iter()
+                .filter(|e| e.is_file)
+                .filter_map(|e| e.path.file_stem().and_then(|x| x.to_str()).map(String::from))
                 .collect()
         })
         .unwrap_or_default();
@@ -421,7 +444,7 @@ fn check_hook_wiring(c: &Ctx, out: &mut Vec<Finding>) {
     for n in c.of_type("hook") {
         let name = Ctx::name(n);
         let registered = registered_names.contains(name);
-        let on_disk = ["sh", "ps1"].iter().any(|e| hooks_dir.join(format!("{name}.{e}")).is_file());
+        let on_disk = ["sh", "ps1"].iter().any(|e| c.has_file(&hooks_dir, &format!("{name}.{e}")));
         // A helper that registered hooks source (`_lib.sh`) is not meant to be
         // registered; the scan marks it `library`.
         let library = Ctx::meta(n, "library").and_then(|v| v.as_bool()) == Some(true);
@@ -661,10 +684,12 @@ fn check_skill_wiring(c: &Ctx, out: &mut Vec<Finding>) {
         .filter_map(|n| n.get("label").and_then(|x| x.as_str()).map(|s| s.to_string()))
         .collect();
     let agents_dir = c.root.join(".claude/agents");
-    let mut seats: Vec<String> = fs::read_dir(&agents_dir)
-        .map(|rd| {
-            rd.flatten()
-                .map(|e| e.path())
+    let mut seats: Vec<String> = c
+        .fx
+        .list(&agents_dir)
+        .map(|l| {
+            l.iter()
+                .map(|e| &e.path)
                 .filter(|p| p.extension().and_then(|x| x.to_str()) == Some("md"))
                 .filter_map(|p| p.file_stem().and_then(|x| x.to_str()).map(String::from))
                 .collect()
@@ -699,7 +724,7 @@ fn check_broken_tables(c: &Ctx, out: &mut Vec<Finding>) {
             break;
         }
         let Some(rel) = Ctx::file(n) else { continue };
-        let Ok(text) = fs::read_to_string(c.root.join(&rel)) else { continue };
+        let Some(text) = c.read(&rel) else { continue };
         checked += 1;
         if let Some(line) = blank_line_in_table(&text) {
             out.push(
@@ -710,7 +735,7 @@ fn check_broken_tables(c: &Ctx, out: &mut Vec<Finding>) {
         }
     }
     let extra = "docs/tasks/master-plan.md";
-    if let Ok(text) = fs::read_to_string(c.root.join(extra)) {
+    if let Some(text) = c.read(extra) {
         if let Some(line) = blank_line_in_table(&text) {
             out.push(Finding::new("table-blank-line", extra, line.to_string()).at(Some(extra.into()), Some(line)));
         }
@@ -892,8 +917,8 @@ fn statistics(c: &Ctx) -> Value {
     for n in c.of_type("rule") {
         let scoped = Ctx::meta(n, "scoped").and_then(|v| v.as_bool()).unwrap_or(false);
         let bytes = Ctx::file(n)
-            .and_then(|f| fs::metadata(c.root.join(f)).ok())
-            .map(|m| m.len() as usize)
+            .and_then(|f| c.fx.size(&c.root.join(f)))
+            .map(|m| m as usize)
             .unwrap_or(0);
         if scoped {
             scoped_n += 1;
@@ -1144,10 +1169,17 @@ pub fn assess(root: &Path, graph: &Value) -> Value {
 
 /// Assess with the purposes given rather than detected (`--purpose`).
 pub fn assess_with(root: &Path, graph: &Value, purpose_override: Option<Vec<String>>) -> Value {
+    assess_cached(&crate::scan::Files::new(root), graph, purpose_override)
+}
+
+/// `assess_with` for the repository `fx` reads, through its cache (the snapshot's path: after
+/// one edit, only that file is read again).
+pub fn assess_cached(fx: &crate::scan::Files, graph: &Value, purpose_override: Option<Vec<String>>) -> Value {
+    let root = fx.root();
     let empty = vec![];
     let nodes: Vec<&Value> = graph.get("nodes").and_then(|n| n.as_array()).unwrap_or(&empty).iter().collect();
     let edges: &[Value] = graph.get("edges").and_then(|e| e.as_array()).map(|v| v.as_slice()).unwrap_or(&[]);
-    let c = Ctx { root, nodes, edges };
+    let c = Ctx { root, fx, nodes, edges };
     let (purposes, source) = match purpose_override {
         Some(p) if !p.is_empty() => (p, "given"),
         _ => purposes(root, graph),

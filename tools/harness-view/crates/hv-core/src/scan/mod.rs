@@ -31,12 +31,11 @@ pub use agents::{is_review_seat, spawn_targets};
 pub use board::{board_dir, board_index, task_id, IndexRow, BOARD_STATES};
 pub use canon::{scan_to_file, sort_keys_deep, to_canonical_json};
 pub use files::Files;
-pub use hooks::{agent_hook_regs, hook_name_from_command, hook_regs, HookReg, TOOL_GATE_EVENTS};
+pub use hooks::{agent_hook_regs, agent_hook_regs_with, hook_name_from_command, hook_regs, HookReg, TOOL_GATE_EVENTS};
 pub use text::{frontmatter_tree, skill_decl_value, slug_tokens};
 
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -62,7 +61,27 @@ pub(crate) struct Build<'a> {
     pub skill_names: BTreeSet<String>,
 }
 
-impl Build<'_> {
+impl<'a> Build<'a> {
+    /// A Build used only for its readers (no graph is collected into it).
+    pub fn reader(fx: &'a Files) -> Build<'a> {
+        Build {
+            fx,
+            root: fx.root(),
+            claude: fx.root().join(".claude"),
+            nodes: BTreeMap::new(),
+            edges: Vec::new(),
+            listed: BTreeSet::new(),
+            agent_names: Vec::new(),
+            agent_regs: Vec::new(),
+            gating_rules: Vec::new(),
+            active_commands: Vec::new(),
+            hook_files: BTreeMap::new(),
+            settings: None,
+            module_names: Vec::new(),
+            skill_names: BTreeSet::new(),
+        }
+    }
+
     /// A file's text, or "" when it cannot be read (`read_to_string(..).unwrap_or_default()`).
     pub fn text(&self, p: &Path) -> Arc<str> {
         self.fx.text(p).unwrap_or_else(|| Arc::from(""))
@@ -93,25 +112,6 @@ impl Build<'_> {
         out.sort();
         out
     }
-}
-
-/// `md_stems` straight from the disk, for callers outside a scan.
-pub(crate) fn md_stems_live(dir: &Path) -> Vec<String> {
-    let mut out = Vec::new();
-    if let Ok(rd) = fs::read_dir(dir) {
-        for e in rd.flatten() {
-            let p = e.path();
-            if p.extension().and_then(|x| x.to_str()) == Some("md") {
-                if let Some(stem) = p.file_stem().and_then(|x| x.to_str()) {
-                    if stem != "README" {
-                        out.push(stem.to_string());
-                    }
-                }
-            }
-        }
-    }
-    out.sort();
-    out
 }
 
 pub(crate) fn rel(_root: &Path, tail: &str) -> String {

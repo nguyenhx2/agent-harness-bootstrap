@@ -78,15 +78,12 @@ thread_local! {
     static PENDING: Rc<RefCell<Option<Viewport>>> = Rc::new(RefCell::new(None));
 }
 
-/// Up to this many nodes every node stays in the canvas model, so a pan never waits for the
-/// worker; above it, only the visible set does.
-pub const ALL_NODES_UP_TO: i32 = 400;
-
-/// Tell the worker what part of a graph of `total` nodes is on screen, at most once a frame, and
-/// only when the visible set could change: a pan smaller than half the margin the scene keeps
-/// around the viewport, or a small zoom, cannot bring a new node in.
-pub fn send_viewport(ctx: &Ctx, total: i32, vp: Viewport) {
-    let want = if total <= ALL_NODES_UP_TO { Viewport::default() } else { vp };
+/// Tell the worker what part of the graph is on screen, at most once a frame, and only when the
+/// visible set could change: a pan smaller than half the margin the scene keeps around the
+/// viewport, or a small zoom, cannot bring a new node in. The worker answers with the graph view
+/// alone (`Worker::build_canvas`).
+pub fn send_viewport(ctx: &Ctx, vp: Viewport) {
+    let want = vp;
     let last = SENT.with(|s| *s.borrow());
     if let Some(l) = last {
         let near = if want.width == 0.0 || l.width == 0.0 {
@@ -132,12 +129,21 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
         g.set_list(r.list.model());
         g.set_matches(r.matches.model());
     });
+    // Every selection goes through `Selection.select`: the graph, its list, and a neighbour
+    // clicked in the detail pane. The detail pane follows `Selection.node`; the graph's trace and
+    // the pane's title follow the worker's answer to `Msg::Select`.
     let (c, weak) = (ctx.clone(), ui.as_weak());
-    g.on_select(move |id| {
+    ui.global::<Selection>().on_select(move |id| {
         if let Some(ui) = weak.upgrade() {
             ui.global::<Selection>().set_node(id.clone());
         }
         c.send(msg(Msg::Select(id.to_string())));
+    });
+    let weak = ui.as_weak();
+    g.on_select(move |id| {
+        if let Some(ui) = weak.upgrade() {
+            ui.global::<Selection>().invoke_select(id);
+        }
     });
     let c = ctx.clone();
     g.on_step(move |d| {
@@ -159,12 +165,8 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     g.on_moved(move |id, x, y| c.send(msg(Msg::Moved { id: id.to_string(), x, y })));
     let c = ctx.clone();
     g.on_reset_positions(move || c.send(msg(Msg::ResetPositions)));
-    let (c, weak) = (ctx.clone(), ui.as_weak());
-    g.on_viewport(move |x, y, width, height, zoom| {
-        let Some(ui) = weak.upgrade() else { return };
-        let total = ui.global::<HarnessState>().get_total();
-        send_viewport(&c, total, Viewport { x, y, width, height, zoom });
-    });
+    let c = ctx.clone();
+    g.on_viewport(move |x, y, width, height, zoom| send_viewport(&c, Viewport { x, y, width, height, zoom }));
     let weak = ui.as_weak();
     g.on_open_repo(move || {
         if let Some(ui) = weak.upgrade() {

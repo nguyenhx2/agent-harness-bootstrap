@@ -55,12 +55,8 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     g.on_set_arrangement(move |a| c.send(msg(Msg::SetArrangement(a.to_string()))));
     let c = ctx.clone();
     g.on_metrics(move |cell, wide| c.send(msg(Msg::Metrics(Metrics { cell, wide, ..Metrics::default() }))));
-    let (c, weak) = (ctx.clone(), ui.as_weak());
-    g.on_viewport(move |x, y, width, height, zoom| {
-        let Some(ui) = weak.upgrade() else { return };
-        let total = ui.global::<MapsState>().get_total();
-        send_viewport(&c, total, Viewport { x, y, width, height, zoom });
-    });
+    let c = ctx.clone();
+    g.on_viewport(move |x, y, width, height, zoom| send_viewport(&c, Viewport { x, y, width, height, zoom }));
     let weak = ui.as_weak();
     g.on_open_repo(move || {
         if let Some(ui) = weak.upgrade() {

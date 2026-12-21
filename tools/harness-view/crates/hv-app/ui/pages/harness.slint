@@ -294,7 +294,6 @@ export component HarnessPage inherits Rectangle {
         InfoBar {
             severity: "critical";
             title: @tr("This repository cannot be drawn");
-            stacked: root.narrow;
             message: HarnessState.message;
             action-text: @tr("Open another repository");
             action => {

@@ -5,6 +5,7 @@ import { Theme, InputMode } from "theme.slint";
 import { Icon } from "icon.slint";
 import { TipHost, TipTrigger } from "tip.slint";
 import { Btn } from "button.slint";
+import { WindowSize } from "../globals.slint";
 
 // A round close button that can show the time left as a ring round the cross.
 export component CloseCountdown inherits Rectangle {
@@ -86,15 +87,16 @@ export component CloseCountdown inherits Rectangle {
 // Inline status with a severity, never colour alone (icon and text).
 // `severity`: "success" | "caution" | "critical" | "info".
 // Not stacked: the message goes on the title's line when both fit there, else under the title
-// from its left edge, and the action sits on the right. `stacked` (narrow windows): message and
-// action under the title.
+// from its left edge, and the action sits on the right. `stacked`: message and action under the
+// title; by default whenever the window is narrow. It reads the WindowSize global, never the bar's
+// own width, which the layout derives from what `stacked` arranges (a binding loop).
 export component InfoBar inherits Rectangle {
     in property <string> severity;
     in property <string> title;
     in property <string> message;
     in property <string> action-text;
     in property <bool> closable;
-    in property <bool> stacked;
+    in property <bool> stacked: WindowSize.width < Theme.narrow-below;
     // The action deletes something: red text.
     in property <bool> danger-action;
     // Seconds until the bar closes by itself, shown as a ring round the close button; 0: it stays.

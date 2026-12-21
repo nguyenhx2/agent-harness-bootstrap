@@ -665,6 +665,8 @@ impl PageView for Page {
             }),
             ("force", || preset(FIXTURE, &PresetOpts { arrangement: Arrangement::Force, ..PresetOpts::default() })),
             ("trace", || preset(FIXTURE, &PresetOpts { selected: "agent:orchestrator", ..PresetOpts::default() })),
+            // The node of the detail pane's own "normal" preset, so the two show the same node.
+            ("selected", || preset(FIXTURE, &PresetOpts { selected: "agent:app-dev", ..PresetOpts::default() })),
             ("search", || preset(FIXTURE, &PresetOpts { search: "review", ..PresetOpts::default() })),
             ("list", || preset(FIXTURE, &PresetOpts { list: true, selected: "hook:protect-secrets", ..PresetOpts::default() })),
             ("filtered", || preset(FIXTURE, &PresetOpts { hidden: &["instruction", "module", "script"], ..PresetOpts::default() })),
