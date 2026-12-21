@@ -156,6 +156,39 @@ fast_unmatched() {
   if [ "$had" = x ]; then LC_ALL=$old; else unset LC_ALL; fi
   [ "$rc" -eq 1 ]
 }
+# fast_object: true only when the WHOLE payload is one JSON object. Every fast-path allow requires
+# it, so an array, a truncated payload or trailing junk that still holds a readable "command" field
+# falls through to the full parse, which refuses it. Builtins only: strings become \001, numbers
+# and literals \002, then innermost containers reduce to \003 until one is left. A payload over
+# 64 KB skips the fast path instead.
+fast_object() {
+  local s m re prev had=${LC_ALL+x} old=${LC_ALL-} rc=1 S=$'\001' N=$'\002' V=$'\003'
+  [ "${#payload}" -le 65536 ] || return 1
+  LC_ALL=C
+  s=$payload
+  # A raw marker byte in the input could pose as a reduced token.
+  case $s in *[$S$N$V]*) s='"' ;; esac
+  re='"([^"\\]|\\.)*"'
+  while [[ $s =~ $re ]]; do m=${BASH_REMATCH[0]}; s=${s/"$m"/$S}; done
+  s=${s//[[:space:]]/}
+  re='-?[0-9][0-9.eE+-]*|true|false|null'
+  while [[ $s =~ $re ]]; do m=${BASH_REMATCH[0]}; s=${s/"$m"/$N}; done
+  if [[ $s == '{'* ]]; then
+    prev=
+    while [ "$s" != "$prev" ]; do
+      prev=$s
+      s=${s//'{}'/$V}
+      s=${s//'[]'/$V}
+      re="\\{$S:[$S$N$V](,$S:[$S$N$V])*\\}"
+      while [[ $s =~ $re ]]; do m=${BASH_REMATCH[0]}; s=${s/"$m"/$V}; done
+      re="\\[[$S$N$V](,[$S$N$V])*\\]"
+      while [[ $s =~ $re ]]; do m=${BASH_REMATCH[0]}; s=${s/"$m"/$V}; done
+    done
+    [ "$s" = "$V" ] && rc=0
+  fi
+  if [ "$had" = x ]; then LC_ALL=$old; else unset LC_ALL; fi
+  return $rc
+}
 
 read_payload
 [[ $payload == *[![:space:]]* ]] || fail_closed empty
@@ -165,7 +198,7 @@ shopt -s nocasematch
 # Every ask below needs `.claude/settings` or `.claude/hooks` in the payload, in either slash.
 case $payload in
   *.claude/settings*|*.claude/hooks*|*'.claude\\settings'*|*'.claude\\hooks'*) ;;
-  *) exit 0 ;;
+  *) fast_object && exit 0 ;;
 esac
 json_fields tool_input.file_path tool_input.notebook_path tool_input.command
 [ "$JF_OK" = 1 ] || fail_closed
