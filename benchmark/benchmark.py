@@ -87,10 +87,12 @@ BASH = find_bash()
 # is available, and every number derived from it is labelled ESTIMATED. Do not treat it as measured.
 CHARS_PER_TOKEN = 3.6
 
-MODEL = "claude-sonnet-5"
-
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
+
+# The model id comes from the one pricing file, so a model change is one edit there.
+MODEL = json.loads((ROOT / "harness-bootstrap/assets/references/pricing.json")
+                   .read_text(encoding="utf-8"))["models"]["sonnet"]["id"]
 
 
 # ---------------------------------------------------------------------------- token counting

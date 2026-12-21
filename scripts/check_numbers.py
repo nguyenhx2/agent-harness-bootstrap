@@ -615,18 +615,203 @@ def self_test(c: dict[str, int]) -> list[str]:
     return dead
 
 
+# ---------------------------------------------------------------------------- model pricing
+# harness-bootstrap/assets/references/pricing.json is the one source of every model price, ratio and
+# context figure. The tables below are GENERATED from it and compared byte for byte, and every ratio
+# quoted in prose ("Opus is 2x Sonnet") is recomputed from it. Change one price there and this gate
+# is red until the docs follow. `check_numbers.py --print-pricing` prints the blocks to paste.
+PRICING = ROOT / "harness-bootstrap/assets/references/pricing.json"
+PRICING_ORDER = ("fable", "opus", "sonnet", "haiku")
+PRICING_SKIP = {".git", "node_modules", ".eval-workdir", "dist", "baseline", "plugins", "worktrees",
+                "target", ".claude-plugin"}
+# (file, block name). Each file carries <!-- pricing:begin NAME --> ... <!-- pricing:end -->.
+PRICING_BLOCKS = (
+    ("harness-bootstrap/reference/cost-model.md", "cost-model"),
+    ("harness-bootstrap/reference/roster.md", "roster"),
+    ("harness-bootstrap/assets/claude/rules/model-tiers.md", "tiers"),
+)
+_ALIASES = r"(Fable|Opus|Sonnet|Haiku)"
+# "Opus is 2x Sonnet", "Haiku is 20x cheaper than Sonnet", "Fable costs 2x Opus".
+RATIO_EN = re.compile(_ALIASES + r" (?:is|costs) (\d+(?:\.\d+)?)x (cheaper than )?" + _ALIASES)
+# "Opus は Sonnet の 2 倍" - the subject is the dearer model, the object the base.
+RATIO_JA = re.compile(_ALIASES + r" は " + _ALIASES + r" の (\d+(?:\.\d+)?) ?倍")
+# "Opus $4/$20", "Sonnet 5.5 at $2 / $10": the pair must be the model's input and output price.
+PRICE_PAIR = re.compile(_ALIASES + r"(?: \d(?:\.\d)?)?(?: at|:)? \$(\d+(?:\.\d+)?) ?/ ?\$(\d+(?:\.\d+)?)")
+
+
+def money(v: float) -> str:
+    return f"${v:.2f}"
+
+
+def load_pricing() -> dict:
+    return json.loads(PRICING.read_text(encoding="utf-8"))
+
+
+def pricing_blocks(pr: dict) -> dict[str, str]:
+    m = pr["models"]
+    cost = ["| Model | Alias | Id | Input $/1M | Output $/1M | Cache read $/1M | Context | Default effort |",
+            "|---|---|---|---|---|---|---|---|"]
+    roster = ["| Alias | Model id | Input / output $ per 1M | Context |", "|---|---|---|---|"]
+    tiers = ["| Alias | Model id | Default effort |", "|---|---|---|"]
+    for a in PRICING_ORDER:
+        e = m[a]
+        fr = "from " if e.get("from") else ""
+        cost.append(f"| {e['label']} | `{a}` | `{e['id']}` | {fr}{money(e['input'])} | "
+                    f"{fr}{money(e['output'])} | {fr}{money(e['cache_read'])} | {e['context']} | "
+                    f"`{e['default_effort']}` |")
+        roster.append(f"| `{a}` | `{e['id']}` | {fr}{money(e['input'])} / {fr}{money(e['output'])} | "
+                      f"{e['context']} |")
+        tiers.append(f"| `{a}` | `{e['id']}` | `{e['default_effort']}` |")
+    return {"cost-model": "\n".join(cost), "roster": "\n".join(roster), "tiers": "\n".join(tiers)}
+
+
+def _block_re(name: str):
+    return re.compile(r"<!-- pricing:begin " + re.escape(name) + r" -->\n(.*?)\n<!-- pricing:end -->",
+                      re.S)
+
+
+def pricing_problems(pr: dict, docs: dict[str, str]) -> list[str]:
+    """`docs` maps a repo-relative path to its text. Pure, so the self-test can feed it a mutated
+    price file and demand a failure."""
+    out: list[str] = []
+    m = pr["models"]
+    want = pricing_blocks(pr)
+    for rel, name in PRICING_BLOCKS:
+        mt = _block_re(name).search(docs.get(rel, ""))
+        if not mt:
+            out.append(f"{rel}: no <!-- pricing:begin {name} --> block")
+        elif mt.group(1) != want[name]:
+            out.append(f"{rel}: the {name} table is not the one generated from pricing.json "
+                       "(run check_numbers.py --print-pricing)")
+
+    def ratio(a: str, b: str) -> float:
+        return m[a]["input"] / m[b]["input"]
+
+    for rel, text in sorted(docs.items()):
+        t = re.sub(r"<!-- pricing:begin.*?<!-- pricing:end -->", lambda x: " " * len(x.group(0)), text,
+                   flags=re.S)
+        t = t.replace("*", " ").replace("`", " ")
+        if "CHANGELOG" in rel:
+            continue
+        for x in RATIO_EN.finditer(t):
+            hi, n, cheaper, lo = x.group(1).lower(), float(x.group(2)), x.group(3), x.group(4).lower()
+            real = ratio(lo, hi) if cheaper else ratio(hi, lo)
+            if abs(real - n) > 0.005:
+                line = t[:x.start()].count("\n") + 1
+                out.append(f"{rel}:{line}: says {x.group(0)!r}, pricing.json gives {real:g}x")
+        for x in RATIO_JA.finditer(t):
+            hi, lo, n = x.group(1).lower(), x.group(2).lower(), float(x.group(3))
+            real = ratio(hi, lo)
+            if abs(real - n) > 0.005:
+                line = t[:x.start()].count("\n") + 1
+                out.append(f"{rel}:{line}: says {x.group(0)!r}, pricing.json gives {real:g}x")
+        for x in PRICE_PAIR.finditer(t):
+            a = x.group(1).lower()
+            i, o = float(x.group(2)), float(x.group(3))
+            if (i, o) != (m[a]["input"], m[a]["output"]):
+                line = t[:x.start()].count("\n") + 1
+                out.append(f"{rel}:{line}: says {x.group(0)!r}, pricing.json has "
+                           f"${m[a]['input']:g}/${m[a]['output']:g}")
+    return out
+
+
+def pricing_docs() -> dict[str, str]:
+    docs: dict[str, str] = {}
+    for p in ROOT.rglob("*.md"):
+        rel = p.relative_to(ROOT)
+        if PRICING_SKIP & set(rel.parts) or rel.as_posix().startswith((".claude/skills", "benchmark/results")):
+            continue
+        docs[rel.as_posix()] = p.read_text(encoding="utf-8")
+    return docs
+
+
+# Any model id in prose or assets must be one pricing.json names. A retired id left in a doc is the
+# same stale-figure failure as a stale price. Dated records are exempt: the changelog and the
+# benchmark snapshots state what was true at their release.
+MODEL_ID = re.compile(r"\bclaude-(?:opus|sonnet|haiku|fable)-\d+(?:-\d+)?\b")
+ID_ALLOW = ("CHANGELOG", "scripts/check_numbers.py", "benchmark/results/", "docs/history/", "plugins/", ".claude/skills/")
+ID_SUFFIXES = {".md", ".json", ".py", ".rs", ".html", ".js", ".yml", ".yaml", ".toml", ".sh", ".ps1"}
+
+
+def model_id_problems(pr: dict, files: dict[str, str]) -> list[str]:
+    ok = {e["id"] for e in pr["models"].values()}
+    out = []
+    for rel, text in sorted(files.items()):
+        if any(a in rel for a in ID_ALLOW):
+            continue
+        for x in MODEL_ID.finditer(text):
+            if x.group(0) not in ok:
+                line = text[:x.start()].count("\n") + 1
+                out.append(f"{rel}:{line}: model id {x.group(0)!r} is not one pricing.json names "
+                           f"({', '.join(sorted(ok))})")
+    return out
+
+
+def model_id_files() -> dict[str, str]:
+    r = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+                       capture_output=True, text=True, cwd=ROOT, encoding="utf-8")
+    files = {}
+    for rel in r.stdout.splitlines():
+        p = ROOT / rel
+        if p.suffix in ID_SUFFIXES and p.is_file() and not any(a in rel for a in ID_ALLOW):
+            files[rel] = p.read_text(encoding="utf-8", errors="replace")
+    return files
+
+
+def pricing_self_test(pr: dict) -> list[str]:
+    dead: list[str] = []
+    m = pr["models"]
+    probes = {
+        "ratio en": (RATIO_EN, "Opus is 2x Sonnet; Haiku is 20x cheaper than Sonnet"),
+        "ratio ja": (RATIO_JA, "Opus は Sonnet の 2 倍"),
+        "price pair": (PRICE_PAIR, "Sonnet 5.5 at $2 / $10"),
+    }
+    for name, (pat, probe) in probes.items():
+        if not pat.search(probe):
+            dead.append(f"pricing {name}: pattern never matches, so it can never fail")
+    # The detector must fire when a price moves: mutate one, keep the docs, demand a complaint.
+    docs = pricing_docs()
+    if pricing_problems(pr, docs):
+        return dead  # the real docs already disagree; main() reports that, the mutation is moot
+    for key, val in (("input", m["opus"]["input"] + 1), ("output", m["haiku"]["output"] * 3)):
+        mut = json.loads(json.dumps(pr))
+        mut["models"]["opus" if key == "input" else "haiku"][key] = val
+        if not pricing_problems(mut, docs):
+            dead.append(f"pricing: changing {key} left the docs green - the table check is dead")
+    good = {"a.md": "use claude-sonnet-5-6 here"}
+    stale = {"a.md": "use claude-opus-5-5 here", "CHANGELOG.md": "claude-opus-4-1 was"}
+    if model_id_problems(pr, good):
+        dead.append("pricing: a current model id was flagged")
+    if len(model_id_problems(pr, stale)) != 1:
+        dead.append("pricing: a stale model id was not flagged (or the changelog was) - id check is dead")
+    mut = json.loads(json.dumps(pr))
+    mut["models"]["sonnet"]["input"] = 1  # the "2x" ratios must now be wrong
+    if not any("pricing.json gives" in p for p in pricing_problems(mut, docs)):
+        dead.append("pricing: a moved ratio produced no prose complaint - the ratio check is dead")
+    return dead
+
+
 def main() -> int:
     c = canonical()
     print("  canonical (benchmark.py + the assets directory):")
     for k, v in c.items():
         print(f"    {k:<22} {v}")
 
-    dead = self_test(c)
+    pr = load_pricing()
+    dead = self_test(c) + pricing_self_test(pr)
     if dead:
         print("\n  DEAD CHECKS - these would pass on any input:")
         for d in dead:
             print(f"    {d}")
         return 1
+
+    pp = pricing_problems(pr, pricing_docs()) + model_id_problems(pr, model_id_files())
+    print("\n  model pricing (pricing.json vs the docs that quote it):")
+    if pp:
+        for p in pp:
+            print(f"    MISMATCH  {p}")
+        return 1
+    print("    tables and quoted ratios match pricing.json.")
 
     flag_problems = flag_sync()
     print("\n  flag set (scaffold.py vs the three places that claim to match it):")
@@ -819,4 +1004,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if "--print-pricing" in sys.argv:
+        for _n, _b in pricing_blocks(load_pricing()).items():
+            print(f"--- {_n}\n{_b}\n")
+        sys.exit(0)
     sys.exit(main())
