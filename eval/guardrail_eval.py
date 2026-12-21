@@ -76,11 +76,11 @@ BASH = find_bash()
 
 # Cases the suite runs per hook flavor. Asserted against the real count at the end of
 # main(), and read by scripts/check_numbers.py to police every published badge.
-CASES_PER_FLAVOR = 486
+CASES_PER_FLAVOR = 487
 # The same total split by intent. Quoted separately in the deck and the outline, so it needs its
 # own assertion: MUST_BLOCK + MUST_ALLOW == CASES_PER_FLAVOR is checked alongside them.
 MUST_BLOCK_PER_FLAVOR = 254
-MUST_ALLOW_PER_FLAVOR = 232
+MUST_ALLOW_PER_FLAVOR = 233
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SKILL = ROOT / "harness-bootstrap"
@@ -1582,6 +1582,20 @@ def run_graph_resilience_suite(repo: pathlib.Path, flavor: str) -> list[dict]:
     ok = r.returncode == 0 and out.is_file()
     rec("graph: malformed code-graph.json does not crash harness-graph.py",
         "harness-graph", ok, r.returncode)
+
+    # A skills declaration under a non-ASCII label: str.lower() can lengthen a string ("İ" is two
+    # code points lowered), so an index taken from the lowered line read the wrong span and the
+    # wire vanished from the graph. harness-view's scanner splits first; this one must too.
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("_hg_eval", hg)
+    mod = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(mod)
+        got = mod.skill_decl_value("\u0130" * 8 + " Skills to load: webapp-testing")
+    except Exception:
+        got = None
+    rec("graph: a non-ASCII label still declares its skills", "harness-graph",
+        got == " webapp-testing", 0 if got == " webapp-testing" else 1)
 
     # code-graph.py --file runs inside the graph-stale hook on every source edit; a broken
     # baseline must leave it silent and exit 0, never take the edit's hook output down.

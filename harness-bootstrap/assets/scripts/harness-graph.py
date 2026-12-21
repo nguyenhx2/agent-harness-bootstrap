@@ -719,15 +719,19 @@ def skill_decl_value(line: str) -> str | None:
     trustworthy signal. Matching a bare skill name anywhere in an agent file
     invents wiring: five of ost's agents contain the word "performance" while
     the skill of that name is wired to no seat."""
-    lower = line.lower()
+    # Split first, then lowercase the label: str.lower() can change a string's length ("İ"
+    # lowercases to two code points), so an index found in the lowered line is not an index into
+    # the line, and the span read the wrong text on non-ASCII labels. Same order as scan.rs.
+    label, sep, value = line.partition(":")
+    if not sep:
+        return None
+    lower = label.lower()
     kw = lower.find("skill")
-    colon = line.find(":")
-    if kw < 0 or colon < 0 or colon < kw:
+    if kw < 0:
         return None
-    between = lower[kw:colon]
-    if not any(m in between for m in ("available", "to load", "in use", "when relevant")):
+    if not any(m in lower[kw:] for m in ("available", "to load", "in use", "when relevant")):
         return None
-    return line[colon + 1:]
+    return value
 
 
 def slug_tokens(text: str) -> list[str]:
