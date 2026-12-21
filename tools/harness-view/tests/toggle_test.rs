@@ -491,3 +491,37 @@ fn a_malformed_journal_changes_nothing_and_is_kept() {
         fs::remove_dir_all(&root).unwrap();
     }
 }
+
+/// A move never lands on an existing file: rename would replace it, and the
+/// journal records only the moved file, so the one replaced would be gone.
+#[test]
+fn a_toggle_never_moves_onto_an_existing_file() {
+    // disable, with a quarantined copy already there
+    let root = temp_copy("occupied-dis");
+    fs::create_dir_all(root.join(".claude/disabled/rules")).unwrap();
+    fs::write(root.join(".claude/disabled/rules/testing.md"), "an older quarantined copy\n").unwrap();
+    let before = snapshot(&root);
+    let e = toggle::toggle(&root, "rule", "testing", false, "", false, "").unwrap_err();
+    assert_eq!(e.code, 409, "{}", e.msg);
+    assert!(e.msg.contains("already exists"), "{}", e.msg);
+    assert_eq!(snapshot(&root), before, "a refused disable changed the harness");
+    assert!(!root.join(journal::JOURNAL).exists());
+    fs::remove_dir_all(&root).unwrap();
+
+    // enable, with the active file recreated since the disable - for a rule and
+    // for the second file of a two-file hook
+    for (kind, name, active) in [
+        ("rule", "testing", ".claude/rules/testing.md"),
+        ("hook", "graph-stale", ".claude/hooks/graph-stale.ps1"),
+    ] {
+        let root = hook_repo(&format!("occupied-en-{kind}"));
+        toggle::toggle(&root, kind, name, false, "", false, "").unwrap();
+        fs::write(root.join(active), "written by hand after the disable\n").unwrap();
+        let before = snapshot(&root);
+        let e = toggle::toggle(&root, kind, name, true, "", false, "").unwrap_err();
+        assert_eq!(e.code, 409, "{kind}: {}", e.msg);
+        assert_eq!(snapshot(&root), before, "{kind}: a refused enable changed the harness");
+        assert_eq!(fs::read_to_string(root.join(active)).unwrap(), "written by hand after the disable\n");
+        fs::remove_dir_all(&root).unwrap();
+    }
+}

@@ -192,9 +192,32 @@ fn save_disabled(root: &Path, mut entries: Vec<Value>) -> Result<(), ToggleError
         .map_err(|e| err(500, format!("write disabled.json: {e}")))
 }
 
+/// Refuse a move whose destination is already taken. `fs::rename` replaces an
+/// existing file without a word, and the journal records only the source - so a
+/// quarantined copy left behind, or an active file recreated after a disable,
+/// would be overwritten and lost for good. Called for every move before the
+/// journal is written (nothing changes), and again by `move_file` itself.
+fn refuse_occupied(root: &Path, to: &Path) -> Result<(), ToggleError> {
+    // symlink_metadata, not exists(): a dangling link is still in the way.
+    if fs::symlink_metadata(to).is_ok() {
+        let shown = crate::journal::rel(root, to).unwrap_or_else(|_| to.display().to_string());
+        return Err(err(
+            409,
+            format!(
+                "refused: {shown} already exists, and moving onto it would destroy it - \
+                 compare the two copies and remove the one you do not want first"
+            ),
+        ));
+    }
+    Ok(())
+}
+
 fn move_file(root: &Path, from: &Path, to: &Path) -> Result<(), ToggleError> {
     let from = &guard(root, from)?;
     let to = &guard(root, to)?;
+    // The lock serialises every mutation this tool makes, so between this check
+    // and the rename only an outside process could create `to`.
+    refuse_occupied(root, to)?;
     if let Some(parent) = to.parent() {
         fs::create_dir_all(parent).map_err(|e| err(500, format!("mkdir: {e}")))?;
     }
@@ -460,6 +483,10 @@ fn do_disable(root: &Path, kind: &str, name: &str, reason: &str) -> Result<Strin
         moves.push((guard(root, f)?, guard(root, &qdir.join(fname))?));
     }
 
+    for (_, to) in &moves {
+        refuse_occupied(root, to)?;
+    }
+
     // The journal: the original settings.json and disabled.json, and the moves.
     // Written before anything changes, so an interruption at any later point is
     // rolled back to exactly this state.
@@ -519,6 +546,9 @@ fn do_enable(root: &Path, kind: &str, name: &str) -> Result<String, ToggleError>
     for f in &files {
         let Some(fname) = f.file_name() else { continue };
         moves.push((guard(root, f)?, guard(root, &adir.join(fname))?));
+    }
+    for (_, to) in &moves {
+        refuse_occupied(root, to)?;
     }
     let mut new_settings = None;
     if kind == "hook" {
