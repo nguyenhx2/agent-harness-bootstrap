@@ -23,6 +23,9 @@ so a map that is stale or lost is repaired from GitHub. Remote writes go through
     gh-sync.py push   --recreate TASK-NNN        the only way a deleted issue is created again
     gh-sync.py push   --readd TASK-NNN           put an issue removed from the project back on it
     gh-sync.py pull   --rebuild-map              rebuild the map from the markers on GitHub
+    gh-sync.py forget [--dry-run]         no network: delete the config, map and outbox this script
+                                          wrote (`scaffold.py --prune gh_sync` runs it); a file
+                                          edited by hand is kept and named
     gh-sync.py --self-test
     common: --target <repo>   (default .)
 
@@ -92,6 +95,9 @@ END = "<!-- harness-sync:end -->"
 NOTE_RE = re.compile(r"^<!-- harness-sync:note kind=\S+ id=\S+ about=\S+ rev=\d+ -->$")
 TASK_RE = re.compile(r"^TASK-\d+$")
 TOKEN_RE = re.compile(r"(gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,})")
+# An Authorization header gh prints with GH_DEBUG, and credentials inside a URL.
+AUTH_RE = re.compile(r"(?i)\b(authorization\s*[:=]\s*)(?:(?:bearer|token|basic)\s+)?[^\s\"',;]+")
+URL_CRED_RE = re.compile(r"(://)[^/\s:@]+:[^/\s@]+@")
 
 # Fields whose values the engine writes; every other project field is GitHub's.
 FIELD_TYPES = {"status": "SINGLE_SELECT", "priority": "SINGLE_SELECT", "task_id": "TEXT",
@@ -117,7 +123,14 @@ class SyncError(Exception):
 
 
 def redact(s: str) -> str:
-    return TOKEN_RE.sub("<redacted>", str(s))
+    s = TOKEN_RE.sub("<redacted>", str(s))
+    s = AUTH_RE.sub(r"\1<redacted>", s)
+    return URL_CRED_RE.sub(r"\1<redacted>@", s)
+
+
+def say(*parts, err: bool = False) -> None:
+    """Every line this script prints goes through here: what gh or GitHub said can carry a token."""
+    print(redact(" ".join(str(x) for x in parts)), file=sys.stderr if err else sys.stdout)
 
 
 # ------------------------------------------------------------------------------------ text utils
@@ -159,9 +172,11 @@ def load_task_module():
 
 # --------------------------------------------------------------------------------- the transport
 
-def classify(rc: int, out: str, err: str) -> dict:
+def classify(rc: int, out: str, err: str, allow_not_found: bool = False) -> dict:
     """Parse what `gh api graphql` returned. It exits 1 whenever the response has `errors`, and
-    still prints the full JSON with partial data, so stdout is read first and the exit code last."""
+    still prints the full JSON with partial data, so stdout is read first and the exit code last.
+    NOT_FOUND is data only for a read that expects it (`allow_not_found`): an owner that is a user
+    and not an organization, a deleted issue in Resolve. Anywhere else it is a failure."""
     low = (err or "").lower()
     try:
         parsed = json.loads(out) if (out or "").strip() else None
@@ -195,7 +210,7 @@ def classify(rc: int, out: str, err: str) -> dict:
             raise SyncError("GitHub rate limit reached; the outbox is kept", 3, "rate")
         if types & {"INSUFFICIENT_SCOPES", "FORBIDDEN"} or "Resource not accessible" in text:
             raise SyncError(scope_message(), 2, "scope")
-        if types != {"NOT_FOUND"}:
+        if types != {"NOT_FOUND"} or not allow_not_found:
             raise SyncError(f"GitHub refused the request: {text.strip()}")
     return parsed
 
@@ -229,12 +244,13 @@ class Gh:
             raise SyncError(f"could not run gh: {e}", 2)
         return r.returncode, r.stdout or "", r.stderr or ""
 
-    def graphql(self, query: str, variables: dict, mutation: bool = False) -> dict:
+    def graphql(self, query: str, variables: dict, mutation: bool = False,
+                allow_not_found: bool = False) -> dict:
         payload = json.dumps({"query": query, "variables": variables}, ensure_ascii=False)
         for attempt in (0, 1):
             rc, out, err = self._exec(["api", "graphql", "--input", "-"], payload)
             try:
-                data = classify(rc, out, err)
+                data = classify(rc, out, err, allow_not_found and not mutation)
             except SyncError as e:
                 if e.kind == "rate" and self.reset_at:
                     e.args = (f"{e.args[0]}; resets at {self.reset_at}",)
@@ -261,10 +277,11 @@ class DryRun(Gh):
         super().__init__()
         self.inner = inner
 
-    def graphql(self, query: str, variables: dict, mutation: bool = False) -> dict:
+    def graphql(self, query: str, variables: dict, mutation: bool = False,
+                allow_not_found: bool = False) -> dict:
         if mutation:
             raise SyncError("dry run: mutation not sent", 0, "dry")
-        return self.inner.graphql(query, variables)
+        return self.inner.graphql(query, variables, allow_not_found=allow_not_found)
 
     def cli(self, args: list[str]) -> tuple[int, str, str]:
         raise SyncError("dry run: gh command not run", 0, "dry")
@@ -340,8 +357,8 @@ M = {
     "AddSubIssue": "mutation AddSubIssue($input:AddSubIssueInput!){addSubIssue(input:$input){subIssue{id parent{number}}}}",
     "CloseIssue": "mutation CloseIssue($input:CloseIssueInput!){closeIssue(input:$input){issue{state stateReason}}}",
     "ReopenIssue": "mutation ReopenIssue($input:ReopenIssueInput!){reopenIssue(input:$input){issue{state}}}",
-    "AddLabels": "mutation AddLabels($input:AddLabelsToLabelableInput!){addLabelsToLabelable(input:$input){clientMutationId}}",
-    "RemoveLabels": "mutation RemoveLabels($input:RemoveLabelsFromLabelableInput!){removeLabelsFromLabelable(input:$input){clientMutationId}}",
+    "AddLabels": "mutation AddLabels($input:AddLabelsToLabelableInput!){addLabelsToLabelable(input:$input){labelable{__typename}}}",
+    "RemoveLabels": "mutation RemoveLabels($input:RemoveLabelsFromLabelableInput!){removeLabelsFromLabelable(input:$input){labelable{__typename}}}",
     "AddBlockedBy": "mutation AddBlockedBy($input:AddBlockedByInput!){addBlockedBy(input:$input){issue{id}}}",
     "RemoveBlockedBy": "mutation RemoveBlockedBy($input:RemoveBlockedByInput!){removeBlockedBy(input:$input){issue{id}}}",
     "AddComment": "mutation AddComment($input:AddCommentInput!){addComment(input:$input){commentEdge{node{id}}}}",
@@ -349,6 +366,23 @@ M = {
     "CreateView": "mutation CreateView($input:CreateProjectV2ViewInput!){createProjectV2View(input:$input){projectV2View{id name}}}",
     "UpdateView": "mutation UpdateView($input:UpdateProjectV2ViewInput!){updateProjectV2View(input:$input){projectV2View{id}}}",
 }
+
+
+def confirmed(res: dict, *path: str):
+    """The value at `path` under `data`, or None: what a mutation returns when it really applied."""
+    x = res.get("data") if isinstance(res, dict) else None
+    for k in path:
+        x = x.get(k) if isinstance(x, dict) else None
+    return x
+
+
+def must(res: dict, what: str, *path: str):
+    """A mutation is only done when GitHub returned what it changed; otherwise the action stays
+    queued and no state is written from it."""
+    x = confirmed(res, *path)
+    if not x:
+        raise SyncError(f"{what}: GitHub did not confirm the change; it stays queued")
+    return x
 
 
 def fields_mutation(n: int) -> str:
@@ -373,6 +407,11 @@ def load_config(root: pathlib.Path) -> dict:
     if probs:
         raise SyncError(f"{CONFIG_REL}: {probs[0]}", 2)
     return cfg
+
+
+def config_text(cfg: dict) -> str:
+    """The exact bytes `setup` writes; `forget` deletes a config only when it still reads so."""
+    return json.dumps(cfg, indent=2, ensure_ascii=False) + "\n"
 
 
 def config_problems(cfg: dict) -> list[str]:
@@ -680,7 +719,8 @@ class Remote:
     def discover(self) -> None:
         cfg = self.cfg
         d = self.gh.graphql(Q_DISCOVER, {"login": cfg["owner"], "number": int(cfg["project"]),
-                                         "owner": self.owner, "name": self.name})
+                                         "owner": self.owner, "name": self.name},
+                            allow_not_found=True)
         data = d.get("data") or {}
         repo = data.get("repository")
         holder = data.get("organization") if cfg.get("owner_type") == "organization" else data.get("user")
@@ -765,7 +805,7 @@ class Remote:
         todo = [n for n in nodes if n and n not in self.issues and n not in self.deleted]
         for i in range(0, len(todo), RESOLVE_BATCH):
             chunk = todo[i:i + RESOLVE_BATCH]
-            d = self.gh.graphql(Q_RESOLVE, {"ids": chunk})
+            d = self.gh.graphql(Q_RESOLVE, {"ids": chunk}, allow_not_found=True)
             got = (d.get("data") or {}).get("nodes") or []
             for nid, node in zip(chunk, got + [None] * (len(chunk) - len(got))):
                 if not node or node.get("__typename") not in (None, "Issue"):
@@ -834,8 +874,8 @@ class Report:
 
     def emit(self) -> None:
         for line in self.lines():
-            print(line)
-        print(self.summary())
+            say(line)
+        say(self.summary())
 
 
 # ----------------------------------------------------------------------------------- predicates
@@ -931,6 +971,7 @@ class Sync:
         self.want: dict[str, dict] = {}
         self.recreate: set[str] = set()
         self.readd: set[str] = set()
+        self.held: set[str] = set()
         self.stopped: SyncError | None = None
 
     def once(self, kind: str, *args) -> None:
@@ -1088,6 +1129,17 @@ class Sync:
                              "but disagree; the map is used")
         return base, m, False
 
+    @staticmethod
+    def behind(L: dict, old: dict, new: dict) -> list[str]:
+        """Fields GitHub changed that this checkout has not received: the repo still equals the
+        stale map's base and the marker's base differs."""
+        out = []
+        if old.get("title") and h12(L["title"]) == old["title"] != new.get("title"):
+            out.append("title")
+        if old.get("status") and L["status"] == old["status"] != new.get("status"):
+            out.append("status")
+        return out
+
     def base_from_marker(self, key: str, mk: dict, old: dict, R: dict) -> dict:
         b = {"title": mk["title"], "body": mk["body"], "closed": mk["closed"]}
         if not self.is_phase(key):
@@ -1232,6 +1284,18 @@ class Sync:
         phase = self.is_phase(key)
         e = copy.deepcopy(e)
         base, rev, rewritten = self.pick_base(key, e, R)
+        if rewritten and not phase:
+            behind = self.behind(L, e.get("base") or {}, base)
+            if behind:
+                # The marker moved on and this checkout still holds what the stale map holds: the
+                # change was pulled on another branch - the board PR - that has not merged. Pushing
+                # the old value back would undo it, so the task waits for that PR.
+                self.held.add(key)
+                self.once("info", key, f"{key}: #{R['number']} has a {' and '.join(behind)} change "
+                          f"from GitHub that waits in a board PR not merged yet (marker rev {rev}, "
+                          f"map rev {int(e.get('rev') or 0)}); left alone until it merges. No such "
+                          "PR? `gh-sync.py pull --rebuild-map`")
+                return []
         entry_changed = rewritten
         if rewritten:
             e["rev"], e["base"] = rev, base
@@ -1775,7 +1839,9 @@ class Sync:
                 f, val = self.field_value(g)
                 fid = d["fields"][f]["id"]
                 if val is None:
-                    gq("ClearField", {"projectId": d["project_id"], "itemId": R["item"]["id"], "fieldId": fid})
+                    must(gq("ClearField", {"projectId": d["project_id"], "itemId": R["item"]["id"],
+                                           "fieldId": fid}),
+                         f"{key} clear {f}", "clearProjectV2ItemFieldValue", "projectV2Item", "id")
                     R["fields"][self.field_names()[f]] = None
                     continue
                 if d["fields"][f]["options"]:
@@ -1806,40 +1872,51 @@ class Sync:
             pn = self.node_of(a["parent"])
             if pn is None:
                 raise SyncError(f"{key}: parent {a['parent']} has no issue yet")
-            gq("AddSubIssue", {"issueId": pn, "subIssueId": node, "replaceParent": True})
+            must(gq("AddSubIssue", {"issueId": pn, "subIssueId": node, "replaceParent": True}),
+                 f"{key} parent", "addSubIssue", "subIssue", "id")
             R["parent"] = pn
         elif op == "close":
             res = gq("CloseIssue", {"issueId": node, "stateReason": a.get("reason") or "COMPLETED"})
-            iss = ((res.get("data") or {}).get("closeIssue") or {}).get("issue") or {}
-            R["state"], R["reason"] = iss.get("state") or "CLOSED", iss.get("stateReason") or a.get("reason")
+            iss = must(res, f"{key} close", "closeIssue", "issue")
+            if iss.get("state") != "CLOSED":
+                raise SyncError(f"{key} close: GitHub reports the issue {iss.get('state')}; it stays queued")
+            R["state"], R["reason"] = "CLOSED", iss.get("stateReason") or a.get("reason")
         elif op == "reopen":
             res = gq("ReopenIssue", {"issueId": node})
+            if must(res, f"{key} reopen", "reopenIssue", "issue").get("state") != "OPEN":
+                raise SyncError(f"{key} reopen: GitHub did not reopen the issue; it stays queued")
             R["state"], R["reason"] = "OPEN", None
         elif op in ("add_label", "remove_label"):
             lid = d["labels"][a["label"]]
             if op == "add_label":
-                gq("AddLabels", {"labelableId": node, "labelIds": [lid]})
+                must(gq("AddLabels", {"labelableId": node, "labelIds": [lid]}),
+                     f"{key} label", "addLabelsToLabelable", "labelable")
                 R["labels"][a["label"]] = lid
             else:
-                gq("RemoveLabels", {"labelableId": node, "labelIds": [lid]})
+                must(gq("RemoveLabels", {"labelableId": node, "labelIds": [lid]}),
+                     f"{key} label", "removeLabelsFromLabelable", "labelable")
                 R["labels"].pop(a["label"], None)
         elif op in ("add_blocked_by", "remove_blocked_by"):
             dn = self.node_of(a["dep"])
             if dn is None:
                 raise SyncError(f"{key}: dependency {a['dep']} has no issue yet")
             if op == "add_blocked_by":
-                gq("AddBlockedBy", {"issueId": node, "blockingIssueId": dn})
+                must(gq("AddBlockedBy", {"issueId": node, "blockingIssueId": dn}),
+                     f"{key} blocked-by", "addBlockedBy", "issue", "id")
                 R["blocked_by"][dn] = (self.entry(a["dep"]) or {}).get("issue")
             else:
-                gq("RemoveBlockedBy", {"issueId": node, "blockingIssueId": dn})
+                must(gq("RemoveBlockedBy", {"issueId": node, "blockingIssueId": dn}),
+                     f"{key} blocked-by", "removeBlockedBy", "issue", "id")
                 R["blocked_by"].pop(dn, None)
         elif op == "comment":
             body = note_line(a["kind"], key, a["about"], a["rev"]) + "\n\n" + a["text"]
-            gq("AddComment", {"subjectId": node, "body": body})
+            must(gq("AddComment", {"subjectId": node, "body": body}),
+                 f"{key} comment", "addComment", "commentEdge", "node", "id")
             R.setdefault("comments", []).append(body)
         elif op == "strip_marker":
             body = strip_managed(R["body"])
-            gq("UpdateIssue", {"id": node, "body": body})
+            must(gq("UpdateIssue", {"id": node, "body": body}),
+                 f"{key} unlink", "updateIssue", "issue", "id")
             R["body"], R["parsed"] = body, parse_body(body)
         else:
             raise SyncError(f"unknown action {op}")
@@ -1987,6 +2064,7 @@ class FakeGh(Gh):
         self.offline_stderr = None
         self.cli_calls: list[list[str]] = []
         self.ignore_after = False
+        self.cli_err = ""
 
     # -- transport
     def _exec(self, args: list[str], stdin: str | None = None) -> tuple[int, str, str]:
@@ -2003,6 +2081,8 @@ class FakeGh(Gh):
             return 1, FIXTURES[mode], "gh: request failed"
         if mode == "before":
             return 1, "", "gh: HTTP 504: Gateway Timeout"
+        if mode == "unconfirmed":
+            return 0, json.dumps({"data": {}}), ""
         if not q.lstrip().startswith("mutation"):
             self.queries.append(name)
             resp = self.query(name, v)
@@ -2022,7 +2102,9 @@ class FakeGh(Gh):
             return 0, self.repo_name + "\n", ""
         if args[:2] == ["label", "create"]:
             return 0, "", ""
-        return 1, "", "unsupported in the fake"
+        if args[:2] == ["project", "create"]:
+            return 0, json.dumps({"number": 1}), ""
+        return 1, "", self.cli_err or "unsupported in the fake"
 
     # -- reads
     def out_node(self, x: dict) -> dict:
@@ -2169,7 +2251,8 @@ class FakeGh(Gh):
             if name == "AddLabels":
                 keep += [{"id": i, "name": self.label_by_id[i]} for i in inp["labelIds"]]
             x["labels"]["nodes"] = keep
-            return {"data": {"x": {"clientMutationId": None}}}
+            field = "addLabelsToLabelable" if name == "AddLabels" else "removeLabelsFromLabelable"
+            return {"data": {field: {"labelable": {"__typename": "Issue"}}}}
         if name in ("AddBlockedBy", "RemoveBlockedBy"):
             x = self.issues[inp["issueId"]]
             b = inp["blockingIssueId"]
@@ -2177,7 +2260,8 @@ class FakeGh(Gh):
             if name == "AddBlockedBy":
                 nodes.append({"id": b, "number": self.issues[b]["number"]})
             x["blockedBy"]["nodes"] = nodes
-            return {"data": {"x": {"issue": {"id": x["id"]}}}}
+            field = "addBlockedBy" if name == "AddBlockedBy" else "removeBlockedBy"
+            return {"data": {field: {"issue": {"id": x["id"]}}}}
         if name == "AddComment":
             self.issues[inp["subjectId"]]["_comments"].append(inp["body"])
             return {"data": {"addComment": {"commentEdge": {"node": {"id": "IC_new"}}}}}
@@ -2189,6 +2273,13 @@ class FakeGh(Gh):
                 f["options"] = [dict(o, id=f"{0xc0 + i:08x}") for i, o in enumerate(inp["singleSelectOptions"])]
             self.project["fields"]["nodes"].append(f)
             return {"data": {"createProjectV2Field": {"projectV2Field": {"id": fid, "name": f["name"]}}}}
+        if name == "CreateView":
+            vid = f"PVTV_lAHOFAKE0001z{len(self.project['views']['nodes']):03d}"
+            self.project["views"]["nodes"].append({"id": vid, "name": inp["name"], "number": 99,
+                                                   "layout": inp["layout"], "filter": None})
+            return {"data": {"createProjectV2View": {"projectV2View": {"id": vid, "name": inp["name"]}}}}
+        if name == "UpdateView":
+            return {"data": {"updateProjectV2View": {"projectV2View": {"id": inp["viewId"]}}}}
         raise AssertionError(f"FakeGh: unknown mutation {name}")
 
     # -- what a person does on GitHub, for the cases
@@ -2549,12 +2640,18 @@ def _self_test(dead: list[str]) -> None:
         s.tick("TASK-001")
         s.task("move", "TASK-001", "Done", "--note", "PR 9")
         s.run("sync")
+        current = s.map_bytes()
         (s.root / MAP_REL).write_bytes(stale)
         s.task("move", "TASK-001", "Active")
         rc, out = s.run("sync")
+        ok(s.status("TASK-001") == "Active" and s.gh.status_of(s.node("TASK-001")) == "Done"
+           and "waits in a board PR" in out,
+           f"I-9 a stale map did not hold the task until the board PR merges: {out}")
+        (s.root / MAP_REL).write_bytes(current)
+        rc, out = s.run("sync")
         ok(s.status("TASK-001") == "Active" and s.gh.status_of(s.node("TASK-001")) == "Active"
            and s.issue("TASK-001")["state"] == "OPEN",
-           f"I-9 a stale map pulled GitHub's Done over the local change: {out}")
+           f"I-9 once the map caught up, the local change was not pushed: {out}")
     finally:
         s.close()
 
@@ -2852,6 +2949,127 @@ def _self_test(dead: list[str]) -> None:
     finally:
         s.close()
 
+    # -- N-2: a change pulled on the board PR branch is not pushed back from the default branch ----
+    s = Scn()
+    try:
+        s.run("push")
+
+        def docs() -> dict:
+            return {k: v for k, v in s.snapshot().items() if k.startswith("docs/")}
+
+        def restore(snap: dict) -> None:
+            for k in docs():
+                if k not in snap:
+                    (s.root / k).unlink()
+            for k, v in snap.items():
+                (s.root / k).parent.mkdir(parents=True, exist_ok=True)
+                (s.root / k).write_bytes(v)
+
+        main_branch = docs()
+        if has_retitle:
+            s.issue("TASK-001")["title"] = "TASK-001: Split billing in two"
+        s.gh.set_status(s.node("TASK-003"), "Active")
+        s.run("sync")                                   # CI on the PR branch pulls both
+        pr_branch = docs()
+        ok(s.status("TASK-003") == "Active", "N-2 setup: the status was not pulled")
+        restore(main_branch)                            # the next run happens on the default branch
+        nsent = len(s.gh.sent)
+        rc, out = s.run("sync")
+        ok(len(s.gh.sent) == nsent and s.gh.status_of(s.node("TASK-003")) == "Active"
+           and (not has_retitle or s.issue("TASK-001")["title"] == "TASK-001: Split billing in two")
+           and "TASK-003: #" in out and "waits in a board PR" in out and rc == 0,
+           f"N-2 a change waiting in the board PR was pushed back: {s.gh.names()[nsent:]} {out}")
+        ok(docs() == main_branch, "N-2 the run on the default branch wrote the board")
+        restore(pr_branch)                              # the PR merges
+        rc, out = s.run("sync")
+        ok(len(s.gh.sent) == nsent and rc == 0 and "waits" not in out,
+           f"N-2 after the merge the board is not in sync: {s.gh.names()[nsent:]} {out}")
+    finally:
+        s.close()
+
+    # -- N-1: a mutation is done only when GitHub confirms it ------------------------------------
+    s = Scn()
+    try:
+        s.run("push")
+        s.tick("TASK-001")
+        s.task("move", "TASK-001", "Done", "--note", "PR 1")
+        s.gh.fail["CloseIssue"] = "error_not_found"
+        rc, out = s.run("push")
+        ob = s.root / OUTBOX_REL
+        e = s.map()["tasks"]["TASK-001"]
+        ok(rc == 1 and e["base"].get("closed") is False and s.issue("TASK-001")["state"] == "OPEN"
+           and ob.is_file() and '"close"' in ob.read_text(encoding="utf-8"),
+           f"N-1 a close answered NOT_FOUND was taken as done: {out}")
+        rc, out = s.run("push")
+        ok(rc == 0 and s.issue("TASK-001")["state"] == "CLOSED"
+           and s.map()["tasks"]["TASK-001"]["base"]["closed"] is True,
+           f"N-1 the close kept in the outbox did not go out on the next run: {out}")
+        s.task("move", "TASK-001", "Active")
+        s.gh.fail["ReopenIssue"] = "unconfirmed"
+        rc, out = s.run("push")
+        ok(rc == 1 and s.map()["tasks"]["TASK-001"]["base"]["closed"] is True
+           and '"reopen"' in ob.read_text(encoding="utf-8"),
+           f"N-1 an unconfirmed reopen updated the map or left the outbox: {out}")
+        s.run("push")
+        s.task("move", "TASK-002", "Blocked", "--note", "waits on legal", "--human-gate", "legal sign-off")
+        s.gh.fail["AddLabels"] = "unconfirmed"
+        rc, out = s.run("push")
+        ok(rc == 1 and '"add_label"' in ob.read_text(encoding="utf-8")
+           and "needs-human" not in {l["name"] for l in s.issue("TASK-002")["labels"]["nodes"]},
+           f"N-1 an unconfirmed label write was dropped from the outbox: {out}")
+        for name in ("Discover", "Resolve"):
+            ok(name in [op_name(q) for q in (Q_DISCOVER, Q_RESOLVE)], "N-1 query names")
+        try:
+            classify(1, FIXTURES["error_not_found"], "")
+            ok(False, "N-1 classify accepted NOT_FOUND where no read expects it")
+        except SyncError:
+            pass
+        ok(classify(1, FIXTURES["error_not_found"], "", allow_not_found=True)["errors"],
+           "N-1 a read that expects NOT_FOUND lost its data")
+    finally:
+        s.close()
+
+    # -- N-5: forget removes what sync wrote and keeps what a person edited ----------------------
+    s = Scn()
+    try:
+        s.run("push")
+        s.task("move", "TASK-001", "Active")
+        s.gh.offline = True
+        s.run("push")                                   # leaves a queued action
+        s.gh.offline = False
+        state = [s.root / CONFIG_REL, s.root / MAP_REL, s.root / OUTBOX_REL]
+        ok(all(x.is_file() for x in state), "N-5 setup: config, map and outbox not all present")
+        rc, out = s.run("forget", "--dry-run")
+        ok(rc == 0 and all(x.is_file() for x in state) and out.count("  would remove ") == 3,
+           f"N-5 forget --dry-run removed something or missed a file: {out}")
+        mp = s.root / MAP_REL
+        mp.write_text(mp.read_text(encoding="utf-8").replace("\n  }", "  }", 1), encoding="utf-8")
+        rc, out = s.run("forget")
+        ok(rc == 0 and not state[0].exists() and not state[2].exists() and mp.is_file()
+           and f"KEPT     {MAP_REL}" in out and "never sent" in out,
+           f"N-5 forget removed a hand-edited map, or left what sync wrote: {out}")
+    finally:
+        s.close()
+
+    # -- N-4: what gh prints is redacted before it reaches the output -----------------------------
+    for raw in ("ghp_" + "a" * 36, "gho_" + "b" * 36, "ghs_" + "c" * 36, "github_pat_" + "d" * 40,
+                "Authorization: token sekrit123456", "authorization: Bearer sekrit123456",
+                "https://x-access-token:sekrit123456@github.com/o/r"):
+        red = redact(f"gh: failed {raw} here")
+        ok("sekrit" not in red and not re.search(r"gh[pos]_[a-c]{8}|github_pat_d", red)
+           and "<redacted>" in red, f"N-4 redact let through: {raw}")
+    s = Scn()
+    try:
+        (s.root / CONFIG_REL).unlink()
+        s.gh.cli_err = ("HTTP 403 > GET /graphql\n> Authorization: token ghp_" + "e" * 36
+                        + "\n> Authorization: bearer sekrit123456\n")
+        rc, out = s.run("setup", "--create-from-template", "--repo", "example-user/example-repo",
+                        "--yes")
+        ok(rc == 0 and "linking the project" in out and "ghp_" not in out and "sekrit" not in out
+           and "<redacted>" in out, f"N-4 setup printed gh's stderr unredacted: {out}")
+    finally:
+        s.close()
+
     bad = [u for u in FAKE_UPDATES if set(u) - {"id", "title", "body"}]
     ok(FAKE_UPDATES and not bad, f"M-A2 updateIssue sent other keys: {bad[:1]}")
 
@@ -2869,20 +3087,22 @@ def gate_board(root: pathlib.Path) -> None:
     r = subprocess.run([sys.executable, str(bc), "--target", str(root)], capture_output=True,
                        encoding="utf-8", errors="replace")
     if r.returncode == 1:
-        sys.stderr.write((r.stdout + r.stderr).rstrip() + "\n")
+        say((r.stdout + r.stderr).rstrip(), err=True)
         raise SyncError("board-check.py reports a malformed or drifted board; fix it before syncing", 2)
 
 
 def merge_outbox(s: Sync, ops: list[dict]) -> list[dict]:
     """Queued comments and creates are kept; every other queued line is derivable and is
     recomputed - the outbox is intent, never replayed blindly."""
-    carried = [o for o in s.outbox.lines if o["op"] in ("comment", "create_issue")]
+    held = [o for o in s.outbox.lines if o["key"] in s.held]
+    carried = [o for o in s.outbox.lines if o["op"] in ("comment", "create_issue")
+               and o["key"] not in s.held]
     for o in s.outbox.lines:
-        if o not in carried and not still_wanted(o, s.want.get(o["key"])):
+        if o not in carried and o not in held and not still_wanted(o, s.want.get(o["key"])):
             s.rep.info(o["key"], f"{o['key']}: queued {o['op']} "
                        f"{json.dumps(o['args'], sort_keys=True)} is obsolete; dropped")
     if s.write:
-        s.outbox.lines = list(carried)
+        s.outbox.lines = held + carried
         s.outbox.save()
     queued_creates = {o["key"] for o in carried if o["op"] == "create_issue"}
     ops = [o for o in ops if not (o["op"] == "create_issue" and o["key"] in queued_creates)]
@@ -2893,19 +3113,19 @@ def merge_outbox(s: Sync, ops: list[dict]) -> list[dict]:
 def go_offline(s: Sync, err: SyncError, mode: str) -> int:
     ops = s.offline_ops()
     if mode == "pull":
-        print(f"gh-sync: {err}", file=sys.stderr)
+        say(f"gh-sync: {err}", err=True)
         return 3
     if s.write:
         n = s.outbox.append(ops)
         for o in ops:
-            print(f"queued {o['key']} {o['op']} {json.dumps(o['args'], sort_keys=True)}")
-        print(f"offline, {n} queued ({len(s.outbox.lines)} in the outbox): {err}")
+            say(f"queued {o['key']} {o['op']} {json.dumps(o['args'], sort_keys=True)}")
+        say(f"offline, {n} queued ({len(s.outbox.lines)} in the outbox): {err}")
     else:
         for o in ops:
-            print(f"would queue {o['key']} {o['op']} {json.dumps(o['args'], sort_keys=True)}")
-        print(f"offline, {len(ops)} would be queued: {err}")
+            say(f"would queue {o['key']} {o['op']} {json.dumps(o['args'], sort_keys=True)}")
+        say(f"offline, {len(ops)} would be queued: {err}")
     if err.kind == "unauth":
-        print("run `gh auth status` to see why gh is not logged in")
+        say("run `gh auth status` to see why gh is not logged in")
     return 3
 
 
@@ -2953,7 +3173,7 @@ def cmd_run(root: pathlib.Path, gh: Gh, mode: str, a: argparse.Namespace) -> int
             s.outbox.save()
     s.rep.counts["queued"] = len(s.outbox.lines)
     if getattr(a, "json", False):
-        print(json.dumps({
+        say(json.dumps({
             "lines": s.rep.lines(), "summary": s.rep.summary(), "findings": s.rep.findings,
             "actions": [{k: v for k, v in o.items() if k != "render"} for o in
                         sorted(ops, key=lambda o: (RANK[o["op"]], code_num(o["key"])))],
@@ -2964,7 +3184,7 @@ def cmd_run(root: pathlib.Path, gh: Gh, mode: str, a: argparse.Namespace) -> int
     else:
         s.rep.emit()
     if s.stopped:
-        print(f"gh-sync: {s.stopped}", file=sys.stderr)
+        say(f"gh-sync: {s.stopped}", err=True)
         return s.stopped.code or 1
     return 1 if s.rep.exit1 else 0
 
@@ -2980,7 +3200,7 @@ def cmd_status(root: pathlib.Path) -> int:
             n += 1
     m = len(s.outbox.lines)
     if n or m:
-        print(f"{n} local changes not pushed, {m} queued")
+        say(f"{n} local changes not pushed, {m} queued")
     return 0
 
 
@@ -3027,10 +3247,10 @@ def cmd_check(root: pathlib.Path) -> int:
     if ob.lines:
         found.append(f"{len(ob.lines)} queued actions in {OUTBOX_REL}: run `gh-sync.py push`")
     for line in info:
-        print(f"info  {line}")
+        say(f"info  {line}")
     for line in found:
-        print(f"finding {line}")
-    print("check: " + (f"{len(found)} findings" if found else "ok"))
+        say(f"finding {line}")
+    say("check: " + (f"{len(found)} findings" if found else "ok"))
     return 1 if found else 0
 
 
@@ -3038,9 +3258,51 @@ def cmd_issue(root: pathlib.Path, code: str) -> int:
     m = load_map(root)
     e = m["tasks"].get(code) or (m["phases"].get(code[6:]) if code.startswith("PHASE-") else None)
     if not e or not e.get("issue"):
-        print(f"gh-sync: {code} has no issue yet", file=sys.stderr)
+        say(f"gh-sync: {code} has no issue yet", err=True)
         return 1
-    print(e["issue"])
+    say(e["issue"])
+    return 0
+
+
+def cmd_forget(root: pathlib.Path, dry: bool) -> int:
+    """Turning sync off: remove the local state this script wrote. A file it would not have
+    written byte for byte was edited by hand, so it is kept and named, never guessed about."""
+    verdicts: list[tuple[str, str | None]] = []
+    p = root / CONFIG_REL
+    if p.is_file():
+        try:
+            cfg = json.loads(p.read_text(encoding="utf-8"))
+            why = None if (isinstance(cfg, dict) and not config_problems(cfg)
+                           and p.read_text(encoding="utf-8") == config_text(cfg)) \
+                else "not in the form `setup` writes"
+        except ValueError:
+            why = "does not parse"
+        verdicts.append((CONFIG_REL, why))
+    p = root / MAP_REL
+    if p.is_file():
+        try:
+            why = None if p.read_text(encoding="utf-8") == dump_map(load_map(root)) \
+                else "not in the layout this script writes (a merge resolved by hand?)"
+        except SyncError:
+            why = "does not parse"
+        verdicts.append((MAP_REL, why))
+    ob = Outbox(root, False)
+    if ob.path.is_file():
+        why = f"{ob.bad} line(s) are not queued actions" if ob.bad else None
+        verdicts.append((OUTBOX_REL, why))
+        if not why and ob.lines:
+            say(f"  note     {len(ob.lines)} queued action(s) were never sent to GitHub")
+    verb = "would remove" if dry else "removed"
+    kept = 0
+    for rel, why in verdicts:
+        if why:
+            kept += 1
+            say(f"  KEPT     {rel}: {why} - delete it yourself if it is not needed")
+            continue
+        if not dry:
+            (root / rel).unlink()
+        say(f"  {verb:<8} {rel}")
+    say(f"forget: {len(verdicts) - kept} {verb}, {kept} kept")
     return 0
 
 
@@ -3072,13 +3334,13 @@ def cmd_unlink(root: pathlib.Path, gh: Gh, a: argparse.Namespace) -> int:
     s.execute(ops)
     if s.stopped:
         s.rep.emit()
-        print(f"gh-sync: {s.stopped}", file=sys.stderr)
+        say(f"gh-sync: {s.stopped}", err=True)
         return s.stopped.code or 1
     for key in keys:
         s.set_entry(key, None)
     s.rep.emit()
     if a.all:
-        print("sync is unlinked; the PROJECT_TOKEN secret, if you created one, is yours to delete")
+        say("sync is unlinked; the PROJECT_TOKEN secret, if you created one, is yours to delete")
     return 0
 
 
@@ -3103,7 +3365,7 @@ def cmd_rebuild(root: pathlib.Path, gh: Gh) -> int:
     s.map = new
     s.save_map()
     s.rep.emit()
-    print(f"map rebuilt from {len(new['tasks'])} task and {len(new['phases'])} phase markers")
+    say(f"map rebuilt from {len(new['tasks'])} task and {len(new['phases'])} phase markers")
     return 1 if s.rep.exit1 else 0
 
 
@@ -3138,7 +3400,7 @@ def cmd_setup(root: pathlib.Path, gh: Gh, a: argparse.Namespace) -> int:
         raise SyncError("gh is not logged in: run `gh auth login`", 3, "unauth")
     scopes = re.search(r"Token scopes:\s*(.*)", text)
     if scopes and "project" not in scopes.group(1):
-        print("The gh login lacks the `project` scope. Run: gh auth refresh -s project")
+        say("The gh login lacks the `project` scope. Run: gh auth refresh -s project")
         return 2
     old = {}
     p = root / CONFIG_REL
@@ -3154,11 +3416,11 @@ def cmd_setup(root: pathlib.Path, gh: Gh, a: argparse.Namespace) -> int:
     if not re.match(r"^[^/\s]+/[^/\s]+$", repo or ""):
         raise SyncError("cannot tell which repository the issues go to: pass --repo owner/name", 2)
     owner = a.owner or old.get("owner") or "@me"
-    d = gh.graphql(Q_OWNER, {"login": owner if owner != "@me" else "ghost"})
+    d = gh.graphql(Q_OWNER, {"login": owner if owner != "@me" else "ghost"}, allow_not_found=True)
     data = d.get("data") or {}
     if owner == "@me":
         owner = (data.get("viewer") or {}).get("login")
-        d = gh.graphql(Q_OWNER, {"login": owner})
+        d = gh.graphql(Q_OWNER, {"login": owner}, allow_not_found=True)
         data = d.get("data") or {}
     kind = ((data.get("repositoryOwner") or {}).get("__typename") or "User").lower()
     owner_type = "organization" if kind == "organization" else "user"
@@ -3173,10 +3435,10 @@ def cmd_setup(root: pathlib.Path, gh: Gh, a: argparse.Namespace) -> int:
             if rc == 0:
                 number = json.loads(out).get("number")
             else:
-                print(f"template copy failed ({(err or out).strip().splitlines()[-1:] or ['?']}); "
-                      "building the project instead")
+                say(f"template copy failed ({((err or out).strip().splitlines() or ['?'])[-1]}); "
+                    "building the project instead")
         else:
-            print("the template project is not published yet; building the project instead")
+            say("the template project is not published yet; building the project instead")
         if not number:
             rc, out, err = gh.cli(["project", "create", "--owner", owner, "--title", title,
                                    "--format", "json"])
@@ -3185,8 +3447,8 @@ def cmd_setup(root: pathlib.Path, gh: Gh, a: argparse.Namespace) -> int:
             number, fresh = json.loads(out).get("number"), True
         rc, _, err = gh.cli(["project", "link", str(number), "--owner", owner, "--repo", repo])
         if rc != 0:
-            print(f"note: linking the project to {repo} failed ({err.strip()}); link it in the "
-                  "project settings")
+            say(f"note: linking the project to {repo} failed ({err.strip()}); link it in the "
+                "project settings")
     if not number:
         raise SyncError("setup needs --project N (an existing project) or --create-from-template", 2)
     cfg = {"schema": SCHEMA, "owner": owner, "owner_type": owner_type, "project": int(number),
@@ -3198,7 +3460,8 @@ def cmd_setup(root: pathlib.Path, gh: Gh, a: argparse.Namespace) -> int:
            "labels": old.get("labels") or {"task": "task", "phase": "phase",
                                            "human_gate": "needs-human"}}
     o_, n_ = repo.split("/", 1)
-    d = gh.graphql(Q_DISCOVER, {"login": owner, "number": int(number), "owner": o_, "name": n_})
+    d = gh.graphql(Q_DISCOVER, {"login": owner, "number": int(number), "owner": o_, "name": n_},
+                   allow_not_found=True)
     data = d.get("data") or {}
     proj = ((data.get("organization") if owner_type == "organization" else data.get("user")) or {}).get("projectV2")
     if not proj:
@@ -3213,8 +3476,9 @@ def cmd_setup(root: pathlib.Path, gh: Gh, a: argparse.Namespace) -> int:
         if key == "priority":
             inp["singleSelectOptions"] = [{"name": x, "color": "GRAY", "description": ""}
                                           for x in PRIORITIES]
-        mut(M["CreateField"], inp)
-        print(f"created field {name}")
+        must(mut(M["CreateField"], inp), f"create field {name}", "createProjectV2Field",
+             "projectV2Field", "id")
+        say(f"created field {name}")
     prio = fields.get(cfg["fields"]["priority"])
     if prio and set(PRIORITIES) - {o["name"] for o in prio.get("options") or []}:
         raise SyncError("the Priority field lacks P0, P1 or P2; add them in the project, then "
@@ -3232,7 +3496,7 @@ def cmd_setup(root: pathlib.Path, gh: Gh, a: argparse.Namespace) -> int:
             raise SyncError("the Status field lacks options for " + ", ".join(missing)
                             + "; run setup without --yes to map or add them", 2)
         else:
-            print("Status options in this project: " + ", ".join(have))
+            say("Status options in this project: " + ", ".join(have))
             for st in STATES:
                 if mapping[st] not in have:
                     mapping[st] = ask(f"option for {st} (a new name adds it)", st, False)
@@ -3246,18 +3510,20 @@ def cmd_setup(root: pathlib.Path, gh: Gh, a: argparse.Namespace) -> int:
                      "description": o.get("description") or ""} for o in status["options"]]
             opts += [{"name": v, "color": "GRAY", "description": ""}
                      for v in dict.fromkeys(mapping.values()) if v not in have]
-            mut(M_UPDATE_FIELD, {"fieldId": status["id"], "singleSelectOptions": opts})
-            print("added Status options: " + ", ".join(v for v in mapping.values() if v not in have))
+            must(mut(M_UPDATE_FIELD, {"fieldId": status["id"], "singleSelectOptions": opts}),
+                 "add Status options", "updateProjectV2Field", "projectV2Field", "id")
+            say("added Status options: " + ", ".join(v for v in mapping.values() if v not in have))
     names = list(mapping.values())
     if len(set(names)) != len(names):
         raise SyncError("two states map to one Status option; each state needs its own", 2)
     if fresh:
         for name, layout, filt in VIEWS:
             r = mut(M["CreateView"], {"projectId": pid, "name": name, "layout": layout})
-            vid = ((((r.get("data") or {}).get("createProjectV2View") or {}).get("projectV2View")) or {}).get("id")
-            if vid and filt:
-                mut(M["UpdateView"], {"viewId": vid, "filter": filt})
-        print("one step by hand: open the view 'By phase' and group it by Parent issue")
+            vid = must(r, f"create view {name}", "createProjectV2View", "projectV2View", "id")
+            if filt:
+                must(mut(M["UpdateView"], {"viewId": vid, "filter": filt}), f"filter view {name}",
+                     "updateProjectV2View", "projectV2View", "id")
+        say("one step by hand: open the view 'By phase' and group it by Parent issue")
     for name, color, desc in LABELS:
         label = {"task": cfg["labels"]["task"], "phase": cfg["labels"]["phase"],
                  "needs-human": cfg["labels"]["human_gate"]}[name]
@@ -3265,11 +3531,11 @@ def cmd_setup(root: pathlib.Path, gh: Gh, a: argparse.Namespace) -> int:
                              "--description", desc])
         if rc != 0:
             raise SyncError(f"could not create label {label}: {redact(err.strip())}", 2)
-    write_atomic(p, json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+    write_atomic(p, config_text(cfg))
     mp = root / MAP_REL
     if not mp.is_file():
         write_atomic(mp, dump_map(empty_map()))
-    print(f"wrote {CONFIG_REL}; next: python .claude/scripts/gh-sync.py plan")
+    say(f"wrote {CONFIG_REL}; next: python .claude/scripts/gh-sync.py plan")
     return 0
 
 
@@ -3303,6 +3569,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("check", parents=[common])
     s = sub.add_parser("issue", parents=[common])
     s.add_argument("code")
+    s = sub.add_parser("forget", parents=[common])
+    s.add_argument("--dry-run", action="store_true")
     s = sub.add_parser("unlink", parents=[common])
     s.add_argument("code", nargs="?")
     s.add_argument("--all", action="store_true")
@@ -3342,17 +3610,19 @@ def main(argv: list[str] | None = None, gh: Gh | None = None) -> int:
             return cmd_issue(root, a.code)
         if a.cmd == "unlink":
             return cmd_unlink(root, gh, a)
+        if a.cmd == "forget":
+            return cmd_forget(root, a.dry_run)
         if a.cmd == "pull" and a.rebuild_map:
             return cmd_rebuild(root, gh)
         return cmd_run(root, gh, a.cmd, a)
     except SyncError as e:
-        print(f"gh-sync: {e}", file=sys.stderr)
+        say(f"gh-sync: {e}", err=True)
         return e.code or 1
     except KeyboardInterrupt:
-        print("gh-sync: interrupted; what was not sent stays in the outbox", file=sys.stderr)
+        say("gh-sync: interrupted; what was not sent stays in the outbox", err=True)
         return 3
     except Exception as e:  # never a traceback: one line, the type and the message
-        print(f"gh-sync: internal error: {type(e).__name__}: {redact(e)}", file=sys.stderr)
+        say(f"gh-sync: internal error: {type(e).__name__}: {redact(e)}", err=True)
         return 1
 
 
