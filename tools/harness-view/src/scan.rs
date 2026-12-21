@@ -336,19 +336,22 @@ fn yaml_value(lines: &[(usize, String)], i: &mut usize, indent: usize, inline: &
 /// trustworthy signal. Matching a bare skill name anywhere in an agent file
 /// invents wiring: five of ost's agents contain the word "performance" while the
 /// skill of that name is wired to no seat.
+///
+/// The line is split at its first `:` BEFORE anything is case-folded, and every
+/// index used afterwards comes from the string it slices. Lower-casing changes
+/// the UTF-8 length of some characters (`Ⱥ` grows from 2 bytes to 3, `ẞ` shrinks
+/// from 3 to 2), so an index found in the original and applied to the folded
+/// copy used to land inside a character and panic on repository text.
 pub fn skill_decl_value(line: &str) -> Option<&str> {
-    let lower = line.to_lowercase();
+    let (label, value) = line.split_once(':')?;
+    let lower = label.to_lowercase();
     let kw = lower.find("skill")?;
-    let colon = line.find(':')?;
-    if colon < kw {
-        return None;
-    }
-    let between = &lower[kw..colon];
+    let between = &lower[kw..];
     let marks = ["available", "to load", "in use", "when relevant"];
     if !marks.iter().any(|m| between.contains(m)) {
         return None;
     }
-    Some(&line[colon + 1..])
+    Some(value)
 }
 
 /// Slug-shaped tokens, trailing punctuation dropped: " webapp-testing." yields

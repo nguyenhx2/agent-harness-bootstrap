@@ -235,3 +235,157 @@ fn enable_falls_back_to_filesystem_state() {
     assert!(root.join(".claude/rules/testing.md").exists());
     fs::remove_dir_all(&root).unwrap();
 }
+
+// ---------------------------------------------------------------------------
+// Interrupted and concurrent mutations (journal.rs)
+// ---------------------------------------------------------------------------
+
+use harness_view::{agentedit, journal};
+use std::collections::BTreeMap;
+
+/// Every file under .claude/ except .claude/state/ (where the journal and the
+/// lock live), as repo-relative path -> bytes.
+fn snapshot(root: &Path) -> BTreeMap<String, Vec<u8>> {
+    fn walk(dir: &Path, root: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
+        for e in fs::read_dir(dir).unwrap().flatten() {
+            let p = e.path();
+            let rel = p.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/");
+            if rel == ".claude/state" {
+                continue;
+            }
+            if p.is_dir() {
+                walk(&p, root, out);
+            } else {
+                out.insert(rel, fs::read(&p).unwrap());
+            }
+        }
+    }
+    let mut out = BTreeMap::new();
+    walk(&root.join(".claude"), root, &mut out);
+    out
+}
+
+/// A hook with two files and a registration: the longest toggle there is -
+/// settings.json, two moves, disabled.json - so every step has a test.
+fn hook_repo(tag: &str) -> PathBuf {
+    let root = temp_copy(tag);
+    fs::write(root.join(".claude/hooks/graph-stale.ps1"), "# ps1 flavour\n").unwrap();
+    toggle::canonicalize_settings(&root).unwrap();
+    root
+}
+
+const DISABLE_STEPS: usize = 4; // settings.json, two moves, disabled.json
+
+#[test]
+fn a_disable_interrupted_at_any_step_is_rolled_back_on_the_next_run() {
+    for k in 1..=DISABLE_STEPS {
+        let root = hook_repo(&format!("int-dis-{k}"));
+        let before = snapshot(&root);
+        journal::inject_interruption_after(Some(k));
+        let e = toggle::toggle(&root, "hook", "graph-stale", false, "r", false, "").unwrap_err();
+        journal::inject_interruption_after(None);
+        assert!(e.msg.contains("interrupted"), "step {k}: {}", e.msg);
+        assert!(root.join(journal::JOURNAL).exists(), "step {k}: no journal was left behind");
+        assert_ne!(snapshot(&root), before, "step {k}: the interruption changed nothing");
+
+        // the next run - here the start-up recovery serve performs
+        let done = journal::recover(&root).unwrap();
+        assert!(done.is_some(), "step {k}: recovery did nothing");
+        assert_eq!(snapshot(&root), before, "step {k}: not restored to the state before the toggle");
+        assert!(!root.join(journal::JOURNAL).exists(), "step {k}: journal survived recovery");
+        // and the harness is usable again: the same toggle now goes through
+        toggle::toggle(&root, "hook", "graph-stale", false, "r", false, "").unwrap();
+        assert!(root.join(".claude/disabled/hooks/graph-stale.ps1").exists());
+        fs::remove_dir_all(&root).unwrap();
+    }
+}
+
+#[test]
+fn an_enable_interrupted_at_any_step_is_rolled_back_by_the_next_toggle() {
+    for k in 1..=DISABLE_STEPS {
+        let root = hook_repo(&format!("int-en-{k}"));
+        toggle::toggle(&root, "hook", "graph-stale", false, "r", false, "").unwrap();
+        let before = snapshot(&root);
+        journal::inject_interruption_after(Some(k));
+        let e = toggle::toggle(&root, "hook", "graph-stale", true, "", false, "").unwrap_err();
+        journal::inject_interruption_after(None);
+        assert!(e.msg.contains("interrupted"), "step {k}: {}", e.msg);
+        // No explicit recovery: the next mutation recovers before it starts.
+        // Re-run the enable, then compare against a clean enable of a fresh copy.
+        toggle::toggle(&root, "hook", "graph-stale", true, "", false, "").unwrap();
+        let clean = hook_repo(&format!("int-en-clean-{k}"));
+        toggle::toggle(&clean, "hook", "graph-stale", false, "r", false, "").unwrap();
+        assert_eq!(snapshot(&clean), before, "step {k}: fixture drifted");
+        toggle::toggle(&clean, "hook", "graph-stale", true, "", false, "").unwrap();
+        assert_eq!(snapshot(&root), snapshot(&clean), "step {k}: the repeated enable differs");
+        fs::remove_dir_all(&root).unwrap();
+        fs::remove_dir_all(&clean).unwrap();
+    }
+}
+
+#[test]
+fn an_interrupted_agent_edit_is_rolled_back() {
+    let root = temp_copy("int-agent");
+    let before = snapshot(&root);
+    journal::inject_interruption_after(Some(1));
+    let body = serde_json::json!({ "model": "haiku" });
+    let e = agentedit::write_agent(&root, "app-dev", &body).unwrap_err();
+    journal::inject_interruption_after(None);
+    assert!(e.contains("interrupted"), "{e}");
+    assert_ne!(snapshot(&root), before, "the edit was never written");
+    journal::recover(&root).unwrap();
+    assert_eq!(snapshot(&root), before, "the agent file was not restored");
+    fs::remove_dir_all(&root).unwrap();
+}
+
+/// A journal is repository data, so a crafted one must not become a way to
+/// write outside .claude/.
+#[test]
+fn a_journal_naming_a_path_outside_claude_is_refused_and_kept() {
+    let root = temp_copy("int-bad");
+    fs::create_dir_all(root.join(".claude/state")).unwrap();
+    let bad = serde_json::json!({
+        "version": 1, "op": "disable", "item": "x",
+        "originals": { "../outside.txt": "owned" }, "moves": []
+    });
+    fs::write(root.join(journal::JOURNAL), bad.to_string()).unwrap();
+    let e = journal::recover(&root).unwrap_err();
+    assert!(e.contains("not a path under .claude/"), "{e}");
+    assert!(root.join(journal::JOURNAL).exists(), "a refused journal must be kept for a human");
+    assert!(!root.parent().unwrap().join("outside.txt").exists());
+    // and while it is there, nothing else mutates the harness on a guess
+    assert!(toggle::toggle(&root, "rule", "testing", false, "", false, "").is_err());
+    fs::remove_dir_all(&root).unwrap();
+}
+
+/// Sixteen toggles at once, each on its own rule. Each one reads disabled.json,
+/// adds its entry and writes it back; without the lock, two that interleave
+/// lose one of the two entries.
+#[test]
+fn concurrent_toggles_are_serialised() {
+    let root = temp_copy("concurrent");
+    let n = 16;
+    for i in 0..n {
+        fs::write(root.join(format!(".claude/rules/r{i}.md")), format!("rule {i}\n")).unwrap();
+    }
+    let handles: Vec<_> = (0..n)
+        .map(|i| {
+            let r = root.clone();
+            std::thread::spawn(move || {
+                toggle::toggle(&r, "rule", &format!("r{i}"), false, "", false, "").map_err(|e| e.msg)
+            })
+        })
+        .collect();
+    for h in handles {
+        h.join().unwrap().unwrap();
+    }
+    let d: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(root.join(".claude/disabled.json")).unwrap()).unwrap();
+    let listed = d["disabled"].as_array().unwrap().len();
+    assert_eq!(listed, n, "{} of {n} disabled entries survived", listed);
+    for i in 0..n {
+        assert!(root.join(format!(".claude/disabled/rules/r{i}.md")).exists());
+    }
+    assert!(!root.join(journal::JOURNAL).exists());
+    fs::remove_dir_all(&root).unwrap();
+}

@@ -320,3 +320,22 @@ fn the_japanese_docs_keep_pace_with_the_english() {
         assert!(j.contains(&format!("({en})")), "{ja} does not link to {en}");
     }
 }
+
+/// `rubric::rule` panics on a check it has no entry for, which is a programmer
+/// error rather than something repository text can reach - but only while
+/// every check the assessor can emit has a rule. Every emitted check is a
+/// literal at a `Finding::new("...")` call site, so this reads them all.
+#[test]
+fn every_emitted_check_has_a_rubric_entry() {
+    let src = include_str!("../src/assess.rs");
+    let mut seen = 0;
+    for part in src.split("Finding::new(\"").skip(1) {
+        let check = part.split('"').next().unwrap_or("");
+        assert!(
+            rubric::RULES.iter().any(|r| r.check == check),
+            "assess.rs emits `{check}`, which has no rubric entry - rubric::rule would panic"
+        );
+        seen += 1;
+    }
+    assert!(seen > 20, "found only {seen} Finding::new call sites - did the constructor change?");
+}

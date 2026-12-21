@@ -304,7 +304,7 @@ pub fn nested_rel_ok(rel: &str, file_name: &str) -> bool {
     if parts.len() < 2 {
         return false;
     }
-    if *parts.last().unwrap() != file_name {
+    if parts.last() != Some(&file_name) {
         return false;
     }
     parts[..parts.len() - 1].iter().all(|p| bare_name_ok(p))
@@ -597,6 +597,9 @@ pub fn write(root: &Path, key: &str, name: &str, content: &str) -> Result<String
              not create one"
         ));
     }
+    // Every component of the path was validated, but a linked `.cursor/rules`
+    // (or a linked AGENTS.md) could still point the write outside the repository.
+    let path = crate::contain::within_root(root, &path)?;
     if s.json {
         if let Err(e) = serde_json::from_str::<Value>(content) {
             return Err(format!(

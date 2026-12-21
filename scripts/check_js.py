@@ -25,6 +25,16 @@ dependency: when it is missing the check SKIPS loudly and exits 0, because a
 missing optional tool must not fail a build - but a silent skip would be worse
 than no check at all, so the skip is printed.
 
+It also enforces repository invariant 5 for the viewer: no first-party script of
+`tools/harness-view` (every `src/*.js` and the inline blocks of `src/ui.html`)
+may contain an HTML sink - an `innerHTML` or `outerHTML` assignment,
+`insertAdjacentHTML`, `document.write`, `srcdoc`, `createContextualFragment`,
+`setHTML`/`setHTMLUnsafe`, or a `DOMParser`. The viewer renders another
+repository's files, so every node it builds goes through createElement and text
+nodes; a sink is how that stops being true without anyone noticing. This part
+is pure Python and runs whether or not node is installed. `self_test()` proves
+the detector still fires before its verdict is trusted.
+
     python scripts/check_js.py
 
 Exit 0 = everything parses (or node is unavailable), 1 = something is broken or
@@ -75,6 +85,8 @@ JS_SOURCES = [
     ("tools/harness-view/src/ui.js", 50_000),
     ("tools/harness-view/src/ui-steps.js", 3_000),
     ("tools/harness-view/src/ui-agent.js", 20_000),
+    # The Markdown renderer: scanned repository text into DOM nodes (invariant 5).
+    ("tools/harness-view/src/ui-markdown.js", 4_000),
     # The landing page's only script (nav disclosure + progressive touches). Small on
     # purpose; the floor says "the menu logic still exists", not "the file is big".
     ("site/src/main.js", 400),
@@ -90,6 +102,132 @@ JS_SOURCES = [
 # would silently truncate a block, and a truncated block reports a syntax error that
 # is not in the source.
 SCRIPT_RE = re.compile(r"<script\b[^>]*>(.*?)</script\s*>", re.S | re.I)
+
+# The viewer's own scripts, which must hold no HTML sink (invariant 5). Globbed,
+# so a new ui-*.js file is covered the day it is added. The vendored libraries
+# live in vendor/, not src/, and are not first-party.
+SINK_GLOBS = ["tools/harness-view/src/*.js"]
+SINK_PAGES = ["tools/harness-view/src/ui.html"]
+
+# Each alternative is a way to turn a string into markup. Code-shaped on purpose:
+# `.innerHTML =` and not the bare word, so the many comments that say "never
+# reaches innerHTML" do not trip it, while `el.innerHTML += x`, `el["innerHTML"]`
+# and `el.outerHTML = x` all do. `==`/`===` comparisons are not assignments.
+SINK_RE = re.compile(r"""
+      \.\s*(?:inner|outer)HTML\s*\+?=(?!=)
+    | \[\s*(['"`])(?:inner|outer)HTML\1\s*\]
+    | \binsertAdjacentHTML\b
+    | \bdocument\s*\.\s*write(?:ln)?\s*\(
+    | \.\s*srcdoc\s*=(?!=)
+    | \bcreateContextualFragment\b
+    | \bsetHTML(?:Unsafe)?\s*\(
+    | \bDOMParser\b
+""", re.X)
+
+# A line that is only a comment cannot assign anything. Trailing comments are
+# NOT stripped: telling a `//` that opens a comment from one inside a string
+# needs a lexer, and a sink hidden behind a mis-stripped comment is a false
+# green, the one failure this check must not have.
+COMMENT_LINE_RE = re.compile(r"^\s*(?://|/\*|\*)")
+
+
+def html_sinks(js: str) -> list[tuple[int, str]]:
+    """-> [(1-based line, the line)] for every line of `js` holding an HTML sink."""
+    out = []
+    for n, line in enumerate(js.splitlines(), 1):
+        if COMMENT_LINE_RE.match(line):
+            continue
+        if SINK_RE.search(line):
+            out.append((n, line.strip()))
+    return out
+
+
+def self_test() -> list[str]:
+    """Prove the sink detector can still fire, and still lets clean code through.
+
+    A detector that matches nothing looks exactly like a viewer with no sinks: it
+    prints ok and exits 0. Every shape below must be caught, and every line in
+    `clean` must not be, or the gate is reporting on nothing.
+    """
+    sinks = [
+        'body.innerHTML = window.DOMPurify.sanitize(html);',
+        'el.innerHTML += "<b>" + name + "</b>";',
+        'box . innerHTML=x',
+        'node.outerHTML = s;',
+        'el["innerHTML"] = s;',
+        "el['outerHTML'] = s;",
+        'host.insertAdjacentHTML("beforeend", s);',
+        'document.write(s);',
+        'document.writeln(s);',
+        'frame.srcdoc = s;',
+        'range.createContextualFragment(s);',
+        'el.setHTML(s);',
+        'el.setHTMLUnsafe(s);',
+        'const d = new DOMParser().parseFromString(s, "text/html");',
+    ]
+    clean = [
+        '// body.innerHTML = never; a comment cannot assign',
+        '  /* el.innerHTML = s */',
+        '   * box.innerHTML = s',
+        'if (el.innerHTML === "") return;',
+        'const said = "never reaches innerHTML";',
+        'node.textContent = s;',
+        'el.setAttribute("title", s);',
+    ]
+    problems = []
+    for line in sinks:
+        if not html_sinks(line):
+            problems.append(f"self-test: the sink detector missed `{line}`")
+    for line in clean:
+        if html_sinks(line):
+            problems.append(f"self-test: the sink detector flagged clean code `{line}`")
+    return problems
+
+
+def check_sinks() -> tuple[int, int]:
+    """-> (problems, files checked). Prints one line per file."""
+    dead = self_test()
+    for d in dead:
+        print(f"  FAIL  {d}")
+    problems = len(dead)
+    files = []
+    for pattern in SINK_GLOBS:
+        files.extend(sorted(ROOT.glob(pattern)))
+    if not files:
+        print(f"  FAIL  no first-party viewer script matched {SINK_GLOBS} - the sink check "
+              f"would be checking nothing")
+        return problems + 1, 0
+    checked = 0
+    for path in files:
+        rel = path.relative_to(ROOT).as_posix()
+        found = html_sinks(path.read_text(encoding="utf-8", errors="replace"))
+        checked += 1
+        if found:
+            problems += len(found)
+            print(f"  FAIL  {rel} holds {len(found)} HTML sink(s) - build nodes with "
+                  f"createElement and textContent instead (invariant 5)")
+            for n, line in found:
+                print(f"        line {n}: {line}")
+        else:
+            print(f"  ok    {rel} has no HTML sink")
+    for rel in SINK_PAGES:
+        path = ROOT / rel
+        if not path.is_file():
+            problems += 1
+            print(f"  FAIL  {rel} is missing - it is a required file, not an optional one")
+            continue
+        checked += 1
+        hits = []
+        for line, js in blocks(path):
+            hits.extend((line + n - 1, text) for n, text in html_sinks(js))
+        if hits:
+            problems += len(hits)
+            print(f"  FAIL  {rel} holds {len(hits)} HTML sink(s) in an inline script (invariant 5)")
+            for n, line in hits:
+                print(f"        line {n}: {line}")
+        else:
+            print(f"  ok    {rel} inline scripts have no HTML sink")
+    return problems, checked
 
 
 def blocks(path: pathlib.Path) -> list[tuple[int, str]]:
@@ -128,11 +266,17 @@ def parses(node: str, js: str) -> tuple[bool, str]:
 
 
 def main() -> int:
+    # The sink check first, and regardless of node: it is pure Python, and a
+    # missing optional tool must not switch off a security invariant.
+    sink_problems, sink_files = check_sinks()
+    if sink_problems:
+        print(f"\n  {sink_problems} HTML sink problem(s) across {sink_files} viewer file(s).")
+
     node = shutil.which("node")
     if node is None:
         print("SKIP: node is not on PATH, so the embedded JavaScript was NOT syntax-checked.")
         print("      Install Node to enable this gate (CI runners have it by default).")
-        return 0
+        return 1 if sink_problems else 0
 
     problems = 0
     checked = 0
@@ -202,6 +346,8 @@ def main() -> int:
 
     if problems:
         print(f"\n  {problems} of {checked} script(s) failed to parse.")
+        return 1
+    if sink_problems:
         return 1
     print(f"\n  {checked} script(s) parse cleanly "
           f"({len(JS_SOURCES)} standalone file(s), {checked - len(JS_SOURCES)} embedded block(s)).")
