@@ -187,5 +187,17 @@ fn columns(input: &GraphInput) -> Vec<u32> {
             layer[w] = layer[w].max(layer[v] + 1);
         }
     }
+    // A long dependency chain would make a picture many columns wide and one node tall; squeeze
+    // the layers into at most about the square root of the node count, keeping their order.
+    let deepest = layer.iter().copied().max().unwrap_or(0);
+    let most = (n as f64).sqrt().ceil().max(MIN_LAYERS as f64) as u32;
+    if deepest >= most {
+        for l in layer.iter_mut() {
+            *l = (*l as u64 * (most as u64 - 1) / deepest as u64) as u32;
+        }
+    }
     layer
 }
+
+/// Derived layers are never squeezed below this many.
+const MIN_LAYERS: u32 = 4;
