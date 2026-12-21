@@ -405,7 +405,10 @@ fn do_disable(root: &Path, kind: &str, name: &str, reason: &str) -> Result<Strin
 
     let qdir = root.join(".claude").join("disabled").join(sub);
     for f in &files {
-        let to = qdir.join(f.file_name().unwrap());
+        // item_files() built every path from `<name>.<ext>`, so a file name is
+        // always there; a path without one is skipped, never unwrapped.
+        let Some(fname) = f.file_name() else { continue };
+        let to = qdir.join(fname);
         move_file(f, &to)?;
     }
     let mut entries = entries;
@@ -434,7 +437,10 @@ fn do_enable(root: &Path, kind: &str, name: &str) -> Result<String, ToggleError>
     let adir = root.join(".claude").join(kind_dir(kind));
     fs::create_dir_all(&adir).map_err(|e| err(500, format!("mkdir: {e}")))?;
     for f in &files {
-        let to = adir.join(f.file_name().unwrap());
+        // item_files() built every path from `<name>.<ext>`, so a file name is
+        // always there; a path without one is skipped, never unwrapped.
+        let Some(fname) = f.file_name() else { continue };
+        let to = adir.join(fname);
         move_file(f, &to)?;
     }
     if kind == "hook" {

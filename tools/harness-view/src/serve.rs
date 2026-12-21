@@ -78,6 +78,8 @@ fn page() -> String {
         .replace("/*__UI_JS__*/", UI_JS)
 }
 
+// Every caller passes a constant name and a constant or ASCII-hex value, which
+// `from_bytes` cannot reject; this is the one allowed `expect` in the server.
 fn header(k: &str, v: &str) -> Header {
     Header::from_bytes(k.as_bytes(), v.as_bytes()).expect("static header")
 }

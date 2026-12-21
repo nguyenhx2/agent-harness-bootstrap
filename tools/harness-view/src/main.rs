@@ -2,6 +2,11 @@
 //! harness-bootstrap skill. Subcommands: scan, serve, watch. No AI involved;
 //! it only reads files and reports relationships.
 
+// No `unwrap()` outside tests: repository text reaches almost every function
+// here, and a panic on it takes the whole viewer down. A remaining `expect` has
+// a comment saying which invariant makes it unreachable. Tests may unwrap.
+#![cfg_attr(not(test), deny(clippy::unwrap_used))]
+
 use harness_view::{assess, rubric, scan, serve, watch, VERSION};
 use std::path::PathBuf;
 use std::process::exit;

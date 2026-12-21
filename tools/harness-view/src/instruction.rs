@@ -304,7 +304,7 @@ pub fn nested_rel_ok(rel: &str, file_name: &str) -> bool {
     if parts.len() < 2 {
         return false;
     }
-    if *parts.last().unwrap() != file_name {
+    if parts.last() != Some(&file_name) {
         return false;
     }
     parts[..parts.len() - 1].iter().all(|p| bare_name_ok(p))
