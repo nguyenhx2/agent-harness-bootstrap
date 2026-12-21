@@ -102,6 +102,14 @@ jobs:
         working-directory: tools/harness-view
         run: cargo test --locked
 
+      # Known-vulnerable dependencies, from the RustSec advisory database. cargo-audit is
+      # installed as a tool at a pinned version; it reads Cargo.lock, so it needs no config.
+      - name: Gate - no dependency with a known advisory
+        working-directory: tools/harness-view
+        run: |
+          cargo install cargo-audit --locked --version 0.23.0
+          cargo audit
+
       - name: Gate - both graph scanners agree byte for byte
         run: python scripts/check_graph_parity.py --require
 
@@ -244,6 +252,7 @@ jobs:
       # exe with blank or stale Properties could ship while every gate stayed green.
       # The licence is read from Cargo.toml for the same reason the version is: the
       # Properties tab once said "MIT licensed" while the crate was AGPL-3.0-only.
+      # build.rs writes LegalCopyright as "Licensed under " + CARGO_PKG_LICENSE.
       - name: Verify the exe file metadata carries the release version and licence
         if: matrix.target == 'x86_64-pc-windows-msvc'
         shell: pwsh
@@ -266,9 +275,9 @@ jobs:
             Write-Error "tools/harness-view/Cargo.toml has no license = line to compare against"
             exit 1
           }
-          $lic = $m.Matches[0].Groups[1].Value
-          if (-not $i.LegalCopyright -or -not $i.LegalCopyright.Contains($lic)) {
-            Write-Error "LegalCopyright=$($i.LegalCopyright) does not name the crate licence $lic - the Properties tab would misstate the licence"
+          $want = "Licensed under $($m.Matches[0].Groups[1].Value)"
+          if ($i.LegalCopyright -ne $want) {
+            Write-Error "LegalCopyright='$($i.LegalCopyright)', expected '$want' from Cargo.toml - the Properties tab would misstate the licence"
             exit 1
           }
 

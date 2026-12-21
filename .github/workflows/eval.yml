@@ -273,6 +273,15 @@ jobs:
         working-directory: tools/harness-view
         run: cargo test --locked
 
+      # Known-vulnerable dependencies, from the RustSec advisory database. cargo-audit is
+      # installed as a tool at a pinned version; it reads Cargo.lock, so it needs no config.
+      - name: No harness-view dependency has a known advisory
+        if: needs.scope.outputs.rust == 'true'
+        working-directory: tools/harness-view
+        run: |
+          cargo install cargo-audit --locked --version 0.23.0
+          cargo audit
+
       # SCHEMA.md promises that harness-graph.py and `harness-view scan` write the SAME bytes
       # for the same repo, so a project can use either. Nothing checked it, and it had drifted
       # four ways at once: a files COUNT crashed the Python side, a [from, to] edge pair was

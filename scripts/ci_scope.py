@@ -17,7 +17,7 @@ The rules are conservative by construction:
 Job flags (written to $GITHUB_OUTPUT as name=true|false):
   guardrails  the guardrail eval, benchmark, integration, port adapter, cross-OS matrix
   mermaid     render every mermaid diagram - only when a changed .md carries a mermaid block
-  rust        cargo test for tools/harness-view
+  rust        cargo test and cargo audit for tools/harness-view
   parity      the two graph scanners agree (Rust side + harness-graph.py + fresh scaffolds)
   hooks       shellcheck and PSScriptAnalyzer over the hook scripts
 
