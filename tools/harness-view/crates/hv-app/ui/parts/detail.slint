@@ -1,8 +1,8 @@
 // The detail pane of the Harness page (IMPLEMENTATION.md section 10: the one contact between
 // lanes A and B; slice B1). A1 places `DetailPane` beside the graph; the two share only
 // `Selection` from ui/globals.slint: the pane follows `Selection.node`, and a neighbour clicked
-// here sets it. Data comes from hv_core::view::detail through `DetailState`; nothing here decides
-// anything.
+// here calls `Selection.select`, which the Harness page answers for the graph too. Data comes
+// from hv_core::view::detail through `DetailState`; nothing here decides anything.
 
 import { ScrollView, Spinner, Palette } from "std-widgets.slint";
 import { Theme } from "../common/theme.slint";
@@ -102,10 +102,10 @@ component NeighbourRow inherits Rectangle {
     background: touch.has-hover ? Theme.subtle-hover : transparent;
     accessible-role: button;
     accessible-label: n.outgoing ? @tr("{0} {1}", n.edge, n.label) : @tr("{1} {0} this", n.edge, n.label);
-    accessible-action-default => { Selection.node = n.id; }
+    accessible-action-default => { Selection.select(n.id); }
     touch := TouchArea {
         mouse-cursor: pointer;
-        clicked => { Selection.node = n.id; }
+        clicked => { Selection.select(n.id); }
     }
     HorizontalLayout {
         padding: 4px;
