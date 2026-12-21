@@ -17,6 +17,7 @@ Exit 0 = clean (prints one summary line). Exit 1 = problems (printed one per lin
 
     py -3.13 scripts/validate_release.py           # structure + sync only
     py -3.13 scripts/validate_release.py 1.8.0     # plus: both skills carry a 1.8.0 entry
+    py -3.13 scripts/validate_release.py --self-test   # prove the workspace version check fires
 """
 from __future__ import annotations
 
@@ -24,6 +25,8 @@ import json
 import pathlib
 import re
 import sys
+import tempfile
+import tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SKILLS = ("harness-bootstrap", "spec-builder")
@@ -47,7 +50,120 @@ def skill_md_version(path: pathlib.Path) -> str | None:
     return m.group(1).lstrip("vV") if m else None
 
 
+def check_workspace(tool: pathlib.Path, expected: str | None) -> list[str]:
+    """The harness-view workspace carries one version, and Cargo.lock agrees with it.
+
+    - the root Cargo.toml has `[workspace.package] version = "X.Y.Z"`, equal to `expected`;
+    - every crate under `crates/` takes `version.workspace = true` - a crate with a literal version
+      of its own is the drift this exists to stop, even when the number happens to match today;
+    - Cargo.lock lists every workspace package at that version. The release builds with --locked,
+      which refuses to update the lock, so a stale entry fails all four platform builds AFTER the
+      tag is pushed. That happened on v1.12.1.
+    """
+    rel = "tools/harness-view"
+    errs: list[str] = []
+    root_toml = tool / "Cargo.toml"
+    if not root_toml.is_file():
+        return errs
+    try:
+        root = tomllib.loads(root_toml.read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as e:
+        return [f"{rel}/Cargo.toml does not parse: {e}"]
+    ws_v = root.get("workspace", {}).get("package", {}).get("version")
+    if not isinstance(ws_v, str) or not re.fullmatch(r"\d+\.\d+\.\d+", ws_v):
+        return [f"{rel}/Cargo.toml has no [workspace.package] version = \"X.Y.Z\""]
+    if expected and ws_v != expected:
+        errs.append(f"{rel}/Cargo.toml is {ws_v} but the repo version is {expected} - bump it, "
+                    "or the released binaries report the wrong version")
+
+    packages: list[str] = []
+    crates = sorted(p for p in (tool / "crates").glob("*/Cargo.toml"))
+    if not crates:
+        errs.append(f"{rel}/crates/ holds no crate - the workspace has nothing to release")
+    for man in crates:
+        where = man.relative_to(tool).as_posix()
+        try:
+            pkg = tomllib.loads(man.read_text(encoding="utf-8")).get("package", {})
+        except tomllib.TOMLDecodeError as e:
+            errs.append(f"{rel}/{where} does not parse: {e}")
+            continue
+        name = pkg.get("name")
+        if not isinstance(name, str):
+            errs.append(f"{rel}/{where} has no package name")
+            continue
+        packages.append(name)
+        if pkg.get("version") != {"workspace": True}:
+            errs.append(f"{rel}/{where}: package `{name}` sets its own version "
+                        f"({pkg.get('version')!r}) - use `version.workspace = true`, the "
+                        "workspace has one version")
+
+    lock = tool / "Cargo.lock"
+    if not lock.is_file():
+        errs.append(f"{rel}/Cargo.lock is missing - the release builds with --locked")
+        return errs
+    try:
+        locked = tomllib.loads(lock.read_text(encoding="utf-8")).get("package", [])
+    except tomllib.TOMLDecodeError as e:
+        return errs + [f"{rel}/Cargo.lock does not parse: {e}"]
+    local = {p.get("name"): p.get("version") for p in locked if "source" not in p}
+    for name in packages:
+        got = local.get(name)
+        if got is None:
+            errs.append(f"{rel}/Cargo.lock has no entry for the workspace package `{name}` - "
+                        "`cargo update --workspace` regenerates it")
+        elif got != ws_v:
+            errs.append(f"{rel}/Cargo.lock says `{name}` is {got} but the workspace is {ws_v} - "
+                        "run `cargo update --workspace`, or the release workflow's "
+                        "`cargo build --locked` fails on every platform")
+    return errs
+
+
+def self_test() -> int:
+    """Prove check_workspace fires: a clean copy passes, each planted drift is reported."""
+    tool = ROOT / "tools" / "harness-view"
+    files = ["Cargo.toml", "Cargo.lock", *(p.relative_to(tool).as_posix()
+                                            for p in sorted((tool / "crates").glob("*/Cargo.toml")))]
+    ws_v = tomllib.loads((tool / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
+    bumped = ".".join([*ws_v.split(".")[:2], str(int(ws_v.split(".")[2]) + 1)])
+
+    def plant(edit) -> list[str]:
+        with tempfile.TemporaryDirectory() as d:
+            t = pathlib.Path(d)
+            for f in files:
+                (t / f).parent.mkdir(parents=True, exist_ok=True)
+                (t / f).write_bytes((tool / f).read_bytes())
+            edit(t)
+            return check_workspace(t, ws_v)
+
+    def sub(t: pathlib.Path, f: str, old: str, new: str) -> None:
+        text = (t / f).read_text(encoding="utf-8")
+        assert old in text, f"self-test cannot find {old!r} in {f}"
+        (t / f).write_text(text.replace(old, new, 1), encoding="utf-8")
+
+    crate = files[2]
+    cases = {
+        "clean copy": (lambda t: None, False),
+        "a crate with its own version": (
+            lambda t: sub(t, crate, "version.workspace = true", f'version = "{ws_v}"'), True),
+        "workspace version not the release": (
+            lambda t: sub(t, "Cargo.toml", f'version = "{ws_v}"', f'version = "{bumped}"'), True),
+        "a stale Cargo.lock entry": (
+            lambda t: sub(t, "Cargo.lock", f'name = "hv-core"\nversion = "{ws_v}"',
+                          f'name = "hv-core"\nversion = "{bumped}"'), True),
+    }
+    bad = 0
+    for label, (edit, should_fail) in cases.items():
+        got = plant(edit)
+        ok = bool(got) == should_fail
+        bad += not ok
+        print(f"  {'ok  ' if ok else 'FAIL'}  {label}: {got[0] if got else 'no problem reported'}")
+    print("self-test " + ("passed" if not bad else f"FAILED ({bad})"))
+    return 1 if bad else 0
+
+
 def main() -> int:
+    if sys.argv[1:] == ["--self-test"]:
+        return self_test()
     required = sys.argv[1].lstrip("vV") if len(sys.argv) > 1 else None
     if required and not re.fullmatch(r"\d+\.\d+\.\d+", required):
         print(f"usage error: '{sys.argv[1]}' is not a semver version (X.Y.Z)")
@@ -113,44 +229,13 @@ def main() -> int:
                 f"SKILL.md frontmatter says {skill_v} - bump one to match the other"
             )
 
-    # The native viewer ships as a release artifact with its version compiled into the
-    # binary (Windows VERSIONINFO, `--version`, the served page footer). Cargo.toml is
-    # the only place that number comes from, so a drift here means a downloaded .exe
-    # reports a version the release never had. Checked here rather than left to a human.
-    cargo = ROOT / "tools" / "harness-view" / "Cargo.toml"
-    cargo_v: str | None = None
-    if cargo.is_file():
-        text = cargo.read_text(encoding="utf-8")
-        m = re.search(r'^version\s*=\s*"(\d+\.\d+\.\d+)"', text, re.M)
-        if not m:
-            errs.append("tools/harness-view/Cargo.toml has no 'version = \"X.Y.Z\"' line")
-        else:
-            cargo_v = m.group(1)
-            expected = required or (next(iter(set(skill_md_versions.values())), None)
-                                    if len(set(skill_md_versions.values())) == 1 else None)
-            if expected and cargo_v != expected:
-                errs.append(
-                    f"tools/harness-view/Cargo.toml is {cargo_v} but the repo version is "
-                    f"{expected} - bump it, or the released binary reports the wrong version"
-                )
-
-    # Cargo.lock records the crate's own version too, and the release workflow builds with
-    # --locked, which refuses to update it. Bumping Cargo.toml alone therefore fails all four
-    # platform builds AFTER the tag is pushed, leaving a published release with no binaries.
-    # That happened on v1.12.1. Checked here so the failure lands before the tag instead.
-    lock = ROOT / "tools" / "harness-view" / "Cargo.lock"
-    if lock.is_file() and cargo_v is not None:
-        m = re.search(r'^name\s*=\s*"harness-view"\s*\nversion\s*=\s*"(\d+\.\d+\.\d+)"',
-                      lock.read_text(encoding="utf-8"), re.M)
-        if not m:
-            errs.append("tools/harness-view/Cargo.lock has no version for the harness-view "
-                        "package - `cargo update -p harness-view` regenerates it")
-        elif m.group(1) != cargo_v:
-            errs.append(
-                f"tools/harness-view/Cargo.lock says {m.group(1)} but Cargo.toml says "
-                f"{cargo_v} - run `cargo update -p harness-view`, or the release workflow's "
-                "`cargo build --locked` fails on every platform"
-            )
+    # The native viewer ships as release artifacts with the version compiled into each binary
+    # (Windows VERSIONINFO, `--version`). tools/harness-view is a Cargo workspace with ONE version,
+    # declared in its root manifest; a drift here means a downloaded .exe reports a version the
+    # release never had. Checked here rather than left to a human.
+    expected = required or (next(iter(set(skill_md_versions.values())), None)
+                            if len(set(skill_md_versions.values())) == 1 else None)
+    errs.extend(check_workspace(ROOT / "tools" / "harness-view", expected))
 
     # The tool's binaries are attached to the release, so the release body has to describe
     # them. scripts/release_notes.py reads this file; without an entry the download appears

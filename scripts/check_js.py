@@ -9,8 +9,8 @@ was broken across real newlines. The whole script died, the page rendered its
 chrome, and the graph never appeared.
 
 The viewer's UI is the exception, and the reason this script has two lists. Its
-script moved out of `tools/harness-view/src/ui.html` into a real
-`tools/harness-view/src/ui.js` (spliced back in by serve.rs) so that GitHub
+script moved out of `tools/harness-view/crates/hv-cli/src/ui.html` into a real
+`tools/harness-view/crates/hv-cli/src/ui.js` (spliced back in by serve.rs) so that GitHub
 detects JavaScript and CodeQL analyses the one page that renders scanned
 repository text into the DOM. ui.html still has <script> tags after that move,
 but they hold only the `/*__VENDOR__*/` and `/*__UI_JS__*/ ` placeholders: a
@@ -82,11 +82,11 @@ SOURCE_GLOBS = [
 # either the file moved (and this list must follow) or it was deleted (and the
 # page it belonged to is broken).
 JS_SOURCES = [
-    ("tools/harness-view/src/ui.js", 50_000),
-    ("tools/harness-view/src/ui-steps.js", 3_000),
-    ("tools/harness-view/src/ui-agent.js", 20_000),
+    ("tools/harness-view/crates/hv-cli/src/ui.js", 50_000),
+    ("tools/harness-view/crates/hv-cli/src/ui-steps.js", 3_000),
+    ("tools/harness-view/crates/hv-cli/src/ui-agent.js", 20_000),
     # The Markdown renderer: scanned repository text into DOM nodes (invariant 5).
-    ("tools/harness-view/src/ui-markdown.js", 4_000),
+    ("tools/harness-view/crates/hv-cli/src/ui-markdown.js", 4_000),
     # The landing page's only script (nav disclosure + progressive touches). Small on
     # purpose; the floor says "the menu logic still exists", not "the file is big".
     ("site/src/main.js", 400),
@@ -106,8 +106,8 @@ SCRIPT_RE = re.compile(r"<script\b[^>]*>(.*?)</script\s*>", re.S | re.I)
 # The viewer's own scripts, which must hold no HTML sink (invariant 5). Globbed,
 # so a new ui-*.js file is covered the day it is added. The vendored libraries
 # live in vendor/, not src/, and are not first-party.
-SINK_GLOBS = ["tools/harness-view/src/*.js"]
-SINK_PAGES = ["tools/harness-view/src/ui.html"]
+SINK_GLOBS = ["tools/harness-view/crates/hv-cli/src/*.js"]
+SINK_PAGES = ["tools/harness-view/crates/hv-cli/src/ui.html"]
 
 # Each alternative is a way to turn a string into markup. Code-shaped on purpose:
 # `.innerHTML =` and not the bare word, so the many comments that say "never
