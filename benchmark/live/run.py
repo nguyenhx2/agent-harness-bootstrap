@@ -159,6 +159,8 @@ def add_harness(repo: pathlib.Path, scratch: pathlib.Path, payload: dict | None 
     import importlib.util
     spec = importlib.util.spec_from_file_location("hb_scaffold", SKILL / "scripts" / "scaffold.py")
     sc = importlib.util.module_from_spec(spec)
+    # A dataclass resolves its module through sys.modules, so register it before running it.
+    sys.modules[spec.name] = sc
     spec.loader.exec_module(sc)
     flags = sc.effective_flags(set(payload["flags"]))
     src = "claude/agents/dev-agent.md"
