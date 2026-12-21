@@ -419,7 +419,7 @@ jobs:
         env:
           FLAVOR: ${{ matrix.flavor }}
         run: |
-          import json, os, pathlib, subprocess, sys
+          import json, os, pathlib, re, subprocess, sys
           flavor = os.environ["FLAVOR"]
           sys.path.insert(0, "eval")
           import guardrail_eval as G
@@ -440,8 +440,13 @@ jobs:
               print(r.stderr, file=sys.stderr)
               sys.exit("scaffold failed - see the UNRESOLVED VARIABLES block above")
 
+          # A placeholder or a conditional block the scaffolder left behind, in its own syntax. A
+          # bare "{{" is not one: harness-toggle.py is copied verbatim and holds an f-string's
+          # escaped brace, which made this step fail on every OS while the scaffold was clean.
+          placeholder = re.compile(r"\{\{[#^/]?[A-Z][A-Z0-9_]*\}\}")
           left = [p for p in pathlib.Path("ci-repo").rglob("*")
-                  if p.is_file() and "{{" in p.read_text(encoding="utf-8", errors="replace")]
+                  if p.is_file()
+                  and placeholder.search(p.read_text(encoding="utf-8", errors="replace"))]
           if left:
               sys.exit(f"unsubstituted placeholders survived into: {[str(p) for p in left]}")
 
