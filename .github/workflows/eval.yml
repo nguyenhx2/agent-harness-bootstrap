@@ -97,6 +97,12 @@ jobs:
           python scripts/bench_block.py --self-test
           python scripts/bench_block.py --check
 
+      # A workflow is a script runner, so it gets the same rule as one: no unchecked string is
+      # expanded into a script, and only a tag push may publish. This executes the release's
+      # version step against injection payloads.
+      - name: Workflows pass values through env and publish only on a tag push
+        run: python scripts/check_workflows.py --require
+
       # The scope rules decide what every other job runs, so they prove they cannot drop a job a
       # change needs - on every push, including the ones that change nothing else.
       - name: The CI scope rules must not skip a job a change needs
@@ -355,10 +361,14 @@ jobs:
 
       - name: Guardrail eval
         shell: bash
+        env:
+          EVAL_ARGS: ${{ matrix.eval_args }}
         run: |
           set -o pipefail
           bash --version | head -1
-          python eval/guardrail_eval.py ${{ matrix.eval_args }} 2>&1 | tee eval.log
+          # Word-split on purpose: EVAL_ARGS is "" or "--flavor ps1" from the matrix above.
+          # shellcheck disable=SC2086
+          python eval/guardrail_eval.py $EVAL_ARGS 2>&1 | tee eval.log
           grep -q -- "--- POSIX (.sh) ---" eval.log || { echo "::error::the POSIX half did not run"; exit 1; }
 
       - name: Every scaffolded harness must hang together
@@ -394,9 +404,11 @@ jobs:
       # into a rule file - which is the failure mode that would silently disarm a guardrail.
       - name: Scaffold a harness and assert no unresolved variables
         shell: python
+        env:
+          FLAVOR: ${{ matrix.flavor }}
         run: |
-          import json, pathlib, subprocess, sys
-          flavor = "${{ matrix.flavor }}"
+          import json, os, pathlib, subprocess, sys
+          flavor = os.environ["FLAVOR"]
           sys.path.insert(0, "eval")
           import guardrail_eval as G
 

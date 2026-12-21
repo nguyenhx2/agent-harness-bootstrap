@@ -47,6 +47,24 @@ def skill_md_version(path: pathlib.Path) -> str | None:
     return m.group(1).lstrip("vV") if m else None
 
 
+def load_object(path: pathlib.Path, root: pathlib.Path, errs: list[str]) -> dict | None:
+    """A JSON file that must hold an object, or None with the reason appended to errs.
+
+    Valid JSON of the wrong shape - an array, null, a bare string - is as broken as a syntax
+    error for every check below, and used to end the gate in an AttributeError traceback.
+    """
+    rel = path.relative_to(root).as_posix()
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (ValueError, OSError) as e:
+        errs.append(f"{rel} does not parse: {e}")
+        return None
+    if not isinstance(doc, dict):
+        errs.append(f"{rel} must be a JSON object, not {type(doc).__name__}")
+        return None
+    return doc
+
+
 def validate(root: pathlib.Path, required: str | None) -> tuple[list[str], dict[str, str]]:
     """-> (problems, {skill: SKILL.md version}). Empty problems means the tree is releasable."""
     errs: list[str] = []
@@ -180,11 +198,11 @@ def validate(root: pathlib.Path, required: str | None) -> tuple[list[str], dict[
         errs.append(".claude-plugin/marketplace.json is missing - plugin users would receive "
                     "no update, and nothing here would say so")
     else:
-        try:
-            entries = json.loads(mkt.read_text(encoding="utf-8")).get("plugins", [])
-        except ValueError as e:
+        doc = load_object(mkt, root, errs)
+        entries = doc.get("plugins", []) if doc is not None else []
+        if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
+            errs.append('.claude-plugin/marketplace.json: "plugins" must be a list of objects')
             entries = []
-            errs.append(f".claude-plugin/marketplace.json does not parse: {e}")
         for entry in entries:
             name, mv = entry.get("name", "?"), entry.get("version")
             if not mv:
@@ -199,11 +217,10 @@ def validate(root: pathlib.Path, required: str | None) -> tuple[list[str], dict[
             errs.append(f"{skill}/.claude-plugin/plugin.json is missing - the Claude plugin "
                         "directory refuses the plugin without it; run build_plugins.py")
             continue
-        try:
-            pv = json.loads(man.read_text(encoding="utf-8")).get("version")
-        except ValueError as e:
-            errs.append(f"{skill}/.claude-plugin/plugin.json does not parse: {e}")
+        doc = load_object(man, root, errs)
+        if doc is None:
             continue
+        pv = doc.get("version")
         if required and pv != required:
             errs.append(f"{skill}/.claude-plugin/plugin.json is {pv}, the release is {required} "
                         "- Claude Code reads this version first; run build_plugins.py")
@@ -215,11 +232,8 @@ def validate(root: pathlib.Path, required: str | None) -> tuple[list[str], dict[
     # were captured by any other version ships a picture of the wrong product.
     cap = root / "docs" / "assets" / "CAPTURED.json"
     if cap.is_file():
-        try:
-            cap_v = json.loads(cap.read_text(encoding="utf-8")).get("tool_version")
-        except ValueError as e:
-            cap_v = None
-            errs.append(f"docs/assets/CAPTURED.json does not parse: {e}")
+        doc = load_object(cap, root, errs)
+        cap_v = doc.get("tool_version") if doc is not None else None
         if required and cap_v and cap_v != required:
             errs.append(f"docs/assets/CAPTURED.json: the UI screenshots were captured from "
                         f"v{cap_v}, the release is {required} - retake them "
@@ -250,11 +264,10 @@ def validate(root: pathlib.Path, required: str | None) -> tuple[list[str], dict[
                                *(root / s / ".claude-plugin" / "plugin.json" for s in SKILLS)]):
                 if not man.is_file():
                     continue
-                try:
-                    got = json.loads(man.read_text(encoding="utf-8")).get("license")
-                except ValueError as e:
-                    errs.append(f"{man.relative_to(root).as_posix()} does not parse: {e}")
+                doc = load_object(man, root, errs)
+                if doc is None:
                     continue
+                got = doc.get("license")
                 if got != expected:
                     errs.append(f"{man.relative_to(root).as_posix()} says license {got!r} but "
                                 f"LICENSE is {expected} - regenerate with build_plugins.py")
@@ -321,6 +334,18 @@ _MUTATIONS = {
     "marketplace.json missing": (".claude-plugin/marketplace.json", None, None,
                                  "marketplace.json is missing"),
     "LICENSE missing": ("LICENSE.md", None, None, "LICENSE.md is missing"),
+    # Valid JSON of the wrong shape: each used to end the gate in a traceback.
+    "marketplace.json is an array": (".claude-plugin/marketplace.json",
+                                     '{"plugins": [{"name": "harness-bootstrap", "version": '
+                                     '"1.0.0"}]}', "[]", "marketplace.json must be a JSON object"),
+    "plugin.json is null": ("spec-builder/.claude-plugin/plugin.json",
+                            '{"version": "1.0.0", "license": "AGPL-3.0-only"}', "null",
+                            "plugin.json must be a JSON object"),
+    "CAPTURED.json is an array": ("docs/assets/CAPTURED.json", '{"tool_version": "1.0.0"}',
+                                  "[1]", "CAPTURED.json must be a JSON object"),
+    "plugins is not a list": (".claude-plugin/marketplace.json", '"plugins": [',
+                              '"plugins": "x", "y": [',
+                              '"plugins" must be a list of objects'),
 }
 
 

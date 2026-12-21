@@ -14,8 +14,12 @@ VALIDATES the plan - unresolved variables in a path or a body, a destination
 outside the target, two entries writing one path. Any problem refuses the run
 before a byte is written, so a failed run leaves an existing docs/specs/ exactly
 as it was. A valid plan is STAGED in a temporary folder inside the target, then
-APPLIED by renaming each file into place; if applying fails part-way, the files
-already moved are rolled back.
+APPLIED by renaming each file into place. Every step is written to a journal in
+the staging folder BEFORE it happens, so a failure or a Ctrl-C part-way rolls back
+what was moved, and a run that was killed outright leaves the journal behind: the
+next run refuses to touch the target until `--recover` has put every file back
+as it was. A file that cannot be restored stays in the staging folder, never
+deleted, and the run says where.
 
 Sections are SELECTIVE, and the selection has to be a recorded decision before
 anything is written: see the section-selection gate below.
@@ -25,6 +29,7 @@ Stdlib only. No dependencies.
 Usage:
     python scaffold.py --target <repo> --vars vars.json [--dry-run] [--force]
     python scaffold.py --target <repo> --vars vars.json --only specs/
+    python scaffold.py --target <repo> --recover     # undo a run that was interrupted
     python scaffold.py --target <repo> --vars vars.json --module BLG:billing --module CAT:catalog
 
 A purpose flag other than purpose_code (purpose_research / purpose_strategy / purpose_docs), without
@@ -98,20 +103,60 @@ def within(path: Path, root: Path) -> bool:
 EXEC_BITS = stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
 
 
+STAGE_PREFIX = ".spec-builder-stage-"
+JOURNAL = "journal.json"
+
+
+def _write_journal(stage: Path, doc: dict) -> None:
+    """Replace the journal atomically: a crash leaves the old version or the new, never half."""
+    tmp = stage / (JOURNAL + ".tmp")
+    tmp.write_text(json.dumps(doc, indent=1), encoding="utf-8")
+    os.replace(tmp, stage / JOURNAL)
+
+
+def rollback(stage: Path, target: Path) -> list[str]:
+    """Undo the journaled moves in `stage`. -> what could not be restored (empty = all of it).
+
+    Each journal entry is written before its move, so an entry may describe a move that never
+    happened. The staging folder says which: a backup that is still there was moved aside and
+    goes back; a staged new file that is gone was moved into place and is removed again.
+    """
+    doc = json.loads((stage / JOURNAL).read_text(encoding="utf-8"))
+    problems: list[str] = []
+    for m in reversed(doc.get("moves", [])):
+        dest = target / m["dest"]
+        try:
+            if m.get("backup"):
+                backup = stage / m["backup"]
+                if backup.exists():
+                    os.replace(backup, dest)
+            elif not (stage / m["new"]).exists():
+                dest.unlink(missing_ok=True)
+        except OSError as e:
+            problems.append(f"{m['dest']}: {type(e).__name__}: {e}")
+    for rel in reversed(doc.get("created", [])):
+        try:
+            (target / rel).rmdir()
+        except OSError:
+            pass                                  # not empty, or already gone: leave it
+    return problems
+
+
 def apply_plan(plan: list[Planned], target: Path) -> None:
     """Stage every payload, then move each into place; on any failure undo what was moved.
 
     The staging folder sits inside the target so every move is a same-volume rename. Files a run
-    replaces (--force) are moved aside first and restored on rollback; folders the run created
-    are removed again if they end up empty.
+    replaces (--force) are moved aside into it first. On any exception - an OSError, Ctrl-C, a
+    bug - the journal is rolled back; the staging folder is deleted only when the rollback
+    restored everything, so an original that could not be put back is never thrown away.
     """
     if not plan:
         return
     target.mkdir(parents=True, exist_ok=True)
-    stage = Path(tempfile.mkdtemp(prefix=".spec-builder-stage-", dir=target))
-    applied: list[tuple[Path, Path | None]] = []
-    created: list[Path] = []
+    stage = Path(tempfile.mkdtemp(prefix=STAGE_PREFIX, dir=target))
+    journal: dict = {"version": 1, "moves": [], "created": []}
     try:
+        _write_journal(stage, journal)
         staged: list[tuple[Path, Planned]] = []
         for i, f in enumerate(plan):
             tmp = stage / f"new-{i:04d}"
@@ -122,36 +167,64 @@ def apply_plan(plan: list[Planned], target: Path) -> None:
         for i, (tmp, f) in enumerate(staged):
             missing = [d for d in (f.dest.parent, *f.dest.parent.parents)
                        if not d.exists() and within(d, target)]
-            f.dest.parent.mkdir(parents=True, exist_ok=True)
-            created.extend(reversed(missing))
-            backup = None
-            if f.dest.exists():
-                backup = stage / f"old-{i:04d}"
-                os.replace(f.dest, backup)
-            try:
-                os.replace(tmp, f.dest)
-            except OSError:
-                if backup is not None:
-                    os.replace(backup, f.dest)
-                raise
-            applied.append((f.dest, backup))
-    except OSError:
-        for dest, backup in reversed(applied):
-            try:
-                if backup is not None:
-                    os.replace(backup, dest)
-                else:
-                    dest.unlink(missing_ok=True)
-            except OSError:
-                pass
-        for d in reversed(created):
-            try:
-                d.rmdir()
-            except OSError:
-                pass
-        raise
-    finally:
+            if missing:
+                journal["created"] += [d.relative_to(target).as_posix()
+                                       for d in reversed(missing)]
+                _write_journal(stage, journal)
+                f.dest.parent.mkdir(parents=True, exist_ok=True)
+            backup = f"old-{i:04d}" if f.dest.exists() else None
+            journal["moves"].append({"dest": f.dest.relative_to(target).as_posix(),
+                                     "new": tmp.name, "backup": backup})
+            _write_journal(stage, journal)
+            if backup:
+                os.replace(f.dest, stage / backup)
+            os.replace(tmp, f.dest)
+    except BaseException as exc:
+        try:
+            problems = rollback(stage, target)
+        except (OSError, ValueError) as e:
+            problems = [f"the journal could not be read back ({e})"]
+        if problems:
+            raise ScaffoldError(
+                f"the run failed ({type(exc).__name__}: {exc}) and {len(problems)} file(s) could "
+                f"not be restored: {'; '.join(problems)}. Nothing was deleted: the originals and "
+                f"the journal are in {stage}. Fix the cause (a file held open, a permission) and "
+                f"run again with --recover.") from exc
         shutil.rmtree(stage, ignore_errors=True)
+        raise
+    shutil.rmtree(stage, ignore_errors=True)
+
+
+def leftover_stages(target: Path) -> list[Path]:
+    if not target.is_dir():
+        return []
+    return sorted(p for p in target.glob(STAGE_PREFIX + "*") if p.is_dir())
+
+
+def recover(target: Path) -> int:
+    """--recover: roll back every interrupted run found in `target`."""
+    stages = leftover_stages(target)
+    if not stages:
+        print(f"Nothing to recover: no interrupted run in {target}.")
+        return 0
+    failed = 0
+    for stage in stages:
+        if not (stage / JOURNAL).is_file():
+            shutil.rmtree(stage, ignore_errors=True)   # killed while staging: nothing was moved
+            print(f"  removed {stage.name}: it never moved a file")
+            continue
+        try:
+            problems = rollback(stage, target)
+        except (OSError, ValueError) as e:
+            problems = [f"the journal could not be read ({e})"]
+        if problems:
+            failed += 1
+            print(f"  FAIL {stage.name}: {'; '.join(problems)} - kept, run --recover again",
+                  file=sys.stderr)
+        else:
+            shutil.rmtree(stage, ignore_errors=True)
+            print(f"  restored {stage.name}: every file is back as it was before that run")
+    return 2 if failed else 0
 
 
 def resolve_blocks(text: str, flags: set[str]) -> str:
@@ -515,7 +588,7 @@ def wanted(entry: dict, flags: set[str]) -> bool:
 def main() -> int:
     ap = argparse.ArgumentParser(description="Scaffold the spec section set into a repo.")
     ap.add_argument("--target", required=True, type=Path, help="repo root to write into")
-    ap.add_argument("--vars", required=True, type=Path, help="path to vars.json")
+    ap.add_argument("--vars", type=Path, help="path to vars.json (required unless --recover)")
     ap.add_argument("--assets", type=Path, default=None, help="assets dir (default: ../assets)")
     ap.add_argument("--only", default=None, help="only process entries whose src starts with this")
     ap.add_argument("--module", action="append", default=[], metavar="CODE:folder",
@@ -524,7 +597,20 @@ def main() -> int:
                          "segment those sections' IDs carry (BLG -> FR-BLG-01)")
     ap.add_argument("--dry-run", action="store_true", help="report actions, write nothing")
     ap.add_argument("--force", action="store_true", help="overwrite CONFLICT files")
+    ap.add_argument("--recover", action="store_true",
+                    help="undo a run that was interrupted part-way, then exit")
     args = ap.parse_args()
+    if args.recover:
+        return recover(args.target.resolve())
+    if args.vars is None:
+        ap.error("--vars is required (unless --recover)")
+    interrupted = [p for p in leftover_stages(args.target.resolve()) if (p / JOURNAL).is_file()]
+    if interrupted:
+        print(f"FAIL: an earlier run was interrupted part-way and left {len(interrupted)} "
+              f"journal(s) in {args.target}: {', '.join(p.name for p in interrupted)}. Nothing "
+              f"was written. Run `scaffold.py --target {args.target} --recover` to put every "
+              f"file back as it was before that run, then run this again.", file=sys.stderr)
+        return 1
 
     assets = (args.assets or Path(__file__).resolve().parent.parent / "assets").resolve()
     manifest_path = assets / "manifest.json"

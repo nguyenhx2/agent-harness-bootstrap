@@ -7,8 +7,11 @@ Two promises, both checked by running the shipped scripts in throwaway directori
    variable in a body or in a destination path, a destination outside the target, two entries
    writing one file - writes NOTHING, and a failed re-run leaves an existing docs/specs/ byte for
    byte as it was. A failure while files are being moved into place rolls back the ones already
-   moved. An extraction that returns no text is a failure (exit 2), and it never replaces an
-   earlier --out file.
+   moved - an OSError or a Ctrl-C alike. An original that cannot be put back is kept, never
+   deleted, and a run killed outright leaves a journal: the next run refuses, and --recover
+   restores the tree exactly. An extraction that returns no text from the document - the
+   reader's own sheet, table and slide headings do not count - is a failure (exit 2), and it
+   never replaces an earlier --out file.
 
 2. No tracebacks (scaffold.py, ingest.py, route_sources.py, spec-check.py). An agent reads
    these tools' stderr. Malformed JSON, a file that is not UTF-8, malformed frontmatter, a pipe
@@ -64,6 +67,11 @@ def same_tree(a: dict[str, bytes], b: dict[str, bytes]) -> bool:
     return a == b
 
 
+def differs(a: dict[str, bytes], b: dict[str, bytes]) -> list[str]:
+    """The paths added, removed or changed between two snapshots."""
+    return sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))
+
+
 def self_test() -> list[str]:
     problems = []
     if not has_traceback('Traceback (most recent call last):\n  File "x", line 1\nValueError'):
@@ -85,8 +93,10 @@ def self_test() -> list[str]:
 
 
 # ------------------------------------------------------------------ helpers
-def run(args: list[str], cwd: pathlib.Path | None = None) -> tuple[int, str, str]:
+def run(args: list[str], cwd: pathlib.Path | None = None,
+        extra_env: dict[str, str] | None = None) -> tuple[int, str, str]:
     env = {k: v for k, v in os.environ.items() if k != "SPEC_BUILDER_DEBUG"}
+    env.update(extra_env or {})
     r = subprocess.run([sys.executable, *args], cwd=str(cwd) if cwd else None,
                        capture_output=True, text=True, encoding="utf-8", errors="replace",
                        timeout=TIMEOUT, env=env)
@@ -222,9 +232,143 @@ def case_apply_failure_rolls_back(t: pathlib.Path) -> str | None:
         return "apply_plan wrote under a path whose parent is a file, and raised nothing"
     after = snapshot(target)
     if not same_tree(before, after):
-        return f"a failed apply was not rolled back: {sorted(set(after) ^ set(before)) or after}"
+        return f"a failed apply was not rolled back: {differs(before, after) or after}"
     if any(p.name.startswith(".spec-builder-stage-") for p in target.iterdir()):
         return "a failed apply left its staging folder behind"
+    return None
+
+
+def _plan(scaffold, target: pathlib.Path) -> list:
+    """Replace one existing file, then add one in a folder that does not exist yet."""
+    return [scaffold.Planned("kept.md", target / "kept.md", b"replaced\n", False),
+            scaffold.Planned("sub/new.md", target / "sub" / "new.md", b"new\n", False)]
+
+
+def _patched_replace(fail: Callable[[str, str], BaseException | None]):
+    """Swap os.replace for one that raises fail(src, dst) when that returns an exception."""
+    real = os.replace
+
+    def fake(src, dst, *a, **kw):
+        exc = fail(pathlib.Path(src).name, pathlib.Path(dst).name)
+        if exc is not None:
+            raise exc
+        return real(src, dst, *a, **kw)
+    return real, fake
+
+
+def _stages(target: pathlib.Path) -> list[pathlib.Path]:
+    return [p for p in target.iterdir() if p.name.startswith(".spec-builder-stage-")]
+
+
+def case_interrupt_rolls_back(t: pathlib.Path) -> str | None:
+    """Ctrl-C after the first file was replaced: everything goes back, nothing is left over."""
+    sys.path.insert(0, str(SKILL / "scripts"))
+    import scaffold  # noqa: E402
+    target = t / "repo"
+    write(target / "kept.md", "old\n")
+    before = snapshot(target)
+    real, fake = _patched_replace(
+        lambda src, dst: KeyboardInterrupt() if src == "new-0001" else None)
+    os.replace = fake
+    try:
+        scaffold.apply_plan(_plan(scaffold, target), target)
+    except KeyboardInterrupt:
+        pass
+    else:
+        return "the interrupt never reached apply_plan's caller"
+    finally:
+        os.replace = real
+    after = snapshot(target)
+    if not same_tree(before, after):
+        return f"an interrupted apply was not rolled back: {differs(before, after)}"
+    if (target / "sub").exists():
+        return "a folder the interrupted run created was left behind"
+    return None
+
+
+def case_unrestorable_original_is_kept(t: pathlib.Path) -> str | None:
+    """The move fails, then putting the original back fails too (a Windows sharing violation).
+
+    The original must survive in the staging folder with its journal, the error must say where,
+    and --recover must finish the job once the file is free.
+    """
+    sys.path.insert(0, str(SKILL / "scripts"))
+    import scaffold  # noqa: E402
+    target = t / "repo"
+    write(target / "kept.md", "old\n")
+    before = snapshot(target)
+
+    def fail(src: str, dst: str) -> BaseException | None:
+        if src == "new-0001":
+            return OSError("disk full")
+        if src.startswith("old-"):
+            return PermissionError("[WinError 32] the file is being used by another process")
+        return None
+    real, fake = _patched_replace(fail)
+    os.replace = fake
+    try:
+        scaffold.apply_plan(_plan(scaffold, target), target)
+    except scaffold.ScaffoldError as e:
+        message = str(e)
+    except OSError as e:
+        return f"the failed restore was reported as a bare OSError, stage gone? ({e})"
+    else:
+        return "apply_plan reported success although a move failed"
+    finally:
+        os.replace = real
+    stages = _stages(target)
+    if len(stages) != 1:
+        return f"expected the staging folder to be kept, found {len(stages)}"
+    backups = [p for p in stages[0].iterdir() if p.name.startswith("old-")]
+    if [b.read_bytes() for b in backups] != [b"old\n"]:
+        return "the original that could not be restored is not in the staging folder"
+    if stages[0].name not in message or "--recover" not in message:
+        return f"the error does not say where the original is or how to recover: {message}"
+    rc, out, err = run([str(SCAFFOLD), "--target", str(target), "--recover"])
+    after = snapshot(target)
+    if rc != 0 or not same_tree(before, after) or (target / "sub").exists():
+        return (f"--recover did not restore the tree (exit {rc}, differs: "
+                f"{differs(before, after)}): {(err or out).strip()[-200:]}")
+    return None
+
+
+KILL = """
+import os, sys
+sys.path.insert(0, sys.argv[1])
+import scaffold
+from pathlib import Path
+real = os.replace
+def fake(src, dst):
+    if Path(src).name == "new-0001":
+        os._exit(9)                      # killed mid-run: no except, no finally
+    return real(src, dst)
+os.replace = fake
+target = Path(sys.argv[2])
+scaffold.apply_plan([scaffold.Planned("kept.md", target / "kept.md", b"replaced\\n", False),
+                     scaffold.Planned("sub/new.md", target / "sub" / "new.md", b"new\\n", False)],
+                    target)
+"""
+
+
+def case_killed_run_is_recoverable(t: pathlib.Path) -> str | None:
+    target = t / "repo"
+    write(target / "kept.md", "old\n")
+    before = snapshot(target)
+    killer = write(t / "kill.py", KILL)
+    rc, out, err = run([str(killer), str(SKILL / "scripts"), str(target)])
+    if rc != 9:
+        return f"the simulated kill did not happen (exit {rc}): {err.strip()[-200:]}"
+    if (target / "kept.md").read_bytes() != b"replaced\n":
+        return "the fixture did not get as far as replacing a file before the kill"
+    vars_path = vars_file(t, VARS)
+    rc, out, err = run([str(SCAFFOLD), "--target", str(target), "--vars", str(vars_path)])
+    if rc != 1 or "--recover" not in err:
+        return f"a run over an interrupted one was not refused (exit {rc}): {err.strip()[-200:]}"
+    rc, out, err = run([str(SCAFFOLD), "--target", str(target), "--recover"])
+    after = snapshot(target)
+    if rc != 0 or not same_tree(before, after) or (target / "sub").exists():
+        return (f"--recover did not restore the tree (exit {rc}, differs: "
+                f"{differs(before, after)}): {(err or out).strip()[-200:]}")
     return None
 
 
@@ -240,6 +384,85 @@ def case_ingest_empty_fails_and_keeps_output(t: pathlib.Path) -> str | None:
         rc, out, err = run([str(INGEST), str(src), "--via", "read"])
         if rc != 2 or out:
             return f"{name} to stdout: expected exit 2 and no output, got {rc} and {out[:60]!r}"
+    return None
+
+
+# Stand-ins for openpyxl, python-docx and python-pptx: just enough surface for ingest.py's
+# readers, so the case runs from a bare clone. FAKE_CONTENT=1 gives each document one piece of
+# real text - the positive control that proves the fakes are what ingest.py imported.
+FAKES = {
+    "openpyxl/__init__.py": """
+import os
+class _WS:
+    title = "Sheet1"
+    def iter_rows(self, values_only=True):
+        yield (None, "  ")
+        if os.environ.get("FAKE_CONTENT"):
+            yield ("value", None)
+class _WB:
+    worksheets = [_WS()]
+    def close(self):
+        pass
+def load_workbook(path, data_only=True):
+    return _WB()
+""",
+    "docx/__init__.py": """
+import os
+class _Cell:
+    def __init__(self, text):
+        self.text = text
+class _Row:
+    def __init__(self, text):
+        self.cells = [_Cell(text), _Cell("  ")]
+class _Table:
+    rows = [_Row("cell" if os.environ.get("FAKE_CONTENT") else "")]
+class _P:
+    text = ""
+class _Doc:
+    paragraphs = [_P()]
+    tables = [_Table()]
+def Document(path):
+    return _Doc()
+""",
+    "pptx/__init__.py": """
+import os
+class _Frame:
+    text = "hello" if os.environ.get("FAKE_CONTENT") else ""
+class _Shape:
+    shape_type = 1
+    has_table = False
+    has_text_frame = True
+    text_frame = _Frame()
+class _Slide:
+    shapes = [_Shape()]
+class Presentation:
+    def __init__(self, path):
+        self.slides = [_Slide(), _Slide()]
+""",
+}
+
+
+def case_ingest_headings_alone_are_empty(t: pathlib.Path) -> str | None:
+    """A blank sheet, an empty table and textless slides: only the reader's own headings."""
+    fakes = t / "fakes"
+    for rel, body in FAKES.items():
+        write(fakes / rel, body)
+    for ext in (".xlsx", ".docx", ".pptx"):
+        src = write(t / f"doc{ext}", b"not parsed: the stand-in module ignores it")
+        out_file = write(t / f"out{ext}.txt", "earlier extraction\n")
+        env = {"PYTHONPATH": str(fakes), "FAKE_CONTENT": "1"}
+        rc, out, err = run([str(INGEST), str(src), "--out", str(out_file)], extra_env=env)
+        if rc != 0:
+            return (f"{ext} control: a document with text did not extract (exit {rc}) - the "
+                    f"stand-in modules were not used: {err.strip()[:200]}")
+        env["FAKE_CONTENT"] = ""
+        write(out_file, "earlier extraction\n")
+        rc, out, err = run([str(INGEST), str(src), "--out", str(out_file)], extra_env=env)
+        if rc != 2 or "empty extraction" not in err:
+            return (f"{ext}: headings alone passed as an extraction (exit {rc}, wrote "
+                    f"{out_file.read_text(encoding='utf-8')[:60]!r})")
+        if out_file.read_text(encoding="utf-8") != "earlier extraction\n":
+            return f"{ext}: the earlier --out file was replaced by headings alone"
     return None
 
 
@@ -320,7 +543,12 @@ CASES: dict[str, Case] = {
     "a destination outside the target is refused": case_destination_outside_target,
     "two entries writing one file are refused": case_duplicate_destination,
     "a failure while applying rolls back": case_apply_failure_rolls_back,
+    "Ctrl-C while applying rolls back": case_interrupt_rolls_back,
+    "an original that cannot be restored is kept": case_unrestorable_original_is_kept,
+    "a killed run is refused, then recovered": case_killed_run_is_recoverable,
     "an empty extraction fails and keeps the earlier output": case_ingest_empty_fails_and_keeps_output,
+    "a sheet, table or slide heading alone is an empty extraction":
+        case_ingest_headings_alone_are_empty,
     "malformed and oversized inputs end without a traceback": case_no_tracebacks,
 }
 
