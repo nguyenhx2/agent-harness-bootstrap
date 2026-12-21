@@ -4,6 +4,7 @@ import { Theme } from "../common/theme.slint";
 import { SettingsCard } from "../common/card.slint";
 import { FitComboBox } from "../common/combo.slint";
 import { InfoBar } from "../common/infobar.slint";
+import { WindowSize } from "../globals.slint";
 
 export global SettingsGeneralState {
     in property <[string]> languages;
@@ -20,6 +21,8 @@ export global SettingsGeneralState {
 }
 
 export component SettingsGeneralSection inherits VerticalLayout {
+    // Too narrow for a description beside its control: put the control under the text.
+    property <bool> stack: WindowSize.width < 760px;
     spacing: 8px;
     Text {
         text: @tr("General");
@@ -32,6 +35,7 @@ export component SettingsGeneralSection inherits VerticalLayout {
         message: SettingsGeneralState.problem;
     }
     SettingsCard {
+        stacked: root.stack;
         icon: @image-url("../icons/language.svg");
         header: @tr("Language");
         description: @tr("The language of the window. Changes at once.");
@@ -45,6 +49,7 @@ export component SettingsGeneralSection inherits VerticalLayout {
         }
     }
     SettingsCard {
+        stacked: root.stack;
         icon: @image-url("../icons/sun.svg");
         header: @tr("Theme");
         description: @tr("Light, dark, or the same as the system.");
@@ -58,6 +63,7 @@ export component SettingsGeneralSection inherits VerticalLayout {
         }
     }
     SettingsCard {
+        stacked: root.stack;
         icon: @image-url("../icons/bolt.svg");
         header: @tr("Renderer");
         description: @tr("Software drawing works without a GPU driver. Takes effect the next time the app starts.");
@@ -71,6 +77,7 @@ export component SettingsGeneralSection inherits VerticalLayout {
         }
     }
     SettingsCard {
+        stacked: root.stack;
         icon: @image-url("../icons/folder-open.svg");
         header: @tr("Data folder");
         description: @tr("Settings, caches and the log. Set HV_HOME to move it.");

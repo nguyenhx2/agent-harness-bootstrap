@@ -6,11 +6,11 @@ msgstr ""
 msgid "A file written by harness-view assess --json"
 msgstr ""
 
-#: crates/hv-app/ui/app.slint:149
+#: crates/hv-app/ui/app.slint:153
 msgid "About"
 msgstr ""
 
-#: crates/hv-app/ui/app.slint:120
+#: crates/hv-app/ui/app.slint:124
 msgid "Activity"
 msgstr ""
 
@@ -18,7 +18,7 @@ msgstr ""
 msgid "All"
 msgstr ""
 
-#: crates/hv-app/ui/app.slint:99
+#: crates/hv-app/ui/app.slint:103
 msgid "Assess"
 msgstr ""
 
@@ -46,7 +46,7 @@ msgstr ""
 msgid "Choose a folder..."
 msgstr ""
 
-#: crates/hv-app/ui/app.slint:168
+#: crates/hv-app/ui/app.slint:172
 msgid "Choose the repository to look at"
 msgstr ""
 
@@ -74,7 +74,7 @@ msgstr ""
 msgid "Confirmation phrase"
 msgstr ""
 
-#: crates/hv-app/ui/settings/general.slint:75
+#: crates/hv-app/ui/settings/general.slint:82
 msgid "Data folder"
 msgstr ""
 
@@ -114,11 +114,11 @@ msgstr ""
 msgid "For 1 hour"
 msgstr ""
 
-#: crates/hv-app/ui/settings/general.slint:25
+#: crates/hv-app/ui/settings/general.slint:28
 msgid "General"
 msgstr ""
 
-#: crates/hv-app/ui/app.slint:92
+#: crates/hv-app/ui/app.slint:96
 msgid "Harness"
 msgstr ""
 
@@ -134,15 +134,15 @@ msgstr ""
 msgid "Installing the update"
 msgstr ""
 
-#: crates/hv-app/ui/settings/general.slint:36
+#: crates/hv-app/ui/settings/general.slint:40
 msgid "Language"
 msgstr ""
 
-#: crates/hv-app/ui/settings/general.slint:50
+#: crates/hv-app/ui/settings/general.slint:55
 msgid "Light, dark, or the same as the system."
 msgstr ""
 
-#: crates/hv-app/ui/app.slint:113
+#: crates/hv-app/ui/app.slint:117
 msgid "Maps"
 msgstr ""
 
@@ -170,7 +170,7 @@ msgstr ""
 msgid "Not measured:"
 msgstr ""
 
-#: crates/hv-app/ui/settings/general.slint:31
+#: crates/hv-app/ui/settings/general.slint:34
 msgid "Not saved"
 msgstr ""
 
@@ -178,7 +178,7 @@ msgstr ""
 msgid "Open About"
 msgstr ""
 
-#: crates/hv-app/ui/app.slint:167
+#: crates/hv-app/ui/app.slint:171
 msgid "Open a repository"
 msgstr ""
 
@@ -194,7 +194,7 @@ msgstr ""
 msgid "Open the log"
 msgstr ""
 
-#: crates/hv-app/ui/app.slint:127
+#: crates/hv-app/ui/app.slint:131
 msgid "Operations"
 msgstr ""
 
@@ -206,7 +206,7 @@ msgstr ""
 msgid "Overall {0} before, {1} now"
 msgstr ""
 
-#: crates/hv-app/ui/app.slint:106
+#: crates/hv-app/ui/app.slint:110
 msgid "Plan"
 msgstr ""
 
@@ -218,11 +218,11 @@ msgstr ""
 msgid "Recent"
 msgstr ""
 
-#: crates/hv-app/ui/app.slint:175
+#: crates/hv-app/ui/app.slint:179
 msgid "Reload"
 msgstr ""
 
-#: crates/hv-app/ui/settings/general.slint:62
+#: crates/hv-app/ui/settings/general.slint:68
 msgid "Renderer"
 msgstr ""
 
@@ -230,15 +230,15 @@ msgstr ""
 msgid "Same as the system"
 msgstr ""
 
-#: crates/hv-app/ui/app.slint:176
+#: crates/hv-app/ui/app.slint:180
 msgid "Scan the repository again"
 msgstr ""
 
-#: crates/hv-app/ui/app.slint:142
+#: crates/hv-app/ui/app.slint:146
 msgid "Settings"
 msgstr ""
 
-#: crates/hv-app/ui/settings/general.slint:76
+#: crates/hv-app/ui/settings/general.slint:83
 msgid "Settings, caches and the log. Set HV_HOME to move it."
 msgstr ""
 
@@ -250,7 +250,7 @@ msgstr ""
 msgid "Show the rubric"
 msgstr ""
 
-#: crates/hv-app/ui/app.slint:134
+#: crates/hv-app/ui/app.slint:138
 msgid "Skills"
 msgstr ""
 
@@ -258,11 +258,11 @@ msgstr ""
 msgid "Snooze"
 msgstr ""
 
-#: crates/hv-app/ui/settings/general.slint:63
+#: crates/hv-app/ui/settings/general.slint:69
 msgid "Software drawing works without a GPU driver. Takes effect the next time the app starts."
 msgstr ""
 
-#: crates/hv-app/ui/settings/general.slint:37
+#: crates/hv-app/ui/settings/general.slint:41
 msgid "The language of the window. Changes at once."
 msgstr ""
 
@@ -282,7 +282,7 @@ msgstr ""
 msgid "The settings could not be saved."
 msgstr ""
 
-#: crates/hv-app/ui/settings/general.slint:49
+#: crates/hv-app/ui/settings/general.slint:54
 msgid "Theme"
 msgstr ""
 
