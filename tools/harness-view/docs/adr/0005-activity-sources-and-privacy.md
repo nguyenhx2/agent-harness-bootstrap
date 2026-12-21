@@ -54,3 +54,31 @@ Claude Code versions. #54: monitoring is off until enabled per repository.
 - A Claude Code release can break the transcript reader. Sources 1 and 2 keep working, and the
   page degrades to them with a notice instead of showing wrong data.
 - Inter-session messages and published artifacts, which ccsk shows, are out of scope.
+
+## Note (slice C3, 2026-12-22): how it was built
+
+- **Modules.** `hv-core/src/activity/`: `cursor` (point 6), `transcript` (main and subagent
+  transcripts), `registry` (point 9), `hooklog` and `state` (sources 1 and 2), `lines` (point 4,
+  the only reader of text), `store` (the per-root cache) and `tracker`. `usage`, `costs` and
+  `timeline` sit beside it. ccsk's `agent_tools`, `scan` and `prompts` were not split into files
+  of their own: what this app needs of them is a few lines in `transcript`, `registry` and `lines`.
+- **The opt-in is checked on every tick.** `Tracker::start` returns `None` when the repository is
+  off, and `tracker::tick` reads the config before it touches anything. Every file access goes
+  through `activity::fs`, which a test build records; the acceptance test asserts that nothing
+  under `$CLAUDE_CONFIG_DIR` is opened while activity is off, and that the transcript is opened
+  once it is on (so the recording itself is seen to work).
+- **When it runs (point 7).** The app runs the tracker only while the Activity page is on screen
+  and the window is shown; leaving the page stops the thread, which writes the cache as it stops.
+  The live overlay of the Harness page (A1) can start it the same way through `jobs::activity`.
+- **Text (point 4).** An agent's task is kept as a `TextRef` to the line of the call that
+  started it; `lines::read_text` reads that line only with the text switch on. The text lives in
+  the page's state while shown and is dropped on hide, on another session, or when the switch is
+  turned off.
+- **Cost (point 8).** `pricing.json` has no cache-write price, so cache writes are counted but not
+  priced, and such a cost is shown with a trailing `+`. A `cache_write` field in the pricing file
+  is read when it appears. A model the file does not name makes the cost unknown.
+- **Not done here.** The harness hooks do not yet write `hook-log.jsonl`. Every hook is a
+  `.sh`/`.ps1` pair under a parity contract, with no shared prelude, so adding the log line is a
+  change to every hook of the shipped skill and to the generated `plugins/` tree; it is left to its
+  own change. Until then the page says that no hook log exists, and the reader is ready for the
+  format documented in `hooklog.rs`.

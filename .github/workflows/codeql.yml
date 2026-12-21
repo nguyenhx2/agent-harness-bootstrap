@@ -60,7 +60,7 @@ jobs:
           # detection reported none. The viewer's UI - the one page that renders
           # a scanned repository's own file contents and node labels into the
           # DOM, and therefore the one place a DOM XSS sink could exist - is now
-          # tools/harness-view/src/ui.js, a real file the extractor can see.
+          # tools/harness-view/crates/hv-cli/src/ui.js, a real file the extractor can see.
           # `node --check` already proved it parses; nothing until now looked at
           # what it does with innerHTML.
           - language: javascript-typescript

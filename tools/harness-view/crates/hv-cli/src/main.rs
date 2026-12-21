@@ -16,6 +16,8 @@ use hv_core::{assess, rubric, scan, watch, VERSION};
 use std::path::PathBuf;
 use std::process::exit;
 
+mod update_cmd;
+
 fn usage() -> ! {
     eprintln!(
         "harness-view {VERSION}\n\
@@ -26,6 +28,8 @@ fn usage() -> ! {
          harness-view assess [path] [--json] [--lang ja] [--since prev.json] [--purpose code,docs]\n  \
                                                    score the harness; exit 1 on a high finding\n  \
          harness-view rubric [--lang ja]           print the rubric every score comes from\n  \
+         harness-view update [--check | --apply | --rollback]\n  \
+                                                   check for, install or undo a verified update\n  \
          harness-view --version                    print the version\n\
          \n\
          Run with no arguments (or double-click the executable) to serve the\n\
@@ -43,6 +47,11 @@ fn main() {
     }
     if args.iter().any(|a| a == "--help" || a == "-h") {
         usage();
+    }
+
+    // ADR 0004: the verified self-update; its own arguments, its own exit codes.
+    if args.first().map(String::as_str) == Some("update") {
+        exit(update_cmd::run(&args[1..]));
     }
 
     // Double-click case: a GUI launch passes no arguments and the console window

@@ -1,39 +1,362 @@
-//! The about view model. A stub of the skeleton slice; slice C1 fills it in
-//! (IMPLEMENTATION.md section 6). Owned by C1: add `Msg` variants, `State` and `View`
-//! fields and the four presets here, then set `STUB` to false.
+//! The About page and the Updates section of Settings (ADR 0004, IMPLEMENTATION.md section 6):
+//! version, the update status and its notes, the withdrawn notice, install and rollback, and the
+//! licences and credits. Built from `Env.update` (posted by the app's update job) and the config;
+//! it reads nothing itself.
+//!
+//! The page decides what may be done; the app only shows it. Installing needs a verified offer, a
+//! copy that can replace its own files, and no running operation (ADR 0004 point 5).
 
 use super::{Env, PageView, Placeholder};
+use crate::config::Config;
+use crate::i18n::{tr, trf};
 use crate::snapshot::Snapshot;
+use crate::update::{self, Offer, Phase, Problem, Status};
 
-pub enum Msg {}
+pub enum Msg {
+    /// Settings: check for updates automatically.
+    SetEnabled(bool),
+    /// Stay quiet about this version (a newer one is still announced).
+    Skip(String),
+}
 
 #[derive(Debug, Default)]
 pub struct State;
 
-#[derive(Debug, Clone, Default)]
-pub struct View;
+/// Where an update stands, for the page's layout.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub enum Kind {
+    /// Checks are off by `HARNESS_VIEW_NO_UPDATE`.
+    Off,
+    #[default]
+    Idle,
+    Checking,
+    UpToDate,
+    Available,
+    Downloading,
+    Installing,
+    Installed,
+    RolledBack,
+    Failed,
+}
+
+/// A block of release notes: its heading (empty for text before the first one) and its text.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Note {
+    pub heading: String,
+    pub text: String,
+}
+
+/// Release notes are Markdown written by the release script. They are shown as plain text; only
+/// `#` headings are lifted out so the blocks read as sections.
+pub fn split_notes(notes: &str) -> Vec<Note> {
+    let mut out: Vec<Note> = Vec::new();
+    let mut cur = Note { heading: String::new(), text: String::new() };
+    for line in notes.lines() {
+        if let Some(h) = line.trim_start().strip_prefix('#') {
+            if !cur.heading.is_empty() || !cur.text.trim().is_empty() {
+                out.push(cur);
+            }
+            cur = Note { heading: h.trim_start_matches('#').trim().to_string(), text: String::new() };
+        } else {
+            cur.text.push_str(line);
+            cur.text.push('\n');
+        }
+    }
+    if !cur.heading.is_empty() || !cur.text.trim().is_empty() {
+        out.push(cur);
+    }
+    for n in &mut out {
+        n.text = n.text.trim().to_string();
+    }
+    out
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Credit {
+    pub name: String,
+    pub licence: String,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct View {
+    pub version: String,
+    pub target: String,
+    pub kind: Kind,
+    /// One line: what the status is.
+    pub headline: String,
+    /// What it means or what went wrong; empty for nothing more.
+    pub detail: String,
+    /// The offered version; empty without an offer.
+    pub offer: String,
+    /// The offer's release notes as plain text, one block per `## ` heading.
+    pub notes: Vec<Note>,
+    /// 0 to 1 while downloading.
+    pub progress: f32,
+    /// The running version was withdrawn (shown even when the offer was skipped).
+    pub withdrawn: bool,
+    /// The user skipped this offer; it is not announced in the status bar.
+    pub skipped: bool,
+    pub can_install: bool,
+    /// Why there is no Install button although there is an offer; empty when there is one.
+    pub install_blocked: String,
+    /// The files an install replaces, for the confirmation dialog.
+    pub replaces: Vec<String>,
+    /// The kept previous version; empty when there is nothing to roll back to.
+    pub previous: String,
+    pub can_check: bool,
+    pub download_page: String,
+    /// Settings: automatic checks.
+    pub enabled: bool,
+    /// Why the switch above does nothing; empty when it works.
+    pub enabled_note: String,
+    /// The status bar's `update-state`: "available", "downloading", "installing" or "".
+    pub status_bar: String,
+    pub credits: Vec<Credit>,
+}
 
 pub struct Page;
+
+fn credits() -> Vec<Credit> {
+    vec![
+        Credit {
+            name: "harness-view".into(),
+            licence: "AGPL-3.0-only".into(),
+            text: tr("Part of agent-harness-bootstrap. The third-party notices in every download list the work of others it contains."),
+        },
+        Credit {
+            name: "ccsk".into(),
+            licence: "MIT".into(),
+            text: tr("Claude Session Keeper, by the same owner: the update, activity and interface parts are adapted from it."),
+        },
+        Credit { name: "Slint".into(), licence: "GPL-3.0-only".into(), text: tr("The toolkit the window is drawn with.") },
+        Credit { name: "Heroicons".into(), licence: "MIT".into(), text: tr("The interface icons, by Tailwind Labs.") },
+    ]
+}
+
+/// Whether an operation is running, which blocks an install (ADR 0004 point 5).
+///
+/// `ops::Event` is still empty: the empty match makes this a compile error the day it gets
+/// variants, so slice B3 has to decide here which of them mean "running".
+fn operation_running(env: &Env) -> bool {
+    match &env.operation {
+        None => false,
+        Some(e) => match *e {},
+    }
+}
+
+fn offer_view(v: &mut View, o: &Offer, config: &Config) {
+    v.offer = o.version.clone();
+    v.notes = split_notes(&o.notes);
+    v.withdrawn = o.running_withdrawn;
+    v.skipped = !o.running_withdrawn && update::is_skipped(&o.version, &config.update.skipped);
+    v.headline = trf("Version {} is available.", &[&o.version]);
+    if o.running_withdrawn {
+        v.detail = trf("Version {} was withdrawn because of a problem. Update to {}.", &[&v.version, &o.version]);
+    }
+}
+
+pub fn build_view(status: Option<&Status>, config: &Config, operation_running: bool) -> View {
+    let mut v = View {
+        version: crate::VERSION.to_string(),
+        target: update::this_target().unwrap_or("").to_string(),
+        enabled: config.update.enabled,
+        download_page: update::releases_page(),
+        credits: credits(),
+        can_check: true,
+        ..View::default()
+    };
+    if update::disabled_by_env() {
+        v.enabled_note = tr("HARNESS_VIEW_NO_UPDATE is set, so this copy never checks.");
+    }
+    let Some(st) = status else {
+        v.kind = if update::disabled_by_env() { Kind::Off } else { Kind::Idle };
+        v.can_check = v.kind == Kind::Idle;
+        v.headline = if v.kind == Kind::Off { tr("Update checks are off.") } else { tr("Not checked yet.") };
+        return v;
+    };
+    if st.can_self_update {
+        v.previous = st.previous.clone();
+    }
+    match &st.phase {
+        Phase::Off => {
+            v.kind = Kind::Off;
+            v.can_check = false;
+            v.headline = tr("Update checks are off.");
+            v.detail = v.enabled_note.clone();
+        }
+        Phase::Idle => {
+            v.kind = Kind::Idle;
+            v.headline = tr("Not checked yet.");
+        }
+        Phase::Checking => {
+            v.kind = Kind::Checking;
+            v.can_check = false;
+            v.headline = tr("Checking for updates...");
+        }
+        Phase::UpToDate { latest } => {
+            v.kind = Kind::UpToDate;
+            v.headline = tr("harness-view is up to date.");
+            if latest != &v.version {
+                v.detail = trf("The latest release is {}.", &[latest]);
+            }
+        }
+        Phase::Available(o) => {
+            v.kind = Kind::Available;
+            offer_view(&mut v, o, config);
+            v.replaces = crate::update::archive::allowed_names();
+            if !st.can_self_update {
+                v.install_blocked = tr("This copy cannot replace its own files (a read-only folder, a package or an app bundle). Download the new version instead.");
+            } else if operation_running {
+                v.install_blocked = tr("An operation is running. Install when it has finished.");
+            } else {
+                v.can_install = true;
+            }
+            if !v.skipped {
+                v.status_bar = "available".into();
+            }
+        }
+        Phase::Downloading { version, done, total } => {
+            v.kind = Kind::Downloading;
+            v.can_check = false;
+            v.offer = version.clone();
+            v.progress = if *total == 0 { 0.0 } else { (*done as f64 / *total as f64).clamp(0.0, 1.0) as f32 };
+            v.headline = trf("Downloading version {}...", &[version]);
+            v.status_bar = "downloading".into();
+        }
+        Phase::Installing { version } => {
+            v.kind = Kind::Installing;
+            v.can_check = false;
+            v.offer = version.clone();
+            v.headline = trf("Verifying and installing version {}...", &[version]);
+            v.status_bar = "installing".into();
+        }
+        Phase::Installed { version } => {
+            v.kind = Kind::Installed;
+            v.offer = version.clone();
+            v.headline = trf("Version {} is installed.", &[version]);
+            v.detail = tr("It starts the next time you open harness-view. The version it replaced is kept for a rollback.");
+        }
+        Phase::RolledBack { version } => {
+            v.kind = Kind::RolledBack;
+            v.headline = trf("Version {} is back in place.", &[version]);
+            v.detail = tr("It starts the next time you open harness-view.");
+        }
+        Phase::Failed(p) => {
+            v.kind = Kind::Failed;
+            v.headline = match p {
+                Problem::Refused(_) => tr("The update was refused. Nothing was changed."),
+                _ => tr("The update check did not get through."),
+            };
+            v.detail = p.describe();
+        }
+    }
+    v
+}
 
 impl PageView for Page {
     type State = State;
     type Msg = Msg;
     type View = View;
-    const STUB: bool = true;
+    const NEEDS_REPOSITORY: bool = false;
 
     fn update(_state: &mut State, msg: Msg, _snap: &Snapshot, _env: &Env) {
-        match msg {}
+        let r = match msg {
+            Msg::SetEnabled(on) => Config::update(|c| c.update.enabled = on),
+            Msg::Skip(version) if update::manifest::is_semver(&version) => Config::update(|c| c.update.skipped = version),
+            Msg::Skip(_) => return,
+        };
+        if let Err(e) = r {
+            crate::log::error(format!("about: could not save: {e:#}"));
+        }
     }
 
-    fn build(_snap: &Snapshot, _state: &State, _env: &Env) -> View {
-        View
+    fn build(_snap: &Snapshot, _state: &State, env: &Env) -> View {
+        build_view(env.update.as_ref(), &env.config, operation_running(env))
     }
 
     fn placeholder(_p: Placeholder) -> View {
-        View
+        build_view(None, &Config::default(), false)
     }
 
     fn presets() -> &'static [(&'static str, fn() -> View)] {
-        &[]
+        &[
+            ("loading", || preset(Phase::Checking, true, "")),
+            ("empty", || preset(Phase::Idle, true, "")),
+            ("normal", || preset(Phase::UpToDate { latest: crate::VERSION.into() }, true, "")),
+            ("error", || preset(Phase::Failed(Problem::Refused(update::Refusal::BadSignature)), true, "")),
+            ("available", || preset(Phase::Available(sample_offer(false)), true, "")),
+            ("withdrawn", || preset(Phase::Available(sample_offer(true)), true, "")),
+            ("not-here", || preset(Phase::Available(sample_offer(false)), false, "")),
+            ("downloading", || preset(Phase::Downloading { version: "2.1.0".into(), done: 13_000_000, total: 31_457_280 }, true, "")),
+            ("installed", || preset(Phase::Installed { version: "2.1.0".into() }, true, crate::VERSION)),
+            ("offline", || preset(Phase::Failed(Problem::Offline("dns error: no such host".into())), true, "")),
+        ]
+    }
+}
+
+fn sample_offer(withdrawn: bool) -> Offer {
+    Offer {
+        version: "2.1.0".into(),
+        notes: "## harness-view\n\n- The Activity page shows hook verdicts as they happen.\n- Maps open large code graphs clustered.\n\n## Fixes\n\n- A Japanese label on the Skills page no longer wraps inside a word.".into(),
+        artifact: update::Artifact {
+            asset: "harness-view-2.1.0-x86_64-pc-windows-msvc.zip".into(),
+            kind: "app".into(),
+            sha256: "0".repeat(64),
+            size: 31_457_280,
+            target: "x86_64-pc-windows-msvc".into(),
+        },
+        running_withdrawn: withdrawn,
+    }
+}
+
+fn preset(phase: Phase, can_self_update: bool, previous: &str) -> View {
+    let st = Status { phase, previous: previous.into(), can_self_update };
+    let mut v = build_view(Some(&st), &Config::default(), false);
+    // Presets never depend on the machine they are drawn on.
+    v.target = "x86_64-pc-windows-msvc".into();
+    v.enabled_note.clear();
+    v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn status(phase: Phase, can: bool) -> Status {
+        Status { phase, previous: "1.0.0".into(), can_self_update: can }
+    }
+
+    #[test]
+    fn install_is_offered_only_for_a_verified_offer_a_copy_can_take_and_no_running_operation() {
+        let c = Config::default();
+        let v = build_view(Some(&status(Phase::Available(sample_offer(false)), true)), &c, false);
+        assert!(v.can_install && v.install_blocked.is_empty() && v.status_bar == "available");
+        let v = build_view(Some(&status(Phase::Available(sample_offer(false)), false)), &c, false);
+        assert!(!v.can_install && !v.install_blocked.is_empty());
+        assert!(v.previous.is_empty(), "a copy that cannot replace itself offers no rollback");
+        let v = build_view(Some(&status(Phase::Available(sample_offer(false)), true)), &c, true);
+        assert!(!v.can_install && !v.install_blocked.is_empty());
+        let v = build_view(Some(&status(Phase::UpToDate { latest: "1.0.0".into() }, true)), &c, false);
+        assert!(!v.can_install && v.status_bar.is_empty());
+    }
+
+    #[test]
+    fn a_skipped_version_is_quiet_unless_the_running_one_was_withdrawn() {
+        let mut c = Config::default();
+        c.update.skipped = "2.1.0".into();
+        let v = build_view(Some(&status(Phase::Available(sample_offer(false)), true)), &c, false);
+        assert!(v.skipped && v.status_bar.is_empty());
+        let v = build_view(Some(&status(Phase::Available(sample_offer(true)), true)), &c, false);
+        assert!(!v.skipped && v.withdrawn && v.status_bar == "available" && !v.detail.is_empty());
+    }
+
+    #[test]
+    fn notes_split_at_headings_and_stay_plain_text() {
+        let n = split_notes("Intro\n\n## A\n- one\n### B\n<b>x</b>\n");
+        assert_eq!(n.len(), 3);
+        assert_eq!((n[0].heading.as_str(), n[0].text.as_str()), ("", "Intro"));
+        assert_eq!((n[1].heading.as_str(), n[1].text.as_str()), ("A", "- one"));
+        assert_eq!((n[2].heading.as_str(), n[2].text.as_str()), ("B", "<b>x</b>"));
     }
 }

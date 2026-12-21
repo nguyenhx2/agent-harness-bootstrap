@@ -1,12 +1,71 @@
-// A stub of the skeleton slice; slice C1 owns this file. ui/app.slint shows `UpdateDialog` while
-// `Dialogs.open == "update"` and re-exports `UpdateDialogState`.
+// The confirmation before an update is installed (slice C1, ADR 0004 point 6: the app installs
+// only when the user confirms). Says which version, which files it replaces and that the old
+// ones are kept for a rollback. ui/app.slint shows it while `Dialogs.open == "update"`.
 
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../common/theme.slint";
 import { MetaDialog } from "../common/dialog.slint";
+import { Btn } from "../common/button.slint";
+import { InfoBar } from "../common/infobar.slint";
+import { UpdateNote, UpdateNotesView } from "../common/card.slint";
 
 export global UpdateDialogState {
     in property <string> title;
+    in property <string> version;
+    in property <string> running;
+    in property <bool> withdrawn;
+    in property <[string]> replaces;
+    in property <[UpdateNote]> notes;
+    callback confirm();
 }
 
 export component UpdateDialog inherits MetaDialog {
-    title: UpdateDialogState.title;
+    title: @tr("Install version {}", UpdateDialogState.version);
+    subtitle: @tr("Replaces version {}", UpdateDialogState.running);
+    VerticalLayout {
+        spacing: 12px;
+        if UpdateDialogState.withdrawn: InfoBar {
+            severity: "critical";
+            title: @tr("Version {} was withdrawn", UpdateDialogState.running);
+            message: @tr("Updating is recommended.");
+        }
+        Text {
+            text: @tr("The download is checked against the signed release manifest before anything changes. These files in the program folder are replaced; the old ones are kept, so About can put them back:");
+            wrap: word-wrap;
+        }
+        for f in UpdateDialogState.replaces: Text {
+            text: f;
+            font-family: Theme.mono-font;
+        }
+        if UpdateDialogState.notes.length > 0: ScrollView {
+            min-height: 80px;
+            preferred-height: 200px;
+            VerticalLayout {
+                padding-right: 12px;
+                UpdateNotesView {
+                    notes: UpdateDialogState.notes;
+                }
+            }
+        }
+        Text {
+            text: @tr("The new version starts the next time you open harness-view.");
+            font-size: 12px;
+            color: Theme.muted-text;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: end;
+            Btn {
+                text: @tr("Cancel");
+                clicked => { root.close(); }
+            }
+            Btn {
+                primary: true;
+                icon: @image-url("../icons/arrow-down-tray.svg");
+                text: @tr("Install");
+                clicked => { UpdateDialogState.confirm(); }
+            }
+        }
+    }
 }

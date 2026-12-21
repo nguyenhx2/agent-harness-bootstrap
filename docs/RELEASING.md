@@ -86,7 +86,8 @@ reaches the user.
 6. **CI publishes.** The `release` workflow re-runs the eval, the benchmark, `package.py --check`
    and `validate_release.py X.Y.Z`, builds the zips, generates the body with
    `release_notes.py X.Y.Z` (each CHANGELOG's section becomes its own block), and publishes. The
-   `binaries` job then builds and attaches the `harness-view` executables.
+   `binaries` job then builds and attaches the `harness-view` executables, and the `manifest` job
+   writes, signs and verifies `manifest.json` (see [The update manifest](#the-update-manifest)).
 7. **Check what was published**: `gh release view vX.Y.Z --json assets -q '.assets[].name'`. A
    release with no assets is a tag, not a release.
 
@@ -105,11 +106,65 @@ reaches the user.
 | A re-run does not fail on an existing release | `gh release edit` and `gh release upload --clobber` |
 | The application icons are complete | `make_icons.py --check` (`eval.yml`) |
 | No em dashes in the notes | convention, checked in review |
+| `manifest.json` lists every target's archive and both skill zips, with size and SHA-256 | `hv-release manifest` in the `manifest` job; refuses a missing target |
+| The manifest is signed and the shipped app can verify it | `hv-release sign`, then `hv-release verify` with the key compiled into `hv-core` |
+
+## The update manifest
+
+From 2.0.0, `harness-view` updates itself, and it trusts exactly one file of a release:
+`manifest.json`, signed with minisign (`tools/harness-view/docs/adr/0004-update-trust-model.md`).
+GitHub's asset digests, the `.sha256` files and the release notes are never consulted. The
+`manifest` job in `release.yml` builds `hv-release` (`tools/harness-view/crates/hv-release`, never
+shipped) and runs:
+
+```bash
+hv-release manifest --version X.Y.Z --dir files --withdrawn WITHDRAWN -o manifest.json
+hv-release sign manifest.json          # reads MINISIGN_SECRET_KEY and MINISIGN_PASSWORD
+hv-release verify manifest.json --version X.Y.Z --dir files
+```
+
+`publish` needs this job, so a release whose manifest is missing a target, is not signed, or does
+not verify under the key compiled into the app is never published.
+
+### The signing key
+
+The release key is an Ed25519 minisign key. The public half is compiled into the app; the secret
+half lives in two repository secrets. To create it, once, on a trusted machine:
+
+```bash
+cd tools/harness-view
+MINISIGN_PASSWORD='<a long passphrase>' cargo run -p hv-release -- keygen --out ~/harness-view-release.key
+```
+
+1. Put the printed public key line into `tools/harness-view/crates/hv-core/src/update/keys.txt`
+   and commit it. Until that file holds a key, every update is refused and the `manifest` job
+   fails.
+2. Add two repository secrets (Settings, Secrets and variables, Actions): `MINISIGN_SECRET_KEY`
+   with the whole contents of `~/harness-view-release.key`, and `MINISIGN_PASSWORD` with the
+   passphrase.
+3. Generate a second key the same way, add its public line to `keys.txt` as the second line, and
+   keep both its files offline. It is the way out if the first key is lost: one release signed with
+   the old key that carries both public keys lets every copy move to the new one.
+
+A key made with the `minisign` tool works as well, as long as it is Ed25519: the app verifies with
+`minisign-verify`, which reads only Ed25519 signatures.
+
+To check a release by hand: `minisign -Vm manifest.json -P <public key>`, then compare the
+archive's SHA-256 with its entry in `manifest.json`.
 
 ## Withdrawing a release
+
+A release that must not be installed any more is not deleted: copies already running it need to
+hear about it.
+
+1. Mark it as a pre-release on GitHub, so it is no longer the latest.
+2. Add its version to `tools/harness-view/WITHDRAWN` and publish the fix. Every later manifest
+   carries the list, so a copy running a withdrawn version is told to update even if it skipped a
+   release.
+3. Record it, with the reason, under **Removed** in the affected `CHANGELOG.md`.
+
+A 1.x release (no updater) can still be deleted outright:
 
 ```bash
 gh release delete vX.Y.Z --yes --cleanup-tag
 ```
-
-Then record it, with the reason, under **Removed** in the affected `CHANGELOG.md`.

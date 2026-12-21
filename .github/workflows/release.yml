@@ -107,10 +107,19 @@ jobs:
 
       # The viewer's whole test suite, not just a build. Before this gate a release could compile
       # every binary while a failing Rust test went unnoticed, because nothing in any workflow ran
-      # `cargo test`.
+      # `cargo test`. `--workspace`, because a bare `cargo test` tests only the default member
+      # (the CLI) and skips hv-core and the app. The app's smoke test opens a window, so it gets
+      # the libraries Slint links against and a virtual display.
+      - name: Gate - libraries the app's tests need
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev xvfb
+
       - name: Gate - harness-view tests must pass
         working-directory: tools/harness-view
-        run: cargo test --locked
+        run: xvfb-run -a cargo test --workspace --locked
 
       # Known-vulnerable dependencies, from the RustSec advisory database. cargo-audit is
       # installed as a tool at a pinned version; it reads Cargo.lock, so it needs no config.
@@ -376,11 +385,56 @@ jobs:
           path: out/
           if-no-files-found: error
 
+  # The update manifest (ADR 0004): the one file of a release that harness-view's self-update
+  # trusts. It is written from the real files of this run, refused when any target's archive or a
+  # skill zip is missing, signed with the release key, and verified again with the public key
+  # compiled into hv-core - so a release the shipped app cannot verify never gets published.
+  # The secret key and its password are the repository secrets MINISIGN_SECRET_KEY (the contents
+  # of the minisign secret key file) and MINISIGN_PASSWORD; they reach the tool through env only.
+  manifest:
+    needs: [gates, binaries]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable
+
+      - name: Collect the archives and the skill zips
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: collected
+
+      - name: Write, sign and verify manifest.json
+        env:
+          V: ${{ needs.gates.outputs.version }}
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+          MINISIGN_PASSWORD: ${{ secrets.MINISIGN_PASSWORD }}
+        run: |
+          mkdir -p files signed
+          cp collected/skills/*.zip files/
+          cp collected/bin-*/harness-view-* files/
+          rm -f files/*.sha256
+          ls -la files
+          cd tools/harness-view
+          cargo build --locked --release -p hv-release
+          HVR=target/release/hv-release
+          "$HVR" manifest --version "$V" --dir ../../files --withdrawn WITHDRAWN -o ../../signed/manifest.json
+          "$HVR" sign ../../signed/manifest.json
+          "$HVR" verify ../../signed/manifest.json --version "$V" --dir ../../files
+          cat ../../signed/manifest.json
+
+      - name: Hand the manifest to the publish job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: manifest
+          path: signed/
+          if-no-files-found: error
+
   # Only a tag PUSH publishes. A manual dispatch is a dry run by contract, and it can be started
   # from a tag ref too ("Use workflow from: v1.2.3"), which would satisfy the ref test alone and
   # re-upload every asset over the real release with --clobber.
   publish:
-    needs: [gates, binaries]
+    needs: [gates, binaries, manifest]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -400,6 +454,7 @@ jobs:
           mkdir -p release
           cp collected/skills/* release/
           cp collected/bin-*/* release/
+          cp collected/manifest/manifest.json collected/manifest/manifest.json.minisig release/
           N=$(find release -maxdepth 1 -type f -name 'harness-view-*' ! -name '*.sha256' | wc -l)
           [ "$N" -eq 4 ] || { echo "::error::expected 4 harness-view archives, found $N"; ls -la release; exit 1; }
           ls -la release

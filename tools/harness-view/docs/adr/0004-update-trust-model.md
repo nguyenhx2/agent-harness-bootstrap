@@ -71,3 +71,62 @@ now, with Windows code signing and Apple notarisation later.
 - Until code signing lands, Windows SmartScreen and macOS Gatekeeper still warn on first run. The
   signature here protects updates, not the first download; the README says how to verify by hand.
 - The verify-and-swap path gets one independent security review before 2.0.0 (#54).
+
+## Note (slice C1, 2026-12-22): how it was built
+
+- **Modules.** `hv-core/src/update/`: `fetch` (check 1, the `Fetch` trait, `HttpFetch` following
+  redirects itself so every hop is checked, `FolderFetch` for tests), `verify` (checks 2 to 4),
+  `manifest` (the schema and the version rules), `archive` (check 8), `apply` (the staged version
+  line, the swap, rollback) and `mod.rs` (`Updater`: checks 5 to 7 and the order). The table at the
+  top of `mod.rs` maps each check to its code. `Updater::install` repeats every check from the
+  start; nothing an earlier check showed is trusted at install time.
+- **Keys.** `update/keys.txt` holds the pinned public keys, one per line. It is empty until the
+  maintainer creates the release key (`docs/RELEASING.md`, "The signing key"); with no key every
+  update is refused and the release job's `hv-release verify` step fails. The secret key reaches
+  CI as the repository secrets `MINISIGN_SECRET_KEY` and `MINISIGN_PASSWORD`.
+- **Signing needs a second crate.** `minisign-verify` only verifies, so `hv-release` and the tests
+  sign with the `minisign` crate (same author). It is a dependency of `hv-release` and a
+  dev-dependency of `hv-core` and the CLI; neither shipped executable links it. Only Ed25519 keys
+  are accepted (minisign 0.11 defaults to SLH-DSA, which `minisign-verify` cannot read).
+- **Archive layout (deviation from point 3.8).** An entry is accepted as `NAME` or as
+  `<archive name without extension>/NAME`, the one top folder the 1.x release step packs, with
+  `NAME` from a fixed list (both executables, `README.md`, `SCHEMA.md`, `LICENSE`, `THIRD-PARTY.md`,
+  `VERSION`). Anything else, including another folder, `..`, a link or a duplicate, is refused.
+  Both executables must be present, so an archive without `harness-view-app` (every 1.x archive) is
+  never installed. The macOS bundle and the AppImage are not self-updated yet: such a copy is
+  pointed at the download page until slice F1 settles their layout.
+- **The swap.** Each installed file is renamed aside in its own folder (`.<name>.hv-old`), which
+  works for a running executable and never crosses a volume; the old files are then copied to
+  `update/previous/<version>/`. A file Windows will not delete while it runs is removed at the
+  next start. A rollback swaps the kept files back the same way and keeps the replaced ones, so it
+  can itself be undone; it does not run the version line check, since the kept files are the copy
+  that ran before.
+- **Tests.** `crates/hv-cli/tests/update_test.rs` runs every refusal of the acceptance list
+  against a release published into a folder, with this crate's own `harness-view` as the staged
+  copy, and requires the installed copy to be byte-identical and still starting afterwards.
+  Disabling the signature check fails three of its tests and the `hv-release` test.
+
+## Note (slice C2, 2026-12-22): skills
+
+- **Where.** `hv-core/src/skills.rs` searches Claude Code (`<repo>/.claude/skills`,
+  `$CLAUDE_CONFIG_DIR/skills`, its plugin cache), Codex (`<repo>/.agents/skills`,
+  `~/.agents/skills`, the older `$CODEX_HOME/skills`, its plugin cache) and Cursor
+  (`<repo>/.cursor/skills`, `~/.cursor/skills`). A place is offered for a new install only when
+  the client's folder exists. The Codex and Cursor folders follow those clients' documentation at
+  the time of writing; they are one table (`places`) to correct.
+- **Plugin copies are never written (deviation from point 8).** The app runs no shell, so "where
+  Claude Code's own plugin command exists it is used" became: a plugin copy is listed with the
+  client's own update command to run there (`/plugin update <skill>@agent-harness-bootstrap`).
+  The verified zip is used for every other copy.
+- **Local changes.** `<data dir>/skills/installed.json` records the SHA-256 of every file
+  harness-view wrote per skill folder. A file that differs from both the new version and that
+  record is a local change; the plan lists it and keeps it unless the user turns on "Replace my
+  changes too". A copy installed by other means has no record, so each of its differing files
+  counts as a local change: the safe reading. Nothing is deleted.
+- **Links.** A skill folder that is a link, or below a link inside its client folder, is not
+  written; through a link the install would land in the link's target, often a repository's
+  own source tree.
+- **Job.** The thread is `hv-app/src/jobs/skills.rs`, registered with one line in `jobs/mod.rs`.
+  It posts Skills page messages (`Msg::Detected`, `Planned`, `Done`) rather than
+  `Feed::Skills`, which the worker does not route; the inventory lives in the page's state.
+  Automatic update (off by default) runs once at start and skips any copy with a local change.

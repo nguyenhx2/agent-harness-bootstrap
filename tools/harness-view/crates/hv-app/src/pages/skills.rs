@@ -1,10 +1,138 @@
-//! The skills page's wiring. A stub of the skeleton slice; slice C2 owns this file.
+//! The Skills page (slice C2): wires the page's buttons to the skills job and maps
+//! `view::skills::View` to `SkillsState` and `SettingsSkillsState` (the Settings section's view is
+//! the same one, built with the Settings page).
 
 use super::Ctx;
-use crate::state::UiState;
-use crate::AppWindow;
-use hv_core::view::skills::View;
+use crate::convert::s;
+use crate::jobs::skills::{self as job, Job};
+use crate::state::{Rows, UiState};
+use crate::worker::Cmd;
+use crate::{AppWindow, SettingsSkillsState, SkillPlanFile, SkillRow, SkillsState};
+use hv_core::view::skills::{Msg, Row, Status, View};
+use hv_core::view::Msg as PageMsg;
+use slint::ComponentHandle;
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::sync::mpsc::Sender;
 
-pub fn wire(_ui: &AppWindow, _ctx: &Ctx) {}
+#[derive(Default)]
+struct Local {
+    installs: Rows<SkillRow>,
+    targets: Rows<SkillRow>,
+    files: Rows<SkillPlanFile>,
+    kept: Rows<slint::SharedString>,
+    job: Option<Sender<Job>>,
+    /// The repository the job last looked in; `None` until the first page build.
+    root: Option<PathBuf>,
+}
 
-pub fn apply(_ui: &AppWindow, _st: &mut UiState, _v: View) {}
+thread_local! {
+    static LOCAL: RefCell<Local> = RefCell::new(Local::default());
+}
+
+fn send(j: Job) {
+    LOCAL.with(|l| {
+        if let Some(tx) = &l.borrow().job {
+            let _ = tx.send(j);
+        }
+    });
+}
+
+pub fn wire(ui: &AppWindow, ctx: &Ctx) {
+    let g = ui.global::<SkillsState>();
+    LOCAL.with(|l| {
+        let l = l.borrow();
+        g.set_installs(l.installs.model());
+        g.set_targets(l.targets.model());
+        g.set_plan_files(l.files.model());
+        g.set_plan_kept(l.kept.model());
+    });
+    g.on_act(|key| send(Job::Plan(key.to_string())));
+    g.on_refresh(|| {
+        let root = LOCAL.with(|l| l.borrow().root.clone());
+        send(Job::Detect(root.filter(|r| !r.as_os_str().is_empty())));
+    });
+    let c = ctx.clone();
+    g.on_set_replace_local(move |on| c.send(Cmd::Page(PageMsg::Skills(Msg::ReplaceLocal(on)))));
+    let weak = ui.as_weak();
+    g.on_confirm_plan(move || {
+        let replace_local = weak.upgrade().map(|ui| ui.global::<SkillsState>().get_plan_replace_local()).unwrap_or(false);
+        send(Job::Apply { replace_local });
+    });
+    let c = ctx.clone();
+    g.on_cancel_plan(move || {
+        send(Job::Cancel);
+        c.send(Cmd::Page(PageMsg::Skills(Msg::CancelPlan)));
+    });
+
+    // A preset shows fixture data and must not look at the machine.
+    if crate::dev::read().preset.is_none() {
+        let auto = hv_core::config::Config::load().skills.auto_update;
+        let tx = job::start(ctx.tx.clone(), auto);
+        LOCAL.with(|l| l.borrow_mut().job = tx);
+    }
+}
+
+fn status(s: Status) -> &'static str {
+    match s {
+        Status::Current => "success",
+        Status::Older => "caution",
+        Status::Newer => "attention",
+        Status::Unknown => "neutral",
+    }
+}
+
+fn row(r: &Row) -> SkillRow {
+    SkillRow {
+        key: s(&r.key),
+        skill: s(&r.skill),
+        tool: s(&r.tool),
+        scope: s(&r.scope),
+        path: s(&r.path),
+        version: s(&r.version),
+        status: s(status(r.status)),
+        status_text: s(&r.status_text),
+        action: s(&r.action),
+        note: s(&r.note),
+    }
+}
+
+pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
+    let g = ui.global::<SkillsState>();
+    g.set_ready(true);
+    g.set_loading(v.loading);
+    g.set_app_version(s(&v.app_version));
+    g.set_busy(s(&v.busy));
+    g.set_message(s(&v.message));
+    g.set_message_error(v.message_error);
+    g.set_can_act(v.can_act);
+    g.set_has_plan(v.plan.is_some());
+    let plan = v.plan.clone().unwrap_or_default();
+    g.set_plan_title(s(&plan.title));
+    g.set_plan_dir(s(&plan.dir));
+    g.set_plan_summary(s(&plan.summary));
+    g.set_plan_local_changes(plan.local_changes as i32);
+    g.set_plan_replace_local(plan.replace_local);
+    g.set_plan_writes(plan.writes as i32);
+
+    let u = ui.global::<SettingsSkillsState>();
+    u.set_ready(true);
+    u.set_auto_update(v.auto_update);
+
+    let detect = LOCAL.with(|l| {
+        let mut l = l.borrow_mut();
+        l.installs.sync(v.installs.iter().map(row).collect());
+        l.targets.sync(v.targets.iter().map(row).collect());
+        l.files.sync(plan.files.iter().map(|f| SkillPlanFile { rel: s(&f.rel), kind: f.kind, change: s(&f.change) }).collect());
+        l.kept.sync(plan.kept.iter().map(s).collect());
+        // Look again when the open repository changed.
+        let changed = l.job.is_some() && l.root.as_ref() != Some(&v.root);
+        if changed {
+            l.root = Some(v.root.clone());
+        }
+        changed
+    });
+    if detect {
+        send(Job::Detect(Some(v.root).filter(|r| !r.as_os_str().is_empty())));
+    }
+}
