@@ -994,7 +994,6 @@ def main() -> int:
     # edit to a roster file would otherwise ship silently.
     agents_dir = args.target / ".claude" / "agents"
     if agents_dir.is_dir():
-        import re as _re
         spawners = []
         for f in sorted(agents_dir.glob("*.md")):
             head = f.read_text(encoding="utf-8", errors="replace")[:4000]
@@ -1037,8 +1036,7 @@ def tools_value(head: str) -> str:
     `tools: Read, Agent` and a block list of `- Agent` are both valid frontmatter, and reading
     only the inline form let a second Agent-holding seat ship undetected.
     """
-    import re as _re
-    m = _re.search(r"^tools:[ \t]*(.*)$", head, _re.MULTILINE)
+    m = re.search(r"^tools:[ \t]*(.*)$", head, re.MULTILINE)
     if not m:
         return ""
     value = m.group(1).strip()
@@ -1048,8 +1046,8 @@ def tools_value(head: str) -> str:
     for line in head[m.end():].splitlines():
         if not line.strip():
             continue
-        if _re.match(r"^[ \t]+-[ \t]*(.+)$", line):
-            out.append(_re.match(r"^[ \t]+-[ \t]*(.+)$", line).group(1).strip())
+        if re.match(r"^[ \t]+-[ \t]*(.+)$", line):
+            out.append(re.match(r"^[ \t]+-[ \t]*(.+)$", line).group(1).strip())
             continue
         break
     return ", ".join(out)
@@ -1057,12 +1055,11 @@ def tools_value(head: str) -> str:
 
 def _hook_stems(groups: object) -> set[str]:
     """Hook script stems named anywhere in one event's list of matcher groups."""
-    import re as _re
     out: set[str] = set()
     for g in groups if isinstance(groups, list) else []:
         for h in (g.get("hooks") if isinstance(g, dict) else None) or []:
             cmd = h.get("command", "") if isinstance(h, dict) else ""
-            out.update(_re.findall(r"hooks/([A-Za-z0-9_-]+)\.(?:sh|ps1)", str(cmd)))
+            out.update(re.findall(r"hooks/([A-Za-z0-9_-]+)\.(?:sh|ps1)", str(cmd)))
     return out
 
 
@@ -1152,11 +1149,10 @@ def park_entry(park: dict, fname: str, variables: dict[str, str], src_rel: str,
 
 def holds_agent(tools: str) -> bool:
     """True when a tools value grants Agent, bare or in the `Agent(a, b)` allowlist form."""
-    import re as _re
-    return bool(_re.search(r"(^|[,\s\[\"\'])Agent([,\s\]\"\'(]|$)", tools))
+    return bool(re.search(r"(^|[,\s\[\"\'])Agent([,\s\]\"\'(]|$)", tools))
 
 
-def wiring_problems(target: pathlib.Path) -> list[str]:
+def wiring_problems(target: Path) -> list[str]:
     """-> human-readable problems where an installed control is not connected to anything."""
     import json as _json
     out: list[str] = []
@@ -1194,7 +1190,7 @@ def wiring_problems(target: pathlib.Path) -> list[str]:
 SEAT_CHECKS = {"seat-frontmatter", "review-readonly", "tier-table", "cite-missing", "agent-ref"}
 
 
-def seat_problems(target: pathlib.Path) -> list[str]:
+def seat_problems(target: Path) -> list[str]:
     """-> the seat findings harness-check reports for `target`, one line each (file:line message)."""
     import importlib.util as _ilu
     checker = Path(__file__).resolve().parent.parent / "assets" / "scripts" / "harness-check.py"
