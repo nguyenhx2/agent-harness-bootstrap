@@ -1,5 +1,5 @@
 ---
-description: Build or refresh the module-boundary map - which modules may import which - and check the code against it. A new cross-module import is an interface decision; this is where it gets accepted.
+description: Build or refresh the module-boundary map - which modules may import which - check the code against it, and accept a new cross-module import.
 allowed-tools: Read, Grep, Glob, Bash(python:*), Bash(python3:*), Bash(git diff:*), Bash(git status)
 ---
 

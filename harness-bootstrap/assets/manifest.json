@@ -467,6 +467,10 @@
       "dest": ".claude/hooks/README.md"
     },
     {
+      "src": "claude/hooks/REFERENCE.md",
+      "dest": ".claude/hooks/REFERENCE.md"
+    },
+    {
       "src": "claude/hooks/spawn-allowlist",
       "dest": ".claude/hooks/spawn-allowlist",
       "subst": false

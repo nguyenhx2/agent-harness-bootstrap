@@ -140,8 +140,8 @@ non-managed hooks need a hash-pinned review through `/hooks`; until then the por
 ## Batch B - tech stack
 
 4. **[CONFIRM - manifests/lockfiles]** Language / framework (or "TBD via ADR"). Greenfield: propose
-   from [`tech-presets.md`](tech-presets.md) under its currency rule. Brownfield: the analysis wins
-   (tech-presets.md, "Greenfield vs brownfield").
+   from [`tech-presets.md`](tech-presets.md) under its currency rule. Brownfield: the analysis wins;
+   do not open tech-presets.md for this question.
 5. **[CONFIRM - schema/ORM config files]** **Database + ORM** (e.g. PostgreSQL + Prisma / MySQL /
    MongoDB / none).
 6. **[CONFIRM queue/integrations - analysis; chat for hosting, fallback and update cadence]**
@@ -351,7 +351,7 @@ variable or flag; the remaining variables come from the analysis.
 | 2 docs language | `{{DOC_LANGUAGE}}` - recorded in `docs/README.md`; authored `docs/` prose only |
 | 3 specs exist | `{{FR_LIST}}` (from the specs, if any); otherwise the `spec-builder` handoff |
 | 3a target AI tools | flags `target_cursor`, `target_codex` (Claude Code has no flag); `{{TARGET_TOOLS}}`, recorded in `docs/context/tool-changelog.md`. Drives step 8, and `/harness-update` reads it instead of re-asking |
-| 4 language/framework | `{{SOURCE_GLOBS}}` shape; `tech-stack.md` body; version per [`tech-presets.md`](tech-presets.md), never from memory |
+| 4 language/framework | `{{SOURCE_GLOBS}}` shape; `tech-stack.md` body; version from the lockfile (brownfield) or [`tech-presets.md`](tech-presets.md) (greenfield), never from memory |
 | 5 database + ORM | flag `db`, `{{ORM}}`, `{{DB_GLOBS}}` |
 | 6 providers / hosting / fallback / update cadence | `{{HOSTING}}`; fallback/cadence - no var, into `tech-stack.md` and `testing.md`'s provider-wrapper practice |
 | 7 product internationalization | no var - into `tech-stack.md`/`coding-standards.md`; DB character-set choice in `data-model.md` |
