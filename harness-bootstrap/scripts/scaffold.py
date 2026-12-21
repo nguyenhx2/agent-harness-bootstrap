@@ -72,7 +72,17 @@ fails (exit 1) on an unknown name, a missing or doubled OS flag, or a
 contradictory combination (light with tdd/ddd; tdd/unit/e2e without tests).
 HOOK_RUNNER and HOOK_EXT are DERIVED from the OS flag (windows -> powershell/
 ps1, posix -> bash/sh); a conflicting value in vars.json is an error, not an
-override - the hook flavor and its registration must never disagree.
+override - the hook flavor and its registration must never disagree. With
+`mixed_os` (a team on more than one OS) both hook flavors are installed and
+every hook is registered through .claude/hooks/launcher.bash, which runs the
+.ps1 twin under Git Bash on Windows and the .sh file everywhere else.
+
+PY is the interpreter every generated command, rule and hook message names
+(`{{PY}} .claude/scripts/task.py ...`). vars.json may pin it (python3, python or
+py -3, optionally with a minor version); otherwise it is DETECTED here by
+running each candidate for the OS flag in turn, and the first that is Python 3
+wins. On another OS than the flag's (CI, a scaffold for someone else's
+machine) nothing can be probed and the flavor's default is used.
 
 Twin note: spec-builder/scripts/scaffold.py is a fork of this file with its own
 manifest. Behavior fixes should land in both.
@@ -267,7 +277,7 @@ KNOWN_FLAGS = {
     "light", "unit", "e2e", "tests", "deploy_ask", "long", "solo_review",
     "windows", "posix", "terse", "rtk", "hooks_strict", "pr_cli", "target_cursor",
     "target_codex", "purpose_code", "purpose_research", "purpose_strategy", "purpose_docs",
-    "merge_gate", "gh_sync", "gh_sync_ci",
+    "merge_gate", "gh_sync", "gh_sync_ci", "mixed_os",
 }
 
 # Purpose profiles. A profile is an ordinary flag, so it gates manifest entries and template blocks
@@ -309,6 +319,8 @@ def verbatim_payload(src: Path) -> bytes:
 def effective_flags(flags: set[str]) -> set[str]:
     """-> the flag set the scaffolder acts on: the given flags plus the derived ones."""
     out = set(flags)
+    if "mixed_os" in out:
+        out |= {"windows", "posix"}          # both hook flavors ship; the launcher picks one
     if not out & set(PURPOSE_FLAGS):
         out.add("purpose_code")
     if out & {"purpose_research", "purpose_strategy", "purpose_docs"}:
@@ -362,7 +374,52 @@ OS_DERIVED = {
         "HOOK_EXT": "ps1",
     },
     "posix": {"HOOK_RUNNER": "bash", "HOOK_EXT": "sh"},
+    # Both flavors are installed and every registration names the .sh file through the launcher,
+    # so one settings.json serves the whole team. The launcher is `.bash`, not `.sh`: every
+    # scanner takes the first `hooks/<name>.sh` in a command as the hook's name.
+    "mixed_os": {"HOOK_RUNNER": "bash .claude/hooks/launcher.bash", "HOOK_EXT": "sh"},
 }
+
+# The interpreter the generated text names. Candidates in the order they are tried, per OS flag.
+# Windows: `python` when it really runs (the Microsoft Store alias does not, so it is skipped),
+# then the py launcher, which python.org installs even when "Add to PATH" was left unticked.
+# macOS and Debian ship no `python`, so posix tries `python3` first.
+PY_CANDIDATES = {"windows": ("python", "py -3", "python3"), "posix": ("python3", "python")}
+PY_DEFAULT = {"windows": "python", "posix": "python3"}
+PY_PATTERN = re.compile(r"^(?:python(?:3(?:\.\d+)?)?|py -3(?:\.\d+)?)$")
+PY_PROBE = "import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)"
+
+
+def py_runs(cmd: str) -> bool:
+    """True when `cmd` (one word, or `py -3`) starts a Python 3.8 or newer on this machine."""
+    argv = cmd.split()
+    exe = shutil.which(argv[0])
+    if exe is None:
+        return False
+    try:
+        r = subprocess.run([exe, *argv[1:], "-c", PY_PROBE], capture_output=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return r.returncode == 0
+
+
+def resolve_py(supplied: object, os_flag: str) -> tuple[str, str]:
+    """-> (interpreter, how it was chosen). Raises ScaffoldError on an unusable pinned value."""
+    if supplied is not None:
+        value = str(supplied).strip()
+        if not PY_PATTERN.match(value):
+            raise ScaffoldError(f"vars.json sets PY={supplied!r}; use python3, python or py -3 "
+                                "(a minor version may follow, e.g. python3.12 or py -3.12)")
+        return value, "pinned in vars.json"
+    here = "windows" if os.name == "nt" else "posix"
+    if here != os_flag:
+        return PY_DEFAULT[os_flag], (f"the {os_flag} default: this machine is not {os_flag}, so "
+                                     "nothing was probed")
+    for cand in PY_CANDIDATES[os_flag]:
+        if py_runs(cand):
+            return cand, "detected: the first candidate that runs Python 3 here"
+    return PY_DEFAULT[os_flag], (f"the {os_flag} default: none of "
+                                 f"{', '.join(PY_CANDIDATES[os_flag])} ran Python 3 here")
 
 
 def validate_flags(raw: set[str]) -> list[str]:
@@ -382,7 +439,7 @@ def validate_flags(raw: set[str]) -> list[str]:
         problems.append(
             f"unknown flag(s): {', '.join(unknown)}. "
             f"Valid flags: {', '.join(sorted(KNOWN_FLAGS))}")
-    os_flags = flags & {"windows", "posix"}
+    os_flags = raw & {"windows", "posix"}      # as written: mixed_os derives the second one
     if len(os_flags) != 1:
         problems.append(
             "exactly one of 'windows' or 'posix' is required "
@@ -646,17 +703,22 @@ def main() -> int:
         return 1
     flags: set[str] = effective_flags(raw_flags)
 
-    # HOOK_RUNNER / HOOK_EXT are derived from the OS flag (see docstring).
-    os_flag = "windows" if "windows" in flags else "posix"
-    for key, derived in OS_DERIVED[os_flag].items():
+    # HOOK_RUNNER / HOOK_EXT are derived from the OS flag (see docstring). The flag as written:
+    # mixed_os adds the other one to `flags`, and the registration then goes through the launcher.
+    os_flag = "windows" if "windows" in raw_flags else "posix"
+    runner_flag = "mixed_os" if "mixed_os" in flags else os_flag
+    for key, derived in OS_DERIVED[runner_flag].items():
         supplied = variables.get(key)
         if supplied is not None and supplied != derived:
             print(f"FAIL: vars.json sets {key}={supplied!r} but flag "
-                  f"'{os_flag}' requires {derived!r}. Remove the var or fix "
+                  f"'{runner_flag}' requires {derived!r}. Remove the var or fix "
                   "the flag - a mismatched hook flavor never fires.",
                   file=sys.stderr)
             return 1
         variables[key] = derived
+    variables["PY"], py_how = resolve_py(variables.get("PY"), os_flag)
+    print(f"Interpreter: {variables['PY']} ({py_how}). Every generated command names it; pin it "
+          f"with \"PY\": \"{variables['PY']}\" in vars.json so an update renders the same.")
 
     try:
         manifest: list[dict] = json.loads(manifest_path.read_text(encoding="utf-8"))["files"]
@@ -763,7 +825,10 @@ def main() -> int:
             active_rel = f".claude/hooks/{fname}"
             if (target / active_rel).exists():
                 dest_rel = active_rel   # already enabled, or installed before it was opt-in
-            elif active_rel not in disabled_dests:
+            elif active_rel not in disabled_dests and not any(
+                    e["name"] == fname.rsplit(".", 1)[0] for e in park_entries):
+                # One ledger entry per hook, not per flavor: with mixed_os both files are parked
+                # and harness-toggle moves both back by name.
                 park_entries.append(park_entry(entry["park"], fname, variables, src_rel,
                                                rendered_settings(assets, flags, variables)))
         if dest_rel.replace("\\", "/") in disabled_dests:
@@ -929,7 +994,6 @@ def main() -> int:
     # edit to a roster file would otherwise ship silently.
     agents_dir = args.target / ".claude" / "agents"
     if agents_dir.is_dir():
-        import re as _re
         spawners = []
         for f in sorted(agents_dir.glob("*.md")):
             head = f.read_text(encoding="utf-8", errors="replace")[:4000]
@@ -972,8 +1036,7 @@ def tools_value(head: str) -> str:
     `tools: Read, Agent` and a block list of `- Agent` are both valid frontmatter, and reading
     only the inline form let a second Agent-holding seat ship undetected.
     """
-    import re as _re
-    m = _re.search(r"^tools:[ \t]*(.*)$", head, _re.MULTILINE)
+    m = re.search(r"^tools:[ \t]*(.*)$", head, re.MULTILINE)
     if not m:
         return ""
     value = m.group(1).strip()
@@ -983,8 +1046,8 @@ def tools_value(head: str) -> str:
     for line in head[m.end():].splitlines():
         if not line.strip():
             continue
-        if _re.match(r"^[ \t]+-[ \t]*(.+)$", line):
-            out.append(_re.match(r"^[ \t]+-[ \t]*(.+)$", line).group(1).strip())
+        if re.match(r"^[ \t]+-[ \t]*(.+)$", line):
+            out.append(re.match(r"^[ \t]+-[ \t]*(.+)$", line).group(1).strip())
             continue
         break
     return ", ".join(out)
@@ -992,12 +1055,11 @@ def tools_value(head: str) -> str:
 
 def _hook_stems(groups: object) -> set[str]:
     """Hook script stems named anywhere in one event's list of matcher groups."""
-    import re as _re
     out: set[str] = set()
     for g in groups if isinstance(groups, list) else []:
         for h in (g.get("hooks") if isinstance(g, dict) else None) or []:
             cmd = h.get("command", "") if isinstance(h, dict) else ""
-            out.update(_re.findall(r"hooks/([A-Za-z0-9_-]+)\.(?:sh|ps1)", str(cmd)))
+            out.update(re.findall(r"hooks/([A-Za-z0-9_-]+)\.(?:sh|ps1)", str(cmd)))
     return out
 
 
@@ -1087,11 +1149,10 @@ def park_entry(park: dict, fname: str, variables: dict[str, str], src_rel: str,
 
 def holds_agent(tools: str) -> bool:
     """True when a tools value grants Agent, bare or in the `Agent(a, b)` allowlist form."""
-    import re as _re
-    return bool(_re.search(r"(^|[,\s\[\"\'])Agent([,\s\]\"\'(]|$)", tools))
+    return bool(re.search(r"(^|[,\s\[\"\'])Agent([,\s\]\"\'(]|$)", tools))
 
 
-def wiring_problems(target: pathlib.Path) -> list[str]:
+def wiring_problems(target: Path) -> list[str]:
     """-> human-readable problems where an installed control is not connected to anything."""
     import json as _json
     out: list[str] = []
@@ -1129,7 +1190,7 @@ def wiring_problems(target: pathlib.Path) -> list[str]:
 SEAT_CHECKS = {"seat-frontmatter", "review-readonly", "tier-table", "cite-missing", "agent-ref"}
 
 
-def seat_problems(target: pathlib.Path) -> list[str]:
+def seat_problems(target: Path) -> list[str]:
     """-> the seat findings harness-check reports for `target`, one line each (file:line message)."""
     import importlib.util as _ilu
     checker = Path(__file__).resolve().parent.parent / "assets" / "scripts" / "harness-check.py"

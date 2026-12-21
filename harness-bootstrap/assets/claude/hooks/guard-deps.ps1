@@ -90,7 +90,11 @@ try {
 } catch {
     Stop-Unreadable 'the hook payload could not be parsed as JSON (or ConvertFrom-Json is unavailable)'
 }
-if ($payload -isnot [System.Management.Automation.PSCustomObject]) { Stop-Unreadable 'the hook payload is not a JSON object' }
+# The text must open an object too: pwsh 7 enumerates a top-level array, so `[{...}]` would
+# arrive here as its one element and pass for an object. Windows PowerShell 5.1 does not.
+if ($payload -isnot [System.Management.Automation.PSCustomObject] -or -not $raw.TrimStart().StartsWith('{')) {
+    Stop-Unreadable 'the hook payload is not a JSON object'
+}
 
 function Block([string]$why) {
     [Console]::Error.WriteLine("BLOCKED by guard-deps: $why")
@@ -115,7 +119,7 @@ if ($path) {
 if (-not $cmd) { exit 0 }
 
 # --- 2. download piped into an interpreter ----------------------------------------------------
-if ($cmd -match '(curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)[^|]*\|\s*(sudo\s+)?(sh|bash|zsh|dash|python3?|node|perl|ruby|iex|Invoke-Expression|pwsh|powershell)([^a-zA-Z0-9_-]|$)') {
+if ($cmd -match '(curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)[^|]*\|\s*(sudo\s+)?(sh|bash|zsh|dash|python(3(\.\d+)?)?|py(\s+-3(\.\d+)?)?|node|perl|ruby|iex|Invoke-Expression|pwsh|powershell)([^a-zA-Z0-9_-]|$)') {
     Block 'piping a download into an interpreter runs code nobody reviewed and nothing pins. Download the script to a file, read it, pin its version or checksum, then run it - or ask the user to.'
 }
 if ($cmd -match '(iex|Invoke-Expression)\s*\(?\s*\(?\s*(irm|iwr|Invoke-RestMethod|Invoke-WebRequest|New-Object)') {

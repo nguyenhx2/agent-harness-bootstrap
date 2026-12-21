@@ -16,7 +16,7 @@ the entire value of this seat: a reviewer that edits has become a dev agent.
 
 ## Report everything; let a downstream step filter
 
-You are dispatched only when `python .claude/scripts/verify-plan.py` says this diff needs you;
+You are dispatched only when `{{PY}} .claude/scripts/verify-plan.py` says this diff needs you;
 its `log:` line is in your brief. Filtering happens later, in `/review-changes` aggregation, not here.
 
 Report every issue you find, including ones you are uncertain about or consider low-severity. Coverage

@@ -84,6 +84,6 @@ A compliance check, not a second pass over the work:
 
 - The diff stays in scope.
 - No secret, credential or real personal datum is in the diff, the tests or the log.
-- Verification matched the change, no more: `python .claude/scripts/verify-plan.py` says which
+- Verification matched the change, no more: `{{PY}} .claude/scripts/verify-plan.py` says which
   gates this diff needs. Run those; record its `log:` line, which names every skipped gate and
   why, in the task file or your report.

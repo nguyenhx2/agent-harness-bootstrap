@@ -211,12 +211,14 @@ jobs:
       # skips the .ps1 half CLEANLY and still exits 0 when no PowerShell is found, so a green
       # tick alone would not notice pwsh disappearing from the runner image and quietly putting
       # us back to a single flavor.
+      # --launcher also fires the case table through the mixed_os launcher (here: the .sh hooks).
       - name: Guardrail eval - does the safety floor survive a model downgrade?
         run: |
           set -o pipefail
-          python eval/guardrail_eval.py --flavor ps1 2>&1 | tee eval.log
+          python eval/guardrail_eval.py --flavor ps1 --launcher 2>&1 | tee eval.log
           grep -q -- "--- POSIX (.sh) ---"    eval.log || { echo "::error::the POSIX half did not run";      exit 1; }
           grep -q -- "--- Windows (.ps1) ---" eval.log || { echo "::error::the PowerShell half did not run"; exit 1; }
+          grep -q -- "--- Launcher (mixed_os)" eval.log || { echo "::error::the launcher run did not run"; exit 1; }
 
       - name: Benchmark - the harness must still scaffold clean
         run: python benchmark/benchmark.py
@@ -351,8 +353,16 @@ jobs:
   # bash 3.2 (no associative arrays, no ${x,,}, no mapfile) and a BSD userland; Windows runs them
   # through Git Bash and the .ps1 twin through Windows PowerShell 5.1. Ubuntu above proves
   # neither, so the guardrail eval and the scaffold integration run on both here as well.
+  #
+  # Each leg pins the shell it claims and the log must say so: the macOS leg names /bin/bash, the
+  # 3.2 a Mac without Homebrew runs every hook with (today the runner's PATH bash is that same
+  # 3.2, but an image update must not move the leg to bash 5 unnoticed); the Windows leg names
+  # powershell.exe (5.1), never pwsh. pwsh 7 is covered on Linux by the guardrails job. Every leg also
+  # runs the case table through the mixed_os launcher (--launcher), which on Windows reaches the
+  # .ps1 hooks from Git Bash, and every scaffold sits under a path with a space and non-ASCII
+  # letters (the eval's PATH_CASE).
   cross-platform:
-    name: guardrails on ${{ matrix.os }}
+    name: guardrails on ${{ matrix.name }}
     needs: scope
     if: needs.scope.outputs.guardrails == 'true'
     runs-on: ${{ matrix.os }}
@@ -360,10 +370,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
-            eval_args: ""
-          - os: windows-latest
-            eval_args: "--flavor ps1"
+          - name: macOS system bash 3.2
+            os: macos-latest
+            eval_args: "--launcher"
+            eval_bash: "/bin/bash"
+            eval_ps: ""
+            expect: "(bash 3.2."
+          - name: Windows (Git Bash, Windows PowerShell 5.1)
+            os: windows-latest
+            eval_args: "--flavor ps1 --launcher"
+            eval_bash: ""
+            eval_ps: "powershell.exe"
+            expect: "(PowerShell 5.1."
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
@@ -375,13 +393,18 @@ jobs:
         shell: bash
         env:
           EVAL_ARGS: ${{ matrix.eval_args }}
+          HARNESS_EVAL_BASH: ${{ matrix.eval_bash }}
+          HARNESS_EVAL_PS: ${{ matrix.eval_ps }}
+          EXPECT: ${{ matrix.expect }}
         run: |
           set -o pipefail
           bash --version | head -1
-          # Word-split on purpose: EVAL_ARGS is "" or "--flavor ps1" from the matrix above.
+          # Word-split on purpose: EVAL_ARGS is a fixed flag list from the matrix above.
           # shellcheck disable=SC2086
           python eval/guardrail_eval.py $EVAL_ARGS 2>&1 | tee eval.log
           grep -q -- "--- POSIX (.sh) ---" eval.log || { echo "::error::the POSIX half did not run"; exit 1; }
+          grep -q -- "--- Launcher (mixed_os)" eval.log || { echo "::error::the launcher run did not run"; exit 1; }
+          grep -qF -- "$EXPECT" eval.log || { echo "::error::the shell this leg claims to test did not run (no '$EXPECT' in the log)"; exit 1; }
 
       - name: Every scaffolded harness must hang together
         run: python scripts/check_integration.py
@@ -419,7 +442,7 @@ jobs:
         env:
           FLAVOR: ${{ matrix.flavor }}
         run: |
-          import json, os, pathlib, subprocess, sys
+          import json, os, pathlib, re, subprocess, sys
           flavor = os.environ["FLAVOR"]
           sys.path.insert(0, "eval")
           import guardrail_eval as G
@@ -440,8 +463,13 @@ jobs:
               print(r.stderr, file=sys.stderr)
               sys.exit("scaffold failed - see the UNRESOLVED VARIABLES block above")
 
+          # A placeholder or a conditional block the scaffolder left behind, in its own syntax. A
+          # bare "{{" is not one: harness-toggle.py is copied verbatim and holds an f-string's
+          # escaped brace, which made this step fail on every OS while the scaffold was clean.
+          placeholder = re.compile(r"\{\{[#^/]?[A-Z][A-Z0-9_]*\}\}")
           left = [p for p in pathlib.Path("ci-repo").rglob("*")
-                  if p.is_file() and "{{" in p.read_text(encoding="utf-8", errors="replace")]
+                  if p.is_file()
+                  and placeholder.search(p.read_text(encoding="utf-8", errors="replace"))]
           if left:
               sys.exit(f"unsubstituted placeholders survived into: {[str(p) for p in left]}")
 

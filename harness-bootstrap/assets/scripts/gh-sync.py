@@ -3536,7 +3536,7 @@ def cmd_setup(root: pathlib.Path, gh: Gh, a: argparse.Namespace) -> int:
     mp = root / MAP_REL
     if not mp.is_file():
         write_atomic(mp, dump_map(empty_map()))
-    say(f"wrote {CONFIG_REL}; next: python .claude/scripts/gh-sync.py plan")
+    say(f"wrote {CONFIG_REL}; next: {harness_py(root)} .claude/scripts/gh-sync.py plan")
     return 0
 
 
@@ -3577,6 +3577,27 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--all", action="store_true")
     s.add_argument("--close", action="store_true")
     return ap
+
+
+# The interpreter this harness names. The scaffolder renders it into settings.json's allow list as
+# `Bash(<py> .claude/scripts/:*)`, so a message here tells the agent the same command the rules
+# do. With none, or several (a mixed-OS team, or a harness older than the rendering), the usual
+# name on this platform: python on Windows, python3 elsewhere (macOS and Debian ship no `python`).
+_SCRIPT_RULE = re.compile(r"^Bash\((?P<py>python(?:3(?:\.\d+)?)?|py -3(?:\.\d+)?) "
+                          r"\.claude/scripts/:\*\)$")
+
+
+def harness_py(root: pathlib.Path) -> str:
+    try:
+        allow = json.loads((root / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        allow = allow["permissions"]["allow"]
+    except (OSError, ValueError, KeyError, TypeError):
+        allow = []
+    names = [m.group("py") for r in (allow if isinstance(allow, list) else [])
+             if isinstance(r, str) for m in [_SCRIPT_RULE.match(r)] if m]
+    if len(names) == 1:
+        return names[0]
+    return "python" if os.name == "nt" else "python3"
 
 
 def main(argv: list[str] | None = None, gh: Gh | None = None) -> int:

@@ -153,13 +153,13 @@ fast_str() {
     rc=0
     [[ $rest =~ $re2 ]] && rc=1
     case $s in *[!\ -~]*) rc=1 ;; esac
-    s=${s//"$bs$bs"/$'\001'}
+    s=${s//"$bs$bs"/$'\037'}
     case $s in *"$bs"[!nrt\"]*|*"$bs") rc=1 ;; esac
     s=${s//"$bs$q"/"$q"}
     s=${s//"${bs}n"/$'\n'}
     s=${s//"${bs}r"/$'\r'}
     s=${s//"${bs}t"/$'\t'}
-    FAST_STR=${s//$'\001'/"$bs"}
+    FAST_STR=${s//$'\037'/"$bs"}
   fi
   if [ "$had" = x ]; then LC_ALL=$old; else unset LC_ALL; fi
   return $rc
@@ -240,7 +240,7 @@ case "$event" in
     [ -f "$state" ] || exit 0
     if [ "$s_session" = "$session" ] && [ "$s_sig" = "$sig" ]; then
       if [ "$s_count" -ge "$LIMIT" ]; then
-        echo "BLOCKED by retry-budget: this exact $tool call has failed $s_count times in a row with the same input; a further identical attempt will fail the same way. Change the input or the approach (any different call resets this count), or stop and report the blocker - for a dispatched task, record it with: python .claude/scripts/task.py attempt <TASK-NNN> --reason <infra|scope|env> --note \"...\"." >&2
+        echo "BLOCKED by retry-budget: this exact $tool call has failed $s_count times in a row with the same input; a further identical attempt will fail the same way. Change the input or the approach (any different call resets this count), or stop and report the blocker - for a dispatched task, record it with: {{PY}} .claude/scripts/task.py attempt <TASK-NNN> --reason <infra|scope|env> --note \"...\"." >&2
         exit 2
       fi
     else

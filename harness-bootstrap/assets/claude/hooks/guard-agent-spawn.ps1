@@ -49,7 +49,11 @@ try {
 } catch {
     Stop-Unreadable 'the hook payload could not be parsed as JSON (or ConvertFrom-Json is unavailable)'
 }
-if ($payload -isnot [System.Management.Automation.PSCustomObject]) { Stop-Unreadable 'the hook payload is not a JSON object' }
+# The text must open an object too: pwsh 7 enumerates a top-level array, so `[{...}]` would
+# arrive here as its one element and pass for an object. Windows PowerShell 5.1 does not.
+if ($payload -isnot [System.Management.Automation.PSCustomObject] -or -not $raw.TrimStart().StartsWith('{')) {
+    Stop-Unreadable 'the hook payload is not a JSON object'
+}
 
 $baseCwd = if ($payload.cwd) { [string]$payload.cwd } else { (Get-Location).Path }
 # The harness root is the nearest directory, from the payload's cwd upward, that holds
@@ -121,14 +125,14 @@ if ($override -and $isSeat) {
 function Invoke-LedgerCheck {
     $vp = Join-Path $baseCwd '.claude/scripts/verify-plan.py'
     if (-not ($isSeat -and (Test-Path -LiteralPath $vp))) { return }
+    # The scaffolded interpreter ({{PY}}) first: on Windows `python` can be the Store alias,
+    # which is on PATH and starts no Python. Then python, python3 and the py launcher.
     $py = $null; $pre = @()
-    foreach ($n in 'python', 'python3') {
-        $c = Get-Command $n -ErrorAction SilentlyContinue
-        if ($c) { $py = $c.Source; break }
-    }
-    if (-not $py) {
-        $c = Get-Command py -ErrorAction SilentlyContinue
-        if ($c) { $py = $c.Source; $pre = @('-3') }
+    foreach ($cand in '{{PY}}', 'python', 'python3', 'py -3') {
+        $parts = @($cand -split ' ')
+        $c = Get-Command $parts[0] -CommandType Application -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+        if ($c) { $py = $c.Source; $pre = @($parts | Select-Object -Skip 1); break }
     }
     if (-not $py) { return }
     $raw | & $py @pre $vp --target $baseCwd --dispatch-check

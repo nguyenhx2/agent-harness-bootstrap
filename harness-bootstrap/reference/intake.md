@@ -161,7 +161,10 @@ non-managed hooks need a hash-pinned review through `/hooks`; until then the por
    roles, own data only). If multi-tenant: isolation strategy (row-level tenant column /
    schema-per-tenant / DB-per-tenant) and any break-glass admin path - who, and is it logged.
 10. **[AQ, auto-detected value first]** **Dev OS** - auto-detect (platform, shell, path separators)
-    and confirm; ask whether the team is mixed-OS. Sets `windows`/`posix` (SKILL.md step 3).
+    and confirm. Sets `windows`/`posix` (SKILL.md step 3). Then: **does anyone on the team work on
+    another OS?** No (Recommended) / Yes - mixed-OS. Yes adds `mixed_os`: both hook flavors ship and
+    each hook is registered once, through `.claude/hooks/launcher.bash`, which runs the `.ps1` twin
+    under Git Bash on Windows and the `.sh` file elsewhere (one extra bash start per hook call).
 
 ## Batch C - git and CI
 
@@ -363,7 +366,7 @@ variable or flag; the remaining variables come from the analysis.
 | 7 product internationalization | no var - into `tech-stack.md`/`coding-standards.md`; DB character-set choice in `data-model.md` |
 | 8 environments, ownership, and configuration | `.env.example` groups (authored, not templated) |
 | 9 authorization model and tenancy | no var - into `data-model.md`'s entity notes; a break-glass path becomes a `settings.json` entry |
-| 10 dev OS | flag `windows` or `posix`; `{{HOOK_RUNNER}}`/`{{HOOK_EXT}}` are DERIVED from the flag by the scaffolder - do not set them in vars.json |
+| 10 dev OS | flag `windows` or `posix`, plus `mixed_os` on a mixed-OS team; `{{HOOK_RUNNER}}`/`{{HOOK_EXT}}` are DERIVED from the flags by the scaffolder - do not set them in vars.json. `{{PY}}` (the Python command every generated file names) is detected by the scaffolder, which prints it: copy it into vars.json as `"PY"` so an update renders the same |
 | 11 git platform + review tooling + commit identity + CI bots | `{{PR_OR_MR}}`, `{{CI_PLATFORM}}`, `{{GIT_PLATFORM}}`, `{{PR_CLI}}`, `{{CI_STATUS_CMD}}` (both `-` on the no-CLI path, never unset); flag `pr_cli` when a CLI was chosen; identity: no var; bot answer: `known-issues.md` + a merge-manager exception if fielded |
 | 12 default branch + commit convention | `{{DEFAULT_BRANCH}}`; `{{COMMIT_TYPES}}`, `{{COMMIT_SCOPES}}` |
 | 12a GitHub Projects sync (only with `pr_cli` on GitHub) | flag `gh_sync` on Yes, nothing on No; owner, project, status winner and milestones go to `.claude/gh-sync.json` through `gh-sync.py setup`, not to `vars.json` |
@@ -394,7 +397,7 @@ variable or flag; the remaining variables come from the analysis.
 Flags are exactly: `purpose_code`, `purpose_research`, `purpose_strategy`, `purpose_docs`, `ui`,
 `db`, `db_engineer`, `db_seeder`, `ai`, `audit`, `tdd`, `ddd`, `light`, `unit`, `e2e`, `tests`,
 `deploy_ask`, `long`, `solo_review`, `merge_gate`, `hooks_strict`, `terse`, `rtk`, `pr_cli`, `gh_sync`,
-`gh_sync_ci`, `target_cursor`, `target_codex`, and exactly one of `windows`/`posix`. `checker` is
+`gh_sync_ci`, `target_cursor`, `target_codex`, `mixed_os`, and exactly one of `windows`/`posix`. `checker` is
 derived, never written.
 `ddd` is the default methodology; `tdd` is opt-in and `light` replaces both - never assumed. `tests`
 is derived: set it whenever `unit` or `e2e` is set, never alone.

@@ -8,7 +8,7 @@
 #   - a Write that replaces the board when it already exists
 #   - a MultiEdit of the board (its edits cannot be inspected cheaply, so it is refused whole)
 # A task's state lives in three places - the board row, the task file's `status:`, and the folder
-# it sits in - and `python .claude/scripts/task.py move` changes all three together and reads the
+# it sits in - and `{{PY}} .claude/scripts/task.py move` changes all three together and reads the
 # row back. A hand edit changes one of them, and the board then says one thing and the file
 # another.
 #
@@ -126,7 +126,7 @@ norm_path() {
   fi
 }
 
-HINT='Use the task CLI, which updates the row, the task file status: and its folder together: python .claude/scripts/task.py move <TASK-NNN> <Planned|Active|Blocked|Pending|Done> --note "..." (task.py new "<title>" ... adds a task; task.py check reports drift).'
+HINT='Use the task CLI, which updates the row, the task file status: and its folder together: {{PY}} .claude/scripts/task.py move <TASK-NNN> <Planned|Active|Blocked|Pending|Done> --note "..." (task.py new "<title>" ... adds a task; task.py check reports drift).'
 
 # read_payload: stdin without a fork, so the payload is read even where no external tool can be
 # found. Copied verbatim from the fast-path hooks.

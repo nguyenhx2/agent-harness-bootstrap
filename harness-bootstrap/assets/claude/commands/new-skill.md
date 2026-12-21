@@ -1,7 +1,7 @@
 ---
 description: Decide whether a recurring workflow earns a project skill; if it does, scaffold it from the template with trigger cases, lint it and wire it.
 argument-hint: <skill-name> [seat]
-allowed-tools: Read, Write, Edit, Grep, Glob, AskUserQuestion, Bash(python:*), Bash(python3:*), Bash(git diff:*)
+allowed-tools: Read, Write, Edit, Grep, Glob, AskUserQuestion, Bash({{PY}}:*), Bash(git diff:*)
 ---
 
 Create a project skill named **$1**, for seat **$2** if given. If $1 is empty, ask what workflow
@@ -76,7 +76,7 @@ difference there, it is not worth its description's always-loaded cost - go back
 ## 4. Lint
 
 ```bash
-python .claude/scripts/skill-check.py --skill .claude/skills/$1
+{{PY}} .claude/scripts/skill-check.py --skill .claude/skills/$1
 ```
 
 Before wiring, the only finding left should be `orphan`. Fix anything else - including warnings

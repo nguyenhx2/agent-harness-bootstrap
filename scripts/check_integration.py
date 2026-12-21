@@ -78,6 +78,8 @@ COMBOS = (
     # Audit mode fields seats authored at audit time; this combo once failed only outside the matrix.
     ("audit", ["purpose_code", "audit", "tests", "unit"]),
     ("code-extras", ["purpose_code", "ui", "ai", "terse", "rtk", "pr_cli", "deploy_ask", "tdd", "tests", "unit"]),
+    # A mixed-OS team: both hook flavors installed, every hook registered through the launcher.
+    ("mixed-os", ["purpose_code", "mixed_os", "hooks_strict", "long", "db", "tests", "unit"]),
 )
 QUICK = ("code-full", "all-noncode")
 FLAVORS = ("posix", "windows")
@@ -155,9 +157,13 @@ def scaffold(target: pathlib.Path, vars_: dict, flags: list[str], flavor: str) -
     # Audit mode needs the workspace layout it protects; the other combos ignore these.
     v["vars"].setdefault("REPO_DIR_LIST", "repos/app")
     v["vars"].setdefault("WORKSPACE_ROOT", ".")
-    v["vars"]["HOOK_RUNNER"] = ("bash" if flavor == "posix"
-                                else "powershell -NoProfile -ExecutionPolicy Bypass -File")
-    v["vars"]["HOOK_EXT"] = "sh" if flavor == "posix" else "ps1"
+    if "mixed_os" in flags:       # derived from the flags alone: the launcher runs every hook
+        v["vars"].pop("HOOK_RUNNER", None)
+        v["vars"].pop("HOOK_EXT", None)
+    else:
+        v["vars"]["HOOK_RUNNER"] = ("bash" if flavor == "posix"
+                                    else "powershell -NoProfile -ExecutionPolicy Bypass -File")
+        v["vars"]["HOOK_EXT"] = "sh" if flavor == "posix" else "ps1"
     vf = target.parent / f"{target.name}.vars.json"
     vf.write_text(json.dumps(v), encoding="utf-8")
     r = subprocess.run([sys.executable, str(SCAFFOLD), "--target", str(target), "--vars", str(vf)],
@@ -333,11 +339,17 @@ def main() -> int:
     cov = coverage_problems(ASSETS, manifest, checker, ref)
 
     combos = [c for c in COMBOS if not args.quick or c[0] in QUICK]
-    work = pathlib.Path(tempfile.mkdtemp(prefix="check-integration-"))
+    top = pathlib.Path(tempfile.mkdtemp(prefix="check-integration-"))
+    # Every harness sits under a folder named with a space and non-ASCII letters - the eval's
+    # PATH_CASE - so the scaffolder and the checker are proven on such a path on every CI OS.
+    sys.path.insert(0, str(ROOT / "eval"))
+    import guardrail_eval as G
+    work = top / G.PATH_CASE
+    work.mkdir()
     try:
         seen, failures = run_matrix(combos, work)
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        shutil.rmtree(top, ignore_errors=True)
     total = len(combos) * len(FLAVORS)
 
     if args.json:

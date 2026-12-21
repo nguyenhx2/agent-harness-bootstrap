@@ -21,7 +21,7 @@ Obey `.claude/rules/00-overview.md` and `AGENTS.md`.
 ## 1. Intake and state restore
 
 At session start, scan for unfinished work before accepting a new mission:
-`python .claude/scripts/task.py resume` and `python .claude/scripts/task.py check`
+`{{PY}} .claude/scripts/task.py resume` and `{{PY}} .claude/scripts/task.py check`
 (`.claude/rules/task-tracking.md` has every board command). List `human_gate` rows FIRST: they wait
 on a human decision, and below the Active rows they get scrolled past.
 
@@ -117,7 +117,7 @@ one call.
 
 {{#IF_PURPOSE_CODE}}**The graph before the dispatch.** If `docs/context/code-graph.md` exists, read the target
 module's row before dispatching a change there: its "Used by" list is the blast radius - the brief
-names those modules and the review includes them. If `python .claude/scripts/code-graph.py --check`
+names those modules and the review includes them. If `{{PY}} .claude/scripts/code-graph.py --check`
 fails, the code already crosses a line the map does not list - settle that edge (`/code-graph`)
 before dispatching more work across it.
 {{/IF_PURPOSE_CODE}}
