@@ -17,7 +17,9 @@ Output is one UTF-8 file at --out, with the boundaries the reader actually knows
 Every optional import is guarded and every failure names the fix. A source this cannot read
 exits 2 with the reason: per reference/elicitation.md that becomes an OI-nn in section 11,
 never a silent gap. That includes a reader that returns NOTHING: an empty extraction is not an
-empty document, so it exits 2 and leaves an existing --out file exactly as it was. Plain text is
+empty document, so it exits 2 and leaves an existing --out file exactly as it was. Emptiness is
+judged on the document's own text, not on the sheet, table and slide headings a reader adds:
+a blank workbook still has a sheet title. Plain text is
 decoded strictly (UTF-8 unless --encoding says otherwise): a CP932 or CP1252 file read as UTF-8
 with replacement characters would put invented text into a spec's evidence.
 
@@ -37,6 +39,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from typing import NamedTuple
 
 TEXT_LAYER_MIN_CHARS_PER_PAGE = 80
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp", ".tif", ".tiff")
@@ -87,7 +90,25 @@ def via_markitdown(src: str) -> str:
 
 
 # ------------------------------------------------------------------ native readers
-def read_pdf(src: str) -> str:
+class Extraction(NamedTuple):
+    """What a reader produced, and how much of it came from the document.
+
+    `content` counts only the characters the document itself supplied. The native readers add
+    their own structure - "=== sheet: Sheet1 ===", "=== table 1 ===", "=== slide 3 ===" - and
+    that text alone is not evidence of anything: a blank workbook still has a sheet title, and a
+    deck of picture-only slides still has slide numbers. Judging emptiness on the joined text
+    let those through as a "successful" extraction that replaced earlier evidence.
+    """
+    text: str
+    content: int
+
+
+def plain(text: str) -> Extraction:
+    """A reader that adds no structure of its own: every character is the document's."""
+    return Extraction(text, len(text.strip()))
+
+
+def read_pdf(src: str) -> Extraction:
     fitz = need("fitz", "pymupdf",
                 "reads PDF natively and keeps page boundaries; without it this PDF routes "
                 "to markitdown (no page numbers) or to vision")
@@ -106,43 +127,46 @@ def read_pdf(src: str) -> str:
             f"scan, and the text layer is a lie. Re-run with `--via vision --render <dir>` "
             f"and read the pages, or ask the user for a text-bearing export. Do NOT write "
             f"requirements from what little came out.")
-    return "\n\n".join(parts)
+    return Extraction("\n\n".join(parts), chars)
 
 
-def read_docx(src: str) -> str:
+def read_docx(src: str) -> Extraction:
     need("docx", "python-docx",
          "reads .docx paragraphs and tables; without it this file routes to anydoc or "
          "markitdown, which flatten table structure")
     import docx
     d = docx.Document(src)
     parts = [p.text for p in d.paragraphs if p.text.strip()]
+    content = sum(len(p.strip()) for p in parts)
     for t, table in enumerate(d.tables, 1):
         parts.append(f"=== table {t} ===")
         for row in table.rows:
             vals = [c.text.strip() for c in row.cells]
             if any(vals):
                 parts.append("\t".join(vals))
-    return "\n".join(parts)
+                content += sum(len(v) for v in vals)
+    return Extraction("\n".join(parts), content)
 
 
-def read_xlsx(src: str) -> str:
+def read_xlsx(src: str) -> Extraction:
     need("openpyxl", "openpyxl",
          "reads .xlsx sheets; without it this workbook routes to anydoc or markitdown, "
          "which give Markdown tables instead of cell rows")
     import openpyxl
     wb = openpyxl.load_workbook(src, data_only=True)
-    parts = []
+    parts, content = [], 0
     for ws in wb.worksheets:
         parts.append(f"=== sheet: {ws.title} ===")
         for row in ws.iter_rows(values_only=True):
             vals = ["" if v is None else str(v) for v in row]
             if any(v.strip() for v in vals):
                 parts.append("\t".join(vals).rstrip("\t"))
+                content += sum(len(v.strip()) for v in vals)
     wb.close()
-    return "\n".join(parts)
+    return Extraction("\n".join(parts), content)
 
 
-def read_pptx(src: str) -> str:
+def read_pptx(src: str) -> Extraction:
     need("pptx", "python-pptx",
          "reads .pptx slides, shapes and table cells; without it this deck routes to "
          "anydoc or markitdown, which lose slide boundaries")
@@ -160,12 +184,13 @@ def read_pptx(src: str) -> str:
             elif getattr(sh, "has_text_frame", False) and sh.text_frame.text.strip():
                 out.append(sh.text_frame.text.strip())
 
-    parts = []
+    parts, content = [], 0
     for i, slide in enumerate(Presentation(src).slides, 1):
         lines: list[str] = []
         walk(slide.shapes, lines)
+        content += sum(len(line.strip()) for line in lines)
         parts.append(f"=== slide {i} ===\n" + "\n".join(lines))
-    return "\n\n".join(parts)
+    return Extraction("\n\n".join(parts), content)
 
 
 def read_plain(src: str, encoding: str = "utf-8") -> str:
@@ -208,18 +233,18 @@ def render_pages(src: str, out_dir: str) -> list[str]:
 
 
 # ------------------------------------------------------------------ driver
-def extract(src: str, via: str, encoding: str = "utf-8") -> str:
+def extract(src: str, via: str, encoding: str = "utf-8") -> Extraction:
     if re.match(r"^https?://", src, re.I):
-        return via_markitdown(src)
+        return plain(via_markitdown(src))
     if not os.path.isfile(src):
         raise Unreadable(f"{src} does not exist or is not a file.")
     ext = os.path.splitext(src)[1].lower()
     if via == "read" or (via == "auto" and ext in PLAIN_EXT):
-        return read_plain(src, encoding)
+        return plain(read_plain(src, encoding))
     if via == "anydoc":
-        return via_anydoc(src)
+        return plain(via_anydoc(src))
     if via == "markitdown":
-        return via_markitdown(src)
+        return plain(via_markitdown(src))
     reader = NATIVE.get(ext)
     if reader is None:
         raise Unreadable(
@@ -262,10 +287,12 @@ def main() -> int:
             print("  Read them with a vision agent and say in the spec that the content "
                   "was read from pixels.")
             return 0
-        text = extract(a.source, a.via, a.encoding)
-        if not text.strip():
+        text, content = extract(a.source, a.via, a.encoding)
+        if content == 0 or not text.strip():
             raise Unreadable(
-                f"the {a.via} reader returned no text. An empty extraction is not an empty "
+                f"the {a.via} reader returned no text from the document itself (only "
+                f"the reader's own sheet, table or slide headings, if anything). An empty "
+                f"extraction is not an empty "
                 f"document: the file is blank, image-only, or the reader failed quietly. Try "
                 f"another route (route_sources.py --prefer-markitdown, or --via vision for a "
                 f"scan), or ask the user for a text-bearing export.")
@@ -279,7 +306,7 @@ def main() -> int:
         sys.stdout.write(text)
         return 0
     write_atomically(a.out, text)
-    print(f"{os.path.basename(a.source) or a.source}: {len(text.strip())} chars via {a.via} "
+    print(f"{os.path.basename(a.source) or a.source}: {content} chars via {a.via} "
           f"-> {a.out}")
     return 0
 

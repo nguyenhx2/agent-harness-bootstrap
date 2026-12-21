@@ -9,8 +9,9 @@ Two promises, both checked by running the shipped scripts in throwaway directori
    byte as it was. A failure while files are being moved into place rolls back the ones already
    moved - an OSError or a Ctrl-C alike. An original that cannot be put back is kept, never
    deleted, and a run killed outright leaves a journal: the next run refuses, and --recover
-   restores the tree exactly. An extraction that returns no text is a failure (exit 2), and it never replaces an
-   earlier --out file.
+   restores the tree exactly. An extraction that returns no text from the document - the
+   reader's own sheet, table and slide headings do not count - is a failure (exit 2), and it
+   never replaces an earlier --out file.
 
 2. No tracebacks (scaffold.py, ingest.py, route_sources.py, spec-check.py). An agent reads
    these tools' stderr. Malformed JSON, a file that is not UTF-8, malformed frontmatter, a pipe
@@ -92,8 +93,10 @@ def self_test() -> list[str]:
 
 
 # ------------------------------------------------------------------ helpers
-def run(args: list[str], cwd: pathlib.Path | None = None) -> tuple[int, str, str]:
+def run(args: list[str], cwd: pathlib.Path | None = None,
+        extra_env: dict[str, str] | None = None) -> tuple[int, str, str]:
     env = {k: v for k, v in os.environ.items() if k != "SPEC_BUILDER_DEBUG"}
+    env.update(extra_env or {})
     r = subprocess.run([sys.executable, *args], cwd=str(cwd) if cwd else None,
                        capture_output=True, text=True, encoding="utf-8", errors="replace",
                        timeout=TIMEOUT, env=env)
@@ -384,6 +387,85 @@ def case_ingest_empty_fails_and_keeps_output(t: pathlib.Path) -> str | None:
     return None
 
 
+# Stand-ins for openpyxl, python-docx and python-pptx: just enough surface for ingest.py's
+# readers, so the case runs from a bare clone. FAKE_CONTENT=1 gives each document one piece of
+# real text - the positive control that proves the fakes are what ingest.py imported.
+FAKES = {
+    "openpyxl/__init__.py": """
+import os
+class _WS:
+    title = "Sheet1"
+    def iter_rows(self, values_only=True):
+        yield (None, "  ")
+        if os.environ.get("FAKE_CONTENT"):
+            yield ("value", None)
+class _WB:
+    worksheets = [_WS()]
+    def close(self):
+        pass
+def load_workbook(path, data_only=True):
+    return _WB()
+""",
+    "docx/__init__.py": """
+import os
+class _Cell:
+    def __init__(self, text):
+        self.text = text
+class _Row:
+    def __init__(self, text):
+        self.cells = [_Cell(text), _Cell("  ")]
+class _Table:
+    rows = [_Row("cell" if os.environ.get("FAKE_CONTENT") else "")]
+class _P:
+    text = ""
+class _Doc:
+    paragraphs = [_P()]
+    tables = [_Table()]
+def Document(path):
+    return _Doc()
+""",
+    "pptx/__init__.py": """
+import os
+class _Frame:
+    text = "hello" if os.environ.get("FAKE_CONTENT") else ""
+class _Shape:
+    shape_type = 1
+    has_table = False
+    has_text_frame = True
+    text_frame = _Frame()
+class _Slide:
+    shapes = [_Shape()]
+class Presentation:
+    def __init__(self, path):
+        self.slides = [_Slide(), _Slide()]
+""",
+}
+
+
+def case_ingest_headings_alone_are_empty(t: pathlib.Path) -> str | None:
+    """A blank sheet, an empty table and textless slides: only the reader's own headings."""
+    fakes = t / "fakes"
+    for rel, body in FAKES.items():
+        write(fakes / rel, body)
+    for ext in (".xlsx", ".docx", ".pptx"):
+        src = write(t / f"doc{ext}", b"not parsed: the stand-in module ignores it")
+        out_file = write(t / f"out{ext}.txt", "earlier extraction\n")
+        env = {"PYTHONPATH": str(fakes), "FAKE_CONTENT": "1"}
+        rc, out, err = run([str(INGEST), str(src), "--out", str(out_file)], extra_env=env)
+        if rc != 0:
+            return (f"{ext} control: a document with text did not extract (exit {rc}) - the "
+                    f"stand-in modules were not used: {err.strip()[:200]}")
+        env["FAKE_CONTENT"] = ""
+        write(out_file, "earlier extraction\n")
+        rc, out, err = run([str(INGEST), str(src), "--out", str(out_file)], extra_env=env)
+        if rc != 2 or "empty extraction" not in err:
+            return (f"{ext}: headings alone passed as an extraction (exit {rc}, wrote "
+                    f"{out_file.read_text(encoding='utf-8')[:60]!r})")
+        if out_file.read_text(encoding="utf-8") != "earlier extraction\n":
+            return f"{ext}: the earlier --out file was replaced by headings alone"
+    return None
+
+
 def case_no_tracebacks(t: pathlib.Path) -> str | None:
     """Every malformed input ends in one line and exit 1 or 2; a large valid one may pass."""
     latin1 = write(t / "latin1.txt", "caf\u00e9 cr\u00e8me\n".encode("cp1252"))
@@ -465,6 +547,8 @@ CASES: dict[str, Case] = {
     "an original that cannot be restored is kept": case_unrestorable_original_is_kept,
     "a killed run is refused, then recovered": case_killed_run_is_recoverable,
     "an empty extraction fails and keeps the earlier output": case_ingest_empty_fails_and_keeps_output,
+    "a sheet, table or slide heading alone is an empty extraction":
+        case_ingest_headings_alone_are_empty,
     "malformed and oversized inputs end without a traceback": case_no_tracebacks,
 }
 
