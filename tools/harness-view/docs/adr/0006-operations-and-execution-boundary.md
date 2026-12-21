@@ -71,10 +71,6 @@ inspected repository merely because it has an expected name.
   repository (`docs/tasks/master-plan.md`, `docs/specs`, ...). A bootstrapped repository records
   no harness version, so the paths are the only honest test; a missing one disables the
   operation with the path and a pointer to `/harness-update`.
-- **`harness-check.py` is not bundled.** Its spec check loads the repository's own
-  `.claude/scripts/spec-check.py` before the copy beside it, which is the execution this ADR rules
-  out. The Assess page is the native port of the checker, so nothing is lost; the script needs to
-  prefer its sibling before it can be bundled.
 - **Cancel (point 6)** ends the tree with `%SystemRoot%\System32\taskkill.exe /T /F` on Windows
   and SIGKILL to the child's own process group elsewhere. A job object would also catch a
   grandchild that broke away from the tree, but needs `windows-sys` features the workspace does

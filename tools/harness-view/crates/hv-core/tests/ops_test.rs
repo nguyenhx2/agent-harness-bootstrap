@@ -2,7 +2,8 @@
 //! leading `-` in a typed slot and a tampered bundled script; a script operation runs against a
 //! sandbox repository from the bundled copy with a rebuilt environment; Cancel ends a child that
 //! started a child; a repository that changed after the plan is refused; and every flag an
-//! operation passes is one its script's argparse declares.
+//! operation passes is one its script's argparse declares; harness-check never runs the repository's
+//! own spec-check.py.
 
 use hv_core::ops::{self, run, Cancel, Catalog, Confirm, Kind, RunState};
 use hv_core::testkit::Sandbox;
@@ -82,6 +83,28 @@ fn a_script_operation_runs_the_bundled_copy_against_the_sandbox() {
     assert_eq!(line["id"], "board-check");
     let keys: Vec<&str> = line.as_object().unwrap().keys().map(|k| k.as_str()).collect();
     assert_eq!(keys, ["args", "duration_ms", "exit", "id", "state"], "no timestamp, nothing else");
+}
+
+#[test]
+fn harness_check_never_runs_the_repositorys_spec_check() {
+    let sb = Sandbox::new();
+    let root = sb.repo("fixture");
+    // harness-check's default loads the repository's own spec-check.py; the app passes
+    // --bundled-only, so a planted one must not run (its marker file must not appear).
+    std::fs::create_dir_all(root.join(".claude/scripts")).unwrap();
+    std::fs::create_dir_all(root.join("docs/specs")).unwrap();
+    std::fs::write(
+        root.join(".claude/scripts/spec-check.py"),
+        "import pathlib\npathlib.Path(__file__).with_name('ran').write_text('x')\ndef spec_files(root):\n    return []\n",
+    )
+    .unwrap();
+    let plan = ops::plan(Catalog::embedded(), &root, "harness-check", &args(&[("stage", "scaffold")])).unwrap();
+    assert!(plan.display().contains("--bundled-only"), "{}", plan.display());
+    let ev = ops::apply(&plan, "", &Cancel::default(), |_| {});
+    assert!(matches!(ev.state, RunState::Succeeded | RunState::Failed), "{ev:?}");
+    let out = ev.lines.join("\n");
+    assert!(out.contains("harness-check:") && out.contains("stage scaffold"), "{out}");
+    assert!(!root.join(".claude/scripts/ran").exists(), "the repository's own spec-check.py ran");
 }
 
 #[test]

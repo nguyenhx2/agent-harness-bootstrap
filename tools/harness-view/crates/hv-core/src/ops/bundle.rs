@@ -5,8 +5,8 @@
 //!
 //! The scripts sit side by side as they do in a harness's `.claude/scripts/`, because some load a
 //! sibling by path (task.py runs board-check.py and spec-check.py, verify-plan.py is imported).
-//! harness-check.py is left out on purpose: it prefers a repository's own spec-check.py, which is
-//! exactly the code the app must not run; the Assess page is the native port of it.
+//! harness-check.py prefers a repository's own spec-check.py by default, so its operation always
+//! passes `--bundled-only`, which loads the checkers beside it and nothing from the repository.
 
 use super::hex;
 use sha2::{Digest, Sha256};
@@ -24,6 +24,7 @@ pub const FILES: &[(&str, &[u8])] = &[
     hb!("board-check.py"),
     hb!("code-graph.py"),
     hb!("docs-graph.py"),
+    hb!("harness-check.py"),
     hb!("skill-check.py"),
     hb!("task.py"),
     hb!("verify-plan.py"),
