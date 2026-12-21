@@ -1,0 +1,146 @@
+//! UI behaviour tests on Slint's headless testing backend: the real window, wired the way the
+//! app wires it, with the worker replaced by a channel the test reads. Each test drives the UI
+//! the way a user or the worker would and checks what reached hv-core or the screen.
+
+use crate::pages::{self, editors, Ctx};
+use crate::worker::{Cmd, Out};
+use crate::{AppWindow, ConfirmDialogState, Dialogs, EditorState};
+use hv_core::view::editors::{keep_hyphens, Msg, Open, View};
+use hv_core::view::{Built, Msg as PageMsg};
+use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+use slint::platform::{Key, WindowEvent};
+use slint::{ComponentHandle, Model};
+use std::cell::Cell;
+use std::sync::mpsc::{channel, Receiver};
+
+thread_local! {
+    static BACKEND: Cell<bool> = const { Cell::new(false) };
+}
+
+/// The window, wired as app.rs wires it, and what it sends to the worker.
+fn window() -> (AppWindow, Receiver<Cmd>) {
+    if !BACKEND.with(|b| b.replace(true)) {
+        i_slint_backend_testing::init_no_event_loop();
+    }
+    let ui = AppWindow::new().unwrap();
+    let (tx, rx) = channel();
+    pages::wire(&ui, &Ctx { tx });
+    crate::confirm::wire(&ui);
+    ui.show().unwrap();
+    (ui, rx)
+}
+
+fn editors_preset(name: &str) -> View {
+    match hv_core::view::preset("editors", name).unwrap().into_iter().next() {
+        Some(Built::Editors(v)) => v,
+        _ => panic!("no editors preset {name}"),
+    }
+}
+
+fn apply(ui: &AppWindow, v: View) {
+    crate::state::with(|st| editors::apply(ui, st, v));
+}
+
+fn editor_msgs(rx: &Receiver<Cmd>) -> Vec<Msg> {
+    rx.try_iter()
+        .filter_map(|c| match c {
+            Cmd::Page(PageMsg::Editors(m)) => Some(m),
+            _ => None,
+        })
+        .collect()
+}
+
+fn press(ui: &AppWindow, key: Key) {
+    ui.window().dispatch_event(WindowEvent::KeyPressed { text: key.into() });
+    ui.window().dispatch_event(WindowEvent::KeyReleased { text: key.into() });
+}
+
+/// Whether an element with this accessible role and label is in the window now.
+fn shown(ui: &AppWindow, role: AccessibleRole, label: &str) -> bool {
+    ElementHandle::find_by_accessible_label(ui, label).any(|e| e.accessible_role() == Some(role))
+}
+
+#[test]
+fn esc_on_an_editor_closes_it_in_hv_core_too() {
+    let (ui, rx) = window();
+    let v = editors_preset("steps");
+    assert_eq!(v.open, Open::Steps);
+    apply(&ui, v);
+    assert_eq!(ui.global::<Dialogs>().get_open(), "steps");
+    // The dialog is in the tree (and took the focus as it was created).
+    assert!(shown(&ui, AccessibleRole::Groupbox, &ui.global::<EditorState>().get_title()));
+    press(&ui, Key::Escape);
+    assert_eq!(ui.global::<Dialogs>().get_open(), "", "Esc did not close the editor");
+    let msgs = editor_msgs(&rx);
+    assert!(msgs.iter().any(|m| matches!(m, Msg::Close)), "Esc closed the dialog but hv-core still holds the edit");
+}
+
+#[test]
+fn the_toggle_asks_in_the_confirm_dialog_and_closes_only_when_hv_core_is_done() {
+    let (ui, rx) = window();
+    let v = editors_preset("toggle-hard");
+    let t = v.toggle.clone().unwrap();
+    apply(&ui, v.clone());
+    let c = ui.global::<ConfirmDialogState>();
+    assert_eq!(ui.global::<Dialogs>().get_open(), "confirm");
+    assert_eq!(c.get_purpose(), "toggle");
+    let items: Vec<String> = c.get_items().iter().map(|f| f.to_string()).collect();
+    let want: Vec<String> = t.files.iter().map(|f| keep_hyphens(f).to_string()).collect();
+    assert!(!want.is_empty());
+    assert_eq!(items, want, "the dialog does not list the files the toggle changes");
+    assert_eq!(c.get_phrase(), t.phrase.as_str(), "a protected item must ask for the phrase");
+
+    // Confirm: the reason and the typed phrase go to hv-core; the dialog waits for its answer.
+    c.set_note("not needed here".into());
+    c.set_typed(t.phrase.as_str().into());
+    c.invoke_accepted();
+    let msgs = editor_msgs(&rx);
+    assert!(msgs.iter().any(|m| matches!(m, Msg::ToggleReason(r) if r == "not needed here")));
+    assert!(msgs.iter().any(|m| matches!(m, Msg::ToggleConfirm(p) if *p == t.phrase)));
+    assert_eq!(ui.global::<Dialogs>().get_open(), "confirm");
+
+    // Refused: the dialog stays, with the reason.
+    let mut failed = v.clone();
+    failed.toggle.as_mut().unwrap().problem = "refused: the file changed".into();
+    apply(&ui, failed);
+    assert_eq!(ui.global::<Dialogs>().get_open(), "confirm", "a failed toggle closed the dialog");
+    assert_eq!(c.get_problem(), "refused: the file changed");
+
+    // Done: hv-core drops the toggle, and the dialog goes with it.
+    let mut done = v.clone();
+    done.toggle = None;
+    apply(&ui, done);
+    assert_eq!(ui.global::<Dialogs>().get_open(), "", "the dialog outlived a finished toggle");
+    assert_eq!(c.get_purpose(), "");
+}
+
+#[test]
+fn a_cancelled_toggle_is_not_reopened_by_a_view_built_before_the_cancel() {
+    let (ui, rx) = window();
+    let v = editors_preset("toggle-soft");
+    apply(&ui, v.clone());
+    assert_eq!(ui.global::<Dialogs>().get_open(), "confirm");
+    press(&ui, Key::Escape);
+    assert_eq!(ui.global::<Dialogs>().get_open(), "");
+    assert!(editor_msgs(&rx).iter().any(|m| matches!(m, Msg::ToggleCancel)));
+    // The worker had not seen the cancel yet: its view still holds the toggle.
+    apply(&ui, v);
+    assert_eq!(ui.global::<Dialogs>().get_open(), "", "a stale view reopened the cancelled toggle");
+    // Nor does it write its question back into the closed dialog, where the next one would start.
+    let c = ui.global::<ConfirmDialogState>();
+    assert_eq!(c.get_purpose(), "");
+    assert_eq!(c.get_note_label(), "", "a stale view refilled the closed dialog");
+}
+
+#[test]
+fn the_plan_entry_follows_has_plan() {
+    let (ui, _rx) = window();
+    let opened = |has_plan| Out::Opened { root: "/work/example".into(), name: "example".into(), has_plan };
+    crate::app::handle(&ui, opened(true));
+    assert!(shown(&ui, AccessibleRole::Tab, "Plan"), "a repository with a plan shows no Plan entry");
+    crate::app::handle(&ui, opened(false));
+    assert!(!shown(&ui, AccessibleRole::Tab, "Plan"), "a repository without a plan shows a Plan entry");
+    // The dev presets open the fixture repository, which has a plan.
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "assess", "normal")));
+    assert!(shown(&ui, AccessibleRole::Tab, "Plan"), "a preset hides the Plan entry the fixture has");
+}

@@ -22,6 +22,8 @@ mod jobs;
 mod on_screen;
 mod pages;
 mod state;
+#[cfg(test)]
+mod ui_tests;
 mod worker;
 
 /// A GUI-subsystem program has no console; `--version` attaches to the one it was started from

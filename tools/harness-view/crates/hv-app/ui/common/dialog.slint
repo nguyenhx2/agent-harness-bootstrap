@@ -5,8 +5,8 @@ import { RowAction } from "button.slint";
 
 // The modal dialog frame: a scrim over the window (a click on it closes), and a card with a
 // title, an optional subtitle, a close button and the content (the children). Esc closes.
-// Place it over the window (it fills its parent) under `if Dialogs.<name>:`; call `focus()` on it
-// after opening so Esc works before anything inside has the focus.
+// Place it over the window (it fills its parent) under `if Dialogs.<name>:`. It takes the focus
+// when it opens, so Esc works before anything inside has been clicked.
 // `full` (narrow windows): the card takes the whole window. Otherwise the card is as wide as its
 // content wants (a file path or a command stays on one line), at least `card-w`, and at most
 // the window less 16 px a side; only then does a long line wrap. Content in a ScrollView does not
@@ -24,6 +24,9 @@ export component MetaDialog inherits Rectangle {
     callback close();
     background: Theme.scrim;
     forward-focus: keys;
+    init => {
+        keys.focus();
+    }
     TouchArea {
         clicked => {
             root.close();

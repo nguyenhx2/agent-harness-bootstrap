@@ -137,7 +137,7 @@ fn wire_shell(ui: &AppWindow, ctx: &Ctx, live: bool) {
 }
 
 /// One message from the worker, on the UI thread.
-fn handle(ui: &AppWindow, out: Out) {
+pub(crate) fn handle(ui: &AppWindow, out: Out) {
     match out {
         Out::Built { generation, views } => crate::state::with(|st| pages::apply(ui, st, generation, views)),
         Out::Opening(_) => {
