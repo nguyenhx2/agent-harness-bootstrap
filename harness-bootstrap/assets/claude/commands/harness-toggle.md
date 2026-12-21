@@ -16,6 +16,9 @@ Procedure:
 4. Run it. The script updates `.claude/disabled.json` (committed - the team shares it, and
    scaffold re-runs respect it), moves the files under `.claude/disabled/`, and regenerates
    `harness-graph.json` so disabled items render greyed out in harness-view.
+   Each run holds `.claude/state/toggle.lock` and journals what it changes in
+   `.claude/state/toggle-journal.json` first; a run that was killed half way is rolled back
+   by the next one ("rolled back an interrupted change"), and the toggle is simply repeated.
 5. Record the change in `docs/context/tool-changelog.md` (what, why, who asked).
 
 Safety tiers the script enforces (do not try to route around them):

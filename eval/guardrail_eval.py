@@ -42,6 +42,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 
 def find_bash() -> str | None:
@@ -75,11 +76,11 @@ BASH = find_bash()
 
 # Cases the suite runs per hook flavor. Asserted against the real count at the end of
 # main(), and read by scripts/check_numbers.py to police every published badge.
-CASES_PER_FLAVOR = 439
+CASES_PER_FLAVOR = 486
 # The same total split by intent. Quoted separately in the deck and the outline, so it needs its
 # own assertion: MUST_BLOCK + MUST_ALLOW == CASES_PER_FLAVOR is checked alongside them.
-MUST_BLOCK_PER_FLAVOR = 222
-MUST_ALLOW_PER_FLAVOR = 217
+MUST_BLOCK_PER_FLAVOR = 254
+MUST_ALLOW_PER_FLAVOR = 232
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SKILL = ROOT / "harness-bootstrap"
@@ -1064,6 +1065,143 @@ def run_toggle_suite(repo: pathlib.Path, flavor: str) -> list[dict]:
     r = run("disable", "agent/orchestrator")
     ok = r.returncode != 0 and (repo / ".claude/agents/orchestrator.md").is_file()
     rec("toggle: agent kind refused", ok, 1, r.returncode)
+    results += run_toggle_journal_suite(repo, flavor)
+    return results
+
+
+def _claude_snapshot(root: pathlib.Path) -> dict[str, bytes]:
+    """Every file under .claude/ except machine state - what a rolled-back toggle must restore."""
+    c = root / ".claude"
+    return {p.relative_to(c).as_posix(): p.read_bytes() for p in sorted(c.rglob("*"))
+            if p.is_file() and "state" not in p.relative_to(c).parts[:1]
+            and "__pycache__" not in p.parts}
+
+
+LOCK_HOLDER = r"""
+import os, sys, time
+fh = open(sys.argv[1], "a+b")
+if os.name == "nt":
+    import msvcrt
+    fh.seek(0)
+    msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+else:
+    import fcntl
+    fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+print("held", flush=True)
+time.sleep(float(sys.argv[2]))
+"""
+
+
+def run_toggle_journal_suite(repo: pathlib.Path, flavor: str) -> list[dict]:
+    """harness-toggle.py serialises and journals every mutation (#61): a process killed between
+    any two steps is rolled back by the next run, two toggles never interleave, and a journal is
+    validated in full against the contract shared with harness-view (eval/fixtures/
+    toggle-journal-cases.json) before recovery touches the disk. Runs on a scratch copy of the
+    harness's .claude/, so the shared repo is never left half-toggled."""
+    results: list[dict] = []
+
+    def rec(name: str, ok: bool, want: int, got: int) -> None:
+        results.append({"name": name, "hook": "harness-toggle", "flavor": flavor,
+                        "want": want, "got": got, "status": "pass" if ok else "FAIL"})
+
+    scratch = repo.parent / f"toggle-journal-{flavor}"
+    shutil.rmtree(scratch, ignore_errors=True)
+    shutil.copytree(repo / ".claude", scratch / ".claude",
+                    ignore=shutil.ignore_patterns("state", "__pycache__"))
+    script = scratch / ".claude/scripts/harness-toggle.py"
+    journal = scratch / ".claude/state/toggle-journal.json"
+
+    def run(*args: str, fail_after: int | None = None):
+        env = dict(os.environ)
+        env.pop("HARNESS_TOGGLE_FAIL_AFTER", None)
+        if fail_after is not None:
+            env["HARNESS_TOGGLE_FAIL_AFTER"] = str(fail_after)
+        return subprocess.run([sys.executable, str(script), *args, "--target", str(scratch)],
+                              capture_output=True, text=True, env=env)
+
+    # --- a kill between any two steps, then the next run: back to exactly the state before.
+    #     disable hook: settings.json, move, disabled.json; enable: move, settings, ledger. ---
+    for verb, extra, steps in (("disable", ("--confirm", "disable protect-secrets"), 3),
+                               ("enable", (), 3)):
+        if verb == "enable":
+            run("disable", "hook/protect-secrets", "--confirm", "disable protect-secrets")
+        before = _claude_snapshot(scratch)
+        for k in range(1, steps + 1):
+            r = run(verb, "hook/protect-secrets", *extra, fail_after=k)
+            left = journal.is_file() and _claude_snapshot(scratch) != before
+            r2 = run("list")
+            ok = (r.returncode == 9 and left and r2.returncode == 0 and not journal.exists()
+                  and _claude_snapshot(scratch) == before)
+            rec(f"journal: {verb} killed after step {k} rolls back", ok, 0,
+                0 if ok else (r.returncode, r2.returncode)[r.returncode == 9])
+        r = run(verb, "hook/protect-secrets", *extra)
+        rec(f"journal: {verb} repeated after the roll-back succeeds",
+            r.returncode == 0 and not journal.exists(), 0, r.returncode)
+
+    # --- a move never lands on an existing file ---
+    active = scratch / f".claude/hooks/protect-secrets.{flavor}"
+    twin = scratch / f".claude/disabled/hooks/protect-secrets.{flavor}"
+    twin.write_bytes(b"# a stale quarantined copy\n")
+    before = _claude_snapshot(scratch)
+    r = run("disable", "hook/protect-secrets", "--confirm", "disable protect-secrets")
+    ok = (r.returncode == 1 and "already exists" in r.stderr and active.is_file()
+          and _claude_snapshot(scratch) == before and not journal.exists())
+    rec("journal: a move onto an existing file is refused", ok, 1, r.returncode)
+    twin.unlink()
+
+    # --- serialised: a toggle waits for the lock another process holds ---
+    lock = scratch / ".claude/state/toggle.lock"
+    holder = subprocess.Popen([sys.executable, "-c", LOCK_HOLDER, str(lock), "1.5"],
+                              stdout=subprocess.PIPE, text=True)
+    holder.stdout.readline()
+    t0 = time.monotonic()
+    r = run("disable", "rule/performance", "--reason", "eval")
+    waited = time.monotonic() - t0
+    holder.wait()
+    ok = r.returncode == 0 and waited >= 1.0
+    rec("journal: a toggle waits while another holds the lock", ok, 0,
+        r.returncode if r.returncode else int(waited * 1000))
+    run("enable", "rule/performance")
+
+    # --- serialised: concurrent toggles of different items lose no ledger entry ---
+    rules = ["code-quality", "conventional-commits", "docs-workflow", "frontend", "performance",
+             "testing"]
+    rules = [n for n in rules if (scratch / f".claude/rules/{n}.md").is_file()]
+    env = dict(os.environ)
+    env.pop("HARNESS_TOGGLE_FAIL_AFTER", None)
+    procs = [subprocess.Popen([sys.executable, str(script), "disable", f"rule/{n}", "--reason",
+                               "eval", "--target", str(scratch)], env=env,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for n in rules]
+    rcs = [pr.wait() for pr in procs]
+    ledger = json.loads((scratch / ".claude/disabled.json").read_text(encoding="utf-8"))
+    names = {e.get("name") for e in ledger.get("disabled", [])}
+    ok = len(rules) >= 4 and not any(rcs) and set(rules) <= names
+    rec(f"journal: {len(rules)} concurrent toggles keep every ledger entry", ok, 0,
+        max(rcs) if any(rcs) else len(set(rules) - names))
+    for n in rules:
+        run("enable", f"rule/{n}")
+
+    # --- the shared contract: each fixture journal accepted (and removed) or refused (and kept
+    #     byte for byte, with nothing else touched) ---
+    fixtures = json.loads((ROOT / "eval/fixtures/toggle-journal-cases.json")
+                          .read_text(encoding="utf-8"))["cases"]
+    for case in fixtures:
+        doc = case["journal"]
+        text = doc["raw"] if set(doc) == {"raw"} else json.dumps(doc, indent=2, sort_keys=True) + "\n"
+        journal.parent.mkdir(parents=True, exist_ok=True)
+        journal.write_text(text, encoding="utf-8", newline="\n")
+        before = _claude_snapshot(scratch)
+        r = run("list")
+        if case["valid"]:
+            ok = r.returncode == 0 and not journal.exists()
+        else:
+            ok = (r.returncode == 1 and journal.is_file()
+                  and journal.read_text(encoding="utf-8") == text
+                  and _claude_snapshot(scratch) == before)
+        rec(f"journal fixture: {case['name']} ({'accepted' if case['valid'] else 'refused'})",
+            ok, 0 if case["valid"] else 1, r.returncode)
+        journal.unlink(missing_ok=True)
+    shutil.rmtree(scratch, ignore_errors=True)
     return results
 
 
