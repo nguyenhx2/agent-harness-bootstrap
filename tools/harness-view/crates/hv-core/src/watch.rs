@@ -31,6 +31,9 @@
 //! rebuild, not at once. Event-driven incremental caching is a separate item.
 
 use crate::{instruction, scan};
+
+/// The app's watcher: reports changed inputs instead of rebuilding the graph file.
+pub mod watcher;
 use notify::{recommended_watcher, RecommendedWatcher, RecursiveMode, Watcher};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

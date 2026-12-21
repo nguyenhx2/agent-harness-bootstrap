@@ -1,3 +1,6 @@
+//! hv-core: everything harness-view does that needs no window (ADR 0001). The CLI and the app
+//! are thin layers over this crate, and every test that does not need a display runs here.
+
 // No `unwrap()` outside tests: repository text reaches almost every function
 // here, and a panic on it takes the whole viewer down. A remaining `expect` has
 // a comment saying which invariant makes it unreachable. Tests may unwrap.
@@ -7,11 +10,12 @@
 // behaviour, kept out of the edition commit so pending fixes to those files merge cleanly.
 #![allow(clippy::collapsible_if)]
 
-/// The build version, taken from Cargo.toml, which scripts/validate_release.py
-/// keeps equal to the repo release version. Shown by `--version`, in the served
-/// page footer, and stamped into the Windows VERSIONINFO resource by build.rs.
+/// The build version, taken from the workspace manifest, which scripts/validate_release.py
+/// keeps equal to the repo release version. Shown by `--version` and stamped into the Windows
+/// VERSIONINFO resource by build.rs.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+// Moved from 1.x unchanged.
 pub mod agentedit;
 pub mod assess;
 pub mod contain;
@@ -22,3 +26,30 @@ pub mod rubric;
 pub mod scan;
 pub mod toggle;
 pub mod watch;
+
+// The 2.0 foundations (slice S1).
+pub mod config;
+pub mod i18n;
+pub mod log;
+pub mod model;
+pub mod paths;
+pub mod snapshot;
+pub mod store;
+pub mod view;
+
+// Stubs, one per later slice (IMPLEMENTATION.md section 3.2).
+pub mod activity;
+pub mod costs;
+pub mod graphs;
+pub mod layout;
+pub mod markdown;
+pub mod ops;
+pub mod preview;
+pub mod skills;
+pub mod steps;
+pub mod timeline;
+pub mod update;
+pub mod usage;
+
+#[cfg(any(test, feature = "testkit"))]
+pub mod testkit;

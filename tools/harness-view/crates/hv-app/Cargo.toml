@@ -1,0 +1,32 @@
+[package]
+name = "harness-view-app"
+version.workspace = true
+edition.workspace = true
+description = "The harness-view desktop app: the harness graph, assessment, plan, maps, activity and operations"
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "harness-view-app"
+path = "src/main.rs"
+
+[dependencies]
+hv-core.workspace = true
+png.workspace = true
+rfd.workspace = true
+slint.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
+[dev-dependencies]
+hv-core = { workspace = true, features = ["testkit"] }
+serde_json.workspace = true
+
+[build-dependencies]
+slint-build.workspace = true
+
+[target.'cfg(windows)'.build-dependencies]
+winresource.workspace = true
