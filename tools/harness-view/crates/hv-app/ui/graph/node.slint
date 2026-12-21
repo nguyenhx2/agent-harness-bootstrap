@@ -1,5 +1,160 @@
-// The graph canvas shared by the Harness and Maps pages (ADR 0007). A stub of the skeleton
-// slice; slice A1 owns this file.
+// One node of the graph canvas (ADR 0007), and the plain data the canvas draws, shared by the
+// Harness and Maps pages. Every value comes from hv_core::layout::Scene; nothing here decides.
+//
+// A node is a real element with an accessible role and label. State is never colour alone: a
+// disabled node is greyed, its label struck through and badged OFF; a hook carries its event, a
+// task its board state or DRIFT, an agent its tier.
 
+import { Theme, Motion } from "../common/theme.slint";
+import { TipTrigger } from "../common/tip.slint";
+
+export struct GraphNodeData {
+    id: string,
+    label: string,
+    // The full name when `label` was elided, else "".
+    full: string,
+    kind: string,
+    // The box in layout units (logical pixels at zoom 1).
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    badge: string,
+    tone: string,
+    disabled: bool,
+    selected: bool,
+    dim: bool,
+    lit: bool,
+    hit: bool,
+}
+
+// All edges of one style ("off", "base", "dim", "lit") as one SVG path in layout units.
+export struct GraphEdgeData {
+    style: string,
+    commands: string,
+}
+
+export struct GraphLabelData {
+    x: float,
+    y: float,
+    text: string,
+}
+
+// A node's live state: "running", "waiting", "blocked" or "done".
+export struct GraphLiveData {
+    id: string,
+    state: string,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+}
+
+export global GraphLook {
+    // The badge colours of a tone (1.x nodeBadge): event, block, off, lib, drift, tiers,
+    // cluster, board:<state>, tier:<tier>.
+    public pure function badge-bg(tone: string) -> color {
+        if (tone == "event") { return Theme.dark ? #78350f : #fef3c7; }
+        if (tone == "block") { return #7f1d1d; }
+        if (tone == "off") { return Theme.dark ? #7f1d1d : #fecaca; }
+        if (tone == "lib" || tone == "tiers") { return Theme.dark ? #312e81 : #e0e7ff; }
+        if (tone == "drift") { return #b91c1c; }
+        if (tone == "tier:Direct") { return #15803d; }
+        if (tone == "tier:Standard") { return #a16207; }
+        if (tone == "tier:Guarded") { return #b91c1c; }
+        if (tone == "board:Active") { return #1d4ed8; }
+        if (tone == "board:Blocked") { return #b91c1c; }
+        if (tone == "board:Pending") { return #a16207; }
+        if (tone == "board:Done") { return #15803d; }
+        if (tone == "board:Canceled") { return #64748b; }
+        return #00000033;
+    }
+
+    public pure function badge-fg(tone: string) -> color {
+        if (tone == "event") { return Theme.dark ? #fef3c7 : #78350f; }
+        if (tone == "off") { return Theme.dark ? #fecaca : #7f1d1d; }
+        if (tone == "lib") { return Theme.dark ? #e0e7ff : #3730a3; }
+        if (tone == "tiers") { return Theme.dark ? #e0e7ff : #312e81; }
+        return #ffffff;
+    }
+
+    public pure function fill(kind: string, disabled: bool) -> color {
+        if (disabled) { return Theme.kind-disabled; }
+        if (kind == "cluster") { return Theme.dark ? #475569 : #334155; }
+        return Theme.kind-color(kind);
+    }
+
+    public pure function live-color(state: string) -> color {
+        if (state == "running") { return Theme.attention; }
+        if (state == "waiting") { return Theme.caution; }
+        if (state == "blocked") { return Theme.critical; }
+        return Theme.success;
+    }
+
+    public pure function edge-color(style: string) -> color {
+        if (style == "lit") { return Theme.dark ? #93c5fd : #1d4ed8; }
+        if (style == "off") { return Theme.dark ? #475569 : #cbd5e1; }
+        if (style == "dim") { return Theme.dark ? #33415580 : #94a3b833; }
+        return Theme.dark ? #64748b : #94a3b8;
+    }
+}
+
+// The node itself, drawn at `zoom`. Its parent places it and handles the pointer.
 export component GraphNode inherits Rectangle {
+    in property <GraphNodeData> node;
+    in property <float> zoom: 1;
+    in property <bool> hovered;
+    in property <bool> pulse;
+    property <length> u: 1px * zoom;
+    width: node.w * u;
+    height: node.h * u;
+    border-radius: 6 * u;
+    background: GraphLook.fill(node.kind, node.disabled);
+    border-width: node.selected ? max(2px, 2.5 * u) : node.hit ? max(2px, 2 * u) : node.disabled ? max(1px, 1.5 * u) : max(1px, 1 * u);
+    border-color: node.selected ? Theme.focus-ring : node.hit ? Theme.caution : node.disabled ? Theme.critical : #00000026;
+    opacity: node.dim ? 0.18 : node.disabled ? 0.8 : 1;
+    accessible-role: button;
+    accessible-label: (node.full != "" ? node.full : node.label) + (node.badge != "" ? ", " + node.badge : "") + (node.disabled ? ", " + @tr("switched off") : "");
+    accessible-item-selected: node.selected;
+    animate opacity { duration: Motion.reduce ? 0ms : 160ms; }
+
+    HorizontalLayout {
+        padding-left: 10 * u;
+        padding-right: node.badge != "" ? 4 * u : 10 * u;
+        spacing: 4 * u;
+        label := Text {
+            text: node.label;
+            color: Theme.on-kind;
+            font-size: 12 * u;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+            accessible-role: none;
+            // Struck through when switched off: the line, not the colour, says so.
+            if node.disabled: Rectangle {
+                x: -2 * u;
+                y: (parent.height - self.height) / 2;
+                width: min(parent.width, label.preferred-width) + 4 * u;
+                height: max(1px, 1.4 * u);
+                background: Theme.on-kind;
+            }
+        }
+        if node.badge != "": Rectangle {
+            y: (parent.height - self.height) / 2;
+            height: 17 * u;
+            width: badge-text.preferred-width + 8 * u;
+            border-radius: 4 * u;
+            background: GraphLook.badge-bg(node.tone);
+            horizontal-stretch: 0;
+            badge-text := Text {
+                text: node.badge;
+                color: GraphLook.badge-fg(node.tone);
+                font-size: 10.2 * u;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+    }
 }

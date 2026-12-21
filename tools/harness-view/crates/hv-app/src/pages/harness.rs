@@ -1,10 +1,239 @@
-//! The harness page's wiring. A stub of the skeleton slice; slice A1 owns this file.
+//! The Harness page: callbacks to `view::harness::Msg`, and the view into `HarnessState`. Also the
+//! two helpers the Maps page shares, because both pages draw on the same canvas: `SceneRows`
+//! (the canvas models, updated in place) and `send_viewport` (pan and zoom to the worker,
+//! throttled).
 
 use super::Ctx;
-use crate::state::UiState;
-use crate::AppWindow;
-use hv_core::view::harness::View;
+use crate::convert::{int, s};
+use crate::state::{Rows, UiState};
+use crate::worker::Cmd;
+use crate::{
+    AppWindow, Dialogs, GraphEdgeData, GraphLabelData, GraphLegendData, GraphListRow, GraphLiveData, GraphNodeData, HarnessState,
+    Selection,
+};
+use hv_core::layout::{Dir, Metrics, Scene, Viewport};
+use hv_core::view::harness::{ListRow, Msg, Status, View};
+use hv_core::view::Msg as PageMsg;
+use slint::ComponentHandle;
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::time::Duration;
 
-pub fn wire(_ui: &AppWindow, _ctx: &Ctx) {}
+/// The canvas models of one page.
+#[derive(Default)]
+pub struct SceneRows {
+    pub nodes: Rows<GraphNodeData>,
+    pub edges: Rows<GraphEdgeData>,
+    pub labels: Rows<GraphLabelData>,
+    pub live: Rows<GraphLiveData>,
+}
 
-pub fn apply(_ui: &AppWindow, _st: &mut UiState, _v: View) {}
+impl SceneRows {
+    pub fn sync(&self, sc: &Scene) {
+        self.nodes.sync(
+            sc.nodes
+                .iter()
+                .map(|n| GraphNodeData {
+                    id: s(&n.id),
+                    label: s(&n.label),
+                    full: s(&n.full),
+                    kind: s(&n.kind),
+                    x: n.x,
+                    y: n.y,
+                    w: n.w,
+                    h: n.h,
+                    badge: s(&n.badge),
+                    tone: s(&n.tone),
+                    disabled: n.disabled,
+                    selected: n.selected,
+                    dim: n.dim,
+                    lit: n.lit,
+                    hit: n.hit,
+                })
+                .collect(),
+        );
+        self.edges.sync(sc.buckets.iter().map(|b| GraphEdgeData { style: s(&b.style), commands: s(&b.d) }).collect());
+        self.labels.sync(sc.labels.iter().map(|l| GraphLabelData { x: l.x, y: l.y, text: s(&l.text) }).collect());
+        self.live.sync(
+            sc.live
+                .iter()
+                .map(|m| GraphLiveData { id: s(&m.id), state: s(&m.state), x: m.x, y: m.y, w: m.w, h: m.h })
+                .collect(),
+        );
+    }
+}
+
+#[derive(Default)]
+struct HarnessRows {
+    scene: SceneRows,
+    legend: Rows<GraphLegendData>,
+    list: Rows<GraphListRow>,
+    matches: Rows<GraphListRow>,
+}
+
+thread_local! {
+    static ROWS: HarnessRows = HarnessRows::default();
+    /// The viewport last sent to the worker, and the one waiting for the throttle.
+    static SENT: RefCell<Option<Viewport>> = const { RefCell::new(None) };
+    static PENDING: Rc<RefCell<Option<Viewport>>> = Rc::new(RefCell::new(None));
+}
+
+/// Up to this many nodes every node stays in the canvas model, so a pan never waits for the
+/// worker; above it, only the visible set does.
+pub const ALL_NODES_UP_TO: i32 = 400;
+
+/// Tell the worker what part of a graph of `total` nodes is on screen, at most once a frame, and
+/// only when the visible set could change: a pan smaller than half the margin the scene keeps
+/// around the viewport, or a small zoom, cannot bring a new node in.
+pub fn send_viewport(ctx: &Ctx, total: i32, vp: Viewport) {
+    let want = if total <= ALL_NODES_UP_TO { Viewport::default() } else { vp };
+    let last = SENT.with(|s| *s.borrow());
+    if let Some(l) = last {
+        let near = if want.width == 0.0 || l.width == 0.0 {
+            want == l
+        } else {
+            let slack = hv_core::layout::VISIBLE_MARGIN / 2.0 / want.zoom.max(0.01);
+            (want.x - l.x).abs() < slack
+                && (want.y - l.y).abs() < slack
+                && (want.zoom / l.zoom - 1.0).abs() < 0.1
+                && (want.width - l.width).abs() < hv_core::layout::VISIBLE_MARGIN / 2.0
+                && (want.height - l.height).abs() < hv_core::layout::VISIBLE_MARGIN / 2.0
+        };
+        if near {
+            return;
+        }
+    }
+    let pending = PENDING.with(Rc::clone);
+    let was_waiting = pending.borrow_mut().replace(want).is_some();
+    if was_waiting {
+        return;
+    }
+    let ctx = ctx.clone();
+    slint::Timer::single_shot(Duration::from_millis(16), move || {
+        if let Some(v) = pending.borrow_mut().take() {
+            SENT.with(|s| *s.borrow_mut() = Some(v));
+            ctx.send(Cmd::Viewport(v));
+        }
+    });
+}
+
+fn msg(m: Msg) -> Cmd {
+    Cmd::Page(PageMsg::Harness(m))
+}
+
+pub fn wire(ui: &AppWindow, ctx: &Ctx) {
+    let g = ui.global::<HarnessState>();
+    ROWS.with(|r| {
+        g.set_nodes(r.scene.nodes.model());
+        g.set_edges(r.scene.edges.model());
+        g.set_labels(r.scene.labels.model());
+        g.set_live(r.scene.live.model());
+        g.set_legend(r.legend.model());
+        g.set_list(r.list.model());
+        g.set_matches(r.matches.model());
+    });
+    let (c, weak) = (ctx.clone(), ui.as_weak());
+    g.on_select(move |id| {
+        if let Some(ui) = weak.upgrade() {
+            ui.global::<Selection>().set_node(id.clone());
+        }
+        c.send(msg(Msg::Select(id.to_string())));
+    });
+    let c = ctx.clone();
+    g.on_step(move |d| {
+        if let Some(d) = Dir::parse(&d) {
+            c.send(msg(Msg::Step(d)));
+        }
+    });
+    let c = ctx.clone();
+    g.on_set_search(move |q| c.send(msg(Msg::Search(q.to_string()))));
+    let c = ctx.clone();
+    g.on_show_kind(move |k, on| c.send(msg(Msg::ShowKind(k.to_string(), on))));
+    let c = ctx.clone();
+    g.on_set_arrangement(move |a| c.send(msg(Msg::SetArrangement(a.to_string()))));
+    let c = ctx.clone();
+    g.on_show_list(move |on| c.send(msg(Msg::ShowList(on))));
+    let c = ctx.clone();
+    g.on_metrics(move |cell, wide| c.send(msg(Msg::Metrics(Metrics { cell, wide, ..Metrics::default() }))));
+    let c = ctx.clone();
+    g.on_moved(move |id, x, y| c.send(msg(Msg::Moved { id: id.to_string(), x, y })));
+    let c = ctx.clone();
+    g.on_reset_positions(move || c.send(msg(Msg::ResetPositions)));
+    let (c, weak) = (ctx.clone(), ui.as_weak());
+    g.on_viewport(move |x, y, width, height, zoom| {
+        let Some(ui) = weak.upgrade() else { return };
+        let total = ui.global::<HarnessState>().get_total();
+        send_viewport(&c, total, Viewport { x, y, width, height, zoom });
+    });
+    let weak = ui.as_weak();
+    g.on_open_repo(move || {
+        if let Some(ui) = weak.upgrade() {
+            ui.global::<Dialogs>().set_open(s("repo"));
+        }
+    });
+    // The worker reports the selection back after a step; the detail pane follows `Selection`.
+}
+
+pub fn list_rows(rows: &[ListRow]) -> Vec<GraphListRow> {
+    rows.iter()
+        .map(|r| GraphListRow {
+            id: s(&r.id),
+            label: s(&r.label),
+            kind: s(&r.kind),
+            kind_label: s(&r.kind_label),
+            badge: s(&r.badge),
+            tone: s(&r.tone),
+            disabled: r.disabled,
+            selected: r.selected,
+        })
+        .collect()
+}
+
+pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
+    let g = ui.global::<HarnessState>();
+    g.set_status(match v.status {
+        Status::Loading => 0,
+        Status::Empty => 1,
+        Status::Normal => 2,
+        Status::Error => 3,
+    });
+    g.set_message(s(&v.message));
+    g.set_content_width(v.scene.width);
+    g.set_content_height(v.scene.height);
+    g.set_total(int(v.scene.total as i64));
+    g.set_arrangement(s(v.arrangement.as_str()));
+    g.set_list_mode(v.list_mode);
+    g.set_search(s(&v.search));
+    g.set_match_count(int(v.match_count as i64));
+    g.set_selected(s(&v.selected));
+    g.set_selected_label(s(&v.selected_label));
+    g.set_hidden_nodes(int(v.hidden_nodes as i64));
+    g.set_diagnostics(s(v.diagnostics.join(" ")));
+    // A step on the worker moved the selection: the detail pane follows it.
+    let sel = ui.global::<Selection>();
+    if !v.selected.is_empty() && sel.get_node() != v.selected.as_str() {
+        sel.set_node(s(&v.selected));
+    }
+    ROWS.with(|r| {
+        r.scene.sync(&v.scene);
+        r.legend.sync(
+            v.legend
+                .iter()
+                .map(|l| GraphLegendData {
+                    kind: s(&l.kind),
+                    label: s(&l.label),
+                    count: int(l.count as i64),
+                    shown: l.shown,
+                    present: l.present,
+                })
+                .collect(),
+        );
+        r.list.sync(list_rows(&v.list));
+        r.matches.sync(list_rows(&v.matches));
+    });
+    // The fitted view follows a new repository, arrangement or filter, not every rebuild. Set
+    // last, after the content size it fits.
+    g.set_fit_key((v.fit_key as u32) as i32);
+    // A dropped node has its new place in this view.
+    g.set_drag_id(s(""));
+}

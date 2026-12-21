@@ -1,5 +1,330 @@
-// The graph canvas shared by the Harness and Maps pages (ADR 0007). A stub of the skeleton
-// slice; slice A1 owns this file.
+// The graph canvas shared by the Harness and Maps pages (ADR 0007, point 4).
+//
+// - Edges arrive batched: one SVG path per style, in layout units. Each is one `Path` whose view
+//   box is the part of the layout on screen, so a pan or a zoom changes two numbers and no path.
+// - Nodes are real elements, and only the ones near the viewport are in the model (the worker
+//   answers a viewport change with the visible set, never with a new layout).
+// - Pan by dragging the background, zoom with the wheel or the buttons, drag a node to move it
+//   (when `draggable`), click to select, double-click or Enter to open, arrows to move along
+//   edges, Escape to close or clear.
+
+import { Palette } from "std-widgets.slint";
+import { Theme, Motion, InputMode } from "../common/theme.slint";
+import { ActBtn } from "../common/button.slint";
+import { GraphNode, GraphNodeData, GraphEdgeData, GraphLabelData, GraphLiveData, GraphLook } from "node.slint";
 
 export component GraphCanvas inherits Rectangle {
+    in property <[GraphNodeData]> nodes;
+    in property <[GraphEdgeData]> edges;
+    in property <[GraphLabelData]> labels;
+    in property <[GraphLiveData]> live;
+    // The layout's size, in layout units.
+    in property <float> content-width;
+    in property <float> content-height;
+    // A new value fits the picture to the canvas again.
+    in property <int> fit-key;
+    in property <bool> draggable: true;
+    // True while a trace is shown: its edges pulse.
+    in property <bool> traced;
+    in-out property <float> zoom: 1;
+    in-out property <length> pan-x;
+    in-out property <length> pan-y;
+    // The node being dragged and how far; the page clears `drag-id` when the moved layout arrives.
+    in-out property <string> drag-id;
+    in-out property <length> drag-dx;
+    in-out property <length> drag-dy;
+
+    callback select(string);
+    callback activate(string);
+    callback escape();
+    // "left", "right", "up" or "down".
+    callback step(string);
+    // A node was dropped: its id and its new centre in layout units.
+    callback moved(string, float, float);
+    // The layout x and y at the top-left corner, the canvas size and the zoom.
+    callback viewport(float, float, float, float, float);
+    callback reset-positions();
+
+    // The user panned or zoomed since the last fit: a resize then keeps their view.
+    property <bool> touched;
+    property <bool> dragging;
+    property <length> start-x;
+    property <length> start-y;
+    property <bool> panned;
+    property <bool> pulse;
+
+    clip: true;
+    background: Theme.dark ? #1a1a1a : #fbfbfb;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.card-border;
+    accessible-role: list;
+    accessible-label: @tr("Graph");
+
+    public function fit() {
+        if (root.content-width <= 0 || root.width <= 0) {
+            return;
+        }
+        root.zoom = clamp(min(root.width / (root.content-width * 1px), root.height / (root.content-height * 1px)), 0.15, 1.0);
+        root.pan-x = (root.width - root.content-width * 1px * root.zoom) / 2;
+        root.pan-y = (root.height - root.content-height * 1px * root.zoom) / 2;
+        root.touched = false;
+        root.notify();
+    }
+
+    public function zoom-by(f: float, cx: length, cy: length) {
+        root.touched = true;
+        let z = clamp(root.zoom * f, 0.15, 3.0);
+        root.pan-x = cx - (cx - root.pan-x) * z / root.zoom;
+        root.pan-y = cy - (cy - root.pan-y) * z / root.zoom;
+        root.zoom = z;
+    }
+
+    function notify() {
+        root.viewport(-root.pan-x / root.zoom / 1px, -root.pan-y / root.zoom / 1px, root.width / 1px, root.height / 1px, root.zoom);
+    }
+
+    init => {
+        root.fit();
+    }
+    changed fit-key => {
+        root.fit();
+    }
+    changed width => {
+        if (!root.touched) {
+            root.fit();
+        } else {
+            root.notify();
+        }
+    }
+    changed height => {
+        if (!root.touched) {
+            root.fit();
+        } else {
+            root.notify();
+        }
+    }
+    changed pan-x => {
+        root.notify();
+    }
+    changed pan-y => {
+        root.notify();
+    }
+    changed zoom => {
+        root.notify();
+    }
+
+    // The traced edges pulse slowly, unless the system asks for less motion.
+    Timer {
+        interval: 900ms;
+        running: root.traced && !Motion.reduce;
+        triggered => {
+            root.pulse = !root.pulse;
+        }
+    }
+
+    keys := FocusScope {
+        key-pressed(e) => {
+            InputMode.keyboard = true;
+            if (e.text == Key.LeftArrow) { root.step("left"); return accept; }
+            if (e.text == Key.RightArrow) { root.step("right"); return accept; }
+            if (e.text == Key.UpArrow) { root.step("up"); return accept; }
+            if (e.text == Key.DownArrow) { root.step("down"); return accept; }
+            if (e.text == Key.Escape) { root.escape(); return accept; }
+            if (e.text == "+" || e.text == "=") { root.zoom-by(1.2, root.width / 2, root.height / 2); return accept; }
+            if (e.text == "-") { root.zoom-by(1 / 1.2, root.width / 2, root.height / 2); return accept; }
+            if (e.text == "0") { root.fit(); return accept; }
+            reject
+        }
+
+        // The background: pan, wheel zoom, and a click that clears the selection.
+        bg := TouchArea {
+            mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.grab;
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down) {
+                    root.start-x = root.pan-x;
+                    root.start-y = root.pan-y;
+                    root.panned = false;
+                    keys.focus();
+                    InputMode.keyboard = false;
+                }
+                if (e.kind == PointerEventKind.up && !root.panned) {
+                    root.select("");
+                }
+            }
+            moved => {
+                if (self.pressed) {
+                    root.pan-x = root.start-x + self.mouse-x - self.pressed-x;
+                    root.pan-y = root.start-y + self.mouse-y - self.pressed-y;
+                    if (abs(self.mouse-x - self.pressed-x) + abs(self.mouse-y - self.pressed-y) > 4px) {
+                        root.panned = true;
+                        root.touched = true;
+                    }
+                }
+            }
+            scroll-event(e) => {
+                if (e.delta-y > 0) {
+                    root.zoom-by(1.1, self.mouse-x, self.mouse-y);
+                } else if (e.delta-y < 0) {
+                    root.zoom-by(1 / 1.1, self.mouse-x, self.mouse-y);
+                }
+                accept
+            }
+        }
+
+        for e in root.edges: Path {
+            x: 0;
+            y: 0;
+            width: root.width;
+            height: root.height;
+            viewbox-x: -root.pan-x / root.zoom / 1px;
+            viewbox-y: -root.pan-y / root.zoom / 1px;
+            viewbox-width: root.width / root.zoom / 1px;
+            viewbox-height: root.height / root.zoom / 1px;
+            clip: true;
+            commands: e.commands;
+            fill: transparent;
+            stroke: GraphLook.edge-color(e.style);
+            stroke-width: e.style == "lit" ? 2.2px : 1.2px;
+            opacity: e.style == "lit" && root.pulse ? 0.55 : 1;
+            animate opacity { duration: 850ms; easing: ease-in-out; }
+        }
+
+        for l in root.labels: Rectangle {
+            x: root.pan-x + l.x * root.zoom * 1px - self.width / 2;
+            y: root.pan-y + l.y * root.zoom * 1px - self.height / 2;
+            width: lt.preferred-width + 10px * root.zoom;
+            height: 16px * root.zoom;
+            border-radius: 8px * root.zoom;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: GraphLook.edge-color("lit");
+            lt := Text {
+                text: l.text;
+                font-size: 10px * root.zoom;
+                color: GraphLook.edge-color("lit");
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        for n in root.nodes: GraphNode {
+            node: n;
+            zoom: root.zoom;
+            x: root.pan-x + n.x * root.zoom * 1px + (n.id == root.drag-id ? root.drag-dx : 0px);
+            y: root.pan-y + n.y * root.zoom * 1px + (n.id == root.drag-id ? root.drag-dy : 0px);
+            accessible-action-default => {
+                root.select(n.id);
+                root.activate(n.id);
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                pointer-event(e) => {
+                    if (e.kind == PointerEventKind.down) {
+                        root.drag-id = n.id;
+                        root.drag-dx = 0;
+                        root.drag-dy = 0;
+                        root.dragging = false;
+                        keys.focus();
+                        InputMode.keyboard = false;
+                    }
+                    if (e.kind == PointerEventKind.up) {
+                        if (root.dragging && root.draggable) {
+                            root.moved(n.id, n.x + n.w / 2 + root.drag-dx / root.zoom / 1px, n.y + n.h / 2 + root.drag-dy / root.zoom / 1px);
+                        } else {
+                            root.drag-id = "";
+                            root.select(n.id);
+                        }
+                        root.dragging = false;
+                    }
+                }
+                moved => {
+                    if (self.pressed && root.draggable) {
+                        root.drag-dx += self.mouse-x - self.pressed-x;
+                        root.drag-dy += self.mouse-y - self.pressed-y;
+                        if (abs(root.drag-dx) + abs(root.drag-dy) > 4px) {
+                            root.dragging = true;
+                        }
+                    }
+                }
+                double-clicked => {
+                    root.activate(n.id);
+                }
+            }
+        }
+
+        // Live marks over the nodes, so their words are never covered.
+        for m in root.live: Rectangle {
+            x: root.pan-x + (m.x - 4) * root.zoom * 1px;
+            y: root.pan-y + (m.y - 4) * root.zoom * 1px;
+            width: (m.w + 8) * root.zoom * 1px;
+            height: (m.h + 8) * root.zoom * 1px;
+            border-radius: 9px * root.zoom;
+            border-width: 2px;
+            border-color: GraphLook.live-color(m.state);
+            // The state in words above the node: never colour alone.
+            Rectangle {
+                x: 0;
+                y: -self.height;
+                width: lw.preferred-width + 8px * root.zoom;
+                height: 13px * root.zoom;
+                border-radius: 3px * root.zoom;
+                background: GraphLook.live-color(m.state);
+                lw := Text {
+                    text: m.state == "running" ? @tr("running") : m.state == "waiting" ? @tr("waiting")
+                        : m.state == "blocked" ? @tr("blocked") : @tr("done");
+                    font-size: 9.5px * root.zoom;
+                    color: Theme.dark ? #111827 : #ffffff;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        // Zoom controls, bottom right, on a surface so they stay readable over the graph.
+        Rectangle {
+            x: root.width - self.width - 8px;
+            y: root.height - self.height - 8px;
+            width: controls.preferred-width;
+            height: controls.preferred-height;
+            background: Theme.surface.with-alpha(0.92);
+            border-radius: 6px;
+            border-width: 1px;
+            border-color: Theme.card-border;
+            controls := HorizontalLayout {
+            padding: 2px;
+            spacing: 2px;
+            ActBtn {
+                kind: "subtle";
+                text: "+";
+                tip: @tr("Zoom in (+)");
+                clicked => { root.zoom-by(1.2, root.width / 2, root.height / 2); }
+            }
+            ActBtn {
+                kind: "subtle";
+                text: "-";
+                tip: @tr("Zoom out (-)");
+                clicked => { root.zoom-by(1 / 1.2, root.width / 2, root.height / 2); }
+            }
+            ActBtn {
+                kind: "subtle";
+                text: @tr("Fit");
+                tip: @tr("Fit the whole graph (0)");
+                clicked => { root.fit(); }
+            }
+            if root.draggable: ActBtn {
+                kind: "subtle";
+                text: @tr("Reset positions");
+                tip: @tr("Put every dragged node back where the layout places it");
+                clicked => { root.reset-positions(); }
+            }
+            }
+        }
+
+        if keys.has-focus && InputMode.keyboard: Rectangle {
+            border-width: Theme.focus-ring-width;
+            border-radius: 8px;
+            border-color: Theme.focus-ring;
+        }
+    }
 }
