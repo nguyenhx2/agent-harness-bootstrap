@@ -90,6 +90,11 @@ impl SnapshotService {
         &self.root
     }
 
+    /// What the builds since the last call read from disk.
+    pub fn take_counts(&mut self) -> scan::files::Counts {
+        self.files.take_counts()
+    }
+
     pub fn current(&self) -> Arc<Snapshot> {
         self.current.clone()
     }
@@ -124,11 +129,10 @@ fn build(root: &Path, generation: u64, files: &mut Files) -> Result<Snapshot, Co
     }
     // Repository text reaches every line of the scanner; a panic there must cost one rebuild,
     // not the window.
-    let r = root.to_path_buf();
     let fx = &*files;
     let built = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
         let graph = scan::scan_with(fx);
-        let assessment = assess::assess(&r, &graph);
+        let assessment = assess::assess_cached(fx, &graph, None);
         (graph, assessment)
     }));
     if built.is_err() {

@@ -2,11 +2,8 @@
 
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::Path;
 
-use super::text::frontmatter_tree;
-use super::md_stems_live as md_stems;
 use super::{rel, Build};
 
 /// Pull the hook script name out of a registration command string.
@@ -116,11 +113,16 @@ pub fn hook_regs(source: &str, hooks: &Value) -> Vec<HookReg> {
 /// assessment, which must see a registration whose hook file is missing - and
 /// a missing file produces no node to find it through.
 pub fn agent_hook_regs(root: &Path) -> Vec<HookReg> {
+    agent_hook_regs_with(&super::Files::new(root))
+}
+
+/// `agent_hook_regs` read through a scan's file cache.
+pub fn agent_hook_regs_with(fx: &super::Files) -> Vec<HookReg> {
+    let root = fx.root();
     let mut out = Vec::new();
-    for name in md_stems(&root.join(".claude/agents")) {
-        let text = fs::read_to_string(root.join(".claude/agents").join(format!("{name}.md")))
-            .unwrap_or_default();
-        if let Some(h) = frontmatter_tree(&text).get("hooks") {
+    let b = super::Build::reader(fx);
+    for name in b.md_stems(&root.join(".claude/agents")) {
+        if let Some(h) = b.frontmatter_tree(&root.join(".claude/agents").join(format!("{name}.md"))).get("hooks") {
             out.extend(hook_regs(&format!("agent:{name}"), h));
         }
     }

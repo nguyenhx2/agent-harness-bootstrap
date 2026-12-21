@@ -38,6 +38,8 @@ pub struct Entry {
 
 #[derive(Debug, Clone)]
 struct Text {
+    /// Whether `fs::metadata` answered when the file was read.
+    exists: bool,
     size: u64,
     time: Option<SystemTime>,
     /// None when the file cannot be read as UTF-8 text (what `read_to_string` refuses).
@@ -100,9 +102,12 @@ fn stat(p: &Path) -> (u64, Option<SystemTime>) {
 }
 
 fn read(p: &Path) -> Text {
-    let (size, time) = stat(p);
+    let (exists, size, time) = match std::fs::metadata(p) {
+        Ok(m) => (true, m.len(), m.modified().ok()),
+        Err(_) => (false, 0, None),
+    };
     let text = std::fs::read_to_string(p).ok().map(Arc::from);
-    Text { size, time, text }
+    Text { exists, size, time, text }
 }
 
 fn list(dir: &Path) -> Option<Arc<Vec<Entry>>> {
@@ -163,6 +168,13 @@ impl Files {
         let out = t.text.clone();
         self.texts.borrow_mut().insert(k, t);
         out
+    }
+
+    /// The size of `p` as it was when its text was read (`fs::metadata(p).len()`), None when
+    /// it does not exist.
+    pub fn size(&self, p: &Path) -> Option<u64> {
+        self.text(p);
+        self.texts.borrow().get(&self.key(p)).and_then(|t| t.exists.then_some(t.size))
     }
 
     /// `fs::read_dir(dir)`, every entry, from the cache when it can be trusted.

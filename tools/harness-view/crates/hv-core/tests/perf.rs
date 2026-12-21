@@ -1,9 +1,11 @@
 //! Slice A3 performance budget (issue #92): on a generated harness of about 2,000 nodes, a cold
 //! scan takes under 500 ms and a warm one - after the watcher names one changed file - under
-//! 50 ms, in a release build (`cargo test --release -p hv-core --test perf`). A debug build is
-//! too slow for absolute budgets, so there the test checks what the budget rests on: a warm
-//! scan reads only the changed file, and is faster than a cold one. Either way
-//! the warm graph must equal a clean scan, and bypassing the cache turns the test red.
+//! 50 ms, and the whole snapshot rebuild (scan, assessment, model) after that edit under 100 ms,
+//! in a release build (`cargo test --release -p hv-core --test perf`). A debug build is too slow
+//! for absolute budgets, so there the test checks what the budgets rest on: a warm rebuild reads
+//! only the changed file, and is faster than a cold one. Either way the warm graph must equal a
+//! clean scan, and the test runs the same edit with the cache bypassed and requires its own
+//! check to turn that down.
 
 use hv_core::testkit::Sandbox;
 use std::path::Path;
@@ -109,17 +111,50 @@ fn a_warm_scan_is_within_budget_and_reads_only_what_changed() {
         assert!(warm.as_millis() < WARM_BUDGET_MS, "warm scan took {warm:?}, budget {WARM_BUDGET_MS} ms");
     }
 
-    // The whole snapshot (scan, assessment, typed model), for the record: the assessment is not
-    // cached and is reported, not budgeted, here.
+    // The whole snapshot (scan, assessment, typed model, graph bytes) after a one-file edit: the
+    // path the app takes on every save, inside the 1-second budget of S1 with a wide margin.
     let mut svc = hv_core::snapshot::SnapshotService::open(&root).unwrap();
+    svc.take_counts();
+    let mut snap = std::time::Duration::MAX;
+    for i in 0..10 {
+        let p = root.join(".claude/agents/seat-0007.md");
+        let old = std::fs::read_to_string(&p).unwrap();
+        std::fs::write(&p, format!("{old}\nLine {i}.\n")).unwrap();
+        let t = Instant::now();
+        svc.rebuild(&[p]).unwrap();
+        let took = t.elapsed();
+        snap = snap.min(took);
+        let verdict = snapshot_verdict(svc.take_counts(), took);
+        // Only the read count can be held to on every run; time is held to on the best one.
+        assert!(verdict.as_ref().map_or_else(|e| !e.starts_with("read"), |_| true), "{verdict:?}");
+    }
+    let snap_verdict = snapshot_verdict(hv_core::scan::files::Counts { reads: 1, listings: 1 }, snap);
+    // The same edit with the cache bypassed (`rebuild(&[])`, what a watcher error does): the
+    // check must turn it down, or it could not tell a cached rebuild from a clean one.
     let p = root.join(".claude/agents/seat-0007.md");
     let old = std::fs::read_to_string(&p).unwrap();
-    std::fs::write(&p, format!("{old}\nOne more line.\n")).unwrap();
+    std::fs::write(&p, format!("{old}\nBypassed.\n")).unwrap();
     let t = Instant::now();
-    svc.rebuild(&[p]).unwrap();
-    let snap = t.elapsed();
-    let g = hv_core::scan::scan(&root);
-    let t = Instant::now();
-    let _ = hv_core::assess::assess(&root, &g);
-    eprintln!("warm snapshot rebuild {snap:?}, of which the assessment about {:?}", t.elapsed());
+    let rebuilt = svc.rebuild(&[]).unwrap();
+    let bypassed = snapshot_verdict(svc.take_counts(), t.elapsed());
+    assert!(*rebuilt.graph_json == *hv_core::scan::to_canonical_json(&hv_core::scan::scan(&root)));
+    eprintln!("warm snapshot rebuild {snap:?}; with the cache bypassed: {bypassed:?}");
+    assert!(bypassed.is_err(), "a rebuild that bypassed the cache passed the check");
+    if !cfg!(debug_assertions) {
+        snap_verdict.unwrap();
+    }
+}
+
+const SNAPSHOT_BUDGET_MS: u128 = 100;
+
+/// A snapshot rebuild after one edit passes when it read at most two files and (in a release
+/// build) took under `SNAPSHOT_BUDGET_MS`.
+fn snapshot_verdict(c: hv_core::scan::files::Counts, took: std::time::Duration) -> Result<(), String> {
+    if c.reads > 2 {
+        return Err(format!("read {} files for a one-file edit", c.reads));
+    }
+    if !cfg!(debug_assertions) && took.as_millis() >= SNAPSHOT_BUDGET_MS {
+        return Err(format!("took {took:?}, budget {SNAPSHOT_BUDGET_MS} ms"));
+    }
+    Ok(())
 }
