@@ -17,7 +17,7 @@ fn usage() -> ! {
          usage:\n  \
          harness-view scan  [path] [-o out.json]   write .claude/state/harness-graph.json\n  \
          harness-view serve [path] [--port 7420]   local web UI (Flow + Graph views, toggles)\n  \
-         harness-view watch [path]                 rebuild the graph on .claude/ or docs/ changes\n  \
+         harness-view watch [path]                 rebuild the graph when a scanner input changes\n  \
          harness-view assess [path] [--json] [--lang ja] [--since prev.json] [--purpose code,docs]\n  \
                                                    score the harness; exit 1 on a high finding\n  \
          harness-view rubric [--lang ja]           print the rubric every score comes from\n  \
