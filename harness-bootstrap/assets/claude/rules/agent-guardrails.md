@@ -70,6 +70,7 @@ None of the following happens without an explicit, in-session request from the u
 specific action. An inference from context is not a request. Before asking, enumerate exactly
 what the action will destroy.
 
+- Branch deletion, history rewrite, or any force push (the hook blocks only protected branches).
 {{#IF_PURPOSE_CODE}}- Database reset, destructive migration, mass delete or update without a bounded predicate.
 - Any deploy, release, or promotion to an environment.
 - Skipping, disabling, or editing a CI check to make a pipeline pass.

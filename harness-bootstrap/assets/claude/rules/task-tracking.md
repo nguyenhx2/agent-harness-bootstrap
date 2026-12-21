@@ -17,6 +17,8 @@ report.
 frontmatter, the folder, the board row and the session-log row together. Never hand-edit a
 `status:` field or a Status cell. Verbs: `new`, `move TASK-NNN <state> --note "..."`, `attempt`,
 `log`, `checkpoint`, `resume`, `check`; `task.py <verb> --help` lists the flags.
+Before you stop or hand a task off, write a checkpoint with the next step:
+`task.py checkpoint TASK-NNN --next "..."`.
 
 Log one row per completed unit - a dispatch outcome, a gate run, a decision, a status change - not
 per tool call. **A gate counts as passed only when a log row records the run**; anything else is a
