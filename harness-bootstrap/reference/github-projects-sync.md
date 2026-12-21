@@ -45,6 +45,24 @@ Every managed issue body starts with a marker line that repeats the base and the
 the map is stale (a bot PR not merged yet) or lost, the marker is the recovery path:
 `gh-sync.py pull --rebuild-map` rebuilds the map from the markers alone.
 
+## Intake (question 12a)
+
+Asked only when question 11 gave `pr_cli` on GitHub, with `gh` installed and authenticated. No is
+first and the default, and the express path takes it. Yes asks six follow-ups in one call:
+
+| | Follow-up | Default | Goes to |
+|---|---|---|---|
+| a | project owner | `@me` (`setup` stores the login) | `.claude/gh-sync.json` |
+| b | project: create from the template, or an existing project number | the template | `.claude/gh-sync.json` |
+| c | repository for the issues | this one | `.claude/gh-sync.json` |
+| d | which side wins a status changed on both | the repo | `.claude/gh-sync.json` |
+| e | milestones for phases | No (the only answer this version implements) | `.claude/gh-sync.json` |
+| f | also sync from CI | No | flag `gh_sync_ci`, var `{{BOARD_REPO}}` |
+
+`{{BOARD_REPO}}` is the owner/name of this repository (from `git remote get-url origin`): the
+workflow runs only there, never in a fork, wherever the issues live. CI needs a secret the user
+creates (see Tokens).
+
 ## Setup
 
 Intake runs, after scaffolding: `gh-sync.py setup`, then `gh-sync.py plan`, shows the plan, and
@@ -64,6 +82,9 @@ action anyone sees.
    user agrees, with every existing option sent back with its id - the API replaces the whole
    option list, and an option sent without its id loses every item's value.
 4. Creates the labels `task`, `phase`, `needs-human` and writes the config and an empty map.
+
+Done when `python .claude/scripts/gh-sync.py --self-test` and `gh-sync.py check` both exit 0. A
+task with no issue yet is reported as `info` by `check`, so a board that has not been pushed passes.
 
 The template project (owned by the skill's maintainer) has Status options Planned, Active,
 Blocked, Pending, Done; Priority P0, P1, P2; text fields Task ID and Owner seat; and the views
@@ -136,3 +157,42 @@ user chose `unlink --all`, and it reminds the user to delete the CI secret thems
 - About 25 of the 5,000 hourly GraphQL points read a 200-task board. A run stops before writing
   when fewer than 200 points remain, and creates at most 400 issues per run.
 - Milestones for phases are not in this version.
+
+## Departures from the design
+
+- **Task base keeps the last agreed Status option (`option`).** The design stored only the agreed
+  status. A Pending task whose issue is closed as not planned then read a stale option as a change
+  on GitHub and reopened it. The map entry gains `option`; `derive_status` compares the option with
+  it when present, and falls back to the state comparison otherwise. `--rebuild-map` leaves it out
+  (markers do not carry it), which only costs that fallback.
+- **Task file links use `blob/HEAD/`**, not the branch, so the managed body hashes the same offline
+  (`status`) and online.
+- **`check` reports a task with no map entry as info**, not a finding, and `/harness-tune`'s check
+  uses the same level: `check` passes right after `setup`, before the first push.
+- **The workflow's job guard is this repository (`{{BOARD_REPO}}`)**, not the issues repository,
+  so issues kept in another repository still sync.
+- **A removed item keeps its entry with `"removed": true`** (X6), so a later run reports it once
+  and does not re-add it.
+- **The foreign-project fixture adds Blocked and Pending options**: five states and an unmapped
+  option cannot fit the five options recorded by the spike; `setup` adds the two on a real project.
+- **A task created directly as Done gets a second marker write** (rev 2) once its close is
+  confirmed, so the marker never claims a state GitHub has not reached.
+- **`pull` executes the revert operations of a reject**, as `sync` does: leaving GitHub at a state
+  `task.py` refused would report the same reject on every run.
+- **`--prune` also re-renders a file whose gated blocks change** when the file is exactly what the
+  scaffolder wrote, so the design's separate "re-run the scaffolder" step is not needed for those;
+  an edited file is reported `CONFLICT` either way.
+- **The workflow detects board changes with `git status --porcelain -- docs/tasks`**, not
+  `git diff --quiet`, which misses a file the run created. The token check step reads the secret as
+  `TOKEN`, so the secret's name appears exactly three times (the off-state gate counts them).
+  When `gh pr create` is refused, the step prints the compare URL.
+- **Intake question 12a is one short paragraph** in `intake.md`; its follow-ups live above, so a
+  run that answers No reads nothing about sync beyond the question.
+- **The off-state gate exempts one string**: `"board-sync"` in `harness-check.py`'s command
+  catalog, which `check_integration.py` requires to list every shipped command. It is a name in a
+  list no session reads.
+- **Not built yet: the live test** (`GH_SYNC_LIVE=1`). It writes to GitHub, so these stay
+  unverified until it runs: several field writes in one request (`BATCH_FIELDS`), `createIssue`
+  with a parent linking in one call, adding an item already in the project, creating views on a
+  user-owned project, copying the template from another account, a fine-grained token on a
+  user-owned project, and re-closing an issue with a new reason.

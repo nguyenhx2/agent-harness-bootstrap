@@ -78,8 +78,9 @@ Flags gate conditional assets and blocks: exactly one of `windows` / `posix`; th
 `purpose_code`, `purpose_research`, `purpose_strategy`, `purpose_docs` (none means `purpose_code`);
 then `ui`, `db`, `db_engineer`, `db_seeder`, `ai`, `audit`, `tdd`, `ddd`, `light`, `unit`, `e2e`,
 `tests`, `deploy_ask`, `long`, `solo_review`, `merge_gate`, `hooks_strict`, `terse`, `rtk`, `pr_cli`,
-`target_cursor`, `target_codex`. What each one ships is in intake's vars table. The scaffolder
-refuses code-only flags without `purpose_code`, and derives `checker` itself.
+`gh_sync`, `gh_sync_ci`, `target_cursor`, `target_codex`. What each one ships is in intake's vars
+table. The scaffolder refuses code-only flags without `purpose_code`, `gh_sync` without `pr_cli` on
+GitHub, `gh_sync_ci` without `gh_sync`, and derives `checker` itself.
 
 Each `modules` entry renders a module `CLAUDE.md` (owner, scope, local invariants, commands; 40 lines
 at most), loaded only when files there are read. Put module- and path-specific guidance there or in
@@ -108,7 +109,8 @@ sentence that names a module, provider or brand comes from a `{{VAR}}` or an aut
 
 **6. Seed the board.** Seed `docs/tasks/master-plan.md` - in brownfield, Phase 1 from the
 analysis gap list, grouped into a few large tasks the user approves. The task lifecycle is
-[`reference/task-control.md`](reference/task-control.md), its single source.
+[`reference/task-control.md`](reference/task-control.md), its single source. With `gh_sync`, setup
+and its checks are in [`reference/github-projects-sync.md`](reference/github-projects-sync.md).
 
 **7. Verify** - each item as a real `Bash` call with its output shown; a check you did not run is
 not passed.
