@@ -69,7 +69,7 @@ jobs:
         env:
           PUPPETEER_EXECUTABLE_PATH: ${{ steps.chrome.outputs.chrome-path }}
           PUPPETEER_SKIP_DOWNLOAD: "true"
-        run: python scripts/check_mermaid.py
+        run: python scripts/check_mermaid.py --require
 
       # A skill's SKILL.md version, its own CHANGELOG.md, and the other skill's version can drift
       # apart independently - each is edited by hand. This is the sync check for all three, run on
@@ -169,7 +169,7 @@ jobs:
       # still attached, and on Windows it wrote CRLF against the Rust side's LF. Two scanners
       # that disagree are worse than one.
       - name: Both graph scanners must agree byte for byte
-        run: python scripts/check_graph_parity.py
+        run: python scripts/check_graph_parity.py --require
 
       # The application icon is compiled into the Windows .exe by build.rs. A missing or
       # truncated icon.ico fails that build on the release runner, long after the commit
@@ -181,6 +181,41 @@ jobs:
       # harness, ports it, and fires sample Cursor payloads at the adapter.
       - name: Port adapter must enforce (Cursor/Codex)
         run: python harness-bootstrap/scripts/port.py --self-test
+
+  # The eval proves each hook's verdict on known payloads; a linter reads the script itself, which
+  # is where a mis-quoted variable or a lost pipeline stage hides until an input nobody wrote a case
+  # for arrives. Both tools are installed here, as tools: no Python import, so the gates stay
+  # stdlib-only (repo-invariants.md section 1), and --require makes a missing tool a failure
+  # instead of a green skip.
+  #
+  # --warn-only is the rollout: the hooks carry findings that predate these gates, so for now
+  # they are reported as annotations without failing the job. Drop the flag once they are fixed.
+  hook-lint:
+    name: hook lint (shellcheck, PSScriptAnalyzer)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.13"
+
+      - name: Install shellcheck and PSScriptAnalyzer
+        run: |
+          command -v shellcheck >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q shellcheck; }
+          shellcheck --version | head -2
+          pwsh -NoProfile -NonInteractive -Command '
+            if (-not (Get-Module -ListAvailable -Name PSScriptAnalyzer)) {
+              Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+              Install-Module -Name PSScriptAnalyzer -Scope CurrentUser -Force
+            }
+            (Get-Module -ListAvailable -Name PSScriptAnalyzer | Select-Object -First 1).Version.ToString()'
+
+      - name: Every hook .sh file passes shellcheck
+        run: python scripts/check_shell.py --require --warn-only
+
+      - name: Every hook .ps1 file passes PSScriptAnalyzer
+        run: python scripts/check_ps.py --require --warn-only
 
   # The hooks are shell scripts, so the shell they meet decides whether they block. macOS ships
   # bash 3.2 (no associative arrays, no ${x,,}, no mapfile) and a BSD userland; Windows runs them

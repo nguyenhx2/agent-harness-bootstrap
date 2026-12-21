@@ -32,6 +32,8 @@ jobs:
         with:
           python-version: "3.13"
 
+      - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable
+
       - name: Resolve version from the tag
         id: v
         # The dispatch input reaches the shell through env, never by template expansion, so a
@@ -61,8 +63,24 @@ jobs:
       - name: Gate - preflight (semver, CHANGELOG section, manifest)
         run: python scripts/package.py --version "${{ steps.v.outputs.version }}" --check
 
-      - name: Gate - per-skill CHANGELOGs valid and carry this version
+      - name: Gate - versions, CHANGELOGs and manifests carry this version
         run: python scripts/validate_release.py "${{ steps.v.outputs.version }}"
+
+      # The plugins/ tree is what Cursor, Codex and the other Agent Plugins clients install. A
+      # release whose copy differs from the skills ships last month's instructions under this
+      # month's version number.
+      - name: Gate - the plugin tree matches the skills it packages
+        run: python scripts/build_plugins.py --check
+
+      # The viewer's whole test suite, not just a build. Before this gate a release could compile
+      # every binary while a failing Rust test went unnoticed, because nothing in any workflow ran
+      # `cargo test`.
+      - name: Gate - harness-view tests must pass
+        working-directory: tools/harness-view
+        run: cargo test --locked
+
+      - name: Gate - both graph scanners agree byte for byte
+        run: python scripts/check_graph_parity.py --require
 
       # --- build ---
 
@@ -231,19 +249,31 @@ jobs:
       # resource), and only the second one is what a user calls "the file's metadata".
       # Nothing asserted it before, and build.rs used to swallow a failed embed, so an
       # exe with blank or stale Properties could ship while every gate stayed green.
-      - name: Verify the exe file metadata carries the release version
+      # The licence is read from Cargo.toml for the same reason the version is: the
+      # Properties tab once said "MIT licensed" while the crate was AGPL-3.0-only.
+      - name: Verify the exe file metadata carries the release version and licence
         if: matrix.target == 'x86_64-pc-windows-msvc'
         shell: pwsh
         run: |
           $v = "${{ steps.v.outputs.version }}"
           $i = (Get-Item "tools/harness-view/target/${{ matrix.target }}/release/harness-view.exe").VersionInfo
-          "FileVersion=$($i.FileVersion) ProductVersion=$($i.ProductVersion) ProductName=$($i.ProductName)"
+          "FileVersion=$($i.FileVersion) ProductVersion=$($i.ProductVersion) ProductName=$($i.ProductName) LegalCopyright=$($i.LegalCopyright)"
           if ($i.FileVersion -ne $v -or $i.ProductVersion -ne $v) {
             Write-Error "VERSIONINFO says FileVersion=$($i.FileVersion) ProductVersion=$($i.ProductVersion), the release is $v - the Properties tab would lie about what this file is"
             exit 1
           }
           if ($i.ProductName -ne "harness-view") {
             Write-Error "ProductName=$($i.ProductName), expected harness-view"
+            exit 1
+          }
+          $m = Select-String -Path tools/harness-view/Cargo.toml -Pattern '^license\s*=\s*"([^"]+)"' | Select-Object -First 1
+          if (-not $m) {
+            Write-Error "tools/harness-view/Cargo.toml has no license = line to compare against"
+            exit 1
+          }
+          $lic = $m.Matches[0].Groups[1].Value
+          if (-not $i.LegalCopyright -or -not $i.LegalCopyright.Contains($lic)) {
+            Write-Error "LegalCopyright=$($i.LegalCopyright) does not name the crate licence $lic - the Properties tab would misstate the licence"
             exit 1
           }
 
