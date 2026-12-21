@@ -58,6 +58,27 @@ pub fn within_root(root: &Path, target: &Path) -> Result<PathBuf, String> {
     Ok(out)
 }
 
+/// A file the caller will REPLACE (atomically, by renaming a sibling over it):
+/// its directory must resolve inside `root`, and the file's own name is kept
+/// as is rather than followed. `within_root` follows a link in the last
+/// component too, which is right for a file edited in place but would turn a
+/// `harness-graph.json` that links to `README.md` into a write to `README.md`.
+/// Renaming onto the link replaces the link, so the link's target is never
+/// touched, wherever it points. The directory is created if missing, after it
+/// has been checked.
+pub fn replaceable_file(root: &Path, target: &Path) -> Result<PathBuf, String> {
+    let shown = target.strip_prefix(root).unwrap_or(target).display().to_string();
+    let (Some(name), Some(parent)) = (target.file_name(), target.parent()) else {
+        return Err(format!("refused: {shown} is not a file path"));
+    };
+    let dir = within_root(root, parent)?;
+    fs::create_dir_all(&dir).map_err(|e| format!("could not create {}: {e}", dir.display()))?;
+    // Checked again now that it exists, so a link planted while it was being
+    // created is seen too.
+    let dir = within_root(root, &dir)?;
+    Ok(dir.join(name))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
