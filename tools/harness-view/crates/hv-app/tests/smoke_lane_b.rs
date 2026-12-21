@@ -1,6 +1,6 @@
-//! Lane B's presets in the smoke harness (ADR 0009, slices B1 and B2): the Plan page, the detail
-//! pane and every editor dialog start, draw a window of the asked size in English and Japanese,
-//! and are not one flat colour. A separate file from tests/smoke.rs, which belongs to the skeleton.
+//! Lane B's presets in the smoke harness (ADR 0009, slices B1 to B3): the Plan page, the detail
+//! pane, every editor dialog and the Operations page with its dialogs start, draw a window of the
+//! asked size in English and Japanese, and are not one flat colour. A separate file from tests/smoke.rs, which belongs to the skeleton.
 //!
 //! The dev variables exist only in debug builds, so this test runs only there.
 
@@ -44,6 +44,10 @@ fn lane_b_presets_draw_at_every_width() {
         ("editors:reference", "ja", 375, 800),
         ("editors:instruction", "en", 1440, 900),
         ("editors:error", "ja", 1024, 768),
+        ("operations:normal", "en", 1440, 900),
+        ("operations:plan", "ja", 375, 800),
+        ("operations:running", "en", 1024, 768),
+        ("operations:handoff", "ja", 1440, 900),
     ];
     for (preset, lang, w, h) in cases {
         let (pw, ph, rgba) = snapshot(&sb, preset, lang, w, h);
