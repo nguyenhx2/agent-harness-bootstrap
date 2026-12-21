@@ -2781,9 +2781,9 @@ def run_fast_path_suite(repo: pathlib.Path, flavor: str, ps_bin: str | None) -> 
         results.append({"name": name, "hook": hook, "flavor": flavor, "want": 0, "got": got,
                         "status": "pass" if ok else "FAIL"})
 
-    def fire(hook: str, cmd: str) -> tuple[int, bool]:
+    def fire(hook: str, cmd: str, cwd: pathlib.Path | None = None) -> tuple[int, bool]:
         """(exit code, slow path seen)"""
-        payload = json.dumps({"cwd": repo.as_posix(), "hook_event_name": "PreToolUse",
+        payload = json.dumps({"cwd": (cwd or repo).as_posix(), "hook_event_name": "PreToolUse",
                               "session_id": "fast-path", "tool_name": "Bash",
                               "tool_input": {"command": cmd, "description": "x"}})
         rel = f".claude/hooks/{hook}.{flavor}"
@@ -2799,13 +2799,22 @@ def run_fast_path_suite(repo: pathlib.Path, flavor: str, ps_bin: str | None) -> 
         return pr.returncode, "SLOW-PATH" in pr.stdout
 
     (repo / ".claude/state/retry-budget").unlink(missing_ok=True)
+    # retry-budget's fast path reads the payload's cwd, and the exact decoder takes printable
+    # ASCII only: a non-ASCII repository path (PATH_CASE) is always decided by the full parse,
+    # which is correct and only slower. So its fast path is proven against an ASCII project root
+    # (one with .claude/ and no state file), the case it exists for.
+    ascii_root = None if repo.as_posix().isascii() else pathlib.Path(tempfile.mkdtemp())
+    if ascii_root is not None:
+        (ascii_root / ".claude").mkdir()
     for hook, cmd in FAST_PATH_HOOKS:
         name = f"fast path: {hook} decides `{cmd}` unparsed"
         if not (repo / f".claude/hooks/{hook}.{flavor}").is_file():
             rec(name, hook, False, -1)
             continue
-        rc, slow = fire(hook, cmd)
+        rc, slow = fire(hook, cmd, ascii_root if hook == "retry-budget" else None)
         rec(name, hook, rc == 0 and not slow, rc)
+    if ascii_root is not None:
+        shutil.rmtree(ascii_root, ignore_errors=True)
     # Non-ASCII text is refused by the exact decoder (json.dumps writes it as é), so it must
     # reach the JSON parser - and the probe must see that. With PATH empty the .sh flavor has no
     # parser, so it refuses (a blocking guard never fails open); the .ps1 flavor parses and
