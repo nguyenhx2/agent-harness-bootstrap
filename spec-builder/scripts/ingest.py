@@ -16,21 +16,27 @@ Output is one UTF-8 file at --out, with the boundaries the reader actually knows
 
 Every optional import is guarded and every failure names the fix. A source this cannot read
 exits 2 with the reason: per reference/elicitation.md that becomes an OI-nn in section 11,
-never a silent gap.
+never a silent gap. That includes a reader that returns NOTHING: an empty extraction is not an
+empty document, so it exits 2 and leaves an existing --out file exactly as it was. Plain text is
+decoded strictly (UTF-8 unless --encoding says otherwise): a CP932 or CP1252 file read as UTF-8
+with replacement characters would put invented text into a spec's evidence.
 
 Usage:
     python ingest.py <source> --via native|anydoc|markitdown|read --out text.txt
+    python ingest.py notes.txt --via read --encoding cp932 --out text.txt
     python ingest.py <scan.pdf> --via vision --render pages/
 """
 
 from __future__ import annotations
 
 import argparse
+import codecs
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 TEXT_LAYER_MIN_CHARS_PER_PAGE = 80
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp", ".tif", ".tiff")
@@ -162,9 +168,16 @@ def read_pptx(src: str) -> str:
     return "\n\n".join(parts)
 
 
-def read_plain(src: str) -> str:
-    with open(src, encoding="utf-8", errors="replace") as f:
-        return f.read()
+def read_plain(src: str, encoding: str = "utf-8") -> str:
+    try:
+        with open(src, encoding=encoding) as f:
+            return f.read()
+    except UnicodeDecodeError as e:
+        raise Unreadable(
+            f"{os.path.basename(src)} is not valid {encoding} ({e.reason} at byte {e.start}). "
+            f"If it is another encoding, say which: `--encoding cp932` (Japanese Windows), "
+            f"`--encoding cp1252` (Western Windows). Text decoded with substitutions would put "
+            f"characters the source never had into the spec.")
 
 
 NATIVE = {".pdf": read_pdf, ".docx": read_docx, ".xlsx": read_xlsx, ".xlsm": read_xlsx,
@@ -195,12 +208,14 @@ def render_pages(src: str, out_dir: str) -> list[str]:
 
 
 # ------------------------------------------------------------------ driver
-def extract(src: str, via: str) -> str:
+def extract(src: str, via: str, encoding: str = "utf-8") -> str:
     if re.match(r"^https?://", src, re.I):
         return via_markitdown(src)
+    if not os.path.isfile(src):
+        raise Unreadable(f"{src} does not exist or is not a file.")
     ext = os.path.splitext(src)[1].lower()
     if via == "read" or (via == "auto" and ext in PLAIN_EXT):
-        return read_plain(src)
+        return read_plain(src, encoding)
     if via == "anydoc":
         return via_anydoc(src)
     if via == "markitdown":
@@ -225,7 +240,15 @@ def main() -> int:
                     help="who owns the text layer (route_sources.py decides this)")
     ap.add_argument("--out", help="write the extracted text here")
     ap.add_argument("--render", help="vision route only: write page images here")
+    ap.add_argument("--encoding", default="utf-8",
+                    help="plain-text sources only: their encoding (default utf-8, decoded "
+                         "strictly)")
     a = ap.parse_args()
+    try:
+        codecs.lookup(a.encoding)
+    except LookupError:
+        sys.stderr.write(f"--encoding {a.encoding}: not an encoding Python knows.\n")
+        return 2
 
     try:
         if a.via == "vision":
@@ -239,7 +262,13 @@ def main() -> int:
             print("  Read them with a vision agent and say in the spec that the content "
                   "was read from pixels.")
             return 0
-        text = extract(a.source, a.via)
+        text = extract(a.source, a.via, a.encoding)
+        if not text.strip():
+            raise Unreadable(
+                f"the {a.via} reader returned no text. An empty extraction is not an empty "
+                f"document: the file is blank, image-only, or the reader failed quietly. Try "
+                f"another route (route_sources.py --prefer-markitdown, or --via vision for a "
+                f"scan), or ask the user for a text-bearing export.")
     except Unreadable as e:
         sys.stderr.write(f"UNREADABLE {os.path.basename(a.source) or a.source}: {e}\n")
         sys.stderr.write("  This is an OI-nn in section 11 naming the file, why it cannot "
@@ -249,19 +278,45 @@ def main() -> int:
     if not a.out:
         sys.stdout.write(text)
         return 0
-    parent = os.path.dirname(os.path.abspath(a.out))
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    with open(a.out, "w", encoding="utf-8", newline="\n") as f:
-        f.write(text)
-    stripped = text.strip()
-    print(f"{os.path.basename(a.source) or a.source}: {len(stripped)} chars via {a.via} "
+    write_atomically(a.out, text)
+    print(f"{os.path.basename(a.source) or a.source}: {len(text.strip())} chars via {a.via} "
           f"-> {a.out}")
-    if not stripped:
-        print("  WARNING: the reader returned nothing. An empty extraction is not an "
-              "empty document - treat it as unreadable and raise an OI-nn.")
     return 0
 
 
+def write_atomically(path: str, text: str) -> None:
+    """Write next to the destination, then rename: a failed write never truncates the old file."""
+    parent = os.path.dirname(os.path.abspath(path))
+    os.makedirs(parent, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".ingest-", dir=parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def cli() -> int:
+    """main() with one-line errors: an agent reads stderr, and a traceback is noise to it."""
+    try:
+        return main()
+    except KeyboardInterrupt:
+        return 130
+    except (OSError, ValueError) as e:
+        sys.stderr.write(f"error: {type(e).__name__}: {' '.join(str(e).split())}\n")
+        return 2
+    except Exception as e:  # noqa: BLE001 - one line; the traceback is opt-in
+        if os.environ.get("SPEC_BUILDER_DEBUG"):
+            raise
+        sys.stderr.write(f"error: unexpected {type(e).__name__}: {' '.join(str(e).split())} "
+                         f"(set SPEC_BUILDER_DEBUG=1 for the traceback)\n")
+        return 2
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(cli())

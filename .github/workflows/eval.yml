@@ -128,6 +128,12 @@ jobs:
       - name: The requirement-ID table and the docs-graph regex must agree
         run: python scripts/check_id_table.py
 
+      # spec-builder's CLIs are what an agent runs against a user's documents, so a failure there
+      # must leave the user's spec set untouched and say what went wrong in one line. This runs
+      # each one against malformed, empty, oversized and half-failing inputs in a scratch folder.
+      - name: spec-builder CLIs fail cleanly and never half-write a spec set
+        run: python scripts/check_spec_cli.py
+
       # spec-check generates the one-page confirmation sheet and the agent index from a spec set
       # and proves they still match it. Its self-test builds a clean fixture plus one mutant per
       # detector, so a detector that stopped firing fails here rather than in a user's repo.
