@@ -1,5 +1,5 @@
 ---
-description: Tune the harness from evidence - reads the run archive, blocks and denials, retry and attempt-cap hits, verify-plan logs and the harness-view assessment, proposes a short ranked set of changes, asks once, applies the chosen ones and re-runs the check that proves each.
+description: Tune the harness from evidence - the run archive, blocks, denials, retry hits and the assessment - with a short ranked set of changes, asked once, each re-checked after it is applied.
 argument-hint: [focus - e.g. "cost", "too many blocks", "deploy"]
 allowed-tools: Read, Grep, Glob, Edit, AskUserQuestion, Bash(git diff:*), Bash(git status), Bash(git log:*), Bash(python .claude/scripts/:*), Bash(python3 .claude/scripts/:*), Bash(harness-view assess:*)
 ---

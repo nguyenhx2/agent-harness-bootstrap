@@ -12,9 +12,6 @@ Behavioral constraints on the agent itself are in agent-guardrails.md.
 
 ## Baseline practice
 
-- **Reading local env safely**: `python .claude/scripts/env-read.py list|check|diff|run <file>` -
-  presence, shape, and exit codes, never values. This is the only route to a non-example env file;
-  see `agent-guardrails.md`.
 - **Secrets**: configuration comes from the environment. `.env.local` (or equivalent) for local
   development, the platform's secret store in every deployed environment, `.env.example` with
   placeholder values only, committed. Never a credential in source, in a test, or in a fixture.
@@ -25,8 +22,6 @@ Behavioral constraints on the agent itself are in agent-guardrails.md.
   right to that specific object, in the handler. UI that hides a control is UX, not authorization.
 - **Encryption**: TLS in transit with verification ON; sensitive data encrypted at rest; secrets
   never logged, never echoed in an error message.
-- **No personal data in logs, metrics, traces, commits, branch names, or fixtures.** Tests use
-  synthetic data{{#IF_TESTS}} (testing.md){{/IF_TESTS}}.
 - **Retention and egress**: sensitive data leaves the system only along a documented path. Minimize
   what is sent to any third party, and record what is retained and for how long.
 
@@ -123,10 +118,6 @@ For any code that calls a model, exposes tools to one, or ships agent configurat
   actually covers them. Anchor: LLM06:2025; Agentic Top 10 2026 (tool misuse).
 - **Model output is an untrusted input.** It must be schema-validated before use, and never
   interpolated into a shell command, a SQL statement, or a URL without an allowlist.
-- **Supply chain of agent skills and plugins**: a third-party skill is executable instructions plus
-  scripts running with the agent's privileges. Published research found prompt-injection payloads
-  in a large fraction of tested community skills. Read the manifest and every bundled script before
-  installing. Anchor: LLM03:2025; Agentic Top 10 2026 (agentic supply chain).
 
 ## Reporting rules
 

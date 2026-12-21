@@ -1,0 +1,146 @@
+{
+  "chars_per_token": 3.6,
+  "probe": "src/index.ts",
+  "profiles": {
+    "default": {
+      "first_touch": {
+        "bytes": 47887,
+        "files": [
+          [
+            ".claude/rules/code-quality.md",
+            9702
+          ],
+          [
+            ".claude/rules/ddd.md",
+            2026
+          ],
+          [
+            ".claude/rules/ip-compliance.md",
+            6057
+          ],
+          [
+            ".claude/rules/performance.md",
+            9965
+          ],
+          [
+            ".claude/rules/security-privacy.md",
+            14185
+          ],
+          [
+            ".claude/rules/testing.md",
+            5952
+          ]
+        ],
+        "tokens": 13302
+      },
+      "session_start": {
+        "bytes": 30317,
+        "files": [
+          [
+            "CLAUDE.md",
+            1292
+          ],
+          [
+            "AGENTS.md",
+            8188
+          ],
+          [
+            ".claude/rules/00-overview.md",
+            1731
+          ],
+          [
+            ".claude/rules/agent-guardrails.md",
+            5391
+          ],
+          [
+            ".claude/rules/conventional-commits.md",
+            1276
+          ],
+          [
+            ".claude/rules/model-policy.md",
+            2658
+          ],
+          [
+            ".claude/rules/task-tracking.md",
+            3816
+          ],
+          [
+            ".claude/agents (listing)",
+            2930
+          ],
+          [
+            ".claude/commands (listing)",
+            3035
+          ]
+        ],
+        "tokens": 8421
+      }
+    },
+    "lean": {
+      "first_touch": {
+        "bytes": 39861,
+        "files": [
+          [
+            ".claude/rules/code-quality.md",
+            9667
+          ],
+          [
+            ".claude/rules/ip-compliance.md",
+            6057
+          ],
+          [
+            ".claude/rules/performance.md",
+            9965
+          ],
+          [
+            ".claude/rules/security-privacy.md",
+            14172
+          ]
+        ],
+        "tokens": 11072
+      },
+      "session_start": {
+        "bytes": 28701,
+        "files": [
+          [
+            "CLAUDE.md",
+            1292
+          ],
+          [
+            "AGENTS.md",
+            8029
+          ],
+          [
+            ".claude/rules/00-overview.md",
+            1587
+          ],
+          [
+            ".claude/rules/agent-guardrails.md",
+            5391
+          ],
+          [
+            ".claude/rules/conventional-commits.md",
+            1276
+          ],
+          [
+            ".claude/rules/model-policy.md",
+            2658
+          ],
+          [
+            ".claude/rules/task-tracking.md",
+            3816
+          ],
+          [
+            ".claude/agents (listing)",
+            1830
+          ],
+          [
+            ".claude/commands (listing)",
+            2822
+          ]
+        ],
+        "tokens": 7972
+      }
+    }
+  }
+}

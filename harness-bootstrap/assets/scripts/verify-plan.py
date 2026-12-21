@@ -412,7 +412,7 @@ REVIEW_SEATS = {"code-reviewer", "security-reviewer", "reviewer", "checker"}
 REVIEW_ROUNDS = 2      # /review-changes: a third round goes to the user instead
 DEFAULT_BUDGET = 24    # dispatches per task; .claude/verify-map.json "dispatch_budget" overrides
 DUPLICATE_CAP = 2      # dispatches of one seat on one exact content with no result recorded
-# Human overrides, documented for people in .claude/hooks/README.md and never printed in a block
+# Human overrides, documented for people in .claude/hooks/REFERENCE.md and never printed in a block
 # message: a hook that teaches the token to the agent it blocks has no override, only a password
 # everyone knows. Each one is spent: one forced run per seat, gate and content.
 REVERIFY = re.compile(r"REVERIFY:[ \t]*\S")
@@ -558,7 +558,7 @@ def dispatch_check(root: pathlib.Path, payload: dict, vmap: dict) -> tuple[int, 
     ledger = read_ledger(root)
     forced = bool(REVERIFY.search(prompt))
     escalate = ("Stop and summarise for the user what has run and what it found, and let them "
-                "decide; a human can override this (see .claude/hooks/README.md).")
+                "decide; a human can override this (see .claude/hooks/REFERENCE.md).")
 
     if task and not BUDGET_OK.search(prompt):
         budget = int(vmap.get("dispatch_budget") or DEFAULT_BUDGET)

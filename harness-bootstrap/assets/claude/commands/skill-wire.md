@@ -1,5 +1,5 @@
 ---
-description: Wire an installed or newly created skill to a roster seat after re-vetting its content - scope match, mandatory content review, invariant refusals, a skills preload entry, and a changelog record. Skills serve nobody until wired.
+description: Wire an installed or new skill to a roster seat after re-vetting its content, with a skills preload entry and a changelog record.
 allowed-tools: Read, Grep, Glob, Edit, AskUserQuestion, Bash(npx skills:*), Bash(git diff:*), Bash(python:*), Bash(python3:*), WebFetch
 ---
 
