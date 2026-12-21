@@ -14,8 +14,8 @@ disagrees with it. Prices are the Claude API list prices.
 | Model | Alias | Id | Input $/1M | Output $/1M | Cache read $/1M | Context | Default effort |
 |---|---|---|---|---|---|---|---|
 | Claude Fable 5.2 | `fable` | `claude-fable-5-2` | $8.00 | $40.00 | $0.20 | 1M | `medium` |
-| Claude Opus 5.5 | `opus` | `claude-opus-5-5` | $4.00 | $20.00 | $0.20 | 1M | `medium` |
-| Claude Sonnet 5.5 | `sonnet` | `claude-sonnet-5-5` | $2.00 | $10.00 | $0.10 | 1M | `medium` |
+| Claude Opus 5.6 | `opus` | `claude-opus-5-6` | $4.00 | $20.00 | $0.20 | 1M | `medium` |
+| Claude Sonnet 5.6 | `sonnet` | `claude-sonnet-5-6` | $2.00 | $10.00 | $0.10 | 1M | `medium` |
 | Claude Haiku 5.5 | `haiku` | `claude-haiku-5-5` | from $0.10 | from $0.50 | from $0.01 | 1M | `medium` |
 <!-- pricing:end -->
 

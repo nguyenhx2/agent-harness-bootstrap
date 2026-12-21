@@ -42,8 +42,8 @@ multi-hour mission, never as a default.
 | Alias | Model id | Input / output $ per 1M | Context |
 |---|---|---|---|
 | `fable` | `claude-fable-5-2` | $8.00 / $40.00 | 1M |
-| `opus` | `claude-opus-5-5` | $4.00 / $20.00 | 1M |
-| `sonnet` | `claude-sonnet-5-5` | $2.00 / $10.00 | 1M |
+| `opus` | `claude-opus-5-6` | $4.00 / $20.00 | 1M |
+| `sonnet` | `claude-sonnet-5-6` | $2.00 / $10.00 | 1M |
 | `haiku` | `claude-haiku-5-5` | from $0.10 / from $0.50 | 1M |
 <!-- pricing:end -->
 

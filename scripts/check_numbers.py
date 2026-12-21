@@ -695,7 +695,7 @@ def pricing_problems(pr: dict, docs: dict[str, str]) -> list[str]:
         for x in RATIO_EN.finditer(t):
             hi, n, cheaper, lo = x.group(1).lower(), float(x.group(2)), x.group(3), x.group(4).lower()
             real = ratio(lo, hi) if cheaper else ratio(hi, lo)
-            if abs(real - n) > 0.005 or ratio(hi, hi) != 1:
+            if abs(real - n) > 0.005:
                 line = t[:x.start()].count("\n") + 1
                 out.append(f"{rel}:{line}: says {x.group(0)!r}, pricing.json gives {real:g}x")
         for x in RATIO_JA.finditer(t):
@@ -724,6 +724,39 @@ def pricing_docs() -> dict[str, str]:
     return docs
 
 
+# Any model id in prose or assets must be one pricing.json names. A retired id left in a doc is the
+# same stale-figure failure as a stale price. Dated records are exempt: the changelog and the
+# benchmark snapshots state what was true at their release.
+MODEL_ID = re.compile(r"\bclaude-(?:opus|sonnet|haiku|fable)-\d+(?:-\d+)?\b")
+ID_ALLOW = ("CHANGELOG", "scripts/check_numbers.py", "benchmark/results/", "docs/history/", "plugins/", ".claude/skills/")
+ID_SUFFIXES = {".md", ".json", ".py", ".rs", ".html", ".js", ".yml", ".yaml", ".toml", ".sh", ".ps1"}
+
+
+def model_id_problems(pr: dict, files: dict[str, str]) -> list[str]:
+    ok = {e["id"] for e in pr["models"].values()}
+    out = []
+    for rel, text in sorted(files.items()):
+        if any(a in rel for a in ID_ALLOW):
+            continue
+        for x in MODEL_ID.finditer(text):
+            if x.group(0) not in ok:
+                line = text[:x.start()].count("\n") + 1
+                out.append(f"{rel}:{line}: model id {x.group(0)!r} is not one pricing.json names "
+                           f"({', '.join(sorted(ok))})")
+    return out
+
+
+def model_id_files() -> dict[str, str]:
+    r = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+                       capture_output=True, text=True, cwd=ROOT, encoding="utf-8")
+    files = {}
+    for rel in r.stdout.splitlines():
+        p = ROOT / rel
+        if p.suffix in ID_SUFFIXES and p.is_file() and not any(a in rel for a in ID_ALLOW):
+            files[rel] = p.read_text(encoding="utf-8", errors="replace")
+    return files
+
+
 def pricing_self_test(pr: dict) -> list[str]:
     dead: list[str] = []
     m = pr["models"]
@@ -744,6 +777,12 @@ def pricing_self_test(pr: dict) -> list[str]:
         mut["models"]["opus" if key == "input" else "haiku"][key] = val
         if not pricing_problems(mut, docs):
             dead.append(f"pricing: changing {key} left the docs green - the table check is dead")
+    good = {"a.md": "use claude-sonnet-5-6 here"}
+    stale = {"a.md": "use claude-opus-5-5 here", "CHANGELOG.md": "claude-opus-4-1 was"}
+    if model_id_problems(pr, good):
+        dead.append("pricing: a current model id was flagged")
+    if len(model_id_problems(pr, stale)) != 1:
+        dead.append("pricing: a stale model id was not flagged (or the changelog was) - id check is dead")
     mut = json.loads(json.dumps(pr))
     mut["models"]["sonnet"]["input"] = 1  # the "2x" ratios must now be wrong
     if not any("pricing.json gives" in p for p in pricing_problems(mut, docs)):
@@ -765,7 +804,7 @@ def main() -> int:
             print(f"    {d}")
         return 1
 
-    pp = pricing_problems(pr, pricing_docs())
+    pp = pricing_problems(pr, pricing_docs()) + model_id_problems(pr, model_id_files())
     print("\n  model pricing (pricing.json vs the docs that quote it):")
     if pp:
         for p in pp:

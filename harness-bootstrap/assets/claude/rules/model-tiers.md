@@ -75,8 +75,8 @@ Every model's `effort:` defaults to `medium` in Claude Code; each seat above set
 | Alias | Model id | Default effort |
 |---|---|---|
 | `fable` | `claude-fable-5-2` | `medium` |
-| `opus` | `claude-opus-5-5` | `medium` |
-| `sonnet` | `claude-sonnet-5-5` | `medium` |
+| `opus` | `claude-opus-5-6` | `medium` |
+| `sonnet` | `claude-sonnet-5-6` | `medium` |
 | `haiku` | `claude-haiku-5-5` | `medium` |
 <!-- pricing:end -->
 
