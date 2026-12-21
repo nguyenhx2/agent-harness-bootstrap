@@ -1,9 +1,9 @@
-use harness_view::scan;
+use hv_core::scan;
 use serde_json::Value;
 use std::path::PathBuf;
 
 fn fixture() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixture")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests").join("fixture")
 }
 
 fn ids(graph: &Value, key: &str) -> Vec<String> {
@@ -299,7 +299,7 @@ fn multibyte_names_and_content_scan_and_assess_without_panicking() {
     // the canonical form is still valid JSON after the round trip
     let text = scan::to_canonical_json(&g);
     assert!(serde_json::from_str::<Value>(&text).is_ok());
-    let report = harness_view::assess::assess(&root, &g);
+    let report = hv_core::assess::assess(&root, &g);
     assert!(report["findings"].is_array(), "assess produced no findings list");
     let _ = std::fs::remove_dir_all(&root);
 }

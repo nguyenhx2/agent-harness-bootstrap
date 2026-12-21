@@ -10,13 +10,13 @@
 //! licence comes from CARGO_PKG_LICENSE for the same reason.
 
 fn main() {
-    println!("cargo:rerun-if-changed=assets/icon.ico");
+    println!("cargo:rerun-if-changed=../../assets/icon.ico");
     println!("cargo:rerun-if-changed=build.rs");
 
     #[cfg(windows)]
     {
         let mut res = winresource::WindowsResource::new();
-        res.set_icon("assets/icon.ico");
+        res.set_icon("../../assets/icon.ico");
         res.set("ProductName", "harness-view");
         res.set("FileDescription", "Agent harness analyzer and viewer");
         res.set("CompanyName", "nguyenhx2");

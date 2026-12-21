@@ -321,9 +321,9 @@ mod tests {
             String::new(),
         ];
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-        texts(&root.join("tests"), &mut corpus, 300);
-        texts(&root.join("../../.claude"), &mut corpus, 700);
-        texts(&root.join("../../harness-bootstrap/assets"), &mut corpus, 1200);
+        texts(&root.join("../../tests"), &mut corpus, 300);
+        texts(&root.join("../../../../.claude"), &mut corpus, 700);
+        texts(&root.join("../../../../harness-bootstrap/assets"), &mut corpus, 1200);
         assert!(corpus.len() > 50, "too small a corpus to prove anything: {}", corpus.len());
         let mut hits = 0;
         for t in &corpus {

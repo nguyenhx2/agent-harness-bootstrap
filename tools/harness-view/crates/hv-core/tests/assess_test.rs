@@ -2,7 +2,7 @@
 //! can fail is a check nobody can trust, so every rule here is proven by a tree
 //! that breaks it and a tree that does not.
 
-use harness_view::{assess, scan};
+use hv_core::{assess, scan};
 use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};

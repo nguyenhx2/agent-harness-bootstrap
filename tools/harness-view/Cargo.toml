@@ -1,0 +1,27 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+# `cargo run` and a bare `cargo build` mean the CLI, as they did before the split: the parity gate
+# (`scripts/check_graph_parity.py`) runs `cargo run -- scan` here. CI and the release name the
+# packages they build explicitly.
+default-members = ["crates/hv-cli"]
+
+# One version for every crate. Tracks the repo release version (the two skills' SKILL.md
+# frontmatter), NOT an independent number: scripts/validate_release.py fails the gate when they
+# drift, so a tagged build cannot ship a binary stamped with a stale version.
+[workspace.package]
+version = "1.23.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+authors = ["nguyenhx2"]
+repository = "https://github.com/nguyenhx2/agent-harness-bootstrap"
+
+[workspace.dependencies]
+hv-core = { path = "crates/hv-core" }
+serde_json = { version = "1", features = ["preserve_order"] }
+notify = "6"
+tiny_http = "0.12"
+winresource = "0.1"
+
+[profile.release]
+strip = true

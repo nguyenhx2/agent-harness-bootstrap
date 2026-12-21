@@ -16,6 +16,5 @@ pub mod journal;
 pub mod refs;
 pub mod rubric;
 pub mod scan;
-pub mod serve;
 pub mod toggle;
 pub mod watch;

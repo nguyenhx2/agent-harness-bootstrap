@@ -5,13 +5,13 @@
 //! appended, and the board built by the kit's own `task.sh` (dates fixed to one
 //! value afterwards so the fixture never changes on its own).
 
-use harness_view::{assess, scan};
+use hv_core::{assess, scan};
 use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 fn fixture() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests").join("kit-fixture")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests").join("kit-fixture")
 }
 
 fn node<'a>(g: &'a Value, id: &str) -> &'a Value {

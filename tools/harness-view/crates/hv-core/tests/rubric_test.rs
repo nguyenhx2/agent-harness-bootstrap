@@ -4,7 +4,7 @@
 //! parts of an assessment - evidence lines, fixes, one-click actions, the
 //! worklist, the diff and purpose-aware rules - each fire when they should.
 
-use harness_view::{agentedit, assess, rubric, scan};
+use hv_core::{agentedit, assess, rubric, scan};
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::fs;
@@ -24,7 +24,7 @@ fn write(root: &Path, rel: &str, body: &str) {
 }
 
 fn manifest() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
 fn run(root: &Path) -> Value {

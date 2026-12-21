@@ -31,7 +31,7 @@ fn have_node() -> bool {
 /// fixture command. Prints nothing on success; the assertions are in the JS.
 fn run_js(body: &str) -> String {
     let module = dir("src/ui-steps.js").to_string_lossy().replace('\\', "/");
-    let cmds = dir("tests/fixture/.claude/commands").to_string_lossy().replace('\\', "/");
+    let cmds = dir("../../tests/fixture/.claude/commands").to_string_lossy().replace('\\', "/");
     let src = format!(
         r#"
 const assert = require("assert");

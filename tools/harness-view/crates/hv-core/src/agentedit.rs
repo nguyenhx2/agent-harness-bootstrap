@@ -75,7 +75,7 @@ use std::path::{Path, PathBuf};
 /// a second copy under `tools/` would be a second thing to keep in step - which
 /// is exactly how a reference goes stale in one place and not the other.
 pub const SEED: &str =
-    include_str!("../../../harness-bootstrap/assets/references/models-and-tools.json");
+    include_str!("../../../../../harness-bootstrap/assets/references/models-and-tools.json");
 
 /// The only frontmatter keys a request may write. See the module header.
 pub const WRITABLE: [&str; 4] = ["model", "effort", "tools", "description"];

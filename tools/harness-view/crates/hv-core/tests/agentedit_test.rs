@@ -7,7 +7,7 @@
 //! has written outside the harness and reports success. None of the three would
 //! be noticed by looking at the page.
 
-use harness_view::agentedit;
+use hv_core::agentedit;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 
@@ -496,7 +496,7 @@ fn the_javascript_editor_logic_runs_under_node() {
         return;
     }
     let module = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("src/ui-agent.js")
+        .join("../hv-cli/src/ui-agent.js")
         .to_string_lossy()
         .replace('\\', "/");
     let src = format!(

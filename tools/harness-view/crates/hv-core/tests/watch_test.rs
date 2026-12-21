@@ -6,7 +6,7 @@
 //! deadline on a channel rather than a fixed sleep: a rebuild that arrives early
 //! ends the wait at once, and the generous ceiling only matters on failure.
 
-use harness_view::watch;
+use hv_core::watch;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};

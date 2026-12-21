@@ -20,7 +20,7 @@ use std::process::Command;
 const BIN: &str = env!("CARGO_BIN_EXE_harness-view");
 
 fn tool_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
 fn golden_dir() -> PathBuf {

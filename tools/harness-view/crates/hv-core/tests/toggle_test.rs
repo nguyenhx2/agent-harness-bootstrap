@@ -1,9 +1,9 @@
-use harness_view::{scan, toggle};
+use hv_core::{scan, toggle};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 fn fixture() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixture")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests").join("fixture")
 }
 
 /// Copy the fixture into a unique temp dir so tests never mutate the source.
@@ -240,7 +240,7 @@ fn enable_falls_back_to_filesystem_state() {
 // Interrupted and concurrent mutations (journal.rs)
 // ---------------------------------------------------------------------------
 
-use harness_view::{agentedit, journal};
+use hv_core::{agentedit, journal};
 use std::collections::BTreeMap;
 
 /// Every file under .claude/ except .claude/state/ (where the journal and the
