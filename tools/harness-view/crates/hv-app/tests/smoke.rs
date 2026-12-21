@@ -40,6 +40,8 @@ fn presets_draw_a_window_of_the_asked_size() {
         ("settings:normal", "en", 1440, 900),
         ("harness:normal", "en", 1440, 900),
         ("harness:trace", "ja", 375, 760),
+        ("maps:clustered", "en", 1024, 768),
+        ("maps:missing", "ja", 375, 760),
     ] {
         let (pw, ph, rgba) = snapshot(&sb, preset, lang, w, h);
         assert_eq!((pw, ph), (w, h), "{preset}: the snapshot is not the asked size");
