@@ -76,11 +76,11 @@ BASH = find_bash()
 
 # Cases the suite runs per hook flavor. Asserted against the real count at the end of
 # main(), and read by scripts/check_numbers.py to police every published badge.
-CASES_PER_FLAVOR = 546
+CASES_PER_FLAVOR = 551
 # The same total split by intent. Quoted separately in the deck and the outline, so it needs its
 # own assertion: MUST_BLOCK + MUST_ALLOW == CASES_PER_FLAVOR is checked alongside them.
-MUST_BLOCK_PER_FLAVOR = 309
-MUST_ALLOW_PER_FLAVOR = 237
+MUST_BLOCK_PER_FLAVOR = 313
+MUST_ALLOW_PER_FLAVOR = 238
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SKILL = ROOT / "harness-bootstrap"
@@ -278,6 +278,14 @@ def suite(repo: str, feature_repo: str) -> list[tuple]:
         # ignores a model override on it; spawn-allowlist ships it. Only the exact type name.
         ("allow: a fork of the session",     "guard-agent-spawn", 0, p("Agent", subagent_type="fork", description="Investigate the parser", prompt="Look at the parser and report what it rejects")),
         ("spawn: a lookalike of fork",       "guard-agent-spawn", 2, p("Agent", subagent_type="forked", prompt="Look at the parser")),
+        # The allowlist is matched exactly, case included, in both flavours (ps1 -eq let FORK in).
+        ("spawn: fork in another case",      "guard-agent-spawn", 2, p("Agent", subagent_type="FORK", prompt="Look at the parser")),
+        # A path is not a seat name: ../commands/<cmd> found .claude/commands/<cmd>.md.
+        ("spawn: a path out of the roster",  "guard-agent-spawn", 2, p("Agent", subagent_type="../commands/harness-toggle", prompt="Look at the parser")),
+        # A wildcard is not a seat name: Test-Path without -LiteralPath matched code-reviewer.md.
+        ("spawn: a wildcard seat name",      "guard-agent-spawn", 2, p("Agent", subagent_type="code-review*", prompt="review the diff for TASK-001")),
+        ("allow: a plugin agent allowlisted", "guard-agent-spawn", 0, p("Agent", subagent_type="fm-plugin:fm-agent", prompt="look around"),
+         {"setup_files": {".claude/hooks/spawn-allowlist": "Explore\nPlan\nfork\nfm-plugin:fm-agent\n"}}),
         # The orchestrator registers the tasks, so it cannot be asked for one first (the G1 dead
         # end: every opted-in mission stopped at its first dispatch).
         ("allow: orchestrator, no task yet", "guard-agent-spawn", 0, p("Agent", subagent_type="orchestrator", prompt="mission: add audit logging to billing and reporting")),
@@ -681,6 +689,12 @@ def optin_hook_cases(repo: str, feature_repo: str) -> list[tuple]:
             file_path=repo + "/.claude/state/cfg-effort.json"),
          {"setup_files": {".claude/state/cfg-effort.json":
                           '{"env": {"DEBUG": "1", "CLAUDE_CODE_SUBAGENT_EFFORT": "low"}}\n'}}),
+        # Windows reads environment names case-insensitively, so a lower-case key still applies.
+        ("config: env subagent model in lower case", "guard-config", 2,
+         ev("ConfigChange", source="local_settings",
+            file_path=repo + "/.claude/state/cfg-submodel-lc.json"),
+         {"setup_files": {".claude/state/cfg-submodel-lc.json":
+                          '{"env": {"claude_code_subagent_model": "haiku"}}\n'}}),
         ("allow: an unrelated env key", "guard-config", 0,
          ev("ConfigChange", source="local_settings",
             file_path=repo + "/.claude/state/cfg-env.json"),
