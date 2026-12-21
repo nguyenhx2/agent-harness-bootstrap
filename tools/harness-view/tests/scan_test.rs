@@ -243,13 +243,13 @@ fn skill_declarations_survive_case_folding_that_changes_byte_length() {
     );
     // Japanese and emoji around a real declaration.
     assert_eq!(
-        scan::skill_decl_value("読み込む Skills available 🚀: 日本語-skill, webapp-testing"),
+        scan::skill_decl_value("読み込む Skills available \u{1F680}: 日本語-skill, webapp-testing"),
         Some(" 日本語-skill, webapp-testing")
     );
     // Not declarations: no keyword before the colon, no colon, no mark, empty.
     assert_eq!(scan::skill_decl_value("スキル: webapp-testing"), None);
-    assert_eq!(scan::skill_decl_value("Skills available 🚀 webapp-testing"), None);
-    assert_eq!(scan::skill_decl_value("Skills 🚀\u{023A}: x"), None);
+    assert_eq!(scan::skill_decl_value("Skills available \u{1F680} webapp-testing"), None);
+    assert_eq!(scan::skill_decl_value("Skills \u{1F680}\u{023A}: x"), None);
     assert_eq!(scan::skill_decl_value("note: skills available later"), None);
     assert_eq!(scan::skill_decl_value(""), None);
     assert_eq!(scan::skill_decl_value(":"), None);
@@ -268,25 +268,25 @@ fn multibyte_names_and_content_scan_and_assess_without_panicking() {
     let w = |p: &str, s: &str| std::fs::write(root.join(p), s).unwrap();
     w(
         ".claude/agents/日本語-dev.md",
-        "---\nname: 日本語-dev\ndescription: 実装担当 🚀 \u{023A}\u{1E9E}\u{0130}\nmodel: sonnet\ntools: Read, Edit\n---\n\
-         # 日本語の担当\n\nSkills available \u{023A}: webapp-testing, 絵文字-skill 🚀\n\
+        "---\nname: 日本語-dev\ndescription: 実装担当 \u{1F680} \u{023A}\u{1E9E}\u{0130}\nmodel: sonnet\ntools: Read, Edit\n---\n\
+         # 日本語の担当\n\nSkills available \u{023A}: webapp-testing, 絵文字-skill \u{1F680}\n\
          \u{0130}\u{0130} Skills to load when relevant: 日本語\n",
     );
     w(
         ".claude/agents/orchestrator.md",
-        "---\nname: orchestrator\ndescription: ルーティング 🧭\ntools: Agent, Read\n---\n\
+        "---\nname: orchestrator\ndescription: ルーティング \u{1F9ED}\ntools: Agent, Read\n---\n\
          | タスク | 担当 |\n|---|---|\n| 実装 | 日本語-dev |\n",
     );
-    w(".claude/rules/テスト.md", "---\ndescription: テスト規約 ✅\npaths: [\"src/**\"]\n---\n本文 \u{023A}\n");
-    w(".claude/commands/レビュー.md", "---\ndescription: レビュー 🔍\n---\n1. `.claude/rules/テスト.md` を読む\n");
-    w(".claude/hooks/絵文字.sh", "#!/bin/sh\n# 🚀 \u{1E9E}\nexit 0\n");
+    w(".claude/rules/テスト.md", "---\ndescription: テスト規約 \u{2705}\npaths: [\"src/**\"]\n---\n本文 \u{023A}\n");
+    w(".claude/commands/レビュー.md", "---\ndescription: レビュー \u{1F50D}\n---\n1. `.claude/rules/テスト.md` を読む\n");
+    w(".claude/hooks/絵文字.sh", "#!/bin/sh\n# \u{1F680} \u{1E9E}\nexit 0\n");
     w(
         ".claude/settings.json",
         "{\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Edit\",\"hooks\":[{\"type\":\"command\",\"command\":\"bash .claude/hooks/絵文字.sh\"}]}]}}",
     );
-    w("docs/tasks/TASK-日本.md", "---\nstatus: 完了 # \u{023A}\nowner: 日本語-dev\n---\n# 🚀\n");
+    w("docs/tasks/TASK-日本.md", "---\nstatus: 完了 # \u{023A}\nowner: 日本語-dev\n---\n# \u{1F680}\n");
     w(".claude/state/code-graph.json", "{\"modules\":[{\"id\":\"src/日本\",\"files\":3}],\"edges\":[]}");
-    w("CLAUDE.md", "# 契約 🚀\n\n| Tier | 内容 | Who runs it |\n|---|---|---|\n| Direct | \u{023A} | 日本語-dev |\n");
+    w("CLAUDE.md", "# 契約 \u{1F680}\n\n| Tier | 内容 | Who runs it |\n|---|---|---|\n| Direct | \u{023A} | 日本語-dev |\n");
 
     let g = scan::scan(&root);
     let node_ids = ids(&g, "nodes");
@@ -295,7 +295,7 @@ fn multibyte_names_and_content_scan_and_assess_without_panicking() {
     assert!(node_ids.contains(&"cmd:レビュー".to_string()), "{node_ids:?}");
     let n = node(&g, "agent:日本語-dev");
     let desc = n["meta"]["description"].as_str().or(n["description"].as_str()).unwrap_or("").to_string();
-    assert!(desc.contains("🚀"), "description lost its emoji: {desc:?}");
+    assert!(desc.contains("\u{1F680}"), "description lost its emoji: {desc:?}");
     // the canonical form is still valid JSON after the round trip
     let text = scan::to_canonical_json(&g);
     assert!(serde_json::from_str::<Value>(&text).is_ok());
