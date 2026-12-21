@@ -1,0 +1,504 @@
+{
+  "_comment": "Shared fixtures for the toggle journal contract (.claude/state/toggle-journal.json): harness-toggle.py and harness-view's journal.rs must accept every `valid: true` journal and refuse, without touching the disk, every `valid: false` one. `journal` is the document, or {\"raw\": text} for one that is not a JSON object. `links` (optional) are symbolic links {path: target} made before the journal is read; `after_links` (optional) are paths that must be symbolic links once a valid journal is recovered.",
+  "cases": [
+    {
+      "name": "a disable: settings, ledger, one move",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {
+          ".claude/settings.json": "{}\n",
+          ".claude/disabled.json": null
+        },
+        "moves": [
+          {
+            "from": ".claude/hooks/x.sh",
+            "to": ".claude/disabled/hooks/x.sh"
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "name": "an enable of a rule",
+      "journal": {
+        "version": 1,
+        "op": "enable",
+        "item": "rule/x",
+        "originals": {
+          ".claude/disabled.json": "{\n  \"disabled\": [],\n  \"version\": 1\n}\n"
+        },
+        "moves": [
+          {
+            "from": ".claude/disabled/rules/x.md",
+            "to": ".claude/rules/x.md"
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "name": "an agent edit",
+      "journal": {
+        "version": 1,
+        "op": "agent",
+        "item": "agent/x",
+        "originals": {
+          ".claude/agents/x.md": "---\nname: x\n---\n"
+        },
+        "moves": []
+      },
+      "valid": true
+    },
+    {
+      "name": "a reference edit",
+      "journal": {
+        "version": 1,
+        "op": "reference",
+        "item": "references",
+        "originals": {
+          ".claude/state/references.json": null
+        },
+        "moves": []
+      },
+      "valid": true
+    },
+    {
+      "name": "a ps1 hook in quarantine",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {
+          ".claude/disabled/hooks/x.ps1": "# x\n"
+        },
+        "moves": []
+      },
+      "valid": true
+    },
+    {
+      "name": "not JSON",
+      "journal": {
+        "raw": "{ not json"
+      },
+      "valid": false
+    },
+    {
+      "name": "an array, not an object",
+      "journal": {
+        "raw": "[]\n"
+      },
+      "valid": false
+    },
+    {
+      "name": "version missing",
+      "journal": {
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {},
+        "moves": []
+      },
+      "valid": false
+    },
+    {
+      "name": "version 2",
+      "journal": {
+        "version": 2,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {},
+        "moves": []
+      },
+      "valid": false
+    },
+    {
+      "name": "version true",
+      "journal": {
+        "version": true,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {},
+        "moves": []
+      },
+      "valid": false
+    },
+    {
+      "name": "op unknown",
+      "journal": {
+        "version": 1,
+        "op": "reapply",
+        "item": "hook/x",
+        "originals": {},
+        "moves": []
+      },
+      "valid": false
+    },
+    {
+      "name": "op missing",
+      "journal": {
+        "version": 1,
+        "item": "hook/x",
+        "originals": {},
+        "moves": []
+      },
+      "valid": false
+    },
+    {
+      "name": "item not a string",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": 7,
+        "originals": {},
+        "moves": []
+      },
+      "valid": false
+    },
+    {
+      "name": "item missing",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "originals": {},
+        "moves": []
+      },
+      "valid": false
+    },
+    {
+      "name": "moves missing",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {}
+      },
+      "valid": false
+    },
+    {
+      "name": "originals missing",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": "hook/x",
+        "moves": []
+      },
+      "valid": false
+    },
+    {
+      "name": "moves not an array",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {},
+        "moves": {}
+      },
+      "valid": false
+    },
+    {
+      "name": "originals not an object",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": [],
+        "moves": []
+      },
+      "valid": false
+    },
+    {
+      "name": "a move with an extra key",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {},
+        "moves": [
+          {
+            "from": ".claude/hooks/x.sh",
+            "to": ".claude/disabled/hooks/x.sh",
+            "why": "x"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "a move missing to",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {},
+        "moves": [
+          {
+            "from": ".claude/hooks/x.sh"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "an original that is a number",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {
+          ".claude/settings.json": 3
+        },
+        "moves": []
+      },
+      "valid": false
+    },
+    {
+      "name": "an original that is an object",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {
+          ".claude/settings.json": {}
+        },
+        "moves": []
+      },
+      "valid": false
+    },
+    {
+      "name": "an unknown top-level field",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {},
+        "moves": [],
+        "timestamp": "2026-01-01"
+      },
+      "valid": false
+    },
+    {
+      "name": "a path outside .claude",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {
+          "docs/a.md": null
+        },
+        "moves": []
+      },
+      "valid": false
+    },
+    {
+      "name": "a dot-dot path",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {
+          ".claude/rules/../../docs/a.md": null
+        },
+        "moves": []
+      },
+      "valid": false
+    },
+    {
+      "name": "a backslash path",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {
+          ".claude\\settings.json": null
+        },
+        "moves": []
+      },
+      "valid": false
+    },
+    {
+      "name": "an absolute path",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {
+          "C:/repo/.claude/settings.json": null
+        },
+        "moves": []
+      },
+      "valid": false
+    },
+    {
+      "name": "a leading slash",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {
+          "/.claude/settings.json": null
+        },
+        "moves": []
+      },
+      "valid": false
+    },
+    {
+      "name": "another state file",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {
+          ".claude/state/verify-ledger.jsonl": null
+        },
+        "moves": []
+      },
+      "valid": false
+    },
+    {
+      "name": "an item file one level too deep",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {
+          ".claude/rules/sub/x.md": null
+        },
+        "moves": []
+      },
+      "valid": false
+    },
+    {
+      "name": "a dot file in an item directory",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {
+          ".claude/rules/.x.md": null
+        },
+        "moves": []
+      },
+      "valid": false
+    },
+    {
+      "name": "a bare extension",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {
+          ".claude/rules/.md": null
+        },
+        "moves": []
+      },
+      "valid": false
+    },
+    {
+      "name": "a file type no toggle moves",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {
+          ".claude/hooks/x.py": null
+        },
+        "moves": []
+      },
+      "valid": false
+    },
+    {
+      "name": "a directory no toggle uses",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {
+          ".claude/scripts/x.md": null
+        },
+        "moves": []
+      },
+      "valid": false
+    },
+    {
+      "name": "a move out of .claude",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {},
+        "moves": [
+          {
+            "from": ".claude/hooks/x.sh",
+            "to": "x.sh"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "the journal itself",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {
+          ".claude/state/toggle-journal.json": null
+        },
+        "moves": []
+      },
+      "valid": false
+    },
+    {
+      "name": "version 1.0",
+      "journal": {
+        "version": 1.0,
+        "op": "disable",
+        "item": "hook/x",
+        "originals": {
+          ".claude/settings.json": "{}\n"
+        },
+        "moves": []
+      },
+      "valid": false
+    },
+    {
+      "name": "an original that is a symbolic link",
+      "journal": {
+        "version": 1,
+        "op": "reference",
+        "item": "reference/x",
+        "originals": {
+          ".claude/state/references.json": "{}\n"
+        },
+        "moves": []
+      },
+      "links": {
+        ".claude/state/references.json": "../settings.json"
+      },
+      "valid": false
+    },
+    {
+      "name": "a moved relative link that dangles in quarantine",
+      "journal": {
+        "version": 1,
+        "op": "disable",
+        "item": "hook/fm-linked",
+        "originals": {},
+        "moves": [
+          {
+            "from": ".claude/hooks/fm-linked.sh",
+            "to": ".claude/disabled/hooks/fm-linked.sh"
+          }
+        ]
+      },
+      "links": {
+        ".claude/disabled/hooks/fm-linked.sh": "fm-target.sh"
+      },
+      "after_links": [
+        ".claude/hooks/fm-linked.sh"
+      ],
+      "valid": true
+    }
+  ]
+}

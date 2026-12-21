@@ -190,6 +190,23 @@ def _cap() -> dict:
     return json.loads((ROOT / "docs/assets/CAPTURED.json").read_text(encoding="utf-8"))
 
 
+def context_figures() -> dict[str, int]:
+    """Session-start and first-touch context of the default profile, now and at v1.23.0."""
+    r = subprocess.run([sys.executable, str(ROOT / "scripts/measure_context.py"), "--json"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       cwd=ROOT)
+    if r.returncode != 0:
+        sys.exit(f"measure_context failed ({r.returncode}):\n{r.stderr}")
+    now = json.loads(r.stdout)["profiles"]["default"]
+    before = json.loads((ROOT / "benchmark/results/context-v1.23.0.json")
+                        .read_text(encoding="utf-8"))["profiles"]["default"]
+    b, a = before["session_start"]["tokens"], now["session_start"]["tokens"]
+    return {"ctx_start_tokens": a, "ctx_start_bytes": now["session_start"]["bytes"],
+            "ctx_touch_tokens": now["first_touch"]["tokens"],
+            "ctx_start_tokens_before": b,
+            "ctx_start_pct": round((b - a) / b * 100)}
+
+
 def canonical() -> dict[str, int]:
     r = subprocess.run([sys.executable, str(ROOT / "benchmark/benchmark.py"), "--json"],
                        capture_output=True, text=True, encoding="utf-8", errors="replace",
@@ -203,6 +220,7 @@ def canonical() -> dict[str, int]:
         return round((a - b) / a * 100)
 
     scoped, always = tax["scoped_bytes"], tax["always_bytes"]
+    ctx = context_figures()
 
     # Counted from the filesystem, not from anyone's memory.
     agents = sorted(p.stem for p in (ASSETS / "agents").glob("*.md"))
@@ -215,6 +233,10 @@ def canonical() -> dict[str, int]:
         "read_bytes_after": new["read_bytes"],
         "write_bytes_after": new["write_bytes"],
         "tax_pct": round(scoped / (scoped + always) * 100),
+        # What a generated harness loads (default profile), measured by scripts/measure_context.py.
+        # The "before" is frozen in benchmark/results/context-v1.23.0.json, the same provenance
+        # pattern as RENDERED.json and CAPTURED.json.
+        **ctx,
         "unconditional_rules": len(tax["always_files"]),
         "scoped_rules": len(tax["scoped_files"]),
         "rules": len(tax["always_files"]) + len(tax["scoped_files"]),
@@ -506,6 +528,16 @@ VERSION_BADGE = re.compile(r"<b>v(\d+\.\d+\.\d+)</b>")
 BYTE_CHECKS = [
     ("read-path after bytes",  r"234,196\s*\|\s*([\d,]{4,})", "read_bytes_after"),
     ("write-path after bytes", r"95,064\s*\|\s*([\d,]{4,})",  "write_bytes_after"),
+    # Context a generated harness loads (scripts/measure_context.py). Tokens are compared with the
+    # commas stripped, like the byte figures.
+    ("context at session start",
+     r"[Ss]ession start[^\n|]{0,40}?\|?[^\n]{0,40}?~?([\d,]{4,6}) tokens", "ctx_start_tokens"),
+    ("context at first source touch",
+     r"[Ff]irst source touch[^\n]{0,60}?~?([\d,]{4,6}) tokens", "ctx_touch_tokens"),
+    ("session start before",
+     r"v1\.23\.0[^\n]{0,60}?~?([\d,]{4,6}) tokens at session start", "ctx_start_tokens_before"),
+    ("session start reduction",
+     r"[Ss]ession start[^\n]{0,80}?[-\u2212](\d\d)%", "ctx_start_pct"),
 ]
 
 
@@ -551,6 +583,10 @@ def self_test(c: dict[str, int]) -> list[str]:
         "media agent count":      "{agents} agents",
         "read-path after bytes":  "| Read path | 234,196 | {read_bytes_after} | -63% |",
         "write-path after bytes": "| Write path | 95,064 | {write_bytes_after} | -85% |",
+        "context at session start": "| Session start | {ctx_start_bytes} B | ~{ctx_start_tokens} tokens |",
+        "context at first source touch": "First source touch adds ~{ctx_touch_tokens} tokens",
+        "session start before": "v1.23.0 loaded ~{ctx_start_tokens_before} tokens at session start",
+        "session start reduction": "Session start fell by -{ctx_start_pct}% against v1.23.0",
         "must-block split":       "{eval_block} must-block, {eval_allow} must-allow",
         "must-allow split":       "{eval_block} must-block, {eval_allow} must-allow",
         "blocked split":          "**107/107** ({eval_block} blocked, {eval_allow} allowed)",

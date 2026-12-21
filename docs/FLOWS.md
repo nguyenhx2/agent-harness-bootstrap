@@ -666,7 +666,7 @@ ever entering a context window.
 `conventional-commits` stays unconditional because it governs commit messages, not files - no glob
 can scope it. `model-policy` decides what may be sent where before any file is touched.
 
-7 unconditional rules, ten path-scoped ones: **75% of the rule content is kept out of the default
+7 unconditional rules, ten path-scoped ones: **79% of the rule content is kept out of the default
 session**, so the database agent no longer carries the frontend rules and the UI agent no longer
 carries the migration rules.
 

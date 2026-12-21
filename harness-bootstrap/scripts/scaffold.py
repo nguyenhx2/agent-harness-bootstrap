@@ -58,6 +58,10 @@ Manifest (assets/manifest.json) entries:
   - "when_not" skips the entry if ANY listed flag is set (e.g. the split
     reviewers carry "when_not": ["solo_review"]).
   - "subst": false copies bytes verbatim (use for anything containing literal braces).
+  - "park": {"event", "matcher", "hook", "reason"} ships an OPT-IN hook parked: its file goes to
+    .claude/disabled/hooks/ and .claude/disabled.json gains the entry harness-toggle.py would
+    have written, so `harness-toggle.py enable hook/<name>` registers it exactly. A harness that
+    already runs the hook (its file is in .claude/hooks/) keeps it there, updated in place.
 
 Flag validation: flags are checked against the closed set below and the run
 fails (exit 1) on an unknown name, a missing or doubled OS flag, or a
@@ -623,6 +627,8 @@ def main() -> int:
             return False
         return True
 
+    parked: list[str] = []
+    park_entries: list[dict] = []
     added: list[str] = []
     kept: list[str] = []
     conflicts: list[str] = []
@@ -649,6 +655,14 @@ def main() -> int:
         dest_rel, dest_missing = substitute(entry["dest"], variables, src_rel)
         if dest_missing:
             all_missing.setdefault(src_rel, set()).update(dest_missing)
+        if entry.get("park"):
+            fname = dest_rel.replace("\\", "/").rsplit("/", 1)[-1]
+            active_rel = f".claude/hooks/{fname}"
+            if (target / active_rel).exists():
+                dest_rel = active_rel   # already enabled, or installed before it was opt-in
+            elif active_rel not in disabled_dests:
+                park_entries.append(park_entry(entry["park"], fname, variables, src_rel,
+                                               rendered_settings(assets, flags, variables)))
         if dest_rel.replace("\\", "/") in disabled_dests:
             disabled_skips.append(dest_rel)
             continue
@@ -696,6 +710,21 @@ def main() -> int:
 
         plan.append(Planned(dest_rel, dest, payload, bool(entry.get("exec"))))
         added.append(dest_rel)
+
+    # ---- opt-in hooks: the ledger entry harness-toggle.py enables them from ----
+    if park_entries:
+        ledger = json.loads(dj.read_text(encoding="utf-8")) if dj.is_file() else {}
+        entries = [e for e in ledger.get("disabled", []) if isinstance(e, dict)]
+        have = {(e.get("kind"), e.get("name")) for e in entries}
+        new = [e for e in park_entries if (e["kind"], e["name"]) not in have]
+        if new:
+            entries = sorted(entries + new, key=lambda e: (str(e.get("kind")), str(e.get("name"))))
+            body = json.dumps({"disabled": entries, "version": 1}, indent=2, sort_keys=True) + "\n"
+            # Planned like every other file: staged and applied in the same transaction, so a
+            # failed run never leaves a ledger entry for a hook file that was not written.
+            if claim(dj, ".claude/disabled.json", "parked hooks"):
+                plan.append(Planned(".claude/disabled.json", dj, body.encode("utf-8"), False))
+                parked += [f"hook/{e['name']}" for e in new]
 
     # ---- per-module CLAUDE.md ------------------------------------------------
     module_list = cfg.get("modules")
@@ -745,6 +774,8 @@ def main() -> int:
          else "OVERWRITTEN (--force)", conflicts)
     show("DISABLED (respected - listed in .claude/disabled.json, not re-added)",
          disabled_skips)
+    show("PARKED (opt-in, off until `harness-toggle.py enable` - recorded in .claude/disabled.json)",
+         parked)
     show("WOULD MERGE" if args.dry_run else "MERGED (hook registrations added, nothing removed)",
          merged)
     if skipped:
@@ -921,6 +952,34 @@ def merge_hook_registrations(existing: bytes, payload: bytes,
     nl = "\r\n" if b"\r\n" in existing else "\n"
     text = json.dumps(cur, indent=2, ensure_ascii=False) + "\n"
     return text.replace("\n", nl).encode("utf-8"), added
+
+
+def rendered_settings(assets: Path, flags: set[str], variables: dict[str, str]) -> dict:
+    """-> the settings.json this scaffold renders, parsed ({} when it does not parse)."""
+    src = assets / "claude" / "settings.json"
+    try:
+        body, _ = substitute(resolve_blocks(src.read_text(encoding="utf-8"), flags), variables,
+                             "claude/settings.json")
+        data = json.loads(body)
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def park_entry(park: dict, fname: str, variables: dict[str, str], src_rel: str,
+               settings: dict) -> dict:
+    """-> the .claude/disabled.json entry harness-toggle.py would have written on disabling this
+    hook, so `enable` restores its registration exactly (harness-toggle.restore_registration):
+    appended to the group with its matcher, or a new group after the last."""
+    hook = json.loads(substitute(json.dumps(park["hook"]), variables, src_rel)[0])
+    groups = (settings.get("hooks") or {}).get(park["event"]) or []
+    gi = next((i for i, g in enumerate(groups) if isinstance(g, dict)
+               and g.get("matcher", "*") == park["matcher"]), len(groups))
+    hi = len(groups[gi].get("hooks") or []) if gi < len(groups) else 0
+    return {"kind": "hook", "name": fname.rsplit(".", 1)[0], "from": f".claude/hooks/{fname}",
+            "reason": park.get("reason", ""),
+            "registration": [{"event": park["event"], "matcher": park["matcher"],
+                              "group_index": gi, "hook_index": hi, "hook": hook}]}
 
 
 def holds_agent(tools: str) -> bool:

@@ -3,7 +3,7 @@
 # Event: PostToolUse   Matcher: Edit|Write
 # Non-blocking graph maintenance, two tiers by edited path:
 #   1. HARNESS edits (.claude/ agents, rules, commands, hooks, settings.json, disabled.json):
-#      regenerate .claude/state/harness-graph.json + harness-graph.html IMMEDIATELY - the scan
+#      regenerate .claude/state/harness-graph.json IMMEDIATELY - the scan
 #      is ~50 small files, cheap enough to rebuild as a side effect, and a stale wiring map is
 #      worse than the ~100ms it costs.
 #   2. SOURCE edits, once a module-boundary map exists (docs/context/code-graph.md, or the
@@ -14,6 +14,9 @@
 #      /code-graph rebuild accepts it; a re-edit stays quiet.
 # The docs graph is no longer rebuilt here: it is a check run on demand (/docs-graph).
 # Never blocks: always exit 0.
+# OPT-IN (v1.24.0): ships parked in .claude/disabled/hooks/ with its registration saved in
+# .claude/disabled.json, so a default install pays nothing per edit. /code-graph enables it
+# (harness-toggle.py enable hook/graph-stale) once a module-boundary map exists.
 #
 # Contract: reads the PostToolUse JSON payload on stdin. Exit 0 = allow, always.
 
@@ -109,7 +112,7 @@ case "$norm" in
       if command -v python3 >/dev/null 2>&1; then PY=python3
       elif command -v python >/dev/null 2>&1; then PY=python
       else exit 0; fi
-      "$PY" "$base_cwd/.claude/scripts/harness-graph.py" --target "$base_cwd" --html --quiet >/dev/null 2>&1
+      "$PY" "$base_cwd/.claude/scripts/harness-graph.py" --target "$base_cwd" --quiet >/dev/null 2>&1
     fi
     exit 0 ;;
 esac

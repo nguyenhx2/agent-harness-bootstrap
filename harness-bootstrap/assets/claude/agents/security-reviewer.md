@@ -1,6 +1,6 @@
 ---
 name: security-reviewer
-description: Reviews a branch diff for security and privacy - secrets, PII, authn/authz, input validation, injection, dependency risk. Read-only. Runs at a boundary, not per change: before a {{PR_OR_MR}} is opened or merged, before a deploy, or whenever the user asks. Do NOT dispatch after each agent or each commit - it re-reads the same files and re-reports the same findings. Not for code quality or style - that is code-reviewer.
+description: Reviews a branch diff for security and privacy - secrets, PII, authn/authz, input validation, injection, dependency risk; read-only. At a boundary - before a {{PR_OR_MR}} is opened or merged, before a deploy, or when the user asks - not after each commit. Not for code quality or style - that is code-reviewer.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit
 model: opus

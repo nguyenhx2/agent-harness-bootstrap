@@ -11,20 +11,50 @@
 # Contract: reads the PreToolUse JSON payload on stdin. Ask = a JSON decision on stdout and exit
 # 0; block = exit 2 with the reason on stderr; allow = exit 0 with no output.
 
+# A blocking guard that cannot read its input refuses the call - it never waves it through
+# (hooks/README.md, "Failure modes").
+function Stop-Unreadable([string]$why) {
+    [Console]::Error.WriteLine("BLOCKED by protect-harness: $why, and a blocking guard never fails open.")
+    exit 2
+}
+
 try {
     $raw = [Console]::In.ReadToEnd()
-    if (-not $raw) { exit 0 }
+    if (-not $raw -or -not $raw.Trim()) { Stop-Unreadable 'the hook payload was empty' }
 } catch {
-    exit 0
+    Stop-Unreadable 'stdin could not be read'
 }
 # Every ask below needs `.claude/settings` or `.claude/hooks` in the payload, in either slash.
-if (-not ($raw -match '\.claude(/|\\\\)(settings|hooks)')) { exit 0 }
+# Test-FastObject: true only when the WHOLE payload is one JSON object. Every fast-path allow
+# requires it, so an array, a truncated payload or trailing junk that still holds a readable
+# "command" field falls through to the full parse, which refuses it. Strings become \x01, numbers
+# and literals \x02, then innermost containers reduce to \x03 until one is left. Over 64 KB the
+# fast path is skipped.
+function Test-FastObject([string]$raw) {
+    if ($raw.Length -gt 65536) { return $false }
+    if ($raw -cmatch '[\x01-\x03]') { return $false }
+    $s = [regex]::Replace($raw, '"(?:[^"\\]|\\.)*"', [string][char]1)
+    $s = [regex]::Replace($s, '\s', '')
+    $s = [regex]::Replace($s, '-?[0-9][0-9.eE+-]*|true|false|null', [string][char]2)
+    if (-not $s.StartsWith('{')) { return $false }
+    $v = [string][char]3
+    do {
+        $prev = $s
+        $s = $s.Replace('{}', $v).Replace('[]', $v)
+        $s = [regex]::Replace($s, '\{\x01:[\x01-\x03](?:,\x01:[\x01-\x03])*\}', $v)
+        $s = [regex]::Replace($s, '\[[\x01-\x03](?:,[\x01-\x03])*\]', $v)
+    } while ($s -cne $prev)
+    return ($s -ceq $v)
+}
+
+if ((Test-FastObject $raw) -and -not ($raw -match '\.claude(/|\\\\)(settings|hooks)')) { exit 0 }
 
 try {
     $payload = $raw | ConvertFrom-Json
 } catch {
-    exit 0
+    Stop-Unreadable 'the hook payload could not be parsed as JSON (or ConvertFrom-Json is unavailable)'
 }
+if ($payload -isnot [System.Management.Automation.PSCustomObject]) { Stop-Unreadable 'the hook payload is not a JSON object' }
 
 function Ask([string]$why) {
     $o = @{ hookSpecificOutput = @{ hookEventName = 'PreToolUse'; permissionDecision = 'ask'; permissionDecisionReason = $why } }

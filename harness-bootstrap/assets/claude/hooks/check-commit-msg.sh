@@ -13,24 +13,79 @@
 
 # JSON extraction: jq is preferred but is NOT installed by default on macOS, and a missing jq
 # would make this hook silently fail OPEN. Fall back to perl (core JSON::PP - ships with macOS and
-# every Linux), then python3. With no extractor at all we warn and allow.
-json_str() {
-  if command -v jq >/dev/null 2>&1; then
-    printf '%s' "$payload" | jq -r --arg k "$1" 'getpath($k | split(".")) // empty' 2>/dev/null
+# every Linux), then python3. With no extractor at all, or a payload it cannot read, the call is
+# refused: a blocking guard never fails open (hooks/README.md, "Failure modes").
+json_fields() {
+  local keys=("$@")
+  JF=() JF_OK=0 JF_PARSER=
+  if [[ $payload != *[![:space:]]* ]]; then
+    JF_PARSER=empty
+  elif command -v jq >/dev/null 2>&1; then
+    JF_PARSER=jq
+    local k v
+    for k in "${keys[@]}"; do
+      v=$(printf '%s' "$payload" | jq -r --arg k "$k" 'if type != "object" then error("not an object") else . end | (getpath($k | split(".")) // empty)' 2>/dev/null) && JF_OK=1
+      JF+=("$v")
+    done
   elif command -v perl >/dev/null 2>&1; then
-    printf '%s' "$payload" | perl -0777 -MJSON::PP -e 'my $k=shift; local $/; my $d=eval{decode_json(<STDIN>)}; exit 0 unless $d; for my $p (split /\./,$k){ $d = (ref($d) eq "HASH") ? $d->{$p} : undef; last unless defined $d } print $d if defined $d && !ref $d' "$1" 2>/dev/null
+    JF_PARSER=perl
+    while IFS= read -r -d '' v; do JF+=("$v"); done < <(
+      printf '%s' "$payload" | perl -0777 -MJSON::PP -e '
+        local $/; my $d = eval { decode_json(<STDIN>) };
+        for my $k (@ARGV) {
+          my $v = $d;
+          if ($d) {
+            for my $p (split /\./, $k) {
+              $v = (ref($v) eq "HASH") ? $v->{$p} : undef;
+              last unless defined $v;
+            }
+          } else { $v = undef; }
+          print(((defined $v && !ref $v) ? $v : "") . "\0");
+        }
+        print((ref($d) eq "HASH") ? "1\0" : "0\0");
+      ' "${keys[@]}" 2>/dev/null
+    )
   elif command -v python3 >/dev/null 2>&1; then
-    printf '%s' "$payload" | python3 -c 'import json,sys
-try: d = json.load(sys.stdin)
-except Exception: sys.exit(0)
-for p in sys.argv[1].split("."):
-    d = d.get(p) if isinstance(d, dict) else None
-    if d is None: break
-sys.stdout.write(d if isinstance(d, str) else "")' "$1" 2>/dev/null
+    JF_PARSER=python3
+    while IFS= read -r -d '' v; do JF+=("$v"); done < <(
+      printf '%s' "$payload" | python3 -c '
+import json, sys
+try: root = json.load(sys.stdin)
+except Exception: root = None
+out = []
+for k in sys.argv[1:]:
+    v = root
+    for p in k.split("."):
+        v = v.get(p) if isinstance(v, dict) else None
+        if v is None: break
+    out.append(v if isinstance(v, str) else "")
+out.append("1" if isinstance(root, dict) else "0")
+sys.stdout.write("\0".join(out) + "\0")
+' "${keys[@]}" 2>/dev/null
+    )
   else
-    echo "check-commit-msg: no jq/perl/python3 available to parse the hook payload; allowing." >&2
+    JF_PARSER=none
   fi
+  if [ "$JF_PARSER" = perl ] || [ "$JF_PARSER" = python3 ]; then
+    # The parser appends one more slot: 1 when the payload was a JSON object.
+    if [ "${#JF[@]}" -eq $((${#keys[@]} + 1)) ] && [ "${JF[${#keys[@]}]}" = 1 ]; then JF_OK=1; fi
+    [ "${#JF[@]}" -gt "${#keys[@]}" ] && unset "JF[${#keys[@]}]"
+  fi
+  local i
+  for ((i = ${#JF[@]}; i < ${#keys[@]}; i++)); do JF+=(""); done
 }
+
+# fail_closed [REASON]: this guard blocks, so input it cannot read is refused - never waved through
+# (hooks/README.md, "Failure modes"). Called when the payload is empty or JF_OK is not 1.
+fail_closed() {
+  case ${1:-$JF_PARSER} in
+    none)  echo "BLOCKED by check-commit-msg: no jq, perl or python3 on PATH to read the hook payload, and a blocking guard never fails open. Install one of them (Git for Windows and macOS ship perl)." >&2 ;;
+    empty) echo "BLOCKED by check-commit-msg: the hook payload was empty, and a blocking guard never fails open." >&2 ;;
+    *)     echo "BLOCKED by check-commit-msg: the hook payload is not a JSON object ${JF_PARSER:-the parser} could read (perl needs its core JSON::PP module), and a blocking guard never fails open." >&2 ;;
+  esac
+  exit 2
+}
+
 
 # --- fast path: decide the common case with bash builtins only ---------------------------------
 # This hook starts on every shell call, and on Windows each subshell or external process costs
@@ -84,11 +139,47 @@ fast_unmatched() {
   if [ "$had" = x ]; then LC_ALL=$old; else unset LC_ALL; fi
   [ "$rc" -eq 1 ]
 }
+# fast_object: true only when the WHOLE payload is one JSON object. Every fast-path allow requires
+# it, so an array, a truncated payload or trailing junk that still holds a readable "command" field
+# falls through to the full parse, which refuses it. Builtins only: strings become \001, numbers
+# and literals \002, then innermost containers reduce to \003 until one is left. A payload over
+# 64 KB skips the fast path instead.
+fast_object() {
+  local s m re prev had=${LC_ALL+x} old=${LC_ALL-} rc=1 S=$'\001' N=$'\002' V=$'\003'
+  [ "${#payload}" -le 65536 ] || return 1
+  LC_ALL=C
+  s=$payload
+  # A raw marker byte in the input could pose as a reduced token.
+  case $s in *[$S$N$V]*) s='"' ;; esac
+  re='"([^"\\]|\\.)*"'
+  while [[ $s =~ $re ]]; do m=${BASH_REMATCH[0]}; s=${s/"$m"/$S}; done
+  s=${s//[[:space:]]/}
+  re='-?[0-9][0-9.eE+-]*|true|false|null'
+  while [[ $s =~ $re ]]; do m=${BASH_REMATCH[0]}; s=${s/"$m"/$N}; done
+  if [[ $s == '{'* ]]; then
+    prev=
+    while [ "$s" != "$prev" ]; do
+      prev=$s
+      s=${s//'{}'/$V}
+      s=${s//'[]'/$V}
+      re="\\{$S:[$S$N$V](,$S:[$S$N$V])*\\}"
+      while [[ $s =~ $re ]]; do m=${BASH_REMATCH[0]}; s=${s/"$m"/$V}; done
+      re="\\[[$S$N$V](,[$S$N$V])*\\]"
+      while [[ $s =~ $re ]]; do m=${BASH_REMATCH[0]}; s=${s/"$m"/$V}; done
+    done
+    [ "$s" = "$V" ] && rc=0
+  fi
+  if [ "$had" = x ]; then LC_ALL=$old; else unset LC_ALL; fi
+  return $rc
+}
 
 read_payload
+[[ $payload == *[![:space:]]* ]] || fail_closed empty
 # The guard only acts on `git ... commit`.
-fast_str command && fast_unmatched '[Cc][Oo][Mm][Mm][Ii][Tt]' && exit 0
-cmd=$(json_str tool_input.command)
+fast_str command && fast_unmatched '[Cc][Oo][Mm][Mm][Ii][Tt]' && fast_object && exit 0
+json_fields tool_input.command
+[ "$JF_OK" = 1 ] || fail_closed
+cmd=${JF[0]}
 [ -z "$cmd" ] && exit 0
 
 # git GLOBAL options may sit between `git` and the subcommand - `git -c k=v commit`,

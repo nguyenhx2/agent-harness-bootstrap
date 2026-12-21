@@ -1,7 +1,7 @@
 ---
 name: harness-bootstrap
 version: 1.23.0
-description: Bootstraps or standardizes the AI-agent harness for a repo - analyzes the existing source first, then generates the .claude folder (agents with explicit model/effort/tool budgets, path-scoped rules, commands, hooks, settings.json), the docs tree and AGENTS.md + CLAUDE.md, so one main session works every change at the process it needs, with read-only reviewers as the required gate on risky ones. Covers code repos and repos dedicated to research, strategy or documentation, plus a read-only audit mode beside untouched source. Use when the user asks to "set up base", "thiet lap base coding", "chuan hoa claude folder", "chuan hoa source thanh claude ready", "khoi tao workspace cho AI agents", "set up agents for this repo", or adopts a project that should follow the standard structure. Not for writing a specification set - that is spec-builder.
+description: Bootstraps, standardizes or re-runs the AI-agent harness for a repo - analyzes the existing source first, then generates the .claude folder (agents, path-scoped rules, commands, hooks, settings.json), the docs tree and AGENTS.md + CLAUDE.md. Covers code repos and repos dedicated to research, strategy or documentation, plus a read-only audit mode beside untouched source. Use when the user asks to "set up base", "thiet lap base coding", "chuan hoa claude folder", "chuan hoa source thanh claude ready", "khoi tao workspace cho AI agents", "set up agents for this repo", or adopts a project that should follow the standard structure. Not for writing a specification set - that is spec-builder.
 allowed-tools: Bash(python:*), Bash(python3:*), Bash(git:*), Read, Write, Edit, Grep, Glob, AskUserQuestion, Agent, WebSearch
 ---
 
@@ -36,15 +36,17 @@ Report before anything else. Its mapping tables parameterize every later step.
 
 **1. Intake.** Follow [`reference/intake.md`](reference/intake.md): purpose first, then one
 pre-answered questionnaire of at most two `AskUserQuestion` calls, asked in the user's own language.
-Stack proposals come from [`reference/tech-presets.md`](reference/tech-presets.md). Detect the target
+Greenfield only: stack proposals come from [`reference/tech-presets.md`](reference/tech-presets.md);
+in brownfield the installed stack wins and that file stays unread. Detect the target
 tools (Cursor, Codex) with pass 9 of the analysis and confirm them (intake Q3a). **If no specs exist**
 (intake Q3), invoke `spec-builder` through the `Skill` tool with the confirmed `purpose_*` flags
 before continuing; without the tool, state the exact handoff. Then echo a one-screen plan - created,
 kept, modified, and the roster with each seat's model and effort - and get confirmation before
 writing anything.
 
-**2. Pick the roster** - [`reference/roster.md`](reference/roster.md): purpose profiles, presets,
-the allocation table and every frontmatter field. Every seat gets an explicit `model:`, `effort:`,
+**2. Pick the roster** - [`reference/roster.md`](reference/roster.md): purpose profiles, presets
+and the allocation table; [`reference/roster-detail.md`](reference/roster-detail.md) only to change a
+seat's frontmatter, with `merge_gate`, or to grow the roster. Every seat gets an explicit `model:`, `effort:`,
 `tools:` and `maxTurns:`; unset `model:` silently bills mechanical work at the caller's tier. Read
 [`reference/cost-model.md`](reference/cost-model.md) only before deviating from the table.
 
@@ -143,7 +145,7 @@ What `harness-check.py` cannot decide:
 - [ ] Seats that need env values (devops, db, qa) use `.claude/scripts/env-read.py`, never `cat`.
       `.env.example` holds placeholders only.
 - [ ] `model-policy.md` has no `{{MODEL_*}}` left and a class with no approved model reads as an
-      explicit STOP; `{{DATA_RESIDENCY}}` is answered; every Confidential+ provider has a retention
+      explicit STOP; `{{DATA_RESIDENCY}}` is answered in `model-tiers.md`; every Confidential+ provider has a retention
       posture in `docs/context/tool-changelog.md`.
 - [ ] `ip-compliance.md` licence allow and deny lists were set by the org; `ai-governance.md`'s
       `{{GATED_ACTIONS}}` names this product's real irreversible actions.

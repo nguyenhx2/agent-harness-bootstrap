@@ -383,7 +383,9 @@ fn recover_locked(root: &Path) -> Result<(), String> {
     };
     let Parsed { moves, originals } = parse(root, &text)?;
     for (from, to) in moves.iter().rev() {
-        if to.exists() && !from.exists() {
+        // Existence of the directory entry, not of what it points to: a moved relative
+        // symlink can dangle in quarantine and must still be moved back.
+        if to.symlink_metadata().is_ok() && from.symlink_metadata().is_err() {
             if let Some(dir) = from.parent() {
                 fs::create_dir_all(dir).map_err(|e| format!("recovery: mkdir: {e}"))?;
             }

@@ -1,5 +1,5 @@
 ---
-description: Decide whether a recurring workflow earns a project skill, and if it does, scaffold it from the template, write its trigger cases, lint it, and wire it to the seat that needs it. Refusing to create one is a normal outcome.
+description: Decide whether a recurring workflow earns a project skill; if it does, scaffold it from the template with trigger cases, lint it and wire it.
 argument-hint: <skill-name> [seat]
 allowed-tools: Read, Write, Edit, Grep, Glob, AskUserQuestion, Bash(python:*), Bash(python3:*), Bash(git diff:*)
 ---

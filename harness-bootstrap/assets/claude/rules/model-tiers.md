@@ -2,6 +2,7 @@
 paths:
   - ".claude/agents/**"
   - ".claude/settings.json"
+  - ".mcp.json"
 ---
 
 # Model tiers and enforcement
@@ -82,6 +83,16 @@ Every model's `effort:` defaults to `medium` in Claude Code; each seat above set
 
 Opus is 2x Sonnet and Haiku is 20x cheaper than Sonnet, so the tier decides cost only at the
 mechanical end; between Opus and Sonnet decide on quality.
+
+## Providers: residency and retention
+
+- Processing region: {{DATA_RESIDENCY}}. A provider that cannot commit to it is not approved for
+  Internal or above, whatever its benchmark scores.
+- Any provider processing Confidential or Restricted data has a **stated retention posture** in
+  `docs/context/tool-changelog.md`, with the class it was approved for. "We think they don't train
+  on it" is not a posture.
+- No provider is added to the harness (an MCP server, a gateway, a third-party skill that calls out)
+  until that row exists.
 
 ## Enforcement: the classification table is policy, the deny list is the control
 

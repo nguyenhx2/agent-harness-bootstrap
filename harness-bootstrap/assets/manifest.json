@@ -379,7 +379,17 @@
     },
     {
       "src": "claude/hooks/graph-stale.ps1",
-      "dest": ".claude/hooks/graph-stale.ps1",
+      "dest": ".claude/disabled/hooks/graph-stale.ps1",
+      "park": {
+        "event": "PostToolUse",
+        "matcher": "Edit|Write",
+        "hook": {
+          "type": "command",
+          "command": "{{HOOK_RUNNER}} .claude/hooks/graph-stale.{{HOOK_EXT}}",
+          "timeout": 10
+        },
+        "reason": "opt-in: /code-graph enables it once a module-boundary map exists"
+      },
       "when": [
         "windows"
       ]
@@ -457,13 +467,27 @@
       "dest": ".claude/hooks/README.md"
     },
     {
+      "src": "claude/hooks/REFERENCE.md",
+      "dest": ".claude/hooks/REFERENCE.md"
+    },
+    {
       "src": "claude/hooks/spawn-allowlist",
       "dest": ".claude/hooks/spawn-allowlist",
       "subst": false
     },
     {
       "src": "claude/hooks/graph-stale.sh",
-      "dest": ".claude/hooks/graph-stale.sh",
+      "dest": ".claude/disabled/hooks/graph-stale.sh",
+      "park": {
+        "event": "PostToolUse",
+        "matcher": "Edit|Write",
+        "hook": {
+          "type": "command",
+          "command": "{{HOOK_RUNNER}} .claude/hooks/graph-stale.{{HOOK_EXT}}",
+          "timeout": 10
+        },
+        "reason": "opt-in: /code-graph enables it once a module-boundary map exists"
+      },
       "when": [
         "posix"
       ],
@@ -538,11 +562,6 @@
       "dest": ".claude/state/history-level"
     },
     {
-      "src": "scripts/graph-html.py",
-      "dest": ".claude/scripts/graph-html.py",
-      "subst": false
-    },
-    {
       "src": "scripts/env-read.py",
       "dest": ".claude/scripts/env-read.py",
       "subst": false
@@ -608,6 +627,11 @@
     {
       "src": "claude/gitignore",
       "dest": ".claude/.gitignore",
+      "subst": false
+    },
+    {
+      "src": "claude/gitattributes",
+      "dest": ".claude/.gitattributes",
       "subst": false
     },
     {

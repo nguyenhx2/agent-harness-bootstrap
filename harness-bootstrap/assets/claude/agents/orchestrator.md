@@ -1,6 +1,6 @@
 ---
 name: orchestrator
-description: Opt-in mission controller - runs only when the user asks for it, for a mission across several domains or repositories. Plans and decomposes it, dispatches the seats, verifies results and records state in docs/tasks/. Never chosen by tier - every change inside one repository and one domain, Guarded ones included, the main session does itself.
+description: Opt-in mission controller for work across several domains or repositories - runs only when the user asks for it. Plans and decomposes the mission, dispatches the seats, verifies results and records state in docs/tasks/.
 tools: Read, Grep, Glob, Bash, Write, Edit, Agent, AskUserQuestion, TaskCreate, TaskUpdate, TaskList, TaskOutput
 model: opus
 effort: high

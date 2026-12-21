@@ -14,7 +14,8 @@
 # overrides are documented in .claude/hooks/README.md, never in a block message.
 #
 # Read-only built-in types may be permitted in .claude/hooks/spawn-allowlist (one name per line,
-# '#' comments). The shipped default allows Explore and Plan - both read-only - and nothing else.
+# '#' comments). The shipped default allows Explore and Plan - both read-only - and fork, which
+# is the session itself (its tools, model and hooks), and nothing else.
 #
 # Contract: reads the PreToolUse JSON payload on stdin. exit 2 = BLOCK (message on stderr, shown
 # to Claude); exit 0 = allow.
@@ -34,26 +35,38 @@ $noBom = New-Object System.Text.UTF8Encoding $false
 try { [Console]::InputEncoding = $noBom } catch { }
 $OutputEncoding = $noBom
 
-$payload = $null
-try {
-    $raw = [Console]::In.ReadToEnd()
-    if ($raw) { $payload = $raw | ConvertFrom-Json }
-} catch {
-    $payload = $null
+# A blocking guard that cannot read its input refuses the call - it never waves it through
+# (hooks/README.md, "Failure modes"). An unreadable spawn cannot be shown to name a roster seat.
+function Stop-Unreadable([string]$why) {
+    [Console]::Error.WriteLine("BLOCKED by guard-agent-spawn: $why, so this spawn cannot be shown to name a roster seat, and a blocking guard never fails open. Re-issue the dispatch naming a subagent_type from .claude/agents/.")
+    exit 2
 }
 
-$baseCwd = if ($payload -and $payload.cwd) { $payload.cwd } else { (Get-Location).Path }
+try {
+    $raw = [Console]::In.ReadToEnd()
+    if (-not $raw -or -not $raw.Trim()) { Stop-Unreadable 'the hook payload was empty' }
+    $payload = $raw | ConvertFrom-Json
+} catch {
+    Stop-Unreadable 'the hook payload could not be parsed as JSON (or ConvertFrom-Json is unavailable)'
+}
+if ($payload -isnot [System.Management.Automation.PSCustomObject]) { Stop-Unreadable 'the hook payload is not a JSON object' }
+
+$baseCwd = if ($payload.cwd) { [string]$payload.cwd } else { (Get-Location).Path }
+# The harness root is the nearest directory, from the payload's cwd upward, that holds
+# .claude/hooks/guard-agent-spawn.ps1 (a home directory's own .claude/ must not pass for a harness
+# root): a session that has cd'd into a subdirectory is still inside this harness, and stopping at
+# the cwd itself let every spawn from a subdirectory through unchecked.
+$root = $baseCwd
+while ($root -and -not (Test-Path -LiteralPath (Join-Path $root '.claude/hooks/guard-agent-spawn.ps1') -PathType Leaf)) {
+    $up = [System.IO.Path]::GetDirectoryName($root)
+    $root = if ($up -and $up -ne $root) { $up } else { $null }
+}
+# No harness in this repo: nothing to guard against, do not break other projects.
+if (-not $root -or -not (Test-Path -LiteralPath (Join-Path $root '.claude/agents') -PathType Container)) { exit 0 }
+$baseCwd = $root
 $agentsDir = Join-Path $baseCwd '.claude/agents'
 $allowlist = Join-Path $baseCwd '.claude/hooks/spawn-allowlist'
 
-# No harness in this repo: nothing to guard against, do not break other projects. Checked BEFORE
-# the unreadable-payload refusal, matching the .sh ordering.
-if (-not (Test-Path $agentsDir)) { exit 0 }
-
-if (-not $payload) {
-    [Console]::Error.WriteLine("BLOCKED: this spawn's payload could not be read, so it cannot be shown to name a roster seat. Re-issue the dispatch naming a subagent_type from .claude/agents/.")
-    exit 2
-}
 
 $stype = $payload.tool_input.subagent_type
 
@@ -63,12 +76,22 @@ if (-not $stype) {
     exit 2
 }
 
+# One identifier, nothing a path or a glob can be built from: `../commands/x` would otherwise find
+# .claude/commands/x.md and pass for a seat, and Test-Path without -LiteralPath reads `[` and `*`
+# as wildcards. A seat file is looked up only for a seat-shaped name (lowercase, digits, hyphens -
+# what the roster uses); the allowlist also carries built-in types (`Explore`, `Plan`) and plugin
+# agents (`plugin:agent`), matched exactly, case included - the same answer the .sh flavour gives.
+if ($stype -isnot [string] -or $stype -cnotmatch '^[A-Za-z0-9][A-Za-z0-9_-]*(:[A-Za-z0-9][A-Za-z0-9_-]*)?$') {
+    [Console]::Error.WriteLine("BLOCKED: subagent_type '$stype' is not a single agent name (letters, digits, - and _, optionally plugin:name). A roster seat is named by its file in .claude/agents/, never by a path.")
+    exit 2
+}
 $seatFile = Join-Path $agentsDir "$stype.md"
-$allowed = Test-Path $seatFile
-if (-not $allowed -and (Test-Path $allowlist)) {
-    foreach ($line in Get-Content $allowlist) {
+$isSeat = ($stype -cmatch '^[a-z0-9][a-z0-9-]*$') -and (Test-Path -LiteralPath $seatFile -PathType Leaf)
+$allowed = $isSeat
+if (-not $allowed -and (Test-Path -LiteralPath $allowlist -PathType Leaf)) {
+    foreach ($line in Get-Content -LiteralPath $allowlist) {
         $name = ($line -replace '#.*$', '').Trim()
-        if ($name -and $name -eq $stype) { $allowed = $true; break }
+        if ($name -and $name -ceq $stype) { $allowed = $true; break }
     }
 }
 if (-not $allowed) {
@@ -78,10 +101,10 @@ if (-not $allowed) {
 
 # --- 2. model pinning (roster seats only) ---------------------------------
 $override = $payload.tool_input.model
-if ($override -and (Test-Path $seatFile)) {
+if ($override -and $isSeat) {
     $pinned = $null
     $inFm = $false
-    foreach ($line in Get-Content $seatFile) {
+    foreach ($line in Get-Content -LiteralPath $seatFile) {
         if ($line -match '^---\s*$') { if ($inFm) { break } else { $inFm = $true; continue } }
         if ($inFm -and $line -match '^model:\s*(\S+)') { $pinned = $Matches[1]; break }
     }
@@ -97,7 +120,7 @@ if ($override -and (Test-Path $seatFile)) {
 # BLOCK (exit 2), never an allow: an unparsed dispatch is one nobody verified.
 function Invoke-LedgerCheck {
     $vp = Join-Path $baseCwd '.claude/scripts/verify-plan.py'
-    if (-not ((Test-Path $seatFile) -and (Test-Path $vp))) { return }
+    if (-not ($isSeat -and (Test-Path -LiteralPath $vp))) { return }
     $py = $null; $pre = @()
     foreach ($n in 'python', 'python3') {
         $c = Get-Command $n -ErrorAction SilentlyContinue
@@ -117,10 +140,10 @@ function Invoke-LedgerCheck {
 # orphan the board cannot see. Read-only seats may be dispatched freely. The orchestrator is exempt:
 # it is the seat that registers tasks (see guard-agent-spawn.sh). -cne keeps the comparison
 # case-sensitive, as in the .sh flavor.
-if ((Test-Path $seatFile) -and ($stype -cne 'orchestrator')) {
+if ($isSeat -and ($stype -cne 'orchestrator')) {
     $toolsLine = $null
     $inFm2 = $false
-    foreach ($line in Get-Content $seatFile) {
+    foreach ($line in Get-Content -LiteralPath $seatFile) {
         if ($line -match '^---\s*$') { if ($inFm2) { break } else { $inFm2 = $true; continue } }
         if ($inFm2 -and $line -match '^tools:\s*(.+)$') { $toolsLine = $Matches[1]; break }
     }
