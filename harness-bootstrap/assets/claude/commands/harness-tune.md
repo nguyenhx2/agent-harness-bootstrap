@@ -45,6 +45,8 @@ Each candidate maps to one of these dials, and only these:
    entirely is refused - that is a different repo, not a tuning.
 7. **Agent-history detail** - `.claude/state/history-level`. Raising it to `full` puts whole prompts,
    PII included, on disk; say so.
+8. **GitHub Projects sync** - off unless the `gh_sync` flag is set. Proposed only when the user
+   asks for it; turning it on or off is the flag change in the apply table.
 
 Switching a whole rule, command, hook or seat off or on is `/harness-toggle`; adding or retiring a
 seat, or a flag change, is `/harness-update`. Name the right command instead of doing it here.
@@ -67,6 +69,8 @@ the whole eval.
 | spawn allowlist, caps, model or effort | `python .claude/scripts/harness-graph.py` (it refuses a malformed seat); for a tier change, re-read the tier row and the seat line together |
 | review-gate triggers | `python .claude/scripts/verify-plan.py --files <a path from the evidence>` and confirm it now routes as intended |
 | history level | the file's two lines read back as written |
+| sync on (dial 8): ask the owner, project, repository, status winner and CI follow-ups of the intake sync question; add `gh_sync` (and `gh_sync_ci`) to `vars.json`; re-run the scaffolder as `/harness-update` does, which installs the sync script; run its `setup`, then `plan`; ask before the first `push` | the sync script's `--self-test` and `check` exit 0 (a task not pushed yet is `info`, not a finding) |
+| sync off (dial 8): ask "keep `docs/tasks/.github-map.json`?" (default: delete) and "strip the markers from the issues first with `gh-sync.py unlink --all`?" (default: no); remove the flags from `vars.json`; `scaffold.py --prune gh_sync,gh_sync_ci`; delete `.claude/gh-sync.json`, `.claude/state/gh-outbox.jsonl` and the map unless kept; tell the user to delete the CI token secret themselves | `scaffold.py --prune` reports no `CONFLICT`, and no file outside this command names sync |
 
 A check that fails reverts that one change and is reported; the others stand.
 

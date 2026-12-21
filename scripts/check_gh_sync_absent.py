@@ -75,7 +75,7 @@ def base_vars() -> dict:
     import guardrail_eval as G  # stdlib-only; the same vars the eval and the CI matrix use
     v = json.loads(json.dumps(G.VARS))
     v["vars"].update({"GIT_PLATFORM": "GitHub", "PR_CLI": "gh pr", "CI_STATUS_CMD": "gh pr checks",
-                      "GH_SYNC_REPO": "example-user/example-repo",
+                      "BOARD_REPO": "example-user/example-repo",
                       "REPO_DIR_LIST": "repos/app", "WORKSPACE_ROOT": "."})
     return v
 
