@@ -5,8 +5,14 @@
     "claude-code": {
       "label": "Claude Code",
       "source": "https://code.claude.com/docs/en/tools-reference",
-      "notes": "Agent frontmatter takes the short alias in the model field (opus / sonnet / haiku), not a dated model id. The effort field is low / medium / high / xhigh.",
+      "notes": "Agent frontmatter takes the short alias in the model field (fable / opus / sonnet / haiku), not a dated model id. The effort field is low / medium / high / xhigh / max.",
       "models": [
+        {
+          "id": "fable",
+          "label": "Claude Fable",
+          "note": "most capable and 2x Opus - a human's choice for one multi-hour mission, on no default seat",
+          "verified": true
+        },
         {
           "id": "opus",
           "label": "Claude Opus",
@@ -30,7 +36,8 @@
         "low",
         "medium",
         "high",
-        "xhigh"
+        "xhigh",
+        "max"
       ],
       "tools": [
         {

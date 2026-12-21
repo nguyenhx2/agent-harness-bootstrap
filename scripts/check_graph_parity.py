@@ -30,12 +30,15 @@ them while this gate stayed green and every real repo diverged. The trees now ar
 
 Each tree is copied to a temp directory before scanning, so the fixtures are never written to.
 
-Cargo is a soft dependency: without it the check SKIPS loudly and exits 0, the same contract
-`check_js.py` uses for node. A silent skip would be worse than no check.
+Cargo is a soft dependency locally: without it the check SKIPS loudly and exits 0. A silent skip
+would be worse than no check, and in CI even a loud one is a green tick over nothing, so with
+--require, or under CI=true, a missing cargo fails (scripts/gate_prereq.py).
 
     python scripts/check_graph_parity.py
+    python scripts/check_graph_parity.py --require
 
-Exit 0 = identical everywhere (or cargo unavailable), 1 = the two scanners disagree somewhere.
+Exit 0 = identical everywhere (or cargo unavailable locally), 1 = the two scanners disagree
+somewhere, or a required cargo is missing.
 """
 from __future__ import annotations
 
@@ -47,6 +50,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+
+import gate_prereq
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TOOL = ROOT / "tools/harness-view"
@@ -127,7 +132,7 @@ def write_edge_tree(dest: pathlib.Path) -> pathlib.Path:
 def run_python(tree: pathlib.Path) -> bytes | None:
     (tree / OUT).unlink(missing_ok=True)
     r = subprocess.run([sys.executable, str(SCANNER), "--target", str(tree), "--quiet"],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
         print("  FAIL  the Python scanner exited non-zero:")
         print("        " + (r.stderr or r.stdout).strip().replace("\n", "\n        ")[:800])
@@ -138,7 +143,8 @@ def run_python(tree: pathlib.Path) -> bytes | None:
 def run_rust(tree: pathlib.Path) -> bytes | None:
     (tree / OUT).unlink(missing_ok=True)
     r = subprocess.run(["cargo", "run", "--quiet", "--release", "--", "scan", str(tree)],
-                       cwd=str(TOOL), capture_output=True, text=True)
+                       cwd=str(TOOL), capture_output=True, text=True, encoding="utf-8",
+                       errors="replace")
     if r.returncode != 0:
         print("  FAIL  harness-view scan exited non-zero:")
         print("        " + (r.stderr or r.stdout).strip().replace("\n", "\n        ")[:800])
@@ -171,10 +177,12 @@ def self_test() -> bool:
     import io
     with contextlib.redirect_stdout(io.StringIO()):
         same, differ = compare("self-test", a, a), compare("self-test", a, a.replace(b"1", b"2"))
-    if same and not differ:
-        return True
-    print("  FAIL  self-test: compare() does not tell equal bytes from different ones")
-    return False
+    problems = gate_prereq.self_test()
+    if not (same and not differ):
+        problems.append("compare() does not tell equal bytes from different ones")
+    for p in problems:
+        print(f"  FAIL  self-test: {p}")
+    return not problems
 
 
 def scaffold(work: pathlib.Path, flavor: str) -> pathlib.Path | None:
@@ -191,7 +199,7 @@ def scaffold(work: pathlib.Path, flavor: str) -> pathlib.Path | None:
     vf.write_text(json.dumps(v), encoding="utf-8")
     target = work / f"scaffold-{flavor}"
     r = subprocess.run([sys.executable, str(SCAFFOLD), "--target", str(target), "--vars", str(vf)],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0 or not (target / ".claude").is_dir():
         print(f"  FAIL  scaffold.py ({flavor}) exited {r.returncode}:")
         print("        " + (r.stderr or r.stdout).strip().replace("\n", "\n        ")[-800:])
@@ -208,9 +216,9 @@ def main() -> int:
             print(f"  FAIL  no fixture at {f.relative_to(ROOT)}")
         return 1
     if shutil.which("cargo") is None:
-        print("SKIP: cargo is not on PATH, so the two scanners were NOT compared.")
-        print("      Install Rust to enable this gate (CI runners have it by default).")
-        return 0
+        return gate_prereq.absent("cargo", "the two scanners were NOT compared",
+                                  "Install Rust to enable this gate (CI runners have it by "
+                                  "default).", gate_prereq.required(sys.argv))
 
     ok = True
     with tempfile.TemporaryDirectory() as tmp:

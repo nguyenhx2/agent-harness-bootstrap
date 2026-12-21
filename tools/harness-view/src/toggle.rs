@@ -192,9 +192,32 @@ fn save_disabled(root: &Path, mut entries: Vec<Value>) -> Result<(), ToggleError
         .map_err(|e| err(500, format!("write disabled.json: {e}")))
 }
 
+/// Refuse a move whose destination is already taken. `fs::rename` replaces an
+/// existing file without a word, and the journal records only the source - so a
+/// quarantined copy left behind, or an active file recreated after a disable,
+/// would be overwritten and lost for good. Called for every move before the
+/// journal is written (nothing changes), and again by `move_file` itself.
+fn refuse_occupied(root: &Path, to: &Path) -> Result<(), ToggleError> {
+    // symlink_metadata, not exists(): a dangling link is still in the way.
+    if fs::symlink_metadata(to).is_ok() {
+        let shown = crate::journal::rel(root, to).unwrap_or_else(|_| to.display().to_string());
+        return Err(err(
+            409,
+            format!(
+                "refused: {shown} already exists, and moving onto it would destroy it - \
+                 compare the two copies and remove the one you do not want first"
+            ),
+        ));
+    }
+    Ok(())
+}
+
 fn move_file(root: &Path, from: &Path, to: &Path) -> Result<(), ToggleError> {
     let from = &guard(root, from)?;
     let to = &guard(root, to)?;
+    // The lock serialises every mutation this tool makes, so between this check
+    // and the rename only an outside process could create `to`.
+    refuse_occupied(root, to)?;
     if let Some(parent) = to.parent() {
         fs::create_dir_all(parent).map_err(|e| err(500, format!("mkdir: {e}")))?;
     }
@@ -230,7 +253,7 @@ fn item_files(root: &Path, kind: &str, name: &str, disabled: bool) -> Vec<PathBu
 /// the removed objects with their coordinates, matching harness-toggle.py:
 /// [{event, matcher, group_index, hook_index, hook}]. Groups left without
 /// hooks are dropped; event keys are kept even when their group list empties.
-fn strip_registration(settings: &mut Value, hook_name: &str) -> Vec<Value> {
+fn strip_registration(settings: &mut Map<String, Value>, hook_name: &str) -> Vec<Value> {
     let mut removed = Vec::new();
     let needle = format!("hooks/{hook_name}.");
     let Some(events) = settings.get_mut("hooks").and_then(|h| h.as_object_mut()) else {
@@ -288,9 +311,9 @@ fn strip_registration(settings: &mut Value, hook_name: &str) -> Vec<Value> {
 /// Reinsert stored registrations at their recorded positions, matching
 /// harness-toggle.py: the group is found by matcher (created at group_index if
 /// missing) and the hook object is inserted at hook_index.
-fn restore_registration(settings: &mut Value, regs: &[Value]) {
-    if !settings.get("hooks").map(|h| h.is_object()).unwrap_or(false) {
-        settings["hooks"] = json!({});
+fn restore_registration(settings: &mut Map<String, Value>, regs: &[Value]) {
+    if !settings.get("hooks").is_some_and(|h| h.is_object()) {
+        settings.insert("hooks".into(), json!({}));
     }
     let Some(events) = settings.get_mut("hooks").and_then(|h| h.as_object_mut()) else {
         return;
@@ -326,16 +349,37 @@ fn restore_registration(settings: &mut Value, regs: &[Value]) {
     }
 }
 
-fn load_settings(root: &Path) -> Option<Value> {
+/// settings.json as the JSON object it must be, or None when there is none.
+/// Anything else is refused rather than skipped: a hook moved out while its
+/// registration stays behind is a broken harness, and indexing a JSON array or
+/// string by key panics.
+fn load_settings(root: &Path) -> Result<Option<Map<String, Value>>, ToggleError> {
     let sp = root.join(".claude").join("settings.json");
-    fs::read_to_string(&sp)
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
+    let text = match fs::read_to_string(&sp) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(err(500, format!("could not read .claude/settings.json: {e}"))),
+    };
+    match serde_json::from_str::<Value>(&text) {
+        Ok(Value::Object(m)) => Ok(Some(m)),
+        Ok(_) => Err(err(
+            400,
+            "refused: .claude/settings.json is not a JSON object, so no hook registration \
+             can be read or written in it; fix the file before toggling a hook",
+        )),
+        Err(e) => Err(err(
+            400,
+            format!(
+                "refused: .claude/settings.json does not parse ({e}); fix the file before \
+                 toggling a hook"
+            ),
+        )),
+    }
 }
 
-fn write_settings(root: &Path, settings: &Value) -> Result<(), ToggleError> {
+fn write_settings(root: &Path, settings: &Map<String, Value>) -> Result<(), ToggleError> {
     let sp = guard(root, &root.join(".claude").join("settings.json"))?;
-    atomic_write(&sp, &pretty_preserve(settings))
+    atomic_write(&sp, &pretty_preserve(&Value::Object(settings.clone())))
         .map_err(|e| err(500, format!("write settings.json: {e}")))
 }
 
@@ -442,7 +486,7 @@ fn do_disable(root: &Path, kind: &str, name: &str, reason: &str) -> Result<Strin
     let mut new_settings = None;
     let mut removed_count = 0usize;
     if kind == "hook" {
-        if let Some(mut settings) = load_settings(root) {
+        if let Some(mut settings) = load_settings(root)? {
             let regs = strip_registration(&mut settings, name);
             if !regs.is_empty() {
                 removed_count = regs.len();
@@ -458,6 +502,10 @@ fn do_disable(root: &Path, kind: &str, name: &str, reason: &str) -> Result<Strin
         // always there; a path without one is skipped, never unwrapped.
         let Some(fname) = f.file_name() else { continue };
         moves.push((guard(root, f)?, guard(root, &qdir.join(fname))?));
+    }
+
+    for (_, to) in &moves {
+        refuse_occupied(root, to)?;
     }
 
     // The journal: the original settings.json and disabled.json, and the moves.
@@ -520,6 +568,9 @@ fn do_enable(root: &Path, kind: &str, name: &str) -> Result<String, ToggleError>
         let Some(fname) = f.file_name() else { continue };
         moves.push((guard(root, f)?, guard(root, &adir.join(fname))?));
     }
+    for (_, to) in &moves {
+        refuse_occupied(root, to)?;
+    }
     let mut new_settings = None;
     if kind == "hook" {
         if let Some(i) = idx {
@@ -529,7 +580,7 @@ fn do_enable(root: &Path, kind: &str, name: &str) -> Result<String, ToggleError>
                 .cloned()
                 .unwrap_or_default();
             if !regs.is_empty() {
-                if let Some(mut settings) = load_settings(root) {
+                if let Some(mut settings) = load_settings(root)? {
                     restore_registration(&mut settings, &regs);
                     new_settings = Some(settings);
                 }
