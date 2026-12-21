@@ -255,6 +255,7 @@ export component MapsPage inherits Rectangle {
         InfoBar {
             severity: "critical";
             title: @tr("This repository cannot be mapped");
+            stacked: root.narrow;
             message: MapsState.message;
             action-text: @tr("Open another repository");
             action => {
@@ -319,11 +320,15 @@ export component MapsPage inherits Rectangle {
                 command: MapsState.command;
             }
         }
-        if drawn && MapsState.clustered: FlexboxLayout {
+        if drawn && MapsState.clustered && MapsState.expanded.length == 0: Text {
+            text: @tr("Too large to read node by node: folded by top-level folder. Click a folder to open it.");
+            color: Theme.muted-text;
+            wrap: word-wrap;
+        }
+        if drawn && MapsState.clustered && MapsState.expanded.length > 0: FlexboxLayout {
             spacing: 6px;
             Text {
-                text: MapsState.expanded.length == 0 ? @tr("Too large to read node by node: folded by top-level folder. Click a folder to open it.")
-                    : @tr("Open folders:");
+                text: @tr("Open folders:");
                 color: Theme.muted-text;
                 vertical-alignment: center;
                 min-height: 28px;
