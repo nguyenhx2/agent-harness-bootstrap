@@ -1,0 +1,20 @@
+[package]
+name = "hv-release"
+version.workspace = true
+edition.workspace = true
+description = "The release job's tool: write, sign and verify the update manifest (never shipped)"
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "hv-release"
+path = "src/main.rs"
+
+[dependencies]
+hv-core.workspace = true
+anyhow.workspace = true
+minisign.workspace = true
+serde_json.workspace = true
+sha2.workspace = true

@@ -61,3 +61,13 @@ added the smallest thing for each:
   skips a page until its slice fills it and sets it to false.
 
 A slice sets these in its own `view/<page>.rs`; none of them touches a shared file.
+
+## Note (lane C, 2026-12-22): the Settings page builds lane C's views too
+
+The Updates, Activity and Skills sections of Settings show data from `view::about`,
+`view::activity` and `view::skills`, applied by those pages' `apply`. The worker builds only the
+page on screen, so `States::build(PageId::Settings)` also returns `Built::About`,
+`Built::Skills` and `Built::Activity`. All three are pure mappings of `Env` and the config, so the
+cost is small. The status bar's update item is set by the About page's `apply` and, between
+builds, by the update job through a closure that `pages::about::wire` hands it (it schedules the
+change on the UI thread with `invoke_from_event_loop`; the job itself never touches Slint).

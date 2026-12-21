@@ -86,6 +86,7 @@ flowchart TD
    `validate_release.py X.Y.Z` を再実行し、zip を作り、`release_notes.py X.Y.Z` で本文を生成して (各 CHANGELOG の
    節がそれぞれのブロックになる) 公開します。続いて `binaries` ジョブが `harness-view` の実行ファイルをビルドして
    添付します。
+   さらに `manifest` ジョブが `manifest.json` を書き出し、署名し、検証します([更新マニフェスト](#更新マニフェスト)を参照)。
 7. **公開されたものを確認します**: `gh release view vX.Y.Z --json assets -q '.assets[].name'`。アセットのない
    リリースは、ただのタグです。
 
@@ -104,11 +105,48 @@ flowchart TD
 | 再実行しても既存のリリースで失敗しない | `gh release edit` と `gh release upload --clobber` |
 | アプリケーションのアイコンがそろっている | `make_icons.py --check` (`eval.yml`) |
 | 本文に em ダッシュがない | 慣習。レビューで確認 |
+| `manifest.json` がすべてのターゲットのアーカイブと両スキルの zip を、サイズと SHA-256 付きで列挙する | `manifest` ジョブの `hv-release manifest`。ターゲットが欠けていれば拒否 |
+| マニフェストが署名され、配布するアプリがそれを検証できる | `hv-release sign` のあと、`hv-core` に組み込まれた鍵で `hv-release verify` |
+
+## 更新マニフェスト
+
+2.0.0 から `harness-view` は自分自身を更新します。リリースの中で信頼するファイルはただ一つ、minisign で署名された `manifest.json` です(`tools/harness-view/docs/adr/0004-update-trust-model.md`)。GitHub のアセットのダイジェスト、`.sha256` ファイル、リリースノートは一切参照しません。`release.yml` の `manifest` ジョブは `hv-release`(`tools/harness-view/crates/hv-release`、配布はしない)をビルドし、次を実行します。
+
+```bash
+hv-release manifest --version X.Y.Z --dir files --withdrawn WITHDRAWN -o manifest.json
+hv-release sign manifest.json          # MINISIGN_SECRET_KEY と MINISIGN_PASSWORD を読む
+hv-release verify manifest.json --version X.Y.Z --dir files
+```
+
+`publish` はこのジョブを待つので、ターゲットが欠けている、署名されていない、またはアプリに組み込まれた鍵で検証できないマニフェストのリリースは公開されません。
+
+### 署名鍵
+
+リリース鍵は Ed25519 の minisign 鍵です。公開鍵はアプリに組み込まれ、秘密鍵はリポジトリの二つのシークレットに置きます。作成は一度だけ、信頼できるマシンで行います。
+
+```bash
+cd tools/harness-view
+MINISIGN_PASSWORD='<長いパスフレーズ>' cargo run -p hv-release -- keygen --out ~/harness-view-release.key
+```
+
+1. 表示された公開鍵の行を `tools/harness-view/crates/hv-core/src/update/keys.txt` に書いてコミットします。このファイルに鍵がない間は、すべての更新が拒否され、`manifest` ジョブは失敗します。
+2. リポジトリのシークレットを二つ追加します(Settings、Secrets and variables、Actions)。`MINISIGN_SECRET_KEY` には `~/harness-view-release.key` の内容全体を、`MINISIGN_PASSWORD` にはパスフレーズを入れます。
+3. 同じ方法で二本目の鍵を作り、その公開鍵を `keys.txt` の二行目に加え、鍵ファイルは二つともオフラインで保管します。一本目を失ったときの出口です。古い鍵で署名し、両方の公開鍵を載せたリリースを一度出せば、すべてのコピーが新しい鍵に移れます。
+
+`minisign` ツールで作った鍵も、Ed25519 であれば使えます。アプリは Ed25519 の署名しか読まない `minisign-verify` で検証するためです。
+
+手作業で確認するには `minisign -Vm manifest.json -P <公開鍵>` を実行し、アーカイブの SHA-256 を `manifest.json` の該当行と比べます。
 
 ## リリースの取り下げ
+
+もうインストールさせてはいけないリリースも削除はしません。すでにその版を使っているコピーに知らせる必要があるからです。
+
+1. GitHub でプレリリースに変更し、最新版から外します。
+2. その版を `tools/harness-view/WITHDRAWN` に追加し、修正版を公開します。以後のマニフェストはすべてこの一覧を持つので、取り下げた版を使っているコピーは、途中のリリースをスキップしていても更新を促されます。
+3. 影響を受けた `CHANGELOG.md` の **Removed** に理由とともに記録します。
+
+1.x のリリース(更新機能なし)は、そのまま削除できます。
 
 ```bash
 gh release delete vX.Y.Z --yes --cleanup-tag
 ```
-
-そのうえで、影響を受けた `CHANGELOG.md` の **Removed** に理由とともに記録します。

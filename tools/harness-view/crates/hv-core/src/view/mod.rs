@@ -274,7 +274,14 @@ impl States {
                 vec![Built::Operations(operations::Page::build(snap, &self.operations, env))]
             }
             PageId::Skills => vec![Built::Skills(skills::Page::build(snap, &self.skills, env))],
-            PageId::Settings => vec![Built::Settings(settings::Page::build(snap, &self.settings, env))],
+            // The Updates, Activity and Skills sections of Settings show the views of their own
+            // pages (lane C), so those are built with it (ADR 0002 note).
+            PageId::Settings => vec![
+                Built::Settings(settings::Page::build(snap, &self.settings, env)),
+                Built::About(about::Page::build(snap, &self.about, env)),
+                Built::Skills(skills::Page::build(snap, &self.skills, env)),
+                Built::Activity(activity::Page::build(snap, &self.activity, env)),
+            ],
             PageId::About => vec![Built::About(about::Page::build(snap, &self.about, env))],
         }
     }

@@ -37,3 +37,5 @@ windows-sys.workspace = true
 [dev-dependencies]
 # The crate's own integration tests run with the testkit, so they get the sandbox rule too.
 hv-core = { path = ".", features = ["testkit"] }
+# Signs with a throwaway key generated inside a test; the crate itself only verifies.
+minisign.workspace = true

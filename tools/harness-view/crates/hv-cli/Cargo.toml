@@ -22,6 +22,17 @@ hv-core.workspace = true
 serde_json.workspace = true
 tiny_http.workspace = true
 
+# The update tests (tests/update_test.rs) publish a release into a folder: they build archives and
+# sign a manifest with a throwaway key generated inside the test, and run the real harness-view as
+# the staged copy.
+[dev-dependencies]
+hv-core = { workspace = true, features = ["testkit"] }
+flate2.workspace = true
+minisign.workspace = true
+sha2.workspace = true
+tar.workspace = true
+zip.workspace = true
+
 # Windows-only: writes the VERSIONINFO resource and the icon into the .exe, so
 # Explorer shows the mark and the file properties carry a real version. Gated by
 # target so the unix builds never see it.

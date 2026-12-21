@@ -1,0 +1,161 @@
+//! `manifest.json`, the one file of a release the client trusts (ADR 0004, point 1), and the
+//! version rules it is read with. A manifest is parsed only after its signature was verified
+//! (`verify::open`); this module never sees unsigned bytes in the client.
+//!
+//! The shape is fixed by schema 1. Keys come out sorted (the struct fields are declared in that
+//! order), artifacts are sorted, and there is no timestamp, so the same release always gives the
+//! same bytes (repo invariant 4).
+
+use super::Refusal;
+use serde::{Deserialize, Serialize};
+
+pub const SCHEMA: u32 = 1;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Manifest {
+    pub artifacts: Vec<Artifact>,
+    pub schema: u32,
+    pub version: String,
+    /// Every version ever withdrawn, cumulative.
+    pub withdrawn: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct Artifact {
+    /// A plain file name of the release, never a path.
+    pub asset: String,
+    /// `app` (one archive per target with both executables) or `skill` (a skill zip).
+    pub kind: String,
+    /// Lower-case hex.
+    pub sha256: String,
+    pub size: u64,
+    /// A target triple, or `any` for a skill.
+    pub target: String,
+}
+
+/// `X.Y.Z`, numbers without leading zeros: the only version form a release uses.
+pub fn is_semver(v: &str) -> bool {
+    let parts: Vec<&str> = v.split('.').collect();
+    parts.len() == 3
+        && parts.iter().all(|p| {
+            !p.is_empty() && p.len() <= 9 && p.bytes().all(|b| b.is_ascii_digit()) && (p.len() == 1 || !p.starts_with('0'))
+        })
+}
+
+/// `a` is newer than `b`. Both are compared as three numbers; a part that does not parse counts
+/// as 0, so a malformed version never looks newer than a real one.
+pub fn is_newer(a: &str, b: &str) -> bool {
+    fn parts(v: &str) -> [u64; 3] {
+        let mut out = [0; 3];
+        for (i, p) in v.split('.').take(3).enumerate() {
+            out[i] = p.trim().parse().unwrap_or(0);
+        }
+        out
+    }
+    parts(a) > parts(b)
+}
+
+/// A name the release may use for a file: letters, digits, `.`, `_`, `-`, not starting with a dot.
+pub fn is_plain_name(n: &str) -> bool {
+    !n.is_empty()
+        && n.len() <= 128
+        && !n.starts_with('.')
+        && n.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+}
+
+impl Manifest {
+    /// Read a manifest whose signature was already verified. Every field is checked for its form:
+    /// a signed file from a buggy release script must still not name a path or a bad digest.
+    pub fn parse(bytes: &[u8]) -> Result<Manifest, Refusal> {
+        let m: Manifest = serde_json::from_slice(bytes).map_err(|e| Refusal::Unreadable(e.to_string()))?;
+        if m.schema != SCHEMA {
+            return Err(Refusal::Unreadable(format!("schema {} is not {SCHEMA}", m.schema)));
+        }
+        let bad = |what: &str| Err(Refusal::Unreadable(what.to_string()));
+        if !is_semver(&m.version) {
+            return bad("the version is not X.Y.Z");
+        }
+        if !m.withdrawn.iter().all(|v| is_semver(v)) {
+            return bad("a withdrawn version is not X.Y.Z");
+        }
+        for a in &m.artifacts {
+            let hex = a.sha256.len() == 64 && a.sha256.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+            let target_ok = !a.target.is_empty() && a.target.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+            if !is_plain_name(&a.asset) || !hex || !target_ok || !matches!(a.kind.as_str(), "app" | "skill") {
+                return bad("an artifact entry is malformed");
+            }
+        }
+        Ok(m)
+    }
+
+    /// The canonical bytes: sorted, pretty, one trailing newline. What `hv-release manifest` writes.
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let mut m = self.clone();
+        m.artifacts.sort();
+        m.withdrawn.sort_by(|a, b| if is_newer(a, b) { std::cmp::Ordering::Greater } else if is_newer(b, a) { std::cmp::Ordering::Less } else { std::cmp::Ordering::Equal });
+        m.withdrawn.dedup();
+        let mut out = serde_json::to_vec_pretty(&m).unwrap_or_default();
+        out.push(b'\n');
+        out
+    }
+
+    /// The app archive for `target`.
+    pub fn app_for(&self, target: &str) -> Option<&Artifact> {
+        self.artifacts.iter().find(|a| a.kind == "app" && a.target == target)
+    }
+
+    /// `version` was withdrawn.
+    pub fn withdraws(&self, version: &str) -> bool {
+        self.withdrawn.iter().any(|v| v == version)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn good() -> Manifest {
+        Manifest {
+            artifacts: vec![Artifact {
+                asset: "harness-view-2.0.0-x86_64-pc-windows-msvc.zip".into(),
+                kind: "app".into(),
+                sha256: "a".repeat(64),
+                size: 10,
+                target: "x86_64-pc-windows-msvc".into(),
+            }],
+            schema: 1,
+            version: "2.0.0".into(),
+            withdrawn: vec![],
+        }
+    }
+
+    #[test]
+    fn versions_compare_as_numbers() {
+        assert!(is_newer("2.0.0", "1.99.99"));
+        assert!(is_newer("1.10.0", "1.9.0"));
+        assert!(!is_newer("1.0.0", "1.0.0"));
+        assert!(!is_newer("garbage", "0.0.1"));
+        assert!(is_semver("10.0.1") && !is_semver("1.0") && !is_semver("01.0.0") && !is_semver("1.0.0-rc1"));
+    }
+
+    #[test]
+    fn a_manifest_round_trips_and_malformed_fields_are_refused() {
+        let m = good();
+        assert_eq!(Manifest::parse(&m.to_bytes()).unwrap(), m);
+        let text = String::from_utf8(m.to_bytes()).unwrap();
+        assert!(text.find("\"artifacts\"").unwrap() < text.find("\"schema\"").unwrap(), "keys are not sorted");
+        for (what, edit) in [
+            ("path asset", Box::new(|m: &mut Manifest| m.artifacts[0].asset = "../x.zip".into()) as Box<dyn Fn(&mut Manifest)>),
+            ("short digest", Box::new(|m: &mut Manifest| m.artifacts[0].sha256 = "ab".into())),
+            ("upper digest", Box::new(|m: &mut Manifest| m.artifacts[0].sha256 = "A".repeat(64))),
+            ("kind", Box::new(|m: &mut Manifest| m.artifacts[0].kind = "script".into())),
+            ("schema", Box::new(|m: &mut Manifest| m.schema = 2)),
+            ("version", Box::new(|m: &mut Manifest| m.version = "2.0".into())),
+            ("withdrawn", Box::new(|m: &mut Manifest| m.withdrawn = vec!["latest".into()])),
+        ] {
+            let mut m = good();
+            edit(&mut m);
+            assert!(Manifest::parse(&serde_json::to_vec(&m).unwrap()).is_err(), "{what} was accepted");
+        }
+    }
+}
