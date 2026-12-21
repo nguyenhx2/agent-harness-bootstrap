@@ -70,7 +70,7 @@ the whole eval.
 | review-gate triggers | `python .claude/scripts/verify-plan.py --files <a path from the evidence>` and confirm it now routes as intended |
 | history level | the file's two lines read back as written |
 | sync on (dial 8): ask the owner, project, repository, status winner and CI follow-ups of the intake sync question; add `gh_sync` (and `gh_sync_ci`) to `vars.json`; re-run the scaffolder as `/harness-update` does, which installs the sync script; run its `setup`, then `plan`; ask before the first `push` | the sync script's `--self-test` and `check` exit 0 (a task not pushed yet is `info`, not a finding) |
-| sync off (dial 8): ask "keep `docs/tasks/.github-map.json`?" (default: delete) and "strip the markers from the issues first with `gh-sync.py unlink --all`?" (default: no); remove the flags from `vars.json`; `scaffold.py --prune gh_sync,gh_sync_ci`; delete `.claude/gh-sync.json`, `.claude/state/gh-outbox.jsonl` and the map unless kept; tell the user to delete the CI token secret themselves | `scaffold.py --prune` reports no `CONFLICT`, and no file outside this command names sync |
+| sync off (dial 8): ask "strip the markers from the issues first with `gh-sync.py unlink --all`?" (default: no); remove the flags from `vars.json`; `scaffold.py --prune gh_sync,gh_sync_ci`, which also deletes the sync config, map and outbox and names any it kept because it was edited by hand (the map stays in git history); tell the user to delete the CI token secret themselves | `scaffold.py --prune` reports no `CONFLICT` and no `KEPT`, and no file outside this command names sync |
 
 A check that fails reverts that one change and is reported; the others stand.
 
