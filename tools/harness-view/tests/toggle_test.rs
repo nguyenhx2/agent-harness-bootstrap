@@ -525,3 +525,32 @@ fn a_toggle_never_moves_onto_an_existing_file() {
         fs::remove_dir_all(&root).unwrap();
     }
 }
+
+/// settings.json that is valid JSON but not an object (or not JSON at all) is
+/// refused on both sides of a hook toggle: enabling used to panic indexing an
+/// array by key, and disabling used to move the hook out while its
+/// registration stayed behind.
+#[test]
+fn a_hook_toggle_refuses_a_settings_file_that_is_not_an_object() {
+    for (i, bad) in ["[]", "[1, 2]", "\"text\"", "3", "null", "true", "{ not json"].iter().enumerate() {
+        for enable in [false, true] {
+            let root = hook_repo(&format!("settings-shape-{i}-{enable}"));
+            if enable {
+                toggle::toggle(&root, "hook", "graph-stale", false, "r", false, "").unwrap();
+            }
+            fs::write(root.join(".claude/settings.json"), bad).unwrap();
+            let before = snapshot(&root);
+            let r = std::panic::catch_unwind(|| {
+                toggle::toggle(&root, "hook", "graph-stale", enable, "r", false, "")
+            });
+            let e = r
+                .unwrap_or_else(|_| panic!("settings.json `{bad}` panicked (enable={enable})"))
+                .unwrap_err();
+            assert_eq!(e.code, 400, "`{bad}` enable={enable}: {}", e.msg);
+            assert!(e.msg.contains("settings.json"), "{}", e.msg);
+            assert_eq!(snapshot(&root), before, "`{bad}` enable={enable}: the harness changed");
+            assert!(!root.join(journal::JOURNAL).exists());
+            fs::remove_dir_all(&root).unwrap();
+        }
+    }
+}
