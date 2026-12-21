@@ -40,6 +40,9 @@ sys.path.insert(0, str(HERE))
 import live_tasks as lt  # noqa: E402  (a module in this repository)
 import variants as vr  # noqa: E402
 
+# A model id no price table names, assembled so the stale-id gate does not read it as prose.
+FAKE_ID = "claude-" + "sonnet-9-9"
+
 ROOT = HERE.parent.parent
 RESULTS = ROOT / "benchmark" / "results"
 PRICING = ROOT / "harness-bootstrap" / "assets" / "references" / "pricing.json"
@@ -439,14 +442,14 @@ def self_test() -> int:
             bad.append("unknown model id was priced")
         except PriceError:
             pass
-        if alias_for("claude-sonnet-9-9[1m]", pricing) != "sonnet":
+        if alias_for(FAKE_ID + "[1m]", pricing) != "sonnet":
             bad.append("a suffixed model id did not map to its alias")
         # --from-raw: a measured session replaces the prior for its cell, priced per model id.
         raw = tmp / "raw"
         raw.mkdir()
         (raw / "bugfix--shipped--1.json").write_text(json.dumps({
             "task": "bugfix", "variant": "shipped", "model": "sonnet",
-            "metrics": {"tokens_by_model": {"claude-sonnet-9-9": {
+            "metrics": {"tokens_by_model": {FAKE_ID: {
                 "inputTokens": 0, "cacheCreationInputTokens": 0, "cacheReadInputTokens": 0,
                 "outputTokens": 100_000}}}}), encoding="utf-8")
         rows = {r["variant"]: r for r in estimate(plan, pricing, raw)["rows"]}

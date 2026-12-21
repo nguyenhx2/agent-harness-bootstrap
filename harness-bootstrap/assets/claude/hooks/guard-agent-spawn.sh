@@ -167,8 +167,17 @@ if [ -z "$stype" ]; then
   exit 2
 fi
 
-allowed=0
-[ -f "$agents_dir/$stype.md" ] && allowed=1
+# One identifier, nothing a path or a glob can be built from: `../commands/x` would otherwise find
+# .claude/commands/x.md and pass for a seat. A seat file is looked up only for a seat-shaped name
+# (lowercase, digits, hyphens - what the roster uses); the allowlist also carries built-in types
+# (`Explore`, `Plan`) and plugin agents (`plugin:agent`), matched exactly, case included.
+if ! [[ $stype =~ ^[A-Za-z0-9][A-Za-z0-9_-]*(:[A-Za-z0-9][A-Za-z0-9_-]*)?$ ]]; then
+  echo "BLOCKED: subagent_type '$stype' is not a single agent name (letters, digits, - and _, optionally plugin:name). A roster seat is named by its file in .claude/agents/, never by a path." >&2
+  exit 2
+fi
+seat=0
+[[ $stype =~ ^[a-z0-9][a-z0-9-]*$ ]] && [ -f "$agents_dir/$stype.md" ] && seat=1
+allowed=$seat
 if [ "$allowed" -eq 0 ] && [ -f "$allowlist" ]; then
   while IFS= read -r line; do
     line=${line%%#*}
@@ -183,7 +192,7 @@ fi
 
 # --- 2. model pinning (roster seats only) ---------------------------------
 override="${JF[2]}"
-if [ -n "$override" ] && [ -f "$agents_dir/$stype.md" ]; then
+if [ -n "$override" ] && [ "$seat" = 1 ]; then
   # tr -d '\r' first: a seat file checked out with CRLF has no line that is exactly `---` to GNU
   # sed, so the frontmatter read as empty and every model override passed (Git Bash's sed strips
   # the CR itself, which is why only Linux and macOS showed it).
@@ -199,7 +208,7 @@ fi
 # No interpreter or no script: allow - the other checks above still hold.
 ledger_check() {
   local vp="$base_cwd/.claude/scripts/verify-plan.py" py=""
-  [ -f "$agents_dir/$stype.md" ] && [ -f "$vp" ] || return 0
+  [ "$seat" = 1 ] && [ -f "$vp" ] || return 0
   if command -v python3 >/dev/null 2>&1; then py=python3
   elif command -v python >/dev/null 2>&1; then py=python
   else return 0
@@ -225,7 +234,7 @@ ledger_check() {
 # The orchestrator itself is exempt. It is the seat that registers tasks, and its Write/Edit grant
 # is for the board, so requiring a TASK-NNN before it runs was a dead end: the mission stopped at
 # its first dispatch, every time.
-if [ -f "$agents_dir/$stype.md" ] && [ "$stype" != "orchestrator" ]; then
+if [ "$seat" = 1 ] && [ "$stype" != "orchestrator" ]; then
   seat_tools=$(tr -d '\r' < "$agents_dir/$stype.md" | sed -n '/^---$/,/^---$/p' | grep -E '^tools:' | head -1)
   if printf '%s' "$seat_tools" | grep -Eq '(^|[,: ])(Edit|Write)(,| |$)'; then
     if ! printf '%s' "${JF[3]}" | grep -qE 'TASK-[0-9]{1,5}' &&

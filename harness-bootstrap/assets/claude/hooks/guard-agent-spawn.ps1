@@ -76,12 +76,22 @@ if (-not $stype) {
     exit 2
 }
 
+# One identifier, nothing a path or a glob can be built from: `../commands/x` would otherwise find
+# .claude/commands/x.md and pass for a seat, and Test-Path without -LiteralPath reads `[` and `*`
+# as wildcards. A seat file is looked up only for a seat-shaped name (lowercase, digits, hyphens -
+# what the roster uses); the allowlist also carries built-in types (`Explore`, `Plan`) and plugin
+# agents (`plugin:agent`), matched exactly, case included - the same answer the .sh flavour gives.
+if ($stype -isnot [string] -or $stype -cnotmatch '^[A-Za-z0-9][A-Za-z0-9_-]*(:[A-Za-z0-9][A-Za-z0-9_-]*)?$') {
+    [Console]::Error.WriteLine("BLOCKED: subagent_type '$stype' is not a single agent name (letters, digits, - and _, optionally plugin:name). A roster seat is named by its file in .claude/agents/, never by a path.")
+    exit 2
+}
 $seatFile = Join-Path $agentsDir "$stype.md"
-$allowed = Test-Path $seatFile
-if (-not $allowed -and (Test-Path $allowlist)) {
-    foreach ($line in Get-Content $allowlist) {
+$isSeat = ($stype -cmatch '^[a-z0-9][a-z0-9-]*$') -and (Test-Path -LiteralPath $seatFile -PathType Leaf)
+$allowed = $isSeat
+if (-not $allowed -and (Test-Path -LiteralPath $allowlist -PathType Leaf)) {
+    foreach ($line in Get-Content -LiteralPath $allowlist) {
         $name = ($line -replace '#.*$', '').Trim()
-        if ($name -and $name -eq $stype) { $allowed = $true; break }
+        if ($name -and $name -ceq $stype) { $allowed = $true; break }
     }
 }
 if (-not $allowed) {
@@ -91,10 +101,10 @@ if (-not $allowed) {
 
 # --- 2. model pinning (roster seats only) ---------------------------------
 $override = $payload.tool_input.model
-if ($override -and (Test-Path $seatFile)) {
+if ($override -and $isSeat) {
     $pinned = $null
     $inFm = $false
-    foreach ($line in Get-Content $seatFile) {
+    foreach ($line in Get-Content -LiteralPath $seatFile) {
         if ($line -match '^---\s*$') { if ($inFm) { break } else { $inFm = $true; continue } }
         if ($inFm -and $line -match '^model:\s*(\S+)') { $pinned = $Matches[1]; break }
     }
@@ -110,7 +120,7 @@ if ($override -and (Test-Path $seatFile)) {
 # BLOCK (exit 2), never an allow: an unparsed dispatch is one nobody verified.
 function Invoke-LedgerCheck {
     $vp = Join-Path $baseCwd '.claude/scripts/verify-plan.py'
-    if (-not ((Test-Path $seatFile) -and (Test-Path $vp))) { return }
+    if (-not ($isSeat -and (Test-Path -LiteralPath $vp))) { return }
     $py = $null; $pre = @()
     foreach ($n in 'python', 'python3') {
         $c = Get-Command $n -ErrorAction SilentlyContinue
@@ -130,10 +140,10 @@ function Invoke-LedgerCheck {
 # orphan the board cannot see. Read-only seats may be dispatched freely. The orchestrator is exempt:
 # it is the seat that registers tasks (see guard-agent-spawn.sh). -cne keeps the comparison
 # case-sensitive, as in the .sh flavor.
-if ((Test-Path $seatFile) -and ($stype -cne 'orchestrator')) {
+if ($isSeat -and ($stype -cne 'orchestrator')) {
     $toolsLine = $null
     $inFm2 = $false
-    foreach ($line in Get-Content $seatFile) {
+    foreach ($line in Get-Content -LiteralPath $seatFile) {
         if ($line -match '^---\s*$') { if ($inFm2) { break } else { $inFm2 = $true; continue } }
         if ($inFm2 -and $line -match '^tools:\s*(.+)$') { $toolsLine = $Matches[1]; break }
     }

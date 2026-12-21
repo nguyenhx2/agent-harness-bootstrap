@@ -25,7 +25,29 @@ try {
     Stop-Unreadable 'stdin could not be read'
 }
 # Every ask below needs `.claude/settings` or `.claude/hooks` in the payload, in either slash.
-if (-not ($raw -match '\.claude(/|\\\\)(settings|hooks)')) { exit 0 }
+# Test-FastObject: true only when the WHOLE payload is one JSON object. Every fast-path allow
+# requires it, so an array, a truncated payload or trailing junk that still holds a readable
+# "command" field falls through to the full parse, which refuses it. Strings become \x01, numbers
+# and literals \x02, then innermost containers reduce to \x03 until one is left. Over 64 KB the
+# fast path is skipped.
+function Test-FastObject([string]$raw) {
+    if ($raw.Length -gt 65536) { return $false }
+    if ($raw -cmatch '[\x01-\x03]') { return $false }
+    $s = [regex]::Replace($raw, '"(?:[^"\\]|\\.)*"', [string][char]1)
+    $s = [regex]::Replace($s, '\s', '')
+    $s = [regex]::Replace($s, '-?[0-9][0-9.eE+-]*|true|false|null', [string][char]2)
+    if (-not $s.StartsWith('{')) { return $false }
+    $v = [string][char]3
+    do {
+        $prev = $s
+        $s = $s.Replace('{}', $v).Replace('[]', $v)
+        $s = [regex]::Replace($s, '\{\x01:[\x01-\x03](?:,\x01:[\x01-\x03])*\}', $v)
+        $s = [regex]::Replace($s, '\[[\x01-\x03](?:,[\x01-\x03])*\]', $v)
+    } while ($s -cne $prev)
+    return ($s -ceq $v)
+}
+
+if ((Test-FastObject $raw) -and -not ($raw -match '\.claude(/|\\\\)(settings|hooks)')) { exit 0 }
 
 try {
     $payload = $raw | ConvertFrom-Json

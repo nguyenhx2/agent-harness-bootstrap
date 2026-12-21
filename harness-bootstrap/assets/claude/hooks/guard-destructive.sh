@@ -195,6 +195,39 @@ fast_unmatched() {
   if [ "$had" = x ]; then LC_ALL=$old; else unset LC_ALL; fi
   [ "$rc" -eq 1 ]
 }
+# fast_object: true only when the WHOLE payload is one JSON object. Every fast-path allow requires
+# it, so an array, a truncated payload or trailing junk that still holds a readable "command" field
+# falls through to the full parse, which refuses it. Builtins only: strings become \001, numbers
+# and literals \002, then innermost containers reduce to \003 until one is left. A payload over
+# 64 KB skips the fast path instead.
+fast_object() {
+  local s m re prev had=${LC_ALL+x} old=${LC_ALL-} rc=1 S=$'\001' N=$'\002' V=$'\003'
+  [ "${#payload}" -le 65536 ] || return 1
+  LC_ALL=C
+  s=$payload
+  # A raw marker byte in the input could pose as a reduced token.
+  case $s in *[$S$N$V]*) s='"' ;; esac
+  re='"([^"\\]|\\.)*"'
+  while [[ $s =~ $re ]]; do m=${BASH_REMATCH[0]}; s=${s/"$m"/$S}; done
+  s=${s//[[:space:]]/}
+  re='-?[0-9][0-9.eE+-]*|true|false|null'
+  while [[ $s =~ $re ]]; do m=${BASH_REMATCH[0]}; s=${s/"$m"/$N}; done
+  if [[ $s == '{'* ]]; then
+    prev=
+    while [ "$s" != "$prev" ]; do
+      prev=$s
+      s=${s//'{}'/$V}
+      s=${s//'[]'/$V}
+      re="\\{$S:[$S$N$V](,$S:[$S$N$V])*\\}"
+      while [[ $s =~ $re ]]; do m=${BASH_REMATCH[0]}; s=${s/"$m"/$V}; done
+      re="\\[[$S$N$V](,[$S$N$V])*\\]"
+      while [[ $s =~ $re ]]; do m=${BASH_REMATCH[0]}; s=${s/"$m"/$V}; done
+    done
+    [ "$s" = "$V" ] && rc=0
+  fi
+  if [ "$had" = x ]; then LC_ALL=$old; else unset LC_ALL; fi
+  return $rc
+}
 
 read_payload
 [[ $payload == *[![:space:]]* ]] || fail_closed empty
@@ -202,15 +235,16 @@ read_payload
 # as its own token, or DROP / TRUNCATE. Written case-insensitively so the gate is never narrower
 # than the case-folding checks it fronts.
 FAST_GATE='(^|[^A-Za-z0-9_-])([Rr][Mm]|[Rr][Ii]|[Rr][Dd]|[Rr][Mm][Dd][Ii][Rr]|[Dd][Ee][Ll]|[Ee][Rr][Aa][Ss][Ee]|[Rr][Ee][Mm][Oo][Vv][Ee]-[Ii][Tt][Ee][Mm]|[Gg][Ii][Tt]|[Ff][Ii][Nn][Dd])([^A-Za-z0-9_-]|$)|[Dd][Rr][Oo][Pp]|[Tt][Rr][Uu][Nn][Cc][Aa][Tt][Ee]'
-fast_str command && fast_unmatched "$FAST_GATE" && exit 0
+fast_str command && fast_unmatched "$FAST_GATE" && fast_object && exit 0
 # --- full parse ------------------------------------------------------------------------------
 # Also fork-free, except `git rev-parse` for a forced push and the host scan for DROP/TRUNCATE.
 # The commands that reach this point are exactly the ones worth checking - `rm`, `git` - and with
 # a `$(...)` or a `tr` per token they cost 10 s and more with four sessions running at once on
 # Windows, long enough to hit the 30 s timeout, which fails closed and blocks every Bash call.
-# The exact decode is reused when it worked; the JSON parser is the fallback, not the default.
+# The exact decode is reused when it worked and the payload is one whole object; the JSON parser
+# is the fallback, not the default.
 cmd= raw_cwd=
-if fast_str command; then
+if fast_object && fast_str command; then
   cmd=$FAST_STR
   if fast_str cwd; then raw_cwd=$FAST_STR; else cmd=; fi
 fi
