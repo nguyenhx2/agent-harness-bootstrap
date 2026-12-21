@@ -54,11 +54,23 @@ jobs:
 
       # --- gates: these must pass before anything is packaged ---
 
-      - name: Gate - guardrail eval must be green
-        run: python eval/guardrail_eval.py
+      # Each of these runs ONCE. Their output is kept outside dist/ (package.py wipes dist/) and
+      # attached to the release after packaging, so the published evaluation and benchmark are
+      # the very runs that gated it, not a second run that could differ from the first.
+      #
+      # Both hook flavors, with the same assertion eval.yml makes: the eval skips the .ps1 half
+      # cleanly when no PowerShell is found, and a release must not certify a single flavor.
+      - name: Gate - guardrail eval must be green (both hook flavors)
+        run: |
+          set -o pipefail
+          python eval/guardrail_eval.py --flavor ps1 2>&1 | tee "$RUNNER_TEMP/eval.log"
+          grep -q -- "--- POSIX (.sh) ---"    "$RUNNER_TEMP/eval.log" || { echo "::error::the POSIX half did not run";      exit 1; }
+          grep -q -- "--- Windows (.ps1) ---" "$RUNNER_TEMP/eval.log" || { echo "::error::the PowerShell half did not run"; exit 1; }
 
       - name: Gate - benchmark must run clean
-        run: python benchmark/benchmark.py
+        run: |
+          set -o pipefail
+          python benchmark/benchmark.py 2>&1 | tee "$RUNNER_TEMP/benchmark.log"
 
       - name: Gate - preflight (semver, CHANGELOG section, manifest)
         run: python scripts/package.py --version "${{ steps.v.outputs.version }}" --check
@@ -88,24 +100,24 @@ jobs:
         run: python scripts/package.py --version "${{ steps.v.outputs.version }}"
 
       # Every release carries the eval and benchmark output for the exact commit it was cut from,
-      # so the eval result and the numbers are provable per version, not just at head. package.py wipes
-      # dist/ on build, so these are written AFTER it. They ship as release assets, not installables.
-      - name: Capture the eval and benchmark for this release
+      # so the eval result and the numbers are provable per version, not just at head. They ship as
+      # release assets, not installables.
+      - name: Attach the gating eval and benchmark output
         run: |
           V="${{ steps.v.outputs.version }}"
           {
             echo "# Guardrail eval - v$V"
             echo '```'
-            python eval/guardrail_eval.py 2>&1
+            cat "$RUNNER_TEMP/eval.log"
             echo '```'
           } > "dist/eval-results.md"
           {
             echo "# Benchmark - v$V"
             echo '```'
-            python benchmark/benchmark.py 2>&1
+            cat "$RUNNER_TEMP/benchmark.log"
             echo '```'
           } > "dist/benchmark-results.md"
-          echo "captured eval-results.md and benchmark-results.md"
+          echo "attached eval-results.md and benchmark-results.md"
 
       - name: Assert VERSION is inside every archive
         run: |
