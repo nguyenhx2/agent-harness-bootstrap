@@ -109,7 +109,7 @@ impl Held {
 
 /// Take the lock for `root`, then recover whatever an interrupted mutation left.
 pub fn lock(root: &Path) -> Result<Held, String> {
-    let path = crate::contain::within_root(root, &root.join(LOCK))?;
+    let path = crate::contain::writable_file(root, &root.join(LOCK))?;
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir).map_err(|e| format!("could not create .claude/state: {e}"))?;
     }
@@ -197,15 +197,21 @@ fn resolve(root: &Path, rel: &str) -> Result<PathBuf, String> {
     for part in rel.split('/') {
         p.push(part);
     }
-    crate::contain::within_root(&claude, &p).map_err(|_| {
+    // The entry itself, not what a link at the end points to: a move renames
+    // the link, and an original is never restored through one (see parse).
+    crate::contain::entry_within_root(&claude, &p).map_err(|_| {
         format!("refused: {JOURNAL} names `{rel}`, which a symlink carries out of .claude/")
     })
+}
+
+fn is_link(p: &Path) -> bool {
+    fs::symlink_metadata(p).is_ok_and(|m| m.file_type().is_symlink())
 }
 
 /// The repository-relative form of `path`, for the journal.
 pub fn rel(root: &Path, path: &Path) -> Result<String, String> {
     let root_c = root.canonicalize().map_err(|e| format!("root: {e}"))?;
-    let path_c = crate::contain::within_root(root, path)?;
+    let path_c = crate::contain::entry_within_root(root, path)?;
     let r = path_c
         .strip_prefix(&root_c)
         .map_err(|_| format!("{} is outside the repository", path.display()))?;
@@ -234,6 +240,9 @@ impl Plan {
     /// Record a file's current contents (or its absence) before it is changed.
     pub fn keep(&mut self, root: &Path, path: &Path) -> Result<(), String> {
         let r = rel(root, path)?;
+        if is_link(path) {
+            return Err(format!("refused: {r} is a symbolic link; harness-view does not write through a link"));
+        }
         let original = match fs::read_to_string(path) {
             Ok(t) => Some(t),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
@@ -268,7 +277,7 @@ impl Plan {
         let mut text = serde_json::to_string_pretty(&sort_keys_deep(&doc))
             .map_err(|e| format!("could not serialise the journal: {e}"))?;
         text.push('\n');
-        let path = crate::contain::within_root(root, &root.join(JOURNAL))?;
+        let path = crate::contain::writable_file(root, &root.join(JOURNAL))?;
         crate::toggle::atomic_write(&path, &text).map_err(|e| format!("could not write {JOURNAL}: {e}"))
     }
 }
@@ -350,7 +359,16 @@ fn parse(root: &Path, text: &str) -> Result<Parsed, String> {
             Value::Null => None,
             _ => return Err(bad(&format!("records `{k}` as neither a string nor null"))),
         };
-        originals.push((resolve(root, k)?, original));
+        let path = resolve(root, k)?;
+        // Restoring an original rewrites the file, so it must not be a link -
+        // the same rule every writer follows (contain::writable_file).
+        if is_link(&path) {
+            return Err(format!(
+                "refused: {JOURNAL} names `{k}`, which is a symbolic link; nothing was changed - \
+                 fix or remove it by hand"
+            ));
+        }
+        originals.push((path, original));
     }
     Ok(Parsed { moves, originals })
 }

@@ -397,8 +397,8 @@ pub fn resolve_agent(root: &Path, name: &str) -> Result<PathBuf, String> {
         ));
     }
     // The name cannot climb, but a symlinked `.claude/agents` could still carry
-    // it out of the repository.
-    crate::contain::within_root(root, &p)
+    // it out of the repository, and a linked agent file would be written through.
+    crate::contain::writable_file(root, &p)
 }
 
 fn check_slug(key: &str, v: &str) -> Result<String, String> {
@@ -883,7 +883,7 @@ pub fn write_override(root: &Path, body: &Value) -> Result<String, String> {
     }
 
     // `.claude/state` may be a link; the overlay is written only if it stays home.
-    let path = crate::contain::within_root(root, &overrides_path(root))?;
+    let path = crate::contain::writable_file(root, &overrides_path(root))?;
     let mut plan = crate::journal::Plan::new("reference", format!("{kind}/{op}"));
     plan.keep(root, &path)?;
     plan.write(root)?;

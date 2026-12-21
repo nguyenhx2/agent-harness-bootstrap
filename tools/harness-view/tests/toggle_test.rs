@@ -554,3 +554,121 @@ fn a_hook_toggle_refuses_a_settings_file_that_is_not_an_object() {
         }
     }
 }
+
+fn symlink_file(target: &Path, link: &Path) -> bool {
+    #[cfg(unix)]
+    let ok = std::os::unix::fs::symlink(target, link).is_ok();
+    #[cfg(windows)]
+    let ok = std::os::windows::fs::symlink_file(target, link).is_ok();
+    ok
+}
+
+/// Replace `rel` with a link to a file elsewhere in the repository holding the
+/// same bytes. Returns the target, or None where links cannot be made.
+fn link_out(root: &Path, rel: &str) -> Option<PathBuf> {
+    let p = root.join(rel);
+    let target = root.join("notes").join(p.file_name().unwrap());
+    fs::create_dir_all(target.parent().unwrap()).unwrap();
+    if p.exists() {
+        fs::copy(&p, &target).unwrap();
+        fs::remove_file(&p).unwrap();
+    } else {
+        fs::write(&target, "{\"disabled\": [], \"version\": 1}\n").unwrap();
+    }
+    fs::create_dir_all(p.parent().unwrap()).unwrap();
+    if !symlink_file(&target, &p) {
+        return None;
+    }
+    Some(target)
+}
+
+/// Every harness file write refuses a link at the destination rather than
+/// writing through it: settings.json, disabled.json, the reference overlay, an
+/// agent, an instruction file. The file the link points to is left exactly as
+/// it was, and so is the link.
+#[test]
+fn no_harness_write_goes_through_a_symlink() {
+    use serde_json::json;
+    type Write = fn(&Path) -> Result<(), String>;
+    let cases: [(&str, &str, Write); 6] = [
+        ("settings.json, by a hook toggle", ".claude/settings.json", |r| {
+            toggle::toggle(r, "hook", "graph-stale", false, "", false, "").map(|_| ()).map_err(|e| e.msg)
+        }),
+        ("disabled.json, by a rule toggle", ".claude/disabled.json", |r| {
+            toggle::toggle(r, "rule", "testing", false, "", false, "").map(|_| ()).map_err(|e| e.msg)
+        }),
+        ("an agent file, by the agent editor", ".claude/agents/app-dev.md", |r| {
+            agentedit::write_agent(r, "app-dev", &json!({ "model": "haiku" })).map(|_| ())
+        }),
+        ("references.json, by the reference editor", ".claude/state/references.json", |r| {
+            agentedit::write_override(r, &json!({ "op": "upsert", "kind": "model", "vendor": "claude-code",
+                "entry": { "id": "x-1", "label": "X" } })).map(|_| ())
+        }),
+        ("CLAUDE.md, by the instruction editor", "CLAUDE.md", |r| {
+            harness_view::instruction::write(r, "claude", "", "# rewritten\n").map(|_| ())
+        }),
+        ("settings.json, by the instruction editor", ".claude/settings.json", |r| {
+            harness_view::instruction::write(r, "settings", "", "{}\n").map(|_| ())
+        }),
+    ];
+    for (i, (what, rel, write)) in cases.iter().enumerate() {
+        let root = temp_copy(&format!("link-{i}"));
+        if *rel == ".claude/state/references.json" {
+            fs::create_dir_all(root.join(".claude/state")).unwrap();
+            fs::write(root.join(rel), "{\"vendors\": {}, \"version\": 1}\n").unwrap();
+        }
+        let Some(target) = link_out(&root, rel) else {
+            eprintln!("SKIP: this machine refused to create a file symlink");
+            fs::remove_dir_all(&root).unwrap();
+            return;
+        };
+        let before = fs::read(&target).unwrap();
+        let e = write(&root).expect_err(&format!("{what}: a write through a link was accepted"));
+        assert!(e.contains("symbolic link"), "{what}: {e}");
+        assert_eq!(fs::read(&target).unwrap(), before, "{what}: the link's target was written");
+        assert!(fs::symlink_metadata(root.join(rel)).unwrap().file_type().is_symlink(), "{what}: the link was replaced");
+        assert!(!root.join(journal::JOURNAL).exists(), "{what}: a journal was left behind");
+        fs::remove_dir_all(&root).unwrap();
+    }
+}
+
+/// A hook file that is itself a link is quarantined as a link: the file it
+/// points to stays put. Resolving the link first used to move the target.
+#[test]
+fn a_linked_item_file_moves_as_a_link() {
+    let root = temp_copy("link-move");
+    let Some(target) = link_out(&root, ".claude/rules/testing.md") else {
+        eprintln!("SKIP: this machine refused to create a file symlink");
+        fs::remove_dir_all(&root).unwrap();
+        return;
+    };
+    toggle::toggle(&root, "rule", "testing", false, "", false, "").unwrap();
+    assert!(target.is_file(), "the link's target was moved");
+    let q = root.join(".claude/disabled/rules/testing.md");
+    assert!(fs::symlink_metadata(&q).unwrap().file_type().is_symlink(), "the link was not what moved");
+    toggle::toggle(&root, "rule", "testing", true, "", false, "").unwrap();
+    assert!(fs::symlink_metadata(root.join(".claude/rules/testing.md")).unwrap().file_type().is_symlink());
+    assert!(target.is_file());
+    fs::remove_dir_all(&root).unwrap();
+}
+
+/// Recovery never restores an original through a link either.
+#[test]
+fn a_journal_never_restores_through_a_link() {
+    let root = temp_copy("link-journal");
+    let Some(target) = link_out(&root, ".claude/settings.json") else {
+        eprintln!("SKIP: this machine refused to create a file symlink");
+        fs::remove_dir_all(&root).unwrap();
+        return;
+    };
+    let before = fs::read(&target).unwrap();
+    plant_journal(&root, &serde_json::json!({
+        "version": 1, "op": "disable", "item": "x",
+        "originals": { ".claude/settings.json": "owned\n" }, "moves": []
+    }));
+    let e = journal::recover(&root).unwrap_err();
+    assert!(e.contains("symbolic link"), "{e}");
+    assert_eq!(fs::read(&target).unwrap(), before);
+    assert!(root.join(journal::JOURNAL).exists());
+    fs::remove_dir_all(&root).unwrap();
+}
