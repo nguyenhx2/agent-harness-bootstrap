@@ -11,7 +11,7 @@ default-members = ["crates/hv-cli"]
 # drift, so a tagged build cannot ship a binary stamped with a stale version.
 [workspace.package]
 version = "1.23.0"
-edition = "2021"
+edition = "2024"
 license = "AGPL-3.0-only"
 authors = ["nguyenhx2"]
 repository = "https://github.com/nguyenhx2/agent-harness-bootstrap"
