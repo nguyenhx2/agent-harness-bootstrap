@@ -37,7 +37,9 @@ Exit 0 clean, 1 findings or a dead check.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
+import os
 import pathlib
 import re
 import shutil
@@ -45,6 +47,9 @@ import subprocess
 import sys
 import tempfile
 
+import check_workflows  # the step-script reader and the bash finder, shared
+
+sys.dont_write_bytecode = True  # importing the installed gh-sync.py leaves no __pycache__ behind
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SKILL = ROOT / "harness-bootstrap"
 ASSETS = SKILL / "assets"
@@ -199,6 +204,100 @@ def workflow_shape(target: pathlib.Path) -> list[str]:
     return out
 
 
+# git and gh replaced by shell functions that log their arguments: the workflow's own step
+# scripts run under bash exactly as the runner runs them (-e -o pipefail), with nothing real behind.
+STUBS = r"""
+git() { echo "git $*" >> "$STUB_LOG"
+  case "$1 $2" in "status --porcelain") echo " M docs/tasks/master-plan.md";;
+                  "merge --no-edit") return "${STUB_MERGE_RC:-0}";; esac; }
+gh() { echo "gh $*" >> "$STUB_LOG"; [ "${STUB_GH_RC:-0}" = 0 ] || return "$STUB_GH_RC"
+  case "$1 $2" in "pr list") echo "${STUB_OPEN:-0}";; "api repos/"*) echo "$STUB_DEFAULT";; esac; }
+"""
+
+
+def run_step(bash: str, text: str, step: str, env: dict) -> tuple[int, str, str]:
+    """-> (exit code, the git/gh calls it made, what it wrote to GITHUB_ENV)."""
+    script = check_workflows.step_script(text, step)
+    if script is None:
+        return -1, "", f"no step named `{step}` with a run block"
+    with tempfile.TemporaryDirectory() as td:
+        t = pathlib.Path(td)
+        log, genv = t / "calls", t / "env"
+        log.write_text("", encoding="utf-8")
+        genv.write_text("", encoding="utf-8")
+        full = {**os.environ, "STUB_LOG": log.as_posix(), "GITHUB_ENV": genv.as_posix(), **env}
+        r = subprocess.run([bash, "-e", "-o", "pipefail", "-c", STUBS + script], cwd=str(t),
+                           env=full, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=60)
+        return r.returncode, log.read_text(encoding="utf-8"), genv.read_text(encoding="utf-8")
+
+
+def workflow_behaviour(text: str, bash: str) -> list[str]:
+    """The three steps that decide where the job pushes, run against stubbed git and gh."""
+    out = []
+    step = "Refuse a branch collision"
+    for given, api, want in (("board-sync/update", "", False), ("main", "", True),
+                             ("", "board-sync/update", False), ("", "trunk", True)):
+        rc, _, genv = run_step(bash, text, step, {"DEFAULT_BRANCH": given, "STUB_DEFAULT": api})
+        name = given or f"{api} (from the API)"
+        if want and (rc != 0 or f"DEFAULT_BRANCH={given or api}" not in genv):
+            out.append(f"workflow: default branch {name} was refused (exit {rc})")
+        if not want and (rc == 0 or genv):
+            out.append(f"workflow: default branch {name} was accepted; the job would push to it")
+    step = "Continue the open board PR, if any"
+    base = {"DEFAULT_BRANCH": "main"}
+    rc, calls, genv = run_step(bash, text, step, {**base, "STUB_OPEN": "1"})
+    if rc != 0 or "git switch -C board-sync/update FETCH_HEAD" not in calls \
+            or "git merge --no-edit origin/main" not in calls or "PENDING=1" not in genv:
+        out.append(f"workflow: with a board PR open the run does not continue on its branch "
+                   f"(exit {rc}; {calls.strip()!r})")
+    rc, calls, genv = run_step(bash, text, step, {**base, "STUB_OPEN": "1", "STUB_MERGE_RC": "1"})
+    if rc == 0 or genv:
+        out.append("workflow: a board PR that conflicts with the default branch was synced anyway")
+    rc, calls, genv = run_step(bash, text, step, {**base, "STUB_GH_RC": "1"})
+    if rc == 0:
+        out.append("workflow: when gh cannot tell whether a board PR is open, the run goes on")
+    rc, calls, genv = run_step(bash, text, step, {**base, "STUB_OPEN": "0"})
+    if rc != 0 or "switch" in calls or genv:
+        out.append(f"workflow: with no board PR open the run left the default branch ({calls!r})")
+    step = "Open or update the board PR"
+    rc, calls, _ = run_step(bash, text, step, {**base, "PENDING": "1"})
+    pushes = [c for c in calls.splitlines() if c.startswith("git push")]
+    if rc != 0 or pushes != ["git push origin board-sync/update"]:
+        out.append(f"workflow: with a board PR open the push is not a plain push to its branch "
+                   f"({pushes})")
+    rc, calls, _ = run_step(bash, text, step, {**base, "PENDING": ""})
+    if rc != 0 or "git push --force origin board-sync/update" not in calls \
+            or "gh pr create --base main" not in calls:
+        out.append(f"workflow: with no board PR open the branch is not replaced and a PR opened "
+                   f"({calls.strip()!r})")
+    if any(re.search(r"git push\b.*\b(main|master)\b", c) for c in calls.splitlines()):
+        out.append("workflow: the job pushes to the default branch")
+    return out
+
+
+def initialise(target: pathlib.Path) -> None:
+    """What `setup` and one offline push leave: the config, an empty map and a queued action.
+    Written with the installed script's own functions, so the bytes are the ones it writes."""
+    spec = importlib.util.spec_from_file_location(
+        "gh_sync_installed", target / ".claude" / "scripts" / "gh-sync.py")
+    g = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(g)
+    cfg = {"schema": g.SCHEMA, "owner": "example-user", "owner_type": "user", "project": 1,
+           "repo": "example-user/example-repo", "status_winner": "repo", "milestones": False,
+           "link_prs": True,
+           "fields": {"status": "Status", "priority": "Priority", "task_id": "Task ID",
+                      "owner_seat": "Owner seat"},
+           "status_options": {st: st for st in g.STATES},
+           "labels": {"task": "task", "phase": "phase", "human_gate": "needs-human"}}
+    g.write_atomic(target / g.CONFIG_REL, g.config_text(cfg))
+    (target / g.MAP_REL).parent.mkdir(parents=True, exist_ok=True)
+    g.write_atomic(target / g.MAP_REL, g.dump_map(g.empty_map()))
+    (target / g.OUTBOX_REL).parent.mkdir(parents=True, exist_ok=True)
+    g.Outbox(target, True).append([g.make_op("comment", "TASK-001", kind="conflict",
+                                             about="Done", rev=1, text="queued, never sent")])
+
+
 def installed_selftest(target: pathlib.Path) -> list[str]:
     r = subprocess.run([sys.executable, str(target / ".claude" / "scripts" / "gh-sync.py"),
                         "--self-test"], cwd=target, capture_output=True, text=True,
@@ -280,7 +379,17 @@ def run(assets: pathlib.Path, work: pathlib.Path, quick: bool, full: bool = True
     if full:
         out += [f"[on both] {m}" for m in harness_check(both)]
         out += [f"[on both] {m}" for m in installed_selftest(both)]
-    # round trip: on -> off with --prune, then compare with a fresh off scaffold
+    bash = check_workflows.find_bash()
+    if bash:
+        wf = (both / ".github" / "workflows" / "board-sync.yml").read_text(encoding="utf-8")
+        out += [f"[on both] {m}" for m in workflow_behaviour(wf, bash)]
+    elif os.environ.get("CI", "").lower() in ("true", "1", "yes"):
+        out.append("[on both] bash is not available, so the workflow steps were not run")
+    else:
+        print("  SKIP  bash not found: the workflow's push decisions were not run")
+    # round trip: on (set up, with a queued action) -> off with --prune, then compare with a
+    # fresh off scaffold: the runtime state goes too
+    initialise(both)
     rc, log = scaffold(assets, both, ["purpose_code"], flavor, ("--prune", ",".join(SYNC_FLAGS)))
     if rc != 0:
         out.append(f"[round trip] --prune exited {rc}: {log[-300:]}")
@@ -292,9 +401,15 @@ def run(assets: pathlib.Path, work: pathlib.Path, quick: bool, full: bool = True
     cmd = edited / ".claude" / "commands" / "board-sync.md"
     cmd.write_text(cmd.read_text(encoding="utf-8") + "\nA line the user added.\n",
                    encoding="utf-8", newline="\n")
+    initialise(edited)
+    mp = edited / "docs" / "tasks" / ".github-map.json"
+    mp.write_text(mp.read_text(encoding="utf-8") + "\n", encoding="utf-8", newline="\n")
     rc, log = scaffold(assets, edited, ["purpose_code"], flavor, ("--prune", ",".join(SYNC_FLAGS)))
     if "CONFLICT" not in log or "board-sync.md" not in log or not cmd.is_file():
         out.append("[round trip] a hand-edited board-sync.md was not reported CONFLICT and kept")
+    if not mp.is_file() or "KEPT" not in log or (edited / ".claude" / "gh-sync.json").exists():
+        out.append("[round trip] prune removed a hand-edited map, or left the config it wrote: "
+                   + log[-300:])
     return out
 
 
@@ -372,6 +487,33 @@ def self_test(work: pathlib.Path) -> list[str]:
     scaffold(ASSETS, fresh, ["purpose_code"], "posix")
     if not same_tree(t, fresh):
         dead.append("an on scaffold compared with an off one did not fail the round-trip check")
+
+    def no_teardown(a):
+        p = a / "manifest.json"
+        m = json.loads(p.read_text(encoding="utf-8"))
+        for e in m["files"]:
+            e.pop("teardown", None)
+        p.write_text(json.dumps(m, indent=2), encoding="utf-8", newline="\n")
+    a = mutant("teardown", no_teardown)
+    t = work / "st-state"
+    scaffold(a, t, ["purpose_code", *SYNC_FLAGS], "posix")
+    initialise(t)
+    scaffold(a, t, ["purpose_code"], "posix", ("--prune", ",".join(SYNC_FLAGS)))
+    if not same_tree(t, fresh):
+        dead.append("runtime state left by a prune without teardown did not fail the round trip")
+
+    bash = check_workflows.find_bash()
+    if bash:
+        wf = (ASSETS / "ci" / "github" / "board-sync.yml.tmpl").read_text(encoding="utf-8")
+        for label, old, new in (
+                ("no collision guard", '[ "$DEFAULT_BRANCH" = "board-sync/update" ]', "false"),
+                ("force push over an open PR", 'git push origin board-sync/update',
+                 "git push --force origin board-sync/update"),
+                ("no continuation of the open PR", 'if [ "$open" != "0" ]; then', "if false; then")):
+            if old not in wf:
+                dead.append(f"workflow mutant `{label}`: its anchor is gone from the template")
+            elif not workflow_behaviour(wf.replace(old, new), bash):
+                dead.append(f"workflow mutant `{label}` was not caught")
     return dead
 
 

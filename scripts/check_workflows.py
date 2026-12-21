@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """The workflows must not run a string nobody checked, and only a tag push may publish.
 
-Three rules over .github/workflows/*.yml, each one a hole that existed in release.yml:
+Three rules over .github/workflows/*.yml, each one a hole that existed in release.yml. Rules 1
+and 2 also cover the workflow templates the harness-bootstrap skill ships
+(harness-bootstrap/assets/**/*.yml.tmpl): a template becomes a workflow in someone else's repo.
 
   1. No `${{ ... }}` inside a `run:` block. GitHub expands an expression into the script text
      BEFORE the shell parses it, so a value containing a quote and a semicolon becomes code. Every
@@ -36,6 +38,7 @@ import gate_prereq
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WORKFLOWS = ROOT / ".github" / "workflows"
+TEMPLATES = ROOT / "harness-bootstrap" / "assets"
 RELEASE = WORKFLOWS / "release.yml"
 RESOLVE_STEP = "Resolve version from the tag"
 
@@ -235,9 +238,10 @@ def main() -> int:
     if not files:
         print(f"FAIL: no workflow under {WORKFLOWS.relative_to(ROOT)} - nothing was checked")
         return 1
+    templates = sorted(TEMPLATES.rglob("*.yml.tmpl"))
     found: list[str] = []
     blocks = 0
-    for f in files:
+    for f in files + templates:
         rel = f.relative_to(ROOT).as_posix()
         try:
             text = f.read_text(encoding="utf-8")
@@ -262,7 +266,8 @@ def main() -> int:
 
     for p in found:
         print(f"  FAIL  {p}")
-    print(f"\n  {len(files)} workflow(s), {blocks} run block(s): {len(found)} problem(s).")
+    print(f"\n  {len(files)} workflow(s), {len(templates)} template(s), {blocks} run block(s): "
+          f"{len(found)} problem(s).")
     return 1 if found else 0
 
 
