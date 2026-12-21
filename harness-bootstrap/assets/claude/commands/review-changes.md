@@ -1,7 +1,7 @@
 ---
 description: Run the review gate on the current diff before opening a {{PR_OR_MR}} - only the reviews and test layers this diff needs.
 argument-hint: [TASK-NNN]
-allowed-tools: Bash(git diff:*), Bash(git status), Bash(git log:*), Bash(git rev-parse:*), Bash(python:*), Bash(python3:*), Read, Grep, Glob{{#IF_PR_CLI}}, Bash({{CI_STATUS_CMD}}:*), Bash({{PR_CLI}} view:*){{/IF_PR_CLI}}
+allowed-tools: Bash(git diff:*), Bash(git status), Bash(git log:*), Bash(git rev-parse:*), Bash(python:*), Bash(python3:*), Read, Grep, Glob{{#IF_GH_SYNC}}, Bash(python .claude/scripts/gh-sync.py:*), Bash(python3 .claude/scripts/gh-sync.py:*){{/IF_GH_SYNC}}{{#IF_PR_CLI}}, Bash({{CI_STATUS_CMD}}:*), Bash({{PR_CLI}} view:*){{/IF_PR_CLI}}
 ---
 
 Review the current changes before opening or merging a {{PR_OR_MR}}. Run this once, when the work
@@ -66,4 +66,10 @@ blockers remain after the second round, stop and hand them to the user with what
 reviewer asked for everything always finds something smaller, so without this bound the loop does
 not end.
 
-Do not merge and do not deploy. Reviewing is not approving.
+{{#IF_GH_SYNC}}## Before the {{PR_OR_MR}} is opened
+
+Run `python .claude/scripts/gh-sync.py push` (exit 3 is not a blocker: say the push is queued).
+When `.claude/gh-sync.json` has `"link_prs": true`, put `Closes #<n>` in the {{PR_OR_MR}} body, `<n>`
+from `python .claude/scripts/gh-sync.py issue $1`.
+
+{{/IF_GH_SYNC}}Do not merge and do not deploy. Reviewing is not approving.

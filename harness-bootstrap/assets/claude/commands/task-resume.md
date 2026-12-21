@@ -10,7 +10,9 @@ Resume task **$1**.
    task, human gates first - report that list and stop. With one, it prints the board row, the
    checkpoint (next step, last green commit, open questions), the open acceptance criteria, the
    last few session-log rows, and whether HEAD and the working tree match the checkpoint.
-2. Trust that over conversation memory. Read more of the task file only for what the digest does
+{{#IF_GH_SYNC}}   Then run `python .claude/scripts/gh-sync.py status` (no network). If it reports unpushed
+   changes, say so in one line; do not sync unless asked.
+{{/IF_GH_SYNC}}2. Trust that over conversation memory. Read more of the task file only for what the digest does
    not answer - not the whole log by default.
 3. If it reports DRIFT, or uncommitted paths, reconcile first: `task.py check` names the
    disagreement; inspect uncommitted work and drive it to completion or escalate it. Never stash,

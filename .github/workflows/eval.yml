@@ -183,6 +183,18 @@ jobs:
       - name: Application icons must be present and complete
         run: python scripts/make_icons.py --check
 
+      # GitHub Projects sync is merged three ways and talks to the GraphQL API. Its self-test
+      # replays recorded responses (no network, no gh) through every merge rule, the outbox and
+      # the error classes, and proves its own detectors fire.
+      - name: GitHub Projects sync merges and recovers on recorded responses
+        run: python harness-bootstrap/assets/scripts/gh-sync.py --self-test
+
+      # Sync is opt-in, and off means absent: no script, command, workflow or line about it in a
+      # harness that did not choose it. This scaffolds every purpose profile on both flavors with
+      # sync off, then on, then on -> off with --prune, and checks what each one holds.
+      - name: A harness without GitHub Projects sync carries none of it
+        run: python scripts/check_gh_sync_absent.py
+
   guardrails:
     name: guardrail eval (both hook flavors)
     needs: scope
