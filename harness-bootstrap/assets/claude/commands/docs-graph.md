@@ -1,15 +1,22 @@
 ---
 description: Check DOCS traceability - which documents define which IDs, who references them, and which IDs are orphaned. Traceability, not dependency.
-allowed-tools: Read, Grep, Glob, Bash({{PY}}:*), Bash(git diff:*)
+allowed-tools: {{^IF_PLUGIN}}Read, Grep, Glob, Bash({{PY}}:*), Bash(git diff:*){{/IF_PLUGIN}}{{#IF_PLUGIN}}Read, Grep, Glob, Bash(python:*), Bash(python3:*), Bash(git diff:*){{/IF_PLUGIN}}
 ---
 
-{{#IF_PURPOSE_CODE}}Maintain the documentation twin of `/code-graph`. The two graphs answer different questions and
+{{^IF_PLUGIN}}{{#IF_PURPOSE_CODE}}Maintain the documentation twin of `/code-graph`. The two graphs answer different questions and
 neither substitutes for the other:
-
-- **Code graph** (`/code-graph`): module boundaries - which module may import which.
+{{/IF_PLUGIN}}{{#IF_PLUGIN}}Maintain the documentation twin of `/harness-bootstrap:code-graph` in the repo you are currently
+in. The two graphs answer different questions and neither substitutes for the other:
+{{/IF_PLUGIN}}
+{{^IF_PLUGIN}}- **Code graph** (`/code-graph`): module boundaries - which module may import which.
 {{/IF_PURPOSE_CODE}}- **Docs graph** (this command): traceability - which spec section, requirement, ADR, and task
-  talk about the same thing, and which IDs are orphaned.
-
+{{/IF_PLUGIN}}{{#IF_PLUGIN}}- **Code graph**: module boundaries - which module may import which.
+- **Docs graph** (this command): traceability - which spec section, requirement, ADR, and task
+{{/IF_PLUGIN}}  talk about the same thing, and which IDs are orphaned.
+{{#IF_PLUGIN}}
+**Preflight.** Needs `.claude/scripts/docs-graph.py` and a `docs/` tree. If either is missing, say
+which one and stop.
+{{/IF_PLUGIN}}
 What a run produces:
 
 - stdout - the doc/ID/edge counts and the orphan-ID list. That list is the result; nothing is drawn.
@@ -28,9 +35,13 @@ Procedure:
 
 How agents use it:
 
-{{#IF_PURPOSE_CODE}}- **spec-guardian** checks a diff's claimed requirement IDs against the graph: an implementation
-  naming an FR the graph does not know is implementing an invented requirement.
-{{/IF_PURPOSE_CODE}}- The **orchestrator** uses orphan IDs as a backlog signal: a requirement no task ever references
-  is work nobody scheduled.
-{{#IF_PURPOSE_CODE}}- **ba-analyst** runs `--check` after editing specs: exit 1 means the edit broke traceability.{{/IF_PURPOSE_CODE}}{{^IF_PURPOSE_CODE}}- Whoever edits a document that defines IDs runs `--check` after the edit: exit 1 means the edit
+{{^IF_PLUGIN}}{{#IF_PURPOSE_CODE}}- **spec-guardian** checks a diff's claimed requirement IDs against the graph: an implementation
+{{/IF_PLUGIN}}{{#IF_PLUGIN}}- **spec-guardian** checks a diff's claimed requirement IDs against the graph: an implementation
+{{/IF_PLUGIN}}  naming an FR the graph does not know is implementing an invented requirement.
+{{^IF_PLUGIN}}{{/IF_PURPOSE_CODE}}- The **orchestrator** uses orphan IDs as a backlog signal: a requirement no task ever references
+{{/IF_PLUGIN}}{{#IF_PLUGIN}}- The **orchestrator** uses orphan IDs as a backlog signal: a requirement no task ever references
+{{/IF_PLUGIN}}  is work nobody scheduled.
+{{^IF_PLUGIN}}{{#IF_PURPOSE_CODE}}- **ba-analyst** runs `--check` after editing specs: exit 1 means the edit broke traceability.{{/IF_PURPOSE_CODE}}{{^IF_PURPOSE_CODE}}- Whoever edits a document that defines IDs runs `--check` after the edit: exit 1 means the edit
   broke traceability.{{/IF_PURPOSE_CODE}}
+{{/IF_PLUGIN}}{{#IF_PLUGIN}}- **ba-analyst** runs `--check` after editing specs: exit 1 means the edit broke traceability.
+{{/IF_PLUGIN}}

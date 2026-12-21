@@ -10,7 +10,8 @@
 # Writes, per language, the 1080p MP4, the README GIF and its poster:
 #   en: video/mp4/00-intro.mp4     video/gif/00-intro.gif     video/gif/00-intro-poster.png
 #   ja: video/mp4/ja/00-intro.mp4  video/gif/ja/00-intro.gif  video/gif/ja/00-intro-poster.png
-# then records their provenance in video/RENDERED.json. Needs node 22, ffmpeg and Python 3.13.
+# then records their provenance and sha256 in video/RENDERED.json. The files stay out of git (they
+# are release assets and are served by Pages); see video/README.md. Needs node 22, ffmpeg, Python 3.13.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
@@ -76,3 +77,7 @@ done
 cd "$ROOT"
 "${PY[@]}" scripts/check_media.py --update "${ARTIFACTS[@]}"
 ls -l "${ARTIFACTS[@]}"
+echo
+echo "The renders are not committed. Publish them before the pin merges:"
+echo "  ${PY[*]} scripts/check_media.py --stage out/media"
+echo "  gh release upload <latest tag> out/media/* --clobber"
