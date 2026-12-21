@@ -107,10 +107,19 @@ jobs:
 
       # The viewer's whole test suite, not just a build. Before this gate a release could compile
       # every binary while a failing Rust test went unnoticed, because nothing in any workflow ran
-      # `cargo test`.
+      # `cargo test`. `--workspace`, because a bare `cargo test` tests only the default member
+      # (the CLI) and skips hv-core and the app. The app's smoke test opens a window, so it gets
+      # the libraries Slint links against and a virtual display.
+      - name: Gate - libraries the app's tests need
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev xvfb
+
       - name: Gate - harness-view tests must pass
         working-directory: tools/harness-view
-        run: cargo test --locked
+        run: xvfb-run -a cargo test --workspace --locked
 
       # Known-vulnerable dependencies, from the RustSec advisory database. cargo-audit is
       # installed as a tool at a pinned version; it reads Cargo.lock, so it needs no config.
