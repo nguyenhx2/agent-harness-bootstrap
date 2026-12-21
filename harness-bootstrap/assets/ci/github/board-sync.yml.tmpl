@@ -1,0 +1,71 @@
+# Mirrors the task board to the GitHub Project and brings changes made there back as one pull
+# request. Installed only when GitHub Projects sync and its CI half were chosen. It never pushes
+# to {{DEFAULT_BRANCH}}: board changes from GitHub arrive on the branch board-sync/update and are
+# reviewed like any other change. While that PR waits, later runs take their merge base from the
+# marker on each issue, so nothing is pulled twice or lost.
+#
+# Needs the repository secret that the "Token present" step reads; the default workflow token
+# cannot reach GitHub Projects. For a project owned by a user: a classic personal access token
+# with the `project` and `repo` scopes (`public_repo` is enough for a public repository). For a
+# project owned by an organization: a fine-grained token with organization permission Projects
+# read/write and repository permissions Issues read/write and Metadata read, or a GitHub App
+# installation token with the same.
+name: board-sync
+on:
+  push:
+    branches: ["{{DEFAULT_BRANCH}}"]
+    paths: ["docs/tasks/**"]
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+concurrency:
+  group: board-sync
+  cancel-in-progress: false
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  sync:
+    if: github.repository == '{{GH_SYNC_REPO}}'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Token present
+        env:
+          PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+        run: |
+          if [ -z "$PROJECT_TOKEN" ]; then
+            echo "::error::PROJECT_TOKEN is not set. GITHUB_TOKEN cannot reach GitHub Projects."
+            exit 1
+          fi
+      - name: Sync
+        id: sync
+        env:
+          GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+        run: |
+          set +e
+          python3 .claude/scripts/gh-sync.py sync | tee sync-report.txt
+          echo "code=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+      - name: Open or update the board PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$(git status --porcelain -- docs/tasks)" ]; then
+            echo "board unchanged"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git switch -C board-sync/update
+            git add docs/tasks
+            git commit -m "chore(board): apply changes made on GitHub Projects"
+            git push --force origin board-sync/update
+            gh pr view board-sync/update >/dev/null 2>&1 || gh pr create --base "{{DEFAULT_BRANCH}}" \
+              --head board-sync/update --title "chore(board): apply changes made on GitHub Projects" \
+              --body-file sync-report.txt \
+              || echo "Could not open the PR (is 'Allow GitHub Actions to create and approve pull requests' off?). Open it here: ${{ github.server_url }}/${{ github.repository }}/compare/{{DEFAULT_BRANCH}}...board-sync/update"
+          fi
+      - name: Result
+        run: |
+          cat sync-report.txt >> "$GITHUB_STEP_SUMMARY"
+          case "${{ steps.sync.outputs.code }}" in 0) ;; 1) echo "::warning::conflicts need a person"; exit 1;; *) exit 1;; esac
