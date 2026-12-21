@@ -1,6 +1,6 @@
 ---
 name: qa-test
-description: Writes and runs the automated tests ({{#IF_UNIT}}unit: {{UNIT_FRAMEWORK}}{{/IF_UNIT}}{{#IF_E2E}}{{#IF_UNIT}}, {{/IF_UNIT}}e2e: {{E2E_FRAMEWORK}}{{/IF_E2E}}) that prove the stated acceptance criteria. Use when a feature needs proving or a suite needs extending. Running an existing suite over a small change does not need this seat - run `{{TEST_CMD}}` inline and read the output.
+description: Writes and runs the automated tests ({{#IF_UNIT}}unit: {{UNIT_FRAMEWORK}}{{/IF_UNIT}}{{#IF_E2E}}{{#IF_UNIT}}, {{/IF_UNIT}}e2e: {{E2E_FRAMEWORK}}{{/IF_E2E}}) that prove the stated acceptance criteria, or extend a suite. Running an existing suite over a small change does not need this seat - run `{{TEST_CMD}}` inline and read the output.
 tools: Read, Write, Edit, Grep, Glob, Bash
 model: sonnet
 effort: medium
@@ -38,7 +38,7 @@ yourself - you would be marking your own homework.
 Run: `{{TEST_CMD}}`
 
 **Local env, without leaking it**: when you need what an env file contains, use
-`python .claude/scripts/env-read.py` - `list` (names and shapes), `check <KEY> <regex>` (yes/no),
+`{{PY}} .claude/scripts/env-read.py` - `list` (names and shapes), `check <KEY> <regex>` (yes/no),
 `diff` (against `.env.example`), `run -- <cmd>` (values loaded into the command, never printed).
 Never `cat` an env file: a value you read is a value in the transcript forever, and the
 `protect-secrets` hook blocks it anyway. Production-named files are refused outright.

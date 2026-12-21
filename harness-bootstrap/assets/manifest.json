@@ -1,5 +1,5 @@
 {
-  "_comment": "Drives scripts/scaffold.py. 'when' is AND over flags; 'when_any' is OR; 'when_not' skips when ANY listed flag is set. Flags: the purpose profiles purpose_code, purpose_research, purpose_strategy, purpose_docs (one or more; none means purpose_code), ui, db, db_engineer, db_seeder, ai, audit, tdd, ddd, light, unit, e2e, tests, deploy_ask, long, solo_review, merge_gate, terse, rtk, hooks_strict, pr_cli, target_cursor, target_codex, and exactly one of windows|posix. 'checker' is DERIVED (set whenever a non-code purpose is) and never written in vars.json. target_cursor/target_codex gate no entry here - they are recorded so /harness-update knows what to re-port. claude/agents/dev-agent.md and root/module-CLAUDE.md are intentionally absent - per-domain templates instantiated once per dev agent and once per vars.json \"modules\" entry, not files to copy.",
+  "_comment": "Drives scripts/scaffold.py. 'when' is AND over flags; 'when_any' is OR; 'when_not' skips when ANY listed flag is set. Flags: the purpose profiles purpose_code, purpose_research, purpose_strategy, purpose_docs (none means purpose_code), ui, db, db_engineer, db_seeder, ai, audit, tdd, ddd, light, unit, e2e, tests, deploy_ask, long, solo_review, merge_gate, terse, rtk, hooks_strict, pr_cli, gh_sync (needs pr_cli), gh_sync_ci (needs gh_sync), target_cursor, target_codex, mixed_os, and exactly one of windows|posix (mixed_os installs both hook flavors and registers them through claude/hooks/launcher.bash). 'checker' is DERIVED (set whenever a non-code purpose is) and never written in vars.json. target_cursor/target_codex gate no entry here - they are recorded so /harness-update knows what to re-port. claude/agents/dev-agent.md and root/module-CLAUDE.md are intentionally absent - per-domain templates instantiated once per dev agent and once per vars.json \"modules\" entry, not files to copy.",
   "files": [
     {
       "src": "claude/agents/ba-analyst.md",
@@ -281,6 +281,21 @@
       "dest": ".claude/commands/board-audit.md"
     },
     {
+      "src": "claude/commands/board-sync.md",
+      "dest": ".claude/commands/board-sync.md",
+      "when": [
+        "gh_sync"
+      ]
+    },
+    {
+      "src": "ci/github/board-sync.yml.tmpl",
+      "dest": ".github/workflows/board-sync.yml",
+      "when": [
+        "gh_sync",
+        "gh_sync_ci"
+      ]
+    },
+    {
       "src": "claude/commands/harness-tune.md",
       "dest": ".claude/commands/harness-tune.md"
     },
@@ -467,9 +482,22 @@
       "dest": ".claude/hooks/README.md"
     },
     {
+      "src": "claude/hooks/REFERENCE.md",
+      "dest": ".claude/hooks/REFERENCE.md"
+    },
+    {
       "src": "claude/hooks/spawn-allowlist",
       "dest": ".claude/hooks/spawn-allowlist",
       "subst": false
+    },
+    {
+      "src": "claude/hooks/launcher.bash",
+      "dest": ".claude/hooks/launcher.bash",
+      "when": [
+        "mixed_os"
+      ],
+      "subst": false,
+      "exec": true
     },
     {
       "src": "claude/hooks/graph-stale.sh",
@@ -579,6 +607,17 @@
       "src": "scripts/task.py",
       "dest": ".claude/scripts/task.py",
       "subst": false
+    },
+    {
+      "src": "scripts/gh-sync.py",
+      "dest": ".claude/scripts/gh-sync.py",
+      "subst": false,
+      "when": [
+        "gh_sync"
+      ],
+      "teardown": [
+        "forget"
+      ]
     },
     {
       "src": "scripts/verify-plan.py",

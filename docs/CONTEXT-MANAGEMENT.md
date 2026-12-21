@@ -83,7 +83,7 @@ paths:
 # Frontend
 ```
 
-`benchmark/RESULTS.md` measures the effect: **75% of the rule content is kept out of the default
+`benchmark/RESULTS.md` measures the effect: **79% of the rule content is kept out of the default
 session**. The database agent no longer carries the frontend rules, and the UI agent no longer
 carries the migration rules. It is Arena's test applied mechanically: *every time* is
 unconditional, *sometimes* gets a glob.

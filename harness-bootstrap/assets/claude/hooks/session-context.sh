@@ -133,7 +133,7 @@ done
 if [ "$total" -gt 0 ]; then
   more=""
   [ "$total" -gt "$listed" ] && more=" ($((total - listed)) more not shown)"
-  msg="session-context: active tasks in docs/tasks/active/$more:$msg\\nDetail for one task: python .claude/scripts/task.py resume <TASK-NNN>. Update the board only through task.py."
+  msg="session-context: active tasks in docs/tasks/active/$more:$msg\\nDetail for one task: {{PY}} .claude/scripts/task.py resume <TASK-NNN>. Update the board only through task.py."
 fi
 if [ "$source_kind" = "compact" ] && [ -f "$base_cwd/.claude/state/compact-checkpoint.md" ]; then
   note="Context was just compacted. Re-read .claude/state/compact-checkpoint.md - it records the branch, the active tasks and the uncommitted changes as they were before the summary - before continuing."

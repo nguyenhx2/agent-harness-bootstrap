@@ -5,5 +5,14 @@
 # A .sh hook checked out with CRLF (core.autocrlf=true on Windows, the repo then used from WSL,
 # Linux or macOS) does not parse under bash: a blocking guard then fails on every call, which
 # onFailure: block turns into a blocked call, and an advisory hook goes silent. LF on every OS.
+#
+# The rest is LF so every machine holds the same bytes. A .ps1 runs with LF under Windows
+# PowerShell 5.1 and pwsh alike; a mixed-OS team commits the .ps1 twins and the launcher next to
+# the .sh files, and a CRLF checkout on one member's machine must not turn up as a change to
+# every hook in the next commit. The scripts are read by Python on every OS.
 hooks/*.sh text eol=lf
+hooks/*.ps1 text eol=lf
+hooks/*.bash text eol=lf
 disabled/hooks/*.sh text eol=lf
+disabled/hooks/*.ps1 text eol=lf
+scripts/*.py text eol=lf

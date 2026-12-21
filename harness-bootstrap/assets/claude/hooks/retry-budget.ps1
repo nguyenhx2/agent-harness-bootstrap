@@ -116,7 +116,7 @@ if ($hookEvent -ceq 'PreToolUse') {
     if (-not (Test-Path -LiteralPath $state -PathType Leaf)) { exit 0 }
     if ($sSession -ceq $session -and $sSig -ceq $sig) {
         if ($sCount -ge $Limit) {
-            [Console]::Error.WriteLine("BLOCKED by retry-budget: this exact $tool call has failed $sCount times in a row with the same input; a further identical attempt will fail the same way. Change the input or the approach (any different call resets this count), or stop and report the blocker - for a dispatched task, record it with: python .claude/scripts/task.py attempt <TASK-NNN> --reason <infra|scope|env> --note `"...`".")
+            [Console]::Error.WriteLine("BLOCKED by retry-budget: this exact $tool call has failed $sCount times in a row with the same input; a further identical attempt will fail the same way. Change the input or the approach (any different call resets this count), or stop and report the blocker - for a dispatched task, record it with: {{PY}} .claude/scripts/task.py attempt <TASK-NNN> --reason <infra|scope|env> --note `"...`".")
             exit 2
         }
     } else {

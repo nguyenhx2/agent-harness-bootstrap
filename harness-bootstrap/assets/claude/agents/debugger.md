@@ -1,6 +1,6 @@
 ---
 name: debugger
-description: Root-cause diagnosis of failing CI jobs, failing tests, runtime errors, and environment problems. Produces a root cause with evidence and a proposed fix; the owning agent implements it. Read-only. Not for writing the fix or a regression test - hand those to the owning seat.
+description: Root-cause diagnosis of failing CI jobs, failing tests, runtime errors and environment problems: a root cause with evidence and a proposed fix. Read-only - the owning seat writes the fix and its regression test.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit
 model: opus
