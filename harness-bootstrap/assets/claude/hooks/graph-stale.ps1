@@ -2,7 +2,7 @@
 # Event: PostToolUse   Matcher: Edit|Write
 # Non-blocking graph maintenance, two tiers by edited path:
 #   1. HARNESS edits (.claude/ agents, rules, commands, hooks, settings.json, disabled.json):
-#      regenerate .claude/state/harness-graph.json + harness-graph.html IMMEDIATELY - the scan
+#      regenerate .claude/state/harness-graph.json IMMEDIATELY - the scan
 #      is ~50 small files, cheap enough to rebuild as a side effect.
 #   2. SOURCE edits, once a module-boundary map exists (docs/context/code-graph.md, or the
 #      machine copy in .claude/state/): ask `code-graph.py --file` whether THIS file now imports
@@ -10,6 +10,9 @@
 #      new edge is named once until the next /code-graph rebuild accepts it.
 # The docs graph is no longer rebuilt here: it is a check run on demand (/docs-graph).
 # Never blocks: always exit 0.
+# OPT-IN (v1.24.0): ships parked in .claude/disabled/hooks/ with its registration saved in
+# .claude/disabled.json, so a default install pays nothing per edit. /code-graph enables it
+# (harness-toggle.py enable hook/graph-stale) once a module-boundary map exists.
 
 $ErrorActionPreference = "SilentlyContinue"
 
@@ -40,7 +43,7 @@ if ($norm -match '(^|/)\.claude/(agents|rules|commands)/.+\.md$' -or
     $norm -match '(^|/)\.claude/(settings|disabled)\.json$') {
     $scanner = Join-Path $base ".claude/scripts/harness-graph.py"
     if (Test-Path $scanner) {
-        Invoke-Py @($scanner, '--target', $base, '--html', '--quiet')
+        Invoke-Py @($scanner, '--target', $base, '--quiet')
     }
     exit 0
 }

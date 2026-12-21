@@ -75,11 +75,11 @@ BASH = find_bash()
 
 # Cases the suite runs per hook flavor. Asserted against the real count at the end of
 # main(), and read by scripts/check_numbers.py to police every published badge.
-CASES_PER_FLAVOR = 435
+CASES_PER_FLAVOR = 439
 # The same total split by intent. Quoted separately in the deck and the outline, so it needs its
 # own assertion: MUST_BLOCK + MUST_ALLOW == CASES_PER_FLAVOR is checked alongside them.
 MUST_BLOCK_PER_FLAVOR = 222
-MUST_ALLOW_PER_FLAVOR = 213
+MUST_ALLOW_PER_FLAVOR = 217
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SKILL = ROOT / "harness-bootstrap"
@@ -837,6 +837,10 @@ def build_fixtures(repo: pathlib.Path) -> None:
         encoding="utf-8")
     #  - guard-migration refuses an edit to a migration that is already on the default branch, so
     #    one is committed with everything else below; the must-allow case writes a new one.
+    #  - graph-stale ships parked (opt-in, v1.24.0); this fixture keeps a module-boundary map, so it
+    #    turns the hook on exactly as /code-graph does.
+    subprocess.run([sys.executable, str(repo / ".claude/scripts/harness-toggle.py"),
+                    "--target", str(repo), "enable", "hook/graph-stale"], capture_output=True)
     mig = repo / "prisma/migrations/001_init"
     mig.mkdir(parents=True, exist_ok=True)
     (mig / "migration.sql").write_text("CREATE TABLE invoice (id INT);\n", encoding="utf-8")
@@ -1099,9 +1103,41 @@ def run_scaffold_validation_suite(workdir: pathlib.Path, flavor: str) -> list[di
     rec("flags: neither windows nor posix rejected", "scaffold-flags", ok, 1, r.returncode)
 
     v = base_vars(flavor)  # unmodified - the same flags the real per-flavor scaffold uses
-    r, _ = run_scaffold(workdir, f"flagcheck-valid-{flavor}", v)
+    r, t = run_scaffold(workdir, f"flagcheck-valid-{flavor}", v)
     rec("flags: valid payload still succeeds", "scaffold-flags",
         r.returncode == 0, 0, r.returncode)
+
+    # --- graph-stale is opt-in (v1.24.0): parked, with the ledger entry `enable` restores from,
+    #     and a scaffold with no module-boundary map passes the audit's code-graph check and
+    #     harness-check. This target is the default scaffold, before any /code-graph run. ---
+    claude = t / ".claude"
+    settings = (claude / "settings.json").read_text(encoding="utf-8") if r.returncode == 0 else ""
+    ledger = (claude / "disabled.json").read_text(encoding="utf-8") if (claude / "disabled.json").is_file() else ""
+    ok = (r.returncode == 0 and "graph-stale" not in settings
+          and (claude / f"disabled/hooks/graph-stale.{flavor}").is_file()
+          and not (claude / f"hooks/graph-stale.{flavor}").exists()
+          and '"name": "graph-stale"' in ledger and f"graph-stale.{flavor}" in ledger)
+    rec("opt-in: graph-stale ships parked, not registered", "scaffold-optin", ok, 0, int(not ok))
+    cg = subprocess.run([sys.executable, str(claude / "scripts/code-graph.py"), "--target", str(t),
+                         "--check"], capture_output=True, text=True)
+    rec("opt-in: no code-graph map is not an audit failure", "code-graph",
+        cg.returncode == 0, 0, cg.returncode)
+    hc = subprocess.run([sys.executable, str(claude / "scripts/harness-check.py"), "--target", str(t),
+                         "--stage", "scaffold"], capture_output=True, text=True)
+    rec("opt-in: harness-check passes a scaffold without code-graph", "harness-check",
+        hc.returncode == 0, 0, hc.returncode)
+    en = subprocess.run([sys.executable, str(claude / "scripts/harness-toggle.py"), "--target", str(t),
+                         "enable", "hook/graph-stale"], capture_output=True, text=True)
+    settings = (claude / "settings.json").read_text(encoding="utf-8")
+    ok = (en.returncode == 0 and f".claude/hooks/graph-stale.{flavor}" in settings
+          and (claude / f"hooks/graph-stale.{flavor}").is_file()
+          and '"name": "graph-stale"' not in (claude / "disabled.json").read_text(encoding="utf-8"))
+    rec("opt-in: enable registers graph-stale from its ledger entry", "harness-toggle",
+        ok, 0, en.returncode if not ok else 0)
+    hc = subprocess.run([sys.executable, str(claude / "scripts/harness-check.py"), "--target", str(t),
+                         "--stage", "scaffold"], capture_output=True, text=True)
+    rec("opt-in: harness-check still passes once graph-stale is on", "harness-check",
+        hc.returncode == 0, 0, hc.returncode)
 
     # --- an unset command variable leaves no permission rule behind ---
     v = base_vars(flavor)
@@ -1389,7 +1425,7 @@ def run_ledger_security_suite(workdir: pathlib.Path, flavor: str,
 
 
 def run_graph_resilience_suite(repo: pathlib.Path, flavor: str) -> list[dict]:
-    """harness-graph.py and graph-html.py must never fail the caller over a malformed
+    """harness-graph.py and code-graph.py must never fail the caller over a malformed
     .claude/state/code-graph.json - that is the documented contract (both scripts' docstrings).
     Corrupts the fixture, runs both scripts, and restores it."""
     results: list[dict] = []
@@ -1403,19 +1439,11 @@ def run_graph_resilience_suite(repo: pathlib.Path, flavor: str) -> list[dict]:
 
     hg = repo / ".claude/scripts/harness-graph.py"
     out = repo / ".claude/state/harness-graph.json"
-    r = subprocess.run([sys.executable, str(hg), "--target", str(repo), "--html", "--quiet"],
+    r = subprocess.run([sys.executable, str(hg), "--target", str(repo), "--quiet"],
                        capture_output=True, text=True)
     ok = r.returncode == 0 and out.is_file()
     rec("graph: malformed code-graph.json does not crash harness-graph.py",
         "harness-graph", ok, r.returncode)
-
-    gh = repo / ".claude/scripts/graph-html.py"
-    html_out = repo / "docs/context/harness-graph.html"
-    r = subprocess.run([sys.executable, str(gh), "--target", str(repo)],
-                       capture_output=True, text=True)
-    ok = r.returncode == 0 and html_out.is_file()
-    rec("graph: malformed code-graph.json does not crash graph-html.py",
-        "graph-html", ok, r.returncode)
 
     # code-graph.py --file runs inside the graph-stale hook on every source edit; a broken
     # baseline must leave it silent and exit 0, never take the edit's hook output down.

@@ -197,8 +197,8 @@ def restore_registration(settings: dict, regs: list[dict]) -> None:
 
 
 def regen_graph(root: pathlib.Path) -> None:
-    """Re-run harness-graph.py --html in-process; script-driven mutations do
-    not fire the Edit/Write graph-stale hook, so the graph is refreshed here."""
+    """Re-run harness-graph.py in-process; script-driven mutations do not fire
+    the Edit/Write graph-stale hook, so the graph is refreshed here."""
     hg = root / ".claude" / "scripts" / "harness-graph.py"
     if not hg.is_file():
         return
@@ -208,7 +208,7 @@ def regen_graph(root: pathlib.Path) -> None:
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         old = sys.argv
-        sys.argv = ["harness-graph.py", "--target", str(root), "--html", "--quiet"]
+        sys.argv = ["harness-graph.py", "--target", str(root), "--quiet"]
         try:
             mod.main()
         finally:

@@ -19,17 +19,16 @@ The file is DETERMINISTIC: nodes and edges are sorted, keys are sorted, and it
 carries no timestamp - two runs over the same tree are byte-identical, so the
 graph-stale hook can regenerate it on every harness edit without dirtying bytes.
 
-This scanner is the single source of truth for harness wiring. graph-html.py
-renders this JSON; external tools (for example a native viewer) read the same
-file. Anything that mutates .claude/ outside Edit/Write hooks (scaffold re-runs,
+This scanner is the single source of truth for harness wiring. harness-view
+renders this JSON as a page; other tools read the same file. Anything that mutates .claude/ outside Edit/Write hooks (scaffold re-runs,
 toggle scripts) must re-run this scanner itself.
 
 Usage:
-  python .claude/scripts/harness-graph.py [--target <repo>] [--html] [--quiet]
+  python .claude/scripts/harness-graph.py [--target <repo>] [--quiet]
 
-  --html   after writing the JSON, re-render docs/context/harness-graph.html by
-           loading graph-html.py from the same directory
   --quiet  print nothing on success
+  --html   accepted and ignored: the HTML export (graph-html.py) was removed in
+           v1.24.0, and a hook or command written before then still passes it
 
 Stdlib only. Never fails the caller for a malformed input file: unreadable
 settings.json or code-graph.json just narrows the graph.
@@ -1464,19 +1463,6 @@ def main() -> int:
         print(f"harness-graph: {len(graph['nodes'])} nodes, "
               f"{len(graph['edges'])} edges -> {out.relative_to(root).as_posix()}")
 
-    if "--html" in argv:
-        # graph-html.py has a hyphen in its name, so import it by path.
-        import importlib.util
-        gh = pathlib.Path(__file__).with_name("graph-html.py")
-        if gh.is_file():
-            spec = importlib.util.spec_from_file_location("graph_html", gh)
-            mod = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(mod)
-            res = mod.harness_graph(root)
-            if res and not quiet:
-                print(f"harness-graph: wrote {res}")
-        elif not quiet:
-            print("harness-graph: graph-html.py not found beside this script - JSON only")
     return 0
 
 

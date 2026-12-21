@@ -15,7 +15,7 @@ Procedure:
    registrations are removed) BEFORE running it. One item per confirmation.
 4. Run it. The script updates `.claude/disabled.json` (committed - the team shares it, and
    scaffold re-runs respect it), moves the files under `.claude/disabled/`, and regenerates
-   `harness-graph.json` + the HTML view so disabled items render greyed out.
+   `harness-graph.json` so disabled items render greyed out in harness-view.
 5. Record the change in `docs/context/tool-changelog.md` (what, why, who asked).
 
 Safety tiers the script enforces (do not try to route around them):
