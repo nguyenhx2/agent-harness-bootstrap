@@ -10,7 +10,7 @@
 use hv_core::config::Config;
 use hv_core::i18n::{self, trf};
 use hv_core::snapshot::{CoreError, SnapshotService};
-use hv_core::view::{Built, Env, Feed, Msg, PageId, Placeholder, States};
+use hv_core::view::{Built, Env, Feed, Msg, PageId, PageView, Placeholder, States};
 use hv_core::watch::watcher::Watcher;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -153,7 +153,7 @@ fn run(rx: Receiver<Cmd>, tx: Sender<Cmd>, config: Config, on_screen: bool, coun
             }
             Cmd::Viewport(v) => {
                 l.env.viewport = v;
-                l.build();
+                l.build_canvas();
             }
             Cmd::Page(msg) => {
                 let empty = hv_core::snapshot::Snapshot::empty();
@@ -252,6 +252,20 @@ impl<P: Fn(Out)> Loop<P> {
                 hv_core::log::warn(format!("rebuild: {e}"));
             }
         }
+    }
+
+    /// After a pan or zoom: only the graph of the page on screen changes (its visible node set),
+    /// so only that view is built. The detail and editors panes beside it stay as they are.
+    fn build_canvas(&mut self) {
+        let Some(snap) = self.service.as_ref().map(|s| s.current()) else { return };
+        let view = match self.page {
+            PageId::Harness => Built::Harness(hv_core::view::harness::Page::build(&snap, &self.states.harness, &self.env)),
+            PageId::Maps => Built::Maps(hv_core::view::maps::Page::build(&snap, &self.states.maps, &self.env)),
+            _ => return,
+        };
+        self.generation += 1;
+        self.counters.builds.fetch_add(1, Ordering::Relaxed);
+        (self.post)(Out::Built { generation: self.generation, views: vec![view] });
     }
 
     /// Build the page on screen and hand it to the UI. Only the current page is ever built.
@@ -353,6 +367,39 @@ mod tests {
         let ja = wait_for(&orx, Duration::from_secs(5), |a| a.categories.iter().any(|c| c.name == "Safety" && c.label != "Safety"));
         assert!(ja.is_some(), "the language switch did not rebuild the page in Japanese");
         i18n::set_language("en");
+        drop(w);
+    }
+
+    /// A pan or zoom rebuilds the graph and nothing beside it.
+    #[test]
+    fn a_viewport_change_builds_only_the_graph() {
+        let sb = Sandbox::new();
+        let root = sb.repo("fixture");
+        let (otx, orx) = mpsc::channel();
+        let w = Worker::spawn(Config::default(), true, move |o| {
+            let _ = otx.send(o);
+        });
+        w.tx.send(Cmd::SetPage(PageId::Harness)).unwrap();
+        w.tx.send(Cmd::Open(root)).unwrap();
+        let end = Instant::now() + Duration::from_secs(10);
+        let mut opened = false;
+        while let Ok(o) = orx.recv_timeout(end.saturating_duration_since(Instant::now())) {
+            if let Out::Built { views, .. } = o
+                && views.iter().any(|b| matches!(b, Built::Harness(h) if h.status == hv_core::view::harness::Status::Normal))
+            {
+                assert!(views.iter().any(|b| matches!(b, Built::Detail(_))), "a full build carries the detail pane");
+                opened = true;
+                break;
+            }
+        }
+        assert!(opened, "the Harness page never showed the fixture");
+        let _ = views(&orx, Duration::from_millis(200));
+        let vp = hv_core::layout::Viewport { x: 0.0, y: 0.0, width: 300.0, height: 200.0, zoom: 1.0 };
+        w.tx.send(Cmd::Viewport(vp)).unwrap();
+        let built = views(&orx, Duration::from_millis(800));
+        assert_eq!(built.len(), 1, "a viewport change built {} views", built.len());
+        let Built::Harness(h) = &built[0] else { panic!("a viewport change built something other than the graph") };
+        assert!(h.scene.nodes.len() < h.scene.total, "the visible set did not follow the viewport");
         drop(w);
     }
 
