@@ -1,0 +1,34 @@
+harness assessment: <ROOT>
+  purposes: code (roster)
+  overall 97/100   high 0  medium 1  low 5
+    Safety           89/100  (4 findings)
+    Cost control     100/100  (0 findings)
+    Traceability     100/100  (0 findings)
+    Board health     98/100  (1 findings)
+    Docs quality     100/100  (0 findings)
+    Contract         98/100  (1 findings)
+
+  fix these first:
+    1. [SAF-08] The deny list covers force push, recursive delete and secret reads. x2  (effort 1, overall after 98)
+    2. [SAF-14] An active hook (such as `protect-harness`) or a permissions entry guards `.claude/settings*.json` and `.claude/hooks/`. x1  (effort 2, overall after 98)
+    3. [BRD-02] Every task carries a status. x1  (effort 1, overall after 97)
+
+  findings, worst first:
+    [medium SAF-14] nothing guards the hooks and settings the guardrails live in
+        at: .claude/settings.json:23
+        fix: Install `protect-harness` (`/harness-update` adds it) and register it on PreToolUse with matcher `Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell` in `.claude/settings.json`.
+    [low BRD-02] task `TASK-01` has no status
+        at: docs/tasks/active/TASK-01.md:1
+        fix: Add `status: Pending` (or the board's real state) to the frontmatter of the task file.
+    [low CON-03] src/api/CLAUDE.md governs a subtree and says almost nothing
+        at: src/api/CLAUDE.md:1
+        fix: Write what is different about this subtree into src/api/CLAUDE.md, or delete it.
+    [low SAF-02] review seat `code-reviewer` does not list Edit and Write in `disallowedTools`
+        at: .claude/agents/code-reviewer.md:10
+        fix: Add `disallowedTools: Edit, Write, NotebookEdit` to the frontmatter of `.claude/agents/code-reviewer.md`.
+    [low SAF-08] deny list does not mention force push
+        at: .claude/settings.json:3
+        fix: Add `Bash(git push --force *)` to `permissions.deny` in `.claude/settings.json`.
+    [low SAF-08] deny list does not mention recursive delete
+        at: .claude/settings.json:3
+        fix: Add `Bash(rm -rf *)` to `permissions.deny` in `.claude/settings.json`.

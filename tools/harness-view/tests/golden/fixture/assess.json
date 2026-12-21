@@ -1,0 +1,426 @@
+{
+  "version": 1,
+  "root": "<ROOT>",
+  "purposes": {
+    "list": [
+      "code"
+    ],
+    "source": "roster",
+    "rules_not_applied": [
+      "SAF-13"
+    ]
+  },
+  "counts": {
+    "high": 0,
+    "medium": 1,
+    "low": 5,
+    "info": 0
+  },
+  "scores": {
+    "categories": {
+      "Safety": {
+        "score": 89,
+        "applies": true,
+        "findings": 4,
+        "penalty": 11,
+        "label_ja": "安全性",
+        "derivation": [
+          {
+            "rubric": "SAF-02",
+            "count": 1,
+            "weight": 2,
+            "points": 2
+          },
+          {
+            "rubric": "SAF-08",
+            "count": 2,
+            "weight": 2,
+            "points": 4
+          },
+          {
+            "rubric": "SAF-14",
+            "count": 1,
+            "weight": 5,
+            "points": 5
+          }
+        ]
+      },
+      "Cost control": {
+        "score": 100,
+        "applies": true,
+        "findings": 0,
+        "penalty": 0,
+        "label_ja": "コスト管理",
+        "derivation": []
+      },
+      "Traceability": {
+        "score": 100,
+        "applies": true,
+        "findings": 0,
+        "penalty": 0,
+        "label_ja": "トレーサビリティ",
+        "derivation": []
+      },
+      "Board health": {
+        "score": 98,
+        "applies": true,
+        "findings": 1,
+        "penalty": 2,
+        "label_ja": "タスクボード",
+        "derivation": [
+          {
+            "rubric": "BRD-02",
+            "count": 1,
+            "weight": 2,
+            "points": 2
+          }
+        ]
+      },
+      "Docs quality": {
+        "score": 100,
+        "applies": true,
+        "findings": 0,
+        "penalty": 0,
+        "label_ja": "文書品質",
+        "derivation": []
+      },
+      "Contract": {
+        "score": 98,
+        "applies": true,
+        "findings": 1,
+        "penalty": 2,
+        "label_ja": "契約（指示ファイル）",
+        "derivation": [
+          {
+            "rubric": "CON-03",
+            "count": 1,
+            "weight": 2,
+            "points": 2
+          }
+        ]
+      }
+    },
+    "overall": 97,
+    "capped_by_safety": false,
+    "method": "Each category starts at 100 and loses the weight of every finding in it (high 12, medium 5,      low 2, info 0), floored at 0. A rule that does not apply to this repository's purpose is not      checked, and a category with nothing to assess (Board health with no tasks; Traceability with      no tasks, commands or skills) is marked n/a rather than scored 100. Overall is the integer mean      of the six categories, n/a ones left out, rounded down; while a high Safety finding is open it      is capped at the Safety score, because a harness is only as trustworthy as its guardrails.      The weights are a stated convention, not a measurement.",
+    "method_ja": "各カテゴリーは 100 点から始まり、そのカテゴリーの指摘ごとに重み（high 12、medium 5、low 2、     info 0）を引き、0 点で止まります。リポジトリの目的に当てはまらないルールは検査しません。検査対象が     ないカテゴリー（タスクのないタスクボード、タスク・コマンド・スキルのないトレーサビリティ）は 100 点     ではなく n/a とします。総合点は 6 カテゴリーのうち n/a を除いたものの平均の整数部分です。安全性に      high の指摘が残っている間は、総合点は安全性の点数を上限とします。ハーネスの信頼性はガードレール以上に     はならないからです。重みは取り決めであり、測定値ではありません。",
+    "not_measured": [
+      "whether the rules say anything useful for this codebase",
+      "whether the agents' scopes match how the work is really organised",
+      "whether a hook that exists actually blocks what it claims to",
+      "code quality, test quality, writing quality, or the depth of any review"
+    ],
+    "not_measured_ja": [
+      "ルールがこのリポジトリにとって有用なことを言っているか",
+      "エージェントの担当範囲が実際の作業の分け方と合っているか",
+      "存在するフックが、主張どおりのものを実際に止めるか",
+      "コード・テスト・文章の品質や、レビューの深さ"
+    ]
+  },
+  "worklist": [
+    {
+      "rubric": "SAF-08",
+      "check": "deny-coverage",
+      "severity": "low",
+      "category": "Safety",
+      "category_ja": "安全性",
+      "title": "deny list does not mention {name}",
+      "title_ja": "deny リストに {name} がない",
+      "full": "The deny list covers force push, recursive delete and secret reads.",
+      "full_ja": "deny リストが force push、再帰削除、秘密情報の読み取りを含む。",
+      "fix": "Add `<value>` to `permissions.deny` in `.claude/settings.json`.",
+      "fix_ja": "`.claude/settings.json` の `permissions.deny` に `<値>` を加える。",
+      "names": [
+        "force push",
+        "recursive delete"
+      ],
+      "count": 2,
+      "effort": 1,
+      "points": 4,
+      "priority": 24,
+      "one_click": 0,
+      "overall_after": 98,
+      "gain": 1,
+      "keys": [
+        "deny-coverage|settings|force push|Bash(git push --force *)",
+        "deny-coverage|settings|recursive delete|Bash(rm -rf *)"
+      ]
+    },
+    {
+      "rubric": "SAF-14",
+      "check": "harness-unprotected",
+      "severity": "medium",
+      "category": "Safety",
+      "category_ja": "安全性",
+      "title": "nothing guards the hooks and settings the guardrails live in",
+      "title_ja": "ガードレールを収めたフックと設定を守るものがない",
+      "full": "An active hook (such as `protect-harness`) or a permissions entry guards `.claude/settings*.json` and `.claude/hooks/`.",
+      "full_ja": "有効なフック（`protect-harness` など）か permissions の項目が `.claude/settings*.json` と `.claude/hooks/` を守っている。",
+      "fix": "Install `protect-harness` (`/harness-update` adds it) and register it on PreToolUse with matcher `Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell` in `.claude/settings.json`.",
+      "fix_ja": "`protect-harness` を導入し（`/harness-update` で追加される）、`.claude/settings.json` の PreToolUse に matcher `Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell` で登録する。",
+      "names": [],
+      "count": 1,
+      "effort": 2,
+      "points": 5,
+      "priority": 15,
+      "one_click": 0,
+      "overall_after": 98,
+      "gain": 1,
+      "keys": [
+        "harness-unprotected|settings||"
+      ]
+    },
+    {
+      "rubric": "BRD-02",
+      "check": "task-no-status",
+      "severity": "low",
+      "category": "Board health",
+      "category_ja": "タスクボード",
+      "title": "task `{name}` has no status",
+      "title_ja": "タスク `{name}` に状態がない",
+      "full": "Every task carries a status.",
+      "full_ja": "すべてのタスクが状態を持つ。",
+      "fix": "Add `status: Pending` (or the board's real state) to the frontmatter of the task file.",
+      "fix_ja": "タスクファイルの frontmatter に `status: Pending`（またはボード上の実際の状態）を加える。",
+      "names": [
+        "TASK-01"
+      ],
+      "count": 1,
+      "effort": 1,
+      "points": 2,
+      "priority": 12,
+      "one_click": 0,
+      "overall_after": 97,
+      "gain": 0,
+      "keys": [
+        "task-no-status|task:TASK-01|TASK-01|"
+      ]
+    },
+    {
+      "rubric": "SAF-02",
+      "check": "reviewer-disallowed",
+      "severity": "low",
+      "category": "Safety",
+      "category_ja": "安全性",
+      "title": "review seat `{name}` does not list Edit and Write in `disallowedTools`",
+      "title_ja": "レビュー担当 `{name}` の `disallowedTools` に Edit と Write がない",
+      "full": "Every review seat names Edit and Write in `disallowedTools:`, so a later widening of `tools:` cannot grant them.",
+      "full_ja": "すべてのレビュー担当が `disallowedTools:` に Edit と Write を書いている。後で `tools:` を広げても付与されない。",
+      "fix": "Add `disallowedTools: Edit, Write, NotebookEdit` to the frontmatter of `.claude/agents/code-reviewer.md`.",
+      "fix_ja": "`.claude/agents/code-reviewer.md` の frontmatter に `disallowedTools: Edit, Write, NotebookEdit` を加える。",
+      "names": [
+        "code-reviewer"
+      ],
+      "count": 1,
+      "effort": 1,
+      "points": 2,
+      "priority": 12,
+      "one_click": 0,
+      "overall_after": 97,
+      "gain": 0,
+      "keys": [
+        "reviewer-disallowed|agent:code-reviewer|code-reviewer|"
+      ]
+    },
+    {
+      "rubric": "CON-03",
+      "check": "instruction-nested-stub",
+      "severity": "low",
+      "category": "Contract",
+      "category_ja": "契約（指示ファイル）",
+      "title": "{name} governs a subtree and says almost nothing",
+      "title_ja": "{name} はサブツリーを管轄するのに、ほとんど何も書いていない",
+      "full": "Every per-folder instruction file says something specific about its subtree.",
+      "full_ja": "フォルダ単位の指示ファイルが、すべてそのサブツリー固有の内容を書いている。",
+      "fix": "Write what is different about this subtree into src/api/CLAUDE.md, or delete it.",
+      "fix_ja": "このサブツリー固有の決まりを src/api/CLAUDE.md に書くか、ファイルを削除する。",
+      "names": [
+        "src/api/CLAUDE.md"
+      ],
+      "count": 1,
+      "effort": 2,
+      "points": 2,
+      "priority": 6,
+      "one_click": 0,
+      "overall_after": 97,
+      "gain": 0,
+      "keys": [
+        "instruction-nested-stub|instr:claude/src/api/CLAUDE.md|src/api/CLAUDE.md|"
+      ]
+    }
+  ],
+  "statistics": {
+    "nodes_by_type": {
+      "agent": 3,
+      "command": 3,
+      "gate": 1,
+      "hook": 4,
+      "human": 1,
+      "instruction": 9,
+      "module": 2,
+      "rule": 2,
+      "script": 3,
+      "settings": 1,
+      "task": 1
+    },
+    "edges_by_type": {
+      "briefs": 3,
+      "cites": 5,
+      "delegates": 3,
+      "enforces": 1,
+      "escalates": 1,
+      "gates": 3,
+      "imports": 1,
+      "invokes": 5,
+      "owns": 1,
+      "references": 2,
+      "reviews": 1,
+      "routes": 1,
+      "runs": 3,
+      "sources": 1,
+      "spawns": 2,
+      "triggers": 3
+    },
+    "agents_by_model": {
+      "opus": 2,
+      "sonnet": 1
+    },
+    "tasks_by_status": {
+      "(none)": 1
+    },
+    "rules": {
+      "always_on": 1,
+      "always_on_bytes": 136,
+      "path_scoped": 1,
+      "path_scoped_bytes": 119,
+      "percent_kept_out_of_session": 46
+    },
+    "hooks": {
+      "total": 4,
+      "blocking": 1,
+      "advisory": 3
+    }
+  },
+  "findings": [
+    {
+      "rubric": "SAF-14",
+      "check": "harness-unprotected",
+      "category": "Safety",
+      "category_ja": "安全性",
+      "severity": "medium",
+      "weight": 5,
+      "effort": 2,
+      "title": "nothing guards the hooks and settings the guardrails live in",
+      "title_ja": "ガードレールを収めたフックと設定を守るものがない",
+      "why": "A guard an agent can rewrite is one `echo >> .claude/hooks/...` away from `exit 0`; every other layer is only as strong as the files that hold it.",
+      "why_ja": "エージェントが書き換えられるガードは、`echo >> .claude/hooks/...` 一つで `exit 0` になります。ほかのすべての層は、それを収めたファイルと同じ強さしかありません。",
+      "fix": "Install `protect-harness` (`/harness-update` adds it) and register it on PreToolUse with matcher `Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell` in `.claude/settings.json`.",
+      "fix_ja": "`protect-harness` を導入し（`/harness-update` で追加される）、`.claude/settings.json` の PreToolUse に matcher `Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell` で登録する。",
+      "node": "settings",
+      "file": ".claude/settings.json",
+      "line": 23,
+      "evidence": ".claude/settings.json:23",
+      "key": "harness-unprotected|settings||"
+    },
+    {
+      "rubric": "BRD-02",
+      "check": "task-no-status",
+      "category": "Board health",
+      "category_ja": "タスクボード",
+      "severity": "low",
+      "weight": 2,
+      "effort": 1,
+      "title": "task `TASK-01` has no status",
+      "title_ja": "タスク `TASK-01` に状態がない",
+      "why": "A task with no status is invisible to every board sweep that filters by it.",
+      "why_ja": "状態のないタスクは、状態で絞り込むボードの確認から漏れます。",
+      "fix": "Add `status: Pending` (or the board's real state) to the frontmatter of the task file.",
+      "fix_ja": "タスクファイルの frontmatter に `status: Pending`（またはボード上の実際の状態）を加える。",
+      "node": "task:TASK-01",
+      "file": "docs/tasks/active/TASK-01.md",
+      "line": 1,
+      "evidence": "docs/tasks/active/TASK-01.md:1",
+      "key": "task-no-status|task:TASK-01|TASK-01|"
+    },
+    {
+      "rubric": "CON-03",
+      "check": "instruction-nested-stub",
+      "category": "Contract",
+      "category_ja": "契約（指示ファイル）",
+      "severity": "low",
+      "weight": 2,
+      "effort": 2,
+      "title": "src/api/CLAUDE.md governs a subtree and says almost nothing",
+      "title_ja": "src/api/CLAUDE.md はサブツリーを管轄するのに、ほとんど何も書いていない",
+      "why": "A per-folder contract applies to every change under its directory; an empty one is worse than none, because the folder reads as governed.",
+      "why_ja": "フォルダ単位の契約は配下のすべての変更に適用されます。中身のないものは、管理されているように見える分、ないより悪いです。",
+      "fix": "Write what is different about this subtree into src/api/CLAUDE.md, or delete it.",
+      "fix_ja": "このサブツリー固有の決まりを src/api/CLAUDE.md に書くか、ファイルを削除する。",
+      "node": "instr:claude/src/api/CLAUDE.md",
+      "file": "src/api/CLAUDE.md",
+      "line": 1,
+      "evidence": "src/api/CLAUDE.md:1",
+      "key": "instruction-nested-stub|instr:claude/src/api/CLAUDE.md|src/api/CLAUDE.md|"
+    },
+    {
+      "rubric": "SAF-02",
+      "check": "reviewer-disallowed",
+      "category": "Safety",
+      "category_ja": "安全性",
+      "severity": "low",
+      "weight": 2,
+      "effort": 1,
+      "title": "review seat `code-reviewer` does not list Edit and Write in `disallowedTools`",
+      "title_ja": "レビュー担当 `code-reviewer` の `disallowedTools` に Edit と Write がない",
+      "why": "`tools:` says what a seat may use today; `disallowedTools:` keeps it true after someone edits the list.",
+      "why_ja": "`tools:` は今使えるものを示すだけです。`disallowedTools:` があれば、誰かが一覧を編集した後も読み取り専用のままです。",
+      "fix": "Add `disallowedTools: Edit, Write, NotebookEdit` to the frontmatter of `.claude/agents/code-reviewer.md`.",
+      "fix_ja": "`.claude/agents/code-reviewer.md` の frontmatter に `disallowedTools: Edit, Write, NotebookEdit` を加える。",
+      "node": "agent:code-reviewer",
+      "file": ".claude/agents/code-reviewer.md",
+      "line": 10,
+      "evidence": ".claude/agents/code-reviewer.md:10",
+      "key": "reviewer-disallowed|agent:code-reviewer|code-reviewer|"
+    },
+    {
+      "rubric": "SAF-08",
+      "check": "deny-coverage",
+      "category": "Safety",
+      "category_ja": "安全性",
+      "severity": "low",
+      "weight": 2,
+      "effort": 1,
+      "title": "deny list does not mention force push",
+      "title_ja": "deny リストに force push がない",
+      "why": "Deny rules are prefix matches and only a speed bump, but an absent one is not even that.",
+      "why_ja": "deny は前方一致で、足止め程度のものです。それでも、ないよりはましです。",
+      "fix": "Add `Bash(git push --force *)` to `permissions.deny` in `.claude/settings.json`.",
+      "fix_ja": "`.claude/settings.json` の `permissions.deny` に `Bash(git push --force *)` を加える。",
+      "node": "settings",
+      "file": ".claude/settings.json",
+      "line": 3,
+      "evidence": ".claude/settings.json:3",
+      "key": "deny-coverage|settings|force push|Bash(git push --force *)"
+    },
+    {
+      "rubric": "SAF-08",
+      "check": "deny-coverage",
+      "category": "Safety",
+      "category_ja": "安全性",
+      "severity": "low",
+      "weight": 2,
+      "effort": 1,
+      "title": "deny list does not mention recursive delete",
+      "title_ja": "deny リストに recursive delete がない",
+      "why": "Deny rules are prefix matches and only a speed bump, but an absent one is not even that.",
+      "why_ja": "deny は前方一致で、足止め程度のものです。それでも、ないよりはましです。",
+      "fix": "Add `Bash(rm -rf *)` to `permissions.deny` in `.claude/settings.json`.",
+      "fix_ja": "`.claude/settings.json` の `permissions.deny` に `Bash(rm -rf *)` を加える。",
+      "node": "settings",
+      "file": ".claude/settings.json",
+      "line": 3,
+      "evidence": ".claude/settings.json:3",
+      "key": "deny-coverage|settings|recursive delete|Bash(rm -rf *)"
+    }
+  ]
+}

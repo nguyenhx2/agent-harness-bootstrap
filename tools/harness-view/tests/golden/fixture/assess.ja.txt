@@ -1,0 +1,34 @@
+ハーネス評価: <ROOT>
+  目的: code (roster)
+  総合 97/100   high 0  medium 1  low 5
+    安全性              89/100  (4 件)
+    コスト管理            100/100  (0 件)
+    トレーサビリティ         100/100  (0 件)
+    タスクボード           98/100  (1 件)
+    文書品質             100/100  (0 件)
+    契約（指示ファイル）       98/100  (1 件)
+
+  まずこれを直す:
+    1. [SAF-08] deny リストが force push、再帰削除、秘密情報の読み取りを含む。 x2  (手間 1, 解消後の総合 98)
+    2. [SAF-14] 有効なフック（`protect-harness` など）か permissions の項目が `.claude/settings*.json` と `.claude/hooks/` を守っている。 x1  (手間 2, 解消後の総合 98)
+    3. [BRD-02] すべてのタスクが状態を持つ。 x1  (手間 1, 解消後の総合 97)
+
+  指摘（重い順）:
+    [medium SAF-14] ガードレールを収めたフックと設定を守るものがない
+        根拠: .claude/settings.json:23
+        修正: `protect-harness` を導入し（`/harness-update` で追加される）、`.claude/settings.json` の PreToolUse に matcher `Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell` で登録する。
+    [low BRD-02] タスク `TASK-01` に状態がない
+        根拠: docs/tasks/active/TASK-01.md:1
+        修正: タスクファイルの frontmatter に `status: Pending`（またはボード上の実際の状態）を加える。
+    [low CON-03] src/api/CLAUDE.md はサブツリーを管轄するのに、ほとんど何も書いていない
+        根拠: src/api/CLAUDE.md:1
+        修正: このサブツリー固有の決まりを src/api/CLAUDE.md に書くか、ファイルを削除する。
+    [low SAF-02] レビュー担当 `code-reviewer` の `disallowedTools` に Edit と Write がない
+        根拠: .claude/agents/code-reviewer.md:10
+        修正: `.claude/agents/code-reviewer.md` の frontmatter に `disallowedTools: Edit, Write, NotebookEdit` を加える。
+    [low SAF-08] deny リストに force push がない
+        根拠: .claude/settings.json:3
+        修正: `.claude/settings.json` の `permissions.deny` に `Bash(git push --force *)` を加える。
+    [low SAF-08] deny リストに recursive delete がない
+        根拠: .claude/settings.json:3
+        修正: `.claude/settings.json` の `permissions.deny` に `Bash(rm -rf *)` を加える。
