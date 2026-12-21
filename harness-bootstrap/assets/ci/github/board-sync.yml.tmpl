@@ -33,9 +33,9 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Token present
         env:
-          PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          TOKEN: ${{ secrets.PROJECT_TOKEN }}
         run: |
-          if [ -z "$PROJECT_TOKEN" ]; then
+          if [ -z "$TOKEN" ]; then
             echo "::error::PROJECT_TOKEN is not set. GITHUB_TOKEN cannot reach GitHub Projects."
             exit 1
           fi
