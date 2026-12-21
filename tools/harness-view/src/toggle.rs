@@ -109,10 +109,37 @@ fn kind_dir(kind: &str) -> &'static str {
 /// Atomic replace: write a temp file then rename over the target. fs::rename
 /// replaces the destination on both Windows and Unix, so the target never
 /// stops existing.
+///
+/// The temp file is a sibling with a per-process, per-call name, created with
+/// `create_new` so an existing file of that name - or a link planted there - is
+/// never written through, and flushed to disk before the rename so a crash
+/// cannot leave the target pointing at an empty file.
 pub fn atomic_write(path: &Path, content: &str) -> std::io::Result<()> {
-    let tmp = path.with_extension("tmp-write");
-    fs::write(&tmp, content)?;
-    fs::rename(&tmp, path)
+    use std::io::Write;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("file");
+    let tmp = path.with_file_name(format!(
+        ".{name}.{}.{}.tmp",
+        std::process::id(),
+        SEQ.fetch_add(1, Ordering::Relaxed)
+    ));
+    let written = (|| {
+        let mut f = fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+        f.write_all(content.as_bytes())?;
+        f.sync_all()
+    })();
+    if let Err(e) = written.and_then(|_| fs::rename(&tmp, path)) {
+        let _ = fs::remove_file(&tmp);
+        return Err(e);
+    }
+    Ok(())
+}
+
+/// A path toggle is about to write, move or create, refused (403) when it
+/// resolves outside the repository through a link. See contain.rs.
+fn guard(root: &Path, p: &Path) -> Result<PathBuf, ToggleError> {
+    crate::contain::within_root(root, p).map_err(|m| err(403, m))
 }
 
 /// Canonical form for disabled.json: sorted keys at every depth, indent 2,
@@ -156,12 +183,14 @@ fn save_disabled(root: &Path, mut entries: Vec<Value>) -> Result<(), ToggleError
         )
     });
     let doc = json!({"disabled": entries, "version": 1});
-    let p = root.join(".claude").join("disabled.json");
+    let p = guard(root, &root.join(".claude").join("disabled.json"))?;
     atomic_write(&p, &canonical_sorted(&doc))
         .map_err(|e| err(500, format!("write disabled.json: {e}")))
 }
 
-fn move_file(from: &Path, to: &Path) -> Result<(), ToggleError> {
+fn move_file(root: &Path, from: &Path, to: &Path) -> Result<(), ToggleError> {
+    let from = &guard(root, from)?;
+    let to = &guard(root, to)?;
     if let Some(parent) = to.parent() {
         fs::create_dir_all(parent).map_err(|e| err(500, format!("mkdir: {e}")))?;
     }
@@ -301,7 +330,7 @@ fn load_settings(root: &Path) -> Option<Value> {
 }
 
 fn write_settings(root: &Path, settings: &Value) -> Result<(), ToggleError> {
-    let sp = root.join(".claude").join("settings.json");
+    let sp = guard(root, &root.join(".claude").join("settings.json"))?;
     atomic_write(&sp, &pretty_preserve(settings))
         .map_err(|e| err(500, format!("write settings.json: {e}")))
 }
@@ -409,7 +438,7 @@ fn do_disable(root: &Path, kind: &str, name: &str, reason: &str) -> Result<Strin
         // always there; a path without one is skipped, never unwrapped.
         let Some(fname) = f.file_name() else { continue };
         let to = qdir.join(fname);
-        move_file(f, &to)?;
+        move_file(root, f, &to)?;
     }
     let mut entries = entries;
     entries.push(Value::Object(entry));
@@ -434,14 +463,14 @@ fn do_enable(root: &Path, kind: &str, name: &str) -> Result<String, ToggleError>
         return Err(err(404, format!("{kind}/{name} is not disabled")));
     }
 
-    let adir = root.join(".claude").join(kind_dir(kind));
+    let adir = guard(root, &root.join(".claude").join(kind_dir(kind)))?;
     fs::create_dir_all(&adir).map_err(|e| err(500, format!("mkdir: {e}")))?;
     for f in &files {
         // item_files() built every path from `<name>.<ext>`, so a file name is
         // always there; a path without one is skipped, never unwrapped.
         let Some(fname) = f.file_name() else { continue };
         let to = adir.join(fname);
-        move_file(f, &to)?;
+        move_file(root, f, &to)?;
     }
     if kind == "hook" {
         if let Some(i) = idx {

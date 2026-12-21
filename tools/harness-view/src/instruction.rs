@@ -597,6 +597,9 @@ pub fn write(root: &Path, key: &str, name: &str, content: &str) -> Result<String
              not create one"
         ));
     }
+    // Every component of the path was validated, but a linked `.cursor/rules`
+    // (or a linked AGENTS.md) could still point the write outside the repository.
+    let path = crate::contain::within_root(root, &path)?;
     if s.json {
         if let Err(e) = serde_json::from_str::<Value>(content) {
             return Err(format!(

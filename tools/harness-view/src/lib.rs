@@ -10,6 +10,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub mod agentedit;
 pub mod assess;
+pub mod contain;
 pub mod instruction;
 pub mod refs;
 pub mod rubric;

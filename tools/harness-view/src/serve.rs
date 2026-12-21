@@ -33,12 +33,16 @@
 //! path exists. It writes only what changed: the original file's line endings
 //! are re-applied, so a one-word edit to a CRLF file is a one-line diff.
 //!
-//! POST /toggle is guarded against cross-origin browser requests: the server
-//! only mutates .claude/ for same-origin calls. Any present Origin header must
-//! name this server's own host:port, any present Sec-Fetch-Site header must be
-//! same-origin or none, and the Content-Type must be application/json;
-//! anything else is refused with 403. HARD-protected items refuse with 403,
-//! SOFT-protected items with 409 unless the body carries confirm_soft: true.
+//! Every request passes one gate first (`Gate::check`): the Host must be this
+//! server's own `127.0.0.1:<port>` or `localhost:<port>`, and every route except
+//! `GET /` must also carry the per-process token in `X-Harness-Token`, come from
+//! this origin when it names one (Origin, Sec-Fetch-Site), and - for a POST -
+//! send `application/json` within `BODY_CAP`. The page gets the token embedded
+//! in `GET /` (a `harness-view-token` meta tag) and attaches it to every fetch;
+//! a script calling the endpoints reads it from the same tag. `GET /` itself is
+//! served with a CSP that forbids framing and every network target but this
+//! origin. HARD-protected toggle items refuse with 403, SOFT-protected items
+//! with 409 unless the body carries confirm_soft: true.
 
 use crate::{agentedit, assess, scan, toggle};
 use std::fs;
@@ -75,8 +79,9 @@ const MARKED_JS: &str = include_str!("../vendor/marked.min.js");
 /// a template engine, because the page must remain a file you can open, read and
 /// diff - and because a second <script src=...> would break the one property the
 /// viewer guarantees: it works with no network and serves from one response.
-fn page() -> String {
+fn page(token: &str) -> String {
     PAGE_TEMPLATE
+        .replace("__HARNESS_VIEW_TOKEN__", token)
         .replace("/*__VENDOR__*/", &format!("{MARKED_JS}\n"))
         .replace("/*__UI_STEPS__*/", &format!("{UI_STEPS_JS}\n{UI_AGENT_JS}\n{UI_MARKDOWN_JS}"))
         .replace("/*__UI_JS__*/", UI_JS)
@@ -385,28 +390,6 @@ fn list_paths(root: &Path) -> (Vec<String>, bool) {
     (out, truncated)
 }
 
-/// The cross-origin gate for the read-only endpoints: `same_origin` minus the
-/// Content-Type rule, because a GET carries no body. Repo names are not public
-/// just because the port is open.
-fn same_origin_get(request: &Request, port: u16) -> Result<(), String> {
-    if let Some(origin) = header_value(request, "Origin") {
-        let allowed = [
-            format!("http://127.0.0.1:{port}"),
-            format!("http://localhost:{port}"),
-        ];
-        if !allowed.iter().any(|a| origin.eq_ignore_ascii_case(a)) {
-            return Err(format!("cross-origin request refused (Origin: {origin})"));
-        }
-    }
-    if let Some(site) = header_value(request, "Sec-Fetch-Site") {
-        let s = site.to_ascii_lowercase();
-        if s != "same-origin" && s != "none" {
-            return Err(format!("cross-origin request refused (Sec-Fetch-Site: {site})"));
-        }
-    }
-    Ok(())
-}
-
 /// Largest command file the step editor will write back. Two orders of
 /// magnitude above the biggest shipped command, and small enough that a runaway
 /// page cannot fill a disk.
@@ -440,7 +423,9 @@ fn resolve_command(root: &Path, name: &str) -> Result<PathBuf, String> {
             "no active command named `{n}` - a disabled command is not editable; enable it first"
         ));
     }
-    Ok(p)
+    // The name cannot climb, but a symlinked `.claude/commands` could still
+    // carry it out of the repository.
+    crate::contain::within_root(root, &p)
 }
 
 /// Directory listing for the folder picker: subdirectory NAMES, a parent link,
@@ -542,31 +527,189 @@ fn root_error(e: &RootError) -> Response<std::io::Cursor<Vec<u8>>> {
         .with_header(header("Content-Type", "application/json"))
 }
 
-/// Same-origin gate for the mutating endpoint. Browsers attach Origin and
-/// Sec-Fetch-Site to cross-origin fetches; a request carrying either with a
-/// foreign value is refused. Non-browser clients (curl) carry neither.
-fn same_origin(request: &Request, port: u16) -> Result<(), String> {
-    if let Some(origin) = header_value(request, "Origin") {
-        let allowed = [
-            format!("http://127.0.0.1:{port}"),
-            format!("http://localhost:{port}"),
-        ];
-        if !allowed.iter().any(|a| origin.eq_ignore_ascii_case(a)) {
-            return Err(format!("cross-origin request refused (Origin: {origin})"));
-        }
+/// Largest request body any endpoint reads. The biggest legitimate body is an
+/// edit at one of the 512 KiB content caps (`COMMAND_CAP`, `instruction::EDIT_CAP`,
+/// `agentedit::AGENT_CAP`) plus its JSON escaping; anything past this is refused
+/// from its Content-Length before a byte of it is read, and a body that arrives
+/// without one is read through a `take` that stops one byte past the cap.
+const BODY_CAP: usize = 2 * 1024 * 1024;
+
+/// The header every request except `GET /` must carry, holding this process's
+/// token. A custom header is also something a cross-origin page cannot attach
+/// without a CORS preflight, which this server never answers.
+pub const TOKEN_HEADER: &str = "X-Harness-Token";
+
+/// A per-process secret: 256 bits, hex. Made from the standard library only, so
+/// the crate needs no randomness dependency: every `RandomState` is keyed by the
+/// operating system's random source when the process starts, and SipHash under
+/// an unknown key is unpredictable to anyone who does not hold that key. The
+/// clock, the process id and a stack address are mixed in as well, so two
+/// processes started together still differ even if the keys were ever shared.
+fn new_token() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let mut out = String::with_capacity(64);
+    for i in 0..4u64 {
+        let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+        h.write_u64(i);
+        h.write_u128(now);
+        h.write_u32(std::process::id());
+        h.write_usize(&i as *const u64 as usize);
+        out.push_str(&format!("{:016x}", h.finish()));
     }
-    if let Some(site) = header_value(request, "Sec-Fetch-Site") {
-        let s = site.to_ascii_lowercase();
-        if s != "same-origin" && s != "none" {
-            return Err(format!("cross-origin request refused (Sec-Fetch-Site: {site})"));
-        }
-    }
-    let ct = header_value(request, "Content-Type").unwrap_or_default();
-    if !ct.to_ascii_lowercase().contains("application/json") {
-        return Err("Content-Type must be application/json".into());
-    }
-    Ok(())
+    out
 }
+
+/// Equal-length byte comparison that does not stop at the first difference.
+fn same_secret(a: &str, b: &str) -> bool {
+    a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+/// The one request gate. Every route goes through it before anything else runs.
+///
+/// - `Host` must be exactly `127.0.0.1:<port>` or `localhost:<port>` with the
+///   port actually bound. This is what stops DNS rebinding: a hostile page whose
+///   name is re-pointed at 127.0.0.1 still sends ITS name as the Host, so it is
+///   refused even on `GET /` and never sees the page that carries the token.
+/// - Everything except `GET /` must carry the per-process token in
+///   `X-Harness-Token`. The page receives it embedded in `GET /`; a script can
+///   read it from the `harness-view-token` meta tag of that page.
+/// - A present `Origin` must be this server's own origin, and a present
+///   `Sec-Fetch-Site` must be `same-origin` or `none` - the browser's own word
+///   on who is asking. Both stay, so a page that somehow held the token still
+///   cannot use it from another origin.
+///
+/// `GET /` is checked for its Host only: it is the bootstrap that hands the
+/// token over, a cross-site navigation to it shows the user their own viewer,
+/// and the response's CSP forbids framing it.
+pub struct Gate {
+    port: u16,
+    token: String,
+}
+
+impl Gate {
+    pub fn new(port: u16, token: String) -> Self {
+        Self { port, token }
+    }
+
+    fn own_origins(&self) -> [String; 2] {
+        [format!("127.0.0.1:{}", self.port), format!("localhost:{}", self.port)]
+    }
+
+    /// `is_page` is true for `GET /` only.
+    pub fn check(&self, headers: &[(String, String)], is_page: bool) -> Result<(), String> {
+        let get = |name: &str| {
+            headers
+                .iter()
+                .find(|(k, _)| k.eq_ignore_ascii_case(name))
+                .map(|(_, v)| v.trim().to_string())
+        };
+        let hosts = self.own_origins();
+        match get("Host") {
+            Some(h) if hosts.iter().any(|a| h.eq_ignore_ascii_case(a)) => {}
+            Some(h) => return Err(format!("refused: unexpected Host `{h}`")),
+            None => return Err("refused: no Host header".into()),
+        }
+        if is_page {
+            return Ok(());
+        }
+        if let Some(origin) = get("Origin") {
+            if !hosts.iter().any(|a| origin.eq_ignore_ascii_case(&format!("http://{a}"))) {
+                return Err(format!("cross-origin request refused (Origin: {origin})"));
+            }
+        }
+        if let Some(site) = get("Sec-Fetch-Site") {
+            let s = site.to_ascii_lowercase();
+            if s != "same-origin" && s != "none" {
+                return Err(format!("cross-origin request refused (Sec-Fetch-Site: {site})"));
+            }
+        }
+        match get(TOKEN_HEADER) {
+            Some(t) if same_secret(&t, &self.token) => Ok(()),
+            Some(_) => Err(format!("refused: wrong {TOKEN_HEADER}")),
+            None => Err(format!(
+                "refused: missing {TOKEN_HEADER} - read it from the harness-view-token meta tag \
+                 of GET /"
+            )),
+        }
+    }
+}
+
+/// `application/json`, exactly, with or without parameters. A substring test
+/// accepted `text/plain; x=application/json`, which a cross-origin form may send
+/// without a preflight.
+fn is_json_media_type(ct: &str) -> bool {
+    ct.split(';').next().unwrap_or("").trim().eq_ignore_ascii_case("application/json")
+}
+
+/// The body of a mutating request, as JSON, with every limit applied BEFORE
+/// allocation: the media type, then the declared length, then a read that stops
+/// one byte past the cap. `Err` is (status, plain-text message).
+fn read_json_body(request: &mut Request) -> Result<serde_json::Value, (u16, String)> {
+    use std::io::Read;
+    let ct = header_value(request, "Content-Type").unwrap_or_default();
+    if !is_json_media_type(&ct) {
+        return Err((415, "Content-Type must be application/json".into()));
+    }
+    if let Some(n) = request.body_length() {
+        if n > BODY_CAP {
+            return Err((413, format!("refused: a {n}-byte body exceeds the {BODY_CAP}-byte cap")));
+        }
+    }
+    let mut buf = Vec::new();
+    request
+        .as_reader()
+        .take(BODY_CAP as u64 + 1)
+        .read_to_end(&mut buf)
+        .map_err(|e| (400, format!("could not read the request body: {e}")))?;
+    if buf.len() > BODY_CAP {
+        return Err((413, format!("refused: the body exceeds the {BODY_CAP}-byte cap")));
+    }
+    let text = String::from_utf8(buf).map_err(|_| (400, "the body is not UTF-8".to_string()))?;
+    let v: serde_json::Value =
+        serde_json::from_str(&text).map_err(|e| (400, format!("invalid JSON body: {e}")))?;
+    if !v.is_object() {
+        return Err((400, "invalid JSON body: expected an object".into()));
+    }
+    Ok(v)
+}
+
+/// Answer a request that is being refused, off the request loop.
+///
+/// tiny_http drains whatever is left of a request body when the request is
+/// dropped - after the response is written - and it allocates the declared
+/// remainder to do it. On the loop thread that let one slow or oversized body
+/// stall every other request behind it. The response is written at once; the
+/// drain happens on a short-lived thread that ends when the client finishes
+/// sending or hangs up.
+fn refuse(request: Request, code: u16, msg: &str) {
+    let resp = text_response(msg, code).with_header(header("X-Content-Type-Options", "nosniff"));
+    let has_body = request.body_length().is_some_and(|n| n > 0)
+        || header_value(&request, "Transfer-Encoding").is_some();
+    if has_body {
+        std::thread::spawn(move || {
+            let _ = request.respond(resp);
+        });
+    } else {
+        let _ = request.respond(resp);
+    }
+}
+
+fn text_response(msg: &str, code: u16) -> Response<std::io::Cursor<Vec<u8>>> {
+    Response::from_string(msg)
+        .with_status_code(code)
+        .with_header(header("Content-Type", "text/plain; charset=utf-8"))
+}
+
+/// The page's response headers. `'unsafe-inline'` is unavoidable while the page
+/// is one self-contained response with its script inlined; everything else is
+/// shut: no network except this origin, no framing, no base or form targets.
+const PAGE_CSP: &str = "default-src 'none'; script-src 'unsafe-inline'; \
+    style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-ancestors 'none'; \
+    base-uri 'none'; form-action 'none'";
 
 /// Ports tried after the requested one, when that one cannot be bound.
 ///
@@ -607,6 +750,12 @@ pub fn serve(root: PathBuf, port: u16) -> Result<(), String> {
 }
 
 pub fn serve_with(server: Server, port: u16, root: PathBuf) -> Result<(), String> {
+    serve_gated(server, Gate::new(port, new_token()), root)
+}
+
+/// The request loop, with the gate passed in so tests can hold the token.
+pub fn serve_gated(server: Server, gate: Gate, root: PathBuf) -> Result<(), String> {
+    let port = gate.port;
     println!("harness-view: serving {} on http://127.0.0.1:{port}/", display_path(&root));
     // Starting here is legal (see main.rs), and the page says so too - but
     // someone who ran this from a terminal is looking at the terminal, and an
@@ -615,6 +764,8 @@ pub fn serve_with(server: Server, port: u16, root: PathBuf) -> Result<(), String
     if !root.join(".claude").is_dir() {
         println!("harness-view: no harness here yet - choose a folder in the browser");
     }
+    // Built once: the token is fixed for the life of the process.
+    let page_html = page(&gate.token);
     // The previous assessment (and its graph) per root, so a re-check answers
     // "what changed since last time" without the page keeping a second copy of
     // the rules. In memory only: it lives as long as this server does, and
@@ -627,9 +778,37 @@ pub fn serve_with(server: Server, port: u16, root: PathBuf) -> Result<(), String
         let url = raw_url.split('?').next().unwrap_or("/").trim_end_matches('/').to_string();
         let url = if url.is_empty() { "/".to_string() } else { url };
         let method = request.method().clone();
+        let is_page = method == Method::Get && url == "/";
+        let headers: Vec<(String, String)> = request
+            .headers()
+            .iter()
+            .map(|h| (h.field.as_str().as_str().to_string(), h.value.as_str().to_string()))
+            .collect();
+        // One gate, every route, before anything else - including the 404.
+        if let Err(msg) = gate.check(&headers, is_page) {
+            refuse(request, 403, &msg);
+            continue;
+        }
+        // Every mutating route takes a JSON body; read it here, once, under the
+        // body cap, so no route can forget the limit or swallow a read error.
+        let body = if method == Method::Post {
+            match read_json_body(&mut request) {
+                Ok(v) => Some(v),
+                Err((code, msg)) => {
+                    refuse(request, code, &msg);
+                    continue;
+                }
+            }
+        } else {
+            None
+        };
+        let v = body.unwrap_or(serde_json::Value::Null);
         let response = match (method, url.as_str()) {
-            (Method::Get, "/") => Response::from_string(page())
-                .with_header(header("Content-Type", "text/html; charset=utf-8")),
+            (Method::Get, "/") => Response::from_string(page_html.clone())
+                .with_header(header("Content-Type", "text/html; charset=utf-8"))
+                .with_header(header("Content-Security-Policy", PAGE_CSP))
+                .with_header(header("Referrer-Policy", "no-referrer"))
+                .with_header(header("Cache-Control", "no-store")),
             (Method::Get, "/roots") => {
                 // The recent list lives in the browser's localStorage: it is a
                 // per-person convenience, and keeping it there means the server
@@ -650,27 +829,6 @@ pub fn serve_with(server: Server, port: u16, root: PathBuf) -> Result<(), String
                 // A browser cannot hand the page a real filesystem path, so
                 // navigation has to be served; this returns the minimum needed
                 // to walk a tree and nothing that could stand in for a read.
-                let mut refused = None;
-                if let Some(origin) = header_value(&request, "Origin") {
-                    let allowed = [
-                        format!("http://127.0.0.1:{port}"),
-                        format!("http://localhost:{port}"),
-                    ];
-                    if !allowed.iter().any(|a| origin.eq_ignore_ascii_case(a)) {
-                        refused = Some(format!("cross-origin request refused (Origin: {origin})"));
-                    }
-                }
-                if let Some(site) = header_value(&request, "Sec-Fetch-Site") {
-                    let s = site.to_ascii_lowercase();
-                    if s != "same-origin" && s != "none" {
-                        refused =
-                            Some(format!("cross-origin request refused (Sec-Fetch-Site: {site})"));
-                    }
-                }
-                if let Some(msg) = refused {
-                    let _ = request.respond(json_error(&msg, 403));
-                    continue;
-                }
                 match browse(query_param(&raw_url, "path").as_deref(), &root) {
                     Ok(v) => Response::from_string(v.to_string())
                         .with_header(header("Content-Type", "application/json")),
@@ -727,14 +885,6 @@ pub fn serve_with(server: Server, port: u16, root: PathBuf) -> Result<(), String
             (Method::Get, "/paths") => {
                 // Read-only, and names only - see list_paths for why the graph
                 // cannot answer this and what keeps the walk contained.
-                if let Err(msg) = same_origin_get(&request, port) {
-                    let _ = request.respond(
-                        Response::from_string(msg)
-                            .with_status_code(403)
-                            .with_header(header("Content-Type", "text/plain; charset=utf-8")),
-                    );
-                    continue;
-                }
                 let requested = query_param(&raw_url, "root");
                 match resolve_root(requested.as_deref(), &root) {
                     Ok(target) => {
@@ -752,44 +902,14 @@ pub fn serve_with(server: Server, port: u16, root: PathBuf) -> Result<(), String
                 }
             }
             (Method::Get, "/file") => {
-                // Same cross-origin gate as the mutating endpoint, minus the
-                // Content-Type rule (a GET carries no body). Repo contents are
-                // not public just because the port is open.
-                let mut refused = None;
-                if let Some(origin) = header_value(&request, "Origin") {
-                    let allowed = [
-                        format!("http://127.0.0.1:{port}"),
-                        format!("http://localhost:{port}"),
-                    ];
-                    if !allowed.iter().any(|a| origin.eq_ignore_ascii_case(a)) {
-                        refused = Some(format!("cross-origin request refused (Origin: {origin})"));
-                    }
-                }
-                if let Some(site) = header_value(&request, "Sec-Fetch-Site") {
-                    let s = site.to_ascii_lowercase();
-                    if s != "same-origin" && s != "none" {
-                        refused =
-                            Some(format!("cross-origin request refused (Sec-Fetch-Site: {site})"));
-                    }
-                }
-                if let Some(msg) = refused {
-                    let _ = request.respond(
-                        Response::from_string(msg)
-                            .with_status_code(403)
-                            .with_header(header("Content-Type", "text/plain; charset=utf-8")),
-                    );
-                    continue;
-                }
                 let requested = query_param(&raw_url, "root");
                 let rel = query_param(&raw_url, "path").unwrap_or_default();
                 match resolve_root(requested.as_deref(), &root)
                     .and_then(|target| resolve_file(&target, &rel).map_err(RootError::bad))
                 {
-                    Ok(path) => match fs::read(&path) {
-                        Ok(bytes) => {
-                            let truncated = bytes.len() > FILE_CAP;
-                            let slice = if truncated { &bytes[..FILE_CAP] } else { &bytes[..] };
-                            let mut body = String::from_utf8_lossy(slice).into_owned();
+                    Ok(path) => match read_capped(&path) {
+                        Ok((body, truncated)) => {
+                            let mut body = body;
                             if truncated {
                                 body.push_str("\n\n... truncated at 256 KB by harness-view ...\n");
                             }
@@ -797,7 +917,6 @@ pub fn serve_with(server: Server, port: u16, root: PathBuf) -> Result<(), String
                             // be talked into rendering repo content as markup.
                             Response::from_string(body)
                                 .with_header(header("Content-Type", "text/plain; charset=utf-8"))
-                                .with_header(header("X-Content-Type-Options", "nosniff"))
                         }
                         Err(e) => json_error(&format!("could not read: {e}"), 400),
                     },
@@ -805,49 +924,26 @@ pub fn serve_with(server: Server, port: u16, root: PathBuf) -> Result<(), String
                 }
             }
             (Method::Post, "/toggle") => {
-                if let Err(msg) = same_origin(&request, port) {
-                    let _ = request.respond(
-                        Response::from_string(msg)
-                            .with_status_code(403)
-                            .with_header(header("Content-Type", "text/plain; charset=utf-8")),
-                    );
-                    continue;
-                }
-                let mut body = String::new();
-                let _ = request.as_reader().read_to_string(&mut body);
-                match serde_json::from_str::<serde_json::Value>(&body) {
-                    Ok(v) => {
-                        let requested = v.get("root").and_then(|x| x.as_str());
-                        match resolve_root(requested, &root) {
-                            // plain text, not JSON: the page shows a toggle
-                            // refusal verbatim in a confirm dialog
-                            Err(e) => Response::from_string(e.msg)
-                                .with_status_code(400)
-                                .with_header(header("Content-Type", "text/plain; charset=utf-8")),
-                            Ok(target) => {
-                                let kind = v.get("kind").and_then(|x| x.as_str()).unwrap_or("");
-                                let name = v.get("name").and_then(|x| x.as_str()).unwrap_or("");
-                                // Absent `enable` used to default to false, so a body with a
-                                // misspelt field - `{"action":"enable"}` - silently became a
-                                // DISABLE. A HARD item's phrase gate catches that; a SOFT one
-                                // has no such backstop, so the destructive direction must never
-                                // be the default. Missing or non-boolean is a 400.
-                                let enable = match v.get("enable").and_then(|x| x.as_bool()) {
-                                    Some(b) => b,
-                                    None => {
-                                        let _ = request.respond(
-                                            Response::from_string(
-                                                "toggle needs an explicit boolean `enable`:                                                  true to restore, false to disable",
-                                            )
-                                            .with_status_code(400)
-                                            .with_header(header(
-                                                "Content-Type",
-                                                "text/plain; charset=utf-8",
-                                            )),
-                                        );
-                                        continue;
-                                    }
-                                };
+                let requested = v.get("root").and_then(|x| x.as_str());
+                match resolve_root(requested, &root) {
+                    // plain text, not JSON: the page shows a toggle refusal
+                    // verbatim in a confirm dialog
+                    Err(e) => text_response(&e.msg, 400),
+                    Ok(target) => {
+                        let kind = v.get("kind").and_then(|x| x.as_str()).unwrap_or("");
+                        let name = v.get("name").and_then(|x| x.as_str()).unwrap_or("");
+                        // Absent `enable` used to default to false, so a body with a
+                        // misspelt field - `{"action":"enable"}` - silently became a
+                        // DISABLE. A HARD item's phrase gate catches that; a SOFT one
+                        // has no such backstop, so the destructive direction must never
+                        // be the default. Missing or non-boolean is a 400.
+                        match v.get("enable").and_then(|x| x.as_bool()) {
+                            None => text_response(
+                                "toggle needs an explicit boolean `enable`: true to restore, \
+                                 false to disable",
+                                400,
+                            ),
+                            Some(enable) => {
                                 let reason =
                                     v.get("reason").and_then(|x| x.as_str()).unwrap_or("");
                                 let confirm_soft = v
@@ -871,146 +967,74 @@ pub fn serve_with(server: Server, port: u16, root: PathBuf) -> Result<(), String
                                     confirm_soft,
                                     confirm_hard,
                                 ) {
-                                    Ok(msg) => Response::from_string(msg).with_header(header(
-                                        "Content-Type",
-                                        "text/plain; charset=utf-8",
-                                    )),
-                                    Err(e) => Response::from_string(e.msg)
-                                        .with_status_code(e.code)
-                                        .with_header(header(
-                                            "Content-Type",
-                                            "text/plain; charset=utf-8",
-                                        )),
+                                    Ok(msg) => text_response(&msg, 200),
+                                    Err(e) => text_response(&e.msg, e.code),
                                 }
                             }
                         }
                     }
-                    Err(_) => Response::from_string("invalid JSON body").with_status_code(400),
                 }
             }
-            // The step editor's write path. Same gate as /toggle - same-origin,
-            // JSON content type - and the same plain-text refusals, because the
-            // page shows what comes back verbatim.
+            // The step editor's write path. The page shows what comes back
+            // verbatim, so refusals are plain text.
             (Method::Post, "/command") => {
-                if let Err(msg) = same_origin(&request, port) {
-                    let _ = request.respond(
-                        Response::from_string(msg)
-                            .with_status_code(403)
-                            .with_header(header("Content-Type", "text/plain; charset=utf-8")),
-                    );
-                    continue;
-                }
-                let mut body = String::new();
-                let _ = request.as_reader().read_to_string(&mut body);
-                match serde_json::from_str::<serde_json::Value>(&body) {
-                    Ok(v) => {
-                        let requested = v.get("root").and_then(|x| x.as_str());
-                        match resolve_root(requested, &root) {
-                            Err(e) => Response::from_string(e.msg)
-                                .with_status_code(400)
-                                .with_header(header("Content-Type", "text/plain; charset=utf-8")),
-                            Ok(target) => {
-                                let name = v.get("name").and_then(|x| x.as_str()).unwrap_or("");
-                                let content =
-                                    v.get("content").and_then(|x| x.as_str()).unwrap_or("");
-                                let res = if content.len() > COMMAND_CAP {
-                                    Err(format!(
-                                        "refused: {} bytes exceeds the {COMMAND_CAP}-byte cap for \
-                                         a command file",
-                                        content.len()
-                                    ))
-                                } else if content.trim().is_empty() {
-                                    // A save that empties the file is never an
-                                    // edit anyone meant; deleting a command is
-                                    // POST /toggle's job.
-                                    Err("refused: empty content - disable the command instead of \
-                                         emptying it"
-                                        .into())
-                                } else {
-                                    resolve_command(&target, name).and_then(|p| {
-                                        crate::toggle::atomic_write(&p, content)
-                                            .map(|_| format!("wrote .claude/commands/{name}.md"))
-                                            .map_err(|e| format!("write failed: {e}"))
-                                    })
-                                };
-                                match res {
-                                    Ok(msg) => Response::from_string(msg).with_header(header(
-                                        "Content-Type",
-                                        "text/plain; charset=utf-8",
-                                    )),
-                                    Err(msg) => Response::from_string(msg)
-                                        .with_status_code(400)
-                                        .with_header(header(
-                                            "Content-Type",
-                                            "text/plain; charset=utf-8",
-                                        )),
-                                }
-                            }
+                let requested = v.get("root").and_then(|x| x.as_str());
+                match resolve_root(requested, &root) {
+                    Err(e) => text_response(&e.msg, 400),
+                    Ok(target) => {
+                        let name = v.get("name").and_then(|x| x.as_str()).unwrap_or("");
+                        let content = v.get("content").and_then(|x| x.as_str()).unwrap_or("");
+                        let res = if content.len() > COMMAND_CAP {
+                            Err(format!(
+                                "refused: {} bytes exceeds the {COMMAND_CAP}-byte cap for a \
+                                 command file",
+                                content.len()
+                            ))
+                        } else if content.trim().is_empty() {
+                            // A save that empties the file is never an edit
+                            // anyone meant; deleting a command is POST
+                            // /toggle's job.
+                            Err("refused: empty content - disable the command instead of \
+                                 emptying it"
+                                .into())
+                        } else {
+                            resolve_command(&target, name).and_then(|p| {
+                                crate::toggle::atomic_write(&p, content)
+                                    .map(|_| format!("wrote .claude/commands/{name}.md"))
+                                    .map_err(|e| format!("write failed: {e}"))
+                            })
+                        };
+                        match res {
+                            Ok(msg) => text_response(&msg, 200),
+                            Err(msg) => text_response(&msg, 400),
                         }
                     }
-                    Err(_) => Response::from_string("invalid JSON body").with_status_code(400),
                 }
             }
             // The instruction-file editor's write path: AGENTS.md, CLAUDE.md,
-            // the per-tool equivalents, and .claude/settings.json. Same gate as
-            // /toggle and /command - same-origin, JSON content type - and the
-            // same plain-text refusals, because the page shows what comes back
-            // verbatim. Containment is instruction::build: a KEY from a fixed
-            // table plus, for the directory-shaped entries, a bare NAME. No
-            // byte of the request ever becomes a path segment on its own.
+            // the per-tool equivalents, and .claude/settings.json. Containment
+            // is instruction::build: a KEY from a fixed table plus, for the
+            // directory-shaped entries, a bare NAME. No byte of the request
+            // ever becomes a path segment on its own.
             (Method::Post, "/instruction") => {
-                if let Err(msg) = same_origin(&request, port) {
-                    let _ = request.respond(
-                        Response::from_string(msg)
-                            .with_status_code(403)
-                            .with_header(header("Content-Type", "text/plain; charset=utf-8")),
-                    );
-                    continue;
-                }
-                let mut body = String::new();
-                let _ = request.as_reader().read_to_string(&mut body);
-                match serde_json::from_str::<serde_json::Value>(&body) {
-                    Ok(v) => {
-                        let requested = v.get("root").and_then(|x| x.as_str());
-                        match resolve_root(requested, &root) {
-                            Err(e) => Response::from_string(e.msg)
-                                .with_status_code(400)
-                                .with_header(header("Content-Type", "text/plain; charset=utf-8")),
-                            Ok(target) => {
-                                let key = v.get("key").and_then(|x| x.as_str()).unwrap_or("");
-                                let name = v.get("name").and_then(|x| x.as_str()).unwrap_or("");
-                                let content =
-                                    v.get("content").and_then(|x| x.as_str()).unwrap_or("");
-                                match crate::instruction::write(&target, key, name, content) {
-                                    Ok(msg) => Response::from_string(msg).with_header(header(
-                                        "Content-Type",
-                                        "text/plain; charset=utf-8",
-                                    )),
-                                    Err(msg) => Response::from_string(msg)
-                                        .with_status_code(400)
-                                        .with_header(header(
-                                            "Content-Type",
-                                            "text/plain; charset=utf-8",
-                                        )),
-                                }
-                            }
+                let requested = v.get("root").and_then(|x| x.as_str());
+                match resolve_root(requested, &root) {
+                    Err(e) => text_response(&e.msg, 400),
+                    Ok(target) => {
+                        let key = v.get("key").and_then(|x| x.as_str()).unwrap_or("");
+                        let name = v.get("name").and_then(|x| x.as_str()).unwrap_or("");
+                        let content = v.get("content").and_then(|x| x.as_str()).unwrap_or("");
+                        match crate::instruction::write(&target, key, name, content) {
+                            Ok(msg) => text_response(&msg, 200),
+                            Err(msg) => text_response(&msg, 400),
                         }
                     }
-                    Err(_) => Response::from_string("invalid JSON body").with_status_code(400),
                 }
             }
             // The model/tool reference the roster pickers are built from: the
             // shipped seed with this repository's own corrections merged over
-            // it. Read-only, behind the same cross-origin gate as /paths.
+            // it. Read-only.
             (Method::Get, "/reference") => {
-                if let Err(msg) = same_origin_get(&request, port) {
-                    let _ = request.respond(
-                        Response::from_string(msg)
-                            .with_status_code(403)
-                            .with_header(header("Content-Type", "text/plain; charset=utf-8")),
-                    );
-                    continue;
-                }
                 let requested = query_param(&raw_url, "root");
                 match resolve_root(requested.as_deref(), &root) {
                     Ok(target) => match agentedit::merged(&target) {
@@ -1022,91 +1046,61 @@ pub fn serve_with(server: Server, port: u16, root: PathBuf) -> Result<(), String
                 }
             }
             // The roster editor's write path: model, effort, tools and
-            // description on one agent file. Same gate as /toggle and /command -
-            // same-origin, JSON content type - and the same plain-text refusals,
-            // because the page shows what comes back verbatim. Containment is
+            // description on one agent file. Containment is
             // agentedit::resolve_agent: a NAME, never a path.
             (Method::Post, "/agent") => {
-                if let Err(msg) = same_origin(&request, port) {
-                    let _ = request.respond(
-                        Response::from_string(msg)
-                            .with_status_code(403)
-                            .with_header(header("Content-Type", "text/plain; charset=utf-8")),
-                    );
-                    continue;
-                }
-                let mut body = String::new();
-                let _ = request.as_reader().read_to_string(&mut body);
-                match serde_json::from_str::<serde_json::Value>(&body) {
-                    Ok(v) => {
-                        let requested = v.get("root").and_then(|x| x.as_str());
-                        match resolve_root(requested, &root) {
-                            Err(e) => Response::from_string(e.msg)
-                                .with_status_code(400)
-                                .with_header(header("Content-Type", "text/plain; charset=utf-8")),
-                            Ok(target) => {
-                                let name = v.get("name").and_then(|x| x.as_str()).unwrap_or("");
-                                match agentedit::write_agent(&target, name, &v) {
-                                    Ok(msg) => Response::from_string(msg).with_header(header(
-                                        "Content-Type",
-                                        "text/plain; charset=utf-8",
-                                    )),
-                                    Err(msg) => Response::from_string(msg)
-                                        .with_status_code(400)
-                                        .with_header(header(
-                                            "Content-Type",
-                                            "text/plain; charset=utf-8",
-                                        )),
-                                }
-                            }
+                let requested = v.get("root").and_then(|x| x.as_str());
+                match resolve_root(requested, &root) {
+                    Err(e) => text_response(&e.msg, 400),
+                    Ok(target) => {
+                        let name = v.get("name").and_then(|x| x.as_str()).unwrap_or("");
+                        match agentedit::write_agent(&target, name, &v) {
+                            Ok(msg) => text_response(&msg, 200),
+                            Err(msg) => text_response(&msg, 400),
                         }
                     }
-                    Err(_) => Response::from_string("invalid JSON body").with_status_code(400),
                 }
             }
             // Add / edit / delete a model, a tool or a whole vendor. Writes the
             // OVERLAY under the served repository's .claude/state/, never the
             // reference asset this repository ships - see agentedit's header.
             (Method::Post, "/reference") => {
-                if let Err(msg) = same_origin(&request, port) {
-                    let _ = request.respond(
-                        Response::from_string(msg)
-                            .with_status_code(403)
-                            .with_header(header("Content-Type", "text/plain; charset=utf-8")),
-                    );
-                    continue;
-                }
-                let mut body = String::new();
-                let _ = request.as_reader().read_to_string(&mut body);
-                match serde_json::from_str::<serde_json::Value>(&body) {
-                    Ok(v) => {
-                        let requested = v.get("root").and_then(|x| x.as_str());
-                        match resolve_root(requested, &root) {
-                            Err(e) => Response::from_string(e.msg)
-                                .with_status_code(400)
-                                .with_header(header("Content-Type", "text/plain; charset=utf-8")),
-                            Ok(target) => match agentedit::write_override(&target, &v) {
-                                Ok(msg) => Response::from_string(msg).with_header(header(
-                                    "Content-Type",
-                                    "text/plain; charset=utf-8",
-                                )),
-                                Err(msg) => Response::from_string(msg)
-                                    .with_status_code(400)
-                                    .with_header(header(
-                                        "Content-Type",
-                                        "text/plain; charset=utf-8",
-                                    )),
-                            },
-                        }
-                    }
-                    Err(_) => Response::from_string("invalid JSON body").with_status_code(400),
+                let requested = v.get("root").and_then(|x| x.as_str());
+                match resolve_root(requested, &root) {
+                    Err(e) => text_response(&e.msg, 400),
+                    Ok(target) => match agentedit::write_override(&target, &v) {
+                        Ok(msg) => text_response(&msg, 200),
+                        Err(msg) => text_response(&msg, 400),
+                    },
                 }
             }
-            _ => Response::from_string("not found").with_status_code(404),
+            _ => text_response("not found", 404),
         };
-        let _ = request.respond(response);
+        // Nothing this server returns is meant to be sniffed into another type.
+        let _ = request.respond(response.with_header(header("X-Content-Type-Options", "nosniff")));
     }
     Ok(())
+}
+
+/// Read at most `FILE_CAP` bytes of a file for the preview, never the whole
+/// file: the cap bounds memory, not only the response. `true` when the file
+/// was longer. A multi-byte character cut in half by the cap is dropped, so a
+/// truncated preview does not end in a replacement character.
+fn read_capped(path: &Path) -> std::io::Result<(String, bool)> {
+    use std::io::Read;
+    let mut buf = Vec::with_capacity(8 * 1024);
+    fs::File::open(path)?.take(FILE_CAP as u64 + 1).read_to_end(&mut buf)?;
+    let truncated = buf.len() > FILE_CAP;
+    if truncated {
+        buf.truncate(FILE_CAP);
+        // Drop a trailing partial UTF-8 sequence rather than render it as U+FFFD.
+        if let Err(e) = std::str::from_utf8(&buf) {
+            if e.error_len().is_none() {
+                buf.truncate(e.valid_up_to());
+            }
+        }
+    }
+    Ok((String::from_utf8_lossy(&buf).into_owned(), truncated))
 }
 
 #[cfg(test)]
@@ -1119,7 +1113,11 @@ mod tests {
     /// page underneath it - so the splice is asserted rather than assumed.
     #[test]
     fn page_inlines_the_ui_script_and_the_vendored_libraries() {
-        let html = page();
+        let html = page("0123abcd");
+        assert!(
+            html.contains(r#"<meta name="harness-view-token" content="0123abcd">"#),
+            "the page does not carry the token the gate requires"
+        );
         assert!(!html.contains("/*__UI_JS__*/"), "the UI script placeholder was never replaced");
         assert!(!html.contains("/*__UI_STEPS__*/"), "the steps-parser placeholder was never replaced");
         assert!(!html.contains("/*__VENDOR__*/"), "the vendor placeholder was never replaced");

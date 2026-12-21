@@ -263,6 +263,9 @@ fn free_port() -> u16 {
 
 struct Live {
     port: u16,
+    // The per-process token the server requires on every request but GET /,
+    // read the way a script is told to read it: from the page's meta tag.
+    token: String,
 }
 
 impl Live {
@@ -295,7 +298,16 @@ impl Live {
             let deadline = Instant::now() + Duration::from_secs(3);
             while Instant::now() < deadline {
                 if TcpStream::connect(("127.0.0.1", port)).is_ok() {
-                    return Live { port };
+                    let mut live = Live { port, token: String::new() };
+                    let (_, page) = live.get("/");
+                    let tag = r#"<meta name="harness-view-token" content=""#;
+                    live.token = page
+                        .split_once(tag)
+                        .and_then(|(_, rest)| rest.split_once('"'))
+                        .map(|(t, _)| t.to_string())
+                        .unwrap_or_default();
+                    assert!(!live.token.is_empty(), "GET / carried no token");
+                    return live;
                 }
                 std::thread::sleep(Duration::from_millis(10));
             }
@@ -309,14 +321,19 @@ impl Live {
         let mut s = TcpStream::connect(("127.0.0.1", self.port)).unwrap();
         s.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
         let req = format!(
-            "{head}\r\nHost: 127.0.0.1:{}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            "{head}\r\nHost: 127.0.0.1:{}\r\n{}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
             self.port,
+            if self.token.is_empty() { String::new() } else { format!("X-Harness-Token: {}\r\n", self.token) },
             body.len()
         );
         s.write_all(req.as_bytes()).unwrap();
         s.flush().unwrap();
-        let mut out = String::new();
-        let _ = s.read_to_string(&mut out);
+        // Bytes, then lossy: the page is large enough to be sent chunked, and a
+        // chunk boundary inside a multi-byte character makes read_to_string
+        // discard the whole response.
+        let mut raw = Vec::new();
+        let _ = s.read_to_end(&mut raw);
+        let out = String::from_utf8_lossy(&raw).into_owned();
         let status: u16 = out
             .split_whitespace()
             .nth(1)
@@ -391,7 +408,7 @@ fn the_running_endpoint_refuses_a_traversal_and_a_cross_origin_write() {
         "POST /instruction HTTP/1.1\r\nContent-Type: application/x-www-form-urlencoded",
         &json_body(&d, "agents", "", "# owned\n"),
     );
-    assert_eq!(code, 403, "a non-JSON content type must be refused");
+    assert_eq!(code, 415, "a non-JSON content type must be refused");
 
     // --- traversal, through every field that could carry one ---------------
     for (key, name) in [

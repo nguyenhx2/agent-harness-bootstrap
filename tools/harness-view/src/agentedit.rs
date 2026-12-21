@@ -396,7 +396,9 @@ pub fn resolve_agent(root: &Path, name: &str) -> Result<PathBuf, String> {
             "no active agent named `{n}` - a disabled agent is not editable; enable it first"
         ));
     }
-    Ok(p)
+    // The name cannot climb, but a symlinked `.claude/agents` could still carry
+    // it out of the repository.
+    crate::contain::within_root(root, &p)
 }
 
 fn check_slug(key: &str, v: &str) -> Result<String, String> {
@@ -865,7 +867,8 @@ pub fn write_override(root: &Path, body: &Value) -> Result<String, String> {
         vendors.insert(vendor_id.clone(), Value::Object(vendor));
     }
 
-    let path = overrides_path(root);
+    // `.claude/state` may be a link; the overlay is written only if it stays home.
+    let path = crate::contain::within_root(root, &overrides_path(root))?;
     if vendors.is_empty() {
         // Nothing left to say. Leaving an empty overlay behind would be a file
         // that means the same as no file, and this repository does not commit
