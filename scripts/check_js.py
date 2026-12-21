@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 """Syntax-check the JavaScript this repo ships inside self-contained HTML pages.
 
-Most of it is inline: the page `graph-html.py` writes, the deck, and the video
-page carry their JavaScript in a <script> block. Nothing executes that
-JavaScript in CI, so a syntax error ships silently and the only symptom is a
-blank canvas - which is exactly what happened when a string literal in ui.html
-was broken across real newlines. The whole script died, the page rendered its
-chrome, and the graph never appeared.
+Most of it is inline: the deck and the video page carry their JavaScript in a
+<script> block. Nothing executes that JavaScript in CI, so a syntax error
+ships silently and the only symptom is a blank canvas - which is exactly what
+happened when a string literal in ui.html was broken across real newlines. The
+whole script died, the page rendered its chrome, and the graph never appeared.
 
 The viewer's UI is the exception, and the reason this script has two lists. Its
 script moved out of `tools/harness-view/src/ui.html` into a real
@@ -59,11 +58,9 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-# Files that carry inline <script> blocks. A Python file is included because
-# graph-html.py holds the page as a string template; the same regex finds the
-# block either way, which keeps this script from needing to know Python syntax.
+# Files that carry inline <script> blocks. (graph-html.py, a Python file holding its page as a
+# string template, was listed here until v1.24.0 removed it: harness-view renders the graph.)
 SOURCES = [
-    "harness-bootstrap/assets/scripts/graph-html.py",
     # The deck is the largest JavaScript blob in the repo and the file most often
     # edited by figure propagation, which reaches into object literals by hand.
     # A broken quote there would ship silently: nothing else parses this file.
