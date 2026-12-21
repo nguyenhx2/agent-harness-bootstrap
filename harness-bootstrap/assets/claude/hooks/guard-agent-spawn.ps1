@@ -125,14 +125,14 @@ if ($override -and $isSeat) {
 function Invoke-LedgerCheck {
     $vp = Join-Path $baseCwd '.claude/scripts/verify-plan.py'
     if (-not ($isSeat -and (Test-Path -LiteralPath $vp))) { return }
+    # The scaffolded interpreter ({{PY}}) first: on Windows `python` can be the Store alias,
+    # which is on PATH and starts no Python. Then python, python3 and the py launcher.
     $py = $null; $pre = @()
-    foreach ($n in 'python', 'python3') {
-        $c = Get-Command $n -ErrorAction SilentlyContinue
-        if ($c) { $py = $c.Source; break }
-    }
-    if (-not $py) {
-        $c = Get-Command py -ErrorAction SilentlyContinue
-        if ($c) { $py = $c.Source; $pre = @('-3') }
+    foreach ($cand in '{{PY}}', 'python', 'python3', 'py -3') {
+        $parts = @($cand -split ' ')
+        $c = Get-Command $parts[0] -CommandType Application -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+        if ($c) { $py = $c.Source; $pre = @($parts | Select-Object -Skip 1); break }
     }
     if (-not $py) { return }
     $raw | & $py @pre $vp --target $baseCwd --dispatch-check

@@ -440,6 +440,9 @@ def scaffold_vars() -> dict:
     # scaffold.py cross-validates the hook flavor against the OS flag; "x" would fail.
     payload["vars"]["HOOK_RUNNER"] = "bash"
     payload["vars"]["HOOK_EXT"] = "sh"
+    # Pinned, so the scaffolder never probes for an interpreter: a published byte count must not
+    # depend on what is installed on the machine that measured it.
+    payload["vars"]["PY"] = "python3"
     # RESTRICTED_DENIES is not a word, it is a fragment of a JSON array - it lands inside the
     # "deny" list in settings.json. Filling it with "x" leaves `x "Read(**/.env)",` there, and the
     # scaffolder's wiring check then reports, correctly, that settings.json is not valid JSON and

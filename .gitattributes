@@ -1,6 +1,7 @@
 # Shell hooks MUST be LF. A CRLF .sh file fails on Linux/macOS with a cryptic
 # "bad interpreter: /usr/bin/env bash^M" - the guardrail then silently never fires.
 *.sh            text eol=lf
+*.bash          text eol=lf
 *.py            text eol=lf
 
 # Every rule names its line ending. The Claude plugin directory refuses to validate a repository

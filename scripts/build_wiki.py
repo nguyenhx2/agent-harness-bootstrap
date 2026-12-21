@@ -326,6 +326,7 @@ def page_flags() -> str:
         "solo_review": "one merged reviewer seat instead of separate code and security reviewers",
         "windows": "ship `.ps1` hooks and register them for PowerShell",
         "posix": "ship `.sh` hooks and register them for bash",
+        "mixed_os": "a team on more than one OS: ship both hook flavors and register each hook through a launcher that picks the flavor per machine",
         "terse": "install the terse output-style rule",
         "rtk": "install the opt-in rtk wrapper hook",
         "pr_cli": "a pull-request CLI is available, so commands may call it",

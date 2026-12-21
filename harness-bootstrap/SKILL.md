@@ -55,8 +55,10 @@ questionnaire's Skills answer asks for it (never in audit mode). Every candidate
 read of its files; nothing installs without its own tick in one batched `AskUserQuestion`.
 
 **3. Detect the dev OS.** Windows sets `windows` (`.ps1` hooks), macOS/Linux `posix` (`.sh`). Get it
-wrong and the guardrails never fire, silently. Mixed team: pick the majority and record the gap in
-`.claude/hooks/README.md`. `.claude/scripts/` is flavor-neutral stdlib Python; never fork it per OS.
+wrong and the guardrails never fire, silently. A mixed-OS team (intake Q10) adds `mixed_os`: both
+flavors ship and `.claude/hooks/launcher.bash` picks one per machine. `.claude/scripts/` is
+flavor-neutral stdlib Python; never fork it per OS. The scaffolder renders the Python command it
+finds running (`python3`, `python` or `py -3`) as `{{PY}}`; `"PY"` in `vars.json` pins it.
 
 **4. Run the scaffolder.** Write `vars.json` from the answers (intake's vars table maps each answer
 to its variable or flag), then:
@@ -78,7 +80,7 @@ Flags gate conditional assets and blocks: exactly one of `windows` / `posix`; th
 `purpose_code`, `purpose_research`, `purpose_strategy`, `purpose_docs` (none means `purpose_code`);
 then `ui`, `db`, `db_engineer`, `db_seeder`, `ai`, `audit`, `tdd`, `ddd`, `light`, `unit`, `e2e`,
 `tests`, `deploy_ask`, `long`, `solo_review`, `merge_gate`, `hooks_strict`, `terse`, `rtk`, `pr_cli`,
-`gh_sync`, `gh_sync_ci`, `target_cursor`, `target_codex`. What each one ships is in intake's vars
+`gh_sync`, `gh_sync_ci`, `target_cursor`, `target_codex`, `mixed_os`. What each one ships is in intake's vars
 table. The scaffolder refuses code-only flags without `purpose_code`, `gh_sync` without `pr_cli` on
 GitHub, `gh_sync_ci` without `gh_sync`, and derives `checker` itself.
 

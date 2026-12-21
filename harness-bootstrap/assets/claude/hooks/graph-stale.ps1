@@ -24,15 +24,25 @@ if (-not $path) { exit 0 }
 $base = $payload.cwd
 if (-not $base) { $base = "." }
 
-# Runs the first available interpreter: python, python3, or the Windows py launcher.
+# The interpreter: the one the scaffolder found running ({{PY}}) first, then python, python3 and
+# the py launcher. Trying the scaffolded one first matters on Windows, where `python` can be the
+# Microsoft Store alias, which is on PATH and starts no Python. -> @(exe, leading args), or $null.
+function Resolve-Py {
+    foreach ($cand in '{{PY}}', 'python', 'python3', 'py -3') {
+        $parts = @($cand -split ' ')
+        $c = Get-Command $parts[0] -CommandType Application -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+        if ($c) { return @($c.Source) + @($parts | Select-Object -Skip 1) }
+    }
+    return $null
+}
+
 function Invoke-Py {
     param([string[]]$PyArgs)
-    $cmd = Get-Command python -ErrorAction SilentlyContinue
-    if ($cmd) { & $cmd.Source @PyArgs *> $null; return }
-    $cmd = Get-Command python3 -ErrorAction SilentlyContinue
-    if ($cmd) { & $cmd.Source @PyArgs *> $null; return }
-    $cmd = Get-Command py -ErrorAction SilentlyContinue
-    if ($cmd) { & $cmd.Source -3 @PyArgs *> $null; return }
+    $py = Resolve-Py
+    if (-not $py) { return }
+    $pre = @($py | Select-Object -Skip 1)
+    & $py[0] @pre @PyArgs *> $null
 }
 
 $norm = $path -replace '\\', '/'
@@ -60,14 +70,9 @@ if (-not ((Test-Path (Join-Path $base "docs/context/code-graph.md")) -or
 
 # The helper prints the PostToolUse JSON itself, or nothing. Unlike Invoke-Py above, its stdout
 # is the hook's output, so it is passed through rather than discarded.
-$cmd = Get-Command python -ErrorAction SilentlyContinue
-if (-not $cmd) { $cmd = Get-Command python3 -ErrorAction SilentlyContinue }
-if ($cmd) {
-    $out = & $cmd.Source $helper --target $base --file $path --hook 2>$null
-} else {
-    $cmd = Get-Command py -ErrorAction SilentlyContinue
-    if (-not $cmd) { exit 0 }
-    $out = & $cmd.Source -3 $helper --target $base --file $path --hook 2>$null
-}
+$py = Resolve-Py
+if (-not $py) { exit 0 }
+$pre = @($py | Select-Object -Skip 1)
+$out = & $py[0] @pre $helper --target $base --file $path --hook 2>$null
 if ($out) { Write-Output ($out -join "`n") }
 exit 0

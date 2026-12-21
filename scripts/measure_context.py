@@ -249,6 +249,9 @@ def scaffold_profile(tree: pathlib.Path, vars_: dict, flags: list[str],
     v["vars"].setdefault("WORKSPACE_ROOT", ".")
     v["vars"]["HOOK_RUNNER"] = "bash"
     v["vars"]["HOOK_EXT"] = "sh"
+    # The interpreter the posix profiles render on any machine, pinned so the scaffolder never
+    # probes: a published figure must not depend on what is installed where it was measured.
+    v["vars"]["PY"] = "python3"
     vf = target.parent / f"{target.name}.vars.json"
     vf.write_text(json.dumps(v), encoding="utf-8")
     r = subprocess.run([sys.executable, str(tree / "harness-bootstrap" / "scripts" / "scaffold.py"),

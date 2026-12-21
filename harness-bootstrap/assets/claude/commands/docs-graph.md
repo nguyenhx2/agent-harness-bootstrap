@@ -1,6 +1,6 @@
 ---
 description: Check DOCS traceability - which documents define which IDs, who references them, and which IDs are orphaned. Traceability, not dependency.
-allowed-tools: Read, Grep, Glob, Bash(python:*), Bash(python3:*), Bash(git diff:*)
+allowed-tools: Read, Grep, Glob, Bash({{PY}}:*), Bash(git diff:*)
 ---
 
 {{#IF_PURPOSE_CODE}}Maintain the documentation twin of `/code-graph`. The two graphs answer different questions and
@@ -19,7 +19,7 @@ What a run produces:
 
 Procedure:
 
-1. Run: `python .claude/scripts/docs-graph.py --check`. It is not rebuilt automatically; run it
+1. Run: `{{PY}} .claude/scripts/docs-graph.py --check`. It is not rebuilt automatically; run it
    after editing documents that define or cite IDs.
 2. Report each orphan by name and say which it is: unstarted work (a requirement no task or other
    document references yet) or a dead reference (an ID cited once, defined nowhere). An ID whose

@@ -1,7 +1,9 @@
 # Hooks
 
 What blocks or warns, at a glance. One flavor ships per project (`.sh` on macOS and Linux, `.ps1`
-on Windows), registered in `.claude/settings.json`; the two behave the same. A block's message says
+on Windows), registered in `.claude/settings.json`; the two behave the same.{{#IF_MIXED_OS}} This team
+works on more than one OS, so both ship and every registration runs `launcher.bash`: the `.ps1`
+twin under Git Bash on Windows, the `.sh` file everywhere else.{{/IF_MIXED_OS}} A block's message says
 what to do instead. Full behaviour, the contract, failure modes, latency, the env-file policy and
 the gotchas: [`REFERENCE.md`](REFERENCE.md).
 
@@ -27,7 +29,7 @@ the gotchas: [`REFERENCE.md`](REFERENCE.md).
 ## Disabling a hook
 
 Never delete a hook file or hand-edit its `settings.json` registration to silence it. The sanctioned
-path is `/harness-toggle` (`python .claude/scripts/harness-toggle.py disable hook/<name>`): it moves
+path is `/harness-toggle` (`{{PY}} .claude/scripts/harness-toggle.py disable hook/<name>`): it moves
 both flavor files to `.claude/disabled/hooks/`, removes the registration objects and saves them
 verbatim in `.claude/disabled.json` so `enable` restores them exactly, and scaffold re-runs respect
 the list instead of resurrecting the hook. `protect-secrets` and `guard-agent-spawn` are

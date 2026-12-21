@@ -13,7 +13,7 @@ report.
 
 ## One command changes state
 
-`python .claude/scripts/task.py` is the only way task state changes: each subcommand writes the
+`{{PY}} .claude/scripts/task.py` is the only way task state changes: each subcommand writes the
 frontmatter, the folder, the board row and the session-log row together. Never hand-edit a
 `status:` field or a Status cell. Verbs: `new`, `move TASK-NNN <state> --note "..."`, `attempt`,
 `log`, `checkpoint`, `resume`, `check`; `task.py <verb> --help` lists the flags.

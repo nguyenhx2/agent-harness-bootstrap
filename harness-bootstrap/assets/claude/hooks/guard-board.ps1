@@ -35,7 +35,7 @@ if ($payload -isnot [System.Management.Automation.PSCustomObject] -or -not $raw.
     Stop-Unreadable 'the hook payload is not a JSON object'
 }
 
-$hint = 'Use the task CLI, which updates the row, the task file status: and its folder together: python .claude/scripts/task.py move <TASK-NNN> <Planned|Active|Blocked|Pending|Done> --note "..." (task.py new "<title>" ... adds a task; task.py check reports drift).'
+$hint = 'Use the task CLI, which updates the row, the task file status: and its folder together: {{PY}} .claude/scripts/task.py move <TASK-NNN> <Planned|Active|Blocked|Pending|Done> --note "..." (task.py new "<title>" ... adds a task; task.py check reports drift).'
 
 $tool = [string]$payload.tool_name
 $path = ([string]$payload.tool_input.file_path) -replace '\\', '/'
