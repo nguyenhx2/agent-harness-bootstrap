@@ -2,7 +2,7 @@
 # Event: PostToolUse   Matcher: Edit|Write
 # Non-blocking graph maintenance, two tiers by edited path:
 #   1. HARNESS edits (.claude/ agents, rules, commands, hooks, settings.json, disabled.json):
-#      regenerate .claude/state/harness-graph.json + harness-graph.html IMMEDIATELY - the scan
+#      regenerate .claude/state/harness-graph.json IMMEDIATELY - the scan
 #      is ~50 small files, cheap enough to rebuild as a side effect.
 #   2. SOURCE edits, once a module-boundary map exists (docs/context/code-graph.md, or the
 #      machine copy in .claude/state/): ask `code-graph.py --file` whether THIS file now imports
@@ -10,6 +10,9 @@
 #      new edge is named once until the next /code-graph rebuild accepts it.
 # The docs graph is no longer rebuilt here: it is a check run on demand (/docs-graph).
 # Never blocks: always exit 0.
+# OPT-IN (v1.24.0): ships parked in .claude/disabled/hooks/ with its registration saved in
+# .claude/disabled.json, so a default install pays nothing per edit. /code-graph enables it
+# (harness-toggle.py enable hook/graph-stale) once a module-boundary map exists.
 
 $ErrorActionPreference = "SilentlyContinue"
 
@@ -21,15 +24,27 @@ if (-not $path) { exit 0 }
 $base = $payload.cwd
 if (-not $base) { $base = "." }
 
-# Runs the first available interpreter: python, python3, or the Windows py launcher.
+# The interpreter: the one the scaffolder found running ({{PY}}) first, then python, python3 and
+# the py launcher. Trying the scaffolded one first matters on Windows, where `python` can be the
+# Microsoft Store alias, which is on PATH and starts no Python. -> {Exe, Pre (leading args)}, or
+# $null. An object, not an array: PowerShell unrolls a one-element array returned from a function
+# into its element, and indexing that string gave its first letter instead of the path.
+function Resolve-Py {
+    foreach ($cand in '{{PY}}', 'python', 'python3', 'py -3') {
+        $parts = @($cand -split ' ')
+        $c = Get-Command $parts[0] -CommandType Application -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+        if ($c) { return [pscustomobject]@{ Exe = $c.Source; Pre = @($parts | Select-Object -Skip 1) } }
+    }
+    return $null
+}
+
 function Invoke-Py {
     param([string[]]$PyArgs)
-    $cmd = Get-Command python -ErrorAction SilentlyContinue
-    if ($cmd) { & $cmd.Source @PyArgs *> $null; return }
-    $cmd = Get-Command python3 -ErrorAction SilentlyContinue
-    if ($cmd) { & $cmd.Source @PyArgs *> $null; return }
-    $cmd = Get-Command py -ErrorAction SilentlyContinue
-    if ($cmd) { & $cmd.Source -3 @PyArgs *> $null; return }
+    $py = Resolve-Py
+    if (-not $py) { return }
+    $pre = @($py.Pre)
+    & $py.Exe @pre @PyArgs *> $null
 }
 
 $norm = $path -replace '\\', '/'
@@ -40,7 +55,7 @@ if ($norm -match '(^|/)\.claude/(agents|rules|commands)/.+\.md$' -or
     $norm -match '(^|/)\.claude/(settings|disabled)\.json$') {
     $scanner = Join-Path $base ".claude/scripts/harness-graph.py"
     if (Test-Path $scanner) {
-        Invoke-Py @($scanner, '--target', $base, '--html', '--quiet')
+        Invoke-Py @($scanner, '--target', $base, '--quiet')
     }
     exit 0
 }
@@ -57,14 +72,9 @@ if (-not ((Test-Path (Join-Path $base "docs/context/code-graph.md")) -or
 
 # The helper prints the PostToolUse JSON itself, or nothing. Unlike Invoke-Py above, its stdout
 # is the hook's output, so it is passed through rather than discarded.
-$cmd = Get-Command python -ErrorAction SilentlyContinue
-if (-not $cmd) { $cmd = Get-Command python3 -ErrorAction SilentlyContinue }
-if ($cmd) {
-    $out = & $cmd.Source $helper --target $base --file $path --hook 2>$null
-} else {
-    $cmd = Get-Command py -ErrorAction SilentlyContinue
-    if (-not $cmd) { exit 0 }
-    $out = & $cmd.Source -3 $helper --target $base --file $path --hook 2>$null
-}
+$py = Resolve-Py
+if (-not $py) { exit 0 }
+$pre = @($py.Pre)
+$out = & $py.Exe @pre $helper --target $base --file $path --hook 2>$null
 if ($out) { Write-Output ($out -join "`n") }
 exit 0

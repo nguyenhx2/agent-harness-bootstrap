@@ -17,6 +17,8 @@ fails loudly if the write did not land.
                                             and who clears it / why parked / the result).
     task.py attempt <TASK-NNN> --reason <infra|scope|env> --note "..." [--who <agent>]
     task.py log <TASK-NNN> "<what was done>" "<result>" [--who <agent>]
+    task.py retitle <TASK-NNN> "<new title>" [--who <agent>]
+                                            the frontmatter title, the H1 and the board row
     task.py gate <TASK-NNN> <gate> <pass|fail> [--files <path>]...
                                             record a gate result in the verify ledger and the log
     task.py checkpoint <TASK-NNN> [--next "..."] [--green [SHA]] [--question "..."]... [--clear-questions]
@@ -74,7 +76,13 @@ class Refused(Exception):
 # ------------------------------------------------------------------------------------- file io
 
 def read(p: pathlib.Path) -> str:
-    return p.read_text(encoding="utf-8").replace("\r\n", "\n")
+    """The file as text. Not UTF-8 is a refusal naming the file: guessing at the bytes would
+    rewrite a board or a task file with the guess baked in."""
+    try:
+        return p.read_bytes().decode("utf-8").replace("\r\n", "\n")
+    except UnicodeDecodeError as e:
+        raise Refused(f"{p.as_posix()} is not valid UTF-8 ({e.reason} at byte {e.start}) - save "
+                      "it as UTF-8 and run this again")
 
 
 def write_atomic(p: pathlib.Path, text: str) -> None:
@@ -160,6 +168,20 @@ class Board:
         if not hit:
             raise Refused(f"{code}: no row in {self.rel(self.index)} - the board does not know "
                           "this task; add its row before changing its status")
+        write_atomic(self.index, "\n".join(lines))
+
+    def set_row_title(self, code: str, title: str) -> None:
+        text = read(self.index)
+        lines, hit = text.split("\n"), False
+        for i, line in enumerate(lines):
+            m = ROW_RE.match(line)
+            if m and m.group(1) == code:
+                cells = [c.strip() for c in line.strip().strip("|").split("|")]
+                cells[1] = cell(title)
+                lines[i] = "| " + " | ".join(cells) + " |"
+                hit = True
+        if not hit:
+            raise Refused(f"{code}: no row in {self.rel(self.index)}")
         write_atomic(self.index, "\n".join(lines))
 
     def add_row(self, cells: list[str]) -> None:
@@ -330,7 +352,8 @@ def set_checkpoint(text: str, values: dict[str, str]) -> str:
 
 def git(root: pathlib.Path, *args: str) -> str | None:
     try:
-        r = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, timeout=20)
+        r = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, timeout=20,
+                           encoding="utf-8", errors="replace")
     except (OSError, subprocess.TimeoutExpired):
         return None
     return r.stdout.strip() if r.returncode == 0 else None
@@ -428,7 +451,8 @@ def refresh_spec_index(board: Board) -> None:
     if not script.is_file() or not (board.root / "docs" / "specs").is_dir():
         return
     r = subprocess.run([sys.executable, str(script), "--target", str(board.root), "--write"],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       env={**os.environ, "PYTHONUTF8": "1"})
     if r.returncode == 0:
         print("  docs/specs/index.json and confirmation.md regenerated (spec-check.py --write)")
     else:
@@ -500,6 +524,37 @@ def cmd_log(board: Board, a: argparse.Namespace) -> int:
     path = board.find(a.code)
     write_atomic(path, append_log(board, path, read(path), a.who, a.what, a.result))
     print(f"{a.code}: logged")
+    return 0
+
+
+def cmd_retitle(board: Board, a: argparse.Namespace) -> int:
+    """Rename a task in its three places - frontmatter title, H1, board row - as one change.
+    The file keeps its name: the slug is an id, not the title."""
+    path = board.find(a.code)
+    text = read(path)
+    new = cell(a.title).replace('"', "'")
+    if new.startswith(a.code + ":"):
+        new = new[len(a.code) + 1:].strip()
+    if new.startswith("<") or new.lower() in PLACEHOLDERS:
+        raise Refused("the new title is empty or a placeholder")
+    old = (fm_get(text, "title") or "").strip().strip('"')
+    old = old[len(a.code) + 1:].strip() if old.startswith(a.code + ":") else old
+    if old == new:
+        raise Refused(f"{a.code} is already titled '{new}'")
+    before = text
+    text = fm_set(text, "title", f'"{a.code}: {new}"')
+    text = re.sub(rf"(?m)^# {re.escape(a.code)}:.*$", lambda _m: f"# {a.code}: {new}", text, count=1)
+    text = append_log(board, path, text, a.who, f"Title '{old}' -> '{new}'", "retitled")
+    write_atomic(path, text)
+    try:
+        board.set_row_title(a.code, new)
+        cells = board.rows().get(a.code)
+        if not cells or cells[1] != cell(new):
+            raise Refused(f"{a.code}: the board row title did not read back")
+    except Exception:
+        write_atomic(path, before)
+        raise
+    print(f"{a.code}: '{old}' -> '{new}'  (file, H1 and board row)")
     return 0
 
 
@@ -800,6 +855,23 @@ def self_test() -> list[str]:
                    capture_output=True, text=True)
             if (scripts / "__pycache__").exists():
                 dead.append("importing verify-plan.py wrote bytecode beside the scripts")
+        # retitle changes the frontmatter, the H1 and the row together; a failed row write
+        # restores the file.
+        run("retitle", "TASK-001", "Split the billing module")
+        t = read(b.find("TASK-001"))
+        if 'title: "TASK-001: Split the billing module"' not in t \
+                or "# TASK-001: Split the billing module" not in t \
+                or b.rows()["TASK-001"][1] != "Split the billing module":
+            dead.append("retitle did not change the frontmatter, the H1 and the board row")
+        if run("retitle", "TASK-001", "<placeholder>") != 1:
+            dead.append("retitle accepted a placeholder title")
+        f = b.find("TASK-001")
+        keep = read(f)
+        real = b.set_row_title
+        b.set_row_title = lambda *_a: (_ for _ in ()).throw(Refused("simulated row failure"))
+        if run("retitle", "TASK-001", "Another name") != 1 or read(f) != keep:
+            dead.append("retitle did not restore the task file when the row write failed")
+        b.set_row_title = real
         # Drift: a hand edit of the row must be caught by resume.
         b.set_row_status("TASK-001", "Planned")
         import io, contextlib
@@ -858,6 +930,12 @@ def build_parser() -> argparse.ArgumentParser:
     who(s)
     s.set_defaults(fn=cmd_log)
 
+    s = sub.add_parser("retitle")
+    s.add_argument("code")
+    s.add_argument("title")
+    who(s)
+    s.set_defaults(fn=cmd_retitle)
+
     s = sub.add_parser("gate")
     s.add_argument("code")
     s.add_argument("gate", choices=GATES)
@@ -910,4 +988,24 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # Output is UTF-8 whatever the console or pipe defaults to (cp1252, cp932), so a non-ASCII
+    # path never ends the run, and a CLI error is one line and exit 2, never a traceback
+    # (HARNESS_DEBUG=1 shows the traceback).
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except Exception as exc:
+        import os as _os
+        if _os.environ.get("HARNESS_DEBUG"):
+            raise
+        if isinstance(exc, UnicodeDecodeError):
+            msg = (f"a file it read is not valid UTF-8 ({exc.reason} at byte {exc.start})"
+                   " - save it as UTF-8")
+        else:
+            msg = f"{type(exc).__name__}: {exc}"
+        print(f"{pathlib.Path(__file__).name}: error: {msg}", file=sys.stderr)
+        sys.exit(2)

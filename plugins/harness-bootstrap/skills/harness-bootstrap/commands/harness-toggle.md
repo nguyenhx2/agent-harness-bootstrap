@@ -21,7 +21,14 @@ Procedure:
    registrations are removed) BEFORE running it. One item per confirmation.
 4. Run it. The script updates `.claude/disabled.json` (committed - the team shares it, and
    scaffold re-runs respect it), moves the files under `.claude/disabled/`, and regenerates
-   `harness-graph.json` + the HTML view so disabled items render greyed out.
+   `harness-graph.json` so disabled items render greyed out in harness-view.
+   Each run holds `.claude/state/toggle.lock` and journals what it changes in
+   `.claude/state/toggle-journal.json` first; a run that was killed half way is rolled back
+   by the next one ("rolled back an interrupted change"), and the toggle is simply repeated.
+   It never writes through a symbolic link (a linked `settings.json` is refused, not replaced),
+   moves a linked item file as the link, and never moves onto an existing file. If recovery
+   finds both ends of a move occupied it keeps the journal and names the two files: compare
+   them, remove the one you do not want, and run again.
 5. Record the change in `docs/context/tool-changelog.md` (what, why, who asked), if that file
    exists in this repo.
 

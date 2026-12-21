@@ -1,7 +1,7 @@
 ---
 description: Create a task file from the template and register it on the master plan, after the user confirms it should exist.
 argument-hint: <short-title>
-allowed-tools: Read, Write, Edit, Grep, Glob, AskUserQuestion, Bash(python:*), Bash(python3:*)
+allowed-tools: Read, Write, Edit, Grep, Glob, AskUserQuestion, Bash({{PY}}:*)
 ---
 
 Create a task for **$1**. If $1 is empty, ask for the title and stop.
@@ -34,7 +34,7 @@ the claim is written down.
    `docs/tasks/active/`, adds and verifies the board row, and logs the first row:
 
    ```
-   python .claude/scripts/task.py new "<title>" --owner <seat> \
+   {{PY}} .claude/scripts/task.py new "<title>" --owner <seat> \
      --requested-by "<the user's words, or the issue>" \
      --criterion "<observable outcome>" --criterion "<another>" \
      [--goal "..."] [--deps TASK-NNN,...] [--priority P0|P1|P2] [--phase N] [--fr FR-NN] \

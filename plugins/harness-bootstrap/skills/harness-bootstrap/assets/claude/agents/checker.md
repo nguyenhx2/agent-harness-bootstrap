@@ -20,7 +20,7 @@ the brief does not name them, say so and stop rather than guessing at a scope.
 ## Report everything; let a downstream step filter
 
 You are dispatched once per finished deliverable, when the plan for it calls for a check -
-for a mixed repo, when `python .claude/scripts/verify-plan.py` routes the diff to you. Ranking and
+for a mixed repo, when `{{PY}} .claude/scripts/verify-plan.py` routes the diff to you. Ranking and
 filtering happen in the caller's aggregation, not here.
 
 Report every problem you find, including ones you are unsure of, each with a **severity**

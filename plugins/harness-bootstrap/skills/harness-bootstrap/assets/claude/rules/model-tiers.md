@@ -2,6 +2,7 @@
 paths:
   - ".claude/agents/**"
   - ".claude/settings.json"
+  - ".mcp.json"
 ---
 
 # Model tiers and enforcement
@@ -63,6 +64,35 @@ reviewed, deliberate change instead of drift.
 Precedence, and it is not negotiable: **classification beats tier.** If a task's class does not permit
 the tier's model, the task is re-routed to a permitted model, or it is not delegated at all. A
 judgment seat does not get an exception because the problem is hard.
+
+## Models behind the aliases
+
+`model:` takes the alias; the runtime resolves it. On the Claude API the aliases are the models below.
+On Bedrock, Vertex or Foundry an alias can resolve to an older model, so pin a full id when the
+provider matters. `fable` is on no seat: a human may choose it for one hard, multi-hour mission.
+Every model's `effort:` defaults to `medium` in Claude Code; each seat above sets its own.
+
+<!-- pricing:begin tiers -->
+| Alias | Model id | Default effort |
+|---|---|---|
+| `fable` | `claude-fable-5-2` | `medium` |
+| `opus` | `claude-opus-5-6` | `medium` |
+| `sonnet` | `claude-sonnet-5-6` | `medium` |
+| `haiku` | `claude-haiku-5-5` | `medium` |
+<!-- pricing:end -->
+
+Opus is 2x Sonnet and Haiku is 20x cheaper than Sonnet, so the tier decides cost only at the
+mechanical end; between Opus and Sonnet decide on quality.
+
+## Providers: residency and retention
+
+- Processing region: {{DATA_RESIDENCY}}. A provider that cannot commit to it is not approved for
+  Internal or above, whatever its benchmark scores.
+- Any provider processing Confidential or Restricted data has a **stated retention posture** in
+  `docs/context/tool-changelog.md`, with the class it was approved for. "We think they don't train
+  on it" is not a posture.
+- No provider is added to the harness (an MCP server, a gateway, a third-party skill that calls out)
+  until that row exists.
 
 ## Enforcement: the classification table is policy, the deny list is the control
 

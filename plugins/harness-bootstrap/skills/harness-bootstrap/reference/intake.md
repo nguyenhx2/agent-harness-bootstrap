@@ -25,7 +25,8 @@ silently - if skipped, state the default you will use and why.
 **Express intake ("use defaults"):** ask only what has **no safe default** - project identity (Q1),
 the deployment-rights half of Q18, and all of Batch H (Q24-27). Everything else takes its stated
 default (the CONFIRM finding, else the "Recommended" option); print the assumed defaults as ONE table
-for confirmation before writing anything. Batch G (audit mode) is never express.
+for confirmation before writing anything. Batch G (audit mode) is never express. Q12a (GitHub
+Projects sync) defaults to No: express intake never turns sync on.
 
 **Every skipped question must still yield a value.** Express mode changes who supplies the answer,
 never whether there is one: a question with no CONFIRM finding and no "(Recommended)" option has no
@@ -140,8 +141,8 @@ non-managed hooks need a hash-pinned review through `/hooks`; until then the por
 ## Batch B - tech stack
 
 4. **[CONFIRM - manifests/lockfiles]** Language / framework (or "TBD via ADR"). Greenfield: propose
-   from [`tech-presets.md`](tech-presets.md) under its currency rule. Brownfield: the analysis wins
-   (tech-presets.md, "Greenfield vs brownfield").
+   from [`tech-presets.md`](tech-presets.md) under its currency rule. Brownfield: the analysis wins;
+   do not open tech-presets.md for this question.
 5. **[CONFIRM - schema/ORM config files]** **Database + ORM** (e.g. PostgreSQL + Prisma / MySQL /
    MongoDB / none).
 6. **[CONFIRM queue/integrations - analysis; chat for hosting, fallback and update cadence]**
@@ -160,7 +161,10 @@ non-managed hooks need a hash-pinned review through `/hooks`; until then the por
    roles, own data only). If multi-tenant: isolation strategy (row-level tenant column /
    schema-per-tenant / DB-per-tenant) and any break-glass admin path - who, and is it logged.
 10. **[AQ, auto-detected value first]** **Dev OS** - auto-detect (platform, shell, path separators)
-    and confirm; ask whether the team is mixed-OS. Sets `windows`/`posix` (SKILL.md step 3).
+    and confirm. Sets `windows`/`posix` (SKILL.md step 3). Then: **does anyone on the team work on
+    another OS?** No (Recommended) / Yes - mixed-OS. Yes adds `mixed_os`: both hook flavors ship and
+    each hook is registered once, through `.claude/hooks/launcher.bash`, which runs the `.ps1` twin
+    under Git Bash on Windows and the `.sh` file elsewhere (one extra bash start per hook call).
 
 ## Batch C - git and CI
 
@@ -194,6 +198,11 @@ non-managed hooks need a hash-pinned review through `/hooks`; until then the por
     (feat/fix/docs/style/refactor/perf/test/build/ci/chore/revert) and the PROJECT-SPECIFIC scope list
     from Batch A/B's feature areas: one per module or FR area, plus `specs`, `agents`, `infra`. Subject
     limit 72 chars, imperative lowercase.
+12a. **[AQ, single select, "No (Recommended)" first and default; only when Q11 gave `pr_cli` on
+    GitHub, otherwise not asked]** *"Mirror the task board to a GitHub Project? Task titles, goals
+    and acceptance criteria are published as issues."* No installs nothing (the express-path
+    answer). Yes asks the six follow-ups in [`github-projects-sync.md`](github-projects-sync.md)
+    and sets `gh_sync`, plus `gh_sync_ci` on the CI follow-up.
 
 ## Batch D - quality and safety
 
@@ -351,15 +360,17 @@ variable or flag; the remaining variables come from the analysis.
 | 2 docs language | `{{DOC_LANGUAGE}}` - recorded in `docs/README.md`; authored `docs/` prose only |
 | 3 specs exist | `{{FR_LIST}}` (from the specs, if any); otherwise the `spec-builder` handoff |
 | 3a target AI tools | flags `target_cursor`, `target_codex` (Claude Code has no flag); `{{TARGET_TOOLS}}`, recorded in `docs/context/tool-changelog.md`. Drives step 8, and `/harness-update` reads it instead of re-asking |
-| 4 language/framework | `{{SOURCE_GLOBS}}` shape; `tech-stack.md` body; version per [`tech-presets.md`](tech-presets.md), never from memory |
+| 4 language/framework | `{{SOURCE_GLOBS}}` shape; `tech-stack.md` body; version from the lockfile (brownfield) or [`tech-presets.md`](tech-presets.md) (greenfield), never from memory |
 | 5 database + ORM | flag `db`, `{{ORM}}`, `{{DB_GLOBS}}` |
 | 6 providers / hosting / fallback / update cadence | `{{HOSTING}}`; fallback/cadence - no var, into `tech-stack.md` and `testing.md`'s provider-wrapper practice |
 | 7 product internationalization | no var - into `tech-stack.md`/`coding-standards.md`; DB character-set choice in `data-model.md` |
 | 8 environments, ownership, and configuration | `.env.example` groups (authored, not templated) |
 | 9 authorization model and tenancy | no var - into `data-model.md`'s entity notes; a break-glass path becomes a `settings.json` entry |
-| 10 dev OS | flag `windows` or `posix`; `{{HOOK_RUNNER}}`/`{{HOOK_EXT}}` are DERIVED from the flag by the scaffolder - do not set them in vars.json |
+| 10 dev OS | flag `windows` or `posix`, plus `mixed_os` on a mixed-OS team; `{{HOOK_RUNNER}}`/`{{HOOK_EXT}}` are DERIVED from the flags by the scaffolder - do not set them in vars.json. `{{PY}}` (the Python command every generated file names) is detected by the scaffolder, which prints it: copy it into vars.json as `"PY"` so an update renders the same |
 | 11 git platform + review tooling + commit identity + CI bots | `{{PR_OR_MR}}`, `{{CI_PLATFORM}}`, `{{GIT_PLATFORM}}`, `{{PR_CLI}}`, `{{CI_STATUS_CMD}}` (both `-` on the no-CLI path, never unset); flag `pr_cli` when a CLI was chosen; identity: no var; bot answer: `known-issues.md` + a merge-manager exception if fielded |
 | 12 default branch + commit convention | `{{DEFAULT_BRANCH}}`; `{{COMMIT_TYPES}}`, `{{COMMIT_SCOPES}}` |
+| 12a GitHub Projects sync (only with `pr_cli` on GitHub) | flag `gh_sync` on Yes, nothing on No; owner, project, status winner and milestones go to `.claude/gh-sync.json` through `gh-sync.py setup`, not to `vars.json` |
+| 12a-f sync from CI | flag `gh_sync_ci`; `{{BOARD_REPO}}` (owner/name of this repository, from `git remote get-url origin`; the workflow runs only there) |
 | roster shape (asked with the preset step) | flags `long`, `solo_review`, `merge_gate`; priority answer steers Q16; `{{AGENT_ROSTER_TABLE}}` (the confirmed roster, rendered as the AGENTS.md table) |
 | 13 testing choice + frameworks + commands | flags `unit`, `e2e`, `tests`; `{{UNIT_FRAMEWORK}}`, `{{E2E_FRAMEWORK}}`, `{{TEST_CMD}}`, `{{LINT_CMD}}`, `{{BUILD_CMD}}`, `{{TEST_GLOBS}}` (framework vars only for selected kinds; unselected take `-`) |
 | 14 methodology | flags `tdd`/`ddd`/`light` - `ddd` ships `rules/ddd.md` plus the bounded-context blocks in `/implement-fr` and the dev agents; `tdd` ships NO file, only the tests-first blocks in `testing.md`, `00-overview.md`, `/implement-fr`, `qa-test`, `AGENTS.md` |
@@ -385,8 +396,9 @@ variable or flag; the remaining variables come from the analysis.
 
 Flags are exactly: `purpose_code`, `purpose_research`, `purpose_strategy`, `purpose_docs`, `ui`,
 `db`, `db_engineer`, `db_seeder`, `ai`, `audit`, `tdd`, `ddd`, `light`, `unit`, `e2e`, `tests`,
-`deploy_ask`, `long`, `solo_review`, `merge_gate`, `hooks_strict`, `terse`, `rtk`, `pr_cli`, `target_cursor`,
-`target_codex`, and exactly one of `windows`/`posix`. `checker` is derived, never written.
+`deploy_ask`, `long`, `solo_review`, `merge_gate`, `hooks_strict`, `terse`, `rtk`, `pr_cli`, `gh_sync`,
+`gh_sync_ci`, `target_cursor`, `target_codex`, `mixed_os`, and exactly one of `windows`/`posix`. `checker` is
+derived, never written.
 `ddd` is the default methodology; `tdd` is opt-in and `light` replaces both - never assumed. `tests`
 is derived: set it whenever `unit` or `e2e` is set, never alone.
 

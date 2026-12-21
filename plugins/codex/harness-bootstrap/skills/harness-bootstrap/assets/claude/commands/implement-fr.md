@@ -30,7 +30,7 @@ no `open_issues` and no `tasks`, and ask which one to implement. Do not guess.
    written. An FR with no observable acceptance criteria is not ready to implement: stop and
    escalate.
 3. Register the work with `/new-task` (it starts `Planned`), then
-   `python .claude/scripts/task.py move TASK-NNN Active` when implementation begins.
+   `{{PY}} .claude/scripts/task.py move TASK-NNN Active` when implementation begins.
 4. Implement it in this session. The routing table names the area's owner:
 
 {{ROUTING_TABLE}}

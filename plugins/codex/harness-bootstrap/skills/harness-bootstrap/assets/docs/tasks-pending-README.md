@@ -14,7 +14,7 @@ phase. Paused with a recorded reason, not abandoned and not forgotten.
 Every file in this folder records why it was parked and what would justify resuming it. A task
 parked with no recorded reason is indistinguishable from a task that was quietly dropped.
 
-To resume one: `python .claude/scripts/task.py move TASK-NNN Active` - it moves the file back to
+To resume one: `{{PY}} .claude/scripts/task.py move TASK-NNN Active` - it moves the file back to
 `docs/tasks/active/` and flips the frontmatter and the board row together - then continue with
 `/task-resume TASK-NNN`.
 

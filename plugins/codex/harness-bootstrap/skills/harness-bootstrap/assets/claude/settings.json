@@ -23,9 +23,11 @@
 {{#IF_PR_CLI}}      "Bash({{PR_CLI}} list:*)",
       "Bash({{PR_CLI}} view:*)",
       "Bash({{CI_STATUS_CMD}}:*)",
-{{/IF_PR_CLI}}      "Bash(python .claude/scripts/:*)",
+{{/IF_PR_CLI}}{{^IF_MIXED_OS}}      "Bash({{PY}} .claude/scripts/:*)",
+{{/IF_MIXED_OS}}{{#IF_MIXED_OS}}      "Bash(python .claude/scripts/:*)",
       "Bash(python3 .claude/scripts/:*)",
-{{#IF_TESTS}}      "Bash({{TEST_CMD}}:*)",
+      "Bash(py -3 .claude/scripts/:*)",
+{{/IF_MIXED_OS}}{{#IF_TESTS}}      "Bash({{TEST_CMD}}:*)",
 {{/IF_TESTS}}      "Bash({{LINT_CMD}}:*)",
       "Bash({{BUILD_CMD}}:*)"
     ],
@@ -297,11 +299,6 @@
           {
             "type": "command",
             "command": "{{HOOK_RUNNER}} .claude/hooks/specs-reminder.{{HOOK_EXT}}",
-            "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/graph-stale.{{HOOK_EXT}}",
             "timeout": 10
           }
         ]

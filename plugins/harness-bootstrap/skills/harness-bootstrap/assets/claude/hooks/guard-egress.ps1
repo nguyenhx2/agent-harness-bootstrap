@@ -20,11 +20,18 @@
 # Contract: reads the hook JSON payload on stdin. exit 2 = BLOCK (reason on stderr, shown to
 # Claude); exit 0 = allow, optionally with hookSpecificOutput JSON on stdout. Fails OPEN.
 
+# A blocking guard that cannot read its input refuses the call - it never waves it through
+# (hooks/README.md, "Failure modes").
+function Stop-Unreadable([string]$why) {
+    [Console]::Error.WriteLine("BLOCKED by guard-egress: $why, and a blocking guard never fails open.")
+    exit 2
+}
+
 try {
     $raw = [Console]::In.ReadToEnd()
-    if (-not $raw) { exit 0 }
+    if (-not $raw -or -not $raw.Trim()) { Stop-Unreadable 'the hook payload was empty' }
 } catch {
-    exit 0
+    Stop-Unreadable 'stdin could not be read'
 }
 
 # --- fast path: decide the common case without ConvertFrom-Json -------------------------------
@@ -36,6 +43,28 @@ try {
 # test that is a necessary condition of every block it raises; $null or an exception falls
 # through to the full parse, which is unchanged. Copied verbatim - see "Latency" in
 # hooks/README.md.
+# Test-FastObject: true only when the WHOLE payload is one JSON object. Every fast-path allow
+# requires it, so an array, a truncated payload or trailing junk that still holds a readable
+# "command" field falls through to the full parse, which refuses it. Strings become \x01, numbers
+# and literals \x02, then innermost containers reduce to \x03 until one is left. Over 64 KB the
+# fast path is skipped.
+function Test-FastObject([string]$raw) {
+    if ($raw.Length -gt 65536) { return $false }
+    if ($raw -cmatch '[\x01-\x03]') { return $false }
+    $s = [regex]::Replace($raw, '"(?:[^"\\]|\\.)*"', [string][char]1)
+    $s = [regex]::Replace($s, '\s', '')
+    $s = [regex]::Replace($s, '-?[0-9][0-9.eE+-]*|true|false|null', [string][char]2)
+    if (-not $s.StartsWith('{')) { return $false }
+    $v = [string][char]3
+    do {
+        $prev = $s
+        $s = $s.Replace('{}', $v).Replace('[]', $v)
+        $s = [regex]::Replace($s, '\{\x01:[\x01-\x03](?:,\x01:[\x01-\x03])*\}', $v)
+        $s = [regex]::Replace($s, '\[[\x01-\x03](?:,[\x01-\x03])*\]', $v)
+    } while ($s -cne $prev)
+    return ($s -ceq $v)
+}
+
 function Get-FastString([string]$raw, [string]$key) {
     if ([regex]::Matches($raw, '"' + $key + '"\s*:').Count -ne 1) { return $null }
     $m = [regex]::Match($raw, '"' + $key + '"\s*:\s*"((?:[^"\\]|\\.)*)"')
@@ -52,13 +81,18 @@ function Get-FastString([string]$raw, [string]$key) {
 # below. WebFetch payloads carry no command and take the full path.
 try {
     $fc = Get-FastString $raw 'command'
-    if ($null -ne $fc -and -not ($fc.ToLower() -cmatch 'curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod')) { exit 0 }
+    if ($null -ne $fc -and (Test-FastObject $raw) -and -not ($fc.ToLower() -cmatch 'curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod')) { exit 0 }
 } catch { }
 
 try {
     $payload = $raw | ConvertFrom-Json
 } catch {
-    exit 0
+    Stop-Unreadable 'the hook payload could not be parsed as JSON (or ConvertFrom-Json is unavailable)'
+}
+# The text must open an object too: pwsh 7 enumerates a top-level array, so `[{...}]` would
+# arrive here as its one element and pass for an object. Windows PowerShell 5.1 does not.
+if ($payload -isnot [System.Management.Automation.PSCustomObject] -or -not $raw.TrimStart().StartsWith('{')) {
+    Stop-Unreadable 'the hook payload is not a JSON object'
 }
 
 $hookEvent = [string]$payload.hook_event_name
@@ -66,6 +100,16 @@ $tool = [string]$payload.tool_name
 $cmd = [string]$payload.tool_input.command
 $url = [string]$payload.tool_input.url
 $baseCwd = if ($payload.cwd) { [string]$payload.cwd } else { (Get-Location).Path }
+# The harness root is the nearest directory, from the payload's cwd upward, that holds
+# .claude/hooks/egress-allowlist (a home directory's own .claude/ must not pass for a harness root):
+# a session that has cd'd into a subdirectory is still inside this harness, and stopping at the cwd
+# itself lost the allowlist and refused uploads to hosts the team listed.
+$root = $baseCwd
+while ($root -and -not (Test-Path -LiteralPath (Join-Path $root '.claude/hooks/egress-allowlist') -PathType Leaf)) {
+    $up = [System.IO.Path]::GetDirectoryName($root)
+    $root = if ($up -and $up -ne $root) { $up } else { $null }
+}
+if ($root) { $baseCwd = $root }
 $allowFile = Join-Path $baseCwd '.claude/hooks/egress-allowlist'
 
 $allow = @()

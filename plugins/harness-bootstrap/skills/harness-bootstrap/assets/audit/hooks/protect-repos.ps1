@@ -19,12 +19,24 @@
 # Contract: reads the PreToolUse JSON payload on stdin. exit 2 = BLOCK (message on stderr, shown
 # to Claude); exit 0 = allow.
 
+# A blocking guard that cannot read its input refuses the call - it never waves it through
+# (hooks/README.md, "Failure modes").
+function Stop-Unreadable([string]$why) {
+    [Console]::Error.WriteLine("BLOCKED by protect-repos: $why, and a blocking guard never fails open.")
+    exit 2
+}
+
 try {
     $raw = [Console]::In.ReadToEnd()
-    if (-not $raw) { exit 0 }
+    if (-not $raw -or -not $raw.Trim()) { Stop-Unreadable 'the hook payload was empty' }
     $payload = $raw | ConvertFrom-Json
 } catch {
-    exit 0
+    Stop-Unreadable 'the hook payload could not be parsed as JSON (or ConvertFrom-Json is unavailable)'
+}
+# The text must open an object too: pwsh 7 enumerates a top-level array, so `[{...}]` would
+# arrive here as its one element and pass for an object. Windows PowerShell 5.1 does not.
+if ($payload -isnot [System.Management.Automation.PSCustomObject] -or -not $raw.TrimStart().StartsWith('{')) {
+    Stop-Unreadable 'the hook payload is not a JSON object'
 }
 
 $path = $payload.tool_input.file_path
@@ -35,7 +47,8 @@ try {
     if (-not [System.IO.Path]::IsPathRooted($path)) { $path = Join-Path $base $path }
     $full = [System.IO.Path]::GetFullPath($path)
 } catch {
-    exit 0   # unparseable path: let the settings.json deny globs and the tool decide
+    # A path .NET cannot resolve cannot be shown to sit outside every product repo.
+    Stop-Unreadable "'$path' could not be resolved to a full path"
 }
 
 $norm  = ($full -replace '\\', '/').TrimEnd('/')
