@@ -389,3 +389,168 @@ fn concurrent_toggles_are_serialised() {
     assert!(!root.join(journal::JOURNAL).exists());
     fs::remove_dir_all(&root).unwrap();
 }
+
+fn symlink_dir(target: &Path, link: &Path) -> bool {
+    #[cfg(unix)]
+    let ok = std::os::unix::fs::symlink(target, link).is_ok();
+    #[cfg(windows)]
+    let ok = std::os::windows::fs::symlink_dir(target, link).is_ok();
+    ok
+}
+
+fn plant_journal(root: &Path, doc: &serde_json::Value) {
+    fs::create_dir_all(root.join(".claude/state")).unwrap();
+    fs::write(root.join(journal::JOURNAL), doc.to_string()).unwrap();
+}
+
+/// A `.claude/agents` that is a link to another directory of the repository
+/// passes a check against the root, so recovery must check against `.claude/`
+/// itself: otherwise a journal rewrites or deletes `docs/<anything>.md`.
+#[test]
+fn a_journal_cannot_reach_through_a_symlinked_item_directory() {
+    for original in [serde_json::json!("owned\n"), serde_json::Value::Null] {
+        let root = temp_copy("int-link");
+        let elsewhere = root.join("notes");
+        fs::create_dir_all(&elsewhere).unwrap();
+        fs::write(elsewhere.join("victim.md"), "the user's file\n").unwrap();
+        fs::remove_dir_all(root.join(".claude/agents")).unwrap();
+        if !symlink_dir(&elsewhere, &root.join(".claude/agents")) {
+            eprintln!("SKIP: this machine refused to create a directory symlink");
+            fs::remove_dir_all(&root).unwrap();
+            return;
+        }
+        plant_journal(&root, &serde_json::json!({
+            "version": 1, "op": "agent", "item": "agent/victim",
+            "originals": { ".claude/agents/victim.md": original }, "moves": []
+        }));
+        let e = journal::recover(&root).unwrap_err();
+        assert!(e.contains("symlink carries out of .claude/"), "{e}");
+        assert_eq!(fs::read_to_string(elsewhere.join("victim.md")).unwrap(), "the user's file\n");
+        assert!(root.join(journal::JOURNAL).exists(), "a refused journal must be kept");
+        // and a toggle never journals such a path in the first place
+        fs::remove_file(root.join(journal::JOURNAL)).unwrap();
+        let e = toggle::toggle(&root, "agent", "victim", false, "", true, "").unwrap_err();
+        assert_eq!(e.code, 403, "{}", e.msg);
+        assert!(elsewhere.join("victim.md").exists());
+        fs::remove_dir_all(&root).unwrap();
+    }
+}
+
+/// Only the files a mutation changes may be named, even inside `.claude/`.
+#[test]
+fn a_journal_naming_a_file_no_mutation_touches_is_refused() {
+    for rel in [".claude/skills/x/SKILL.md", ".claude/state/harness-graph.json", ".claude/rules/sub/a.md", ".claude/hooks/x.py"] {
+        let root = temp_copy("int-target");
+        let p = root.join(rel);
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(&p, "keep me\n").unwrap();
+        plant_journal(&root, &serde_json::json!({
+            "version": 1, "op": "disable", "item": "x", "originals": { rel: null }, "moves": []
+        }));
+        let e = journal::recover(&root).unwrap_err();
+        assert!(e.contains("no toggle or editor ever changes"), "{rel}: {e}");
+        assert!(p.exists(), "{rel} was deleted");
+        assert!(root.join(journal::JOURNAL).exists());
+        fs::remove_dir_all(&root).unwrap();
+    }
+}
+
+/// A malformed journal is reported and kept, and changes nothing: no value is
+/// read as "absent" (which deletes the file), and no invalid move list is read
+/// as an empty one.
+#[test]
+fn a_malformed_journal_changes_nothing_and_is_kept() {
+    use serde_json::json;
+    let rule = ".claude/rules/testing.md";
+    let bad = [
+        json!({"version": 1, "op": "disable", "item": "x", "originals": {rule: false}, "moves": []}),
+        json!({"version": 1, "op": "disable", "item": "x", "originals": {rule: 0}, "moves": []}),
+        json!({"version": 1, "op": "disable", "item": "x", "originals": {rule: {}}, "moves": []}),
+        json!({"version": 1, "op": "disable", "item": "x", "originals": {rule: []}, "moves": []}),
+        json!({"version": 1, "op": "disable", "item": "x", "originals": {rule: null}, "moves": {}}),
+        json!({"version": 1, "op": "disable", "item": "x", "originals": {rule: null}, "moves": [{"from": rule}]}),
+        json!({"version": 1, "op": "disable", "item": "x", "originals": {rule: null}, "moves": [{"from": rule, "to": 3}]}),
+        json!({"version": 1, "op": "disable", "item": "x", "originals": {rule: null}, "moves": ["x"]}),
+        json!({"version": 1, "op": "disable", "item": "x", "originals": {rule: null}}),
+        json!({"version": 1, "op": "disable", "item": "x", "originals": [], "moves": []}),
+        json!({"version": 1, "op": "disable", "item": "x", "moves": []}),
+        json!({"version": 1, "op": "nuke", "item": "x", "originals": {rule: null}, "moves": []}),
+        json!({"version": 1, "item": "x", "originals": {rule: null}, "moves": []}),
+        json!({"version": 1, "op": "disable", "originals": {rule: null}, "moves": []}),
+        json!({"version": 1, "op": "disable", "item": "x", "originals": {rule: null}, "moves": [], "extra": 1}),
+        json!([1]),
+    ];
+    for (i, doc) in bad.iter().enumerate() {
+        let root = temp_copy(&format!("int-malformed-{i}"));
+        let before = snapshot(&root);
+        plant_journal(&root, doc);
+        let e = journal::recover(&root).unwrap_err();
+        assert!(e.contains("nothing was changed"), "case {i}: {e}");
+        assert_eq!(snapshot(&root), before, "case {i}: a malformed journal changed the harness");
+        assert!(root.join(journal::JOURNAL).exists(), "case {i}: the journal was removed");
+        fs::remove_dir_all(&root).unwrap();
+    }
+}
+
+/// A move never lands on an existing file: rename would replace it, and the
+/// journal records only the moved file, so the one replaced would be gone.
+#[test]
+fn a_toggle_never_moves_onto_an_existing_file() {
+    // disable, with a quarantined copy already there
+    let root = temp_copy("occupied-dis");
+    fs::create_dir_all(root.join(".claude/disabled/rules")).unwrap();
+    fs::write(root.join(".claude/disabled/rules/testing.md"), "an older quarantined copy\n").unwrap();
+    let before = snapshot(&root);
+    let e = toggle::toggle(&root, "rule", "testing", false, "", false, "").unwrap_err();
+    assert_eq!(e.code, 409, "{}", e.msg);
+    assert!(e.msg.contains("already exists"), "{}", e.msg);
+    assert_eq!(snapshot(&root), before, "a refused disable changed the harness");
+    assert!(!root.join(journal::JOURNAL).exists());
+    fs::remove_dir_all(&root).unwrap();
+
+    // enable, with the active file recreated since the disable - for a rule and
+    // for the second file of a two-file hook
+    for (kind, name, active) in [
+        ("rule", "testing", ".claude/rules/testing.md"),
+        ("hook", "graph-stale", ".claude/hooks/graph-stale.ps1"),
+    ] {
+        let root = hook_repo(&format!("occupied-en-{kind}"));
+        toggle::toggle(&root, kind, name, false, "", false, "").unwrap();
+        fs::write(root.join(active), "written by hand after the disable\n").unwrap();
+        let before = snapshot(&root);
+        let e = toggle::toggle(&root, kind, name, true, "", false, "").unwrap_err();
+        assert_eq!(e.code, 409, "{kind}: {}", e.msg);
+        assert_eq!(snapshot(&root), before, "{kind}: a refused enable changed the harness");
+        assert_eq!(fs::read_to_string(root.join(active)).unwrap(), "written by hand after the disable\n");
+        fs::remove_dir_all(&root).unwrap();
+    }
+}
+
+/// settings.json that is valid JSON but not an object (or not JSON at all) is
+/// refused on both sides of a hook toggle: enabling used to panic indexing an
+/// array by key, and disabling used to move the hook out while its
+/// registration stayed behind.
+#[test]
+fn a_hook_toggle_refuses_a_settings_file_that_is_not_an_object() {
+    for (i, bad) in ["[]", "[1, 2]", "\"text\"", "3", "null", "true", "{ not json"].iter().enumerate() {
+        for enable in [false, true] {
+            let root = hook_repo(&format!("settings-shape-{i}-{enable}"));
+            if enable {
+                toggle::toggle(&root, "hook", "graph-stale", false, "r", false, "").unwrap();
+            }
+            fs::write(root.join(".claude/settings.json"), bad).unwrap();
+            let before = snapshot(&root);
+            let r = std::panic::catch_unwind(|| {
+                toggle::toggle(&root, "hook", "graph-stale", enable, "r", false, "")
+            });
+            let e = r
+                .unwrap_or_else(|_| panic!("settings.json `{bad}` panicked (enable={enable})"))
+                .unwrap_err();
+            assert_eq!(e.code, 400, "`{bad}` enable={enable}: {}", e.msg);
+            assert!(e.msg.contains("settings.json"), "{}", e.msg);
+            assert_eq!(snapshot(&root), before, "`{bad}` enable={enable}: the harness changed");
+            assert!(!root.join(journal::JOURNAL).exists());
+            fs::remove_dir_all(&root).unwrap();
+        }
+    }
+}

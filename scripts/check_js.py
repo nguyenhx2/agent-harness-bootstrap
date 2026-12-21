@@ -20,28 +20,36 @@ this script exists to prevent - so ui.js is checked by path in JS_SOURCES, and
 those entries are REQUIRED: a missing or shrunken one fails the run instead of
 warning past it.
 
-This runs `node --check` over every block and every listed file. Node is a soft
-dependency: when it is missing the check SKIPS loudly and exits 0, because a
-missing optional tool must not fail a build - but a silent skip would be worse
-than no check at all, so the skip is printed.
+This runs `node --check` over every block and every listed file. Locally node is
+a soft dependency: when it is missing the check SKIPS loudly and exits 0, so a
+contributor without node can still run the rest. A required run - `--require`,
+or `CI=true`, which every GitHub Actions job sets - FAILS instead, because there
+the skip would be a green tick over a check that never ran (invariant 2). The
+policy is the same as `scripts/gate_prereq.py`'s.
 
 It also enforces repository invariant 5 for the viewer: no first-party script of
 `tools/harness-view` (every `src/*.js` and the inline blocks of `src/ui.html`)
 may contain an HTML sink - an `innerHTML` or `outerHTML` assignment,
 `insertAdjacentHTML`, `document.write`, `srcdoc`, `createContextualFragment`,
-`setHTML`/`setHTMLUnsafe`, or a `DOMParser`. The viewer renders another
+`setHTML`/`setHTMLUnsafe`, a `DOMParser`, a jQuery-style `.html(value)`, or a
+`setAttribute` of an `on...` event handler or of `srcdoc`. The match runs over
+the whole file, not line by line, so a sink split across lines is still a sink. The viewer renders another
 repository's files, so every node it builds goes through createElement and text
 nodes; a sink is how that stops being true without anyone noticing. This part
 is pure Python and runs whether or not node is installed. `self_test()` proves
 the detector still fires before its verdict is trusted.
 
-    python scripts/check_js.py
+    python scripts/check_js.py [--require]
 
-Exit 0 = everything parses (or node is unavailable), 1 = something is broken or
-a required file went missing.
+Exit 0 = everything parses (or node is unavailable on an optional run), 1 =
+something is broken, a required file went missing, or node is missing on a
+required run.
 """
 from __future__ import annotations
 
+import contextlib
+import io
+import os
 import pathlib
 import re
 import shutil
@@ -115,13 +123,20 @@ SINK_PAGES = ["tools/harness-view/src/ui.html"]
 # and `el.outerHTML = x` all do. `==`/`===` comparisons are not assignments.
 SINK_RE = re.compile(r"""
       \.\s*(?:inner|outer)HTML\s*\+?=(?!=)
-    | \[\s*(['"`])(?:inner|outer)HTML\1\s*\]
+    | \[\s*(?P<q1>['"`])(?:inner|outer)HTML(?P=q1)\s*\]
     | \binsertAdjacentHTML\b
     | \bdocument\s*\.\s*write(?:ln)?\s*\(
     | \.\s*srcdoc\s*=(?!=)
     | \bcreateContextualFragment\b
     | \bsetHTML(?:Unsafe)?\s*\(
     | \bDOMParser\b
+    # jQuery and its look-alikes: `.html(value)` writes markup; `.html()` reads it.
+    | \.\s*html\s*\(\s*[^\s)]
+    # An event-handler attribute is code, and srcdoc is a whole document. A
+    # namespaced call carries the namespace first. The name is matched only as a
+    # literal: a computed name cannot be read without running the code.
+    | \bsetAttribute(?:NS)?\s*\(\s*(?:[^,()]+,\s*)?
+      (?P<q2>['"`])\s*(?i:on[a-z][\w-]*|srcdoc)\s*(?P=q2)
 """, re.X)
 
 # A line that is only a comment cannot assign anything. Trailing comments are
@@ -132,14 +147,45 @@ COMMENT_LINE_RE = re.compile(r"^\s*(?://|/\*|\*)")
 
 
 def html_sinks(js: str) -> list[tuple[int, str]]:
-    """-> [(1-based line, the line)] for every line of `js` holding an HTML sink."""
-    out = []
-    for n, line in enumerate(js.splitlines(), 1):
-        if COMMENT_LINE_RE.match(line):
-            continue
-        if SINK_RE.search(line):
-            out.append((n, line.strip()))
-    return out
+    """-> [(1-based line, the line)] for every line of `js` where an HTML sink starts.
+
+    Comment-only lines are blanked (not removed, so line numbers hold), and the
+    pattern runs over the whole text: `\\s` spans newlines, so `el.innerHTML`
+    on one line and `= html` on the next is caught. Scanning line by line missed
+    exactly that shape.
+    """
+    lines = js.split("\n")
+    kept = "\n".join("" if COMMENT_LINE_RE.match(line) else line for line in lines)
+    out: dict[int, str] = {}
+    for m in SINK_RE.finditer(kept):
+        n = kept.count("\n", 0, m.start()) + 1
+        out.setdefault(n, lines[n - 1].strip())
+    return sorted(out.items())
+
+
+def prereq_required(argv: list[str]) -> bool:
+    """True when a missing node must fail the run instead of skipping it.
+
+    The same policy as `scripts/gate_prereq.py`'s `required()`: `--require`, or
+    the environment saying it is CI.
+    """
+    if "--require" in argv:
+        return True
+    return os.environ.get("CI", "").strip().lower() in ("true", "1", "yes")
+
+
+def prereq_absent(tool: str, consequence: str, install: str, require: bool) -> int:
+    """Report a missing tool and return the exit code: 1 when required, else 0.
+
+    The same wording and codes as `scripts/gate_prereq.py`'s `absent()`.
+    """
+    if require:
+        print(f"FAIL: {tool} is not available, so {consequence}.")
+        print(f"      This run requires it (--require, or CI=true). {install}")
+        return 1
+    print(f"SKIP: {tool} is not available, so {consequence}.")
+    print(f"      {install} CI runs this gate with --require, where a missing {tool} fails.")
+    return 0
 
 
 def self_test() -> list[str]:
@@ -164,6 +210,21 @@ def self_test() -> list[str]:
         'el.setHTML(s);',
         'el.setHTMLUnsafe(s);',
         'const d = new DOMParser().parseFromString(s, "text/html");',
+        '$(box).html(s);',
+        'jq.html (  "<b>" + s);',
+        'el.setAttribute("onclick", s);',
+        "el.setAttribute('ONLOAD', s);",
+        'el.setAttribute(`onerror`, s);',
+        'el.setAttributeNS(null, "onmouseover", s);',
+        'frame.setAttribute("srcdoc", s);',
+        # split across lines: the line-by-line scan missed every one of these
+        'el.innerHTML\n    = s;',
+        'el\n  .innerHTML = s;',
+        'el.\n  outerHTML\n  += s;',
+        'el[\n  "innerHTML"\n] = s;',
+        'el.innerHTML\n// a comment line between\n  = s;',
+        'el.setAttribute(\n  "onclick",\n  s);',
+        'frame\n  .srcdoc = s;',
     ]
     clean = [
         '// body.innerHTML = never; a comment cannot assign',
@@ -173,14 +234,43 @@ def self_test() -> list[str]:
         'const said = "never reaches innerHTML";',
         'node.textContent = s;',
         'el.setAttribute("title", s);',
+        'el.setAttribute("data-on", s);',
+        'el.setAttribute(name, s);',
+        'const html = $(box).html();',
+        'const t = toHtml(s);',
+        'label.htmlFor = id;',
+        'if (el.innerHTML\n    === "") return;',
+        'node.textContent\n  = s;',
     ]
     problems = []
     for line in sinks:
         if not html_sinks(line):
-            problems.append(f"self-test: the sink detector missed `{line}`")
+            problems.append(f"self-test: the sink detector missed `{line!r}`")
     for line in clean:
         if html_sinks(line):
-            problems.append(f"self-test: the sink detector flagged clean code `{line}`")
+            problems.append(f"self-test: the sink detector flagged clean code `{line!r}`")
+    # A hit is reported on the line where it starts, so the report points at it.
+    if html_sinks("a();\nb();\nel.innerHTML\n  = s;") != [(3, "el.innerHTML")]:
+        problems.append("self-test: a multi-line sink is reported on the wrong line")
+    # The missing-node policy must answer both ways, or CI goes green unchecked.
+    saved = os.environ.pop("CI", None)
+    try:
+        if prereq_required([]):
+            problems.append("self-test: a run with no flag and no CI variable is required")
+        if not prereq_required(["--require"]):
+            problems.append("self-test: --require does not make the run required")
+        os.environ["CI"] = "true"
+        if not prereq_required([]):
+            problems.append("self-test: CI=true does not make the run required")
+    finally:
+        os.environ.pop("CI", None)
+        if saved is not None:
+            os.environ["CI"] = saved
+    with contextlib.redirect_stdout(io.StringIO()):
+        if prereq_absent("x", "y", "z", require=True) != 1:
+            problems.append("self-test: a required run without node does not fail")
+        if prereq_absent("x", "y", "z", require=False) != 0:
+            problems.append("self-test: an optional run without node fails instead of skipping")
     return problems
 
 
@@ -265,7 +355,8 @@ def parses(node: str, js: str) -> tuple[bool, str]:
     return False, "\n        ".join(d for d in detail[:6])
 
 
-def main() -> int:
+def main(argv: list[str]) -> int:
+    require = prereq_required(argv)
     # The sink check first, and regardless of node: it is pure Python, and a
     # missing optional tool must not switch off a security invariant.
     sink_problems, sink_files = check_sinks()
@@ -274,9 +365,10 @@ def main() -> int:
 
     node = shutil.which("node")
     if node is None:
-        print("SKIP: node is not on PATH, so the embedded JavaScript was NOT syntax-checked.")
-        print("      Install Node to enable this gate (CI runners have it by default).")
-        return 1 if sink_problems else 0
+        code = prereq_absent(
+            "node", "the embedded JavaScript was NOT syntax-checked",
+            "Install Node.js to enable this gate.", require)
+        return 1 if sink_problems else code
 
     problems = 0
     checked = 0
@@ -355,4 +447,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

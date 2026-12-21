@@ -16,7 +16,7 @@ use std::time::Duration;
 fn repo() -> PathBuf {
     let d = std::env::temp_dir().join(format!("hv-watch-{}", std::process::id()));
     let _ = fs::remove_dir_all(&d);
-    for sub in [".claude/agents", ".claude/state", "docs/tasks", "work/board/pending", "src/mod", ".cursor/rules"] {
+    for sub in [".claude/agents", ".claude/state", "docs/tasks", "work/board/pending", "src/mod", "src/plain", "dist", ".cursor/rules"] {
         fs::create_dir_all(d.join(sub)).unwrap();
     }
     fs::write(d.join(".claude/agents/app.md"), "---\nname: app\n---\n").unwrap();
@@ -88,6 +88,14 @@ fn every_watched_input_kind_triggers_a_rebuild() {
     expect_rebuild(&rx, "a .kiro/steering file created after start", || w(".kiro/steering/p.md", "steer\n"));
     expect_rebuild(&rx, "an edit inside that new directory", || w(".kiro/steering/p.md", "steer, edited\n"));
 
+    // per-folder instruction files in folders that held none when the watch began
+    expect_rebuild(&rx, "an AGENTS.md in an existing folder that had none", || w("src/plain/AGENTS.md", "# plain\n"));
+    expect_rebuild(&rx, "an edit to it", || w("src/plain/AGENTS.md", "# plain, edited\n"));
+    expect_rebuild(&rx, "an AGENTS.md in a folder created with it", || w("src/module/AGENTS.md", "# module\n"));
+    expect_rebuild(&rx, "a CLAUDE.md two new folders deep", || w("lib/a/b/CLAUDE.md", "# b\n"));
+    expect_rebuild(&rx, "an edit to it", || w("lib/a/b/CLAUDE.md", "# b, edited\n"));
+    expect_quiet(&rx, "an AGENTS.md in a build tree the scanner skips", || w("dist/AGENTS.md", "# built\n"));
+
     expect_quiet(&rx, "the rebuild's own harness-graph.json", || w(".claude/state/harness-graph.json", "{}"));
     expect_quiet(&rx, "a source file", || w("src/main.rs", "fn main() { }\n"));
 
@@ -105,13 +113,16 @@ fn the_input_predicate_matches_the_scanner() {
         "AGENTS.md", "CLAUDE.md", "GEMINI.md", "src/deep/CLAUDE.md", ".cursor/rules/x.mdc",
         ".cursor", ".kiro/steering/p.md", ".agents/rules/x.md", ".agent/rules/x.md",
         "docs/specs/x.md", "docs", "work/board/pending/T.md", "work", ".claude",
+        "a/b/c/d/e/f/g/AGENTS.md",
     ] {
         assert!(yes(p), "{p} is a scanner input");
     }
     for p in [
         ".claude/state/harness-graph.json", ".claude/state/toggle-journal.json", ".claude/state",
         "src/main.rs", "README.md", ".git/index", ".github/CLAUDE.md", "node_modules/x/AGENTS.md",
-        ".agent-base/tasks/x.md",
+        ".agent-base/tasks/x.md", "dist/AGENTS.md", "build/x/CLAUDE.md", "venv/AGENTS.md",
+        // deeper than the scanner's nested search reads
+        "a/b/c/d/e/f/g/h/AGENTS.md",
     ] {
         assert!(!yes(p), "{p} is not a scanner input");
     }
