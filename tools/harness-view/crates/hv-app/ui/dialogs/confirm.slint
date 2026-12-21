@@ -1,0 +1,57 @@
+// A confirmation (slice S1), used by every write that asks first. The hard tier asks the user to
+// type a phrase, as /harness-toggle does: the button stays disabled until it matches.
+
+import { LineEdit } from "std-widgets.slint";
+import { Theme } from "../common/theme.slint";
+import { MetaDialog } from "../common/dialog.slint";
+import { Btn } from "../common/button.slint";
+
+export global ConfirmDialogState {
+    in property <string> title;
+    in property <string> message;
+    in property <string> confirm-text;
+    in property <bool> danger;
+    // Empty for a soft confirmation; else the exact text the user must type.
+    in property <string> phrase;
+    in-out property <string> typed;
+    callback accepted();
+    callback cancelled();
+}
+
+export component ConfirmDialog inherits MetaDialog {
+    title: ConfirmDialogState.title;
+    close => { ConfirmDialogState.cancelled(); }
+    VerticalLayout {
+        spacing: 12px;
+        Text {
+            text: ConfirmDialogState.message;
+            wrap: word-wrap;
+        }
+        if ConfirmDialogState.phrase != "": VerticalLayout {
+            spacing: 6px;
+            Text {
+                text: @tr("Type {} to confirm.", ConfirmDialogState.phrase);
+                wrap: word-wrap;
+            }
+            LineEdit {
+                text <=> ConfirmDialogState.typed;
+                accessible-label: @tr("Confirmation phrase");
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: end;
+            Btn {
+                text: @tr("Cancel");
+                clicked => { ConfirmDialogState.cancelled(); }
+            }
+            Btn {
+                primary: !ConfirmDialogState.danger;
+                danger: ConfirmDialogState.danger;
+                text: ConfirmDialogState.confirm-text;
+                enabled: ConfirmDialogState.phrase == "" || ConfirmDialogState.typed == ConfirmDialogState.phrase;
+                clicked => { ConfirmDialogState.accepted(); }
+            }
+        }
+    }
+}

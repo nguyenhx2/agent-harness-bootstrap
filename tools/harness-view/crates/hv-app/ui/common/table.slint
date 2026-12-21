@@ -1,0 +1,203 @@
+// Adapted from ccsk (MIT), ui/app.slint.
+//
+// Table parts. Column widths fit the longest value (or the header with its sort arrow), measured
+// with the real font, never guessed; a cell is elided only when its column is too narrow, the
+// whole text then in the tooltip.
+
+import { Palette } from "std-widgets.slint";
+import { Theme, InputMode } from "theme.slint";
+import { Icon } from "icon.slint";
+import { TipHost, TipTrigger } from "tip.slint";
+
+// The sorted column and its direction.
+export struct TableSort {
+    col: int,
+    desc: bool,
+}
+
+export global Tables {
+    // A header clicked: sort `table` by `column`, or reverse the order when it is the sorted one.
+    // The flag: the column starts descending (newest or largest first).
+    callback sort(string, int, bool);
+    // A column dragged to a width, in px: table, column, width, its minimum, its maximum, done
+    // (released). A width of 0 (double-click): back to automatic.
+    callback resize(string, int, float, float, float, bool);
+
+    // A column's width: the one it was dragged to (`stored`, px; 0 none), never narrower than
+    // `min`; else `auto`.
+    public pure function width(stored: float, auto: length, min: length) -> length {
+        return stored > 0 ? max(stored * 1px, min) : auto;
+    }
+}
+
+// Column header of a table: click (or Space, Enter) to sort, again to reverse. The hover box
+// reaches 6 px past the text on each side. A resizable column has a drag handle in the gap on
+// its side away from the column that fills the row; the drag reports through Tables.resize.
+export component ColumnHeader inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    in property <bool> descending;
+    in property <TextHorizontalAlignment> align: left;
+    // For resizing: the table and column, the edge that drags (1 right, -1 left, 0 none) and
+    // how much the filling column can still give up.
+    in property <string> table;
+    in property <int> column;
+    in property <int> resize;
+    in property <length> spare;
+    // What the column holds, on hover.
+    in property <string> tip;
+    callback clicked;
+
+    height: 36px;
+    min-width: lay.preferred-width;
+    preferred-width: lay.preferred-width;
+    accessible-role: button;
+    // One whole sentence per state, never a translated fragment glued to a name (ADR 0003).
+    accessible-label: active ? (descending ? @tr("{}, sorted descending", text) : @tr("{}, sorted ascending", text)) : text;
+    accessible-description: tip;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    Rectangle {
+        x: -6px;
+        width: parent.width + 12px;
+        y: (parent.height - self.height) / 2;
+        height: 26px;
+        border-radius: 4px;
+        background: touch.pressed ? Theme.subtle-pressed : touch.has-hover ? Theme.subtle-hover : transparent;
+    }
+
+    lay := HorizontalLayout {
+        alignment: align == TextHorizontalAlignment.right ? end : start;
+        spacing: 4px;
+        Text {
+            text: root.text;
+            font-size: 12px;
+            font-weight: active ? 600 : 400;
+            color: active ? Palette.foreground : Theme.muted-text;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        Icon {
+            width: 12px;
+            height: 12px;
+            cross-axis-self-alignment: center;
+            tint: Palette.foreground;
+            source: descending ? @image-url("../icons/chevron-down.svg") : @image-url("../icons/chevron-up.svg");
+            opacity: active ? 1 : 0;
+        }
+    }
+
+    focus := FocusScope {
+        key-pressed(e) => {
+            InputMode.keyboard = true;
+            if (e.text == " " || e.text == "\n") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    touch := TouchArea {
+        x: -6px;
+        width: parent.width + 12px;
+        mouse-cursor: pointer;
+        clicked => {
+            InputMode.keyboard = false;
+            TipHost.shown = false;
+            root.clicked();
+        }
+    }
+    TipTrigger {
+        tip: root.tip;
+        hovered: touch.has-hover;
+        ax: root.absolute-position.x;
+        ay: root.absolute-position.y;
+        ah: root.height;
+    }
+
+    if focus.has-focus && InputMode.keyboard: Rectangle {
+        x: -6px;
+        width: parent.width + 12px;
+        y: (parent.height - self.height) / 2;
+        height: 26px;
+        border-width: Theme.focus-ring-width;
+        border-radius: 4px;
+        border-color: Theme.focus-ring;
+    }
+
+    // Right edge: only the gap's left half, as the next header's hover box starts at its middle.
+    // Left edge: the whole gap, as this header lies above the one before it.
+    if resize != 0: Rectangle {
+        x: resize > 0 ? root.width - 2px : -10px;
+        width: 8px;
+        property <bool> dragged;
+        Rectangle {
+            width: 2px;
+            height: 20px;
+            border-radius: 1px;
+            background: grip.has-hover || grip.pressed ? Palette.accent-background : transparent;
+        }
+        grip := TouchArea {
+            mouse-cursor: col-resize;
+            moved => {
+                if (self.pressed) {
+                    parent.dragged = true;
+                    Tables.resize(root.table, root.column, (root.width + (self.mouse-x - self.pressed-x) * root.resize) / 1px, lay.preferred-width / 1px, (root.width + root.spare) / 1px, false);
+                }
+            }
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.up && parent.dragged) {
+                    parent.dragged = false;
+                    Tables.resize(root.table, root.column, root.width / 1px, lay.preferred-width / 1px, (root.width + root.spare) / 1px, true);
+                }
+            }
+            double-clicked => {
+                Tables.resize(root.table, root.column, 0, 0, 0, true);
+            }
+        }
+        TipTrigger {
+            tip: @tr("Drag to resize the column; double-click for its automatic width");
+            hovered: grip.has-hover && !grip.pressed;
+            ax: root.absolute-position.x + parent.x;
+            ay: root.absolute-position.y;
+            ah: root.height;
+        }
+    }
+}
+
+// Header of a column that does not sort: same type and height as ColumnHeader. Never wraps.
+export component HeaderText inherits Text {
+    font-size: 12px;
+    color: Theme.muted-text;
+    vertical-alignment: center;
+    height: 36px;
+    min-width: self.preferred-width;
+}
+
+// A table cell on one line: elided only when its column is too narrow, the whole text then in
+// the tooltip (or `tip`, always, when given).
+export component CellText inherits Text {
+    in property <string> tip;
+    property <string> tip-text: tip != "" ? tip : root.text;
+    property <bool> cut: root.width < root.preferred-width - 0.5px;
+    font-size: 12px;
+    color: Theme.muted-text;
+    vertical-alignment: center;
+    overflow: elide;
+    min-width: 0px;
+    accessible-description: cut ? root.text : "";
+    // Only then, so a cell in a clickable row does not take the row's clicks otherwise.
+    if root.tip != "" || root.cut: Rectangle {
+        touch := TouchArea { }
+        TipTrigger {
+            tip: root.tip-text;
+            hovered: touch.has-hover;
+            ax: root.absolute-position.x;
+            ay: root.absolute-position.y;
+            ah: root.height;
+        }
+    }
+}

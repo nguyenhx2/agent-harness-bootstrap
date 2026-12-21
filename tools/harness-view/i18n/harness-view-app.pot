@@ -1,0 +1,399 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+#: crates/hv-app/ui/pages/assess.slint:439
+msgid "A file written by harness-view assess --json"
+msgstr ""
+
+#: crates/hv-app/ui/app.slint:149
+msgid "About"
+msgstr ""
+
+#: crates/hv-app/ui/app.slint:120
+msgid "Activity"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:398
+msgid "All"
+msgstr ""
+
+#: crates/hv-app/ui/app.slint:99
+msgid "Assess"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:245
+msgid "Assessing the harness..."
+msgstr ""
+
+#: crates/hv-app/ui/dialogs/confirm.slint:45
+msgid "Cancel"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:328
+msgid "Capped at the Safety score while a high Safety finding is open."
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:335
+msgid "Categories"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:360
+msgid "Changes since {}"
+msgstr ""
+
+#: crates/hv-app/ui/dialogs/repo.slint:64
+msgid "Choose a folder..."
+msgstr ""
+
+#: crates/hv-app/ui/app.slint:168
+msgid "Choose the repository to look at"
+msgstr ""
+
+#: crates/hv-app/ui/dialogs/repo.slint:50
+msgid "Choose the root folder of a repository that ran harness-bootstrap: the folder that holds .claude/."
+msgstr ""
+
+#: crates/hv-app/ui/common/infobar.slint:21
+msgid "Close"
+msgstr ""
+
+#: crates/hv-app/ui/common/dialog.slint:78
+msgid "Close (Esc)"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:438
+msgid "Compare with a saved report"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:438
+msgid "Compare with another report"
+msgstr ""
+
+#: crates/hv-app/ui/dialogs/confirm.slint:38
+msgid "Confirmation phrase"
+msgstr ""
+
+#: crates/hv-app/ui/settings/general.slint:75
+msgid "Data folder"
+msgstr ""
+
+#: crates/hv-app/ui/common/toast.slint:74
+msgid "Dismiss"
+msgstr ""
+
+#: crates/hv-app/ui/common/table.slint:162
+msgid "Drag to resize the column; double-click for its automatic width"
+msgstr ""
+
+#: crates/hv-app/ui/common/status.slint:119
+msgid "Errors in the log: {}. Open the log"
+msgstr ""
+
+#: crates/hv-app/ui/common/status.slint:132
+msgid "Errors: {}"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:393
+msgid "Findings"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:339
+msgid "Fix these first"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:202
+msgid "Fix:"
+msgstr ""
+
+#: crates/hv-app/ui/common/toast.slint:184
+msgid "For 1 day"
+msgstr ""
+
+#: crates/hv-app/ui/common/toast.slint:177
+msgid "For 1 hour"
+msgstr ""
+
+#: crates/hv-app/ui/settings/general.slint:25
+msgid "General"
+msgstr ""
+
+#: crates/hv-app/ui/app.slint:92
+msgid "Harness"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:474
+msgid "Hide the rubric"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:454
+msgid "How the score is computed"
+msgstr ""
+
+#: crates/hv-app/ui/common/status.slint:95
+msgid "Installing the update"
+msgstr ""
+
+#: crates/hv-app/ui/settings/general.slint:36
+msgid "Language"
+msgstr ""
+
+#: crates/hv-app/ui/settings/general.slint:50
+msgid "Light, dark, or the same as the system."
+msgstr ""
+
+#: crates/hv-app/ui/app.slint:113
+msgid "Maps"
+msgstr ""
+
+#: crates/hv-app/ui/common/toast.slint:199
+msgid "Never for this kind"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:363
+msgid "No comparison"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:445
+msgid "No findings of this severity."
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:444
+msgid "No findings. Every rule that applies passes."
+msgstr ""
+
+#: crates/hv-app/ui/dialogs/repo.slint:55
+msgid "Not a harness"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:461
+msgid "Not measured:"
+msgstr ""
+
+#: crates/hv-app/ui/settings/general.slint:31
+msgid "Not saved"
+msgstr ""
+
+#: crates/hv-app/ui/common/status.slint:141
+msgid "Open About"
+msgstr ""
+
+#: crates/hv-app/ui/app.slint:167
+msgid "Open a repository"
+msgstr ""
+
+#: crates/hv-core/src/view/assess.rs:327
+msgid "Open a repository to see how its harness scores."
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:278
+msgid "Open another repository"
+msgstr ""
+
+#: crates/hv-app/ui/common/status.slint:120
+msgid "Open the log"
+msgstr ""
+
+#: crates/hv-app/ui/app.slint:127
+msgid "Operations"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:307
+msgid "Overall score {} out of 100"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:371
+msgid "Overall {0} before, {1} now"
+msgstr ""
+
+#: crates/hv-app/ui/app.slint:106
+msgid "Plan"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:291
+msgid "Purposes: {}"
+msgstr ""
+
+#: crates/hv-app/ui/dialogs/repo.slint:69
+msgid "Recent"
+msgstr ""
+
+#: crates/hv-app/ui/app.slint:175
+msgid "Reload"
+msgstr ""
+
+#: crates/hv-app/ui/settings/general.slint:62
+msgid "Renderer"
+msgstr ""
+
+#: crates/hv-core/src/view/settings.rs:44
+msgid "Same as the system"
+msgstr ""
+
+#: crates/hv-app/ui/app.slint:176
+msgid "Scan the repository again"
+msgstr ""
+
+#: crates/hv-app/ui/app.slint:142
+msgid "Settings"
+msgstr ""
+
+#: crates/hv-app/ui/settings/general.slint:76
+msgid "Settings, caches and the log. Set HV_HOME to move it."
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:224
+msgid "Show in the harness"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:474
+msgid "Show the rubric"
+msgstr ""
+
+#: crates/hv-app/ui/app.slint:134
+msgid "Skills"
+msgstr ""
+
+#: crates/hv-app/ui/common/toast.slint:70
+msgid "Snooze"
+msgstr ""
+
+#: crates/hv-app/ui/settings/general.slint:63
+msgid "Software drawing works without a GPU driver. Takes effect the next time the app starts."
+msgstr ""
+
+#: crates/hv-app/ui/settings/general.slint:37
+msgid "The language of the window. Changes at once."
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:295
+msgid "The last rebuild failed"
+msgstr ""
+
+#: crates/hv-core/src/view/assess.rs:358
+msgid "The last rebuild failed; this is the assessment from before it."
+msgstr ""
+
+#: crates/hv-app/src/worker.rs:223
+msgid "The scan failed: {}"
+msgstr ""
+
+#: crates/hv-core/src/view/settings.rs:93
+msgid "The settings could not be saved."
+msgstr ""
+
+#: crates/hv-app/ui/settings/general.slint:49
+msgid "Theme"
+msgstr ""
+
+#: crates/hv-core/src/view/assess.rs:340
+msgid "This folder has no .claude/ folder, so there is no harness to assess."
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:276
+msgid "This repository cannot be assessed"
+msgstr ""
+
+#: crates/hv-app/ui/dialogs/confirm.slint:33
+msgid "Type {} to confirm."
+msgstr ""
+
+#: crates/hv-app/ui/common/toast.slint:191
+msgid "Until restart"
+msgstr ""
+
+#: crates/hv-app/ui/common/status.slint:96
+msgid "Update {} available"
+msgstr ""
+
+#: crates/hv-app/ui/common/status.slint:94
+msgid "Updating: {}%"
+msgstr ""
+
+#: crates/hv-app/ui/common/status.slint:146
+msgid "Version {}"
+msgstr ""
+
+#: crates/hv-app/ui/common/status.slint:98
+msgid "Version {} is available. Open About to update."
+msgstr ""
+
+#: crates/hv-app/ui/common/status.slint:140
+msgid "Version {}. Open About"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:376
+msgid "fixed"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:94
+msgid "high"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:95
+msgid "info"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:95
+msgid "low"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:94
+msgid "medium"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:150
+msgid "n/a"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:376
+msgid "new"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:157
+msgid "nothing to assess"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:310
+msgid "overall, out of 100"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:353
+msgid "{0} (x{1}, effort {2}, overall after {3})"
+msgstr ""
+
+#: crates/hv-app/ui/app.slint:48
+msgid "{} - harness-view"
+msgstr ""
+
+#: crates/hv-app/src/worker.rs:222
+msgid "{} does not exist or cannot be read."
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:157
+msgid "{} findings"
+msgstr ""
+
+#: crates/hv-app/src/worker.rs:218
+msgid "{} has no .claude/ folder. Choose the root of a repository that ran harness-bootstrap."
+msgstr ""
+
+#: crates/hv-core/src/view/assess.rs:304
+msgid "{} is not a report written by harness-view assess --json."
+msgstr ""
+
+#: crates/hv-app/ui/common/table.slint:56
+msgid "{}, sorted ascending"
+msgstr ""
+
+#: crates/hv-app/ui/common/table.slint:56
+msgid "{}, sorted descending"
+msgstr ""
+
+#: crates/hv-app/ui/common/status.slint:97
+msgid "{}. Open About"
+msgstr ""
+
+#: crates/hv-app/ui/pages/assess.slint:150
+msgid "{}/100"
+msgstr ""

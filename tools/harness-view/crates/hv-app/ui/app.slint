@@ -1,0 +1,247 @@
+// The window: navigation pane, title row with the repository picker, one page at a time, the
+// dialogs, toasts and the tooltip layer (ADR 0002). This file only places things: every page,
+// section and dialog lives in its own file with its own global, re-exported below so Rust can
+// reach it. Hidden pages sit under `if Nav.page == N` and cost nothing.
+
+import { Palette } from "std-widgets.slint";
+import { Theme, InputMode, Motion } from "common/theme.slint";
+import { NavItem } from "common/nav.slint";
+import { Btn, ActBtn } from "common/button.slint";
+import { TipHost, TipLayer } from "common/tip.slint";
+import { Toast } from "common/toast.slint";
+import { StatusBar } from "common/status.slint";
+import { Nav, Repo, Selection, Dialogs, Toasts, StatusBarState } from "globals.slint";
+
+import { HarnessPage, HarnessState } from "pages/harness.slint";
+import { AssessPage, AssessState } from "pages/assess.slint";
+import { PlanPage, PlanState } from "pages/plan.slint";
+import { MapsPage, MapsState } from "pages/maps.slint";
+import { ActivityPage, ActivityState } from "pages/activity.slint";
+import { OperationsPage, OperationsState } from "pages/operations.slint";
+import { SkillsPage, SkillsState } from "pages/skills.slint";
+import { SettingsPage, SettingsState } from "pages/settings.slint";
+import { AboutPage, AboutState } from "pages/about.slint";
+
+import { SettingsGeneralState } from "settings/general.slint";
+import { SettingsUpdatesState } from "settings/updates.slint";
+import { SettingsActivityState } from "settings/activity.slint";
+import { SettingsSkillsState } from "settings/skills.slint";
+import { DetailState } from "parts/detail.slint";
+
+import { RepoDialog, RepoDialogState } from "dialogs/repo.slint";
+import { ConfirmDialog, ConfirmDialogState } from "dialogs/confirm.slint";
+import { StepsDialog, StepsDialogState } from "dialogs/steps.slint";
+import { RosterDialog, RosterDialogState } from "dialogs/roster.slint";
+import { ReferenceDialog, ReferenceDialogState } from "dialogs/reference.slint";
+import { InstructionDialog, InstructionDialogState } from "dialogs/instruction.slint";
+import { UpdateDialog, UpdateDialogState } from "dialogs/update.slint";
+import { OpPlanDialog, OpPlanDialogState } from "dialogs/op-plan.slint";
+import { OpRunDialog, OpRunDialogState } from "dialogs/op-run.slint";
+
+export { Theme, Motion, Nav, Repo, Selection, Dialogs, Toasts, StatusBarState, TipHost }
+export { HarnessState, AssessState, PlanState, MapsState, ActivityState, OperationsState, SkillsState, SettingsState, AboutState }
+export { SettingsGeneralState, SettingsUpdatesState, SettingsActivityState, SettingsSkillsState, DetailState }
+export { RepoDialogState, ConfirmDialogState, StepsDialogState, RosterDialogState, ReferenceDialogState }
+export { InstructionDialogState, UpdateDialogState, OpPlanDialogState, OpRunDialogState }
+
+export component AppWindow inherits Window {
+    title: Repo.open ? @tr("{} - harness-view", Repo.name) : "harness-view";
+    icon: @image-url("../../../assets/icon-64.png");
+    preferred-width: 1280px;
+    preferred-height: 800px;
+    min-width: 360px;
+    min-height: 480px;
+    background: Palette.background;
+    // "system", "light" or "dark".
+    in property <string> theme: "system";
+    in property <string> ui-font;
+    default-font-family: ui-font;
+    changed theme => {
+        Palette.color-scheme = theme == "dark" ? ColorScheme.dark : theme == "light" ? ColorScheme.light : ColorScheme.unknown;
+    }
+    init => {
+        Palette.color-scheme = theme == "dark" ? ColorScheme.dark : theme == "light" ? ColorScheme.light : ColorScheme.unknown;
+    }
+
+    property <bool> wide: root.width >= Theme.wide-from;
+    property <bool> narrow: root.width < Theme.narrow-below;
+
+    callback open-repo-dialog();
+    open-repo-dialog => {
+        Dialogs.open = "repo";
+    }
+
+    // Placed (x and y set), so the window's size never depends on what the layout prefers: the
+    // breakpoints read the window's width, and the layout follows it.
+    VerticalLayout {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        HorizontalLayout {
+            // The navigation pane: full from 1008 px, icons only from 640 px, a row below that.
+            if !narrow: Rectangle {
+                background: Theme.pane;
+                width: wide ? nav.preferred-width : 56px;
+                nav := VerticalLayout {
+                    padding: 8px;
+                    spacing: 2px;
+                    NavItem {
+                        compact: !wide;
+                        icon: @image-url("icons/share.svg");
+                        text: @tr("Harness");
+                        selected: Nav.page == 0;
+                        clicked => { Nav.navigate(0); }
+                    }
+                    NavItem {
+                        compact: !wide;
+                        icon: @image-url("icons/clipboard-document-check.svg");
+                        text: @tr("Assess");
+                        selected: Nav.page == 1;
+                        clicked => { Nav.navigate(1); }
+                    }
+                    if Nav.has-plan: NavItem {
+                        compact: !wide;
+                        icon: @image-url("icons/list-bullet.svg");
+                        text: @tr("Plan");
+                        selected: Nav.page == 2;
+                        clicked => { Nav.navigate(2); }
+                    }
+                    NavItem {
+                        compact: !wide;
+                        icon: @image-url("icons/map.svg");
+                        text: @tr("Maps");
+                        selected: Nav.page == 3;
+                        clicked => { Nav.navigate(3); }
+                    }
+                    NavItem {
+                        compact: !wide;
+                        icon: @image-url("icons/bolt.svg");
+                        text: @tr("Activity");
+                        selected: Nav.page == 4;
+                        clicked => { Nav.navigate(4); }
+                    }
+                    NavItem {
+                        compact: !wide;
+                        icon: @image-url("icons/command-line.svg");
+                        text: @tr("Operations");
+                        selected: Nav.page == 5;
+                        clicked => { Nav.navigate(5); }
+                    }
+                    NavItem {
+                        compact: !wide;
+                        icon: @image-url("icons/puzzle-piece.svg");
+                        text: @tr("Skills");
+                        selected: Nav.page == 6;
+                        clicked => { Nav.navigate(6); }
+                    }
+                    Rectangle { vertical-stretch: 1; }
+                    NavItem {
+                        compact: !wide;
+                        icon: @image-url("icons/cog-6-tooth.svg");
+                        text: @tr("Settings");
+                        selected: Nav.page == 7;
+                        clicked => { Nav.navigate(7); }
+                    }
+                    NavItem {
+                        compact: !wide;
+                        icon: @image-url("icons/information-circle.svg");
+                        text: @tr("About");
+                        selected: Nav.page == 8;
+                        clicked => { Nav.navigate(8); }
+                    }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                // The title row: the repository picker on every page.
+                Rectangle {
+                    background: Theme.surface;
+                    border-width: 0px;
+                    HorizontalLayout {
+                        padding: 8px;
+                        padding-left: 16px;
+                        spacing: 8px;
+                        Btn {
+                            icon: @image-url("icons/folder-open.svg");
+                            text: Repo.open ? Repo.name : @tr("Open a repository");
+                            tip: Repo.open ? Repo.root : @tr("Choose the repository to look at");
+                            busy: Repo.busy;
+                            clicked => { root.open-repo-dialog(); }
+                        }
+                        if Repo.open: ActBtn {
+                            kind: "subtle";
+                            icon: @image-url("icons/arrow-path.svg");
+                            text: @tr("Reload");
+                            tip: @tr("Scan the repository again");
+                            clicked => { Repo.reload(); }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                }
+                Rectangle {
+                    vertical-stretch: 1;
+                    if Nav.page == 0: HarnessPage { }
+                    if Nav.page == 1: AssessPage { }
+                    if Nav.page == 2: PlanPage { }
+                    if Nav.page == 3: MapsPage { }
+                    if Nav.page == 4: ActivityPage { }
+                    if Nav.page == 5: OperationsPage { }
+                    if Nav.page == 6: SkillsPage { }
+                    if Nav.page == 7: SettingsPage { }
+                    if Nav.page == 8: AboutPage { }
+                }
+                // Below 640 px the navigation is a row of icons at the bottom.
+                if narrow: Rectangle {
+                    background: Theme.pane;
+                    HorizontalLayout {
+                        padding: 4px;
+                        spacing: 2px;
+                        alignment: space-around;
+                        NavItem { compact: true; icon: @image-url("icons/share.svg"); text: @tr("Harness"); selected: Nav.page == 0; clicked => { Nav.navigate(0); } }
+                        NavItem { compact: true; icon: @image-url("icons/clipboard-document-check.svg"); text: @tr("Assess"); selected: Nav.page == 1; clicked => { Nav.navigate(1); } }
+                        NavItem { compact: true; icon: @image-url("icons/map.svg"); text: @tr("Maps"); selected: Nav.page == 3; clicked => { Nav.navigate(3); } }
+                        NavItem { compact: true; icon: @image-url("icons/bolt.svg"); text: @tr("Activity"); selected: Nav.page == 4; clicked => { Nav.navigate(4); } }
+                        NavItem { compact: true; icon: @image-url("icons/command-line.svg"); text: @tr("Operations"); selected: Nav.page == 5; clicked => { Nav.navigate(5); } }
+                        NavItem { compact: true; icon: @image-url("icons/cog-6-tooth.svg"); text: @tr("Settings"); selected: Nav.page == 7; clicked => { Nav.navigate(7); } }
+                    }
+                }
+            }
+        }
+        StatusBar {
+            compact: narrow;
+            version: StatusBarState.version;
+            errors: StatusBarState.errors;
+            update-state: StatusBarState.update-state;
+            update-version: StatusBarState.update-version;
+            version-clicked => { Nav.navigate(8); }
+        }
+    }
+
+    // Dialogs, one at a time, over everything.
+    if Dialogs.open == "repo": RepoDialog { full: narrow; close => { Dialogs.open = ""; } }
+    if Dialogs.open == "confirm": ConfirmDialog { full: narrow; }
+    if Dialogs.open == "steps": StepsDialog { full: narrow; close => { Dialogs.open = ""; } }
+    if Dialogs.open == "roster": RosterDialog { full: narrow; close => { Dialogs.open = ""; } }
+    if Dialogs.open == "reference": ReferenceDialog { full: narrow; close => { Dialogs.open = ""; } }
+    if Dialogs.open == "instruction": InstructionDialog { full: narrow; close => { Dialogs.open = ""; } }
+    if Dialogs.open == "update": UpdateDialog { full: narrow; close => { Dialogs.open = ""; } }
+    if Dialogs.open == "op-plan": OpPlanDialog { full: narrow; close => { Dialogs.open = ""; } }
+    if Dialogs.open == "op-run": OpRunDialog { full: narrow; close => { Dialogs.open = ""; } }
+
+    // Toasts, newest at the bottom right.
+    VerticalLayout {
+        x: root.width - self.width - 16px;
+        y: root.height - self.height - 40px;
+        width: min(420px, root.width - 32px);
+        spacing: 8px;
+        for t[i] in Toasts.list: Toast {
+            toast: t;
+            narrow: narrow;
+            dismiss => { Toasts.dismiss(i); }
+        }
+    }
+
+    // Last, so the tooltip is drawn over everything and kept inside the window.
+    TipLayer { }
+}

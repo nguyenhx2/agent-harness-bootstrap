@@ -183,7 +183,7 @@ mod tests {
         .unwrap();
         assert_eq!(c.recent_roots.len(), MAX_RECENT);
         assert_eq!(c.recent_roots[0], PathBuf::from("/r3"));
-        assert_eq!(c.recent_roots.iter().filter(|r| **r == PathBuf::from("/r3")).count(), 1);
+        assert_eq!(c.recent_roots.iter().filter(|r| r.as_path() == Path::new("/r3")).count(), 1);
         assert_eq!(Config::load_from(&p), c);
         assert!(!c.repo(Path::new("/r3")).activity, "activity must be off by default");
         let _ = std::fs::remove_dir_all(&d);

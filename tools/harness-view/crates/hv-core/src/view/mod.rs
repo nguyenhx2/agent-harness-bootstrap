@@ -39,6 +39,9 @@ pub enum Placeholder {
     Failed(String),
 }
 
+/// A page's named presets: a name and the function that fills the view.
+pub type Presets<V> = &'static [(&'static str, fn() -> V)];
+
 /// The contract every page implements in `hv_core::view::<page>`.
 pub trait PageView {
     /// Filters, selection, sort; lives on the worker.
@@ -61,7 +64,7 @@ pub trait PageView {
     /// The view when there is no snapshot (an addition to the plan's trait; see ADR 0002 note).
     fn placeholder(p: Placeholder) -> Self::View;
     /// Named states for screenshots and review, filled from fixture data, never from the machine.
-    fn presets() -> &'static [(&'static str, fn() -> Self::View)];
+    fn presets() -> Presets<Self::View>;
 }
 
 /// What a page may read besides the snapshot.
@@ -186,7 +189,9 @@ pub struct States {
     pub about: about::State,
 }
 
-/// A built view, tagged by the part of the window it is for.
+/// A built view, tagged by the part of the window it is for. Moved once from the worker to the
+/// UI thread, so the size difference between pages costs nothing worth a box.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone)]
 pub enum Built {
     Harness(harness::View),

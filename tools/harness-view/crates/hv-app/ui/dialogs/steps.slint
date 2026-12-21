@@ -1,0 +1,12 @@
+// A stub of the skeleton slice; slice B2 owns this file. ui/app.slint shows `StepsDialog` while
+// `Dialogs.open == "steps"` and re-exports `StepsDialogState`.
+
+import { MetaDialog } from "../common/dialog.slint";
+
+export global StepsDialogState {
+    in property <string> title;
+}
+
+export component StepsDialog inherits MetaDialog {
+    title: StepsDialogState.title;
+}

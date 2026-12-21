@@ -1,0 +1,12 @@
+// A stub of the skeleton slice; slice B3 owns this file. ui/app.slint shows `OpRunDialog` while
+// `Dialogs.open == "op-run"` and re-exports `OpRunDialogState`.
+
+import { MetaDialog } from "../common/dialog.slint";
+
+export global OpRunDialogState {
+    in property <string> title;
+}
+
+export component OpRunDialog inherits MetaDialog {
+    title: OpRunDialogState.title;
+}

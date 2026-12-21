@@ -1,0 +1,48 @@
+// Globals shared by more than one part of the window (ADR 0002). A page reads and writes only
+// its own `<Page>State` global (in its own file); these are the few that are truly shared.
+
+import { ToastView } from "common/toast.slint";
+
+// Which page is on screen. Order: Harness 0, Assess 1, Plan 2, Maps 3, Activity 4,
+// Operations 5, Skills 6, Settings 7, About 8 (hv_core::view::PageId).
+export global Nav {
+    in-out property <int> page: 1;
+    // Plan is listed only when the repository has docs/tasks/master-plan.md.
+    in property <bool> has-plan;
+    callback navigate(int);
+}
+
+// The open repository, shown in the title row of every page.
+export global Repo {
+    in property <bool> open;
+    in property <string> name;
+    in property <string> root;
+    // Set while a repository is being opened.
+    in property <bool> busy;
+    callback reload();
+}
+
+// The node selected on the Harness page; the detail pane (B1) and the Assess page's "show the
+// node" both use it.
+export global Selection {
+    in-out property <string> node;
+    callback select(string);
+}
+
+// Which dialog is open: "" for none, else repo, confirm, steps, roster, reference, instruction,
+// update, op-plan, op-run.
+export global Dialogs {
+    in-out property <string> open;
+}
+
+export global Toasts {
+    in property <[ToastView]> list;
+    callback dismiss(int);
+}
+
+export global StatusBarState {
+    in property <string> version;
+    in property <int> errors;
+    in property <string> update-state;
+    in property <string> update-version;
+}

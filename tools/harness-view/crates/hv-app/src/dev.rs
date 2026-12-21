@@ -1,0 +1,105 @@
+//! Development variables (ADR 0009), read only in debug builds: in a release build every
+//! function here returns "nothing set", so they are not an attack surface.
+//!
+//! | Variable | Effect |
+//! |---|---|
+//! | `HV_DEV_PRESET=<page>[:<state>]` | open on that page in that preset (`assess:empty`, `dialog:repo`) |
+//! | `HV_DEV_LANG`, `HV_DEV_THEME`, `HV_DEV_SIZE=<w>x<h>` | language, light or dark, window size |
+//! | `HV_DEV_BACKGROUND=1` | draw without showing a window on screen |
+//! | `HV_DEV_SNAPSHOT=<file.png>` | write the window to that file, then exit |
+//!
+//! A preset fills the page from fixture data and starts no worker, so it never reads the machine.
+
+use crate::convert::s;
+use crate::state::UiState;
+use crate::{AppWindow, Dialogs, Nav, Repo, RepoDialogState};
+use hv_core::view::PageId;
+use slint::ComponentHandle;
+use std::path::PathBuf;
+
+#[derive(Debug, Default, Clone)]
+pub struct Dev {
+    pub preset: Option<(String, String)>,
+    pub lang: Option<String>,
+    pub theme: Option<String>,
+    pub size: Option<(u32, u32)>,
+    pub background: bool,
+    pub snapshot: Option<PathBuf>,
+}
+
+fn var(name: &str) -> Option<String> {
+    if !cfg!(debug_assertions) {
+        return None;
+    }
+    std::env::var(name).ok().filter(|v| !v.is_empty())
+}
+
+pub fn read() -> Dev {
+    Dev {
+        preset: var("HV_DEV_PRESET").map(|p| match p.split_once(':') {
+            Some((page, state)) => (page.to_string(), state.to_string()),
+            None => (p, "normal".to_string()),
+        }),
+        lang: var("HV_DEV_LANG"),
+        theme: var("HV_DEV_THEME"),
+        size: var("HV_DEV_SIZE").and_then(|v| {
+            let (w, h) = v.split_once('x')?;
+            Some((w.trim().parse().ok()?, h.trim().parse().ok()?))
+        }),
+        background: var("HV_DEV_BACKGROUND").is_some(),
+        snapshot: var("HV_DEV_SNAPSHOT").map(PathBuf::from),
+    }
+}
+
+/// Show `page` in its preset `state`. Returns false when there is no such preset.
+pub fn apply_preset(ui: &AppWindow, st: &mut UiState, page: &str, state: &str) -> bool {
+    if page == "dialog" {
+        if state == "repo" {
+            st.recent.sync(vec![s("/home/user/work/example-repo"), s("/home/user/work/docs-site")]);
+            ui.global::<RepoDialogState>().set_recent(st.recent.model());
+        }
+        ui.global::<Dialogs>().set_open(s(state));
+        return true;
+    }
+    let Some(views) = hv_core::view::preset(page, state) else { return false };
+    let id = match page {
+        "detail" | "editors" => PageId::Harness,
+        other => PageId::parse(other).unwrap_or(PageId::Assess),
+    };
+    ui.global::<Nav>().set_page(id.index());
+    if !matches!(state, "empty" | "loading") {
+        let repo = ui.global::<Repo>();
+        repo.set_open(true);
+        repo.set_name(s("example-repo"));
+        repo.set_root(s("/home/user/work/example-repo"));
+    }
+    crate::pages::apply(ui, st, u64::MAX, views);
+    true
+}
+
+/// Write the window to `out` once it has been drawn, then quit.
+pub fn snapshot_later(ui: &AppWindow, out: PathBuf) {
+    let weak = ui.as_weak();
+    slint::Timer::single_shot(std::time::Duration::from_millis(1500), move || {
+        let Some(ui) = weak.upgrade() else { return };
+        match ui.window().take_snapshot() {
+            Ok(shot) => {
+                if let Err(e) = write_png(&out, shot.width(), shot.height(), shot.as_bytes()) {
+                    hv_core::log::error(format!("dev snapshot {}: {e}", out.display()));
+                    eprintln!("harness-view-app: snapshot failed: {e}");
+                }
+            }
+            Err(e) => eprintln!("harness-view-app: snapshot failed: {e}"),
+        }
+        let _ = slint::quit_event_loop();
+    });
+}
+
+fn write_png(path: &std::path::Path, w: u32, h: u32, rgba: &[u8]) -> Result<(), Box<dyn std::error::Error>> {
+    let file = std::io::BufWriter::new(std::fs::File::create(path)?);
+    let mut enc = png::Encoder::new(file, w, h);
+    enc.set_color(png::ColorType::Rgba);
+    enc.set_depth(png::BitDepth::Eight);
+    enc.write_header()?.write_image_data(rgba)?;
+    Ok(())
+}

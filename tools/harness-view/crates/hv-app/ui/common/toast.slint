@@ -1,0 +1,208 @@
+// Adapted from ccsk (MIT), ui/app.slint.
+
+import { Palette } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Icon } from "icon.slint";
+import { TipTrigger } from "tip.slint";
+import { Btn } from "button.slint";
+
+// An error or warning the user should know about, one per kind: what happened in plain words,
+// how often, and the error as logged in the message's tooltip.
+export struct ToastView {
+    // What raised it, so Rust can tell toasts apart ("scan", "update", ...).
+    kind: string,
+    // "caution" | "critical".
+    severity: string,
+    title: string,
+    message: string,
+    // The error as logged; shown on hover over the message and read out as the description.
+    details: string,
+    // "3 times", or empty.
+    count: string,
+}
+
+// As wide as its text, up to the room it is given; its buttons wrap between buttons.
+export component Toast inherits Rectangle {
+    in property <ToastView> toast;
+    // A narrow window: the message and buttons start under the icon, for room.
+    in property <bool> narrow;
+    // The first button (such as "Open the log"); empty: none.
+    in property <string> action-text: @tr("Open the log");
+    in property <image> action-icon: @image-url("../icons/document-text.svg");
+    // Offer Snooze (for one hour, one day, until restart, never for this kind).
+    in property <bool> can-snooze;
+    callback action;
+    callback dismiss;
+    // 0 one hour, 1 one day, 2 until restart, 3 never for this kind.
+    callback snooze(int);
+    property <bool> choosing;
+    property <length> indent: narrow ? 0px : 28px;
+    property <color> tint: toast.severity == "caution" ? Theme.caution : Theme.critical;
+
+    vertical-stretch: 0;
+    border-radius: 8px;
+    background: Palette.background;
+    drop-shadow-blur: 16px;
+    drop-shadow-offset-y: 4px;
+    drop-shadow-color: #00000038;
+    accessible-role: text;
+    accessible-label: toast.count != "" ? toast.title + ". " + toast.message + " (" + toast.count + ")" : toast.title + ". " + toast.message;
+    accessible-description: toast.details;
+
+    Rectangle {
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Theme.card-border;
+        background: toast.severity == "caution" ? Theme.info-caution-bg : Theme.info-critical-bg;
+    }
+    // Measures only: the button labels, for the flexbox below (a Btn is its label, 12 px padding
+    // each side, and 16 px icon and 8 px spacing when it has an icon). Text, not hidden buttons,
+    // so nothing invisible joins the focus chain.
+    Rectangle {
+        width: 0px;
+        height: 0px;
+        visible: false;
+        m-action := Text {
+            text: root.action-text;
+            font-size: 14px;
+        }
+        m-snooze := Text {
+            text: @tr("Snooze");
+            font-size: 14px;
+        }
+        m-dismiss := Text {
+            text: @tr("Dismiss");
+            font-size: 14px;
+        }
+    }
+    VerticalLayout {
+        padding: 12px;
+        padding-left: 16px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 12px;
+            Icon {
+                cross-axis-self-alignment: center;
+                tint: root.tint;
+                source: toast.severity == "caution" ? @image-url("../icons/exclamation-triangle.svg") : @image-url("../icons/exclamation-circle.svg");
+            }
+            Text {
+                text: toast.title;
+                font-weight: 600;
+                font-size: 14px;
+                vertical-alignment: center;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+                accessible-role: none;
+            }
+            if toast.count != "": Rectangle {
+                cross-axis-self-alignment: center;
+                horizontal-stretch: 0;
+                border-radius: 10px;
+                background: root.tint.with-alpha(0.16);
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    padding-top: 2px;
+                    padding-bottom: 2px;
+                    Text {
+                        text: toast.count;
+                        font-size: 12px;
+                        font-weight: 600;
+                        color: root.tint;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+                }
+            }
+        }
+        // Indented to the title's left edge (icon 16 + spacing 12).
+        HorizontalLayout {
+            padding-left: root.indent;
+            msg := Text {
+                text: toast.message;
+                font-size: 14px;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+                accessible-role: none;
+                msg-touch := TouchArea { }
+                TipTrigger {
+                    tip: toast.details;
+                    hovered: msg-touch.has-hover;
+                    ax: msg.absolute-position.x;
+                    ay: msg.absolute-position.y;
+                    ah: msg.height;
+                }
+            }
+        }
+        HorizontalLayout {
+            padding-left: root.indent;
+            // A flexbox asks for less than one line of its buttons: ask for the line.
+            FlexboxLayout {
+                preferred-width: (root.action-text != "" ? m-action.preferred-width + (root.action-icon.width > 0 ? 24px : 0px) + 24px + 8px : 0px) + (root.can-snooze ? m-snooze.preferred-width + 48px + 8px : 0px) + m-dismiss.preferred-width + 24px;
+                spacing-horizontal: 8px;
+                spacing-vertical: 8px;
+                alignment: start;
+                if root.action-text != "": Btn {
+                    icon: root.action-icon;
+                    text: root.action-text;
+                    clicked => {
+                        root.action();
+                    }
+                }
+                if root.can-snooze: Btn {
+                    icon: root.choosing ? @image-url("../icons/chevron-up.svg") : @image-url("../icons/chevron-down.svg");
+                    text: @tr("Snooze");
+                    clicked => {
+                        root.choosing = !root.choosing;
+                    }
+                }
+                Btn {
+                    text: @tr("Dismiss");
+                    clicked => {
+                        root.dismiss();
+                    }
+                }
+            }
+        }
+        if root.choosing && root.can-snooze: HorizontalLayout {
+            padding-left: root.indent;
+            FlexboxLayout {
+                preferred-width: s-hour.min-width + s-day.min-width + s-restart.min-width + s-never.min-width + 3 * 8px;
+                spacing-horizontal: 8px;
+                spacing-vertical: 8px;
+                alignment: start;
+                s-hour := Btn {
+                    icon: @image-url("../icons/clock.svg");
+                    text: @tr("For 1 hour");
+                    clicked => {
+                        root.choosing = false;
+                        root.snooze(0);
+                    }
+                }
+                s-day := Btn {
+                    text: @tr("For 1 day");
+                    clicked => {
+                        root.choosing = false;
+                        root.snooze(1);
+                    }
+                }
+                s-restart := Btn {
+                    text: @tr("Until restart");
+                    clicked => {
+                        root.choosing = false;
+                        root.snooze(2);
+                    }
+                }
+                s-never := Btn {
+                    icon: @image-url("../icons/no-symbol.svg");
+                    text: @tr("Never for this kind");
+                    clicked => {
+                        root.choosing = false;
+                        root.snooze(3);
+                    }
+                }
+            }
+        }
+    }
+}

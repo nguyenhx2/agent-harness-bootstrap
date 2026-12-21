@@ -1,0 +1,88 @@
+// Adapted from ccsk (MIT), ui/app.slint.
+
+import { Theme } from "theme.slint";
+import { RowAction } from "button.slint";
+
+// The modal dialog frame: a scrim over the window (a click on it closes), and a card with a
+// title, an optional subtitle, a close button and the content (the children). Esc closes.
+// Place it over the window (it fills its parent) under `if Dialogs.<name>:`; call `focus()` on it
+// after opening so Esc works before anything inside has the focus.
+// `full` (narrow windows): the card takes the whole window.
+export component MetaDialog inherits Rectangle {
+    in property <bool> full;
+    in property <string> title;
+    in property <string> subtitle;
+    // The card's width when the window has room; the window's width less 32 px otherwise.
+    in property <length> card-w: 560px;
+    // The width its content gets.
+    out property <length> content-w: card.width - 40px;
+    callback close();
+    background: Theme.scrim;
+    forward-focus: keys;
+    TouchArea {
+        clicked => {
+            root.close();
+        }
+    }
+    property <length> top: full ? 0px : max(24px, root.height * 0.08);
+    card := Rectangle {
+        width: full ? root.width : min(root.card-w, root.width - 32px);
+        height: full ? root.height : min(lay.preferred-height, root.height - 2 * top);
+        x: (root.width - self.width) / 2;
+        y: top;
+        border-radius: full ? 0px : 8px;
+        border-width: full ? 0px : 1px;
+        border-color: Theme.stroke;
+        background: Theme.surface;
+        drop-shadow-blur: 32px;
+        drop-shadow-offset-y: 8px;
+        drop-shadow-color: #00000059;
+        accessible-role: groupbox;
+        accessible-label: root.title;
+        accessible-description: root.subtitle;
+        // Takes the clicks, so a click on the card does not reach the scrim.
+        TouchArea { }
+        keys := FocusScope {
+            capture-key-pressed(e) => {
+                if (e.text == Key.Escape) {
+                    root.close();
+                    return accept;
+                }
+                reject
+            }
+            lay := VerticalLayout {
+                padding: 20px;
+                spacing: 16px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 4px;
+                        Text {
+                            text: root.title;
+                            font-size: 20px;
+                            font-weight: 600;
+                            wrap: word-wrap;
+                            accessible-role: none;
+                        }
+                        if root.subtitle != "": Text {
+                            text: root.subtitle;
+                            font-size: 12px;
+                            color: Theme.muted-text;
+                            wrap: word-wrap;
+                            accessible-role: none;
+                        }
+                    }
+                    RowAction {
+                        icon: @image-url("../icons/x-mark.svg");
+                        label: @tr("Close (Esc)");
+                        clicked => {
+                            root.close();
+                        }
+                    }
+                }
+                @children
+            }
+        }
+    }
+}

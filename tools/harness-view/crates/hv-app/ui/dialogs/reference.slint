@@ -1,0 +1,12 @@
+// A stub of the skeleton slice; slice B2 owns this file. ui/app.slint shows `ReferenceDialog` while
+// `Dialogs.open == "reference"` and re-exports `ReferenceDialogState`.
+
+import { MetaDialog } from "../common/dialog.slint";
+
+export global ReferenceDialogState {
+    in property <string> title;
+}
+
+export component ReferenceDialog inherits MetaDialog {
+    title: ReferenceDialogState.title;
+}

@@ -1,0 +1,154 @@
+// Adapted from ccsk (MIT), ui/app.slint.
+//
+// Semantic colours by purpose, for dark and light (Fluent system fill colours), the focus ring,
+// and the window breakpoints. Type ramp (Fluent): Caption 12, Body 14, Body Strong 14/600,
+// Subtitle 20/600, Title 28/600. Spacing scale: 4, 8, 12, 16, 24. Corner radius: 4 (controls),
+// 8 (cards).
+//
+// Dark or light follows `Palette.color-scheme` (std-widgets): the app sets it to
+// `ColorScheme.dark`, `ColorScheme.light` or `ColorScheme.unknown` (follow the system), and every
+// token here follows.
+
+import { Palette } from "std-widgets.slint";
+
+// True after a key press, false after a pointer press: focus rings show only for keyboard use.
+export global InputMode {
+    in-out property <bool> keyboard: false;
+}
+
+// The system asks for less motion (Windows animation effects off): nothing spins then.
+export global Motion {
+    in property <bool> reduce;
+}
+
+export global Theme {
+    out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+
+    // Breakpoints of the window width: the navigation pane is full at `wide-from` and wider,
+    // icons only from `narrow-below` up, and a single column below `narrow-below`.
+    out property <length> narrow-below: 640px;
+    out property <length> wide-from: 1008px;
+
+    // Status colours (Fluent): blue, amber, green, red, grey. Never used alone: an icon and a
+    // word go with each.
+    out property <color> attention: dark ? #60cdff : #005fb7;
+    out property <color> caution: dark ? #fce100 : #9d5d00;
+    out property <color> success: dark ? #6ccb5f : #0f7b0f;
+    out property <color> critical: dark ? #ff99a4 : #c42b1c;
+    out property <color> neutral: dark ? #9d9d9d : #6e6e6e;
+    out property <color> muted-text: dark ? #c5c5c5 : #5c5c5c;
+
+    out property <color> card: dark ? #ffffff0d : #ffffffb3;
+    out property <color> card-border: dark ? #0000001a : #0000000f;
+    out property <color> stroke: dark ? #ffffff14 : #0000001a;
+    out property <color> subtle-hover: dark ? #ffffff0f : #00000009;
+    out property <color> subtle-pressed: dark ? #ffffff0a : #00000006;
+    out property <color> selected-fill: dark ? #ffffff15 : #0000000c;
+    out property <color> pane: dark ? #202020 : #f3f3f3;
+    // Opaque surfaces: dialogs, drop-downs and the window-drawn tooltip.
+    out property <color> surface: dark ? #2b2b2b : #ffffff;
+    out property <color> flyout: dark ? #2c2c2c : #f9f9f9;
+    out property <color> tip-bg: dark ? #2c2c2c : #f9f9f9;
+    out property <color> scrim: #00000066;
+    out property <color> info-caution-bg: dark ? #433519 : #fff4ce;
+    out property <color> info-success-bg: dark ? #393d1b : #dff6dd;
+    out property <color> info-critical-bg: dark ? #442726 : #fde7e9;
+    out property <color> info-neutral-bg: dark ? #ffffff0d : #f6f6f6;
+    // Buttons (Fluent control fill and stroke).
+    out property <color> control-fill: dark ? #ffffff0f : #ffffffb3;
+    out property <color> control-hover: dark ? #ffffff15 : #f9f9f980;
+    out property <color> control-pressed: dark ? #ffffff08 : #f9f9f94d;
+    out property <color> control-border: dark ? #ffffff17 : #0000001f;
+    // The keyboard focus ring: 2 px in the foreground colour.
+    out property <brush> focus-ring: Palette.foreground;
+    out property <length> focus-ring-width: 2px;
+    // Code blocks (GitHub's light and dark code colours).
+    out property <color> code-bg: dark ? #161b22 : #f6f8fa;
+    out property <color> code-border: dark ? #30363d : #d0d7de;
+    out property <color> code-text: dark ? #e6edf3 : #1f2328;
+    out property <string> mono-font: "Cascadia Mono";
+
+    // Harness graph node kinds, from the 1.x web UI legend (crates/hv-cli/src/ui.js, COLORS).
+    // Light: the 1.x values. Dark: the same hue lighter, so a node stands off the dark canvas.
+    out property <color> kind-agent: dark ? #60a5fa : #2563eb;
+    out property <color> kind-rule: dark ? #fb923c : #ea580c;
+    out property <color> kind-command: dark ? #4ade80 : #16a34a;
+    out property <color> kind-hook: dark ? #facc15 : #ca8a04;
+    out property <color> kind-settings: dark ? #fb7185 : #e11d48;
+    out property <color> kind-state: dark ? #94a3b8 : #64748b;
+    out property <color> kind-script: dark ? #a78bfa : #7c3aed;
+    out property <color> kind-module: dark ? #22d3ee : #0891b2;
+    out property <color> kind-task: dark ? #cbd5e1 : #475569;
+    out property <color> kind-doc: dark ? #2dd4bf : #0d9488;
+    out property <color> kind-gate: dark ? #fdba74 : #c2410c;
+    out property <color> kind-human: dark ? #5eead4 : #0f766e;
+    out property <color> kind-skill: dark ? #c084fc : #9333ea;
+    // The darkest thing on the light canvas (the contract the rest follows); in dark, the
+    // brightest indigo for the same reason.
+    out property <color> kind-instruction: dark ? #a5b4fc : #312e81;
+    // A kind the legend does not know.
+    out property <color> kind-other: dark ? #cbd5e1 : #94a3b8;
+    // A disabled node's fill.
+    out property <color> kind-disabled: dark ? #6b7280 : #9ca3af;
+    // Text drawn on a kind's fill: white on the light theme's dark fills, near-black on the dark
+    // theme's light fills.
+    out property <color> on-kind: dark ? #111827 : #ffffff;
+
+    // Finding severities on the Assess page (1.x ui.html, .afind-r.sev-*).
+    out property <color> severity-high: dark ? #f87171 : #dc2626;
+    out property <color> severity-medium: dark ? #fbbf24 : #d97706;
+    out property <color> severity-low: dark ? #94a3b8 : #64748b;
+    out property <color> severity-info: dark ? #64748b : #cbd5e1;
+
+    // Task board states (1.x ui.js, STATUS_COLOR), keyed as the board spells them after aliasing.
+    out property <color> board-active: dark ? #60a5fa : #1d4ed8;
+    out property <color> board-blocked: dark ? #f87171 : #b91c1c;
+    out property <color> board-pending: dark ? #fbbf24 : #a16207;
+    out property <color> board-done: dark ? #4ade80 : #15803d;
+    out property <color> board-canceled: dark ? #94a3b8 : #64748b;
+
+    // A node kind's colour by its scan type string ("agent", "rule", ...).
+    public pure function kind-color(k: string) -> color {
+        if (k == "agent") { return kind-agent; }
+        if (k == "rule") { return kind-rule; }
+        if (k == "command") { return kind-command; }
+        if (k == "hook") { return kind-hook; }
+        if (k == "settings") { return kind-settings; }
+        if (k == "state") { return kind-state; }
+        if (k == "script") { return kind-script; }
+        if (k == "module") { return kind-module; }
+        if (k == "task") { return kind-task; }
+        if (k == "doc") { return kind-doc; }
+        if (k == "gate") { return kind-gate; }
+        if (k == "human") { return kind-human; }
+        if (k == "skill") { return kind-skill; }
+        if (k == "instruction") { return kind-instruction; }
+        return kind-other;
+    }
+
+    // "high" | "medium" | "low" | "info".
+    public pure function severity-color(s: string) -> color {
+        if (s == "high") { return severity-high; }
+        if (s == "medium") { return severity-medium; }
+        if (s == "low") { return severity-low; }
+        return severity-info;
+    }
+
+    // "Active" | "Blocked" | "Pending" | "Done" | "Canceled".
+    public pure function board-color(s: string) -> color {
+        if (s == "Active") { return board-active; }
+        if (s == "Blocked") { return board-blocked; }
+        if (s == "Pending") { return board-pending; }
+        if (s == "Done") { return board-done; }
+        return board-canceled;
+    }
+
+    // A status key: "success" | "caution" | "critical" | "attention" | anything else neutral.
+    public pure function status-color(s: string) -> color {
+        if (s == "success") { return success; }
+        if (s == "caution") { return caution; }
+        if (s == "critical") { return critical; }
+        if (s == "attention") { return attention; }
+        return neutral;
+    }
+}

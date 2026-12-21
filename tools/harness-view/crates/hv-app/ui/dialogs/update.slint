@@ -1,0 +1,12 @@
+// A stub of the skeleton slice; slice C1 owns this file. ui/app.slint shows `UpdateDialog` while
+// `Dialogs.open == "update"` and re-exports `UpdateDialogState`.
+
+import { MetaDialog } from "../common/dialog.slint";
+
+export global UpdateDialogState {
+    in property <string> title;
+}
+
+export component UpdateDialog inherits MetaDialog {
+    title: UpdateDialogState.title;
+}

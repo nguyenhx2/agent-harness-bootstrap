@@ -1,0 +1,20 @@
+// The Maps page. A stub of the skeleton slice; slice A2 owns this file (ADR 0002): the page
+// component and `export global MapsState`, which ui/app.slint already re-exports.
+
+import { Theme } from "../common/theme.slint";
+import { PageHeader } from "../common/card.slint";
+
+export global MapsState {
+    in property <bool> ready;
+}
+
+export component MapsPage inherits Rectangle {
+    VerticalLayout {
+        padding: 24px;
+        spacing: 12px;
+        alignment: start;
+        PageHeader {
+            title: @tr("Maps");
+        }
+    }
+}
