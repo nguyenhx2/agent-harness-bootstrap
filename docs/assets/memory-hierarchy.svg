@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="780" viewBox="0 0 880 780" role="img" aria-labelledby="mh-title mh-desc" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
-  <title id="mh-title">Memory hierarchy - RAM is volatile; disk is not</title>
-  <desc id="mh-desc">The memory hierarchy of an agent harness in four tiers. Tier 1, always-RAM, is volatile and billed every turn: CLAUDE.md importing AGENTS.md, the 7 unconditional rules (00-overview, agent-guardrails, model-policy, task-tracking and conventional-commits always, plus ai-governance with the ai flag and output-style with the terse flag), and visible agent, command and skill descriptions. Tier 2, lazy-RAM, is also volatile but billed only on touch: 10 path-scoped rules carrying a paths frontmatter glob, four of which are installed only when a flag asked for them, and which together hold 79 percent of the 17 rules' content. A red boundary line marks that everything above it is already lost. Below it, tier 3, disk, is durable committed markdown: the master-plan board, one task file per task with its append-only session log, and the committed disabled.json ledger recording which rule, command or hook has been turned off. Tier 4, the archive, is append-only and capped: the run archive under .claude/state/history, written by the agent-history hook on SubagentStop, whose detail level is a choice of full, summary, minimal or off and whose retention cap keeps only the newest N per-run files.</desc>
+  <title id="mh-title">Memory hierarchy - context, task files and run history</title>
+  <desc id="mh-desc">Session context includes installed unconditional rules. Matching paths load scoped rules, including ci.md for purpose_code without team_pack. Task files and the toggle ledger persist on disk. The optional run archive keeps recent subagent history.</desc>
 
   <rect x="0" y="0" width="880" height="780" rx="10" fill="#23272B"/>
 
@@ -31,11 +31,11 @@
   <text x="46" y="298" font-size="13" fill="#E9ECEF">billed only on touch</text>
 
   <rect x="200" y="236" width="7" height="7" fill="#F8F9FA"/>
-  <text x="216" y="243" font-size="13" fill="#F8F9FA">10 path-scoped rules, each carrying a paths: frontmatter glob</text>
+  <text x="216" y="243" font-size="13" fill="#F8F9FA">11 path-scoped rules, each carrying a paths: frontmatter glob</text>
   <text x="216" y="265" font-size="13" fill="#F8F9FA">code-quality, testing, security-privacy, performance, data-model,</text>
-  <text x="216" y="285" font-size="13" fill="#F8F9FA">ddd, frontend, docs-workflow, ip-compliance, model-tiers</text>
-  <text x="216" y="307" font-size="13" fill="#E9ECEF">4 of the 10 are flag-gated (testing, data-model, ddd, frontend). 17 rules in all.</text>
-  <text x="216" y="333" font-size="13" font-weight="700" fill="#F8F9FA">66% of the rule content. Enters context only when Claude touches a matching file.</text>
+  <text x="216" y="285" font-size="13" fill="#F8F9FA">ddd, frontend, docs-workflow, ip-compliance, model-tiers, ci</text>
+  <text x="216" y="307" font-size="13" fill="#E9ECEF">5 of 11 need flags (testing, data-model, ddd, frontend, ci). 18 rules in all.</text>
+  <text x="216" y="333" font-size="13" font-weight="700" fill="#F8F9FA">67% of rule content. ci.md applies to purpose_code without team_pack.</text>
 
   <!-- the loss boundary -->
   <line x1="28" y1="372" x2="852" y2="372" stroke="#9D0208" stroke-width="3" stroke-dasharray="8 4"/>

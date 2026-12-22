@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="636" viewBox="0 0 880 636" role="img" aria-labelledby="cr-title cr-desc" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
-  <title id="cr-title">Crash and resume - the IDE died, what now</title>
-  <desc id="cr-desc">Crash and resume, in three columns. Before the crash, the agent appends session-log rows to the task file after every unit of work, so the log is the evidence. The crash destroys the conversation, the model's working memory and anything unsaved, but the branch, the task file up to its last written row, the board row and the run archive survive; the harness graph is derived, so it rebuilds rather than needing to survive. Resume then runs seven steps with an empty context: run task.py resume, which lists the unfinished tasks (status Active, Blocked or Planned), human gates first; read the digest of that task: its checkpoint, the open acceptance criteria and the last session-log rows; verify the previous instance is actually terminated, remembering that a silent instance carrying a MISSION COMPLETE marker finished while one without it crashed; reconcile orphaned worktrees and branches against the board; reconcile the run archive, because a history entry newer than the last session-log row is a finished run nobody logged; verify against git state rather than any remembered summary; and continue from the checkpoint's next step. Committed files and git state are trusted over any agent's final report.</desc>
+  <title id="cr-title">Crash recovery - resume the main session from disk</title>
+  <desc id="cr-desc">The main session records work in the task log. After a crash, read the checkpoint, reconcile the board and run history, verify git state and continue. Only harness-view scan, watch or the app regenerates the graph.</desc>
 
   <rect x="0" y="0" width="880" height="636" rx="10" fill="#23272B"/>
 
@@ -12,7 +12,7 @@
   <text x="152" y="92" font-size="14" font-weight="700" fill="#F8F9FA" text-anchor="middle">1. Before the crash</text>
 
   <rect x="32" y="116" width="116" height="48" rx="6" fill="#5A189A" stroke="#240046" stroke-width="2"/>
-  <text x="90" y="137" font-size="13" font-weight="700" fill="#E0AAFF" text-anchor="middle">agent (model)</text>
+  <text x="90" y="137" font-size="13" font-weight="700" fill="#E0AAFF" text-anchor="middle">main session</text>
   <text x="90" y="155" font-size="13" fill="#E0AAFF" text-anchor="middle">working</text>
 
   <rect x="156" y="116" width="116" height="48" rx="6" fill="#495057" stroke="#212529" stroke-width="2"/>
@@ -33,11 +33,11 @@
   <text x="44" y="249" font-size="13" fill="#CED4DA">Date | Who | What | Result</text>
 
   <rect x="44" y="256" width="216" height="24" rx="4" fill="#2D6A4F" stroke="#081C15" stroke-width="1"/>
-  <text x="52" y="273" font-size="13" fill="#D8F3DC">orchestrator | registered</text>
+  <text x="52" y="273" font-size="13" fill="#D8F3DC">main session | registered</text>
   <rect x="44" y="286" width="216" height="24" rx="4" fill="#2D6A4F" stroke="#081C15" stroke-width="1"/>
-  <text x="52" y="303" font-size="13" fill="#D8F3DC">app-dev | branch created</text>
+  <text x="52" y="303" font-size="13" fill="#D8F3DC">main session | branched</text>
   <rect x="44" y="316" width="216" height="24" rx="4" fill="#2D6A4F" stroke="#081C15" stroke-width="1"/>
-  <text x="52" y="333" font-size="13" fill="#D8F3DC">qa-test | tests green</text>
+  <text x="52" y="333" font-size="13" fill="#D8F3DC">main session | tests pass</text>
 
   <text x="32" y="374" font-size="13" fill="#DEE2E6">One row appended after every unit of</text>
   <text x="32" y="392" font-size="13" fill="#DEE2E6">work. The log is the evidence.</text>
@@ -63,9 +63,9 @@
   <text x="328" y="424" font-size="13" fill="#F8F9FA">the run archive, unless</text>
   <text x="328" y="442" font-size="13" fill="#F8F9FA">its level is off</text>
 
-  <text x="316" y="482" font-size="13" fill="#DEE2E6">harness-graph.json is</text>
-  <text x="316" y="500" font-size="13" fill="#DEE2E6">derived: it rebuilds, so</text>
-  <text x="316" y="518" font-size="13" fill="#DEE2E6">it need not survive.</text>
+  <text x="316" y="482" font-size="13" fill="#DEE2E6">harness-view scan,</text>
+  <text x="316" y="500" font-size="13" fill="#DEE2E6">watch or the app</text>
+  <text x="316" y="518" font-size="13" fill="#DEE2E6">rebuilds the graph.</text>
 
   <!-- ================= RIGHT: resume ================= -->
   <rect x="536" y="72" width="328" height="30" rx="6" fill="#2D6A4F" stroke="#081C15" stroke-width="2"/>

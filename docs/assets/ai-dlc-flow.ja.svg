@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="1160" viewBox="0 0 880 1160" role="img" aria-labelledby="dlc-title dlc-desc" font-family="'Yu Gothic UI', 'Meiryo', ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
-  <title id="dlc-title">エージェントIDEにおけるAI-DLC - spec-builder、harness-bootstrap、そしてその先で回るループ</title>
-  <desc id="dlc-desc">spec-builder で要件と章構成を確認し、harness-bootstrap で最大18席、17ルール、25コマンド、27フックから必要なものを選ぶ。verify-plan.py が差分に応じてテストを選ぶ。Guarded では全件テストと独立レビューが必須。/secret-scan の後、レビュー担当者が .claude/review/ を読んでから差分を確認し、人がマージする。任意のスタック別ゲートは仕込んだ欠陥を検出できるか検証する。</desc>
+  <title id="dlc-title">AI-DLC - 要件の確認から実装、レビュー、マージまで</title>
+  <desc id="dlc-desc">spec-builder で要件を確認し、harness-bootstrap で既定の reviewer を導入する。メインセッションが /spec-lock で範囲を決め、基準を確定し、実装後に差分を確認する。Guarded では全件テストと独立レビューが必須。利用者がマージする。team_pack は任意。</desc>
 
   <rect x="0" y="0" width="880" height="1160" rx="10" fill="#23272B"/>
 
@@ -40,10 +40,10 @@
   <rect x="604" y="98" width="250" height="150" rx="8" fill="#5A189A" stroke="#240046" stroke-width="2"/>
   <text x="622" y="124" font-size="14" font-weight="700" fill="#E0AAFF">harness-bootstrap</text>
   <text x="622" y="144" font-size="13" fill="#E0AAFF">モデル - トークンを消費</text>
-  <text x="622" y="170" font-size="13" fill="#E0AAFF">まずコードを読む</text>
-  <text x="622" y="190" font-size="13" fill="#E0AAFF">（brownfield）、または</text>
-  <text x="622" y="210" font-size="13" fill="#E0AAFF">仕様を読む（greenfield）。</text>
-  <text x="622" y="230" font-size="13" fill="#E0AAFF">ロースターはフラグに合わせる。</text>
+  <text x="622" y="170" font-size="13" fill="#E0AAFF">コードまたは仕様を読む。</text>
+  <text x="622" y="190" font-size="13" fill="#E0AAFF">既定は reviewer のみ。</text>
+  <text x="622" y="210" font-size="13" fill="#E0AAFF">任意の team_pack で</text>
+  <text x="622" y="230" font-size="13" fill="#E0AAFF">spec-guardian などを追加。</text>
 
   <line x1="439" y1="248" x2="439" y2="261" stroke="#ADB5BD" stroke-width="2" fill="none"/>
   <polygon points="433,261 445,261 439,272" fill="#ADB5BD"/>
@@ -78,8 +78,8 @@
 
   <rect x="604" y="340" width="250" height="84" rx="8" fill="#495057" stroke="#212529" stroke-width="2"/>
   <text x="622" y="362" font-size="13" font-weight="700" fill="#F8F9FA">.claude/   +   docs/tasks/</text>
-  <text x="622" y="382" font-size="13" fill="#F8F9FA">18席、17ルール、25コマンド、</text>
-  <text x="622" y="402" font-size="13" fill="#F8F9FA">27フック、そしてボード。</text>
+  <text x="622" y="382" font-size="13" fill="#F8F9FA">18席のうち1〜17席、18ルール、</text>
+  <text x="622" y="402" font-size="13" fill="#F8F9FA">26コマンド、27フック、ボード</text>
 
   <line x1="439" y1="424" x2="439" y2="441" stroke="#ADB5BD" stroke-width="2" fill="none"/>
   <polygon points="433,441 445,441 439,452" fill="#ADB5BD"/>
@@ -120,17 +120,17 @@
   <polygon points="447,640 458,646 447,652" fill="#ADB5BD"/>
 
   <rect x="458" y="610" width="170" height="72" rx="6" fill="#5A189A" stroke="#240046" stroke-width="2"/>
-  <text x="472" y="632" font-size="13" font-weight="700" fill="#E0AAFF">spec-guardian</text>
-  <text x="472" y="652" font-size="13" fill="#E0AAFF">契約書を</text>
-  <text x="472" y="670" font-size="13" fill="#E0AAFF">ロックする</text>
+  <text x="472" y="632" font-size="13" font-weight="700" fill="#E0AAFF">/spec-lock</text>
+  <text x="472" y="652" font-size="13" fill="#E0AAFF">範囲を決め、</text>
+  <text x="472" y="670" font-size="13" fill="#E0AAFF">受け入れ基準を確定</text>
 
   <line x1="632" y1="646" x2="655" y2="646" stroke="#ADB5BD" stroke-width="2" fill="none"/>
   <polygon points="655,640 666,646 655,652" fill="#ADB5BD"/>
 
   <rect x="666" y="610" width="170" height="72" rx="6" fill="#5A189A" stroke="#240046" stroke-width="2"/>
   <text x="680" y="632" font-size="13" font-weight="700" fill="#E0AAFF">メインセッション</text>
-  <text x="680" y="652" font-size="13" fill="#E0AAFF">実装する、選んだ</text>
-  <text x="680" y="670" font-size="13" fill="#E0AAFF">方法論に従って</text>
+  <text x="680" y="652" font-size="13" fill="#E0AAFF">実装後の差分を</text>
+  <text x="680" y="670" font-size="13" fill="#E0AAFF">/spec-lock で確認</text>
 
   <!-- loop turns down the right side -->
   <line x1="751" y1="686" x2="751" y2="815" stroke="#ADB5BD" stroke-width="2" fill="none"/>
@@ -144,7 +144,7 @@
   <!-- ALWAYS ON, inside the loop: the board -->
   <rect x="160" y="758" width="560" height="52" rx="8" fill="#495057" stroke="#212529" stroke-width="2"/>
   <text x="176" y="780" font-size="14" font-weight="700" fill="#F8F9FA">ボード   -   docs/tasks/</text>
-  <text x="176" y="800" font-size="13" fill="#F8F9FA">各ステップがセッションログの行を追記していく。クラッシュしてもディスクから再開する。</text>
+  <text x="176" y="800" font-size="13" fill="#F8F9FA">作業ごとにログを追記する。クラッシュ後は保存済みの記録から再開する。</text>
 
   <!-- loop, bottom row: right to left -->
   <rect x="666" y="826" width="170" height="84" rx="6" fill="#5A189A" stroke="#240046" stroke-width="2"/>
@@ -159,7 +159,7 @@
   <rect x="458" y="826" width="170" height="84" rx="6" fill="#5A189A" stroke="#240046" stroke-width="2"/>
   <text x="472" y="848" font-size="13" font-weight="700" fill="#E0AAFF">/review-changes</text>
   <text x="472" y="868" font-size="13" font-weight="700" fill="#E0AAFF">まず /secret-scan</text>
-  <text x="472" y="886" font-size="13" fill="#E0AAFF">レビュー担当者が読む</text>
+  <text x="472" y="886" font-size="13" fill="#E0AAFF">reviewer が先に読む</text>
   <text x="472" y="904" font-size="13" fill="#E0AAFF">.claude/review/</text>
 
   <line x1="454" y1="868" x2="431" y2="868" stroke="#ADB5BD" stroke-width="2" fill="none"/>
@@ -167,7 +167,7 @@
 
   <rect x="250" y="826" width="170" height="84" rx="6" fill="#5A189A" stroke="#240046" stroke-width="2"/>
   <text x="264" y="848" font-size="13" font-weight="700" fill="#E0AAFF">独立レビュー</text>
-  <text x="264" y="868" font-size="13" font-weight="700" fill="#E0AAFF">読み取り専用の担当者</text>
+  <text x="264" y="868" font-size="13" font-weight="700" fill="#E0AAFF">reviewer（読取専用）</text>
   <text x="264" y="886" font-size="13" fill="#E0AAFF">人がマージする</text>
 
   <line x1="246" y1="868" x2="223" y2="868" stroke="#ADB5BD" stroke-width="2" fill="none"/>
@@ -184,7 +184,7 @@
   <!-- YOU CAN SEE IT - the harness inspects itself, deterministically -->
   <rect x="24" y="962" width="832" height="76" rx="8" fill="#2D6A4F" stroke="#081C15" stroke-width="2"/>
   <text x="42" y="986" font-size="14" font-weight="700" fill="#D8F3DC">そして可視化できる   -   .claude/state/harness-graph.json</text>
-  <text x="42" y="1006" font-size="13" fill="#D8F3DC">harness-viewが同じファイルをFlow・Graph・Assess・マスタープランで描き、採点する。モデルなし、ネットワークなし。</text>
+  <text x="42" y="1006" font-size="13" fill="#D8F3DC">グラフを書き出すのは harness-view scan、watch、デスクトップアプリのみ。CLI とアプリで採点できる。</text>
   <text x="42" y="1024" font-size="13" fill="#D8F3DC">/harness-toggleはルール・コマンド・フックを1つずつ無効化し、コミット済みの.claude/disabled.jsonに記録する。</text>
 
   <!-- the safety property -->
