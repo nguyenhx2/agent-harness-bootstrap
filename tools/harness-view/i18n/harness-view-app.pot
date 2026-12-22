@@ -1250,6 +1250,10 @@ msgstr ""
 msgid "None of these exist yet. If one appears before the run, it is refused."
 msgstr ""
 
+#: crates/hv-core/src/view/tree.rs:210
+msgid "Not a file"
+msgstr ""
+
 #: crates/hv-app/ui/dialogs/repo.slint:57
 msgid "Not a harness"
 msgstr ""

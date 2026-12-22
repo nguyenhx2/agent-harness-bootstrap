@@ -1252,6 +1252,10 @@ msgstr "ノード: 色は種別を表します"
 msgid "None of these exist yet. If one appears before the run, it is refused."
 msgstr "これらはまだ存在しません。実行前にどれかが現れた場合、実行は拒否されます。"
 
+#: crates/hv-core/src/view/tree.rs:210
+msgid "Not a file"
+msgstr "ファイルではないもの"
+
 #: crates/hv-app/ui/dialogs/repo.slint:57
 msgid "Not a harness"
 msgstr "ハーネスではありません"
