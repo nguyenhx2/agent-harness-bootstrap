@@ -4,7 +4,7 @@
 //! draw something the Key does not explain.
 
 use super::harness::{EVENT_BADGES, LEGEND_ORDER, edge_label, kind_label};
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use crate::layout::STYLES;
 
 /// One line: a sample the page draws with the graph's own parts, and what it means.
@@ -203,7 +203,8 @@ pub fn groups() -> Vec<Group> {
             rows: EDGE_TYPES
                 .iter()
                 .map(|e| row("word", "", edge_label(e), edge_note(e)))
-                .chain([row("word", "", tr("names"), Some(tr("The text names the command, the agent or the hook. That alone does not say that it starts it")))])
+                .chain([row("word", "", tr("names"), Some(tr("The text names the command, the agent or the hook. That alone does not say that it starts it"))),
+                    row("word", "", trf("all {0}: {1}", &[&18, &edge_label("gates")]), Some(tr("On the heading of a column: the same link to every node under it, drawn as one line")))])
                 .collect(),
         },
         Group {

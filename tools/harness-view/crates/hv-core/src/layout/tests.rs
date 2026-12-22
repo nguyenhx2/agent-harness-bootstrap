@@ -417,6 +417,45 @@ fn a_large_harness_fits_a_large_window_and_mostly_fits_a_small_one() {
     assert!(small >= 80, "{small} of 97 nodes at 1440 x 900");
 }
 
+/// The same edge to every other node of a column is one line to its heading; take one away and each
+/// node has its own line again.
+#[test]
+fn a_node_linked_to_a_whole_column_gets_one_line_to_its_heading() {
+    let v = harness::large_graph();
+    let i = harness::input_from(&v, &Graph::from_value(&v), &BTreeSet::new());
+    let l = layout(&i, Arrangement::Organized, &Metrics::default(), &BTreeMap::new());
+    let columns: Vec<Span> = (0..7)
+        .map(|c| {
+            let nodes: Vec<usize> = (0..i.nodes.len()).filter(|&k| i.nodes[k].column == Some(c)).collect();
+            let x = nodes.iter().map(|&k| l.nodes[k].x).fold(f32::INFINITY, f32::min);
+            Span { x, w: nodes.iter().map(|&k| l.nodes[k].x + l.nodes[k].w).fold(0.0, f32::max) - x, nodes }
+        })
+        .collect();
+    let draw = |i: &GraphInput, id: &str| scene(i, &l, &Draw { selected: id, columns: &columns, ..Draw::default() });
+    let fan = |s: &Scene| s.fans.iter().map(|f| (f.column, f.count, f.words.clone(), f.out, f.back)).collect::<Vec<_>>();
+    let lit = |s: &Scene| s.buckets.iter().find(|b| b.style == "lit").unwrap().d.matches(" C ").count();
+    let human = draw(&i, "human:Human");
+    assert_eq!(fan(&human), [(3, 20, "invokes".to_string(), true, false)]);
+    assert_eq!((lit(&human), human.labels.len()), (2, 1), "one line to the commands, one to the gate");
+    // The commands are neither lit nor dimmed; what has no link is dimmed.
+    assert!(human.nodes.iter().filter(|n| n.kind == "command").all(|n| !n.lit && !n.dim));
+    assert!(human.nodes.iter().filter(|n| n.kind == "skill").all(|n| n.dim));
+    // Its own column: every other seat. An edge of another type keeps its line and its word.
+    let lead = draw(&i, "agent:orchestrator");
+    assert_eq!(fan(&lead)[0], (4, 17, "spawns, delegates".to_string(), true, false));
+    // Every hook to the settings file beside them.
+    assert_eq!(fan(&draw(&i, "settings:settings.json")), [(6, 11, "triggers".to_string(), false, true)]);
+    // The headings stand over the picture: no word goes up there.
+    let words = i.nodes.iter().flat_map(|n| draw(&i, &n.id).labels).collect::<Vec<_>>();
+    assert!(words.len() > 300 && words.iter().all(|w| w.y - w.h / 2.0 >= 0.0), "{} words, one under the headings", words.len());
+    let mut less = i.clone();
+    let k = less.edges.iter().position(|e| e.kind == "invokes" && less.nodes[e.from].kind == "human").unwrap();
+    less.edges.remove(k);
+    let l = layout(&less, Arrangement::Organized, &Metrics::default(), &BTreeMap::new());
+    let s = scene(&less, &l, &Draw { selected: "human:Human", columns: &columns, ..Draw::default() });
+    assert_eq!((s.fans.len(), lit(&s), s.labels.len()), (0, 20, 20), "nineteen commands and the gate");
+}
+
 #[test]
 fn the_scene_batches_edges_by_style_and_dims_outside_the_trace() {
     let (_, _, i) = input(FIXTURE);

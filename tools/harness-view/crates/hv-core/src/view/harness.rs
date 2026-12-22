@@ -14,7 +14,7 @@
 
 use super::{Env, PageView, Placeholder};
 use crate::config::{Config, RepoPrefs};
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use crate::layout::{
     self, Arrangement, CLUSTER_PREFIX, Dir, GraphInput, How, InEdge, InNode, LABEL_MAX_COLS, Layout, LineStyle, LiveMark, Metrics,
     Scene,
@@ -264,6 +264,12 @@ pub struct ColumnHead {
     /// Every kind that can fold is folded; `foldable` is false when none can.
     pub folded: bool,
     pub foldable: bool,
+    /// The pointed or selected node has a line to this heading, for every node under it.
+    pub lit: bool,
+    /// With a node selected, what that line says ("all 18: gates"), and which way it runs: "up" to
+    /// the heading, "down" from it, "" both ways.
+    pub fan: String,
+    pub way: &'static str,
 }
 
 /// The headings over `l`, the drawn layout of `p`, when `how` draws columns of kinds.
@@ -302,6 +308,7 @@ fn column_heads(p: &Prepared, l: &Layout, how: How, folded: &BTreeSet<String>) -
             folded: can(&closed) && !can(&open),
             foldable: can(&closed) || can(&open),
             kinds: kinds.into_iter().map(String::from).collect(),
+            ..ColumnHead::default()
         });
     }
     out.sort_by(|a, b| a.x.total_cmp(&b.x));
@@ -703,8 +710,20 @@ pub fn render(p: &Prepared, look: &Look) -> View {
     // Organized is spread over the canvas; one too wide for it opens on whole columns.
     let (spread, r, widen) = layout::drawn(&p.input, &p.layout, look.how, &look.viewport);
     let quiet = layout::quiet(p.input.edges.len(), look.all_lines);
-    let draw = layout::Draw { selected, hovered: look.hovered, hits, viewport: look.viewport, live: look.live, metrics: look.metrics, quiet };
-    let scene = layout::scene(&p.input, spread.as_ref().unwrap_or(&p.layout), &draw);
+    let drawn = spread.as_ref().unwrap_or(&p.layout);
+    let mut columns = column_heads(p, drawn, look.how, look.folded);
+    let nodes_of = |col: u32| p.input.nodes.iter().enumerate().filter(|(_, n)| n.column == Some(col)).map(|(i, _)| i).collect();
+    let spans: Vec<layout::Span> = columns.iter().map(|c| layout::Span { x: c.x, w: c.w, nodes: nodes_of(c.col) }).collect();
+    let draw = layout::Draw { selected, columns: &spans, hovered: look.hovered, hits, viewport: look.viewport, live: look.live, metrics: look.metrics, quiet };
+    let scene = layout::scene(&p.input, drawn, &draw);
+    for f in &scene.fans {
+        let c = &mut columns[f.column];
+        c.lit = true;
+        c.way = if f.out && f.back { "" } else if f.out { "up" } else { "down" };
+        if !selected.is_empty() {
+            c.fan = trf("all {0}: {1}", &[&f.count, &f.words]);
+        }
+    }
     let mut count: BTreeMap<&str, usize> = BTreeMap::new();
     for n in &look.model.nodes {
         *count.entry(n.kind.as_str()).or_default() += 1;
@@ -718,8 +737,6 @@ pub fn render(p: &Prepared, look: &Look) -> View {
             LegendRow { kind: k.to_string(), label: kind_label(k), count: c, shown: c > 0 && !look.hidden.contains(*k), present: c > 0 }
         })
         .collect();
-    let drawn = spread.as_ref().unwrap_or(&p.layout);
-    let columns = column_heads(p, drawn, look.how, look.folded);
     let selected_box = p.input.find(selected).and_then(|i| drawn.nodes.get(i)).map_or([0.0; 4], |b| [b.x, b.y, b.w, b.h]);
     let hidden_nodes = look.model.nodes.iter().filter(|n| look.hidden.contains(n.kind.as_str())).count();
     let list = if look.list {

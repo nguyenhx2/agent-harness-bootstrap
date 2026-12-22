@@ -22,6 +22,11 @@ export struct GraphColumnData {
     count: int,
     folded: bool,
     foldable: bool,
+    // A line of the pointed or selected node ends here, for every node under it: what it says while
+    // a node is selected, and the way it runs ("up" to the heading, "down" from it, "" both).
+    lit: bool,
+    fan: string,
+    way: string,
 }
 
 export component ColumnHeading inherits Rectangle {
@@ -30,11 +35,14 @@ export component ColumnHeading inherits Rectangle {
     in property <length> room;
     callback toggled();
 
-    property <length> around: 6px * 2 + 16px + 6px + number.preferred-width + (head.foldable ? 18px : 0px);
+    property <bool> told: head.fan != "";
+    property <length> around: 6px * 2 + 16px + (told ? 0px : 6px + number.preferred-width) + (told && head.way != "" ? 18px : 0px) + (head.foldable ? 18px : 0px);
+    property <color> ink: head.lit ? GraphLook.edge-color("lit") : Palette.foreground;
     // The name is there whole or not at all.
     out property <bool> named: room >= around + 6px + name.preferred-width;
-    property <string> what: @tr("{0}: {1}", head.label, head.count);
-    width: around + (named ? 6px + name.preferred-width : 0px);
+    property <string> what: @tr("{0}: {1}", head.label, head.count) + (told ? ", " + head.fan : "");
+    // Without room for the words of a fan its number stays, and the tip says the rest.
+    width: around + (named ? 6px + name.preferred-width : told ? 6px + number.preferred-width : 0px);
     border-radius: Theme.radius-control;
     background: !head.foldable ? transparent : touch.pressed ? Theme.subtle-pressed : touch.has-hover ? Theme.selected-fill : transparent;
     accessible-role: button;
@@ -48,9 +56,12 @@ export component ColumnHeading inherits Rectangle {
         }
     }
 
+    border-width: head.lit ? 1px : 0px;
+    border-color: root.ink;
+
     name := Text {
         visible: false;
-        text: head.label;
+        text: told ? head.fan : head.label;
         font-size: Theme.text-caption;
         font-weight: Theme.weight-strong;
         accessible-role: none;
@@ -71,14 +82,22 @@ export component ColumnHeading inherits Rectangle {
             source: Theme.kind-icon(head.icon);
             tint: GraphLook.fill(head.icon, false);
         }
+        if told && head.way != "": Icon {
+            width: 12px;
+            height: 12px;
+            cross-axis-self-alignment: center;
+            source: head.way == "up" ? @image-url("../icons/chevron-up.svg") : @image-url("../icons/chevron-down.svg");
+            tint: root.ink;
+        }
         if root.named: Text {
-            text: head.label;
+            text: name.text;
             font-size: Theme.text-caption;
             font-weight: Theme.weight-strong;
+            color: root.ink;
             vertical-alignment: center;
             accessible-role: none;
         }
-        Text {
+        if !told || !root.named: Text {
             text: head.count;
             font-size: Theme.text-caption;
             color: Theme.muted-text;

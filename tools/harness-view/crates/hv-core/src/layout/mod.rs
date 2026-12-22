@@ -31,7 +31,7 @@ mod tree;
 pub use cluster::{CLUSTER_ABOVE, CLUSTER_PREFIX, Clustered, cluster};
 pub use flow::MAX_ROWS;
 pub use line::LineStyle;
-pub use scene::{Bucket, Draw, EdgeLabel, LiveMark, QUIET_ABOVE, STYLES, Scene, SceneNode, VISIBLE_MARGIN, quiet, scene};
+pub use scene::{Bucket, Draw, EdgeLabel, Fan, LiveMark, QUIET_ABOVE, STYLES, Scene, SceneNode, Span, VISIBLE_MARGIN, quiet, scene};
 
 use std::collections::{BTreeMap, BTreeSet};
 use unicode_width::UnicodeWidthChar;

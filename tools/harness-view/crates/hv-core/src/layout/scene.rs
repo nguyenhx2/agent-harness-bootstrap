@@ -1,10 +1,12 @@
 //! What the canvas draws, as plain data (ADR 0007, point 4): the nodes inside the viewport, the
 //! lines batched into one path string per style, the words of the traced links, and the live
 //! overlay. Two nodes with several edges between them get one line, with a head at each end an
-//! edge points to, so nothing is drawn twice and no word is lost under another. Shared by the Harness and Maps pages; `hv-app` maps it to Slint without deciding
+//! edge points to, so nothing is drawn twice and no word is lost under another. A node linked the same
+//! way to every node of a column gets one line to that column's heading. Shared by the Harness and Maps pages; `hv-app` maps it to Slint without deciding
 //! anything.
 
-use super::{Frame, GraphInput, Layout, Metrics, NODE_FONT_PX, NodeBox, Viewport, text_width, trace, visible};
+use super::route::{arrow, cubic};
+use super::{Frame, InEdge, GraphInput, Layout, Metrics, NODE_FONT_PX, NodeBox, Viewport, text_width, trace, visible};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Screen pixels around the viewport whose nodes are kept in the model, so a pan shows nodes
@@ -85,6 +87,8 @@ pub struct Draw<'a> {
     pub viewport: Viewport,
     pub live: &'a [LiveMark],
     pub metrics: Metrics,
+    /// The columns that have a heading; a line can end at one (`Fan`).
+    pub columns: &'a [Span],
     /// Only the lines of the node pointed at or selected (`quiet`).
     pub quiet: bool,
 }
@@ -111,6 +115,8 @@ pub struct Scene {
     pub frame: Frame,
     /// Nodes in the layout, and how many of them are in `nodes` (inside the viewport).
     pub total: usize,
+    /// The lines of the pointed or selected node that end at a heading.
+    pub fans: Vec<Fan>,
     /// Lines drawn, of every style.
     pub lines: usize,
 }
@@ -121,6 +127,93 @@ fn window(vp: &Viewport) -> Option<[f32; 4]> {
     let known = vp.width > 0.0 && vp.height > 0.0 && vp.zoom > 0.0 && vp.zoom.is_finite();
     let pad = VISIBLE_MARGIN / vp.zoom;
     known.then(|| [vp.x - pad, vp.y - pad, vp.x + vp.width / vp.zoom + pad, vp.y + vp.height / vp.zoom + pad])
+}
+
+/// The span of one column in layout units and the nodes in it (indices of `GraphInput::nodes`).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Span {
+    pub x: f32,
+    pub w: f32,
+    pub nodes: Vec<usize>,
+}
+
+/// The traced node has the same edges with every other node of a column: one line to its heading.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Fan {
+    /// The place of the column in `Draw::columns`.
+    pub column: usize,
+    /// How many nodes, and the words of the edges to them.
+    pub count: usize,
+    pub words: String,
+    /// Edges run from the traced node to the column, and back.
+    pub out: bool,
+    pub back: bool,
+}
+
+/// A column of fewer nodes than this is no crowd: each keeps its line.
+const FAN_FROM: usize = 3;
+/// How far beside a column the line to its heading runs up.
+const FAN_GAP: f32 = 10.0;
+
+/// The fans of node `k`, and the edges they stand for.
+fn fans(input: &GraphInput, columns: &[Span], k: usize) -> (Vec<Fan>, BTreeSet<usize>) {
+    let (mut out, mut held) = (Vec::new(), BTreeSet::new());
+    for (column, span) in columns.iter().enumerate() {
+        let others: BTreeSet<usize> = span.nodes.iter().copied().filter(|&i| i != k).collect();
+        if others.len() < FAN_FROM {
+            continue;
+        }
+        // By direction and type, in the order of the first edge: the ends reached and the edges.
+        let mut sorts: Vec<(bool, &InEdge, BTreeSet<usize>, Vec<usize>)> = Vec::new();
+        for (j, e) in input.edges.iter().enumerate() {
+            let (leaves, end) = if e.from == k { (true, e.to) } else if e.to == k { (false, e.from) } else { continue };
+            if !others.contains(&end) {
+                continue;
+            }
+            match sorts.iter_mut().find(|s| s.0 == leaves && s.1.kind == e.kind && s.1.word == e.word) {
+                Some(s) => {
+                    s.2.insert(end);
+                    s.3.push(j);
+                }
+                None => sorts.push((leaves, e, BTreeSet::from([end]), vec![j])),
+            }
+        }
+        sorts.retain(|s| s.2 == others);
+        if sorts.is_empty() {
+            continue;
+        }
+        let mut words: Vec<&str> = Vec::new();
+        for s in &sorts {
+            if !s.1.word.is_empty() && !words.contains(&s.1.word.as_str()) {
+                words.push(&s.1.word);
+            }
+        }
+        out.push(Fan { column, count: others.len(), words: words.join(", "), out: sorts.iter().any(|s| s.0), back: sorts.iter().any(|s| !s.0) });
+        held.extend(sorts.into_iter().flat_map(|s| s.3));
+    }
+    (out, held)
+}
+
+/// The line from the box `b` up to the heading of `span`, beside the column so it hides no node.
+fn fan_line(b: &NodeBox, span: &Span, fan: &Fan) -> String {
+    let own = b.cx() > span.x && b.cx() < span.x + span.w;
+    let (start, end) = if own || span.x + span.w < b.cx() {
+        (if own { b.x + b.w } else { b.x }, span.x + span.w + FAN_GAP)
+    } else {
+        (b.x + b.w, span.x - FAN_GAP)
+    };
+    let s = (start as f64, b.cy() as f64);
+    let e = (end as f64, 0.0);
+    let reach = if start <= end { 24.0 } else { -24.0 };
+    let mut d = String::new();
+    cubic(&mut d, s, (s.0 + reach, s.1), (e.0, s.1.min(60.0)), e);
+    if fan.out {
+        arrow(&mut d, (e.0, 10.0), e);
+    }
+    if fan.back {
+        arrow(&mut d, (s.0 + reach, s.1), s);
+    }
+    d
 }
 
 /// Every edge between the same two nodes: their places in `GraphInput::edges`.
@@ -149,18 +242,20 @@ struct Labels<'a> {
     boxes: &'a [NodeBox],
     metrics: &'a Metrics,
     placed: Vec<EdgeLabel>,
+    /// No label goes above this: the headings of the columns stand there.
+    top: f32,
     /// How far from its first spot a label is tried: along the way out of the node and across it,
     /// nearest first.
     tries: Vec<(f32, f32)>,
 }
 
 impl<'a> Labels<'a> {
-    fn new(boxes: &'a [NodeBox], metrics: &'a Metrics) -> Labels<'a> {
+    fn new(boxes: &'a [NodeBox], metrics: &'a Metrics, top: f32) -> Labels<'a> {
         let mut tries: Vec<(f32, f32)> =
             (0..=60).flat_map(|a| (-10..=10).map(move |c| (a as f32 * 5.0, c as f32 * 6.0))).collect();
         let cost = |t: &(f32, f32)| t.0 + 1.5 * t.1.abs();
         tries.sort_by(|p, q| cost(p).total_cmp(&cost(q)));
-        Labels { boxes, metrics, placed: Vec::new(), tries }
+        Labels { boxes, metrics, placed: Vec::new(), top, tries }
     }
 
     fn free(&self, x: f32, y: f32, w: f32) -> bool {
@@ -183,7 +278,7 @@ impl<'a> Labels<'a> {
         let side = if both && n.0 != 0.0 { if into { -LABEL_H / 2.0 } else { LABEL_H / 2.0 } } else { 0.0 };
         let (x0, y0) = (port.0 + n.0 * out, port.1 + n.1 * out + side);
         let spot = |(a, c): (f32, f32)| (x0 + n.0 * a + n.1 * c, y0 + n.1 * a + n.0 * c);
-        let found = self.tries.iter().map(|t| spot(*t)).find(|&(x, y)| self.free(x, y, w));
+        let found = self.tries.iter().map(|t| spot(*t)).find(|&(x, y)| y - LABEL_H / 2.0 >= self.top && self.free(x, y, w));
         // Nothing near is free: straight on, a label's width at a time. The picture ends somewhere.
         let (x, y) = found.unwrap_or_else(|| {
             (1..).map(|k| spot((300.0 + k as f32 * w, 0.0))).find(|&(x, y)| self.free(x, y, w)).unwrap_or((x0, y0))
@@ -219,6 +314,13 @@ pub fn scene(input: &GraphInput, l: &Layout, d: &Draw) -> Scene {
     let at = input.find(if traced { d.selected } else { d.hovered });
     // The ends of the lit lines, so the eye finds them.
     let near = if traced { t.nodes.clone() } else { trace(input, d.hovered).nodes };
+    let (fans, held) = at.map(|k| fans(input, d.columns, k)).unwrap_or_default();
+    // The nodes of a fan with no line of their own are neither lit nor dimmed: the heading is.
+    let crowd: BTreeSet<usize> = near
+        .iter()
+        .copied()
+        .filter(|&i| Some(i) != at && !input.edges.iter().enumerate().any(|(j, e)| !held.contains(&j) && at.is_some_and(|k| (e.from, e.to) == (k, i) || (e.from, e.to) == (i, k))))
+        .collect();
     let mut nodes = Vec::new();
     for i in visible(l, &d.viewport, VISIBLE_MARGIN) {
         let (Some(n), Some(b)) = (input.nodes.get(i), l.nodes.get(i)) else { continue };
@@ -237,16 +339,20 @@ pub fn scene(input: &GraphInput, l: &Layout, d: &Draw) -> Scene {
             disabled: n.disabled,
             selected: n.id == d.selected,
             dim: traced && !t.nodes.contains(&i),
-            lit: near.contains(&i),
+            lit: near.contains(&i) && !crowd.contains(&i),
             hit: d.hits.contains(&i),
         });
     }
     let mut paths: BTreeMap<&str, String> = STYLES.iter().map(|s| (*s, String::new())).collect();
-    let mut labels = Labels::new(&l.nodes, &d.metrics);
+    let mut labels = Labels::new(&l.nodes, &d.metrics, if d.columns.is_empty() { f32::NEG_INFINITY } else { l.origin.1 });
     let mut lines = 0;
     let shown = window(&d.viewport);
-    for link in links(input) {
-        let p = &l.edges[link.edges[0]];
+    for mut link in links(input) {
+        // What a fan says is not said again.
+        link.edges.retain(|j| !held.contains(j));
+        let Some(&first) = link.edges.first() else { continue };
+        (link.a, link.b) = (input.edges[first].from, input.edges[first].to);
+        let p = &l.edges[first];
         if p.d.is_empty() {
             continue;
         }
@@ -280,6 +386,15 @@ pub fn scene(input: &GraphInput, l: &Layout, d: &Draw) -> Scene {
             labels.put(out, &l.nodes[other], port, false, both);
         }
     }
+    if let (Some(lit), Some(b)) = (paths.get_mut("lit"), at.and_then(|k| l.nodes.get(k))) {
+        for fan in &fans {
+            lines += 1;
+            if !lit.is_empty() {
+                lit.push(' ');
+            }
+            lit.push_str(&fan_line(b, &d.columns[fan.column], fan));
+        }
+    }
     let buckets = STYLES
         .iter()
         .map(|s| Bucket { style: s.to_string(), d: paths.remove(s).unwrap_or_default() })
@@ -293,5 +408,5 @@ pub fn scene(input: &GraphInput, l: &Layout, d: &Draw) -> Scene {
             Some(LiveMark { id: m.id.clone(), state: m.state.clone(), x: b.x, y: b.y, w: b.w, h: b.h })
         })
         .collect();
-    Scene { nodes, buckets, labels: labels.placed, live, frame: l.frame(), total: l.nodes.len(), lines }
+    Scene { nodes, buckets, labels: labels.placed, live, frame: l.frame(), total: l.nodes.len(), lines, fans }
 }

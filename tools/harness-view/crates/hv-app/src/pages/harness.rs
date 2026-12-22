@@ -324,6 +324,9 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
             count: int(c.count as i64),
             folded: c.folded,
             foldable: c.foldable,
+            lit: c.lit,
+            fan: txt(&c.fan),
+            way: s(c.way),
         });
         r.columns.sync(heads.collect());
         let legend: Vec<GraphLegendData> = v
