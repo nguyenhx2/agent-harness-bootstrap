@@ -225,12 +225,12 @@ drifts.
 
 | Metric | Before | After | Change |
 |---|---:|---:|---:|
-| Read path (bytes pulled into context) | 234,196 | 159,690 | -32% |
-| Read path (files read) | 24 | 12 | -50% |
+| Read path (bytes pulled into context) | 234,196 | 166,737 | -29% |
+| Read path (files read) | 24 | 13 | -46% |
 | Write path (bytes the model must author) | 95,064 | 9,456 | -90% |
 
 - 66% of rule content kept out of the default session
-- 18 agents, 17 rules, 24 commands, 27 hooks; a run installs 3 to 17 of the 18 seats
+- 18 agents, 17 rules, 25 commands, 27 hooks; a run installs 3 to 17 of the 18 seats
 - Guardrail eval 569/569 per hook flavour
 
 Byte counts are exact; token figures are estimated at 3.6 chars per token.
@@ -312,7 +312,7 @@ Never cut Section 0 or the human side of Section 1.
 
 Checked by `scripts/check_numbers.py`; re-run it rather than editing a figure by hand.
 
-- 18 agents (+1 dev-agent template), 17 rules, 24 commands, 27 hooks; a run installs 3 to 17 of the 18 seats
+- 18 agents (+1 dev-agent template), 17 rules, 25 commands, 27 hooks; a run installs 3 to 17 of the 18 seats
 - 7 unconditional rules, 10 path-scoped; 66% of rule content stays out of the default session
 - Guardrail eval 569/569 (326 must-block, 243 must-allow) per hook flavour with `hooks_strict`, `long` and `db` on, no model consulted; port adapter 34/34
 - spec-builder: 6 core sections, up to 8 optional

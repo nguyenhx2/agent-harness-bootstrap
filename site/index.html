@@ -402,6 +402,7 @@
           <ul>
             <li>Stable requirement IDs, so every later change traces back to what asked for it</li>
             <li>Written to ISO/IEC/IEEE 29148, ISO 25010, BABOK v3, C4 and arc42</li>
+            <li>A confirmation page a client answers yes, no or change, as Markdown or a self-contained HTML form</li>
           </ul>
           <p class="rd__out"><span>writes</span> docs/specs/ - FR-014, NFR-003, BR-002</p>
         </div>
@@ -411,7 +412,7 @@
           <ul>
             <li>Seats chosen from 18 agents by purpose and evidence, each with complete frontmatter: model, effort, tools, disallowed tools, turns, memory, isolation, preloaded skills, its own hooks</li>
             <li>17 rules, 10 of them loaded only on the paths they govern</li>
-            <li>27 hooks and 24 commands, the stricter hooks opt-in</li>
+            <li>27 hooks and 25 commands, the stricter hooks and the CI gates opt-in</li>
           </ul>
           <p class="rd__out"><span>writes</span> .claude/ - agents, rules, hooks, commands, scripts, settings</p>
         </div>
@@ -620,7 +621,8 @@
             tests and reviews it needs, and why each skipped gate was skipped. The secret scan always
             runs. Security review runs for risky paths only. End-to-end runs only for a named flow whose
             paths changed. A docs-only change gets no reviewer seat. A review or test that already
-            passed on the same content is refused by the spawn hook; only a human can ask for it again.</p>
+            passed on the same content is refused by the spawn hook; only a human can ask for it again. While
+            building, only the tests the change maps to run; the full suite runs once, at the pull request.</p>
         </li>
         <li>
           <h3><svg aria-hidden="true"><use href="#i-route"/></svg>Spawns are capped</h3>
@@ -1190,7 +1192,7 @@ unzip agent-harness-bootstrap.zip -d ~/.claude/skills/</code></pre></div>
         <li>
           <h3><svg aria-hidden="true"><use href="#i-route"/></svg>/code-graph</h3>
           <p>The committed module-boundary map: which module may import which, with an owner per module.
-            A new cross-module import is named on the edit that adds it.</p>
+            Built on request. Once a map exists, a new cross-module import is named on the edit that adds it.</p>
         </li>
         <li>
           <h3><svg aria-hidden="true"><use href="#i-doc"/></svg>/docs-graph</h3>
