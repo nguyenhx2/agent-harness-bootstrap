@@ -27,6 +27,8 @@ pub struct Config {
     pub last_page: String,
     pub update: UpdatePrefs,
     pub skills: SkillPrefs,
+    /// How every graph draws its lines: "curved", "elbow", "rounded" or "straight".
+    pub graph_lines: String,
     /// Keyed by `paths::root_id`.
     pub repos: BTreeMap<String, RepoPrefs>,
 }
@@ -43,6 +45,7 @@ impl Default for Config {
             last_page: String::new(),
             update: UpdatePrefs::default(),
             skills: SkillPrefs::default(),
+            graph_lines: "curved".into(),
             repos: BTreeMap::new(),
         }
     }
@@ -92,7 +95,9 @@ pub struct RepoPrefs {
     /// Kinds left off the harness graph. A board of a hundred tasks buries the wiring, so modules,
     /// scripts and tasks start hidden, as in 1.x.
     pub hidden_kinds: Vec<String>,
-    /// "flow" or "force".
+    /// Kinds folded into one card with a count.
+    pub folded_kinds: Vec<String>,
+    /// "organized", "hierarchical", "mind-map", "graph" or "free".
     pub arrangement: String,
 }
 
@@ -103,7 +108,8 @@ impl Default for RepoPrefs {
             activity: false,
             activity_text: false,
             hidden_kinds: HIDDEN_AT_FIRST.map(String::from).to_vec(),
-            arrangement: "flow".into(),
+            folded_kinds: Vec::new(),
+            arrangement: "organized".into(),
         }
     }
 }

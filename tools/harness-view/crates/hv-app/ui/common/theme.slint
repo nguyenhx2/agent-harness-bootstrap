@@ -51,9 +51,12 @@ export global Theme {
     out property <color> tip-bg: dark ? #2c2c2c : #f9f9f9;
     out property <color> scrim: #00000066;
     out property <color> info-caution-bg: dark ? #433519 : #fff4ce;
-    out property <color> info-success-bg: dark ? #393d1b : #dff6dd;
+    out property <color> info-success-bg: dark ? #1b3d22 : #dff6dd;
     out property <color> info-critical-bg: dark ? #442726 : #fde7e9;
     out property <color> info-neutral-bg: dark ? #ffffff0d : #f6f6f6;
+    // The thumb drawn over a std-widgets scroll bar (common/scroll.slint); its own is 8% white in
+    // dark, which nobody sees.
+    out property <color> scroll-thumb: dark ? #ffffff8b : transparent;
     // Buttons (Fluent control fill and stroke).
     out property <color> control-fill: dark ? #ffffff0f : #ffffffb3;
     out property <color> control-hover: dark ? #ffffff15 : #f9f9f980;

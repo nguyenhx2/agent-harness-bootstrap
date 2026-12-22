@@ -14,6 +14,8 @@ export component SettingsCard inherits Rectangle {
     in property <string> header;
     in property <string> description;
     in property <bool> stacked;
+    // Stacked, but in line with the description: for text, such as a path.
+    in property <bool> inset;
     border-radius: 8px;
     border-width: 1px;
     border-color: Theme.card-border;
@@ -59,12 +61,16 @@ export component SettingsCard inherits Rectangle {
             }
         }
         // Stacked (narrow): the control spans the icon column too, so it has the card's width.
-        HorizontalLayout {
+        // Beside the text it is centred on it, whatever its height.
+        VerticalLayout {
             row: stacked ? 1 : 0;
-            col: stacked ? 0 : 2;
-            colspan: stacked ? 2 : 1;
-            alignment: stacked ? start : end;
-            @children
+            col: !stacked ? 2 : inset ? 1 : 0;
+            colspan: stacked && !inset ? 2 : 1;
+            alignment: center;
+            HorizontalLayout {
+                alignment: stacked ? start : end;
+                @children
+            }
         }
     }
 }

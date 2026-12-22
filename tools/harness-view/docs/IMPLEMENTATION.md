@@ -1,6 +1,6 @@
 # harness-view 2.0 - implementation plan
 
-The build plan for issue #86 (decision record #54). The decisions are in `docs/adr/0001` to `0010`;
+The build plan for issue #86 (decision record #54). The decisions are in `docs/adr/0001` to `0011`;
 this file is what an implementer follows. Where this file and an ADR disagree, the ADR wins and
 this file gets fixed.
 
@@ -95,7 +95,7 @@ The edition change is its own commit after the move (`cargo fix --edition`, then
 | `snapshot` | `Snapshot { generation, root, graph: Arc<Value>, graph_json: Arc<str>, model: Arc<Graph>, assessment: Arc<Value>, diagnostics }`, `SnapshotService::open(root)`, `.current()`, `.rebuild(changed: &[PathBuf])`, `CoreError` | S1; internals A3 |
 | `watch` | `Watcher::start(root, on_change: impl Fn(Vec<PathBuf>))`, debounced 300 ms, covers `.claude/`, `docs/`, `.agent-base/`, the instruction files and module `CLAUDE.md` files, ignores `.claude/state/`, reports watcher errors as a change of everything | S1 |
 | `view` | `trait PageView`, `Env`, one submodule per page (section 6), `presets()` per page | S1 stubs |
-| `layout` | `GraphInput`, `Metrics`, `Arrangement { Flow, Force }`, `layout()`, `Layout`, `NodeBox`, `EdgePath`, `visible(&Layout, viewport) -> Vec<usize>`, `trace(&Graph, id)`, `cluster()` | A1 |
+| `layout` | `GraphInput`, `Metrics`, `Arrangement { Organized, Hierarchical, MindMap, Graph, Free }`, `LineStyle { Curved, Elbow, Rounded, Straight }`, `How`, `layout()`, `drawn()`, `fit()`, `Layout`, `NodeBox`, `EdgePath`, `visible(&Layout, viewport) -> Vec<usize>`, `trace(&Graph, id)`, `cluster()` | A1 |
 | `graphs` | readers for `code-graph.json` and `docs-graph.json` into `GraphInput` | A2 |
 | `markdown` | `parse(&str) -> Vec<Block>`; `Block { Heading, Paragraph, ListItem, Code, Table, Quote, Rule, TaskItem }`, inline text kept as Markdown source for `StyledText` | B1 |
 | `preview` | `read(root, rel) -> Preview` with the access boundary and a size cap; `Preview { Markdown, Json, Yaml, Text, Binary, TooLarge }`; JSON and YAML as an indented line model | B1 |
@@ -192,7 +192,7 @@ a new `VecModel` on a refresh.
 
 | Page | Shows | Data source | Parity with 1.x | Slice |
 |---|---|---|---|---|
-| Harness | the harness graph as Flow or Force, legend with type filters, search, trace of the selected node, event and status badges, disabled and drift marks, the live overlay when activity is on | `Snapshot.model`, `layout`, `RepoPrefs`, `activity::Snapshot` | Flow, Graph | A1 |
+| Harness | the harness graph in five arrangements and four line styles (ADR 0011), its toolbar and its Key (`view::key`), types folded into one card each, legend with type filters, search, trace of the selected node, event and status badges, disabled and drift marks, the live overlay when activity is on | `Snapshot.model`, `layout`, `RepoPrefs`, `activity::Snapshot` | Flow, Graph | A1 |
 | Detail pane (in Harness) | the selected node: facts table, its file rendered (Markdown, JSON, YAML, raw toggle), links to neighbours, Disable or Enable, Edit steps, Edit roster, Reference | `preview`, `markdown`, `Snapshot` | file preview, toggles | B1 |
 | Editors (dialogs) | command steps (reorder inside a group, off and on, retitle, insert with completion), roster (model, effort, tools, description), reference overrides, instruction files; each shows the diff and saves through an operation | `steps`, `agentedit`, `instruction`, `toggle` | step, roster, reference, instruction editing | B2 |
 | Assess | score and category bars, "fix these first", findings with severity and a jump to the node, what changed since a saved report, the rubric | `Snapshot.assessment`, `assess::diff`, `rubric` | Assess, rubric | S1 |

@@ -54,6 +54,8 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     let c = ctx.clone();
     g.on_set_arrangement(move |a| c.send(msg(Msg::SetArrangement(a.to_string()))));
     let c = ctx.clone();
+    g.on_set_lines(move |l| c.send(msg(Msg::SetLines(l.to_string()))));
+    let c = ctx.clone();
     g.on_metrics(move |cell, upper, wide| c.send(msg(Msg::Metrics(Metrics { cell, upper, wide, ..Metrics::default() }))));
     let c = ctx.clone();
     g.on_viewport(move |x, y, width, height, zoom| send_viewport(&c, Viewport { x, y, width, height, zoom }));
@@ -81,13 +83,13 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_notice(txt(&v.notice));
     // Shown in a selectable field the user copies into a terminal: the hyphens stay ASCII.
     g.set_command(s(&v.command));
-    g.set_content_width(v.scene.width);
-    g.set_content_height(v.scene.height);
+    g.set_frame(super::harness::frame(&v.scene.frame));
     g.set_total(int(v.scene.total as i64));
     g.set_file_nodes(int(v.file_nodes as i64));
     g.set_file_edges(int(v.file_edges as i64));
     g.set_clustered(v.clustered);
     g.set_arrangement(s(v.arrangement.as_str()));
+    g.set_lines(s(v.lines.as_str()));
     g.set_selected(s(&v.selected));
     g.set_selected_label(txt(&v.selected_label));
     g.set_diagnostics(txt(v.diagnostics.join(" ")));

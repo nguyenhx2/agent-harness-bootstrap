@@ -76,7 +76,13 @@ pub fn cluster(input: &GraphInput, expanded: &BTreeSet<String>) -> Clustered {
             continue;
         }
         match seen.get(&(from, to)) {
-            Some(&k) => out.input.edges[k].off |= e.off,
+            Some(&k) => {
+                out.input.edges[k].off |= e.off;
+                // Edges of several kinds in one: no single name would be true of it.
+                if out.input.edges[k].kind != e.kind {
+                    out.input.edges[k].kind.clear();
+                }
+            }
             None => {
                 seen.insert((from, to), out.input.edges.len());
                 out.input.edges.push(InEdge { from, to, kind: e.kind.clone(), off: e.off });

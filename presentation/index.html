@@ -91,7 +91,7 @@
   }
   /* the main block of a slide claims the height rather than leaving it blank */
   .body > .cards, .body > ul.big, .body > .stats, .body > .lay,
-  .body > .laywrap, .body > .pipe, .body > .coverwrap,
+  .body > .laywrap, .body > .pipe,
   .body > .fig, .body > .stack, .body > .qmap, .body > .tiers, .body > .evts,
   .body > .meas, .body > .bench{flex:1 1 auto;min-height:0}
   .cards, ul.big, .stats{align-content:stretch}
@@ -190,16 +190,31 @@
   /* marker frame: the "circled on the page" device from sketchnotes */
   .frame{border-radius:22px;padding:1.1em 1.3em;background:#fff;
     box-shadow:0 0 0 3px var(--mark) inset, 0 0 0 1px #e6e6f2}
-  .coverwrap{display:grid;grid-template-columns:1fr 1.3fr;gap:2.2em;align-items:center}
-  .coverwrap > div{display:flex;flex-direction:column;justify-content:center}
-  .coverwrap .art{width:100%;height:auto;max-height:22em;object-fit:contain;border-radius:12px}
+  /* cover: the key visual on its own indigo; the words stay on the quiet side */
+  .page:has(> .deck .kv){background:#09162f}
+  .kv{position:absolute;inset:0;background:#09162f;color:#eef1fb;display:grid;align-items:center;overflow:hidden}
+  /* the image itself is laid out: neither its wrapper nor a <source> may take a grid row */
+  .kv picture{display:contents}
+  .kv source{display:none}
+  .kv p{word-break:auto-phrase;line-break:strict}
+  .kv__art{position:absolute;inset:0 0 0 auto;width:53%;height:100%;object-fit:contain;object-position:100% 100%;
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 3%);mask-image:linear-gradient(90deg,transparent,#000 3%)}
+  .kv__copy{position:relative;width:43%;padding-left:max(4.2%,62px);font-size:clamp(14px,1.2vw,24px)}
+  .kv .step{color:#aab6f0}
+  .kv h1{font-size:2.9em;margin:0 0 .3em}
+  .kv .sub{color:#b9c6d6;font-size:1.05em;margin:0 0 1.1em}
+  .kv .lead{color:#eef1fb;font-size:1.25em;line-height:1.5}
+  .kv mark{background:none;color:#ff8f74;box-shadow:none}
+  .kv .cta a{background:#eef1fb;color:#23225e}
+  .mini-slide .kv__copy{font-size:19px}
+  .kv .cta a.ghost{background:none;color:#eef1fb;box-shadow:inset 0 0 0 1px #7a8ad4}
   .quote2col{display:grid;grid-template-columns:1.02fr 1fr;gap:1.7em;align-items:center}
   .quote2col .qmain img{width:100%;height:auto;max-height:19em;object-fit:contain;border-radius:12px}
   .quote2col .qside{display:flex;flex-direction:column;align-items:center;gap:.55em;text-align:center}
   .quote2col .qside .quote{font-size:1.16em}
   .quote2col .qhorse{width:8.5em;height:auto;object-fit:contain}
   @media (max-width:1100px){
-    .coverwrap,.quote2col{grid-template-columns:1fr}
+    .quote2col{grid-template-columns:1fr}
     .quote2col .qhorse{width:6em}
   }
   .quote{font-size:1.42em;line-height:1.36;color:var(--ink);font-weight:700;margin:0}
@@ -505,17 +520,25 @@
 
     /* undo the desktop stretch-to-fill so blocks size to content */
     .body>.cards,.body>ul.big,.body>.stats,.body>.lay,.body>.laywrap,
-    .body>.pipe,.body>.coverwrap,.body>.frame{flex:none}
+    .body>.pipe,.body>.frame{flex:none}
     .card{display:block;justify-content:flex-start}
     .lay{height:auto}
     .laywrap{display:block}
 
     /* one column for everything that was a grid of cards or stats */
+    /* the cover: picture above, words below, on one full card */
+    .slide:has(.kv){padding:0}
+    .kv{position:static;display:flex;flex-direction:column;align-items:stretch;min-height:calc(100vh - var(--bar) - 40px);border-radius:16px}
+    .kv__art{position:static;display:block;flex:none;width:100%;height:clamp(180px,64vw,480px);object-fit:cover;
+      object-position:0 0;-webkit-mask-image:none;mask-image:none}
+    .kv__copy{width:auto;margin-block:auto;padding:20px clamp(18px,6vw,28px) 76px;font-size:15px}
+    .kv h1{font-size:2em}
+
     .cards,.cards[style*="--cols"]{grid-template-columns:1fr}
     .stats{grid-template-columns:repeat(2,1fr)}
     .ringcols{grid-template-columns:repeat(2,1fr)}
-    .coverwrap,.quote2col,.quotesplit{grid-template-columns:1fr;text-align:left}
-    .coverwrap .art,.quote2col .qmain img{max-height:none;width:100%}
+    .quote2col,.quotesplit{grid-template-columns:1fr;text-align:left}
+    .quote2col .qmain img{max-height:none;width:100%}
     .rings{min-height:15em;margin:.5em 0}
 
     /* the newer layouts collapse to one readable column */
@@ -726,6 +749,9 @@ const S = [
 /* ============ OPENING ============ */
 /* 1 */
 {icon:"i-logo", kind:"cover",
+ alt:{en:"A cobalt-blue paper-cut horse in a gold and white harness. A hand holds its reins, which run as gold circuit traces, under a pale moon.",
+      vi:"Con ngựa xanh cắt giấy mang bộ dây cương vàng và trắng. Một bàn tay nắm dây cương, dây chạy thành những đường mạch điện màu vàng, dưới mặt trăng nhạt.",
+      ja:"金と白のハーネスを着けた青い切り絵の馬。人の手が握る手綱は、金色の回路の線になっている。空には白い月。"},
  title:{en:"Agent Harness Engineering", vi:"Agent Harness Engineering", ja:"Agent Harness Engineering"},
  sub:{en:"Two skills and a viewer: the missing layer between the model and the agent, built for your repository",
       vi:"Hai skill và một viewer: lớp còn thiếu giữa model và agent, dựng riêng cho repository của bạn",
@@ -1326,19 +1352,17 @@ function slideHTML(s){
   let body = '';
 
   if(s.kind==='cover'){
-    return `<div class="wrap stag"><div class="head">
-      <p class="step"><span>github.com/<wbr>nguyenhx2/<wbr><span class="nw">agent-harness-bootstrap</span></span></p>
-      <h1>${L(s.title)}</h1>${SQUIG}<p class="sub">${L(s.sub)}</p></div>
-      <div class="body"><div class="coverwrap">
-        <div>
-          <p class="lead">${L(s.lead)}</p>
-          <div class="cta">
-            <a href="https://github.com/nguyenhx2/agent-harness-bootstrap" target="_blank" rel="noopener">${icon('i-gh')}GitHub</a>
-            <a class="ghost" href="${vgal()}" target="_blank" rel="noopener">${icon('i-play')}Intro video</a>
-          </div>
+    return `<div class="kv" lang="${lang}">
+      <picture><source type="image/webp" srcset="../docs/assets/hero/hero.webp">
+        <img class="kv__art" src="../docs/assets/hero/hero.jpg" width="1096" height="1024" alt="${L(s.alt)}"></picture>
+      <div class="kv__copy">
+        <p class="step"><span>github.com/<wbr>nguyenhx2/<wbr><span class="nw">agent-harness-bootstrap</span></span></p>
+        <h1>${L(s.title)}</h1><p class="sub">${L(s.sub)}</p><p class="lead">${L(s.lead)}</p>
+        <div class="cta">
+          <a href="https://github.com/nguyenhx2/agent-harness-bootstrap" target="_blank" rel="noopener">${icon('i-gh')}GitHub</a>
+          <a class="ghost" href="${vgal()}" target="_blank" rel="noopener">${icon('i-play')}Intro video</a>
         </div>
-        <img class="art" src="img/cover-harness.png" alt="">
-      </div></div></div>`;
+      </div></div>`;
   }
   if(s.kind==='table'){
     const cols = (s.cols[lang] ?? s.cols.en);

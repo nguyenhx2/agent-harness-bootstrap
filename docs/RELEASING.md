@@ -63,8 +63,8 @@ reaches the user.
    ```
 
    It builds the app in debug (the capture variables do not exist in a release build), opens a copy
-   of the repository, and writes the Flow, Assess, Plan and Settings pictures in English,
-   Japanese and dark with their provenance. The plan's task titles are replaced by neutral ones,
+   of the repository, and writes the pictures of the graph, its arrangement menu, its Key, Assess, Plan and
+   Settings in English, Japanese and dark with their provenance. The plan's task titles are replaced by neutral ones,
    because they are the sample owner's work. Use the harness `CAPTURED.json` names in `target`, so the figures
    stay comparable.
 2. **Write the CHANGELOG entries.**

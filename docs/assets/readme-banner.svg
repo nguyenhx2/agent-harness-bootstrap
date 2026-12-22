@@ -1,28 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 400" width="1600" height="400" role="img" aria-label="Agent Harness Bootstrap - a governed multi-agent harness for Claude Code">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 500" width="1600" height="500" role="img" aria-label="Agent Harness Bootstrap. The frame that lets AI agents operate autonomously - and safely.">
   <defs>
-    <linearGradient id="bn-bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#F5F8FC"/>
-      <stop offset="1" stop-color="#E8EFF7"/>
-    </linearGradient>
+    <linearGradient id="seam"><stop offset="0" stop-color="#09162f"/><stop offset="1" stop-color="#09162f" stop-opacity="0"/></linearGradient>
   </defs>
-
-  <rect width="1600" height="400" fill="url(#bn-bg)"/>
-
-  <!-- the mark: 272 wide, on the vertical centre of the text, with the same margin as the text on the right -->
-  <g transform="translate(121,64) scale(0.265625)">
-    <!-- mark --><path fill="#3B6FE0" d="M0 512 C0 504.704 13.824 477.939 30.72 450.56 C158.72 243.2 317.44 128 512 128 C706.56 128 865.28 243.2 993.28 450.56 C1010.18 477.939 1024 504.704 1024 512 C1024 519.296 1010.18 546.061 993.28 573.44 C865.28 780.8 706.56 896 512 896 C317.44 896 158.72 780.8 30.72 573.44 C13.824 546.061 0 519.296 0 512 Z"/><rect x="192" y="320" width="640" height="384" rx="192" fill="#101B33"/><circle cx="640" cy="512" r="128" fill="#EAF4FC"/><!-- /mark -->
-  </g>
-
-  <!-- wordmark -->
-  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
-    <text x="440" y="167" font-size="84" font-weight="700" fill="#1D3557" letter-spacing="-1">
-      Agent Harness Bootstrap
-    </text>
-    <text x="443" y="230" font-size="34" font-weight="400" fill="#2C5F87">
-      The frame that lets AI agents operate autonomously - and safely.
-    </text>
-    <text x="443" y="287" font-size="26" font-weight="400" fill="#3E6E93" opacity="0.95">
-      Specs both of you understand. A team fitted to your repo. Guardrails that block, not advise.
-    </text>
-  </g>
+  <rect width="1600" height="500" fill="#09162f"/>
+  <image href="hero/hero.jpg" x="937" y="0" width="663" height="619"/>
+  <rect x="936" width="21" height="500" fill="url(#seam)"/>
+  <g transform="translate(96,46) scale(0.109375)"><!-- mark --><path fill="#3B6FE0" d="M0 512 C0 504.704 13.824 477.939 30.72 450.56 C158.72 243.2 317.44 128 512 128 C706.56 128 865.28 243.2 993.28 450.56 C1010.18 477.939 1024 504.704 1024 512 C1024 519.296 1010.18 546.061 993.28 573.44 C865.28 780.8 706.56 896 512 896 C317.44 896 158.72 780.8 30.72 573.44 C13.824 546.061 0 519.296 0 512 Z"/><rect x="192" y="320" width="640" height="384" rx="192" fill="#101B33"/><circle cx="640" cy="512" r="128" fill="#EAF4FC"/><!-- /mark --></g>
+  <text x="91" y="242" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-weight="700" font-size="92" letter-spacing="-1.4" fill="#f2f6fb">Agent Harness</text>
+  <text x="91" y="340" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-weight="700" font-size="92" letter-spacing="-1.4" fill="#f2f6fb">Bootstrap</text>
+  <text x="96" y="402" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-weight="400" font-size="34" fill="#b9c9dc">The frame that lets AI agents</text>
+  <text x="96" y="448" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-weight="400" font-size="34" fill="#b9c9dc">operate autonomously - and safely.</text>
 </svg>
