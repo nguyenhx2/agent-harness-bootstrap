@@ -6,6 +6,47 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 This skill is released together with `spec-builder` under one repo version - see
 [`docs/RELEASING.md`](../docs/RELEASING.md).
 
+## [1.24.0] - 2026-12-22
+
+The harness fails closed, installs on the interpreter and shell the machine has, and loads about a
+quarter less at session start. The guardrail eval grows from 314 to 569 cases per hook flavour
+(326 must-block, 243 must-allow).
+
+### Added
+
+- **`scaffold.py --recover`** restores every file after a run that was killed part-way; the
+  scaffolder now plans, validates, stages and applies through a journal. `--prune <flag>` removes what
+  an opt-in flag installed.
+- **Opt-in GitHub Projects sync** (`gh_sync`, `gh_sync_ci`): `gh-sync.py`, `/board-sync` and a CI
+  workflow that returns GitHub-side changes as one pull request. A harness without the flag carries
+  none of it.
+- **`{{PY}}`, the detected Python command**, written into every generated file; `mixed_os` ships both
+  hook flavours behind `.claude/hooks/launcher.bash`. Hooks are proven on bash 3.2 and Windows
+  PowerShell 5.1.
+- **`references/pricing.json`**, the one source of model prices, with Opus 5.6 and Sonnet 5.6 ids.
+- **`/board-sync`** brings the shipped commands to 24.
+
+### Changed
+
+- **Session start loads ~6,371 tokens, down from ~8,421 (-24%)**: one home per rule, the hooks
+  README split from `hooks/REFERENCE.md`, trimmed descriptions. Measured by `scripts/measure_context.py`.
+- **`graph-stale` ships parked**; `/code-graph` enables it. `graph-html.py` is removed.
+- **`guard-agent-spawn` allows `fork`**, and `guard-config` refuses env keys that re-price pinned seats.
+- **Command files are generated** from the templates under `assets/claude/commands/`, and the
+  scaffold engine is shared with `spec-builder`.
+
+### Fixed
+
+- **Blocking guards failed open** on an empty stdin, a truncated payload, trailing text or a top-level
+  JSON array (PowerShell 7); all are refused now.
+- **`py -3` bypassed `protect-harness` and `guard-deps`**, so a settings write through the Windows
+  launcher was allowed.
+- **A killed scaffold left a half-built harness**, and a destination like `../escaped.md` was written
+  outside the target.
+- **`guard-agent-spawn` accepted `../commands/<cmd>`, wildcards and `FORK`** as a seat name.
+- **A `harness-toggle.py` run killed part-way** left a mix of moved and unmoved files; moves are now
+  locked, journaled and never replace an existing file.
+
 ## [1.23.0] - 2026-10-29
 
 The routing default changes, on evidence from an external audit and benchmark of v1.22.1 (155
