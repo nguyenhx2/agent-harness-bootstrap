@@ -50,15 +50,21 @@ graph. Read "Upgrading from 1.x" first.
 
 ### Added: installer and portable copy
 
-- **A Windows installer** (`...-setup.exe`), per user, with no administrator rights: a Start menu
+- **A Windows installer** (`harness-view-windows-x64-setup.exe`), per user, with no administrator rights: a Start menu
   entry, PATH only when ticked, and an uninstall that keeps your settings. The self-update and a
   newer installer both upgrade the same folder; an older installer changes nothing.
-- **A portable download for every platform** (`...-portable`): settings, log, caches and update
-  state stay in `harness-view-data` beside the program and nothing goes to the user folder. An
-  update keeps the mode of the copy it updates. Settings shows the mode and the full data path, and
+- **The archive of every platform is a portable copy** and says so in its name: settings, log, caches
+  and update state stay in `harness-view-data` beside the program and nothing goes to the user folder.
+  Delete `harness-view.portable` to use the user folder. An update keeps the mode of the copy it updates. Settings shows the mode and the full data path, and
   a folder that cannot be written is reported on every page instead of falling back.
-- **Every download is in the signed `manifest.json` and in `SHA256SUMS`**, the installer and the
-  unversioned zips included.
+- **Every download is in the signed `manifest.json` and in `SHA256SUMS`.**
+
+### Changed: names of the downloads
+
+- **One file per system, named for it** (`harness-view-macos-apple-silicon-portable.tar.gz`), the same in
+  every release, so `releases/latest/download/<name>` works. 1.x names held the version and a target
+  triple; a script that builds such a name has to change. `VERSION` inside says which version it is.
+- **No `.sha256` file beside each download;** `SHA256SUMS` lists them all.
 
 ### Added: review checklists in the graph
 
@@ -71,14 +77,7 @@ graph. Read "Upgrading from 1.x" first.
 
 ### Fixed
 
-- **The harness graph opened as a tangle cut off at the right edge** (#96). Modules, scripts and
-  tasks start hidden again, as in 1.x; edges are faint until a node is pointed at or selected, and
-  then only that node's own light up; a graph too wide for the panel opens on whole columns with
-  "More to the right"; nodes are as wide as their names, and a badge is never a cut word; the zoom controls have a row of their own;
-  the legend lists only the kinds the repository has.
-- **The update dialog spread the release notes over blank gaps** when they were shorter than its
-  scroll area, and kept the changelog's own line breaks inside a paragraph.
-- **The archives lacked `LICENSE` and `THIRD-PARTY.md`**, which the README said they hold.
+- **The archives of 1.x carried no `LICENSE` and no `THIRD-PARTY.md`.**
 - **A fresh harness scored 97** because `assess` counted `spec-check.py`, named conditionally by
   three commands, as a missing script (also in 1.25.0).
 - **`assess` gave 100 to a harness that had lost its only reviewer.** A review command whose seats

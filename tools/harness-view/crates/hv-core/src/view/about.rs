@@ -75,12 +75,16 @@ fn reflow(text: &str) -> String {
     out.join("\n")
 }
 
+/// The line that ends the release notes in a release body (scripts/release_notes.py writes it; the
+/// page hides it). Below it are the table of downloads and links, which are for the page only.
+pub const NOTES_END: &str = "<!-- end of notes -->";
+
 /// Release notes are Markdown written by the release script. They are shown as plain text; only
 /// `#` headings are lifted out so the blocks read as sections, and hard-wrapped lines are joined.
 pub fn split_notes(notes: &str) -> Vec<Note> {
     let mut out: Vec<Note> = Vec::new();
     let mut cur = Note { heading: String::new(), text: String::new() };
-    for line in notes.lines() {
+    for line in notes.lines().take_while(|l| l.trim() != NOTES_END) {
         if let Some(h) = line.trim_start().strip_prefix('#') {
             if !cur.heading.is_empty() || !cur.text.trim().is_empty() {
                 out.push(cur);
@@ -333,7 +337,7 @@ fn sample_offer(withdrawn: bool) -> Offer {
         version: "2.1.0".into(),
         notes: "## harness-view\n\n- The Activity page shows hook verdicts as they happen.\n- Maps open large code graphs clustered.\n\n## Fixes\n\n- A Japanese label on the Skills page no longer wraps inside a word.".into(),
         artifact: update::Artifact {
-            asset: "harness-view-2.1.0-x86_64-pc-windows-msvc.zip".into(),
+            asset: "harness-view-windows-x64-portable.zip".into(),
             kind: "app".into(),
             sha256: "0".repeat(64),
             size: 31_457_280,
@@ -404,6 +408,15 @@ mod tests {
             n[0].text,
             "- **A long item**, wrapped in the CHANGELOG at 100 columns\n- two\n\nA paragraph over two lines.\n\n```\nas is\nhere\n```\nafter\n1. one\n2. two"
         );
+    }
+
+    #[test]
+    fn what_is_below_the_end_of_the_notes_is_not_shown() {
+        let n = split_notes(&format!("One sentence.\r\n\r\n### Added\r\n- A page\r\n\r\n{NOTES_END}\r\n\r\n## Which file do I need?\r\n| a | b |\r\n"));
+        assert_eq!(n.len(), 2, "{n:?}");
+        assert_eq!((n[1].heading.as_str(), n[1].text.as_str()), ("Added", "- A page"));
+        // Only a line of its own ends them.
+        assert_eq!(split_notes(&format!("- shows `{NOTES_END}`\n- two"))[0].text, format!("- shows `{NOTES_END}`\n- two"));
     }
 
     #[test]

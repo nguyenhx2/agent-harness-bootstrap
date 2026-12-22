@@ -30,7 +30,7 @@ TABLE = (pathlib.Path(__file__).resolve().parent.parent / "tools" / "harness-vie
 TARGETS = ("aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-pc-windows-msvc",
            "x86_64-unknown-linux-gnu")
 DOCS = ("README.md", "SCHEMA.md", "LICENSE", "THIRD-PARTY.md", "VERSION")
-MARKER = "harness-view.portable"
+MARKER = "harness-view.portable"  # skipped, never written: an update keeps the copy's mode
 MAX_ENTRY, MAX_TOTAL, MAX_MANIFEST = 256 * 1024 * 1024, 512 * 1024 * 1024, 256 * 1024
 PLAIN = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}")
 SEMVER = re.compile(r"(0|[1-9][0-9]{0,8})(\.(0|[1-9][0-9]{0,8})){2}")
@@ -90,7 +90,8 @@ def check_archive(path: pathlib.Path, target: str) -> list[str]:
         total += size
         if kind != "file":
             problems.append(f"{raw} is a folder, a link or a device")
-        elif file not in known and (file.lower() in fixed or not PLAIN.fullmatch(file)):
+        elif file not in known and file != MARKER and (
+                file.lower() in fixed or not PLAIN.fullmatch(file)):
             problems.append(f"{raw} is not a name it accepts")
         elif file not in known and (PROGRAM.fullmatch(file) or mode & 0o111):
             problems.append(f"{raw} is a program or library it does not know")
@@ -112,7 +113,7 @@ def check_manifest(raw: bytes) -> list[str]:
         return ["manifest.json: larger than it reads"]
     m = json.loads(raw)
     problems = []
-    if m.get("schema") != 1:
+    if type(m.get("schema")) is not int or m["schema"] != 1:  # the client reads a u32
         problems.append(f"schema {m.get('schema')} is not 1")
     withdrawn = m.get("withdrawn")
     if not isinstance(withdrawn, list):
@@ -194,7 +195,7 @@ def good_manifest() -> dict:
 def self_test() -> list[str]:
     problems = []
     cases = json.loads(TABLE.read_text(encoding="utf-8"))["cases"]
-    if len(cases) < 44 or not any(c["accept"] for c in cases) or all(c["accept"] for c in cases):
+    if len(cases) < 45 or not any(c["accept"] for c in cases) or all(c["accept"] for c in cases):
         problems.append(f"{TABLE.name} lost rows ({len(cases)})")
     with tempfile.TemporaryDirectory() as td:
         for target, ext in (("x86_64-pc-windows-msvc", "zip"),
@@ -228,6 +229,7 @@ def self_test() -> list[str]:
     if found := check_manifest(json.dumps(new_kind).encode()):
         problems.append(f"a manifest with a new kind and a new field was refused: {found}")
     bad("another schema", lambda m: m.update(schema=2))
+    bad("a schema that is no whole number", lambda m: m.update(schema=1.0))
     bad("a pre-release version", lambda m: m.update(version="2.1.0-rc1"))
     bad("no withdrawn list", lambda m: m.pop("withdrawn"))
     bad("a target missing", lambda m: m["artifacts"].pop())

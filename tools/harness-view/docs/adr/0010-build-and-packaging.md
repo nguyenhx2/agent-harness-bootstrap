@@ -1,4 +1,4 @@
-# ADR 0010: Three systems, four targets, plain and portable archives and a Windows installer
+# ADR 0010: Three systems, four targets, one portable archive each and a Windows installer
 
 - Status: accepted
 - Date: 2026-12-22
@@ -15,8 +15,7 @@ later. Invariant 1 says no workflow installs anything for a gate.
 
 1. **Targets stay the four of 1.x:** `x86_64-pc-windows-msvc`, `aarch64-apple-darwin`,
    `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, each built on its own system's runner.
-2. **One archive per target**, named as today (`harness-view-<version>-<target>.zip` or
-   `.tar.gz`), holding `harness-view`, `harness-view-app`, `README.md`, `LICENSE` and
+2. **One archive per target**, named for the system it runs on (`scripts/release_files.py`), holding `harness-view`, `harness-view-app`, `README.md`, `LICENSE` and
    `THIRD-PARTY.md`. On macOS the app is an `.app` bundle, ad-hoc signed so it starts on Apple
    silicon. Linux also gets an AppImage. This archive is what self-update downloads (ADR 0004).
 3. **One installer in 2.0.0: Windows, per-user Inno Setup** (as in ccsk's `installer/`), installing
@@ -53,15 +52,16 @@ later. Invariant 1 says no workflow installs anything for a gate.
     - **A file, not a guess.** An archive unpacked in `~/Downloads` and one meant for a USB drive
       look the same, so the user (or the archive's name) says which it is. The name says what it
       does and sorts beside the programs.
-    - **A separate archive, `harness-view-<version>-<target>-portable`**, with the plain files and
-      the marker. With the marker in the one archive every plain copy would change its data folder
-      at the next update; with neither archive holding it, "portable" would be a step in the docs.
-      It costs four more downloads, and each is found by its name.
-    - **An update keeps the mode it finds.** The self-update installs the `app` archive only. The
-      client's entry rules refuse a marker in it, `hv-release verify` applies the same rules
-      before signing, and the updater touches no file outside its list, so the marker and
-      `harness-view-data` stay. The manifest lists the portable archive under its own kind,
-      `portable`, which the updater never picks; `verify` requires the marker there.
+    - **The archive is the portable copy** (changed 2026-12-22, H39; the first version of this point
+      had a plain and a portable archive per target). It carries the marker and says `-portable` in its
+      name. Two archives that differ by one small file made the release page a puzzle, and the plain
+      one had no reader of its own: on Windows the installer gives an ordinary copy. On macOS and
+      Linux, where there is no installer, deleting the marker before the first start does; the README
+      says so. That is the price: there, portable is the default.
+    - **An update keeps the mode it finds.** The self-update installs from the same archive (kind
+      `app`) and skips the marker: it is never written and never among the files that are swapped. The
+      updater touches no file outside its list, so a portable copy's own marker and
+      `harness-view-data` stay. `hv-release verify` requires the marker in every app archive.
     - **The Windows installer** never lays the marker down, and refuses to install over a folder
       that has it.
     - **No fallback.** A portable folder that cannot be written is reported on every page and by
@@ -79,7 +79,7 @@ later. Invariant 1 says no workflow installs anything for a gate.
 
 ## Note (slice F1, 2026-12-22): how it was built
 
-- **One script packs and proves.** `scripts/package_app.py` writes both archives of a target (no
+- **One script packs and proves.** `scripts/package_app.py` writes the archive of a target (no
   timestamp, the executable bit set by the script) and starts what it packed: contents, versions,
   the ad-hoc signature on macOS, a scan, a window, and the data folder in the right place.
   `release.yml` runs it on every target, `eval.yml` on three systems with a debug build.
@@ -93,12 +93,12 @@ later. Invariant 1 says no workflow installs anything for a gate.
   `VERSION` file, which the self-update replaces too; it refuses to go back to an older one, and
   clears `.hv-previous`, so a rollback never leads to a version older than the one it replaced.
   Windows' list of installed apps shows the installer's version until the next installer runs.
-- **Every download is signed for.** `hv-release manifest` lists both archives per target, the
+- **Every download is signed for.** `hv-release manifest` lists the archive of each target, the
   installer (`installer`) and every zip (`skill`, `bundle`), and refuses a missing or an unknown
   file. `scripts/check_release_assets.py` compares the folder about to be published with the
   manifest and `SHA256SUMS`.
 - **Not built (deviation from point 2): the macOS `.app` bundle and the Linux AppImage**, with
-  the icon and desktop file they carry. Both archives hold the two programs as plain files. The
+  the icon and desktop file they carry. The archives hold the two programs as plain files. The
   updater replaces files, not a bundle folder or a mounted image, so each needs a new path through
   the update's trust boundary and its review; an AppImage also needs a tool no runner image
   carries, and this repository's workflows install none. Until then a double-click on macOS opens a

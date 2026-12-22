@@ -268,7 +268,7 @@ Go、Rust のうち該当するスタックの検査に、シークレット検�
 flowchart TD
     GET{"配布形式を選択"}
     GET -->|"Windows"| WIN["ユーザー単位で<br/>インストール"]
-    GET -->|"全対応 OS"| ZIP["通常版または<br/>ポータブル版を展開"]
+    GET -->|"全対応 OS"| ZIP["ポータブル版を<br/>展開"]
     WIN --> RUN["デスクトップ:<br/>harness-view-app<br/>CLI:<br/>harness-view"]
     ZIP --> RUN
     RUN --> CHECK["harness-view<br/>update --check"]

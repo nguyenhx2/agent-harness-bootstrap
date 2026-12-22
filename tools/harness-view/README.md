@@ -32,15 +32,19 @@ runner:
 
 | Platform | Asset |
 |---|---|
-| Windows x86_64, installer | `harness-view-<version>-x86_64-pc-windows-msvc-setup.exe` |
-| Windows x86_64 | `harness-view-<version>-x86_64-pc-windows-msvc.zip` |
-| macOS Apple Silicon | `harness-view-<version>-aarch64-apple-darwin.tar.gz` |
-| macOS Intel | `harness-view-<version>-x86_64-apple-darwin.tar.gz` |
-| Linux x86_64 | `harness-view-<version>-x86_64-unknown-linux-gnu.tar.gz` |
-| Any of them, [portable](#portable-copy) | the archive's name ending in `-portable` |
+| Windows, installer | `harness-view-windows-x64-setup.exe` |
+| Windows, [portable](#portable-copy) | `harness-view-windows-x64-portable.zip` |
+| macOS, Apple silicon | `harness-view-macos-apple-silicon-portable.tar.gz` |
+| macOS, Intel | `harness-view-macos-intel-portable.tar.gz` |
+| Linux x86_64 | `harness-view-linux-x64-portable.tar.gz` |
+
+The names are the same in every release; `VERSION` inside says which one it is. The archives are the
+[portable copy](#portable-copy): settings stay beside the programs. On macOS and Linux there is no
+installer; to keep settings in your user folder instead, delete `harness-view.portable` before the
+first start.
 
 Each archive contains `harness-view` (the command line), `harness-view-app` (the
-window), this README, `SCHEMA.md`, `LICENSE`, `THIRD-PARTY.md` and `VERSION`. Every
+window), this README, `SCHEMA.md`, `LICENSE`, `THIRD-PARTY.md`, `VERSION` and the marker `harness-view.portable`. Every
 download is listed in `SHA256SUMS` and in the signed `manifest.json` on the release
 page.
 
@@ -57,16 +61,16 @@ stay in `%LOCALAPPDATA%\harness-view`.
 Windows (PowerShell):
 
 ```powershell
-Expand-Archive harness-view-<version>-x86_64-pc-windows-msvc.zip -DestinationPath .
-cd harness-view-<version>-x86_64-pc-windows-msvc
+Expand-Archive harness-view-windows-x64-portable.zip -DestinationPath .
+cd harness-view-windows-x64-portable
 .\harness-view-app.exe D:\Projects\my-repo
 ```
 
 macOS and Linux:
 
 ```bash
-tar xzf harness-view-<version>-x86_64-unknown-linux-gnu.tar.gz
-cd harness-view-<version>-x86_64-unknown-linux-gnu
+tar xzf harness-view-linux-x64-portable.tar.gz
+cd harness-view-linux-x64-portable
 ./harness-view-app ~/projects/my-repo
 ```
 
@@ -103,7 +107,7 @@ themselves.
 
 #### Portable copy
 
-A download whose name ends in `-portable` keeps everything beside the program: its
+Every archive is a portable copy, and its name says so. It keeps everything beside the program: its
 settings, log, caches, activity data and update state go into the folder
 `harness-view-data` next to it, and nothing is written to your user folder. What it
 reads is the same as ever: the repositories you open, and Claude Code's own folder
@@ -121,8 +125,9 @@ reads is the same as ever: the repositories you open, and Claude Code's own fold
   mode it finds: a portable copy keeps its marker and its data, and an ordinary or
   installed copy never becomes portable.
 - **What decides it** is the file `harness-view.portable` beside the programs. Add an
-  empty file of that name to make an unpacked copy portable, or delete it to go back
-  to your user folder; the data already saved is not moved. `HV_HOME`, when set, names
+  empty file of that name to make a copy portable, or delete it to use your user folder;
+  the data already saved is not moved. Do not unpack a newer archive over a copy without
+  it: that brings the file back. Update in the app instead. `HV_HOME`, when set, names
   the data folder whatever the copy is.
 - **If the folder cannot be written** the app says so at the top of the window, and
   `harness-view update` stops with the same message. Nothing is saved then, and

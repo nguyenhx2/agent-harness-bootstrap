@@ -114,13 +114,15 @@ jobs:
       - name: Workflows pass values through env and publish only on a tag push
         run: python scripts/check_workflows.py --require
 
-      # The release's own packaging gates: what is published is what the signed manifest and
-      # SHA256SUMS list, the archives hold what the updater and the README name, and the Windows
-      # installer is per user and deletes only its own files. The parts that need the built
-      # programs run in the rust job and in release.yml.
+      # The release's own packaging gates: a release holds the files of release_files.py and no
+      # other, no document names another one, the notes stay short and free of internals, the
+      # archives hold what the updater and the README name, and the Windows installer is per user
+      # and deletes only its own files. The parts that need the built programs run in the rust job
+      # and in release.yml.
       - name: Release packaging gates must still fire
         run: |
           python scripts/check_release_assets.py --self-test
+          python scripts/release_notes.py --check
           python scripts/package_app.py --self-test
           python scripts/check_installer.py
 
@@ -417,7 +419,7 @@ jobs:
             --target "$T" --version "$V" --out "$RUNNER_TEMP/out" --stage "$RUNNER_TEMP/stage"
           if [ "$RUNNER_OS" = "Windows" ]; then
             python scripts/check_installer.py --require --compile --stage "$RUNNER_TEMP/stage" --version "$V" --out "$RUNNER_TEMP/out"
-            python scripts/check_installer.py --require --version "$V" --cycle "$RUNNER_TEMP/out/harness-view-$V-$T-setup.exe"
+            python scripts/check_installer.py --require --version "$V" --cycle "$RUNNER_TEMP/out/harness-view-windows-x64-setup.exe"
           fi
 
       # Reported, not yet failing: hv-core carries warnings from 1.23. Add `-- -D warnings` once

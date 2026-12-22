@@ -1044,8 +1044,7 @@ unzip agent-harness-bootstrap.zip -d ~/.claude/skills/</code></pre></div>
         <p>各<a href="https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest">リリース</a>には、Windows・macOS・Linux 向けのデスクトップアプリとコマンドラインが添付されています。画面は日本語と英語に対応します。ハーネス側がこれを必要とすることはありません。</p>
         <dl class="states">
           <div><dt>インストーラー</dt><dd>Windows 用。ユーザー単位で、管理者権限は不要です: <code class="tok">...-setup.exe</code></dd></div>
-          <div><dt>アーカイブ</dt><dd>プラットフォームごとに一つ。展開して <code class="tok">harness-view-app</code> を起動します。</dd></div>
-          <div><dt>ポータブル版</dt><dd><code class="tok">-portable</code> のアーカイブは、設定とデータをプログラムの隣に置きます。</dd></div>
+          <div><dt>ポータブル版</dt><dd>プラットフォームごとに一つの <code class="tok">-portable</code> アーカイブ。展開して <code class="tok">harness-view-app</code> を起動します。設定とデータはプログラムの隣に置きます。</dd></div>
           <div><dt>更新</dt><dd>アプリ内、または <code class="tok">harness-view update --apply</code> で。署名されたマニフェストを検証してから適用し、<code class="tok">--rollback</code> で直前の版に戻せます。</dd></div>
         </dl>
         <p>プログラムはコード署名されていないため、初回起動時に Windows と macOS が警告します。ダウンロードの確認方法は

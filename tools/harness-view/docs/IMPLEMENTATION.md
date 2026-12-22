@@ -368,7 +368,7 @@ edits, and it is protected by the golden files.
 | C1 | against a folder `Fetch`: a good release installs and rolls back; a flipped manifest byte, a signature by another key, a version that differs from the tag, a downgrade, a withdrawn version, a wrong size, a wrong digest, an archive with an extra or a path-carrying entry, and a failed swap each leave the installed copy untouched and working; disabling the signature check makes the suite fail; `hv-release verify` accepts what `hv-release manifest` and `sign` wrote |
 | C2 | detection against sandbox layouts of each tool and scope; an install writes only the listed files and shows them first; a locally modified skill file is not overwritten without the plan saying so |
 | C3 | with activity off, a test proves no file under `CLAUDE_CONFIG_DIR` is opened; fixture transcripts (append, truncate, replace, partial last line, unknown record types, a transcript whose `cwd` is another repository) give the expected sessions; the cache file contains no prompt text (a grep test over a fixture with a marker string); disabling deletes the cache; cost for an unknown model is unknown, not zero |
-| F1 | every archive holds exactly the listed files; both executables print the expected version on every target that runs on its runner; the window opens from both archives, and only the portable one keeps its data beside it; the installer installs, upgrades and uninstalls on the Windows runner |
+| F1 | every archive holds exactly the listed files; both executables print the expected version on every target that runs on its runner; the window opens from the archive, which keeps its data beside it until the marker is deleted; the installer installs, upgrades and uninstalls on the Windows runner |
 | F2 | `check_i18n.py` strict is green; every preset is captured in Japanese at the three widths and reviewed for clipping |
 | F3 | no `.js`, no `tiny_http`, no `vendor/` under `tools/harness-view`; `harness-view serve` exits 2 with the notice; golden files unchanged; `check_numbers.py`, `validate_release.py` and `build_plugins.py --check` green |
 
@@ -392,7 +392,7 @@ edits, and it is protected by the golden files.
    -p harness-view -p harness-view-app`, with `HARNESS_VIEW_REQUIRE_RESOURCE` set on Windows.
 3. Native smoke on every target the runner can execute: `harness-view --version` and
    `harness-view-app --version` print the tag's version; the app's snapshot smoke test.
-4. `scripts/package_app.py` packs the plain and the portable archive and starts both from the
+4. `scripts/package_app.py` packs the archive and starts both programs from the
    unpacked copy; on Windows `scripts/check_installer.py` compiles the installer and runs it from
    install to uninstall. The macOS bundle and the AppImage are not built (ADR 0010, note).
 5. A final job downloads every archive, runs `hv-release manifest` (fails if a download is missing),
