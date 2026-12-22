@@ -198,7 +198,7 @@ msgstr ""
 msgid "Claude Code's list of running sessions"
 msgstr ""
 
-#: crates/hv-core/src/view/activity.rs:313
+#: crates/hv-core/src/view/activity.rs:321
 msgid "Claude Code's transcript format is undocumented; what this page cannot read is skipped, and costs are estimates at list prices."
 msgstr ""
 
@@ -710,8 +710,8 @@ msgstr ""
 msgid "No findings. Every rule that applies passes."
 msgstr ""
 
-#: crates/hv-core/src/view/activity.rs:315
-msgid "No hook log yet: this harness's hooks do not write .claude/state/hook-log.jsonl, so hook verdicts are not shown."
+#: crates/hv-core/src/view/activity.rs:323
+msgid "No hook log yet: the hooks write .claude/state/hook-log.jsonl from their next decision once activity is on. A harness without .claude/hooks/lib/hook-log never writes it."
 msgstr ""
 
 #: crates/hv-app/ui/pages/harness.slint:478
@@ -822,7 +822,7 @@ msgstr ""
 msgid "Open a repository to see how its harness scores."
 msgstr ""
 
-#: crates/hv-core/src/view/activity.rs:397
+#: crates/hv-core/src/view/activity.rs:405
 msgid "Open a repository to see its activity."
 msgstr ""
 
@@ -1390,7 +1390,7 @@ msgstr ""
 msgid "This folder has no .claude/ folder, so there is no harness to show."
 msgstr ""
 
-#: crates/hv-core/src/view/activity.rs:410
+#: crates/hv-core/src/view/activity.rs:418
 msgid "This folder has no .claude/ folder, so there is no harness to watch."
 msgstr ""
 
@@ -2086,7 +2086,7 @@ msgstr ""
 msgid "{} nodes, {} edges written to {}"
 msgstr ""
 
-#: crates/hv-core/src/view/activity.rs:318
+#: crates/hv-core/src/view/activity.rs:326
 msgid "{} transcript lines were of a kind this version does not know and were skipped."
 msgstr ""
 
