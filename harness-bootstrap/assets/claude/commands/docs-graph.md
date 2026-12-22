@@ -40,13 +40,15 @@ Procedure:
 
 How agents use it:
 
-{{^IF_PLUGIN}}{{#IF_PURPOSE_CODE}}- **spec-guardian** checks a diff's claimed requirement IDs against the graph: an implementation
-{{/IF_PLUGIN}}{{#IF_PLUGIN}}- **spec-guardian** checks a diff's claimed requirement IDs against the graph: an implementation
+{{^IF_PLUGIN}}{{#IF_PURPOSE_CODE}}{{#IF_TEAM_PACK}}- **spec-guardian** checks a diff's claimed requirement IDs against the graph: an implementation
+{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}- **The spec check** reads a diff's claimed requirement IDs against the graph: an implementation
+{{/IF_TEAM_PACK}}{{/IF_PLUGIN}}{{#IF_PLUGIN}}- **The spec check** reads a diff's claimed requirement IDs against the graph: an implementation
 {{/IF_PLUGIN}}  naming an FR the graph does not know is implementing an invented requirement.
-{{^IF_PLUGIN}}{{/IF_PURPOSE_CODE}}- The **orchestrator** uses orphan IDs as a backlog signal: a requirement no task ever references
-{{/IF_PLUGIN}}{{#IF_PLUGIN}}- The **orchestrator** uses orphan IDs as a backlog signal: a requirement no task ever references
+{{^IF_PLUGIN}}{{/IF_PURPOSE_CODE}}{{#IF_TEAM_PACK}}- The **orchestrator** uses orphan IDs as a backlog signal: a requirement no task ever references
+{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}- **Orphan IDs** are a backlog signal: a requirement no task ever references
+{{/IF_TEAM_PACK}}{{/IF_PLUGIN}}{{#IF_PLUGIN}}- **Orphan IDs** are a backlog signal: a requirement no task ever references
 {{/IF_PLUGIN}}  is work nobody scheduled.
-{{^IF_PLUGIN}}{{#IF_PURPOSE_CODE}}- **ba-analyst** runs `--check` after editing specs: exit 1 means the edit broke traceability.{{/IF_PURPOSE_CODE}}{{^IF_PURPOSE_CODE}}- Whoever edits a document that defines IDs runs `--check` after the edit: exit 1 means the edit
+{{^IF_PLUGIN}}{{#IF_PURPOSE_CODE}}{{#IF_TEAM_PACK}}- **ba-analyst** runs `--check` after editing specs: exit 1 means the edit broke traceability.{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}- **After editing specs**, run `--check`: exit 1 means the edit broke traceability.{{/IF_TEAM_PACK}}{{/IF_PURPOSE_CODE}}{{^IF_PURPOSE_CODE}}- Whoever edits a document that defines IDs runs `--check` after the edit: exit 1 means the edit
   broke traceability.{{/IF_PURPOSE_CODE}}
-{{/IF_PLUGIN}}{{#IF_PLUGIN}}- **ba-analyst** runs `--check` after editing specs: exit 1 means the edit broke traceability.
+{{/IF_PLUGIN}}{{#IF_PLUGIN}}- **After editing specs**, run `--check`: exit 1 means the edit broke traceability.
 {{/IF_PLUGIN}}

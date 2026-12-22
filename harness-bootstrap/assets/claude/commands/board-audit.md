@@ -26,7 +26,7 @@ Then run these sweeps and report each finding as `WHAT | WHERE | SUGGESTED ACTIO
    the archive filename.
 3. **Board drift.** Covered by `board-check.py` above; do not re-derive it by reading files.
 {{^IF_PLUGIN}}4. **Attempt-cap breaches.** Any task with `attempts:` of 3 or more still marked `Active` - by
-   the attempt cap (`orchestrator.md`, Supervise) it must be `Blocked` with an escalation note.
+   the attempt cap ({{#IF_TEAM_PACK}}`orchestrator.md`, Supervise{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}`docs/templates/TASK.md`{{/IF_TEAM_PACK}}) it must be `Blocked` with an escalation note.
 {{/IF_PLUGIN}}{{#IF_PLUGIN}}4. **Attempt-cap breaches.** Any task with `attempts:` of 3 or more still marked `Active` - by the
    repo's task-control rule it must be `Blocked` with an escalation note.
 {{/IF_PLUGIN}}5. **Unknown worktrees and branches.** `git worktree list` and `git branch --list` entries no
@@ -48,4 +48,4 @@ Then run these sweeps and report each finding as `WHAT | WHERE | SUGGESTED ACTIO
 {{/IF_PLUGIN}}End with a one-line verdict: `BOARD CLEAN` or `N findings - board needs reconciliation`, and if
 findings exist, the single next action that clears the most of them.
 
-Fix nothing yourself. The orchestrator (or the user) reconciles; this command only sees.
+Fix nothing yourself. {{^IF_PLUGIN}}{{#IF_TEAM_PACK}}The orchestrator (or the user) reconciles{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}The user, or the main session at the user's word, reconciles{{/IF_TEAM_PACK}}{{/IF_PLUGIN}}{{#IF_PLUGIN}}The user (or the orchestrator, where installed) reconciles{{/IF_PLUGIN}}; this command only sees.

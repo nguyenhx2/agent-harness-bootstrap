@@ -19,7 +19,7 @@ that is easy to get wrong when an agent writes the code and the tests in the sam
   whatever behavior the code has, including the wrong one.
 - **The implementation is not evidence.** "I ran it and this is what it returned" is how a bug
   becomes a fixture. If the expected value cannot be stated from the criterion alone, the criterion
-  is incomplete: that is a finding for spec-guardian, not a number to obtain by execution.
+  is incomplete: that is a {{#IF_TEAM_PACK}}finding for spec-guardian{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}spec gap for the user{{/IF_TEAM_PACK}}, not a number to obtain by execution.
 - **Name the criterion in the test.** A reviewer can then check the pair, rather than trusting an
   assertion whose origin is invisible.
 
@@ -45,7 +45,7 @@ criteria; a criterion already pinned does not get a second.
 Before writing one, all three must hold:
 
 1. The expected value is stated by the criterion. If it can only be obtained by running the code,
-   that is a spec gap for spec-guardian, not a number to record.
+   that is a spec gap for {{#IF_TEAM_PACK}}spec-guardian{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}the user{{/IF_TEAM_PACK}}, not a number to record.
 2. The test can fail for a real reason. A getter, a constructor, a config echo, or a call that
    only breaks when the framework breaks is not written.
 3. No existing test would have to change for this criterion to break. If one would, the criterion
@@ -102,8 +102,8 @@ Tests are verification for a finished piece of work, not a ritual after every ed
 - **Once at the PR gate, or for a Guarded change**: the full suite, then
   `task.py checkpoint TASK-NNN --green` records the commit and a ledger line for what it covered.
 - **Never twice on the same content.** A suite that passed on these bytes is cited by its ledger
-  line (`.claude/state/verify-ledger.jsonl`), not repeated; `guard-agent-spawn` refuses a
-  `qa-test` dispatch that would repeat it.
+  line (`.claude/state/verify-ledger.jsonl`), not repeated{{#IF_TEAM_PACK}}; `guard-agent-spawn` refuses a
+  `qa-test` dispatch that would repeat it{{/IF_TEAM_PACK}}.
 - **A change with no behavior** (docs, comments, config nothing reads at runtime, generated code)
   runs no suite at all.
 - **End to end only for a named critical flow** - a flow listed in `.claude/verify-map.json` whose

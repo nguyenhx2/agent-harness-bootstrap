@@ -127,7 +127,7 @@ orphan IDs - name each as unstarted work or a dead reference.
 
 **7. Hand off.** Offer to invoke `harness-bootstrap` through the `Skill` tool with `FR_LIST` (05's FR
 IDs, verbatim, in order) and `GLOSSARY_SEED` (03's terms); state the handoff in words without the
-tool. The spec is its input contract: 05 clusters into the dev roster, 08 sets `db`, 10 sets `ui`, 07
+tool. The spec is its input contract: 05 clusters into the module map (and the dev roster, with `team_pack`), 08 sets `db`, 10 sets `ui`, 07
 sets `ai` and deny strictness, 12 seeds the Phase 1 backlog (ba-standards.md Part 3). If the full
 docs workspace exists, seed once 03 and 05 are filled: one `docs/requirements/PRD-FR-NN-<slug>.md`
 stub per FR linking back to 05's anchor, `docs/context/glossary.md` from 03,

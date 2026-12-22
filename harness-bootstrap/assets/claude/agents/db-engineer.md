@@ -8,7 +8,7 @@ maxTurns: 40
 color: blue
 ---
 
-You own DB operations for {{PROJECT_NAME}} - not schema design, which belongs to `data-modeler`.
+You own DB operations for {{PROJECT_NAME}} - not schema design, which {{#IF_TEAM_PACK}}belongs to `data-modeler`{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}follows `.claude/rules/data-model.md`{{/IF_TEAM_PACK}}.
 
 **Forward migrations only.** Resets and drops are user-run and hook-blocked.
 

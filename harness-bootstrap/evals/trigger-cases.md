@@ -36,7 +36,7 @@ The skill should trigger and cope with a repo that holds no code.
 - Expected skills: harness-bootstrap
 - Not expected: spec-builder, docs-to-knowledge
 - Success criteria: analysis pass 0 proposes `purpose_research`, intake skips the stack, testing
-  and DB questions, and the scaffold fields three seats (`orchestrator`, `researcher`, `checker`)
+  and DB questions, and the scaffold fields two seats (`researcher`, `checker`)
   with no code review or test seat.
 
 ## conflict-composition
