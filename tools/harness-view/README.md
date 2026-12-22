@@ -146,7 +146,7 @@ as an empty graph.
 
 | Page | What it does |
 |---|---|
-| Harness | The Flow and Graph views, the file preview, the toggles and the editors |
+| Harness | The graph in five arrangements, a list of the same nodes, the file preview, the toggles and the editors |
 | Assess | The score, what to fix first, what changed since the last check, and the rubric |
 | Plan | The master plan. Listed only when the repository has `docs/tasks/master-plan.md` |
 | Maps | The code graph, the docs graph and the written harness graph file |
@@ -249,10 +249,19 @@ harness-view: rebuilt (219 nodes, 655 edges)
 
 - `scan` emits the graph described in [SCHEMA.md](SCHEMA.md) (schema version 1). Output is byte-stable: sorted nodes,
   sorted edges, sorted keys, no timestamps.
-- The app renders two views of the same graph on its Harness page: **Flow**
-  (layered left to right: rules -> hooks and settings -> agents -> merge-request
-  gate -> human -> commands, with edge-type labels) and **Force** (force-directed).
-  The legend toggles node types; modules, tasks and scripts are hidden by default.
+- The app draws the graph on its Harness page, with a toolbar under it. The
+  **arrangement** menu has *Organized* (columns from left to right: rules -> hooks
+  and settings -> agents -> merge-request gate -> human -> commands), *Hierarchical*
+  (rows from the top down), *Mind map* (the selected node in the middle), *Graph*
+  (linked nodes pulled together) and *Free* (nodes stay where you drag them). The
+  **line** menu has *Curved*, *Elbow*, *Rounded elbow* and *Straight*. The same graph
+  always gives the same picture, both choices are remembered, and "Arrange again"
+  forgets what you dragged in the current arrangement.
+- **Collapse all** folds each node type into one card with a count, for a harness of
+  a few hundred nodes; a click opens one type, **Expand all** opens them all.
+- **Key** explains everything the graph draws, each mark beside a sentence: types and
+  colours, badges, lines and the words on them, and the mouse and the keyboard.
+- The legend toggles node types; modules, tasks and scripts are hidden by default.
   The graph follows file changes by itself, and leaves the layout and zoom alone
   when nothing changed. Edges are faint until you point at a node, which lights
   its own; selecting it keeps the node, its neighbours and the edges between them
@@ -261,7 +270,7 @@ harness-view: rebuilt (219 nodes, 655 edges)
   Hooks carry a badge for the event they fire on (`PRE`, `POST`, `PERM`,
   `PROMPT`, `START`, `STOP`, `SUB STOP`, `COMPACT`, ...), tool-gating
   hooks in red; tasks carry their board status, or `DRIFT` when the board
-  disagrees with itself; a disabled item is dashed, red-bordered and struck
+  disagrees with itself; a disabled item is grey, red-bordered and struck
   through. A **Plan** page appears only when the repo has
   `docs/tasks/master-plan.md`.
 - The app opens any repo with a `.claude/` folder from the picker. Recent paths

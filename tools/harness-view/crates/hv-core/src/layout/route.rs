@@ -1,8 +1,10 @@
 //! Edge geometry as SVG path strings. Lines stop at the box boundary, so the arrow head is never
-//! hidden under the target (1.x lesson); the head follows the real tangent at the end. In Flow an
-//! edge leaves and enters through the side faces as a cubic curve; in Force it is a gentle
-//! quadratic bow between the two box boundaries, so two edges near each other stay apart.
+//! hidden under the target (1.x lesson); the head follows the real tangent at the end. A curved
+//! edge of Organized leaves and enters through the side faces as a cubic curve; of Graph it is a
+//! gentle quadratic bow between the two box boundaries, so two edges near each other stay apart.
+//! Every other arrangement and line style is drawn by `line`.
 
+use super::line::{Bands, Lean, LineStyle, line};
 use super::{Arrangement, EdgePath, GraphInput, NodeBox, round1};
 use std::fmt::Write;
 
@@ -11,14 +13,22 @@ const ARROW_HALF: f64 = 3.5;
 /// How far a curve between two nodes of the same column bulges out.
 const SAME_COLUMN_BULGE: f64 = 48.0;
 
-pub fn route(input: &GraphInput, nodes: &[NodeBox], arrangement: Arrangement) -> Vec<EdgePath> {
+pub fn route(input: &GraphInput, nodes: &[NodeBox], arrangement: Arrangement, lines: LineStyle) -> Vec<EdgePath> {
+    let lean = match arrangement {
+        Arrangement::Organized | Arrangement::MindMap => Lean::Across,
+        Arrangement::Hierarchical => Lean::Down,
+        Arrangement::Graph | Arrangement::Free => Lean::Nearer,
+    };
+    // A mind map and the two free pictures have no columns or rows that run through.
+    let bands = Bands::new(if matches!(arrangement, Arrangement::Organized | Arrangement::Hierarchical) { nodes } else { &[] }, lean);
     input
         .edges
         .iter()
         .map(|e| match (nodes.get(e.from), nodes.get(e.to)) {
-            (Some(a), Some(b)) if e.from != e.to => match arrangement {
-                Arrangement::Flow => flow_edge(a, b),
-                Arrangement::Force => force_edge(a, b),
+            (Some(a), Some(b)) if e.from != e.to => match (arrangement, lines) {
+                (Arrangement::Organized, LineStyle::Curved) => flow_edge(a, b),
+                (Arrangement::Graph, LineStyle::Curved) => force_edge(a, b),
+                _ => line(a, b, lines, lean, (e.from % 7) as f64 / 3.0 - 1.0, &bands),
             },
             (Some(a), Some(_)) => self_loop(a),
             _ => EdgePath { d: String::new(), label_x: 0.0, label_y: 0.0 },
@@ -26,7 +36,7 @@ pub fn route(input: &GraphInput, nodes: &[NodeBox], arrangement: Arrangement) ->
         .collect()
 }
 
-type P = (f64, f64);
+pub(super) type P = (f64, f64);
 
 fn centre(b: &NodeBox) -> P {
     (b.x as f64 + b.w as f64 / 2.0, b.y as f64 + b.h as f64 / 2.0)
@@ -89,7 +99,7 @@ fn self_loop(a: &NodeBox) -> EdgePath {
 }
 
 /// The point on the box `b` (centre `c`) in the direction of `t`.
-fn anchor(c: P, b: &NodeBox, t: P) -> P {
+pub(super) fn anchor(c: P, b: &NodeBox, t: P) -> P {
     let (dx, dy) = (t.0 - c.0, t.1 - c.1);
     if dx == 0.0 && dy == 0.0 {
         return c;
@@ -102,12 +112,12 @@ fn anchor(c: P, b: &NodeBox, t: P) -> P {
     (c.0 + dx * s, c.1 + dy * s)
 }
 
-fn cubic(d: &mut String, s: P, c1: P, c2: P, e: P) {
+pub(super) fn cubic(d: &mut String, s: P, c1: P, c2: P, e: P) {
     let _ = write!(d, "M {} {} C {} {} {} {} {} {} ", f(s.0), f(s.1), f(c1.0), f(c1.1), f(c2.0), f(c2.1), f(e.0), f(e.1));
 }
 
 /// An open arrow head at `e`, pointing from `from` towards `e`.
-fn arrow(d: &mut String, from: P, e: P) {
+pub(super) fn arrow(d: &mut String, from: P, e: P) {
     let (dx, dy) = (e.0 - from.0, e.1 - from.1);
     let len = (dx * dx + dy * dy).sqrt();
     let (ux, uy) = if len > 1e-6 { (dx / len, dy / len) } else { (1.0, 0.0) };
@@ -117,7 +127,7 @@ fn arrow(d: &mut String, from: P, e: P) {
     let _ = write!(d, "M {} {} L {} {} L {} {}", f(bx + px), f(by + py), f(e.0), f(e.1), f(bx - px), f(by - py));
 }
 
-fn bezier_at(s: P, c1: P, c2: P, e: P, t: f64) -> P {
+pub(super) fn bezier_at(s: P, c1: P, c2: P, e: P, t: f64) -> P {
     let u = 1.0 - t;
     let a = u * u * u;
     let b = 3.0 * u * u * t;
@@ -127,7 +137,7 @@ fn bezier_at(s: P, c1: P, c2: P, e: P, t: f64) -> P {
 }
 
 /// A coordinate with one decimal, never "-0.0".
-fn f(v: f64) -> String {
+pub(super) fn f(v: f64) -> String {
     let r = (v * 10.0).round() / 10.0;
     let r = if r == 0.0 { 0.0 } else { r };
     format!("{r:.1}")

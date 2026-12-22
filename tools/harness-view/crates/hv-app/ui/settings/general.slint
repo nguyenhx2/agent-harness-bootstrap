@@ -93,6 +93,7 @@ export component SettingsGeneralSection inherits VerticalLayout {
     SettingsCard {
         // Always under its description: a full path needs the card's whole width.
         stacked: true;
+        inset: true;
         icon: @image-url("../icons/folder-open.svg");
         header: @tr("Data folder");
         description: SettingsGeneralState.data-note;

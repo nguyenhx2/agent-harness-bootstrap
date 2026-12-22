@@ -8,11 +8,11 @@ use crate::convert::{int, s, txt};
 use crate::state::{Rows, UiState};
 use crate::worker::Cmd;
 use crate::{
-    AppWindow, Dialogs, GraphEdgeData, GraphFit, GraphFitData, GraphLabelData, GraphLegendData, GraphListRow, GraphLiveData,
+    AppWindow, Dialogs, GraphEdgeData, GraphFit, GraphFitData, GraphFrame, GraphKeyRow, GraphLabelData, GraphLegendData, GraphListRow, GraphLiveData,
     GraphNodeData, HarnessState,
     Selection,
 };
-use hv_core::layout::{Dir, Metrics, Scene, Viewport};
+use hv_core::layout::{CLUSTER_PREFIX, Dir, Frame, Metrics, Scene, Viewport};
 use hv_core::view::harness::{ListRow, Msg, Status, View};
 use hv_core::view::Msg as PageMsg;
 use slint::ComponentHandle;
@@ -127,7 +127,11 @@ fn msg(m: Msg) -> Cmd {
 
 pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     // The canvas of this page and of Maps asks here for its fitted view.
-    ui.global::<GraphFit>().on_fit(|cw, ch, w, h, flow| match hv_core::layout::fit(cw, ch, w, h, flow) {
+    ui.global::<GraphFit>().on_fit(|f, w, h| match hv_core::layout::fit(
+        Frame { x: f.x, y: f.y, w: f.w, h: f.h, focus: (f.focus_x, f.focus_y) },
+        w,
+        h,
+    ) {
         Some(f) => GraphFitData { ok: true, zoom: f.zoom, pan_x: f.pan_x, pan_y: f.pan_y },
         None => GraphFitData::default(),
     });
@@ -151,8 +155,14 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
         }
         c.send(msg(Msg::Select(id.to_string())));
     });
+    let c = ctx.clone();
     let weak = ui.as_weak();
     g.on_select(move |id| {
+        // A folded card opens; it is no node, so the selection and the detail pane do not change.
+        if id.starts_with(CLUSTER_PREFIX) {
+            c.send(msg(Msg::Select(id.to_string())));
+            return;
+        }
         if let Some(ui) = weak.upgrade() {
             ui.global::<Selection>().invoke_select(id);
         }
@@ -172,13 +182,17 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     let c = ctx.clone();
     g.on_set_arrangement(move |a| c.send(msg(Msg::SetArrangement(a.to_string()))));
     let c = ctx.clone();
+    g.on_set_lines(move |l| c.send(msg(Msg::SetLines(l.to_string()))));
+    let c = ctx.clone();
+    g.on_fold_all(move |on| c.send(msg(Msg::FoldAll(on))));
+    let c = ctx.clone();
     g.on_show_list(move |on| c.send(msg(Msg::ShowList(on))));
     let c = ctx.clone();
     g.on_metrics(move |cell, upper, wide| c.send(msg(Msg::Metrics(Metrics { cell, upper, wide, ..Metrics::default() }))));
     let c = ctx.clone();
     g.on_moved(move |id, x, y| c.send(msg(Msg::Moved { id: id.to_string(), x, y })));
     let c = ctx.clone();
-    g.on_reset_positions(move || c.send(msg(Msg::ResetPositions)));
+    g.on_arrange(move || c.send(msg(Msg::Arrange)));
     let c = ctx.clone();
     g.on_viewport(move |x, y, width, height, zoom| send_viewport(&c, Viewport { x, y, width, height, zoom }));
     let weak = ui.as_weak();
@@ -187,7 +201,29 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
             ui.global::<Dialogs>().set_open(s("repo"));
         }
     });
+    set_key(ui);
     // The worker reports the selection back after a step; the detail pane follows `Selection`.
+}
+
+/// Fill the Key in the UI language: at the start, and when the language changes.
+pub fn set_key(ui: &AppWindow) {
+    let rows = hv_core::view::key::groups().into_iter().flat_map(|g| {
+        let title = GraphKeyRow { sample: s("title"), text: txt(&g.title), ..GraphKeyRow::default() };
+        std::iter::once(title).chain(g.rows.into_iter().map(|r| GraphKeyRow {
+            sample: s(r.sample),
+            value: s(&r.value),
+            label: txt(&r.label),
+            badge: txt(&r.badge),
+            state: s(r.state),
+            text: txt(&r.text),
+        }))
+    });
+    ui.global::<HarnessState>().set_key_rows(slint::ModelRc::new(slint::VecModel::from(rows.collect::<Vec<_>>())));
+}
+
+/// The frame of a scene as the canvas takes it.
+pub fn frame(f: &Frame) -> GraphFrame {
+    GraphFrame { x: f.x, y: f.y, w: f.w, h: f.h, focus_x: f.focus.0, focus_y: f.focus.1 }
 }
 
 pub fn list_rows(rows: &[ListRow]) -> Vec<GraphListRow> {
@@ -214,10 +250,13 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         Status::Error => 3,
     });
     g.set_message(txt(&v.message));
-    g.set_content_width(v.scene.width);
-    g.set_content_height(v.scene.height);
-    g.set_total(int(v.scene.total as i64));
+    g.set_frame(frame(&v.scene.frame));
+    g.set_total(int(v.shown_nodes as i64));
     g.set_arrangement(s(v.arrangement.as_str()));
+    g.set_lines(s(v.lines.as_str()));
+    g.set_can_expand(v.can_expand);
+    g.set_can_collapse(v.can_collapse);
+    g.set_selected_folded(v.selected_folded);
     g.set_list_mode(v.list_mode);
     g.set_search(s(&v.search));
     g.set_match_count(int(v.match_count as i64));
@@ -227,7 +266,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_diagnostics(txt(v.diagnostics.join(" ")));
     // A step on the worker moved the selection: the detail pane follows it.
     let sel = ui.global::<Selection>();
-    if !v.selected.is_empty() && sel.get_node() != v.selected.as_str() {
+    if !v.selected.is_empty() && !v.selected_folded && sel.get_node() != v.selected.as_str() {
         sel.set_node(s(&v.selected));
     }
     ROWS.with(|r| {

@@ -40,3 +40,12 @@ Only the icons the app uses are here.
 | sun.svg | Settings: light theme | Heroicons |
 | moon.svg | Settings: dark theme | Heroicons |
 | magnifying-glass.svg | Search | ccsk |
+| question-mark-circle.svg | Graph toolbar: Key | Heroicons |
+| magnifying-glass-minus.svg | Graph toolbar: zoom out | Heroicons |
+| magnifying-glass-plus.svg | Graph toolbar: zoom in | Heroicons |
+| arrows-pointing-out.svg | Graph toolbar: fit | Heroicons |
+| layout.svg | Graph toolbar: arrangement | ccsk |
+| lines.svg | Graph toolbar: line style | ccsk |
+| arrange.svg | Graph toolbar: arrange again | ccsk |
+| chevron-double-down.svg | Graph toolbar: expand all | Heroicons |
+| chevron-double-up.svg | Graph toolbar: collapse all | Heroicons |

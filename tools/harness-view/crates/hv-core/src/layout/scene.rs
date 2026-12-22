@@ -3,7 +3,7 @@
 //! overlay. Shared by the Harness and Maps pages; `hv-app` maps it to Slint without deciding
 //! anything.
 
-use super::{GraphInput, Layout, Viewport, trace, visible};
+use super::{Frame, GraphInput, Layout, Viewport, trace, visible};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Screen pixels around the viewport whose nodes are kept in the model, so a pan shows nodes
@@ -74,8 +74,7 @@ pub struct Scene {
     pub buckets: Vec<Bucket>,
     pub labels: Vec<EdgeLabel>,
     pub live: Vec<LiveMark>,
-    pub width: f32,
-    pub height: f32,
+    pub frame: Frame,
     /// Nodes in the layout, and how many of them are in `nodes` (inside the viewport).
     pub total: usize,
 }
@@ -154,5 +153,5 @@ pub fn scene(input: &GraphInput, l: &Layout, selected: &str, hovered: &str, hits
             Some(LiveMark { id: m.id.clone(), state: m.state.clone(), x: b.x, y: b.y, w: b.w, h: b.h })
         })
         .collect();
-    Scene { nodes, buckets, labels, live, width: l.width, height: l.height, total: l.nodes.len() }
+    Scene { nodes, buckets, labels, live, frame: l.frame(), total: l.nodes.len() }
 }

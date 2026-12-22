@@ -27,8 +27,8 @@ graph. Read "Upgrading from 1.x" first.
 
 ### Added: the desktop app
 
-- **`harness-view-app`** (Rust and Slint), shipped beside `harness-view`. Pages: Harness (Flow and
-  Graph, file preview, toggles, the steps, roster, reference and instruction editors), Assess,
+- **`harness-view-app`** (Rust and Slint), shipped beside `harness-view`. Pages: Harness (graph
+  and list, file preview, toggles, the steps, roster, reference and instruction editors), Assess,
   Plan, Maps (code, docs and harness graph files), Activity, Operations, Skills, Settings and About.
   English and Japanese, light and dark.
 - **Operations** come from a closed list compiled into the app. It runs only the scripts it shipped
@@ -48,6 +48,19 @@ graph. Read "Upgrading from 1.x" first.
   is drawn for each size Windows asks for, so the title bar and the taskbar at 100, 125, 150 and
   200 percent show whole pixels instead of a shrunk picture. It is now the mark of the
   whole project too.
+
+### Added: arrangements, line styles and a Key for the graph
+
+- **A toolbar under the graph** (#96) replaces "+", "-", "Fit" and "Reset positions": Key, zoom out,
+  the zoom (a click sets 100%), zoom in, fit, arrangement, line style, arrange again, expand all and
+  collapse all. Each is an icon with a tooltip and an accessible name, and no node is drawn under it.
+- **Five arrangements** in place of Flow and Force: Organized (the columns of Flow), Hierarchical,
+  Mind map around the selected node, Graph (the springs of Force) and Free, where nodes stay where
+  you drag them. Each arrangement keeps its own dragged positions.
+- **Four line styles:** Curved, Elbow, Rounded elbow and Straight, for the Harness and Maps pages.
+- **Collapse all** folds each node type into one card with a count; a click opens one type.
+- **A Key** that explains every type, badge, line and control that the graph uses. It is built from
+  the tables that draw the graph, and a test fails when a mark has no sentence.
 
 ### Added: installer and portable copy
 
@@ -91,7 +104,7 @@ graph. Read "Upgrading from 1.x" first.
 used the browser UI.
 
 - **What replaced it.** `harness-view-app`, a native desktop window shipped next to `harness-view`
-  in every release archive. The Harness page has Flow and Graph, with the file preview, the toggles
+  in every release archive. The Harness page has the graph and a list, with the file preview, the toggles
   and the steps, roster and reference editors in its detail pane; Assess has the score, the
   worklist, what changed since the last check and the rubric; Plan shows the master plan.
 - **How to open it.** Double-click `harness-view-app`: with no arguments it opens a folder picker.

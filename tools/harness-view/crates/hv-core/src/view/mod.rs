@@ -19,6 +19,7 @@ pub mod assess;
 pub mod detail;
 pub mod editors;
 pub mod harness;
+pub mod key;
 pub mod maps;
 pub mod operations;
 pub mod plan;

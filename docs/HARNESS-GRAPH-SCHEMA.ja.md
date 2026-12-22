@@ -25,13 +25,13 @@ flowchart LR
   ハーネスが以前同梱していた Python のスキャナーは 2.0.0 で削除されました。残ったコピーはスキャフォルダが
   報告するだけで、削除はしません。期待されるグラフは `tools/harness-view/tests/golden/` にコミットされ、
   `cargo test` がバイト単位で比較します。
-- **読むもの**: `harness-view` ビューア (Flow ビューと Force ビュー) です。生成されたハーネスのエージェント、
+- **読むもの**: `harness-view` ビューア (Harness ページのグラフ) です。生成されたハーネスのエージェント、
   フック、コマンドはこのファイルを読みません。そのため harness-view がないマシンでも必要なものは失われません。
   エージェントは元のファイル (`AGENTS.md`、席のフロントマター、`.claude/settings.json`) を読み、
   解決しないリンクは `harness-check.py` が報告します。
 - **契約**: 読むものは未知の追加キーを許容し、書くものは下記の保証をすべて守ります。
 
-Flow ビューが描く、最も意味のあるエッジは次のとおりです。
+ビューアが描く、最も意味のあるエッジは次のとおりです。
 
 ```mermaid
 %%{init: {"flowchart": {"rankSpacing": 35, "nodeSpacing": 25}}}%%
@@ -83,7 +83,7 @@ flowchart TD
 | `label` | string | 必ずあります。コマンドは `/<name>`、合成ノードは `Merge request` と `Human`、settings は `settings.json`、スクリプトは `<name>.py`、モジュールはモジュールのパス、それ以外は素の名前 |
 | `file` | string? | リポジトリ相対パス。合成ノードとモジュールノードにはありません。フックに両方の形式があるときは、`.sh` があればそれを、なければ `.ps1` を指します (同じ拡張子なら有効な形式が無効な形式に優先) |
 | `disabled` | bool | 必ずあります。該当しないときは `false`。項目が `.claude/disabled/` の下にあるか、`.claude/disabled.json` に載っているとき true |
-| `synthetic` | bool? | `gate:merge-request` と `human` だけ true (Flow ビューの起点で、ファイルなし) |
+| `synthetic` | bool? | `gate:merge-request` と `human` だけ true (グラフの起点で、ファイルなし) |
 | `meta` | object? | 型ごとの追加情報。下記参照 |
 
 型ごとの `meta`:

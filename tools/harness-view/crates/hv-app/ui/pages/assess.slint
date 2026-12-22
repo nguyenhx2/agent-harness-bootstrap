@@ -2,7 +2,8 @@
 // findings with severity and a jump to the node, what changed since a saved report, the rubric.
 // Data comes from hv_core::view::assess through `AssessState`; nothing here decides anything.
 
-import { ScrollView, Spinner, Palette } from "std-widgets.slint";
+import { Spinner, Palette } from "std-widgets.slint";
+import { ScrollView } from "../common/scroll.slint";
 import { Theme } from "../common/theme.slint";
 import { WindowSize } from "../globals.slint";
 import { PageHeader } from "../common/card.slint";
@@ -109,6 +110,26 @@ component Severity inherits Rectangle {
             font-size: 12px;
             vertical-alignment: center;
         }
+    }
+}
+
+// A rule id in the code font, on the same baseline as text in the window's font beside it: the two
+// fonts have different ascents, so aligned at the top the id sits higher.
+component RuleId inherits VerticalLayout {
+    in property <string> id;
+    in property <color> color: Theme.muted-text;
+    alignment: start;
+    padding-top: max(0px, beside.font-metrics.ascent - id-text.font-metrics.ascent);
+    horizontal-stretch: 0;
+    id-text := Text {
+        text: root.id;
+        font-family: Theme.mono-font;
+        color: root.color;
+    }
+    beside := Text {
+        height: 0px;
+        visible: false;
+        accessible-role: none;
     }
 }
 
@@ -341,22 +362,22 @@ export component AssessPage inherits Rectangle {
             }
             if AssessState.fix-first.length > 0: Section {
                 title: @tr("Fix these first");
-                for x[i] in AssessState.fix-first: HorizontalLayout {
+                // A grid, so every sentence starts at the same place whatever its rule id.
+                GridLayout {
                     spacing: 8px;
-                    Text {
-                        text: (i + 1) + ".";
-                        horizontal-stretch: 0;
-                    }
-                    Text {
-                        text: x.rubric;
-                        font-family: Theme.mono-font;
-                        color: Theme.muted-text;
-                        horizontal-stretch: 0;
-                    }
-                    Text {
-                        text: @tr("{0} (x{1}, effort {2}, overall after {3})", x.text, x.count, x.effort, x.after);
-                        wrap: word-wrap;
-                        horizontal-stretch: 1;
+                    for x[i] in AssessState.fix-first: Row {
+                        Text {
+                            text: (i + 1) + ".";
+                            horizontal-stretch: 0;
+                        }
+                        RuleId {
+                            id: x.rubric;
+                        }
+                        Text {
+                            text: @tr("{0} (x{1}, effort {2}, overall after {3})", x.text, x.count, x.effort, x.after);
+                            wrap: word-wrap;
+                            horizontal-stretch: 1;
+                        }
                     }
                 }
             }
@@ -374,22 +395,23 @@ export component AssessPage inherits Rectangle {
                 if AssessState.changes-problem == "": Text {
                     text: @tr("Overall {0} before, {1} now", AssessState.changes-from, AssessState.changes-to);
                 }
-                for c in AssessState.changes: HorizontalLayout {
+                GridLayout {
                     spacing: 8px;
-                    Text {
-                        text: c.kind == "new" ? @tr("new") : @tr("fixed");
-                        color: c.kind == "new" ? Theme.critical : Theme.success;
-                        horizontal-stretch: 0;
-                    }
-                    Text {
-                        text: c.rubric;
-                        font-family: Theme.mono-font;
-                        horizontal-stretch: 0;
-                    }
-                    Text {
-                        text: c.title;
-                        wrap: word-wrap;
-                        horizontal-stretch: 1;
+                    for c in AssessState.changes: Row {
+                        Text {
+                            text: c.kind == "new" ? @tr("new") : @tr("fixed");
+                            color: c.kind == "new" ? Theme.critical : Theme.success;
+                            horizontal-stretch: 0;
+                        }
+                        RuleId {
+                            id: c.rubric;
+                            color: Palette.foreground;
+                        }
+                        Text {
+                            text: c.title;
+                            wrap: word-wrap;
+                            horizontal-stretch: 1;
+                        }
                     }
                 }
             }
