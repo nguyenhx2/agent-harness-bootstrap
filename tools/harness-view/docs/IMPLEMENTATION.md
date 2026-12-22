@@ -263,8 +263,10 @@ data folder of the system.
 | File | Writer | Holds | Rebuilt from |
 |---|---|---|---|
 | `config.json` | `write_atomic` | settings, per-repository preferences, opt-ins | not rebuildable |
-| `update/state.json` | `write_atomic` | last check time, ETag, previous version and its digests, newest verified version, withdrawn versions | not rebuildable |
-| `update/update.lock` | system file lock | held while an update or a rollback runs | - |
+| `update/state.json` | `write_atomic` | last answered check, ETag and its release, newest verified version, withdrawn versions; merged with the file at every save, under `update/state.lock` | not rebuildable |
+| `<install>/.hv-update.lock` | system file lock | held while an update or a rollback runs | - |
+| `<install>/.hv-previous/kept.json` | `write_atomic` | the version a rollback puts back and the SHA-256 of its files | not rebuildable |
+| `<install>/.hv-swap` | plain, synced | there only while files are being swapped; names the added ones | - |
 | `scan-cache/<root id>.json` | `write_cache` | per input file: size, time, parsed facts | the repository |
 | `layout/<root id>.json` | `write_cache` | dragged node positions | defaults |
 | `activity/<root id>.json` | `write_cache` | cursors and per-session summaries, no text | transcripts and state |

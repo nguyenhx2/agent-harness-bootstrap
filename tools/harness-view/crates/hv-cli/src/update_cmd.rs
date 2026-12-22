@@ -18,7 +18,7 @@ pub fn run(args: &[String]) -> i32 {
         eprintln!("harness-view: updates are turned off (HARNESS_VIEW_NO_UPDATE)");
         return 2;
     }
-    // Its state, lock and rollback record live in the data folder: without one, say so and stop.
+    // What earlier checks saw lives in the data folder: without one, say so and stop.
     if let Some(problem) = hv_core::paths::data_problem() {
         eprintln!("harness-view: {problem}");
         return 1;
@@ -26,6 +26,10 @@ pub fn run(args: &[String]) -> i32 {
     let fetch = HttpFetch::new();
     let up = Updater::for_this_copy(&fetch);
     let layout = update::layout_for_this_copy();
+    if let Some(l) = &layout {
+        // An update that was cut short is undone before anything else is said about this copy.
+        update::apply::remove_old_copies(l);
+    }
     let mut state = layout.as_ref().map(State::load).unwrap_or_default();
     let not_here = || {
         eprintln!(
@@ -66,7 +70,13 @@ pub fn run(args: &[String]) -> i32 {
             };
             match up.install(layout, &mut state, &mut progress) {
                 Ok(v) => {
-                    println!("harness-view {v} is installed; the previous version can be restored with: harness-view update --rollback");
+                    println!("harness-view {v} is installed");
+                    if v == up.current {
+                        println!("It was already the newest version; nothing was replaced.");
+                    }
+                    if let Some(p) = update::has_previous(layout) {
+                        println!("The version before it, {p}, is kept: harness-view update --rollback");
+                    }
                     0
                 }
                 Err(p) => {
@@ -77,9 +87,12 @@ pub fn run(args: &[String]) -> i32 {
         }
         _ => {
             let Some(layout) = layout.as_ref() else { return not_here() };
-            match up.rollback(layout, &mut state) {
+            match up.rollback(layout, "") {
                 Ok(v) => {
                     println!("harness-view {v} is back in place");
+                    if state.withdrew(&v) {
+                        println!("Version {v} was withdrawn because of a problem; update again when you can.");
+                    }
                     0
                 }
                 Err(p) => {
@@ -90,7 +103,6 @@ pub fn run(args: &[String]) -> i32 {
         }
     };
     if let Some(l) = layout.as_ref() {
-        state.checked_at = update::now();
         state.save(l);
     }
     code

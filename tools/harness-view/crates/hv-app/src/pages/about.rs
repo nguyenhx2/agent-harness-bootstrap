@@ -167,6 +167,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     a.set_can_check(v.can_check);
     a.set_install_blocked(txt(&v.install_blocked));
     a.set_previous(txt(&v.previous));
+    a.set_previous_note(txt(&v.previous_note));
 
     let d = ui.global::<UpdateDialogState>();
     d.set_version(txt(&v.offer));
