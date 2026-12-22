@@ -76,7 +76,7 @@ fn start_job(ui: &AppWindow, ctx: &Ctx) {
             }
         });
     };
-    let tx = job::start(ctx.tx.clone(), on_screen.clone(), notify);
+    let tx = job::start(ctx.app(), on_screen.clone(), notify);
     // On screen means shown and not minimized, read once a second like the worker's.
     let weak = ui.as_weak();
     let timer = slint::Timer::default();

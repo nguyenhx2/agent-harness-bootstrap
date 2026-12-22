@@ -9,12 +9,13 @@ use super::Ctx;
 use crate::convert::{s, txt};
 use crate::jobs;
 use crate::state::{Rows, UiState};
-use crate::worker::Cmd;
+use crate::worker::{Cmd, Post};
 use crate::{AppWindow, Dialogs, OpArg, OpItem, OpLog, OperationsState};
 use hv_core::i18n::{tr, trf};
 use hv_core::ops::Plan;
 use hv_core::view::operations::{Msg, Status, View};
 use hv_core::view::Msg as PageMsg;
+use hv_core::view::tabs::TabId;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -30,8 +31,10 @@ struct OpRows {
 
 thread_local! {
     static ROWS: RefCell<OpRows> = RefCell::new(OpRows::default());
-    static PLAN: RefCell<Option<Arc<Plan>>> = const { RefCell::new(None) };
-    /// The run last shown, so the output dialog opens once per new run and not on every event.
+    /// The plan in the dialog, and the tab it was made in.
+    static PLAN: RefCell<Option<(Option<TabId>, Arc<Plan>)>> = const { RefCell::new(None) };
+    /// The newest run shown (their numbers only grow), so the output dialog opens once per new run:
+    /// not on every event, nor for an older one when its folder comes back on screen.
     static SEEN_RUN: RefCell<u64> = const { RefCell::new(0) };
     /// The plan last shown, so its dialog opens when a plan appears and not on every rebuild.
     static SEEN_PLAN: RefCell<String> = const { RefCell::new(String::new()) };
@@ -82,14 +85,14 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     });
     let (c, w) = (ctx.clone(), ui.as_weak());
     g.on_confirm(move |typed| {
-        let Some(plan) = PLAN.with(|p| p.borrow().clone()) else { return };
-        jobs::ops::start(c.tx.clone(), plan, typed.to_string());
+        let Some((tab, plan)) = PLAN.with(|p| p.borrow().clone()) else { return };
+        jobs::ops::start(Post { tab, ..c.here() }, plan, typed.to_string());
         send(&c, Msg::ClosePlan);
         if let Some(ui) = w.upgrade() {
             ui.global::<Dialogs>().set_open(s("op-run"));
         }
     });
-    g.on_cancel(jobs::ops::cancel);
+    g.on_cancel(|| jobs::ops::cancel(crate::state::shown()));
     let w = ui.as_weak();
     g.on_show_run(move || {
         if let Some(ui) = w.upgrade() {
@@ -103,12 +106,12 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
         }
     });
     g.on_copy_command(move || {
-        if let Some(p) = PLAN.with(|p| p.borrow().clone()) {
+        if let Some((_, p)) = PLAN.with(|p| p.borrow().clone()) {
             jobs::ops::copy(p.command.clone());
         }
     });
     g.on_open_terminal(move || {
-        if let Some(p) = PLAN.with(|p| p.borrow().clone()) {
+        if let Some((_, p)) = PLAN.with(|p| p.borrow().clone()) {
             jobs::ops::terminal(p.root.clone());
         }
     });
@@ -170,7 +173,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         }
         None => g.set_has_plan(false),
     }
-    PLAN.with(|slot| *slot.borrow_mut() = v.plan_ref.clone());
+    PLAN.with(|slot| *slot.borrow_mut() = v.plan_ref.clone().map(|p| (crate::state::shown(), p)));
     let plan_id = v.plan.as_ref().map(|p| p.id.clone()).unwrap_or_default();
     let appeared = SEEN_PLAN.with(|seen| std::mem::replace(&mut *seen.borrow_mut(), plan_id.clone()) != plan_id);
     if appeared && !plan_id.is_empty() && ui.global::<Dialogs>().get_open().is_empty() {
@@ -193,7 +196,12 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
             g.set_run_dropped(r.dropped as i32);
             g.set_run_message(txt(&r.message));
             // A run started elsewhere (a preset, a later slice) still shows its output once.
-            let fresh = SEEN_RUN.with(|seen| std::mem::replace(&mut *seen.borrow_mut(), r.run) != r.run);
+            let fresh = SEEN_RUN.with(|seen| {
+                let mut seen = seen.borrow_mut();
+                let newer = r.run > *seen;
+                *seen = r.run.max(*seen);
+                newer
+            });
             if fresh && !r.done && ui.global::<Dialogs>().get_open().is_empty() {
                 ui.global::<Dialogs>().set_open(s("op-run"));
             }

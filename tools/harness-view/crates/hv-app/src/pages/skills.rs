@@ -10,8 +10,10 @@ use crate::worker::Cmd;
 use crate::{AppWindow, SettingsSkillsState, SkillPlanFile, SkillRow, SkillsState};
 use hv_core::view::skills::{Msg, Row, Status, View};
 use hv_core::view::Msg as PageMsg;
+use hv_core::view::tabs::TabId;
 use slint::ComponentHandle;
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::Sender;
 
@@ -22,8 +24,11 @@ struct Local {
     files: Rows<SkillPlanFile>,
     kept: Rows<slint::SharedString>,
     job: Option<Sender<Job>>,
-    /// The repository the job last looked in; `None` until the first page build.
-    root: Option<PathBuf>,
+    /// The tab the job last looked for and its repository; `None` until the first page build.
+    root: Option<(Option<TabId>, PathBuf)>,
+    /// The folder and skill of each row on screen, by its key, and of the plan on screen.
+    places: HashMap<String, (PathBuf, String)>,
+    plan: Option<PathBuf>,
 }
 
 thread_local! {
@@ -38,6 +43,11 @@ fn send(j: Job) {
     });
 }
 
+/// The repository whose rows are on screen.
+fn listed_for() -> Option<PathBuf> {
+    LOCAL.with(|l| l.borrow().root.clone()).map(|(_, r)| r).filter(|r| !r.as_os_str().is_empty())
+}
+
 pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     let g = ui.global::<SkillsState>();
     LOCAL.with(|l| {
@@ -47,17 +57,21 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
         g.set_plan_files(l.files.model());
         g.set_plan_kept(l.kept.model());
     });
-    g.on_act(|key| send(Job::Plan(key.to_string())));
-    g.on_refresh(|| {
-        let root = LOCAL.with(|l| l.borrow().root.clone());
-        send(Job::Detect(root.filter(|r| !r.as_os_str().is_empty())));
+    g.on_act(|key| {
+        let place = LOCAL.with(|l| l.borrow().places.get(key.as_str()).cloned());
+        if let Some((dir, skill)) = place {
+            send(Job::Plan { root: listed_for(), dir, skill });
+        }
     });
+    g.on_refresh(|| send(Job::Detect { tab: crate::state::shown(), root: listed_for() }));
     let c = ctx.clone();
     g.on_set_replace_local(move |on| c.send(Cmd::Page(PageMsg::Skills(Msg::ReplaceLocal(on)))));
     let weak = ui.as_weak();
     g.on_confirm_plan(move || {
         let replace_local = weak.upgrade().map(|ui| ui.global::<SkillsState>().get_plan_replace_local()).unwrap_or(false);
-        send(Job::Apply { replace_local });
+        if let Some(dir) = LOCAL.with(|l| l.borrow().plan.clone()) {
+            send(Job::Apply { dir, replace_local });
+        }
     });
     let c = ctx.clone();
     g.on_cancel_plan(move || {
@@ -68,7 +82,7 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     // A preset shows fixture data and must not look at the machine.
     if crate::dev::read().preset.is_none() {
         let auto = hv_core::config::Config::load().skills.auto_update;
-        let tx = job::start(ctx.tx.clone(), auto);
+        let tx = job::start(ctx.app(), auto);
         LOCAL.with(|l| l.borrow_mut().job = tx);
     }
 }
@@ -125,14 +139,18 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         l.targets.sync(v.targets.iter().map(row).collect());
         l.files.sync(plan.files.iter().map(|f| SkillPlanFile { rel: txt(&f.rel), kind: f.kind, change: txt(&f.change) }).collect());
         l.kept.sync(plan.kept.iter().map(txt).collect());
-        // Look again when the open repository changed.
-        let changed = l.job.is_some() && l.root.as_ref() != Some(&v.root);
+        l.places = v.installs.iter().chain(&v.targets).map(|r| (r.key.clone(), (PathBuf::from(&r.path), r.skill.clone()))).collect();
+        l.plan = v.plan.as_ref().map(|p| PathBuf::from(&p.dir));
+        // Look again when the open repository changed, also for a new tab of the same one: what was
+        // found went to the old tab.
+        let now = Some((crate::state::shown(), v.root.clone()));
+        let changed = l.job.is_some() && l.root != now;
         if changed {
-            l.root = Some(v.root.clone());
+            l.root = now;
         }
         changed
     });
     if detect {
-        send(Job::Detect(Some(v.root).filter(|r| !r.as_os_str().is_empty())));
+        send(Job::Detect { tab: crate::state::shown(), root: Some(v.root).filter(|r| !r.as_os_str().is_empty()) });
     }
 }

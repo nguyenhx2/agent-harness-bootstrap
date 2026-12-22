@@ -256,7 +256,7 @@ impl PageView for Page {
     }
 
     fn build(snap: &Snapshot, state: &State, env: &Env) -> View {
-        build_view(state, &env.config, snap.root.clone(), env.operation.is_some())
+        build_view(state, &env.config, snap.root.clone(), env.operations_running)
     }
 
     fn placeholder(_p: Placeholder) -> View {

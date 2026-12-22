@@ -18,7 +18,7 @@
 
 use crate::convert::{s, txt};
 use crate::state::UiState;
-use crate::{AppWindow, Dialogs, HarnessState, Nav, Repo, RepoDialogState, Selection};
+use crate::{AppWindow, Dialogs, HarnessState, Nav, Repo, RepoDialogState, Selection, TabsState};
 use hv_core::view::PageId;
 use slint::ComponentHandle;
 use std::path::PathBuf;
@@ -179,12 +179,13 @@ pub fn snapshot_when_open(ui: &AppWindow, out: PathBuf) {
     let (kept, start) = (timer.clone(), std::time::Instant::now());
     timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(100), move || {
         let Some(ui) = weak.upgrade() else { return };
-        let problem = ui.global::<RepoDialogState>().get_problem();
+        // The folder asked for: no tab for it, or a tab that says why it cannot be read.
+        let problem = [ui.global::<RepoDialogState>().get_problem(), ui.global::<TabsState>().get_problem()].concat();
         if !problem.is_empty() || start.elapsed().as_secs() >= 60 {
             eprintln!("harness-view-app: no snapshot, the repository did not open: {problem}");
             std::process::exit(1);
         }
-        if ui.global::<Repo>().get_open() {
+        if ui.global::<Repo>().get_open() && !ui.global::<Repo>().get_busy() {
             kept.stop();
             snapshot_later(&ui, out.clone());
         }

@@ -1,5 +1,5 @@
 //! harness-view-app: the desktop app (ADR 0001). `harness-view-app [path]` opens that repository;
-//! with no path it reopens the last one, or shows the repository picker.
+//! with no path it reopens the folders of the last run, or shows the repository picker.
 
 // A GUI program on Windows: no console window on a double-click. Debug builds keep the console
 // for the log and the dev variables.
@@ -22,9 +22,11 @@ mod jobs;
 mod on_screen;
 mod pages;
 mod state;
+mod tabs;
 #[cfg(test)]
 mod ui_tests;
 mod worker;
+mod workspace;
 
 /// A GUI-subsystem program has no console; `--version` attaches to the one it was started from
 /// so the line is printed where the user typed the command. Whether anything printed can be read:

@@ -66,6 +66,8 @@ pub struct State {
     pub metrics: Metrics,
     /// The page has sent its font: until then no position is worth keeping.
     measured: bool,
+    /// How the page was left, for when its folder comes back on screen.
+    pub look: super::HarnessLook,
     cache: Mutex<Cache>,
 }
 
@@ -682,6 +684,12 @@ fn save_prefs(root: &Path, f: impl FnOnce(&mut RepoPrefs)) {
 }
 
 impl State {
+    /// Forget what can be made again: the layout, and the dragged places, which are on disk.
+    pub fn shed(&mut self) {
+        let c = self.cache.get_mut().unwrap_or_else(|e| e.into_inner());
+        *c = Cache { arranged: c.arranged, pinned_version: c.pinned_version, ..Cache::default() };
+    }
+
     fn how<'a>(&'a self, p: &RepoPrefs, env: &Env) -> How<'a> {
         How { arrangement: Arrangement::parse(&p.arrangement), lines: LineStyle::parse(&env.config.graph_lines), centre: &self.centre }
     }

@@ -9,7 +9,7 @@
 //! GitHub's rate limit nothing. It installs only when told to, which the About page does after the
 //! user confirmed.
 
-use crate::worker::Cmd;
+use crate::worker::{Cmd, Post};
 use hv_core::config::Config;
 use hv_core::update::{self, HttpFetch, Layout, Phase, State, Status, Updater};
 use hv_core::view::Feed;
@@ -46,7 +46,7 @@ pub enum Job {
 
 /// Start the job. `on_screen` is kept current by the UI thread; `notify` hands each status to the
 /// status bar (it schedules the change on the UI thread itself).
-pub fn start(worker: Sender<Cmd>, on_screen: Arc<AtomicBool>, notify: impl Fn(&Status) + Send + 'static) -> Option<Sender<Job>> {
+pub fn start(worker: Post, on_screen: Arc<AtomicBool>, notify: impl Fn(&Status) + Send + 'static) -> Option<Sender<Job>> {
     let (tx, rx) = mpsc::channel();
     let spawned = std::thread::Builder::new().name("hv-update".into()).spawn(move || run(rx, worker, on_screen, notify));
     match spawned {
@@ -59,7 +59,7 @@ pub fn start(worker: Sender<Cmd>, on_screen: Arc<AtomicBool>, notify: impl Fn(&S
 }
 
 struct Runner<N: Fn(&Status)> {
-    worker: Sender<Cmd>,
+    worker: Post,
     notify: N,
     layout: Option<Layout>,
     state: State,
@@ -74,7 +74,7 @@ impl<N: Fn(&Status)> Runner<N> {
         self.status.previous = self.layout.as_ref().and_then(update::has_previous).unwrap_or_default();
         self.status.previous_withdrawn = self.state.withdrew(&self.status.previous);
         (self.notify)(&self.status);
-        let _ = self.worker.send(Cmd::Feed(Feed::Update(self.status.clone())));
+        self.worker.send(Cmd::Feed(Feed::Update(self.status.clone())));
     }
 
     fn check(&mut self, fetch: &HttpFetch) {
@@ -110,7 +110,7 @@ impl<N: Fn(&Status)> Runner<N> {
                 } else {
                     Phase::Downloading { version: version.clone(), done, total }
                 };
-                let _ = worker.send(Cmd::Feed(Feed::Update(Status { phase, ..status.clone() })));
+                worker.send(Cmd::Feed(Feed::Update(Status { phase, ..status.clone() })));
             }
         };
         let result = up.install(&layout, &mut self.state, &mut progress);
@@ -139,7 +139,7 @@ impl<N: Fn(&Status)> Runner<N> {
     }
 }
 
-fn run(rx: Receiver<Job>, worker: Sender<Cmd>, on_screen: Arc<AtomicBool>, notify: impl Fn(&Status)) {
+fn run(rx: Receiver<Job>, worker: Post, on_screen: Arc<AtomicBool>, notify: impl Fn(&Status)) {
     let layout = update::layout_for_this_copy();
     if let Some(l) = &layout {
         update::apply::remove_old_copies(l);

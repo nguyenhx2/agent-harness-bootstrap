@@ -3,11 +3,12 @@
 //! the way a user or the worker would and checks what reached hv-core or the screen.
 
 use crate::pages::{self, editors, Ctx};
-use crate::worker::{Cmd, Out};
+use crate::worker::{Activated, Cmd, Mail, Out};
 use crate::{AppWindow, ConfirmDialogState, Dialogs, EditorState};
 use hv_core::view::editors::{Msg, Open, View};
 use hv_core::view::text::unbroken;
-use hv_core::view::{Built, Msg as PageMsg};
+use hv_core::view::tabs::{Tab, TabId};
+use hv_core::view::{Built, Canvas, HarnessLook, Msg as PageMsg, PageId, Placeholder};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use slint::platform::{Key, WindowEvent};
 use slint::{ComponentHandle, Model};
@@ -21,7 +22,7 @@ thread_local! {
 /// The window, wired as app.rs wires it, and what it sends to the worker. Wiring reads the
 /// config (the Skills page does), so the window lives in a sandbox: without one, the test passed
 /// only while another test happened to hold a sandbox. Bind the sandbox first so it drops last.
-fn window() -> (hv_core::testkit::Sandbox, AppWindow, Receiver<Cmd>) {
+fn window() -> (hv_core::testkit::Sandbox, AppWindow, Receiver<Mail>) {
     let sb = hv_core::testkit::Sandbox::new();
     if !BACKEND.with(|b| b.replace(true)) {
         i_slint_backend_testing::init_no_event_loop();
@@ -32,6 +33,45 @@ fn window() -> (hv_core::testkit::Sandbox, AppWindow, Receiver<Cmd>) {
     crate::confirm::wire(&ui);
     ui.show().unwrap();
     (sb, ui, rx)
+}
+
+fn tab(id: u64, name: &str) -> Tab {
+    Tab {
+        id: TabId(id),
+        name: name.into(),
+        path: format!("/work/{name}"),
+        changed: false,
+        busy: false,
+        running: false,
+        failed: String::new(),
+        has_plan: false,
+    }
+}
+
+/// Show a tab the way the worker does, on the Harness page with the fixture's graph.
+fn activate(ui: &AppWindow, id: u64, harness: HarnessLook, fit_key: u64) {
+    let mut views: Vec<Built> = PageId::ALL.into_iter().filter(|p| p.of_folder()).flat_map(|p| hv_core::view::placeholder(p, Placeholder::Loading)).collect();
+    for mut v in hv_core::view::preset("harness", "normal").unwrap() {
+        if let Built::Harness(h) = &mut v {
+            h.fit_key = fit_key;
+            h.selected = String::new();
+        }
+        views.push(v);
+    }
+    thread_local!(static BUILT: Cell<u64> = const { Cell::new(1000) });
+    BUILT.set(BUILT.get() + 1);
+    let a = Activated {
+        tab: Some(TabId(id)),
+        page: PageId::Harness,
+        generation: BUILT.get(),
+        views,
+        harness,
+        maps: Canvas::default(),
+        selected: String::new(),
+        node: String::new(),
+    };
+    crate::app::handle(ui, Out::Activated(Box::new(a)));
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(50));
 }
 
 fn editors_preset(name: &str) -> View {
@@ -45,9 +85,9 @@ fn apply(ui: &AppWindow, v: View) {
     crate::state::with(|st| editors::apply(ui, st, v));
 }
 
-fn editor_msgs(rx: &Receiver<Cmd>) -> Vec<Msg> {
+fn editor_msgs(rx: &Receiver<Mail>) -> Vec<Msg> {
     rx.try_iter()
-        .filter_map(|c| match c {
+        .filter_map(|m| match m.cmd {
             Cmd::Page(PageMsg::Editors(m)) => Some(m),
             _ => None,
         })
@@ -139,7 +179,7 @@ fn a_cancelled_toggle_is_not_reopened_by_a_view_built_before_the_cancel() {
 #[test]
 fn the_plan_entry_follows_has_plan() {
     let (_sb, ui, _rx) = window();
-    let opened = |has_plan| Out::Opened { root: "/work/example".into(), name: "example".into(), has_plan };
+    let opened = |has_plan| Out::Tabs { tabs: vec![Tab { has_plan, ..tab(1, "example") }], active: Some(TabId(1)) };
     crate::app::handle(&ui, opened(true));
     assert!(shown(&ui, AccessibleRole::Tab, "Plan"), "a repository with a plan shows no Plan entry");
     crate::app::handle(&ui, opened(false));
@@ -317,9 +357,9 @@ fn message_bars_and_scroll_thumbs_can_be_read_in_both_themes() {
     }
 }
 
-fn harness_msgs(rx: &Receiver<Cmd>) -> Vec<hv_core::view::harness::Msg> {
+fn harness_msgs(rx: &Receiver<Mail>) -> Vec<hv_core::view::harness::Msg> {
     rx.try_iter()
-        .filter_map(|c| match c {
+        .filter_map(|m| match m.cmd {
             Cmd::Page(PageMsg::Harness(m)) => Some(m),
             _ => None,
         })
@@ -416,4 +456,99 @@ fn the_key_shows_every_row_in_full() {
         labelled(&ui, AccessibleRole::Button, "Close the Key").invoke_accessible_default_action();
         assert!(!shown(&ui, AccessibleRole::Groupbox, "Key"));
     }
+}
+
+#[test]
+fn each_folder_gets_its_own_zoom_pan_and_pane_back() {
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    activate(&ui, 1, HarnessLook::default(), 11);
+    let g = ui.global::<crate::HarnessState>();
+    let fitted = g.get_zoom();
+    // The user zooms, moves and widens the pane in the first folder, then leaves it.
+    labelled(&ui, AccessibleRole::Button, "Zoom in (+)").invoke_accessible_default_action();
+    g.set_pan_x(-33.0);
+    g.set_pane_w(500.0);
+    let zoom = g.get_zoom();
+    assert!(zoom > fitted);
+    ui.global::<crate::TabsState>().invoke_activate("2".into());
+    let sent: Vec<Mail> = rx.try_iter().collect();
+    let look = sent.iter().find_map(|m| match &m.cmd {
+        Cmd::Look { harness, .. } => Some((m.tab, *harness)),
+        _ => None,
+    });
+    let (of, look) = look.expect("how the folder looks was not kept");
+    assert_eq!(of, Some(TabId(1)));
+    assert_eq!((look.canvas.zoom, look.canvas.pan_x, look.pane_w, look.canvas.touched), (zoom, -33.0, 500.0, true));
+    assert!(matches!(sent.last().unwrap().cmd, Cmd::Activate(TabId(2))));
+
+    // The second folder's graph is fitted: it takes nothing over from the first.
+    activate(&ui, 2, HarnessLook::default(), 22);
+    assert_eq!((g.get_zoom(), g.get_pane_w(), g.get_touched()), (fitted, 380.0, false));
+    // Back: as it was. A picture that changed meanwhile is fitted instead.
+    activate(&ui, 1, look, 11);
+    assert_eq!((g.get_zoom(), g.get_pan_x(), g.get_pane_w()), (zoom, -33.0, 500.0));
+    activate(&ui, 2, HarnessLook::default(), 22);
+    activate(&ui, 1, look, 12);
+    assert_eq!((g.get_zoom(), g.get_touched()), (fitted, false));
+}
+
+#[test]
+fn what_the_window_sends_and_shows_belongs_to_the_tab_on_screen() {
+    let (_sb, ui, rx) = window();
+    activate(&ui, 1, HarnessLook::default(), 11);
+    rx.try_iter().count();
+    // Asked for, not yet there: a click still means the folder that is on screen.
+    ui.global::<crate::TabsState>().invoke_activate("2".into());
+    ui.global::<crate::HarnessState>().invoke_select("agent:x".into());
+    let of: Vec<_> = rx.try_iter().filter(|m| matches!(m.cmd, Cmd::Page(PageMsg::Harness(_)))).map(|m| m.tab).collect();
+    assert_eq!(of, [Some(TabId(1))]);
+    activate(&ui, 2, HarnessLook::default(), 22);
+    rx.try_iter().count();
+    ui.global::<crate::HarnessState>().invoke_select("agent:x".into());
+    assert!(rx.try_iter().all(|m| m.tab == Some(TabId(2))));
+    // A view of the first folder that was still on its way is not shown.
+    let key = ui.global::<crate::HarnessState>().get_fit_key();
+    let mut late = hv_core::view::preset("harness", "normal").unwrap();
+    if let Some(Built::Harness(h)) = late.first_mut() {
+        h.fit_key = 77;
+    }
+    crate::app::handle(&ui, Out::Built { tab: Some(TabId(1)), generation: 9999, views: late });
+    assert_eq!(ui.global::<crate::HarnessState>().get_fit_key(), key, "a late view of another folder was shown");
+}
+
+#[test]
+fn the_folder_stays_under_an_open_dialog_and_closing_a_running_one_asks() {
+    let (_sb, ui, rx) = window();
+    activate(&ui, 1, HarnessLook::default(), 11);
+    let running = Tab { running: true, ..tab(1, "example") };
+    crate::app::handle(&ui, Out::Tabs { tabs: vec![running, tab(2, "other")], active: Some(TabId(1)) });
+    assert!(shown(&ui, AccessibleRole::Button, "example (running)"), "the strip does not name its tabs");
+    rx.try_iter().count();
+    ui.global::<Dialogs>().set_open("steps".into());
+    ui.global::<crate::TabsState>().invoke_activate("2".into());
+    assert_eq!(rx.try_iter().count(), 0, "the folder changed under an open editor");
+    assert_ne!(ui.global::<crate::TabsState>().get_notice(), "");
+    ui.global::<Dialogs>().set_open("".into());
+
+    let ask = || Out::AskClose { tab: TabId(1), name: "example".into(), running: Some("Harness graph".into()), draft: false };
+    crate::app::handle(&ui, ask());
+    let c = ui.global::<ConfirmDialogState>();
+    assert!(c.get_message().contains("Harness graph"));
+    c.invoke_cancelled();
+    assert_eq!((ui.global::<Dialogs>().get_open().as_str(), rx.try_iter().count()), ("", 0));
+    crate::app::handle(&ui, ask());
+    c.invoke_accepted();
+    assert_eq!(ui.global::<Dialogs>().get_open(), "");
+    assert!(rx.try_iter().any(|m| matches!(m.cmd, Cmd::Close { tab: TabId(1), sure: true })));
+}
+
+/// The plan dialog runs the plan it shows, in the folder it was made in.
+#[test]
+fn a_folder_change_closes_the_plan_of_the_folder_before() {
+    let (_sb, ui, _rx) = window();
+    activate(&ui, 1, HarnessLook::default(), 11);
+    ui.global::<Dialogs>().set_open("op-plan".into());
+    activate(&ui, 2, HarnessLook::default(), 22);
+    assert_eq!(ui.global::<Dialogs>().get_open(), "");
 }

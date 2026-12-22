@@ -785,6 +785,13 @@ fn suggestions(snap: &Snapshot, text: &str) -> Vec<String> {
     steps::rank_suggestions(&items, &ctx, steps::RANK_LIMIT).into_iter().map(|s| s.value).collect()
 }
 
+impl State {
+    /// An editor or the toggle's question is open: an edit that is not written yet.
+    pub fn is_open(&self) -> bool {
+        self.view.open != Open::None || self.view.toggle.is_some()
+    }
+}
+
 impl PageView for Page {
     type State = State;
     type Msg = Msg;

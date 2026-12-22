@@ -41,6 +41,13 @@ pub struct State {
     cache: Mutex<Option<(CacheKey, Preview)>>,
 }
 
+impl State {
+    /// Forget the file read; it is read again when shown.
+    pub fn shed(&mut self) {
+        *self.cache.get_mut().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+}
+
 /// What a cached preview was read for: the root, the snapshot generation and the path.
 type CacheKey = (String, u64, String);
 

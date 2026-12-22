@@ -7,7 +7,7 @@ use crate::dev::{self, Dev};
 use crate::on_screen::OnScreen;
 use crate::pages::{self, Ctx};
 use crate::worker::{Cmd, Out, Worker};
-use crate::{AppWindow, DataFolder, Dialogs, Nav, Repo, RepoDialogState, StatusBarState, TipHost};
+use crate::{AppWindow, DataFolder, Dialogs, Nav, Repo, RepoDialogState, StatusBarState, TipHost, tabs};
 use hv_core::config::Config;
 use hv_core::i18n;
 use hv_core::view::PageId;
@@ -131,12 +131,11 @@ pub fn run(path: Option<PathBuf>) -> Result<(), slint::PlatformError> {
         wire_shell(&ui, &ctx, true);
         let page = PageId::parse(&config.last_page).unwrap_or(PageId::Assess);
         ui.global::<Nav>().set_page(page.index());
-        let start = path.or_else(|| config.last_root.clone().filter(|p| p.is_dir()));
-        match start {
-            Some(root) => ctx.send(Cmd::Open(root)),
-            None => ui.global::<Dialogs>().set_open(s("repo")),
+        if path.is_none() && config.session().0.is_empty() {
+            ui.global::<Dialogs>().set_open(s("repo"));
         }
-        _on_screen = Some(OnScreen::start(&ui, worker.tx.clone()));
+        ctx.send(Cmd::Restore { open: path });
+        _on_screen = Some(OnScreen::start(&ui, ctx.app()));
         _worker = Some(worker);
     }
 
@@ -164,14 +163,19 @@ fn wire_shell(ui: &AppWindow, ctx: &Ctx, live: bool) {
     });
     let c = ctx.clone();
     ui.global::<Repo>().on_reload(move || c.send(Cmd::Reload));
-    let c = ctx.clone();
+    let (c, w) = (ctx.clone(), ui.as_weak());
     ui.global::<RepoDialogState>().on_browse(move || {
-        if let Some(dir) = rfd::FileDialog::new().set_title(i18n::tr("Open a repository")).pick_folder() {
-            c.send(Cmd::Open(dir));
+        let picked = rfd::FileDialog::new().set_title(i18n::tr("Open a repository")).pick_folder();
+        if let (Some(dir), Some(ui)) = (picked, w.upgrade()) {
+            tabs::ask(&ui, &c, Cmd::Open(dir));
         }
     });
-    let c = ctx.clone();
-    ui.global::<RepoDialogState>().on_open(move |p| c.send(Cmd::Open(PathBuf::from(p.as_str()))));
+    let (c, w) = (ctx.clone(), ui.as_weak());
+    ui.global::<RepoDialogState>().on_open(move |p| {
+        if let Some(ui) = w.upgrade() {
+            tabs::ask(&ui, &c, Cmd::Open(PathBuf::from(p.as_str())));
+        }
+    });
     // Routed to the page that asked (src/confirm.rs).
     crate::confirm::wire(ui);
 }
@@ -179,18 +183,15 @@ fn wire_shell(ui: &AppWindow, ctx: &Ctx, live: bool) {
 /// One message from the worker, on the UI thread.
 pub(crate) fn handle(ui: &AppWindow, out: Out) {
     match out {
-        Out::Built { generation, views } => crate::state::with(|st| pages::apply(ui, st, generation, views)),
-        Out::Opening(_) => {
-            ui.global::<Repo>().set_busy(true);
-            ui.global::<RepoDialogState>().set_busy(true);
-        }
-        Out::Opened { root, name, has_plan } => {
-            let repo = ui.global::<Repo>();
-            repo.set_open(true);
-            repo.set_name(txt(&name));
-            repo.set_root(txt(root.display().to_string()));
-            repo.set_busy(false);
-            ui.global::<Nav>().set_has_plan(has_plan);
+        // Built for a tab that is not on screen any more: that one is built again when it is.
+        Out::Built { tab, .. } if tab != crate::state::shown() => {}
+        Out::Built { generation, views, .. } => crate::state::with(|st| pages::apply(ui, st, generation, views)),
+        Out::Activated(a) => crate::state::with(|st| tabs::activated(ui, st, *a)),
+        Out::Tabs { tabs, active } => crate::state::with(|st| tabs::list(ui, st, &tabs, active)),
+        Out::AskClose { tab, name, running, draft } => tabs::ask_close(ui, tab, &name, running.as_deref(), draft),
+        Out::Refused(why) => tabs::refused(ui, &why),
+        Out::Opening => ui.global::<RepoDialogState>().set_busy(true),
+        Out::Opened => {
             let dlg = ui.global::<RepoDialogState>();
             dlg.set_busy(false);
             dlg.set_problem(s(""));
@@ -198,12 +199,13 @@ pub(crate) fn handle(ui: &AppWindow, out: Out) {
                 ui.global::<Dialogs>().set_open(s(""));
             }
         }
-        Out::OpenFailed { message, .. } => {
-            ui.global::<Repo>().set_busy(false);
+        Out::OpenFailed { message } => {
             let dlg = ui.global::<RepoDialogState>();
             dlg.set_busy(false);
             dlg.set_problem(txt(&message));
-            ui.global::<Dialogs>().set_open(s("repo"));
+            if ["", "repo"].contains(&ui.global::<Dialogs>().get_open().as_str()) {
+                ui.global::<Dialogs>().set_open(s("repo"));
+            }
         }
         Out::Language(used) => {
             apply_language(ui, used);

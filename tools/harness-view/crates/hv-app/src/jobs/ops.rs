@@ -3,35 +3,64 @@
 //! process the user asked for and never a shell command line: copying a command to the clipboard
 //! and opening a terminal in the repository. Never calls Slint (IMPLEMENTATION.md section 7).
 
-use crate::worker::Cmd;
+use crate::worker::{Cmd, Post};
 use hv_core::ops::{self, Cancel, Plan};
 use hv_core::view::Feed;
+use hv_core::view::tabs::TabId;
+use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
-use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
-static RUNNING: Mutex<Option<Cancel>> = Mutex::new(None);
+/// How to end the operation of each tab that runs one.
+static RUNNING: Mutex<BTreeMap<Option<TabId>, Cancel>> = Mutex::new(BTreeMap::new());
 
-/// Run `plan` on a new thread. `typed` is the phrase a hard confirmation asked for.
-pub fn start(tx: Sender<Cmd>, plan: Arc<Plan>, typed: String) {
+fn running() -> std::sync::MutexGuard<'static, BTreeMap<Option<TabId>, Cancel>> {
+    RUNNING.lock().unwrap_or_else(|p| p.into_inner())
+}
+
+/// Dropped when the operation's thread ends, whatever ended it, or never began: its tab is free
+/// again. The worker hears it first, so it cannot take this for the end of the next one.
+struct Over(Post);
+
+impl Drop for Over {
+    fn drop(&mut self) {
+        self.0.send(Cmd::Operation(false));
+        running().remove(&self.0.tab);
+    }
+}
+
+/// Run `plan` on a new thread, for the tab of `post`: the plan holds its folder, and its progress
+/// goes to that tab whichever is on screen. `typed` is the phrase a hard confirmation asked for.
+/// One runs at a time in a tab.
+pub fn start(post: Post, plan: Arc<Plan>, typed: String) {
+    let tab = post.tab;
     let cancel = Cancel::default();
-    *RUNNING.lock().unwrap_or_else(|p| p.into_inner()) = Some(cancel.clone());
+    {
+        let mut all = running();
+        if all.contains_key(&tab) {
+            return;
+        }
+        all.insert(tab, cancel.clone());
+    }
+    // Before the first progress: a tab with a run about to start is not closed unasked.
+    post.send(Cmd::Operation(true));
+    let over = Over(post.clone());
     let spawned = std::thread::Builder::new().name("hv-op".into()).spawn(move || {
+        let _over = over;
         ops::apply(&plan, &typed, &cancel, |e| {
-            let _ = tx.send(Cmd::Feed(Feed::Op(e.clone())));
+            post.send(Cmd::Feed(Feed::Op(e.clone())));
         });
-        *RUNNING.lock().unwrap_or_else(|p| p.into_inner()) = None;
     });
     if let Err(e) = spawned {
         hv_core::log::error(format!("could not start the operation thread: {e}"));
     }
 }
 
-/// End the running operation, if any, and everything it started.
-pub fn cancel() {
-    if let Some(c) = RUNNING.lock().unwrap_or_else(|p| p.into_inner()).as_ref() {
+/// End the operation running in `tab`, if any, and everything it started.
+pub fn cancel(tab: Option<TabId>) {
+    if let Some(c) = running().get(&tab) {
         c.cancel();
     }
 }

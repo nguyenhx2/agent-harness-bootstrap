@@ -23,12 +23,14 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     g.on_set_filter(move |f| c.send(Cmd::Page(PageMsg::Assess(Msg::Filter(f.to_string())))));
     let c = ctx.clone();
     g.on_compare(move || {
+        // The folder this was asked in, also when another tab is clicked beside the file dialog.
+        let here = c.here();
         let picked = rfd::FileDialog::new()
             .set_title(hv_core::i18n::tr("Compare with a saved report"))
             .add_filter("JSON", &["json"])
             .pick_file();
         if let Some(path) = picked {
-            c.send(Cmd::Page(PageMsg::Assess(Msg::Compare(path))));
+            here.send(Cmd::Page(PageMsg::Assess(Msg::Compare(path))));
         }
     });
     let c = ctx.clone();
