@@ -91,7 +91,7 @@ def parts_table() -> dict:
             "files": {".claude/commands/spec-lock.md": "spec-lock.md"},
             "edits": [
                 (AGENTS, "`spec-guardian`\nlocks the scope", "lock the scope\nwith `/spec-lock`"),
-                (IMPL, "2. Dispatch `spec-guardian` to lock", "2. Run `/spec-lock` to lock"),
+                (IMPL, "3. Dispatch `spec-guardian` to lock", "3. Run `/spec-lock` to lock"),
                 (REVIEW, "| spec check | a linked task, or a spec | `spec-guardian` |",
                  "| spec check | a linked task, or a spec | `reviewer`, criterion by criterion |"),
                 (REVIEW, "   - spec check: Dispatch `spec-guardian` - the acceptance criteria of "
