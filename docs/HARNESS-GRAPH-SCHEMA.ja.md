@@ -24,7 +24,9 @@ flowchart LR
 
 - **書くもの**: `.claude/scripts/harness-graph.py` と `harness-view scan`。出力はバイト単位で同一で、
   `scripts/check_graph_parity.py` がそれを保証します。
-- **読むもの**: `harness-view` が JSON を直接読み込みます。
+- **読むもの**: `harness-view` ビューアが直接読み込みます (Flow ビューと Graph ビュー)。単体の
+  `graph-html.py` ページ生成は 1.24.0 で削除されました。`harness-graph.py` は `--html` を受け付けて
+  無視するので、以前に書かれたフックはそのまま動きます。
 - **契約**: 読むものは未知の追加キーを許容し、書くものは下記の保証をすべて守ります。
 
 Flow ビューが描く、最も意味のあるエッジは次のとおりです。

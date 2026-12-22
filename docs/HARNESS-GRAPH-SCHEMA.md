@@ -24,7 +24,9 @@ flowchart LR
 
 - **Writers**: `.claude/scripts/harness-graph.py` and `harness-view scan`. Their output is byte for
   byte the same; `scripts/check_graph_parity.py` holds them to it.
-- **Reader**: `harness-view` reads the JSON directly.
+- **Readers**: the `harness-view` viewer reads it directly (Flow and Graph views). The separate
+  `graph-html.py` page generator was removed in 1.24.0; `harness-graph.py` still accepts `--html`
+  and ignores it, so a hook written before keeps working.
 - **Contract**: a reader tolerates unknown extra keys; a writer keeps every guarantee below.
 
 The edges that carry the most meaning, as the Flow view draws them:
