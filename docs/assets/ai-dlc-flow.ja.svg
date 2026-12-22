@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="1160" viewBox="0 0 880 1160" role="img" aria-labelledby="dlc-title dlc-desc" font-family="'Yu Gothic UI', 'Meiryo', ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
   <title id="dlc-title">エージェントIDEにおけるAI-DLC - spec-builder、harness-bootstrap、そしてその先で回るループ</title>
-  <desc id="dlc-desc">エージェントIDEの中で回るAI駆動開発ライフサイクル、上から下へ。入力は人間から: アイデア、書き起こし、議事録、古いPRD、または既存のコードベース。それはspec-builderに流れ込む、モデル上で動くスキルで、ヒアリングし要件を決して勝手に作らない、未記載のものは担当者付きの未解決の課題としてフラグが立つ。次にharness-bootstrapへ流れる、これもモデル上で動き、brownfieldリポジトリならまずコードを読み、greenfieldなら仕様を読み、固定の顔ぶれではなくフラグに合わせてロースターを組む。帯の上の破線バイパスはbrownfieldの起点を示し、既存リポジトリはspec-builderを飛ばす。両スキルとも実ファイルをコピーするscaffold.pyを同梱する: 決定的、無料、書いたものを決して上書きしない。ディスク上の成果物はdocs/specsのセクション01から13、要件の契約書、そして.claudeフォルダとdocs/tasks、ボード: 目的とフラグで選ばれる最大18席、17ルール、23コマンド、27フック。次は任意のスキル探索で、候補は検出したスタックに合わせて選ばれ、提示前に全ファイルを読み、チェックを入れないものは入らず、/skill-wireで席に紐付けるまでどのスキルも役に立たない。それらがループに供給される、モデル上で動くループで: スラッシュnew-task、その後オーケストレーターが振り分け、spec-guardianが契約書をロックし、開発エージェントが実装し、テストを選んだ場合にqa-testが走り、code-reviewerとsecurity-reviewerが読み取り専用ゲートとして、あるいはsolo_reviewフラグ下では統合された1席として働き、スラッシュsecret-scanが走り、作業がマージされ、ボードが更新され、次のタスクが始まる。ループの内側では常に2つが働いている: フック、決定的でexit 2により、mainへのコミット、不正なコミットメッセージ、ADRの編集、.envの読み取りをブロックする。そしてdocs/tasks配下のボード、各ステップがセッションログの行を進みながら追記し、クラッシュしてもディスクから再開する。ループの下ではハーネス自体が可視化される: 制御面全体が.claude/state/harness-graph.jsonとして出力され、harness-viewがFlow・Graph・Assess・マスタープランの表示を描き、スラッシュharness-toggleがルール・コマンド・フックを1つずつ、コミット済みの台帳を通して無効化・再有効化する。ループはどのモデル階層でも同じ、ゲートは判断力ではなくシェルスクリプトだから。</desc>
+  <desc id="dlc-desc">エージェントIDEの中で回るAI駆動開発ライフサイクル、上から下へ。入力は人間から: アイデア、書き起こし、議事録、古いPRD、または既存のコードベース。それはspec-builderに流れ込む、モデル上で動くスキルで、ヒアリングし要件を決して勝手に作らない、未記載のものは担当者付きの未解決の課題としてフラグが立つ。次にharness-bootstrapへ流れる、これもモデル上で動き、brownfieldリポジトリならまずコードを読み、greenfieldなら仕様を読み、固定の顔ぶれではなくフラグに合わせてロースターを組む。帯の上の破線バイパスはbrownfieldの起点を示し、既存リポジトリはspec-builderを飛ばす。両スキルとも実ファイルをコピーするscaffold.pyを同梱する: 変更を一時保存し、復旧用に記録する。ディスク上の成果物はdocs/specsのセクション01から13、要件の契約書、そして.claudeフォルダとdocs/tasks、ボード: 目的とフラグで選ばれる最大18席、17ルール、24コマンド、27フック。次は任意のスキル探索で、候補は検出したスタックに合わせて選ばれ、提示前に全ファイルを読み、チェックを入れないものは入らず、/skill-wireで席に紐付けるまでどのスキルも役に立たない。それらがループに供給される、モデル上で動くループで: スラッシュnew-task、メインセッションがティアを選び、spec-guardianが契約書をロックし、メインセッションが実装し、Guarded ではテストと独立レビューが必須で、code-reviewerとsecurity-reviewerが読み取り専用ゲートとして、あるいはsolo_reviewフラグ下では統合された1席として働き、スラッシュsecret-scanが走り、作業がマージされ、ボードが更新され、次のタスクが始まる。ループの内側では常に2つが働いている: フック、決定的でexit 2により、mainへのコミット、不正なコミットメッセージ、ADRの編集、.envの読み取りをブロックする。そしてdocs/tasks配下のボード、各ステップがセッションログの行を進みながら追記し、クラッシュしてもディスクから再開する。ループの下ではハーネス自体が可視化される: 制御面全体が.claude/state/harness-graph.jsonとして出力され、harness-viewがFlow・Graph・Assess・マスタープランの表示を描き、スラッシュharness-toggleがルール・コマンド・フックを1つずつ、コミット済みの台帳を通して無効化・再有効化する。ループはどのモデル階層でも同じ、ゲートは判断力ではなくシェルスクリプトだから。</desc>
 
   <rect x="0" y="0" width="880" height="1160" rx="10" fill="#23272B"/>
 
@@ -63,7 +63,7 @@
   <!-- THE SCAFFOLDER - deterministic, free -->
   <rect x="314" y="272" width="540" height="48" rx="8" fill="#2D6A4F" stroke="#081C15" stroke-width="2"/>
   <text x="332" y="293" font-size="13" font-weight="700" fill="#D8F3DC">scaffold.py   -   両スキルに同梱</text>
-  <text x="332" y="311" font-size="13" fill="#D8F3DC">実ファイルをコピーしフラグブロックを解決する。決定的、無料、上書きしない。</text>
+  <text x="332" y="311" font-size="13" fill="#D8F3DC">計画、検証、一時保存、適用。中断したら --recover で元に戻す。</text>
 
   <line x1="439" y1="320" x2="439" y2="329" stroke="#ADB5BD" stroke-width="2" fill="none"/>
   <polygon points="433,329 445,329 439,340" fill="#ADB5BD"/>
@@ -78,7 +78,7 @@
 
   <rect x="604" y="340" width="250" height="84" rx="8" fill="#495057" stroke="#212529" stroke-width="2"/>
   <text x="622" y="362" font-size="13" font-weight="700" fill="#F8F9FA">.claude/   +   docs/tasks/</text>
-  <text x="622" y="382" font-size="13" fill="#F8F9FA">18席、17ルール、23コマンド、</text>
+  <text x="622" y="382" font-size="13" fill="#F8F9FA">18席、17ルール、24コマンド、</text>
   <text x="622" y="402" font-size="13" fill="#F8F9FA">27フック、そしてボード。</text>
 
   <line x1="439" y1="424" x2="439" y2="441" stroke="#ADB5BD" stroke-width="2" fill="none"/>
@@ -112,9 +112,9 @@
   <polygon points="239,640 250,646 239,652" fill="#ADB5BD"/>
 
   <rect x="250" y="610" width="170" height="72" rx="6" fill="#5A189A" stroke="#240046" stroke-width="2"/>
-  <text x="264" y="632" font-size="13" font-weight="700" fill="#E0AAFF">オーケストレーター</text>
-  <text x="264" y="652" font-size="13" fill="#E0AAFF">1つの担当へ</text>
-  <text x="264" y="670" font-size="13" fill="#E0AAFF">振り分ける</text>
+  <text x="264" y="632" font-size="13" font-weight="700" fill="#E0AAFF">メインセッション</text>
+  <text x="264" y="652" font-size="13" fill="#E0AAFF">ティアを</text>
+  <text x="264" y="670" font-size="13" fill="#E0AAFF">選ぶ</text>
 
   <line x1="424" y1="646" x2="447" y2="646" stroke="#ADB5BD" stroke-width="2" fill="none"/>
   <polygon points="447,640 458,646 447,652" fill="#ADB5BD"/>
@@ -128,7 +128,7 @@
   <polygon points="655,640 666,646 655,652" fill="#ADB5BD"/>
 
   <rect x="666" y="610" width="170" height="72" rx="6" fill="#5A189A" stroke="#240046" stroke-width="2"/>
-  <text x="680" y="632" font-size="13" font-weight="700" fill="#E0AAFF">開発エージェント</text>
+  <text x="680" y="632" font-size="13" font-weight="700" fill="#E0AAFF">メインセッション</text>
   <text x="680" y="652" font-size="13" fill="#E0AAFF">実装する、選んだ</text>
   <text x="680" y="670" font-size="13" fill="#E0AAFF">方法論に従って</text>
 
@@ -148,10 +148,10 @@
 
   <!-- loop, bottom row: right to left -->
   <rect x="666" y="826" width="170" height="84" rx="6" fill="#5A189A" stroke="#240046" stroke-width="2"/>
-  <text x="680" y="848" font-size="13" font-weight="700" fill="#E0AAFF">qa-test</text>
+  <text x="680" y="848" font-size="13" font-weight="700" fill="#E0AAFF">テスト</text>
   <text x="680" y="868" font-size="13" fill="#E0AAFF">テストがgreen</text>
-  <text x="680" y="886" font-size="13" fill="#E0AAFF">テストを選んだ</text>
-  <text x="680" y="904" font-size="13" fill="#E0AAFF">ときだけ</text>
+  <text x="680" y="886" font-size="13" fill="#E0AAFF">Guarded では</text>
+  <text x="680" y="904" font-size="13" fill="#E0AAFF">必須</text>
 
   <line x1="662" y1="868" x2="639" y2="868" stroke="#ADB5BD" stroke-width="2" fill="none"/>
   <polygon points="639,862 628,868 639,874" fill="#ADB5BD"/>

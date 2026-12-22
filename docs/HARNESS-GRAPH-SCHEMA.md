@@ -10,8 +10,6 @@ typed edges between them.
 flowchart LR
     HG["harness-graph.py"] --> J[/"harness-graph.json"/]
     HV["harness-view scan"] --> J
-    J --> GH["graph-html.py"]
-    GH --> H[/"harness-graph.html"/]
     J --> V["harness-view"]
 
     classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
@@ -19,15 +17,14 @@ flowchart LR
     classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
     classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
     classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
-    class HG,HV,GH det
-    class J,H art
+    class HG,HV det
+    class J art
     class V hum
 ```
 
 - **Writers**: `.claude/scripts/harness-graph.py` and `harness-view scan`. Their output is byte for
   byte the same; `scripts/check_graph_parity.py` holds them to it.
-- **Readers**: `graph-html.py` renders `docs/context/harness-graph.html` (Flow and Graph views), and
-  the `harness-view` viewer reads it directly.
+- **Reader**: `harness-view` reads the JSON directly.
 - **Contract**: a reader tolerates unknown extra keys; a writer keeps every guarantee below.
 
 The edges that carry the most meaning, as the Flow view draws them:

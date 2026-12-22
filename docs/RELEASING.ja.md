@@ -18,10 +18,10 @@ flowchart TD
     end
     subgraph CI["CI (タグで起動)"]
         direction LR
-        G["ゲート再実行"] --> Z["zip を作る"]
+        G["ゲート再実行"] --> X["バイナリをビルドして動作確認"]
+        X --> Z["zip を作る"]
         Z --> N["本文を生成"]
-        N --> R(["公開"])
-        R --> X["バイナリ添付"]
+        N --> A["zip、バイナリ、動画を集める"] --> R(["公開"])
     end
     LOCAL -->|"タグを push"| CI
     style LOCAL fill:transparent,stroke:#888
@@ -32,7 +32,7 @@ flowchart TD
     classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
     classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
     class B,C mod
-    class P,Z,N,X det
+    class P,Z,N,X,A det
     class V,G gate
     class R art
 ```

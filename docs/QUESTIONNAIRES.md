@@ -47,6 +47,7 @@ flowchart LR
     C1 --> C2["Call 2"]
     C2 -.-> C3["Call 3"]
     C3 -.-> CH["Chat"]
+    C2 -.->|"GitHub + pr_cli"| SY["12a · GitHub Projects"] --> CH
     C2 --> CH
     CH --> PL{"Plan OK?"}
     PL -->|"no"| C1
@@ -56,7 +57,7 @@ flowchart LR
     classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
     classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
     class AN mod
-    class C1,C2,C3,CH,PL hum
+    class C1,C2,C3,SY,CH,PL hum
     class SC det
 ```
 

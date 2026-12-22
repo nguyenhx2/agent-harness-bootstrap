@@ -41,11 +41,11 @@ flowchart TD
     RUN[/"Tool runs"/]
 
     RULES -.->|"advice only"| CALL
-    CALL --> DENY
+    CALL --> HOOK
     DENY -->|"match"| STOP
-    DENY -->|"no match"| HOOK
+    DENY -->|"no match"| RUN
     HOOK -->|"exit 2 or failure"| STOP
-    HOOK -->|"exit 0"| RUN
+    HOOK -->|"exit 0"| DENY
 
     classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
     classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
