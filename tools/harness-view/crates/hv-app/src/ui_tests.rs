@@ -40,12 +40,7 @@ fn tab(id: u64, name: &str) -> Tab {
         id: TabId(id),
         name: name.into(),
         path: format!("/work/{name}"),
-        changed: false,
-        busy: false,
-        running: false,
-        draft: false,
-        failed: String::new(),
-        has_plan: false,
+        ..Tab::default()
     }
 }
 

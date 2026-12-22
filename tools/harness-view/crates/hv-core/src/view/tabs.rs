@@ -5,11 +5,11 @@ use std::path::{Component, Path, PathBuf};
 
 /// One opening of a folder. Never used twice in a run: the same folder opened again gets a new
 /// one, so nothing meant for a closed tab can reach its successor.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TabId(pub u64);
 
 /// What the tab strip shows of one folder.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Tab {
     pub id: TabId,
     /// The folder's name, with its nearest telling parent when another tab has the same name.
@@ -26,6 +26,8 @@ pub struct Tab {
     pub draft: bool,
     /// Why it could not be read, in the UI language; empty when it could.
     pub failed: String,
+    /// The folder is not there: the reason in `failed` is that one.
+    pub missing: bool,
     pub has_plan: bool,
 }
 

@@ -21,6 +21,54 @@ export struct ToastView {
     count: string,
 }
 
+// A word that something was done (a path was copied): it goes by itself and asks for nothing.
+export global Echo {
+    in-out property <string> text;
+    // Counts them: a change shows the text.
+    in-out property <int> count;
+}
+
+// Draws it at the bottom of the window: place it once, filling the window.
+export component EchoLayer inherits Rectangle {
+    property <int> count: Echo.count;
+    property <bool> shown;
+    changed count => {
+        root.shown = true;
+        away.running = false;
+        away.running = true;
+    }
+    away := Timer {
+        interval: 2500ms;
+        running: false;
+        triggered => {
+            root.shown = false;
+            self.running = false;
+        }
+    }
+    if root.shown: Rectangle {
+        width: min(said.preferred-width + 2 * Theme.space-4, root.width - 2 * Theme.space-4);
+        height: said.preferred-height + 2 * Theme.space-2;
+        y: root.height - self.height - Theme.space-4;
+        border-radius: Theme.radius-card;
+        border-width: 1px;
+        border-color: Theme.stroke;
+        background: Theme.flyout;
+        drop-shadow-blur: 12px;
+        drop-shadow-offset-y: 2px;
+        drop-shadow-color: #00000040;
+        accessible-role: text;
+        accessible-label: Echo.text;
+        said := Text {
+            x: Theme.space-4;
+            y: Theme.space-2;
+            width: parent.width - 2 * Theme.space-4;
+            text: Echo.text;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+    }
+}
+
 // As wide as its text, up to the room it is given; its buttons wrap between buttons.
 export component Toast inherits Rectangle {
     in property <ToastView> toast;

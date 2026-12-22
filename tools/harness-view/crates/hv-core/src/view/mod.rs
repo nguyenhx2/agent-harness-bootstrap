@@ -14,9 +14,10 @@ use crate::snapshot::Snapshot;
 use std::sync::Arc;
 
 pub mod about;
-pub mod cjk;
+pub mod actions;
 pub mod activity;
 pub mod assess;
+pub mod cjk;
 pub mod compare;
 pub mod detail;
 pub mod editors;

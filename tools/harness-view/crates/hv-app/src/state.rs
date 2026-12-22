@@ -68,6 +68,8 @@ pub struct UiState {
     pub settings: SettingsRows,
     pub recent: Rows<slint::SharedString>,
     pub tabs: Rows<TabItem>,
+    /// The lines of the menu on screen.
+    pub menu: Rows<crate::MenuRow>,
     /// The generation each part last applied, by part name: an older view is dropped.
     pub applied: HashMap<&'static str, u64>,
 }

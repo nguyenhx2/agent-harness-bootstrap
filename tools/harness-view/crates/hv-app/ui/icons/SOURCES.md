@@ -49,6 +49,13 @@ Only the icons the app uses are here.
 | arrange.svg | Graph toolbar: arrange again | ccsk |
 | chevron-double-down.svg | Graph toolbar: expand all | Heroicons |
 | chevron-double-up.svg | Graph toolbar: collapse all | Heroicons |
+| bars-3.svg | The menu of a narrow window | Heroicons |
+| plus.svg | Open another folder | Heroicons |
+| arrow-uturn-left.svg | Reopen the folder closed last | Heroicons |
+| folder.svg | Show a folder | Heroicons |
+| pencil-square.svg | Edit; a folder with something not saved | Heroicons |
+| eye-slash.svg | Hide a type | Heroicons |
+| clipboard-document.svg | Copy | Heroicons |
 | cpu-chip.svg | A vendor without an icon of its own | Heroicons |
 
 ## Provider icons

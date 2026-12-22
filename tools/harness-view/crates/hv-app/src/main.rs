@@ -9,6 +9,7 @@
 /// The code Slint generates from ui/app.slint.
 pub use hv_ui::*;
 
+mod actions;
 mod app;
 mod confirm;
 mod convert;

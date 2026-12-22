@@ -8,7 +8,8 @@ import { Theme, InputMode, Motion } from "common/theme.slint";
 import { NavItem } from "common/nav.slint";
 import { Btn, ActBtn } from "common/button.slint";
 import { TipHost, TipLayer } from "common/tip.slint";
-import { Toast } from "common/toast.slint";
+import { MenuLayer, Menus, Actions } from "common/menu.slint";
+import { Toast, Echo, EchoLayer } from "common/toast.slint";
 import { StatusBar } from "common/status.slint";
 import { InfoBar } from "common/infobar.slint";
 import { TabsState, TabStrip } from "tabs.slint";
@@ -47,7 +48,7 @@ export { Theme, Motion, Nav, Repo, Selection, Dialogs, Toasts, StatusBarState, D
 export { HarnessState, AssessState, PlanState, MapsState, ActivityState, OperationsState, SkillsState, SettingsState, AboutState }
 export { SettingsGeneralState, SettingsUpdatesState, SettingsActivityState, SettingsSkillsState, DetailState, EditorState }
 export { GraphFit, GraphFrame }
-export { TabsState }
+export { TabsState, Menus, Actions, Echo }
 export { RepoDialogState, ConfirmDialogState, Pick }
 export { UpdateDialogState, OpPlanDialogState, OpRunDialogState }
 
@@ -295,6 +296,8 @@ export component AppWindow inherits Window {
         }
     }
 
+    EchoLayer { }
+    MenuLayer { }
     // Last, so the tooltip is drawn over everything and kept inside the window.
     TipLayer { }
 }

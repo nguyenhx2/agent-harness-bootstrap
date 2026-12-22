@@ -7,7 +7,7 @@ use crate::dev::{self, Dev};
 use crate::on_screen::OnScreen;
 use crate::pages::{self, Ctx};
 use crate::worker::{Cmd, Out, Worker};
-use crate::{AppWindow, DataFolder, Dialogs, Nav, Repo, RepoDialogState, StatusBarState, TipHost, tabs};
+use crate::{AppWindow, DataFolder, Dialogs, Nav, Repo, RepoDialogState, StatusBarState, TipHost, actions, tabs};
 use hv_core::config::Config;
 use hv_core::i18n;
 use hv_core::view::PageId;
@@ -81,6 +81,9 @@ fn apply_language(ui: &AppWindow, used: &str) {
         hv_core::log::warn(format!("translation {used}: {e}"));
     }
     ui.set_ui_font(s(i18n::ui_font(used)));
+    // Its words are asked for again.
+    let g = ui.global::<crate::Actions>();
+    g.set_version(g.get_version() + 1);
     crate::pages::harness::set_key(ui);
 }
 
@@ -189,6 +192,10 @@ pub(crate) fn handle(ui: &AppWindow, out: Out) {
         Out::Activated(a) => crate::state::with(|st| tabs::activated(ui, st, *a)),
         Out::Tabs { tabs, active } => crate::state::with(|st| tabs::list(ui, st, &tabs, active)),
         Out::AskClose { tab, name, running, draft } => tabs::ask_close(ui, tab, &name, running.as_deref(), draft),
+        // For a folder that left the screen since: nothing.
+        Out::Menu { tab, .. } | Out::Act { tab, .. } if tab != crate::state::shown() => {}
+        Out::Menu { entries, at, .. } => actions::show(ui, entries, at),
+        Out::Act { entry, .. } => actions::answered(ui, &entry),
         Out::Refused(why) => tabs::refused(ui, &why),
         Out::Opening => ui.global::<RepoDialogState>().set_busy(true),
         Out::Opened => {
