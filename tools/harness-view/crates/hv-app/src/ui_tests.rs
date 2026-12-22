@@ -219,3 +219,101 @@ fn the_bundled_japanese_catalogue_wraps_between_phrases() {
     slint::select_bundled_translation("").unwrap();
     assert!(found, "the Harness entry is not {held:?} in the Japanese window");
 }
+
+/// The middle of an element, from the top of the window.
+fn middle(e: &ElementHandle) -> f32 {
+    e.absolute_position().y + e.size().height / 2.0
+}
+
+fn labelled(ui: &AppWindow, role: AccessibleRole, label: &str) -> ElementHandle {
+    ElementHandle::find_by_accessible_label(ui, label).find(|e| e.accessible_role() == Some(role)).unwrap_or_else(|| panic!("no {role:?} {label}"))
+}
+
+#[test]
+fn a_settings_control_is_centred_on_its_card() {
+    let (_sb, ui, _rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "settings", "normal")));
+    for name in ["Language", "Theme", "Renderer"] {
+        let card = middle(&labelled(&ui, AccessibleRole::Groupbox, name));
+        let control = middle(&labelled(&ui, AccessibleRole::Combobox, name));
+        assert!((card - control).abs() < 1.0, "{name}: the control is at {control}, its card's middle at {card}");
+    }
+}
+
+#[test]
+fn a_graph_larger_than_its_panel_says_where_it_goes_on() {
+    let (_sb, ui, _rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1024.0, 768.0));
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "normal")));
+    let g = ui.global::<crate::HarnessState>();
+    let hint = |label: &str| shown(&ui, AccessibleRole::Button, label);
+    let press = |label: &str| labelled(&ui, AccessibleRole::Button, label).invoke_accessible_default_action();
+    let fit = |w: f32, h: f32| {
+        g.set_content_width(w);
+        g.set_content_height(h);
+        g.set_fit_key(g.get_fit_key().wrapping_add(1));
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+    };
+    fit(300.0, 200.0);
+    for label in ["More below", "Back to the top", "More to the right", "Back to the left"] {
+        assert!(!hint(label), "a graph that fits says {label}");
+    }
+    fit(3000.0, 1100.0);
+    assert_eq!((g.get_pan_x(), g.get_pan_y()), (0.0, 0.0), "it does not open at its top left corner");
+    assert!(hint("More below") && hint("More to the right") && !hint("Back to the top") && !hint("Back to the left"));
+    // Page to each end: the hint goes, the way back comes.
+    for _ in 0..5 {
+        if hint("More below") {
+            press("More below");
+        }
+    }
+    assert!(!hint("More below") && hint("Back to the top"), "the bottom cannot be reached");
+    for _ in 0..5 {
+        if hint("Back to the top") {
+            press("Back to the top");
+        }
+    }
+    assert_eq!(g.get_pan_y(), 0.0);
+}
+
+/// Relative luminance and contrast (WCAG 2), with `c` drawn over `ground`.
+fn over(c: slint::Color, ground: slint::Color) -> [f32; 3] {
+    let (c, g) = (c.to_argb_f32(), ground.to_argb_f32());
+    [c.red * c.alpha + g.red * (1.0 - c.alpha), c.green * c.alpha + g.green * (1.0 - c.alpha), c.blue * c.alpha + g.blue * (1.0 - c.alpha)]
+}
+
+fn contrast(a: [f32; 3], b: [f32; 3]) -> f32 {
+    let lum = |c: [f32; 3]| {
+        let l = c.map(|v| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) });
+        0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]
+    };
+    let (a, b) = (lum(a), lum(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+#[test]
+fn message_bars_and_scroll_thumbs_can_be_read_in_both_themes() {
+    let (_sb, ui, _rx) = window();
+    let rgb = slint::Color::from_rgb_u8;
+    for (theme, ground, text) in [("dark", rgb(0x1c, 0x1c, 0x1c), rgb(255, 255, 255)), ("light", rgb(0xfa, 0xfa, 0xfa), rgb(0x1a, 0x1a, 0x1a))] {
+        ui.set_theme(theme.into());
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+        let t = ui.global::<crate::Theme>();
+        assert_eq!(t.get_dark(), theme == "dark", "the theme did not change");
+        for (name, bg, icon) in [
+            ("success", t.get_info_success_bg(), t.get_success()),
+            ("caution", t.get_info_caution_bg(), t.get_caution()),
+            ("critical", t.get_info_critical_bg(), t.get_critical()),
+        ] {
+            let bar = over(bg, ground);
+            assert!(contrast(over(text, ground), bar) >= 7.0, "{theme} {name}: text on the bar");
+            assert!(contrast(over(icon, ground), bar) >= 4.5, "{theme} {name}: icon on the bar {}", contrast(over(icon, ground), bar));
+        }
+        let [r, g, b] = over(t.get_info_success_bg(), ground);
+        assert!(g > r * 1.05 && g > b * 1.05 && (r - b).abs() < 0.06, "{theme}: the success bar is not green: {r} {g} {b}");
+        if theme == "dark" {
+            assert!(contrast(over(t.get_scroll_thumb(), ground), over(ground, ground)) >= 3.0, "the dark scroll thumb");
+        }
+    }
+}

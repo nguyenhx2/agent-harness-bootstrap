@@ -2,7 +2,8 @@
 // to this repository's overlay (.claude/state/references.json), never to the shipped list
 // (hv_core::agentedit). ui/app.slint shows `ReferenceDialog` while `Dialogs.open == "reference"`.
 
-import { ScrollView, LineEdit } from "std-widgets.slint";
+import { LineEdit } from "std-widgets.slint";
+import { ScrollView } from "../common/scroll.slint";
 import { Theme } from "../common/theme.slint";
 import { MetaDialog } from "../common/dialog.slint";
 import { FilterChip } from "../common/chip.slint";

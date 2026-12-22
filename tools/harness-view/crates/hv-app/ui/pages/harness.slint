@@ -4,7 +4,8 @@
 // nodes are reachable as a plain list. Data comes from hv_core::view::harness through
 // `HarnessState`; nothing here decides anything.
 
-import { ScrollView, ListView, LineEdit, Spinner, Palette } from "std-widgets.slint";
+import { ListView, LineEdit, Spinner, Palette } from "std-widgets.slint";
+import { ScrollThumb } from "../common/scroll.slint";
 import { Theme, InputMode } from "../common/theme.slint";
 import { PageHeader } from "../common/card.slint";
 import { Btn, ActBtn } from "../common/button.slint";
@@ -451,13 +452,20 @@ export component HarnessPage inherits Rectangle {
                     border-radius: 8px;
                     border-width: 1px;
                     border-color: Theme.card-border;
-                    ListView {
+                    nodes-list := ListView {
                         for row in HarnessState.list: NodeRow {
                             item: row;
                             picked => {
                                 root.open(row.id);
                             }
                         }
+                    }
+                    ScrollThumb {
+                        width: 100%;
+                        height: 100%;
+                        content: nodes-list.content-height;
+                        page: nodes-list.visible-height;
+                        offset: nodes-list.content-y;
                     }
                 }
                 // Search results over the canvas, top left.
