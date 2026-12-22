@@ -57,5 +57,5 @@ them up: text confirmed for one must never be written into another.
 - `worker_tabs_tests.rs` drives the worker with several folders and checks every view the window
   would take for text of another folder.
 - A folder that was let go has no watcher, so its tab shows no change mark until it is read again.
-- The strip in `ui/tabs.slint` and its menus are those of ADR 0013. It shows `TabsState` and decides
+- The strip in `ui/tabs.slint` and its menus are those of ADR 0014. It shows `TabsState` and decides
   nothing.
