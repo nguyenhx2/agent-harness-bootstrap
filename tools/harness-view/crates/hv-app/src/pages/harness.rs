@@ -322,6 +322,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     let [x, y, w, h] = v.selected_box;
     g.set_selected_box(GraphFrame { x, y, w, h, ..GraphFrame::default() });
     g.set_quiet(v.quiet);
+    g.set_still_lines(crate::app::software_renderer() && v.links > hv_core::layout::QUIET_ABOVE);
     g.set_links(int(v.links as i64));
     g.set_can_expand(v.can_expand);
     g.set_can_collapse(v.can_collapse);

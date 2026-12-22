@@ -53,6 +53,9 @@ export global HarnessState {
     // Links of the drawn graph, and whether only those of the node pointed at are drawn.
     in property <int> links;
     in property <bool> quiet;
+    // The software renderer draws, and there are many lines: they wait while the graph moves.
+    in property <bool> still-lines;
+    in-out property <bool> moving;
     in property <[GraphColumnData]> columns;
     in property <GraphFrame> selected-box;
     in property <[GraphKeyRow]> key-rows;
@@ -469,6 +472,8 @@ export component HarnessPage inherits Rectangle {
                     can-collapse: HarnessState.can-collapse;
                     links: HarnessState.links;
                     quiet: HarnessState.quiet;
+                    still-lines: HarnessState.still-lines;
+                    moving <=> HarnessState.moving;
                     columns: HarnessState.columns;
                     selected-box: HarnessState.selected-box;
                     fold-column(col, on) => {

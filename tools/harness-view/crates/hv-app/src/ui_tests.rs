@@ -470,6 +470,39 @@ fn a_ghost_node_can_still_be_read() {
 }
 
 /// Every kind of the legend has an icon of its own, and each file is there and says where it is from.
+/// The renderer draws a rounded box that clips, and anything with an `opacity`, on a picture of its
+/// own first. On the graph that picture has another size at every zoom step, so none may be there.
+#[test]
+fn nothing_on_the_graph_is_drawn_on_a_picture_of_its_own() {
+    let files = [
+        ("canvas", include_str!("../ui/graph/canvas.slint")),
+        ("node", include_str!("../ui/graph/node.slint")),
+        ("heading", include_str!("../ui/graph/heading.slint")),
+    ];
+    let mut boxes = 0;
+    for (name, text) in files {
+        // One entry per open brace: does this element clip, is it round?
+        let mut open = vec![(false, false)];
+        for (n, line) in text.lines().enumerate().map(|(n, l)| (n + 1, l.trim())).filter(|(_, l)| !l.starts_with("//")) {
+            assert!(!line.starts_with("opacity:"), "{name}:{n}: an opacity");
+            let top = open.last_mut().unwrap();
+            top.0 |= line.starts_with("clip: true");
+            top.1 |= line.starts_with("border-radius:");
+            assert!(*top != (true, true), "{name}:{n}: a rounded box that clips");
+            boxes += usize::from(line.starts_with("clip: true"));
+            for c in line.chars() {
+                match c {
+                    '{' => open.push((false, false)),
+                    '}' => drop(open.pop()),
+                    _ => {}
+                }
+            }
+        }
+        assert_eq!(open.len(), 1, "{name}: the braces do not match");
+    }
+    assert!(boxes >= 3, "the clipping boxes are not found: {boxes}");
+}
+
 #[test]
 fn every_kind_has_an_icon_with_a_known_source() {
     let theme = include_str!("../ui/common/theme.slint");
@@ -687,6 +720,29 @@ fn a_heading_names_its_column_and_folds_it() {
         !folds().is_empty()
     });
     assert!(found, "no heading is reached by Tab");
+}
+
+/// With the software renderer the many lines wait while the graph moves, and then come back.
+#[test]
+fn many_lines_wait_while_the_graph_moves_and_come_back() {
+    let (_sb, ui, _rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "normal")));
+    let step = |ms| i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(ms));
+    step(300);
+    let g = ui.global::<crate::HarnessState>();
+    let move_it = || g.set_pan_x(g.get_pan_x() + 5.0);
+    move_it();
+    step(20);
+    assert!(!g.get_moving(), "the GPU draws them all the time");
+    g.set_still_lines(true);
+    for _ in 0..2 {
+        move_it();
+        step(20);
+        assert!(g.get_moving(), "the lines are drawn at every step");
+        step(400);
+        assert!(!g.get_moving(), "the lines did not come back");
+    }
 }
 
 /// A quiet graph says so in words, and one click on either button brings every line.
