@@ -42,6 +42,12 @@ graph. Read "Upgrading from 1.x" first.
   `HARNESS_VIEW_NO_UPDATE=1` turns it off. An update that was cut short is undone at the next start,
   and a later release may add files or artifact kinds without stranding a 2.0 copy.
 
+### Added: an icon of its own
+
+- **The app icon is an eye whose opening is a switch** (#104), in place of the project's shield. It
+  is drawn for each size Windows asks for, so the title bar and the taskbar at 100, 125, 150 and
+  200 percent show whole pixels instead of a shrunk picture. The project mark is unchanged.
+
 ### Added: installer and portable copy
 
 - **A Windows installer** (`...-setup.exe`), per user, with no administrator rights: a Start menu
