@@ -30,7 +30,7 @@ mod tree;
 
 pub use cluster::{CLUSTER_ABOVE, CLUSTER_PREFIX, Clustered, cluster};
 pub use line::LineStyle;
-pub use scene::{Bucket, Draw, EdgeLabel, LiveMark, STYLES, Scene, SceneNode, VISIBLE_MARGIN, scene};
+pub use scene::{Bucket, Draw, EdgeLabel, LiveMark, QUIET_ABOVE, STYLES, Scene, SceneNode, VISIBLE_MARGIN, quiet, scene};
 
 use std::collections::{BTreeMap, BTreeSet};
 use unicode_width::UnicodeWidthChar;
@@ -206,6 +206,8 @@ pub struct EdgePath {
     pub back: String,
     pub start: (f32, f32),
     pub end: (f32, f32),
+    /// The rectangle the line stays in: left, top, right, bottom.
+    pub area: [f32; 4],
 }
 
 /// The result: `nodes[i]` is the box of `input.nodes[i]`, `edges[j]` the path of

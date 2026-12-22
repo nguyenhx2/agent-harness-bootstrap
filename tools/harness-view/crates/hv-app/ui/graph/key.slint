@@ -14,6 +14,8 @@ export struct GraphKeyRow {
     // "title" (the row starts a group), "node", "badge", "line", "word" or "keys".
     sample: string,
     value: string,
+    // Of a node: its icon as path commands (GraphNodeData.icon).
+    icon: string,
     label: string,
     badge: string,
     state: string,
@@ -44,7 +46,7 @@ component KeyNode inherits Rectangle {
         node: {
             label: data.label,
             kind: data.value,
-            icon: data.value,
+            icon: data.icon,
             badge: data.badge,
             tone: data.state == "off" ? "off" : "cluster",
             disabled: data.state == "off",

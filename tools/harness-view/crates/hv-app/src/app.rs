@@ -20,9 +20,11 @@ use std::path::PathBuf;
 pub fn select_renderer(config: &Config, dev: &Dev) {
     if dev.background {
         use slint::winit_030::winit;
-        let picked = slint::BackendSelector::new()
-            .backend_name("winit".into())
-            .renderer_name("software".into())
+        let mut backend = slint::BackendSelector::new().backend_name("winit".into());
+        if !dev::default_renderer() {
+            backend = backend.renderer_name("software".into());
+        }
+        let picked = backend
             .with_winit_window_attributes_hook(|a| {
                 let a = a.with_active(false).with_position(winit::dpi::PhysicalPosition::new(-20000, -20000));
                 #[cfg(windows)]

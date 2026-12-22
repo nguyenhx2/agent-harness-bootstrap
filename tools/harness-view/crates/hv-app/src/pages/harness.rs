@@ -20,6 +20,35 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
+/// The outline of a kind's icon (`Theme.kind-icon`) as path commands, read from the same file.
+pub fn kind_outline(kind: &str) -> &'static str {
+    macro_rules! svg {
+        ($file:literal) => {
+            include_str!(concat!("../../ui/icons/", $file, ".svg"))
+        };
+    }
+    let svg = match kind {
+        "instruction" => svg!("document-text"),
+        "rule" => svg!("scale"),
+        "review" => svg!("clipboard-document-list"),
+        "command" => svg!("command-line"),
+        "agent" => svg!("cpu-chip"),
+        "skill" => svg!("puzzle-piece"),
+        "hook" => svg!("bolt"),
+        "settings" => svg!("cog-6-tooth"),
+        "gate" => svg!("shield-check"),
+        "human" => svg!("user"),
+        "script" => svg!("code-bracket"),
+        "module" => svg!("cube"),
+        "task" => svg!("flag"),
+        "doc" => svg!("book-open"),
+        "state" => svg!("circle-stack"),
+        "cluster" => svg!("folder"),
+        _ => svg!("question-mark-circle"),
+    };
+    svg.split_once(" d=\"").and_then(|(_, rest)| rest.split_once('"')).map_or("", |(d, _)| d)
+}
+
 /// The canvas models of one page.
 #[derive(Default)]
 pub struct SceneRows {
@@ -39,7 +68,7 @@ impl SceneRows {
                     label: txt(&n.label),
                     full: txt(&n.full),
                     kind: s(&n.kind),
-                    icon: s(&n.icon),
+                    icon: s(kind_outline(&n.icon)),
                     x: n.x,
                     y: n.y,
                     w: n.w,
@@ -184,6 +213,8 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     let c = ctx.clone();
     g.on_set_lines(move |l| c.send(msg(Msg::SetLines(l.to_string()))));
     let c = ctx.clone();
+    g.on_all_lines(move |on| c.send(msg(Msg::AllLines(on))));
+    let c = ctx.clone();
     g.on_fold_all(move |on| c.send(msg(Msg::FoldAll(on))));
     let c = ctx.clone();
     g.on_show_list(move |on| c.send(msg(Msg::ShowList(on))));
@@ -212,6 +243,7 @@ pub fn set_key(ui: &AppWindow) {
         std::iter::once(title).chain(g.rows.into_iter().map(|r| GraphKeyRow {
             sample: s(r.sample),
             value: s(&r.value),
+            icon: s(if r.sample == "node" { kind_outline(&r.value) } else { "" }),
             label: txt(&r.label),
             badge: txt(&r.badge),
             state: s(r.state),
@@ -254,6 +286,8 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_total(int(v.shown_nodes as i64));
     g.set_arrangement(s(v.arrangement.as_str()));
     g.set_lines(s(v.lines.as_str()));
+    g.set_quiet(v.quiet);
+    g.set_links(int(v.links as i64));
     g.set_can_expand(v.can_expand);
     g.set_can_collapse(v.can_collapse);
     g.set_selected_folded(v.selected_folded);

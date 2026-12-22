@@ -49,6 +49,9 @@ export global HarnessState {
     in property <string> lines: "curved";
     in property <bool> can-expand;
     in property <bool> can-collapse;
+    // Links of the drawn graph, and whether only those of the node pointed at are drawn.
+    in property <int> links;
+    in property <bool> quiet;
     in property <[GraphKeyRow]> key-rows;
     in-out property <bool> key-open;
     // A development run's picture of an open menu (dev.rs).
@@ -82,6 +85,7 @@ export global HarnessState {
     callback show-kind(string, bool);
     callback set-arrangement(string);
     callback set-lines(string);
+    callback all-lines(bool);
     // Fold every type into one card, or open them all.
     callback fold-all(bool);
     callback show-list(bool);
@@ -418,6 +422,11 @@ export component HarnessPage inherits Rectangle {
                     folding: true;
                     can-expand: HarnessState.can-expand;
                     can-collapse: HarnessState.can-collapse;
+                    links: HarnessState.links;
+                    quiet: HarnessState.quiet;
+                    all-lines(on) => {
+                        HarnessState.all-lines(on);
+                    }
                     open-now: HarnessState.open-now;
                     fit-key: HarnessState.fit-key;
                     traced: HarnessState.selected != "";

@@ -323,6 +323,48 @@ fn edges_both_ways_are_one_line_with_two_heads_and_two_labels() {
     assert_eq!(s.labels.iter().map(|l| l.way).collect::<Vec<_>>(), [""]);
 }
 
+/// Above `QUIET_ABOVE` edges a graph rests without lines, and a pointed node brings only its own.
+/// What the user chose wins, and a line that is not on screen is not drawn.
+#[test]
+fn a_large_graph_rests_without_lines() {
+    let v = harness::large_graph();
+    let i = harness::input_from(&v, &Graph::from_value(&v), &BTreeSet::new());
+    assert_eq!((i.nodes.len(), i.edges.len()), (97, 511));
+    let l = layout(&i, Arrangement::Organized, &Metrics::default(), &BTreeMap::new());
+    let line = |s: &Scene, style: &str| s.buckets.iter().find(|b| b.style == style).unwrap().d.matches(" C ").count();
+    let cut = |n: usize| GraphInput { edges: i.edges[..n].to_vec(), ..i.clone() };
+    for (n, rests) in [(150, false), (151, true)] {
+        let i = cut(n);
+        let l = layout(&i, Arrangement::Organized, &Metrics::default(), &BTreeMap::new());
+        let s = scene(&i, &l, &Draw { quiet: quiet(i.edges.len(), None), ..Draw::default() });
+        assert_eq!(s.lines == 0, rests, "{n} edges: {} lines", s.lines);
+        assert_eq!(line(&s, "base") == 0, rests);
+    }
+    assert!(!quiet(511, Some(true)) && quiet(3, Some(false)));
+    let k = i.find("agent:planner").unwrap();
+    let own = pairs(&i, (0..i.edges.len()).filter(|&j| i.edges[j].from == k || i.edges[j].to == k));
+    for (hovered, selected) in [("agent:planner", ""), ("", "agent:planner")] {
+        let s = scene(&i, &l, &Draw { hovered, selected, quiet: true, ..Draw::default() });
+        assert_eq!((s.lines, line(&s, "lit")), (own, own));
+        assert_eq!(s.nodes.iter().filter(|n| n.lit).count(), trace(&i, "agent:planner").nodes.len());
+        assert_eq!(s.nodes.iter().any(|n| n.dim), hovered.is_empty());
+    }
+    let all = scene(&i, &l, &Draw::default());
+    assert_eq!(all.lines, pairs(&i, 0..i.edges.len()));
+    // Zoomed in on a corner, most lines are elsewhere; every one that crosses the view stays.
+    let vp = Viewport { x: 0.0, y: 0.0, width: 900.0, height: 500.0, zoom: 3.0 };
+    let s = scene(&i, &l, &Draw { viewport: vp, ..Draw::default() });
+    assert!(s.lines < all.lines / 2, "{} of {} lines", s.lines, all.lines);
+    let crosses = |d: &str| points(d).iter().any(|p| p.0 >= 0.0 && p.0 <= 300.0 && p.1 >= 0.0 && p.1 <= 167.0);
+    let base = &s.buckets.iter().find(|b| b.style == "base").unwrap().d;
+    for p in l.edges.iter().filter(|p| crosses(&p.d)) {
+        // The line itself, whichever edge of its pair was drawn.
+        let ends = |q: &EdgePath| (q.start, q.end);
+        let twin = l.edges.iter().any(|q| (ends(q) == ends(p) || (q.end, q.start) == ends(p)) && base.contains(&q.d));
+        assert!(twin, "missing: {}", p.d);
+    }
+}
+
 #[test]
 fn the_scene_batches_edges_by_style_and_dims_outside_the_trace() {
     let (_, _, i) = input(FIXTURE);

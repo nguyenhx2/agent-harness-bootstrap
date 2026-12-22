@@ -425,6 +425,31 @@ fn labels_can_be_read_on_every_colour_of_the_graph() {
     }
 }
 
+/// The renderer keeps every glyph at every size it has drawn. Any zoom, reached by any steps, must
+/// give text one of a few whole sizes, and never one larger than its share of the box.
+#[test]
+fn any_zoom_draws_text_in_a_few_whole_sizes() {
+    let (_sb, ui, _rx) = window();
+    let look = ui.global::<crate::GraphLook>();
+    let mut sizes = std::collections::BTreeSet::new();
+    let mut asked = 0;
+    for start in 0..40 {
+        let mut zoom = 0.15 + start as f32 * 0.0037;
+        while zoom <= 3.0 {
+            for base in [9.5, 10.2, 11.0, 12.0] {
+                let px = look.invoke_whole_px(base, zoom);
+                assert!(px >= 1.0 && (px <= base * zoom + 0.02 || px == 1.0), "{base} at {zoom}: {px}");
+                sizes.insert((px * 100.0) as i32);
+                asked += 1;
+            }
+            zoom *= 1.1;
+        }
+    }
+    assert!(asked > 4000 && sizes.len() <= 36, "{} sizes for {asked} texts", sizes.len());
+    // The fitted zoom draws a label at 11 px, not at 10 for a rounding error.
+    assert_eq!(look.invoke_whole_px(12.0, 11.0 / 12.0), 11.0);
+}
+
 /// A node outside the trace is a ghost: its name still has the contrast of any text.
 #[test]
 fn a_ghost_node_can_still_be_read() {
@@ -456,6 +481,10 @@ fn every_kind_has_an_icon_with_a_known_source() {
         let line = body.lines().find(|l| l.contains(&format!("\"{kind}\""))).unwrap_or_else(|| panic!("{kind} has no icon"));
         let file = line.split_once("../icons/").unwrap().1.split_once('"').unwrap().0;
         assert!(seen.insert(file), "{file} stands for two kinds");
+        // The graph draws the same icon as a line.
+        let outline = crate::pages::harness::kind_outline(kind);
+        let svg = std::fs::read_to_string(folder.join(file)).unwrap();
+        assert!(outline.len() > 20 && svg.contains(&format!(" d=\"{outline}\"")), "{kind}: the graph draws another icon than {file}");
     }
     for file in body.match_indices("../icons/").map(|(i, m)| body[i + m.len()..].split_once('"').unwrap().0) {
         assert!(folder.join(file).is_file(), "{file} is not in ui/icons");
@@ -574,6 +603,31 @@ fn the_graph_toolbar_works_and_leaves_the_graph_free() {
     }
 }
 
+/// A quiet graph says so in words, and one click on either button brings every line.
+#[test]
+fn a_quiet_graph_says_how_to_see_its_lines() {
+    use hv_core::view::harness::Msg;
+    let (_sb, ui, rx) = window();
+    let lines = || harness_msgs(&rx).into_iter().filter_map(|m| if let Msg::AllLines(on) = m { Some(on) } else { None }).collect::<Vec<_>>();
+    for (w, h) in [(1440.0, 900.0), (1024.0, 768.0), (480.0, 720.0)] {
+        ui.window().set_size(slint::LogicalSize::new(w, h));
+        crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "quiet")));
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+        lines();
+        labelled(&ui, AccessibleRole::Button, "Show all").invoke_accessible_default_action();
+        labelled(&ui, AccessibleRole::Button, "Show all lines at once").invoke_accessible_default_action();
+        assert_eq!(lines(), [true, true], "{w}");
+        let hint = "511 links, shown when you point at a node";
+        assert!(w < 1440.0 || shown(&ui, AccessibleRole::Text, hint), "{w}: the sentence is missing");
+    }
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "normal")));
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+    lines();
+    assert!(!shown(&ui, AccessibleRole::Button, "Show all"), "a small graph shows its lines");
+    labelled(&ui, AccessibleRole::Button, "All lines are shown. Click to show only those of the node you point at").invoke_accessible_default_action();
+    assert_eq!(lines(), [false]);
+}
+
 /// The Key opens beside the graph with every row, no text runs out of it, and it closes.
 #[test]
 fn the_key_shows_every_row_in_full() {
@@ -594,6 +648,9 @@ fn the_key_shows_every_row_in_full() {
             assert!(e.absolute_position().x + e.size().width <= right, "{w}: cut off: {label}");
             assert!(e.size().width > 60.0, "{w}: no room for {label}");
         }
+        // A sample node carries the icon the graph draws, as path commands.
+        let samples: Vec<_> = ui.global::<crate::HarnessState>().get_key_rows().iter().filter(|r| r.sample == "node").collect();
+        assert!(samples.len() > 10 && samples.iter().all(|r| r.icon.to_lowercase().starts_with('m') && r.icon.len() > 20), "{samples:?}");
         labelled(&ui, AccessibleRole::Button, "Close the Key").invoke_accessible_default_action();
         assert!(!shown(&ui, AccessibleRole::Groupbox, "Key"));
     }

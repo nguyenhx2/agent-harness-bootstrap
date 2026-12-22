@@ -29,6 +29,9 @@ pub struct Config {
     pub skills: SkillPrefs,
     /// How every graph draws its lines: "curved", "elbow", "rounded" or "straight".
     pub graph_lines: String,
+    /// Every link of a harness graph at once, or only those of the node pointed at or selected.
+    /// Not chosen yet (`None`): by the number of links (`layout::quiet`).
+    pub graph_all_lines: Option<bool>,
     /// Keyed by `paths::root_id`.
     pub repos: BTreeMap<String, RepoPrefs>,
 }
@@ -46,6 +49,7 @@ impl Default for Config {
             update: UpdatePrefs::default(),
             skills: SkillPrefs::default(),
             graph_lines: "curved".into(),
+            graph_all_lines: None,
             repos: BTreeMap::new(),
         }
     }

@@ -63,6 +63,10 @@ export component GraphCanvas inherits Rectangle {
     in property <bool> folding;
     in property <bool> can-expand;
     in property <bool> can-collapse;
+    // A graph with this many links can rest without its lines (`links` 0: it cannot), and whether
+    // it does now: then only the links of the node pointed at or selected are drawn.
+    in property <int> links;
+    in property <bool> quiet;
     // "menu" or "lines" opens that menu, for a picture (dev.rs).
     in property <string> open-now;
     // True while a trace is shown: its edges pulse.
@@ -91,6 +95,7 @@ export component GraphCanvas inherits Rectangle {
     callback arrange();
     callback expand-all();
     callback collapse-all();
+    callback all-lines(bool);
     // Enter: open what is selected.
     callback enter();
 
@@ -115,7 +120,11 @@ export component GraphCanvas inherits Rectangle {
     property <length> below: root.pan-y + (root.frame.y + root.frame.h) * root.zoom * 1px - root.stage-height;
     // The hints say it in words while there is room for them beside the toolbar.
     property <int> hints: (before > 4px ? 1 : 0) + (above > 4px ? 1 : 0) + (beyond > 4px ? 1 : 0) + (below > 4px ? 1 : 0);
-    property <bool> worded: root.width - (compact ? 0px : tools.width) > hints * 146px + 16px;
+    property <length> strip: root.width - (compact ? 0px : tools.width) - 24px;
+    // What the quiet lines are for, in a sentence while there is room for it and the arrows.
+    property <length> said: quiet-text.preferred-width + show-all.preferred-width + 24px;
+    property <bool> spoken: root.quiet && strip > said + hints * 38px;
+    property <bool> worded: strip > (root.quiet ? (spoken ? said : show-all.preferred-width + 18px) : 0px) + hints * 146px;
     property <string> hovering;
     property <string> hover-sent;
 
@@ -285,17 +294,19 @@ export component GraphCanvas inherits Rectangle {
             clip: true;
             commands: e.commands;
             fill: transparent;
-            stroke: GraphLook.edge-color(e.style);
+            // The pulse is in the colour: an `opacity` would draw the whole canvas on a layer first.
+            stroke: e.style == "lit" && root.pulse ? GraphLook.edge-color("lit").with-alpha(0.55) : GraphLook.edge-color(e.style);
             stroke-width: e.style == "lit" ? 2.2px : 1.2px;
-            opacity: e.style == "lit" && root.pulse ? 0.55 : 1;
-            animate opacity { duration: 850ms; easing: ease-in-out; }
+            animate stroke { duration: 850ms; easing: ease-in-out; }
         }
 
         for n in root.nodes: GraphNode {
             node: n;
             zoom: root.zoom;
-            x: root.pan-x + n.x * root.zoom * 1px + (n.id == root.drag-id ? root.drag-dx : 0px);
-            y: root.pan-y + n.y * root.zoom * 1px + (n.id == root.drag-id ? root.drag-dy : 0px);
+            // On whole pixels, so a letter is drawn the same way wherever the graph is panned.
+            x: round((root.pan-x + n.x * root.zoom * 1px + (n.id == root.drag-id ? root.drag-dx : 0px)) / 1px) * 1px;
+            y: round((root.pan-y + n.y * root.zoom * 1px + (n.id == root.drag-id ? root.drag-dy : 0px)) / 1px) * 1px;
+            ringed: n.lit && !root.traced;
             accessible-action-default => {
                 root.select(n.id);
                 root.activate(n.id);
@@ -395,7 +406,7 @@ export component GraphCanvas inherits Rectangle {
                 lw := Text {
                     text: m.state == "running" ? @tr("running") : m.state == "waiting" ? @tr("waiting")
                         : m.state == "blocked" ? @tr("blocked") : @tr("done");
-                    font-size: 9.5px * root.zoom;
+                    font-size: GraphLook.whole-px(9.5, root.zoom);
                     color: Theme.dark ? #111827 : #ffffff;
                     horizontal-alignment: center;
                     vertical-alignment: center;
@@ -419,6 +430,20 @@ export component GraphCanvas inherits Rectangle {
             height: self.preferred-height;
             spacing: 2px;
             alignment: start;
+            if root.quiet: HorizontalLayout {
+                spacing: 4px;
+                if root.spoken: Text {
+                    text: quiet-text.text;
+                    color: Theme.muted-text;
+                    vertical-alignment: center;
+                }
+                ActBtn {
+                    kind: "subtle";
+                    text: show-all.text;
+                    tip: root.spoken ? "" : quiet-text.text;
+                    clicked => { root.all-lines(true); }
+                }
+            }
             if root.before > 4px: ActBtn {
                 kind: "subtle";
                 icon: @image-url("../icons/chevron-left.svg");
@@ -448,6 +473,21 @@ export component GraphCanvas inherits Rectangle {
                 clicked => { root.page-y(-1); }
             }
         }
+        // Measures only: how wide the sentence and its button are.
+        Rectangle {
+            width: 0px;
+            height: 0px;
+            clip: true;
+            quiet-text := Text {
+                text: @tr("{} links, shown when you point at a node", root.links);
+                accessible-role: none;
+            }
+            show-all := Text {
+                text: @tr("Show all");
+                font-weight: 600;
+                accessible-role: none;
+            }
+        }
         tools := GraphToolbar {
             x: compact ? max(0px, (parent.width - self.width) / 2) : parent.width - self.width - 8px;
             y: parent.height - self.height - 8px;
@@ -463,6 +503,9 @@ export component GraphCanvas inherits Rectangle {
             folding: root.folding;
             can-expand: root.can-expand;
             can-collapse: root.can-collapse;
+            can-rest: root.links > 0;
+            all-lines: !root.quiet;
+            set-all-lines(on) => { root.all-lines(on); }
             open-now: root.open-now;
             toggle-key => { root.key-open = !root.key-open; }
             zoom-by(f) => { root.zoom-by(f, root.width / 2, root.stage-height / 2); }

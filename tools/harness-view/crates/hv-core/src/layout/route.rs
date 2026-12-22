@@ -42,8 +42,14 @@ pub(super) type P = (f64, f64);
 pub(super) fn edge(d: String, s: P, next: P, e: P) -> EdgePath {
     let mut back = String::new();
     arrow(&mut back, next, s);
+    // Every number of a path is an x or a y in turn, and a curve stays inside its control points.
+    let mut area = [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY];
+    for (k, v) in d.split_whitespace().filter_map(|t| t.parse::<f32>().ok()).enumerate() {
+        area[k % 2] = area[k % 2].min(v);
+        area[k % 2 + 2] = area[k % 2 + 2].max(v);
+    }
     let at = |p: P| (round1(p.0 as f32), round1(p.1 as f32));
-    EdgePath { d, back, start: at(s), end: at(e) }
+    EdgePath { d, back, start: at(s), end: at(e), area }
 }
 
 fn centre(b: &NodeBox) -> P {

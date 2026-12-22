@@ -10,6 +10,15 @@ use std::collections::{BTreeMap, BTreeSet};
 /// Screen pixels around the viewport whose nodes are kept in the model, so a pan shows nodes
 /// before the next visible set arrives.
 pub const VISIBLE_MARGIN: f32 = 240.0;
+/// A graph with more edges than this rests without its lines: hundreds of them say nothing, and
+/// cost the most to draw.
+pub const QUIET_ABOVE: usize = 150;
+
+/// Whether a graph of `edges` edges shows only the lines of the node pointed at or selected.
+/// `all` is what the user chose, if they did.
+pub fn quiet(edges: usize, all: Option<bool>) -> bool {
+    !all.unwrap_or(edges <= QUIET_ABOVE)
+}
 
 /// A label on a line in layout units: its font (`ui/graph/canvas.slint`), its padding, the room of
 /// the arrow glyph, its height, and the gap to the node it sits beside.
@@ -76,6 +85,8 @@ pub struct Draw<'a> {
     pub viewport: Viewport,
     pub live: &'a [LiveMark],
     pub metrics: Metrics,
+    /// Only the lines of the node pointed at or selected (`quiet`).
+    pub quiet: bool,
 }
 
 /// A node's live state (ADR 0005): in from the activity tracker by id, out with its box.
@@ -100,6 +111,16 @@ pub struct Scene {
     pub frame: Frame,
     /// Nodes in the layout, and how many of them are in `nodes` (inside the viewport).
     pub total: usize,
+    /// Lines drawn, of every style.
+    pub lines: usize,
+}
+
+/// The part of the layout on screen with `VISIBLE_MARGIN` around it (left, top, right, bottom);
+/// `None` while the canvas is not measured. A line outside it costs as much as one inside.
+fn window(vp: &Viewport) -> Option<[f32; 4]> {
+    let known = vp.width > 0.0 && vp.height > 0.0 && vp.zoom > 0.0 && vp.zoom.is_finite();
+    let pad = VISIBLE_MARGIN / vp.zoom;
+    known.then(|| [vp.x - pad, vp.y - pad, vp.x + vp.width / vp.zoom + pad, vp.y + vp.height / vp.zoom + pad])
 }
 
 /// Every edge between the same two nodes: their places in `GraphInput::edges`.
@@ -196,6 +217,8 @@ pub fn scene(input: &GraphInput, l: &Layout, d: &Draw) -> Scene {
     let t = if d.selected.is_empty() { Default::default() } else { trace(input, d.selected) };
     let traced = !t.is_empty();
     let at = input.find(if traced { d.selected } else { d.hovered });
+    // The ends of the lit lines, so the eye finds them.
+    let near = if traced { t.nodes.clone() } else { trace(input, d.hovered).nodes };
     let mut nodes = Vec::new();
     for i in visible(l, &d.viewport, VISIBLE_MARGIN) {
         let (Some(n), Some(b)) = (input.nodes.get(i), l.nodes.get(i)) else { continue };
@@ -214,12 +237,14 @@ pub fn scene(input: &GraphInput, l: &Layout, d: &Draw) -> Scene {
             disabled: n.disabled,
             selected: n.id == d.selected,
             dim: traced && !t.nodes.contains(&i),
-            lit: traced && t.nodes.contains(&i),
+            lit: near.contains(&i),
             hit: d.hits.contains(&i),
         });
     }
     let mut paths: BTreeMap<&str, String> = STYLES.iter().map(|s| (*s, String::new())).collect();
     let mut labels = Labels::new(&l.nodes, &d.metrics);
+    let mut lines = 0;
+    let shown = window(&d.viewport);
     for link in links(input) {
         let p = &l.edges[link.edges[0]];
         if p.d.is_empty() {
@@ -235,8 +260,11 @@ pub fn scene(input: &GraphInput, l: &Layout, d: &Draw) -> Scene {
         } else {
             "base"
         };
+        let labelled = traced && touches;
+        let seen = shown.is_none_or(|w| p.area[0] <= w[2] && p.area[2] >= w[0] && p.area[1] <= w[3] && p.area[3] >= w[1]);
         let returns = link.a != link.b && link.edges.iter().any(|&j| input.edges[j].from == link.b);
-        if let Some(s) = paths.get_mut(style) {
+        if let Some(s) = paths.get_mut(style).filter(|_| seen && (touches || !d.quiet)) {
+            lines += 1;
             for part in [Some(&p.d), returns.then_some(&p.back)].into_iter().flatten() {
                 if !s.is_empty() {
                     s.push(' ');
@@ -244,7 +272,7 @@ pub fn scene(input: &GraphInput, l: &Layout, d: &Draw) -> Scene {
                 s.push_str(part);
             }
         }
-        if let (true, true, Some(k)) = (traced, touches, at) {
+        if let (true, Some(k)) = (labelled, at) {
             let (other, port) = if link.a == k { (link.b, p.end) } else { (link.a, p.start) };
             let (into, out) = (words(input, &link, k), if other == k { String::new() } else { words(input, &link, other) });
             let both = !into.is_empty() && !out.is_empty();
@@ -265,5 +293,5 @@ pub fn scene(input: &GraphInput, l: &Layout, d: &Draw) -> Scene {
             Some(LiveMark { id: m.id.clone(), state: m.state.clone(), x: b.x, y: b.y, w: b.w, h: b.h })
         })
         .collect();
-    Scene { nodes, buckets, labels: labels.placed, live, frame: l.frame(), total: l.nodes.len() }
+    Scene { nodes, buckets, labels: labels.placed, live, frame: l.frame(), total: l.nodes.len(), lines }
 }

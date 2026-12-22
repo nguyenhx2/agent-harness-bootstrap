@@ -39,6 +39,8 @@ pub enum Msg {
     SetArrangement(String),
     /// A `LineStyle` by name (saved for every graph).
     SetLines(String),
+    /// Every line at once, or only those of the node pointed at (saved for every graph).
+    AllLines(bool),
     /// Fold every kind into one card with a count, or open them all (saved per repository).
     FoldAll(bool),
     /// The plain list instead of the canvas.
@@ -154,6 +156,10 @@ pub struct View {
     pub legend: Vec<LegendRow>,
     pub arrangement: Arrangement,
     pub lines: LineStyle,
+    /// Only the lines of the node pointed at or selected are drawn.
+    pub quiet: bool,
+    /// Links of the drawn graph, drawn now or not.
+    pub links: usize,
     /// Some kind is folded, and some kind of two nodes or more is not.
     pub can_expand: bool,
     pub can_collapse: bool,
@@ -537,6 +543,8 @@ pub struct Look<'a> {
     pub list: bool,
     pub viewport: layout::Viewport,
     pub metrics: Metrics,
+    /// `Config::graph_all_lines`.
+    pub all_lines: Option<bool>,
     pub live: &'a [LiveMark],
     /// Identifies the repository, for `fit_key`.
     pub root: &'a Path,
@@ -581,7 +589,8 @@ pub fn render(p: &Prepared, look: &Look) -> View {
     let selected = if p.input.find(look.selected).is_some() { look.selected } else { "" };
     // Organized is spread over the canvas; one too wide for it opens on whole columns.
     let (spread, r, widen) = layout::drawn(&p.input, &p.layout, look.how, &look.viewport);
-    let draw = layout::Draw { selected, hovered: look.hovered, hits, viewport: look.viewport, live: look.live, metrics: look.metrics };
+    let quiet = layout::quiet(p.input.edges.len(), look.all_lines);
+    let draw = layout::Draw { selected, hovered: look.hovered, hits, viewport: look.viewport, live: look.live, metrics: look.metrics, quiet };
     let scene = layout::scene(&p.input, spread.as_ref().unwrap_or(&p.layout), &draw);
     let mut count: BTreeMap<&str, usize> = BTreeMap::new();
     for n in &look.model.nodes {
@@ -635,6 +644,8 @@ pub fn render(p: &Prepared, look: &Look) -> View {
         legend,
         arrangement: look.how.arrangement,
         lines: look.how.lines,
+        quiet,
+        links: p.input.edges.len(),
         can_expand: !closed.is_empty(),
         can_collapse: !open.is_empty(),
         shown_nodes: p.all.nodes.len(),
@@ -844,6 +855,11 @@ impl PageView for Page {
                 save_prefs(&snap.root, |p| p.arrangement = a.as_str().to_string());
             }
             Msg::SetLines(l) => save_lines(&l),
+            Msg::AllLines(on) => {
+                if let Err(e) = Config::update(|c| c.graph_all_lines = Some(on)) {
+                    crate::log::warn(format!("save preferences: {e}"));
+                }
+            }
             Msg::FoldAll(on) => {
                 let kinds: BTreeSet<String> = snap.model.nodes.iter().map(|n| n.kind.as_str().to_string()).collect();
                 save_prefs(&snap.root, |p| p.folded_kinds = if on { kinds.into_iter().collect() } else { Vec::new() });
@@ -911,6 +927,7 @@ impl PageView for Page {
             list: state.list,
             viewport: env.viewport,
             metrics: state.metrics,
+            all_lines: env.config.graph_all_lines,
             live: &live,
             root: &snap.root,
             arranged: state.cache.lock().unwrap_or_else(|e| e.into_inner()).arranged,
@@ -955,6 +972,8 @@ impl PageView for Page {
             ("hidden-all", || preset(FIXTURE, &PresetOpts { hidden: &LEGEND_ORDER, ..PresetOpts::default() })),
             ("kit", || preset(KIT_FIXTURE, &PresetOpts::default())),
             ("badges", || preset(&badges_graph().to_string(), &PresetOpts::default())),
+            ("quiet", || preset(&large_graph().to_string(), &PresetOpts::default())),
+            ("quiet-selected", || preset(&large_graph().to_string(), &PresetOpts { selected: "agent:orchestrator", ..PresetOpts::default() })),
             ("live", || {
                 let live = [
                     LiveMark { id: "agent:orchestrator".into(), state: "running".into(), ..LiveMark::default() },
@@ -1008,6 +1027,7 @@ fn preset(json: &str, o: &PresetOpts) -> View {
             list: o.list,
             viewport: layout::Viewport::default(),
             metrics: Metrics::default(),
+            all_lines: None,
             live: o.live,
             root,
             arranged: 0,
@@ -1070,6 +1090,59 @@ pub fn badges_graph() -> Value {
     ]);
     json!({"version": 1, "nodes": nodes, "edges": edges})
 }
+
+/// A harness as large as real ones get: 97 nodes and 511 edges, with a seat that starts every
+/// other, rules that name most seats and a person who starts every command.
+pub fn large_graph() -> Value {
+    use serde_json::json;
+    const KINDS: [(&str, &str, &[&str]); 9] = [
+        ("instruction", "instr", &["AGENTS.md", "CLAUDE.md", "docs/CLAUDE.md", "apps/web/CLAUDE.md", "apps/api/CLAUDE.md", "apps/admin/CLAUDE.md", "packages/ui/CLAUDE.md", "packages/core/CLAUDE.md", "packages/email/CLAUDE.md", "packages/search/CLAUDE.md"]),
+        ("rule", "rule", &["overview", "accessibility", "api-design", "branching", "caching", "code-review", "code-style", "commit-messages", "data-privacy", "database", "dependencies", "design-tokens", "documentation", "error-handling", "feature-flags", "human-in-the-loop", "localisation", "model-policy", "observability", "performance", "release-process", "security", "testing"]),
+        ("command", "cmd", &["/audit-access", "/bootstrap-service", "/check-links", "/deploy", "/describe-change", "/estimate", "/fix-build", "/generate-types", "/handover", "/investigate", "/migrate-database", "/new-feature", "/plan", "/release-notes", "/review-changes", "/run-benchmarks", "/start-task", "/status", "/triage", "/update-docs"]),
+        ("agent", "agent", &["orchestrator", "accessibility-dev", "api-dev", "architect", "code-reviewer", "data-engineer", "debugger", "designer", "devops", "docs-writer", "frontend-dev", "performance-dev", "planner", "qa-tester", "release-manager", "researcher", "security-reviewer", "translator"]),
+        ("skill", "skill", &["accessibility-audit", "api-guidelines", "browser-testing", "component-library", "database-migrations", "deploy-preview", "find-examples", "load-testing", "observability-setup", "secure-defaults", "typed-forms", "writing-style"]),
+        ("hook", "hook", &["block-main-commit", "check-message", "format-on-save", "guard-scope", "guard-secrets", "guard-spawn", "log-session", "refresh-maps", "remind-docs", "run-linters", "stale-maps"]),
+        ("settings", "settings", &["settings.json"]),
+        ("gate", "gate", &["Merge request"]),
+        ("human", "human", &["Human"]),
+    ];
+    let (mut nodes, mut ids) = (Vec::new(), BTreeMap::new());
+    for (kind, prefix, names) in KINDS {
+        let of: Vec<String> = names.iter().map(|n| format!("{prefix}:{}", n.trim_start_matches('/'))).collect();
+        for (k, (name, id)) in names.iter().zip(&of).enumerate() {
+            let event = ["PreToolUse", "PostToolUse", "SubagentStop"][k % 3];
+            let meta = match (kind, *name) {
+                ("agent", "orchestrator") => json!({"tier": "Guarded"}),
+                ("hook", _) => json!({"event": event, "blocking": k % 3 == 0}),
+                _ => json!({}),
+            };
+            nodes.push(json!({"id": id, "type": kind, "label": name, "meta": meta}));
+        }
+        ids.insert(kind, of);
+    }
+    let mut edges = Vec::new();
+    let mut add = |from: &str, to: &str, ty: &str| edges.push(json!({"from": from, "to": to, "type": ty}));
+    let (agents, commands) = (&ids["agent"], &ids["command"]);
+    for a in &agents[1..] {
+        add(&agents[0], a, "spawns");
+        add(&agents[0], a, "delegates");
+    }
+    commands.iter().for_each(|c| add("human:Human", c, "invokes"));
+    agents.iter().for_each(|a| add("rule:human-in-the-loop", a, "gates"));
+    ids["hook"].iter().for_each(|h| add(h, "settings:settings.json", "triggers"));
+    add("agent:code-reviewer", "gate:Merge request", "reviews");
+    add("gate:Merge request", "human:Human", "escalates");
+    // The rest are mentions, spread evenly: each source names every third or fourth target.
+    let mentions = [("instruction", "rule", 3, "routes"), ("command", "agent", 3, "delegates"), ("agent", "skill", 3, "uses"), ("rule", "agent", 5, "cites"), ("agent", "command", 7, "invokes"), ("instruction", "agent", 4, "routes"), ("rule", "hook", 5, "enforces"), ("instruction", "command", 5, "invokes")];
+    for (from, to, every, ty) in mentions {
+        for (a, x) in ids[from].iter().enumerate() {
+            ids[to].iter().enumerate().filter(|(b, _)| (a + b) % every == 0).for_each(|(_, y)| add(x, y, ty));
+        }
+    }
+    edges.truncate(LARGE_EDGES);
+    json!({"version": 1, "nodes": nodes, "edges": edges})
+}
+const LARGE_EDGES: usize = 511;
 
 #[cfg(test)]
 mod tests {

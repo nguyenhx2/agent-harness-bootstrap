@@ -65,6 +65,7 @@ Only the icons the app uses are here.
 | flag.svg | Graph kind: task | Heroicons tag |
 | book-open.svg | Graph kind: doc | Heroicons tag |
 | circle-stack.svg | Graph kind: state | Heroicons tag |
+| eye.svg | Graph toolbar: all lines | Heroicons tag |
 | folder.svg | A folder or folded card | Heroicons tag |
 
 ## Provider icons
