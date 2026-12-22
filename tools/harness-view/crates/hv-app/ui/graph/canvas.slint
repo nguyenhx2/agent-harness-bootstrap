@@ -75,8 +75,9 @@ export component GraphCanvas inherits Rectangle {
     property <bool> pulse;
     // The part of the panel the graph is drawn in; the control row takes the rest.
     property <length> stage-height: max(0px, root.height - 37px);
-    // How much of the picture lies right of the panel.
+    // How much of the picture lies right of the panel, and below it.
     property <length> beyond: root.pan-x + root.content-width * root.zoom * 1px - root.width;
+    property <length> below: root.pan-y + root.content-height * root.zoom * 1px - root.stage-height;
     property <string> hovering;
     property <string> hover-sent;
 
@@ -104,6 +105,12 @@ export component GraphCanvas inherits Rectangle {
     function page(way: int) {
         root.touched = true;
         root.pan-x = way < 0 ? root.pan-x - min(root.width, root.beyond) : min(0px, root.pan-x + root.width);
+    }
+
+    // The same down (-1) and up (1).
+    function page-y(way: int) {
+        root.touched = true;
+        root.pan-y = way < 0 ? root.pan-y - min(root.stage-height, root.below) : min(0px, root.pan-y + root.stage-height);
     }
 
     public function zoom-by(f: float, cx: length, cy: length) {
@@ -352,15 +359,34 @@ export component GraphCanvas inherits Rectangle {
         HorizontalLayout {
             padding: 4px;
             spacing: 2px;
+            // Where the picture goes on; in a narrow panel, the arrow alone with the words in its tip.
             if root.pan-x < -4px: ActBtn {
                 kind: "subtle";
-                text: @tr("Back to the left");
+                icon: @image-url("../icons/chevron-left.svg");
+                text: root.width < 620px ? "" : @tr("Back to the left");
+                tip: root.width < 620px ? @tr("Back to the left") : "";
                 clicked => { root.page(1); }
             }
             if root.beyond > 4px: ActBtn {
                 kind: "subtle";
-                text: @tr("More to the right");
+                icon: @image-url("../icons/chevron-right.svg");
+                text: root.width < 620px ? "" : @tr("More to the right");
+                tip: root.width < 620px ? @tr("More to the right") : "";
                 clicked => { root.page(-1); }
+            }
+            if root.pan-y < -4px: ActBtn {
+                kind: "subtle";
+                icon: @image-url("../icons/chevron-up.svg");
+                text: root.width < 620px ? "" : @tr("Back to the top");
+                tip: root.width < 620px ? @tr("Back to the top") : "";
+                clicked => { root.page-y(1); }
+            }
+            if root.below > 4px: ActBtn {
+                kind: "subtle";
+                icon: @image-url("../icons/chevron-down.svg");
+                text: root.width < 620px ? "" : @tr("More below");
+                tip: root.width < 620px ? @tr("More below") : "";
+                clicked => { root.page-y(-1); }
             }
             Rectangle { horizontal-stretch: 1; }
             ActBtn {

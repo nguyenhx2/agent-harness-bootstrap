@@ -318,7 +318,10 @@ pub fn fit(content_w: f32, content_h: f32, canvas_w: f32, canvas_h: f32, flow: b
     let zoom_y = if flow { (canvas_h / content_h).clamp(zoom, zoom * MAX_SPREAD) } else { zoom };
     let used_w = content_w * zoom;
     let pan_x = if flow && used_w > canvas_w { 0.0 } else { (canvas_w - used_w) / 2.0 };
-    Some(Fit { zoom, zoom_y, pan_x, pan_y: (canvas_h - content_h * zoom) / 2.0 })
+    // Too tall, it starts at its top: centred, it would lose rows at both ends.
+    let used_h = content_h * zoom;
+    let pan_y = if flow && used_h > canvas_h { 0.0 } else { (canvas_h - used_h) / 2.0 };
+    Some(Fit { zoom, zoom_y, pan_x, pan_y })
 }
 
 /// How far to spread the rows of the Flow layout `l` on the canvas of `vp` (1 when the canvas is

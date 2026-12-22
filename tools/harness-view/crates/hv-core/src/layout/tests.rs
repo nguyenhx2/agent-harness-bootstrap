@@ -294,9 +294,11 @@ fn a_fit_shows_the_whole_layout_with_readable_labels() {
                 assert!(NODE_FONT_PX * f.zoom >= LABEL_FLOOR_PX - 1e-3, "labels below the floor: {at}");
                 assert!(f.zoom <= FIT_MAX_ZOOM + 1e-6, "{at}");
                 let (w, h) = (l.width * f.zoom, l.height * f.zoom);
-                // Centred, overflowing or not, except a Flow too wide: that starts at its left edge.
+                // Centred, overflowing or not, except a Flow too wide or too tall: that
+                // starts at its left or top edge.
                 let want_x = if flow && w > cw { 0.0 } else { (cw - w) / 2.0 };
-                assert!((f.pan_x - want_x).abs() < 0.5 && (f.pan_y - (ch - h) / 2.0).abs() < 0.5, "not placed as promised: {at}");
+                let want_y = if flow && h > ch { 0.0 } else { (ch - h) / 2.0 };
+                assert!((f.pan_x - want_x).abs() < 0.5 && (f.pan_y - want_y).abs() < 0.5, "not placed as promised: {at}");
                 if f.zoom > floor + 1e-6 {
                     assert!(f.pan_x >= -0.5 && f.pan_y >= -0.5, "the picture starts off the canvas: {at}");
                     assert!(f.pan_x + w <= cw + 0.5 && f.pan_y + h <= ch + 0.5, "the layout spills out: {at}");

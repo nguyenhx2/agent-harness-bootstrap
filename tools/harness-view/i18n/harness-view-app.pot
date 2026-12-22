@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 
-#: crates/hv-app/ui/pages/harness.slint:379
+#: crates/hv-app/ui/pages/harness.slint:380
 msgid "1 match"
 msgstr ""
 
@@ -10,7 +10,7 @@ msgstr ""
 msgid "A file could not be written: {}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:444
+#: crates/hv-app/ui/pages/assess.slint:466
 msgid "A file written by harness‑view assess ‑‑json"
 msgstr ""
 
@@ -26,7 +26,7 @@ msgstr ""
 msgid "A portable copy keeps its data beside the app and writes nothing to your user folder."
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:326
+#: crates/hv-app/ui/pages/skills.slint:327
 msgid "A skill is installed only at this app's version, from the release's signed manifest. The plan lists every file before anything is written; nothing is deleted."
 msgstr ""
 
@@ -42,7 +42,7 @@ msgstr ""
 msgid "Activity"
 msgstr ""
 
-#: crates/hv-app/ui/pages/activity.slint:158
+#: crates/hv-app/ui/pages/activity.slint:159
 msgid "Activity is off for this repository"
 msgstr ""
 
@@ -58,11 +58,11 @@ msgstr ""
 msgid "Activity on (open now)"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:38
+#: crates/hv-app/ui/dialogs/reference.slint:39
 msgid "Add or change"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:96
+#: crates/hv-app/ui/dialogs/steps.slint:97
 msgid "Add the new step here"
 msgstr ""
 
@@ -74,7 +74,7 @@ msgstr ""
 msgid "Added: "
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:402
+#: crates/hv-app/ui/pages/assess.slint:424
 msgid "All"
 msgstr ""
 
@@ -98,11 +98,11 @@ msgstr ""
 msgid "Another operation is still running on this repository."
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:30
+#: crates/hv-app/ui/dialogs/op-plan.slint:31
 msgid "Any"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:78
+#: crates/hv-app/ui/dialogs/steps.slint:79
 msgid "Apply"
 msgstr ""
 
@@ -110,7 +110,7 @@ msgstr ""
 msgid "Assess"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:249
+#: crates/hv-app/ui/pages/assess.slint:270
 msgid "Assessing the harness..."
 msgstr ""
 
@@ -122,20 +122,24 @@ msgstr ""
 msgid "Audit the board"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:291
+#: crates/hv-app/ui/parts/detail.slint:292
 msgid "Back"
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:194
+#: crates/hv-app/ui/pages/harness.slint:195
 msgid "Back to the graph"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:357
+#: crates/hv-app/ui/graph/canvas.slint:366
 msgid "Back to the left"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:292
+#: crates/hv-app/ui/parts/detail.slint:293
 msgid "Back to the node's own file"
+msgstr ""
+
+#: crates/hv-app/ui/graph/canvas.slint:380
+msgid "Back to the top"
 msgstr ""
 
 #: crates/hv-app/src/pages/plan.rs:31
@@ -146,7 +150,7 @@ msgstr ""
 msgid "Board and spec"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:199
+#: crates/hv-app/ui/pages/plan.slint:200
 msgid "Board check"
 msgstr ""
 
@@ -154,7 +158,7 @@ msgstr ""
 msgid "Bring the harness to the skill's current version; conflicts need a person's judgment."
 msgstr ""
 
-#: crates/hv-app/ui/pages/about.slint:145
+#: crates/hv-app/ui/pages/about.slint:146
 msgid "Built for"
 msgstr ""
 
@@ -166,11 +170,11 @@ msgstr ""
 msgid "Canceled"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:332
+#: crates/hv-app/ui/pages/assess.slint:353
 msgid "Capped at the Safety score while a high Safety finding is open."
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:339
+#: crates/hv-app/ui/pages/assess.slint:360
 msgid "Categories"
 msgstr ""
 
@@ -178,7 +182,7 @@ msgstr ""
 msgid "Change a task's state, with the note the state needs, and keep its board row in step."
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:364
+#: crates/hv-app/ui/pages/assess.slint:385
 msgid "Changes since {}"
 msgstr ""
 
@@ -186,7 +190,7 @@ msgstr ""
 msgid "Check for updates"
 msgstr ""
 
-#: crates/hv-app/ui/pages/about.slint:103
+#: crates/hv-app/ui/pages/about.slint:104
 msgid "Check now"
 msgstr ""
 
@@ -262,7 +266,7 @@ msgstr ""
 msgid "Close (Esc)"
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:195
+#: crates/hv-app/ui/pages/harness.slint:196
 msgid "Close the detail pane (Esc)"
 msgstr ""
 
@@ -274,11 +278,11 @@ msgstr ""
 msgid "Command"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:443
+#: crates/hv-app/ui/pages/assess.slint:465
 msgid "Compare with a saved report"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:443
+#: crates/hv-app/ui/pages/assess.slint:465
 msgid "Compare with another report"
 msgstr ""
 
@@ -286,19 +290,19 @@ msgstr ""
 msgid "Confirmation phrase"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:274
+#: crates/hv-app/ui/parts/detail.slint:275
 msgid "Connections ({})"
 msgstr ""
 
-#: crates/hv-app/ui/pages/activity.slint:134
+#: crates/hv-app/ui/pages/activity.slint:135
 msgid "Context"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:143
+#: crates/hv-app/ui/dialogs/op-plan.slint:144
 msgid "Copy the command"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/roster.slint:46
+#: crates/hv-app/ui/dialogs/roster.slint:47
 msgid "Correct the list the pickers offer, for this repository"
 msgstr ""
 
@@ -318,7 +322,7 @@ msgstr ""
 msgid "Dark"
 msgstr ""
 
-#: crates/hv-app/ui/settings/general.slint:97
+#: crates/hv-app/ui/settings/general.slint:98
 msgid "Data folder"
 msgstr ""
 
@@ -326,7 +330,7 @@ msgstr ""
 msgid "Default (GPU)"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/roster.slint:81
+#: crates/hv-app/ui/dialogs/roster.slint:82
 msgid "Description"
 msgstr ""
 
@@ -334,7 +338,7 @@ msgstr ""
 msgid "Did not run"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:237
+#: crates/hv-app/ui/parts/detail.slint:238
 msgid "Disable"
 msgstr ""
 
@@ -342,7 +346,7 @@ msgstr ""
 msgid "Disable {}?"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:209
+#: crates/hv-app/ui/parts/detail.slint:210
 msgid "Disabled: parked in .claude/disabled/, not loaded by any tool."
 msgstr ""
 
@@ -358,7 +362,7 @@ msgstr ""
 msgid "Done"
 msgstr ""
 
-#: crates/hv-app/ui/pages/about.slint:77
+#: crates/hv-app/ui/pages/about.slint:78
 msgid "Download progress"
 msgstr ""
 
@@ -378,15 +382,15 @@ msgstr ""
 msgid "Drag to resize the column; double‑click for its automatic width"
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:509
+#: crates/hv-app/ui/pages/harness.slint:517
 msgid "Drag to resize the detail pane"
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:279
+#: crates/hv-app/ui/pages/harness.slint:280
 msgid "Drawing the harness..."
 msgstr ""
 
-#: crates/hv-app/ui/pages/operations.slint:218
+#: crates/hv-app/ui/pages/operations.slint:219
 msgid "Each one is planned first: what runs and what it writes. Scripts run from the copies shipped inside this app, never from the repository."
 msgstr ""
 
@@ -394,27 +398,27 @@ msgstr ""
 msgid "Each skill under .claude/skills/ is well formed and wired into the harness."
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:230
+#: crates/hv-app/ui/parts/detail.slint:231
 msgid "Edit file"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/roster.slint:45
+#: crates/hv-app/ui/dialogs/roster.slint:46
 msgid "Edit models and tools"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:224
+#: crates/hv-app/ui/parts/detail.slint:225
 msgid "Edit seat"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:218
+#: crates/hv-app/ui/parts/detail.slint:219
 msgid "Edit steps"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:57
+#: crates/hv-app/ui/dialogs/steps.slint:58
 msgid "Edit the step's text"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:231
+#: crates/hv-app/ui/parts/detail.slint:232
 msgid "Edit this instruction file, with the change shown before it is saved"
 msgstr ""
 
@@ -422,7 +426,7 @@ msgstr ""
 msgid "Edit {}"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/roster.slint:59
+#: crates/hv-app/ui/dialogs/roster.slint:60
 msgid "Effort"
 msgstr ""
 
@@ -430,7 +434,7 @@ msgstr ""
 msgid "Elicit requirements and scaffold the spec set; it asks questions only a person can answer."
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:237
+#: crates/hv-app/ui/parts/detail.slint:238
 msgid "Enable"
 msgstr ""
 
@@ -446,11 +450,11 @@ msgstr ""
 msgid "Errors: {}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/activity.slint:135
+#: crates/hv-app/ui/pages/activity.slint:136
 msgid "Estimated cost"
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:498
+#: crates/hv-app/ui/pages/harness.slint:506
 msgid "Every kind is hidden. Turn one on in the legend above."
 msgstr ""
 
@@ -462,7 +466,7 @@ msgstr ""
 msgid "Every task file, its board row and its folder agree."
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:251
+#: crates/hv-app/ui/parts/detail.slint:252
 msgid "Facts"
 msgstr ""
 
@@ -482,31 +486,31 @@ msgstr ""
 msgid "Files it changes"
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:366
+#: crates/hv-app/ui/pages/harness.slint:367
 msgid "Find a node by name"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:397
+#: crates/hv-app/ui/pages/assess.slint:419
 msgid "Findings"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:380
+#: crates/hv-app/ui/graph/canvas.slint:406
 msgid "Fit"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:381
+#: crates/hv-app/ui/graph/canvas.slint:407
 msgid "Fit the graph to the panel, with labels you can read (0)"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:343
+#: crates/hv-app/ui/pages/assess.slint:364
 msgid "Fix these first"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:206
+#: crates/hv-app/ui/pages/assess.slint:227
 msgid "Fix:"
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:335
+#: crates/hv-app/ui/pages/harness.slint:336
 msgid "Flow"
 msgstr ""
 
@@ -530,7 +534,7 @@ msgstr ""
 msgid "For the open repository: the Activity page can show the task an agent was given, read from the transcript when you ask and never kept."
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:344
+#: crates/hv-app/ui/pages/harness.slint:345
 msgid "Force"
 msgstr ""
 
@@ -546,11 +550,11 @@ msgstr ""
 msgid "Give the entry an id first."
 msgstr ""
 
-#: crates/hv-app/ui/pages/about.slint:114
+#: crates/hv-app/ui/pages/about.slint:115
 msgid "Go back to {}"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:89
+#: crates/hv-app/ui/graph/canvas.slint:90
 msgid "Graph"
 msgstr ""
 
@@ -570,15 +574,15 @@ msgstr ""
 msgid "Harness state: the verification ledger"
 msgstr ""
 
-#: crates/hv-app/ui/pages/activity.slint:302
+#: crates/hv-app/ui/pages/activity.slint:303
 msgid "Hide"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:479
+#: crates/hv-app/ui/pages/assess.slint:501
 msgid "Hide the rubric"
 msgstr ""
 
-#: crates/hv-app/ui/pages/activity.slint:308
+#: crates/hv-app/ui/pages/activity.slint:309
 msgid "Hook verdicts"
 msgstr ""
 
@@ -586,7 +590,7 @@ msgstr ""
 msgid "Hook verdicts written by this harness"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:459
+#: crates/hv-app/ui/pages/assess.slint:481
 msgid "How the score is computed"
 msgstr ""
 
@@ -602,7 +606,7 @@ msgstr ""
 msgid "Install"
 msgstr ""
 
-#: crates/hv-app/ui/pages/about.slint:82
+#: crates/hv-app/ui/pages/about.slint:83
 msgid "Install it by hand"
 msgstr ""
 
@@ -610,7 +614,7 @@ msgstr ""
 msgid "Install version {}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/about.slint:97
+#: crates/hv-app/ui/pages/about.slint:98
 msgid "Install {}"
 msgstr ""
 
@@ -622,11 +626,11 @@ msgstr ""
 msgid "Install, skip or go back on the About page."
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:292
+#: crates/hv-app/ui/pages/skills.slint:293
 msgid "Installation failed"
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:292
+#: crates/hv-app/ui/pages/skills.slint:293
 msgid "Installed"
 msgstr ""
 
@@ -654,7 +658,7 @@ msgstr ""
 msgid "It starts the next time you open harness-view. The version it replaced is kept for a rollback."
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:219
+#: crates/hv-app/ui/pages/skills.slint:220
 msgid "Kept: these files are not part of this version and are left where they are"
 msgstr ""
 
@@ -666,7 +670,7 @@ msgstr ""
 msgid "LIB"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:91
+#: crates/hv-app/ui/dialogs/reference.slint:92
 msgid "Label"
 msgstr ""
 
@@ -674,7 +678,7 @@ msgstr ""
 msgid "Language"
 msgstr ""
 
-#: crates/hv-app/ui/pages/about.slint:157
+#: crates/hv-app/ui/pages/about.slint:158
 msgid "Licences and credits"
 msgstr ""
 
@@ -686,7 +690,7 @@ msgstr ""
 msgid "Light, dark, or the same as the system."
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:353
+#: crates/hv-app/ui/pages/harness.slint:354
 msgid "List"
 msgstr ""
 
@@ -694,11 +698,11 @@ msgstr ""
 msgid "List the tasks"
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:256
+#: crates/hv-app/ui/pages/skills.slint:257
 msgid "Look again"
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:299
+#: crates/hv-app/ui/pages/skills.slint:300
 msgid "Looking for installed skills..."
 msgstr ""
 
@@ -714,15 +718,15 @@ msgstr ""
 msgid "Merge request"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:51
+#: crates/hv-app/ui/dialogs/reference.slint:52
 msgid "Model"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:83
+#: crates/hv-app/ui/dialogs/reference.slint:84
 msgid "Model id"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:225
+#: crates/hv-app/ui/parts/detail.slint:226
 msgid "Model, effort, tools and description of this agent"
 msgstr ""
 
@@ -730,7 +734,7 @@ msgstr ""
 msgid "Models and tools"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:73
+#: crates/hv-app/ui/dialogs/reference.slint:74
 msgid "Models of this vendor"
 msgstr ""
 
@@ -738,7 +742,11 @@ msgstr ""
 msgid "Module edges from the source, written to the code map and its state file."
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:362
+#: crates/hv-app/ui/graph/canvas.slint:387
+msgid "More below"
+msgstr ""
+
+#: crates/hv-app/ui/graph/canvas.slint:373
 msgid "More to the right"
 msgstr ""
 
@@ -746,15 +754,15 @@ msgstr ""
 msgid "Move a task"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:51
+#: crates/hv-app/ui/dialogs/steps.slint:52
 msgid "Move down"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:238
+#: crates/hv-app/ui/parts/detail.slint:239
 msgid "Move it back from .claude/disabled/ and restore its registration"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:45
+#: crates/hv-app/ui/dialogs/steps.slint:46
 msgid "Move up"
 msgstr ""
 
@@ -762,7 +770,7 @@ msgstr ""
 msgid "Needs a person"
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:305
+#: crates/hv-app/ui/pages/skills.slint:306
 msgid "Neither skill is installed in any tool harness‑view knows."
 msgstr ""
 
@@ -770,7 +778,7 @@ msgstr ""
 msgid "Never for this kind"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:127
+#: crates/hv-app/ui/dialogs/steps.slint:128
 msgid "New step"
 msgstr ""
 
@@ -782,11 +790,11 @@ msgstr ""
 msgid "No"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:203
+#: crates/hv-app/ui/pages/plan.slint:204
 msgid "No Board health finding: every task has a status, and the board agrees with its files."
 msgstr ""
 
-#: crates/hv-app/ui/pages/activity.slint:250
+#: crates/hv-app/ui/pages/activity.slint:251
 msgid "No Claude Code session of this repository was found yet."
 msgstr ""
 
@@ -794,7 +802,7 @@ msgstr ""
 msgid "No change yet."
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:367
+#: crates/hv-app/ui/pages/assess.slint:388
 msgid "No comparison"
 msgstr ""
 
@@ -802,11 +810,11 @@ msgstr ""
 msgid "No editor is open."
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:450
+#: crates/hv-app/ui/pages/assess.slint:472
 msgid "No findings of this severity."
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:449
+#: crates/hv-app/ui/pages/assess.slint:471
 msgid "No findings. Every rule that applies passes."
 msgstr ""
 
@@ -814,7 +822,7 @@ msgstr ""
 msgid "No hook log yet: the hooks write .claude/state/hook-log.jsonl from their next decision once activity is on. A harness without .claude/hooks/lib/hook-log never writes it."
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:481
+#: crates/hv-app/ui/pages/harness.slint:489
 msgid "No node matches."
 msgstr ""
 
@@ -834,11 +842,11 @@ msgstr ""
 msgid "No repository has activity on"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:270
+#: crates/hv-app/ui/pages/plan.slint:271
 msgid "No task has this status."
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:100
+#: crates/hv-app/ui/dialogs/op-plan.slint:101
 msgid "None of these exist yet. If one appears before the run, it is refused."
 msgstr ""
 
@@ -858,15 +866,15 @@ msgstr ""
 msgid "Not installed"
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:317
+#: crates/hv-app/ui/pages/skills.slint:318
 msgid "Not installed yet"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:466
+#: crates/hv-app/ui/pages/assess.slint:488
 msgid "Not measured:"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:113
+#: crates/hv-app/ui/dialogs/op-plan.slint:114
 msgid "Not ready to run"
 msgstr ""
 
@@ -874,7 +882,7 @@ msgstr ""
 msgid "Not saved"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:97
+#: crates/hv-app/ui/dialogs/reference.slint:98
 msgid "Note"
 msgstr ""
 
@@ -886,11 +894,11 @@ msgstr ""
 msgid "Nothing to save: the file would not change."
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:184
+#: crates/hv-app/ui/parts/detail.slint:185
 msgid "Nothing to show"
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:241
+#: crates/hv-app/ui/pages/skills.slint:242
 msgid "Nothing to write"
 msgstr ""
 
@@ -898,7 +906,7 @@ msgstr ""
 msgid "Nothing to write: every file is already this version or kept as you changed it."
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:90
+#: crates/hv-app/ui/dialogs/op-plan.slint:91
 msgid "Nothing: it only reads."
 msgstr ""
 
@@ -946,11 +954,11 @@ msgstr ""
 msgid "Open a repository to see the details of its harness."
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:148
+#: crates/hv-app/ui/dialogs/op-plan.slint:149
 msgid "Open a terminal here"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:282
+#: crates/hv-app/ui/pages/assess.slint:303
 msgid "Open another repository"
 msgstr ""
 
@@ -958,7 +966,7 @@ msgstr ""
 msgid "Open folders:"
 msgstr ""
 
-#: crates/hv-app/ui/pages/about.slint:119
+#: crates/hv-app/ui/pages/about.slint:120
 msgid "Open the download page"
 msgstr ""
 
@@ -966,7 +974,7 @@ msgstr ""
 msgid "Open the log"
 msgstr ""
 
-#: crates/hv-app/ui/pages/activity.slint:226
+#: crates/hv-app/ui/pages/activity.slint:227
 msgid "Opening the repository..."
 msgstr ""
 
@@ -974,23 +982,23 @@ msgstr ""
 msgid "Operations"
 msgstr ""
 
-#: crates/hv-app/ui/pages/operations.slint:240
+#: crates/hv-app/ui/pages/operations.slint:241
 msgid "Output"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:311
+#: crates/hv-app/ui/pages/assess.slint:332
 msgid "Overall score {} out of 100"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:375
+#: crates/hv-app/ui/pages/assess.slint:396
 msgid "Overall {0} before, {1} now"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:282
+#: crates/hv-app/ui/pages/plan.slint:283
 msgid "Owner"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:239
+#: crates/hv-app/ui/parts/detail.slint:240
 msgid "Park it in .claude/disabled/; enabling restores it exactly"
 msgstr ""
 
@@ -1002,7 +1010,7 @@ msgstr ""
 msgid "Pending"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:283
+#: crates/hv-app/ui/pages/plan.slint:284
 msgid "Phase"
 msgstr ""
 
@@ -1026,19 +1034,19 @@ msgstr ""
 msgid "Portable copy"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:284
+#: crates/hv-app/ui/pages/plan.slint:285
 msgid "Priority"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:295
+#: crates/hv-app/ui/pages/assess.slint:316
 msgid "Purposes: {}"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:387
+#: crates/hv-app/ui/graph/canvas.slint:413
 msgid "Put every dragged node back where the layout places it"
 msgstr ""
 
-#: crates/hv-app/ui/pages/about.slint:115
+#: crates/hv-app/ui/pages/about.slint:116
 msgid "Put the previous version back; it starts the next time you open harness‑view"
 msgstr ""
 
@@ -1050,11 +1058,11 @@ msgstr ""
 msgid "Python 3 was not found."
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:298
+#: crates/hv-app/ui/parts/detail.slint:299
 msgid "Raw"
 msgstr ""
 
-#: crates/hv-app/ui/pages/activity.slint:294
+#: crates/hv-app/ui/pages/activity.slint:295
 msgid "Read from the transcript just now; not kept anywhere."
 msgstr ""
 
@@ -1062,15 +1070,15 @@ msgstr ""
 msgid "Reading the maps..."
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:150
+#: crates/hv-app/ui/pages/plan.slint:151
 msgid "Reading the plan..."
 msgstr ""
 
-#: crates/hv-app/ui/pages/activity.slint:238
+#: crates/hv-app/ui/pages/activity.slint:239
 msgid "Reading this repository's activity..."
 msgstr ""
 
-#: crates/hv-app/ui/pages/operations.slint:123
+#: crates/hv-app/ui/pages/operations.slint:124
 msgid "Reads only."
 msgstr ""
 
@@ -1090,7 +1098,7 @@ msgstr ""
 msgid "Recent"
 msgstr ""
 
-#: crates/hv-app/ui/pages/operations.slint:259
+#: crates/hv-app/ui/pages/operations.slint:260
 msgid "Recent runs"
 msgstr ""
 
@@ -1110,7 +1118,7 @@ msgstr ""
 msgid "Reload"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:44
+#: crates/hv-app/ui/dialogs/reference.slint:45
 msgid "Remove"
 msgstr ""
 
@@ -1118,7 +1126,7 @@ msgstr ""
 msgid "Removed: "
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:298
+#: crates/hv-app/ui/parts/detail.slint:299
 msgid "Rendered"
 msgstr ""
 
@@ -1126,11 +1134,11 @@ msgstr ""
 msgid "Renderer"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:219
+#: crates/hv-app/ui/parts/detail.slint:220
 msgid "Reorder, switch off or retitle the command's steps"
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:190
+#: crates/hv-app/ui/pages/skills.slint:191
 msgid "Replace my changes too"
 msgstr ""
 
@@ -1150,15 +1158,15 @@ msgstr ""
 msgid "Rescope seats, rules and hooks to how the repository is really worked."
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:386
+#: crates/hv-app/ui/graph/canvas.slint:412
 msgid "Reset positions"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:154
+#: crates/hv-app/ui/dialogs/op-plan.slint:155
 msgid "Run"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:154
+#: crates/hv-app/ui/dialogs/op-plan.slint:155
 msgid "Run and write"
 msgstr ""
 
@@ -1166,7 +1174,7 @@ msgstr ""
 msgid "Running"
 msgstr ""
 
-#: crates/hv-app/ui/pages/operations.slint:122
+#: crates/hv-app/ui/pages/operations.slint:123
 msgid "Runs nothing here: it shows the command for you to run."
 msgstr ""
 
@@ -1194,7 +1202,7 @@ msgstr ""
 msgid "Seat {}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/operations.slint:142
+#: crates/hv-app/ui/pages/operations.slint:143
 msgid "See exactly what it runs and writes before it runs"
 msgstr ""
 
@@ -1210,11 +1218,11 @@ msgstr ""
 msgid "Session {}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/activity.slint:255
+#: crates/hv-app/ui/pages/activity.slint:256
 msgid "Sessions"
 msgstr ""
 
-#: crates/hv-app/ui/pages/activity.slint:193
+#: crates/hv-app/ui/pages/activity.slint:194
 msgid "Sessions, agents, tools and hook verdicts of this repository, read from this machine only"
 msgstr ""
 
@@ -1238,35 +1246,35 @@ msgstr ""
 msgid "Show a task's words on request"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:228
+#: crates/hv-app/ui/pages/assess.slint:249
 msgid "Show in the harness"
 msgstr ""
 
-#: crates/hv-app/ui/pages/activity.slint:146
+#: crates/hv-app/ui/pages/activity.slint:147
 msgid "Show its task"
 msgstr ""
 
-#: crates/hv-app/ui/pages/operations.slint:141
+#: crates/hv-app/ui/pages/operations.slint:142
 msgid "Show the command"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:299
+#: crates/hv-app/ui/parts/detail.slint:300
 msgid "Show the file rendered"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:299
+#: crates/hv-app/ui/parts/detail.slint:300
 msgid "Show the file's text as it is"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:479
+#: crates/hv-app/ui/pages/assess.slint:501
 msgid "Show the rubric"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:105
+#: crates/hv-app/ui/pages/plan.slint:106
 msgid "Show {} in the harness"
 msgstr ""
 
-#: crates/hv-app/ui/pages/about.slint:98
+#: crates/hv-app/ui/pages/about.slint:99
 msgid "Shows what changes, then downloads, verifies and installs it"
 msgstr ""
 
@@ -1274,7 +1282,7 @@ msgstr ""
 msgid "Skills"
 msgstr ""
 
-#: crates/hv-app/ui/pages/about.slint:109
+#: crates/hv-app/ui/pages/about.slint:110
 msgid "Skip this version"
 msgstr ""
 
@@ -1298,15 +1306,15 @@ msgstr ""
 msgid "State"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:285
+#: crates/hv-app/ui/pages/plan.slint:286
 msgid "Status"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:26
+#: crates/hv-app/ui/dialogs/steps.slint:27
 msgid "Step {} is on"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:68
+#: crates/hv-app/ui/dialogs/steps.slint:69
 msgid "Step {} text"
 msgstr ""
 
@@ -1314,7 +1322,7 @@ msgstr ""
 msgid "Steps of /{}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/activity.slint:199
+#: crates/hv-app/ui/pages/activity.slint:200
 msgid "Stops reading and deletes what was kept for this repository"
 msgstr ""
 
@@ -1322,15 +1330,15 @@ msgstr ""
 msgid "TIERS"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:280
+#: crates/hv-app/ui/pages/plan.slint:281
 msgid "Task"
 msgstr ""
 
-#: crates/hv-app/ui/pages/activity.slint:288
+#: crates/hv-app/ui/pages/activity.slint:289
 msgid "Task of {}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:250
+#: crates/hv-app/ui/pages/plan.slint:251
 msgid "Tasks"
 msgstr ""
 
@@ -1342,7 +1350,7 @@ msgstr ""
 msgid "The archive holds an unexpected entry: {}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:202
+#: crates/hv-app/ui/pages/plan.slint:203
 msgid "The board is consistent"
 msgstr ""
 
@@ -1350,11 +1358,11 @@ msgstr ""
 msgid "The board's rows, all of them or those in one state."
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:69
+#: crates/hv-app/ui/dialogs/op-plan.slint:70
 msgid "The command"
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:251
+#: crates/hv-app/ui/pages/skills.slint:252
 msgid "The copies of both skills in each tool, against this app's version {}"
 msgstr ""
 
@@ -1398,7 +1406,7 @@ msgstr ""
 msgid "The last hour"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:299
+#: crates/hv-app/ui/pages/assess.slint:320
 msgid "The last rebuild failed"
 msgstr ""
 
@@ -1426,15 +1434,15 @@ msgstr ""
 msgid "The new version starts the next time you open harness‑view."
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:341
+#: crates/hv-app/ui/pages/plan.slint:342
 msgid "The plan as written"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:178
+#: crates/hv-app/ui/pages/plan.slint:179
 msgid "The plan cannot be shown"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:269
+#: crates/hv-app/ui/pages/plan.slint:270
 msgid "The plan has no task index with a Task and a Status column."
 msgstr ""
 
@@ -1498,7 +1506,7 @@ msgstr ""
 msgid "There is no docs graph yet"
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:183
+#: crates/hv-app/ui/pages/skills.slint:184
 msgid "They differ from this version and from what harness‑view installed, so they may hold your own edits. They are kept unless you choose otherwise."
 msgstr ""
 
@@ -1506,15 +1514,15 @@ msgstr ""
 msgid "This build has no release key, so it cannot verify an update."
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:119
+#: crates/hv-app/ui/dialogs/steps.slint:120
 msgid "This command has no numbered steps to edit."
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:119
+#: crates/hv-app/ui/dialogs/steps.slint:120
 msgid "This command has no numbered steps to edit:"
 msgstr ""
 
-#: crates/hv-app/ui/pages/about.slint:138
+#: crates/hv-app/ui/pages/about.slint:139
 msgid "This copy"
 msgstr ""
 
@@ -1566,7 +1574,7 @@ msgstr ""
 msgid "This item is protected."
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:108
+#: crates/hv-app/ui/dialogs/op-plan.slint:109
 msgid "This needs a person's judgment, so the app runs nothing. Run the command in a terminal in the repository."
 msgstr ""
 
@@ -1578,11 +1586,11 @@ msgstr ""
 msgid "This repository"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:280
+#: crates/hv-app/ui/pages/assess.slint:301
 msgid "This repository cannot be assessed"
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:310
+#: crates/hv-app/ui/pages/harness.slint:311
 msgid "This repository cannot be drawn"
 msgstr ""
 
@@ -1606,27 +1614,27 @@ msgstr ""
 msgid "This repository's harness has no {}. Run /harness-update to bring it to the version this operation works with."
 msgstr ""
 
-#: crates/hv-app/ui/pages/activity.slint:279
+#: crates/hv-app/ui/pages/activity.slint:280
 msgid "This session started no agents."
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:87
+#: crates/hv-app/ui/dialogs/steps.slint:88
 msgid "This step closes the comment around the steps before it, so it stays on."
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:119
+#: crates/hv-app/ui/dialogs/op-plan.slint:120
 msgid "This touches hooks, settings.json or a guard. To go on, type:"
 msgstr ""
 
-#: crates/hv-app/ui/pages/about.slint:59
+#: crates/hv-app/ui/pages/about.slint:60
 msgid "This version was withdrawn"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:281
+#: crates/hv-app/ui/pages/plan.slint:282
 msgid "Title"
 msgstr ""
 
-#: crates/hv-app/ui/pages/activity.slint:133
+#: crates/hv-app/ui/pages/activity.slint:134
 msgid "Tokens"
 msgstr ""
 
@@ -1634,19 +1642,19 @@ msgstr ""
 msgid "Too large to read node by node: folded by top‑level folder. Click a folder to open it."
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:57
+#: crates/hv-app/ui/dialogs/reference.slint:58
 msgid "Tool"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:83
+#: crates/hv-app/ui/dialogs/reference.slint:84
 msgid "Tool name"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/roster.slint:69
+#: crates/hv-app/ui/dialogs/roster.slint:70
 msgid "Tools"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:73
+#: crates/hv-app/ui/dialogs/reference.slint:74
 msgid "Tools of this vendor"
 msgstr ""
 
@@ -1654,7 +1662,7 @@ msgstr ""
 msgid "Tune the harness"
 msgstr ""
 
-#: crates/hv-app/ui/pages/activity.slint:198
+#: crates/hv-app/ui/pages/activity.slint:199
 msgid "Turn off"
 msgstr ""
 
@@ -1662,7 +1670,7 @@ msgstr ""
 msgid "Turn on activity for the open repository first, on the Activity page."
 msgstr ""
 
-#: crates/hv-app/ui/pages/activity.slint:184
+#: crates/hv-app/ui/pages/activity.slint:185
 msgid "Turn on activity for this repository"
 msgstr ""
 
@@ -1710,11 +1718,11 @@ msgstr ""
 msgid "Update {} available"
 msgstr ""
 
-#: crates/hv-app/ui/pages/about.slint:63
+#: crates/hv-app/ui/pages/about.slint:64
 msgid "Updates"
 msgstr ""
 
-#: crates/hv-app/ui/pages/about.slint:150
+#: crates/hv-app/ui/pages/about.slint:151
 msgid "Updates are checked against a manifest signed with the project's release key. A download whose size or SHA‑256 differs from it is never installed."
 msgstr ""
 
@@ -1726,7 +1734,7 @@ msgstr ""
 msgid "Updating: {}%"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:63
+#: crates/hv-app/ui/dialogs/reference.slint:64
 msgid "Vendor"
 msgstr ""
 
@@ -1734,7 +1742,7 @@ msgstr ""
 msgid "Verifying and installing version {}..."
 msgstr ""
 
-#: crates/hv-app/ui/pages/about.slint:140
+#: crates/hv-app/ui/pages/about.slint:141
 msgid "Version"
 msgstr ""
 
@@ -1794,11 +1802,11 @@ msgstr ""
 msgid "Waiting for output."
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:88
+#: crates/hv-app/ui/dialogs/op-plan.slint:89
 msgid "What it may write"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:69
+#: crates/hv-app/ui/dialogs/op-plan.slint:70
 msgid "What runs"
 msgstr ""
 
@@ -1806,15 +1814,15 @@ msgstr ""
 msgid "What the save changes in {}"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:106
+#: crates/hv-app/ui/dialogs/reference.slint:107
 msgid "What the save records in {}"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:132
+#: crates/hv-app/ui/dialogs/steps.slint:133
 msgid "What the step does; @ or a backtick suggests names and paths"
 msgstr ""
 
-#: crates/hv-app/ui/pages/about.slint:127
+#: crates/hv-app/ui/pages/about.slint:128
 msgid "What version {} brings"
 msgstr ""
 
@@ -1822,7 +1830,7 @@ msgstr ""
 msgid "When the app starts, copies older than this version are updated. A copy with files you changed is left for you to review on the Skills page."
 msgstr ""
 
-#: crates/hv-app/ui/pages/activity.slint:160
+#: crates/hv-app/ui/pages/activity.slint:161
 msgid "When you turn it on, this app reads these files while this page is on screen. It keeps ids, agent types, models, tool names, token counts and times; never prompts, replies or tool output. The choice is stored in this app's own settings, not in the repository."
 msgstr ""
 
@@ -1842,12 +1850,12 @@ msgstr ""
 msgid "Write the harness graph"
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:241
+#: crates/hv-app/ui/pages/skills.slint:242
 msgid "Write {n} file"
 msgid_plural "Write {n} files"
 msgstr[0] ""
 
-#: crates/hv-app/ui/pages/operations.slint:124
+#: crates/hv-app/ui/pages/operations.slint:125
 msgid "Writes {}"
 msgstr ""
 
@@ -1859,7 +1867,7 @@ msgstr ""
 msgid "Yes, but HV_HOME decides the data folder"
 msgstr ""
 
-#: crates/hv-app/ui/pages/about.slint:86
+#: crates/hv-app/ui/pages/about.slint:87
 msgid "You chose to skip this version; a newer one will be announced again."
 msgstr ""
 
@@ -1871,11 +1879,11 @@ msgstr ""
 msgid "Your change is replaced"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:369
+#: crates/hv-app/ui/graph/canvas.slint:395
 msgid "Zoom in (+)"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:375
+#: crates/hv-app/ui/graph/canvas.slint:401
 msgid "Zoom out (-)"
 msgstr ""
 
@@ -1883,7 +1891,7 @@ msgstr ""
 msgid "agent"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:330
+#: crates/hv-app/ui/graph/canvas.slint:337
 msgid "blocked"
 msgstr ""
 
@@ -1931,7 +1939,7 @@ msgstr ""
 msgid "docs"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:330
+#: crates/hv-app/ui/graph/canvas.slint:337
 msgid "done"
 msgstr ""
 
@@ -1943,7 +1951,7 @@ msgstr ""
 msgid "escalates"
 msgstr ""
 
-#: crates/hv-app/ui/pages/operations.slint:277
+#: crates/hv-app/ui/pages/operations.slint:278
 msgid "exit {}"
 msgstr ""
 
@@ -1955,7 +1963,7 @@ msgstr ""
 msgid "failed"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:380
+#: crates/hv-app/ui/pages/assess.slint:402
 msgid "fixed"
 msgstr ""
 
@@ -1979,11 +1987,11 @@ msgstr ""
 msgid "harness-view {} (in process)"
 msgstr ""
 
-#: crates/hv-app/ui/pages/about.slint:54
+#: crates/hv-app/ui/pages/about.slint:55
 msgid "harness‑view {}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:95
+#: crates/hv-app/ui/pages/assess.slint:96
 msgid "high"
 msgstr ""
 
@@ -1999,7 +2007,7 @@ msgstr ""
 msgid "imports"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:96
+#: crates/hv-app/ui/pages/assess.slint:97
 msgid "info"
 msgstr ""
 
@@ -2015,15 +2023,15 @@ msgstr ""
 msgid "just now"
 msgstr ""
 
-#: crates/hv-app/ui/pages/activity.slint:259
+#: crates/hv-app/ui/pages/activity.slint:260
 msgid "live"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:96
+#: crates/hv-app/ui/pages/assess.slint:97
 msgid "low"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:95
+#: crates/hv-app/ui/pages/assess.slint:96
 msgid "medium"
 msgstr ""
 
@@ -2035,11 +2043,11 @@ msgstr ""
 msgid "move {} to {}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:154
+#: crates/hv-app/ui/pages/assess.slint:175
 msgid "n/a"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:380
+#: crates/hv-app/ui/pages/assess.slint:402
 msgid "new"
 msgstr ""
 
@@ -2055,7 +2063,7 @@ msgstr ""
 msgid "not built"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:161
+#: crates/hv-app/ui/pages/assess.slint:182
 msgid "nothing to assess"
 msgstr ""
 
@@ -2067,7 +2075,7 @@ msgstr ""
 msgid "out of date"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:314
+#: crates/hv-app/ui/pages/assess.slint:335
 msgid "overall, out of 100"
 msgstr ""
 
@@ -2139,7 +2147,7 @@ msgstr ""
 msgid "rule"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:329
+#: crates/hv-app/ui/graph/canvas.slint:336
 msgid "running"
 msgstr ""
 
@@ -2151,7 +2159,7 @@ msgstr ""
 msgid "script"
 msgstr ""
 
-#: crates/hv-app/ui/pages/activity.slint:115
+#: crates/hv-app/ui/pages/activity.slint:116
 msgid "seat {}"
 msgstr ""
 
@@ -2195,7 +2203,7 @@ msgstr ""
 msgid "the default"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:119
+#: crates/hv-app/ui/pages/plan.slint:120
 msgid "the task file says {}"
 msgstr ""
 
@@ -2219,7 +2227,7 @@ msgstr ""
 msgid "uses"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:329
+#: crates/hv-app/ui/graph/canvas.slint:336
 msgid "waiting"
 msgstr ""
 
@@ -2231,19 +2239,19 @@ msgstr ""
 msgid "wrote {}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:357
+#: crates/hv-app/ui/pages/assess.slint:377
 msgid "{0} (x{1}, effort {2}, overall after {3})"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:330
+#: crates/hv-app/ui/pages/plan.slint:331
 msgid "{0} - phase {1} - {2}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:325
+#: crates/hv-app/ui/pages/harness.slint:326
 msgid "{0} nodes shown, {1} hidden by the legend"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:107
+#: crates/hv-app/ui/parts/detail.slint:108
 msgid "{0} {1}"
 msgstr ""
 
@@ -2255,21 +2263,21 @@ msgstr ""
 msgid "{0}: {1} nodes and {2} edges, folded into {3} parts"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:107
+#: crates/hv-app/ui/parts/detail.slint:108
 msgid "{1} {0} this"
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:182
+#: crates/hv-app/ui/pages/skills.slint:183
 msgid "{n} file changed here"
 msgid_plural "{n} files changed here"
 msgstr[0] ""
 
-#: crates/hv-app/ui/pages/assess.slint:161
+#: crates/hv-app/ui/pages/assess.slint:182
 msgid "{n} finding"
 msgid_plural "{n} findings"
 msgstr[0] ""
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:26
+#: crates/hv-app/ui/dialogs/op-plan.slint:27
 msgid "{} (optional)"
 msgstr ""
 
@@ -2325,7 +2333,7 @@ msgstr ""
 msgid "{} earlier lines are not kept."
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:101
+#: crates/hv-app/ui/dialogs/op-plan.slint:102
 msgid "{} files there now were fingerprinted. If any changes before the run, it is refused."
 msgstr ""
 
@@ -2389,7 +2397,7 @@ msgstr ""
 msgid "{} is {} KB, over what the preview reads."
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:379
+#: crates/hv-app/ui/pages/harness.slint:380
 msgid "{} matches"
 msgstr ""
 
@@ -2397,7 +2405,7 @@ msgstr ""
 msgid "{} min ago"
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:326
+#: crates/hv-app/ui/pages/harness.slint:327
 msgid "{} nodes"
 msgstr ""
 
@@ -2441,7 +2449,7 @@ msgstr ""
 msgid "{}. Open About"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:154
+#: crates/hv-app/ui/pages/assess.slint:175
 msgid "{}/100"
 msgstr ""
 

@@ -4,7 +4,7 @@ msgstr ""
 "Language: ja\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: crates/hv-app/ui/pages/harness.slint:379
+#: crates/hv-app/ui/pages/harness.slint:380
 msgid "1 match"
 msgstr "1件一致"
 
@@ -12,7 +12,7 @@ msgstr "1件一致"
 msgid "A file could not be written: {}"
 msgstr "ファイルを書き込めませんでした: {}"
 
-#: crates/hv-app/ui/pages/assess.slint:444
+#: crates/hv-app/ui/pages/assess.slint:466
 msgid "A file written by harness‑view assess ‑‑json"
 msgstr "harness‑view assess ‑‑json が書き出したファイル"
 
@@ -28,7 +28,7 @@ msgstr "リンクされたフォルダーです。harness-view はリンク先�
 msgid "A portable copy keeps its data beside the app and writes nothing to your user folder."
 msgstr "ポータブル版はデータをアプリと同じ場所に保存し、ユーザーフォルダーには何も書き込みません。"
 
-#: crates/hv-app/ui/pages/skills.slint:326
+#: crates/hv-app/ui/pages/skills.slint:327
 msgid "A skill is installed only at this app's version, from the release's signed manifest. The plan lists every file before anything is written; nothing is deleted."
 msgstr "スキルは、リリースの署名付きマニフェストから、このアプリと同じバージョンでのみインストールされます。書き込む前に計画ですべてのファイルを示し、削除は一切行いません。"
 
@@ -44,7 +44,7 @@ msgstr "進行中"
 msgid "Activity"
 msgstr "アクティビティ"
 
-#: crates/hv-app/ui/pages/activity.slint:158
+#: crates/hv-app/ui/pages/activity.slint:159
 msgid "Activity is off for this repository"
 msgstr "このリポジトリのアクティビティはオフです"
 
@@ -60,11 +60,11 @@ msgstr "アクティビティ: オン"
 msgid "Activity on (open now)"
 msgstr "アクティビティ: オン (現在開いています)"
 
-#: crates/hv-app/ui/dialogs/reference.slint:38
+#: crates/hv-app/ui/dialogs/reference.slint:39
 msgid "Add or change"
 msgstr "追加または変更"
 
-#: crates/hv-app/ui/dialogs/steps.slint:96
+#: crates/hv-app/ui/dialogs/steps.slint:97
 msgid "Add the new step here"
 msgstr "ここに新しいステップを追加"
 
@@ -76,7 +76,7 @@ msgstr "追加"
 msgid "Added: "
 msgstr "追加: "
 
-#: crates/hv-app/ui/pages/assess.slint:402
+#: crates/hv-app/ui/pages/assess.slint:424
 msgid "All"
 msgstr "すべて"
 
@@ -100,11 +100,11 @@ msgstr "別の harness-view がこのコピーを更新中です。"
 msgid "Another operation is still running on this repository."
 msgstr "このリポジトリでは別の操作がまだ実行中です。"
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:30
+#: crates/hv-app/ui/dialogs/op-plan.slint:31
 msgid "Any"
 msgstr "指定なし"
 
-#: crates/hv-app/ui/dialogs/steps.slint:78
+#: crates/hv-app/ui/dialogs/steps.slint:79
 msgid "Apply"
 msgstr "適用"
 
@@ -112,7 +112,7 @@ msgstr "適用"
 msgid "Assess"
 msgstr "評価"
 
-#: crates/hv-app/ui/pages/assess.slint:249
+#: crates/hv-app/ui/pages/assess.slint:270
 msgid "Assessing the harness..."
 msgstr "ハーネスを評価しています..."
 
@@ -124,21 +124,25 @@ msgstr "起動時と、ウィンドウが開いている間は4時間ごとに�
 msgid "Audit the board"
 msgstr "ボードを監査"
 
-#: crates/hv-app/ui/parts/detail.slint:291
+#: crates/hv-app/ui/parts/detail.slint:292
 msgid "Back"
 msgstr "戻る"
 
-#: crates/hv-app/ui/pages/harness.slint:194
+#: crates/hv-app/ui/pages/harness.slint:195
 msgid "Back to the graph"
 msgstr "グラフに戻る"
 
-#: crates/hv-app/ui/graph/canvas.slint:357
+#: crates/hv-app/ui/graph/canvas.slint:366
 msgid "Back to the left"
 msgstr "左へ戻る"
 
-#: crates/hv-app/ui/parts/detail.slint:292
+#: crates/hv-app/ui/parts/detail.slint:293
 msgid "Back to the node's own file"
 msgstr "ノード自身のファイルに戻る"
+
+#: crates/hv-app/ui/graph/canvas.slint:380
+msgid "Back to the top"
+msgstr "上へ戻る"
 
 #: crates/hv-app/src/pages/plan.rs:31
 msgid "Blocked"
@@ -148,7 +152,7 @@ msgstr "ブロック中"
 msgid "Board and spec"
 msgstr "ボードと仕様"
 
-#: crates/hv-app/ui/pages/plan.slint:199
+#: crates/hv-app/ui/pages/plan.slint:200
 msgid "Board check"
 msgstr "ボードのチェック"
 
@@ -156,7 +160,7 @@ msgstr "ボードのチェック"
 msgid "Bring the harness to the skill's current version; conflicts need a person's judgment."
 msgstr "ハーネスをスキルの現在のバージョンに合わせます。競合の解消には人の判断が必要です。"
 
-#: crates/hv-app/ui/pages/about.slint:145
+#: crates/hv-app/ui/pages/about.slint:146
 msgid "Built for"
 msgstr "ビルド対象"
 
@@ -168,11 +172,11 @@ msgstr "キャンセル"
 msgid "Canceled"
 msgstr "中止"
 
-#: crates/hv-app/ui/pages/assess.slint:332
+#: crates/hv-app/ui/pages/assess.slint:353
 msgid "Capped at the Safety score while a high Safety finding is open."
 msgstr "Safety に重大度「高」の指摘が残っている間は、Safety の点数が上限になります。"
 
-#: crates/hv-app/ui/pages/assess.slint:339
+#: crates/hv-app/ui/pages/assess.slint:360
 msgid "Categories"
 msgstr "カテゴリー"
 
@@ -180,7 +184,7 @@ msgstr "カテゴリー"
 msgid "Change a task's state, with the note the state needs, and keep its board row in step."
 msgstr "タスクの状態を、その状態に必要なメモとともに変更し、ボードの行も合わせて更新します。"
 
-#: crates/hv-app/ui/pages/assess.slint:364
+#: crates/hv-app/ui/pages/assess.slint:385
 msgid "Changes since {}"
 msgstr "{} からの変化"
 
@@ -188,7 +192,7 @@ msgstr "{} からの変化"
 msgid "Check for updates"
 msgstr "更新を確認"
 
-#: crates/hv-app/ui/pages/about.slint:103
+#: crates/hv-app/ui/pages/about.slint:104
 msgid "Check now"
 msgstr "今すぐ確認"
 
@@ -264,7 +268,7 @@ msgstr "閉じる"
 msgid "Close (Esc)"
 msgstr "閉じる (Esc)"
 
-#: crates/hv-app/ui/pages/harness.slint:195
+#: crates/hv-app/ui/pages/harness.slint:196
 msgid "Close the detail pane (Esc)"
 msgstr "詳細ペインを閉じる (Esc)"
 
@@ -276,11 +280,11 @@ msgstr "コードグラフ"
 msgid "Command"
 msgstr "コマンド"
 
-#: crates/hv-app/ui/pages/assess.slint:443
+#: crates/hv-app/ui/pages/assess.slint:465
 msgid "Compare with a saved report"
 msgstr "保存したレポートと比較"
 
-#: crates/hv-app/ui/pages/assess.slint:443
+#: crates/hv-app/ui/pages/assess.slint:465
 msgid "Compare with another report"
 msgstr "別のレポートと比較"
 
@@ -288,19 +292,19 @@ msgstr "別のレポートと比較"
 msgid "Confirmation phrase"
 msgstr "確認用の語句"
 
-#: crates/hv-app/ui/parts/detail.slint:274
+#: crates/hv-app/ui/parts/detail.slint:275
 msgid "Connections ({})"
 msgstr "接続 ({})"
 
-#: crates/hv-app/ui/pages/activity.slint:134
+#: crates/hv-app/ui/pages/activity.slint:135
 msgid "Context"
 msgstr "コンテキスト"
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:143
+#: crates/hv-app/ui/dialogs/op-plan.slint:144
 msgid "Copy the command"
 msgstr "コマンドをコピー"
 
-#: crates/hv-app/ui/dialogs/roster.slint:46
+#: crates/hv-app/ui/dialogs/roster.slint:47
 msgid "Correct the list the pickers offer, for this repository"
 msgstr "選択肢の一覧をこのリポジトリ用に修正"
 
@@ -320,7 +324,7 @@ msgstr "DRIFT"
 msgid "Dark"
 msgstr "ダーク"
 
-#: crates/hv-app/ui/settings/general.slint:97
+#: crates/hv-app/ui/settings/general.slint:98
 msgid "Data folder"
 msgstr "データフォルダー"
 
@@ -328,7 +332,7 @@ msgstr "データフォルダー"
 msgid "Default (GPU)"
 msgstr "既定 (GPU)"
 
-#: crates/hv-app/ui/dialogs/roster.slint:81
+#: crates/hv-app/ui/dialogs/roster.slint:82
 msgid "Description"
 msgstr "説明"
 
@@ -336,7 +340,7 @@ msgstr "説明"
 msgid "Did not run"
 msgstr "実行されませんでした"
 
-#: crates/hv-app/ui/parts/detail.slint:237
+#: crates/hv-app/ui/parts/detail.slint:238
 msgid "Disable"
 msgstr "無効にする"
 
@@ -344,7 +348,7 @@ msgstr "無効にする"
 msgid "Disable {}?"
 msgstr "{} を無効にしますか?"
 
-#: crates/hv-app/ui/parts/detail.slint:209
+#: crates/hv-app/ui/parts/detail.slint:210
 msgid "Disabled: parked in .claude/disabled/, not loaded by any tool."
 msgstr "無効: .claude/disabled/ に退避中で、どのツールにも読み込まれません。"
 
@@ -360,7 +364,7 @@ msgstr "ドキュメントグラフ"
 msgid "Done"
 msgstr "完了"
 
-#: crates/hv-app/ui/pages/about.slint:77
+#: crates/hv-app/ui/pages/about.slint:78
 msgid "Download progress"
 msgstr "ダウンロードの進行状況"
 
@@ -380,15 +384,15 @@ msgstr "バージョン {} をダウンロードしています..."
 msgid "Drag to resize the column; double‑click for its automatic width"
 msgstr "ドラッグで列の幅を変更、ダブルクリックで自動調整"
 
-#: crates/hv-app/ui/pages/harness.slint:509
+#: crates/hv-app/ui/pages/harness.slint:517
 msgid "Drag to resize the detail pane"
 msgstr "ドラッグで詳細ペインの幅を変更"
 
-#: crates/hv-app/ui/pages/harness.slint:279
+#: crates/hv-app/ui/pages/harness.slint:280
 msgid "Drawing the harness..."
 msgstr "ハーネスを描画しています..."
 
-#: crates/hv-app/ui/pages/operations.slint:218
+#: crates/hv-app/ui/pages/operations.slint:219
 msgid "Each one is planned first: what runs and what it writes. Scripts run from the copies shipped inside this app, never from the repository."
 msgstr "どの操作も、何を実行し何を書き込むかを先に計画として示します。スクリプトはこのアプリに同梱されたコピーから実行し、リポジトリ内のものは実行しません。"
 
@@ -396,27 +400,27 @@ msgstr "どの操作も、何を実行し何を書き込むかを先に計画と
 msgid "Each skill under .claude/skills/ is well formed and wired into the harness."
 msgstr ".claude/skills/ の各スキルが正しい形式で、ハーネスに組み込まれているか確認します。"
 
-#: crates/hv-app/ui/parts/detail.slint:230
+#: crates/hv-app/ui/parts/detail.slint:231
 msgid "Edit file"
 msgstr "ファイルを編集"
 
-#: crates/hv-app/ui/dialogs/roster.slint:45
+#: crates/hv-app/ui/dialogs/roster.slint:46
 msgid "Edit models and tools"
 msgstr "モデルとツールを編集"
 
-#: crates/hv-app/ui/parts/detail.slint:224
+#: crates/hv-app/ui/parts/detail.slint:225
 msgid "Edit seat"
 msgstr "席を編集"
 
-#: crates/hv-app/ui/parts/detail.slint:218
+#: crates/hv-app/ui/parts/detail.slint:219
 msgid "Edit steps"
 msgstr "ステップを編集"
 
-#: crates/hv-app/ui/dialogs/steps.slint:57
+#: crates/hv-app/ui/dialogs/steps.slint:58
 msgid "Edit the step's text"
 msgstr "ステップの文面を編集"
 
-#: crates/hv-app/ui/parts/detail.slint:231
+#: crates/hv-app/ui/parts/detail.slint:232
 msgid "Edit this instruction file, with the change shown before it is saved"
 msgstr "この指示ファイルを編集 (保存前に変更内容を表示)"
 
@@ -424,7 +428,7 @@ msgstr "この指示ファイルを編集 (保存前に変更内容を表示)"
 msgid "Edit {}"
 msgstr "{} を編集"
 
-#: crates/hv-app/ui/dialogs/roster.slint:59
+#: crates/hv-app/ui/dialogs/roster.slint:60
 msgid "Effort"
 msgstr "effort"
 
@@ -432,7 +436,7 @@ msgstr "effort"
 msgid "Elicit requirements and scaffold the spec set; it asks questions only a person can answer."
 msgstr "要件を聞き出し、仕様一式のひな形を作ります。人にしか答えられない質問をします。"
 
-#: crates/hv-app/ui/parts/detail.slint:237
+#: crates/hv-app/ui/parts/detail.slint:238
 msgid "Enable"
 msgstr "有効にする"
 
@@ -448,11 +452,11 @@ msgstr "ログにエラーが{}件あります。ログを開く"
 msgid "Errors: {}"
 msgstr "エラー: {}"
 
-#: crates/hv-app/ui/pages/activity.slint:135
+#: crates/hv-app/ui/pages/activity.slint:136
 msgid "Estimated cost"
 msgstr "推定コスト"
 
-#: crates/hv-app/ui/pages/harness.slint:498
+#: crates/hv-app/ui/pages/harness.slint:506
 msgid "Every kind is hidden. Turn one on in the legend above."
 msgstr "すべての種別が非表示です。凡例でどれかをオンにしてください。"
 
@@ -464,7 +468,7 @@ msgstr "ハーネスの各部分をつなぐリンクが、すべて実在する
 msgid "Every task file, its board row and its folder agree."
 msgstr "各タスクファイルと、そのボードの行、フォルダーが一致しているか確認します。"
 
-#: crates/hv-app/ui/parts/detail.slint:251
+#: crates/hv-app/ui/parts/detail.slint:252
 msgid "Facts"
 msgstr "属性"
 
@@ -484,31 +488,31 @@ msgstr "ファイル"
 msgid "Files it changes"
 msgstr "変更されるファイル"
 
-#: crates/hv-app/ui/pages/harness.slint:366
+#: crates/hv-app/ui/pages/harness.slint:367
 msgid "Find a node by name"
 msgstr "名前でノードを検索"
 
-#: crates/hv-app/ui/pages/assess.slint:397
+#: crates/hv-app/ui/pages/assess.slint:419
 msgid "Findings"
 msgstr "指摘"
 
-#: crates/hv-app/ui/graph/canvas.slint:380
+#: crates/hv-app/ui/graph/canvas.slint:406
 msgid "Fit"
 msgstr "全体表示"
 
-#: crates/hv-app/ui/graph/canvas.slint:381
+#: crates/hv-app/ui/graph/canvas.slint:407
 msgid "Fit the graph to the panel, with labels you can read (0)"
 msgstr "ラベルが読める大きさでグラフをパネルに合わせる (0)"
 
-#: crates/hv-app/ui/pages/assess.slint:343
+#: crates/hv-app/ui/pages/assess.slint:364
 msgid "Fix these first"
 msgstr "まず直すもの"
 
-#: crates/hv-app/ui/pages/assess.slint:206
+#: crates/hv-app/ui/pages/assess.slint:227
 msgid "Fix:"
 msgstr "直し方:"
 
-#: crates/hv-app/ui/pages/harness.slint:335
+#: crates/hv-app/ui/pages/harness.slint:336
 msgid "Flow"
 msgstr "フロー"
 
@@ -532,7 +536,7 @@ msgstr "1時間"
 msgid "For the open repository: the Activity page can show the task an agent was given, read from the transcript when you ask and never kept."
 msgstr "開いているリポジトリが対象です。「アクティビティ」ページで、エージェントに渡されたタスクを表示できます。求めたときだけトランスクリプトから読み、保存はしません。"
 
-#: crates/hv-app/ui/pages/harness.slint:344
+#: crates/hv-app/ui/pages/harness.slint:345
 msgid "Force"
 msgstr "フォース"
 
@@ -548,11 +552,11 @@ msgstr "GitHub がリクエストを制限しています。しばらくして�
 msgid "Give the entry an id first."
 msgstr "先にエントリに id を付けてください。"
 
-#: crates/hv-app/ui/pages/about.slint:114
+#: crates/hv-app/ui/pages/about.slint:115
 msgid "Go back to {}"
 msgstr "{} に戻す"
 
-#: crates/hv-app/ui/graph/canvas.slint:89
+#: crates/hv-app/ui/graph/canvas.slint:90
 msgid "Graph"
 msgstr "グラフ"
 
@@ -572,15 +576,15 @@ msgstr "ハーネスグラフ"
 msgid "Harness state: the verification ledger"
 msgstr "ハーネスの状態: 検証台帳"
 
-#: crates/hv-app/ui/pages/activity.slint:302
+#: crates/hv-app/ui/pages/activity.slint:303
 msgid "Hide"
 msgstr "非表示"
 
-#: crates/hv-app/ui/pages/assess.slint:479
+#: crates/hv-app/ui/pages/assess.slint:501
 msgid "Hide the rubric"
 msgstr "ルーブリックを隠す"
 
-#: crates/hv-app/ui/pages/activity.slint:308
+#: crates/hv-app/ui/pages/activity.slint:309
 msgid "Hook verdicts"
 msgstr "フックの判定"
 
@@ -588,7 +592,7 @@ msgstr "フックの判定"
 msgid "Hook verdicts written by this harness"
 msgstr "このハーネスが書き出したフックの判定"
 
-#: crates/hv-app/ui/pages/assess.slint:459
+#: crates/hv-app/ui/pages/assess.slint:481
 msgid "How the score is computed"
 msgstr "スコアの計算方法"
 
@@ -604,7 +608,7 @@ msgstr "ID"
 msgid "Install"
 msgstr "インストール"
 
-#: crates/hv-app/ui/pages/about.slint:82
+#: crates/hv-app/ui/pages/about.slint:83
 msgid "Install it by hand"
 msgstr "手動でインストール"
 
@@ -612,7 +616,7 @@ msgstr "手動でインストール"
 msgid "Install version {}"
 msgstr "バージョン {} をインストール"
 
-#: crates/hv-app/ui/pages/about.slint:97
+#: crates/hv-app/ui/pages/about.slint:98
 msgid "Install {}"
 msgstr "{} をインストール"
 
@@ -624,11 +628,11 @@ msgstr "{} {} をインストール"
 msgid "Install, skip or go back on the About page."
 msgstr "インストール、スキップ、以前のバージョンへの切り戻しは「バージョン情報」ページで行います。"
 
-#: crates/hv-app/ui/pages/skills.slint:292
+#: crates/hv-app/ui/pages/skills.slint:293
 msgid "Installation failed"
 msgstr "インストールに失敗しました"
 
-#: crates/hv-app/ui/pages/skills.slint:292
+#: crates/hv-app/ui/pages/skills.slint:293
 msgid "Installed"
 msgstr "インストール済み"
 
@@ -656,7 +660,7 @@ msgstr "次に harness-view を開いたときに有効になります。"
 msgid "It starts the next time you open harness-view. The version it replaced is kept for a rollback."
 msgstr "次に harness-view を開いたときに有効になります。置き換えたバージョンはロールバック用に残してあります。"
 
-#: crates/hv-app/ui/pages/skills.slint:219
+#: crates/hv-app/ui/pages/skills.slint:220
 msgid "Kept: these files are not part of this version and are left where they are"
 msgstr "保持: これらのファイルはこのバージョンに含まれないため、そのまま残します"
 
@@ -668,7 +672,7 @@ msgstr "種別"
 msgid "LIB"
 msgstr "LIB"
 
-#: crates/hv-app/ui/dialogs/reference.slint:91
+#: crates/hv-app/ui/dialogs/reference.slint:92
 msgid "Label"
 msgstr "ラベル"
 
@@ -676,7 +680,7 @@ msgstr "ラベル"
 msgid "Language"
 msgstr "言語"
 
-#: crates/hv-app/ui/pages/about.slint:157
+#: crates/hv-app/ui/pages/about.slint:158
 msgid "Licences and credits"
 msgstr "ライセンスとクレジット"
 
@@ -688,7 +692,7 @@ msgstr "ライト"
 msgid "Light, dark, or the same as the system."
 msgstr "ライト、ダーク、またはシステムと同じ。"
 
-#: crates/hv-app/ui/pages/harness.slint:353
+#: crates/hv-app/ui/pages/harness.slint:354
 msgid "List"
 msgstr "一覧"
 
@@ -696,11 +700,11 @@ msgstr "一覧"
 msgid "List the tasks"
 msgstr "タスクを一覧表示"
 
-#: crates/hv-app/ui/pages/skills.slint:256
+#: crates/hv-app/ui/pages/skills.slint:257
 msgid "Look again"
 msgstr "もう一度探す"
 
-#: crates/hv-app/ui/pages/skills.slint:299
+#: crates/hv-app/ui/pages/skills.slint:300
 msgid "Looking for installed skills..."
 msgstr "インストール済みのスキルを探しています..."
 
@@ -716,15 +720,15 @@ msgstr "マスタープラン"
 msgid "Merge request"
 msgstr "マージリクエスト"
 
-#: crates/hv-app/ui/dialogs/reference.slint:51
+#: crates/hv-app/ui/dialogs/reference.slint:52
 msgid "Model"
 msgstr "モデル"
 
-#: crates/hv-app/ui/dialogs/reference.slint:83
+#: crates/hv-app/ui/dialogs/reference.slint:84
 msgid "Model id"
 msgstr "モデル ID"
 
-#: crates/hv-app/ui/parts/detail.slint:225
+#: crates/hv-app/ui/parts/detail.slint:226
 msgid "Model, effort, tools and description of this agent"
 msgstr "このエージェントのモデル、effort、ツール、説明"
 
@@ -732,7 +736,7 @@ msgstr "このエージェントのモデル、effort、ツール、説明"
 msgid "Models and tools"
 msgstr "モデルとツール"
 
-#: crates/hv-app/ui/dialogs/reference.slint:73
+#: crates/hv-app/ui/dialogs/reference.slint:74
 msgid "Models of this vendor"
 msgstr "このベンダーのモデル"
 
@@ -740,7 +744,11 @@ msgstr "このベンダーのモデル"
 msgid "Module edges from the source, written to the code map and its state file."
 msgstr "ソースからモジュール間のエッジを求め、コードマップとその状態ファイルに書き込みます。"
 
-#: crates/hv-app/ui/graph/canvas.slint:362
+#: crates/hv-app/ui/graph/canvas.slint:387
+msgid "More below"
+msgstr "下へ続く"
+
+#: crates/hv-app/ui/graph/canvas.slint:373
 msgid "More to the right"
 msgstr "右へ続く"
 
@@ -748,15 +756,15 @@ msgstr "右へ続く"
 msgid "Move a task"
 msgstr "タスクを移動"
 
-#: crates/hv-app/ui/dialogs/steps.slint:51
+#: crates/hv-app/ui/dialogs/steps.slint:52
 msgid "Move down"
 msgstr "下へ移動"
 
-#: crates/hv-app/ui/parts/detail.slint:238
+#: crates/hv-app/ui/parts/detail.slint:239
 msgid "Move it back from .claude/disabled/ and restore its registration"
 msgstr ".claude/disabled/ から戻して登録を復元"
 
-#: crates/hv-app/ui/dialogs/steps.slint:45
+#: crates/hv-app/ui/dialogs/steps.slint:46
 msgid "Move up"
 msgstr "上へ移動"
 
@@ -764,7 +772,7 @@ msgstr "上へ移動"
 msgid "Needs a person"
 msgstr "人の手が必要"
 
-#: crates/hv-app/ui/pages/skills.slint:305
+#: crates/hv-app/ui/pages/skills.slint:306
 msgid "Neither skill is installed in any tool harness‑view knows."
 msgstr "harness‑view が把握しているどのツールにも、どちらのスキルもインストールされていません。"
 
@@ -772,7 +780,7 @@ msgstr "harness‑view が把握しているどのツールにも、どちらの
 msgid "Never for this kind"
 msgstr "この種類は表示しない"
 
-#: crates/hv-app/ui/dialogs/steps.slint:127
+#: crates/hv-app/ui/dialogs/steps.slint:128
 msgid "New step"
 msgstr "新しいステップ"
 
@@ -784,11 +792,11 @@ msgstr "このアプリより新しい"
 msgid "No"
 msgstr "いいえ"
 
-#: crates/hv-app/ui/pages/plan.slint:203
+#: crates/hv-app/ui/pages/plan.slint:204
 msgid "No Board health finding: every task has a status, and the board agrees with its files."
 msgstr "Board health の指摘はありません。すべてのタスクに状態があり、ボードとファイルが一致しています。"
 
-#: crates/hv-app/ui/pages/activity.slint:250
+#: crates/hv-app/ui/pages/activity.slint:251
 msgid "No Claude Code session of this repository was found yet."
 msgstr "このリポジトリの Claude Code セッションはまだ見つかっていません。"
 
@@ -796,7 +804,7 @@ msgstr "このリポジトリの Claude Code セッションはまだ見つか�
 msgid "No change yet."
 msgstr "まだ変更はありません。"
 
-#: crates/hv-app/ui/pages/assess.slint:367
+#: crates/hv-app/ui/pages/assess.slint:388
 msgid "No comparison"
 msgstr "比較できません"
 
@@ -804,11 +812,11 @@ msgstr "比較できません"
 msgid "No editor is open."
 msgstr "開いているエディターはありません。"
 
-#: crates/hv-app/ui/pages/assess.slint:450
+#: crates/hv-app/ui/pages/assess.slint:472
 msgid "No findings of this severity."
 msgstr "この重大度の指摘はありません。"
 
-#: crates/hv-app/ui/pages/assess.slint:449
+#: crates/hv-app/ui/pages/assess.slint:471
 msgid "No findings. Every rule that applies passes."
 msgstr "指摘はありません。該当するルールはすべて合格です。"
 
@@ -816,7 +824,7 @@ msgstr "指摘はありません。該当するルールはすべて合格です
 msgid "No hook log yet: the hooks write .claude/state/hook-log.jsonl from their next decision once activity is on. A harness without .claude/hooks/lib/hook-log never writes it."
 msgstr "フックのログはまだありません。アクティビティをオンにすると、次の判定からフックが .claude/state/hook-log.jsonl に書き込みます。.claude/hooks/lib/hook-log がないハーネスは書き込みません。"
 
-#: crates/hv-app/ui/pages/harness.slint:481
+#: crates/hv-app/ui/pages/harness.slint:489
 msgid "No node matches."
 msgstr "一致するノードはありません。"
 
@@ -836,11 +844,11 @@ msgstr "リリースはまだ公開されていません。"
 msgid "No repository has activity on"
 msgstr "アクティビティがオンのリポジトリはありません"
 
-#: crates/hv-app/ui/pages/plan.slint:270
+#: crates/hv-app/ui/pages/plan.slint:271
 msgid "No task has this status."
 msgstr "この状態のタスクはありません。"
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:100
+#: crates/hv-app/ui/dialogs/op-plan.slint:101
 msgid "None of these exist yet. If one appears before the run, it is refused."
 msgstr "これらはまだ存在しません。実行前にどれかが現れた場合、実行は拒否されます。"
 
@@ -860,15 +868,15 @@ msgstr "まだ確認していません。"
 msgid "Not installed"
 msgstr "未インストール"
 
-#: crates/hv-app/ui/pages/skills.slint:317
+#: crates/hv-app/ui/pages/skills.slint:318
 msgid "Not installed yet"
 msgstr "まだインストールされていません"
 
-#: crates/hv-app/ui/pages/assess.slint:466
+#: crates/hv-app/ui/pages/assess.slint:488
 msgid "Not measured:"
 msgstr "未測定:"
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:113
+#: crates/hv-app/ui/dialogs/op-plan.slint:114
 msgid "Not ready to run"
 msgstr "まだ実行できません"
 
@@ -876,7 +884,7 @@ msgstr "まだ実行できません"
 msgid "Not saved"
 msgstr "保存されませんでした"
 
-#: crates/hv-app/ui/dialogs/reference.slint:97
+#: crates/hv-app/ui/dialogs/reference.slint:98
 msgid "Note"
 msgstr "メモ"
 
@@ -888,11 +896,11 @@ msgstr "何も保存できません"
 msgid "Nothing to save: the file would not change."
 msgstr "保存するものはありません。ファイルは変わりません。"
 
-#: crates/hv-app/ui/parts/detail.slint:184
+#: crates/hv-app/ui/parts/detail.slint:185
 msgid "Nothing to show"
 msgstr "表示するものはありません"
 
-#: crates/hv-app/ui/pages/skills.slint:241
+#: crates/hv-app/ui/pages/skills.slint:242
 msgid "Nothing to write"
 msgstr "書き込むものはありません"
 
@@ -900,7 +908,7 @@ msgstr "書き込むものはありません"
 msgid "Nothing to write: every file is already this version or kept as you changed it."
 msgstr "書き込むものはありません。すべてのファイルが既にこのバージョンか、変更したまま保持されています。"
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:90
+#: crates/hv-app/ui/dialogs/op-plan.slint:91
 msgid "Nothing: it only reads."
 msgstr "なし (読み取りのみ)"
 
@@ -948,11 +956,11 @@ msgstr "マスタープランを見るには、リポジトリを開いてくだ
 msgid "Open a repository to see the details of its harness."
 msgstr "ハーネスの詳細を見るには、リポジトリを開いてください。"
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:148
+#: crates/hv-app/ui/dialogs/op-plan.slint:149
 msgid "Open a terminal here"
 msgstr "ここでターミナルを開く"
 
-#: crates/hv-app/ui/pages/assess.slint:282
+#: crates/hv-app/ui/pages/assess.slint:303
 msgid "Open another repository"
 msgstr "別のリポジトリを開く"
 
@@ -960,7 +968,7 @@ msgstr "別のリポジトリを開く"
 msgid "Open folders:"
 msgstr "開いているフォルダー:"
 
-#: crates/hv-app/ui/pages/about.slint:119
+#: crates/hv-app/ui/pages/about.slint:120
 msgid "Open the download page"
 msgstr "ダウンロードページを開く"
 
@@ -968,7 +976,7 @@ msgstr "ダウンロードページを開く"
 msgid "Open the log"
 msgstr "ログを開く"
 
-#: crates/hv-app/ui/pages/activity.slint:226
+#: crates/hv-app/ui/pages/activity.slint:227
 msgid "Opening the repository..."
 msgstr "リポジトリを開いています..."
 
@@ -976,23 +984,23 @@ msgstr "リポジトリを開いています..."
 msgid "Operations"
 msgstr "操作"
 
-#: crates/hv-app/ui/pages/operations.slint:240
+#: crates/hv-app/ui/pages/operations.slint:241
 msgid "Output"
 msgstr "出力"
 
-#: crates/hv-app/ui/pages/assess.slint:311
+#: crates/hv-app/ui/pages/assess.slint:332
 msgid "Overall score {} out of 100"
 msgstr "総合スコア {}/100"
 
-#: crates/hv-app/ui/pages/assess.slint:375
+#: crates/hv-app/ui/pages/assess.slint:396
 msgid "Overall {0} before, {1} now"
 msgstr "総合: 以前 {0}、現在 {1}"
 
-#: crates/hv-app/ui/pages/plan.slint:282
+#: crates/hv-app/ui/pages/plan.slint:283
 msgid "Owner"
 msgstr "担当"
 
-#: crates/hv-app/ui/parts/detail.slint:239
+#: crates/hv-app/ui/parts/detail.slint:240
 msgid "Park it in .claude/disabled/; enabling restores it exactly"
 msgstr ".claude/disabled/ に退避 (有効にすると元どおりに戻ります)"
 
@@ -1004,7 +1012,7 @@ msgstr "agent-harness-bootstrap の一部です。含まれる他者の成果物
 msgid "Pending"
 msgstr "保留中"
 
-#: crates/hv-app/ui/pages/plan.slint:283
+#: crates/hv-app/ui/pages/plan.slint:284
 msgid "Phase"
 msgstr "フェーズ"
 
@@ -1028,19 +1036,19 @@ msgstr "プラグイン"
 msgid "Portable copy"
 msgstr "ポータブル版"
 
-#: crates/hv-app/ui/pages/plan.slint:284
+#: crates/hv-app/ui/pages/plan.slint:285
 msgid "Priority"
 msgstr "優先度"
 
-#: crates/hv-app/ui/pages/assess.slint:295
+#: crates/hv-app/ui/pages/assess.slint:316
 msgid "Purposes: {}"
 msgstr "目的: {}"
 
-#: crates/hv-app/ui/graph/canvas.slint:387
+#: crates/hv-app/ui/graph/canvas.slint:413
 msgid "Put every dragged node back where the layout places it"
 msgstr "ドラッグしたノードをすべてレイアウト上の位置に戻す"
 
-#: crates/hv-app/ui/pages/about.slint:115
+#: crates/hv-app/ui/pages/about.slint:116
 msgid "Put the previous version back; it starts the next time you open harness‑view"
 msgstr "以前のバージョンに戻します。次に harness‑view を開いたときに有効になります"
 
@@ -1052,11 +1060,11 @@ msgstr "Python 3 が見つかりません (python3、python、py -3)。スクリ
 msgid "Python 3 was not found."
 msgstr "Python 3 が見つかりません。"
 
-#: crates/hv-app/ui/parts/detail.slint:298
+#: crates/hv-app/ui/parts/detail.slint:299
 msgid "Raw"
 msgstr "原文"
 
-#: crates/hv-app/ui/pages/activity.slint:294
+#: crates/hv-app/ui/pages/activity.slint:295
 msgid "Read from the transcript just now; not kept anywhere."
 msgstr "たった今トランスクリプトから読み取りました。どこにも保存しません。"
 
@@ -1064,15 +1072,15 @@ msgstr "たった今トランスクリプトから読み取りました。どこ
 msgid "Reading the maps..."
 msgstr "マップを読み込んでいます..."
 
-#: crates/hv-app/ui/pages/plan.slint:150
+#: crates/hv-app/ui/pages/plan.slint:151
 msgid "Reading the plan..."
 msgstr "計画を読み込んでいます..."
 
-#: crates/hv-app/ui/pages/activity.slint:238
+#: crates/hv-app/ui/pages/activity.slint:239
 msgid "Reading this repository's activity..."
 msgstr "このリポジトリのアクティビティを読み込んでいます..."
 
-#: crates/hv-app/ui/pages/operations.slint:123
+#: crates/hv-app/ui/pages/operations.slint:124
 msgid "Reads only."
 msgstr "読み取りのみ。"
 
@@ -1092,7 +1100,7 @@ msgstr "ドキュメントグラフを再構築"
 msgid "Recent"
 msgstr "最近使ったもの"
 
-#: crates/hv-app/ui/pages/operations.slint:259
+#: crates/hv-app/ui/pages/operations.slint:260
 msgid "Recent runs"
 msgstr "最近の実行"
 
@@ -1112,7 +1120,7 @@ msgstr "仕様シートとインデックスを再生成"
 msgid "Reload"
 msgstr "再読み込み"
 
-#: crates/hv-app/ui/dialogs/reference.slint:44
+#: crates/hv-app/ui/dialogs/reference.slint:45
 msgid "Remove"
 msgstr "削除"
 
@@ -1120,7 +1128,7 @@ msgstr "削除"
 msgid "Removed: "
 msgstr "削除: "
 
-#: crates/hv-app/ui/parts/detail.slint:298
+#: crates/hv-app/ui/parts/detail.slint:299
 msgid "Rendered"
 msgstr "プレビュー"
 
@@ -1128,11 +1136,11 @@ msgstr "プレビュー"
 msgid "Renderer"
 msgstr "レンダラー"
 
-#: crates/hv-app/ui/parts/detail.slint:219
+#: crates/hv-app/ui/parts/detail.slint:220
 msgid "Reorder, switch off or retitle the command's steps"
 msgstr "コマンドのステップを並べ替え、オフにし、見出しを変更"
 
-#: crates/hv-app/ui/pages/skills.slint:190
+#: crates/hv-app/ui/pages/skills.slint:191
 msgid "Replace my changes too"
 msgstr "自分の変更も置き換える"
 
@@ -1152,15 +1160,15 @@ msgstr "要件 ID と、それを定義・引用するドキュメント。孤�
 msgid "Rescope seats, rules and hooks to how the repository is really worked."
 msgstr "席、ルール、フックの範囲を、リポジトリでの実際の作業に合わせて見直します。"
 
-#: crates/hv-app/ui/graph/canvas.slint:386
+#: crates/hv-app/ui/graph/canvas.slint:412
 msgid "Reset positions"
 msgstr "位置をリセット"
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:154
+#: crates/hv-app/ui/dialogs/op-plan.slint:155
 msgid "Run"
 msgstr "実行"
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:154
+#: crates/hv-app/ui/dialogs/op-plan.slint:155
 msgid "Run and write"
 msgstr "実行して書き込む"
 
@@ -1168,7 +1176,7 @@ msgstr "実行して書き込む"
 msgid "Running"
 msgstr "実行中"
 
-#: crates/hv-app/ui/pages/operations.slint:122
+#: crates/hv-app/ui/pages/operations.slint:123
 msgid "Runs nothing here: it shows the command for you to run."
 msgstr "ここでは何も実行しません。実行するコマンドを表示します。"
 
@@ -1196,7 +1204,7 @@ msgstr "スクリプトは {} で、アプリ同梱のコピーから実行し�
 msgid "Seat {}"
 msgstr "席 {}"
 
-#: crates/hv-app/ui/pages/operations.slint:142
+#: crates/hv-app/ui/pages/operations.slint:143
 msgid "See exactly what it runs and writes before it runs"
 msgstr "実行前に、何を実行し何を書き込むかを正確に確認"
 
@@ -1212,11 +1220,11 @@ msgstr "選択中:"
 msgid "Session {}"
 msgstr "セッション {}"
 
-#: crates/hv-app/ui/pages/activity.slint:255
+#: crates/hv-app/ui/pages/activity.slint:256
 msgid "Sessions"
 msgstr "セッション"
 
-#: crates/hv-app/ui/pages/activity.slint:193
+#: crates/hv-app/ui/pages/activity.slint:194
 msgid "Sessions, agents, tools and hook verdicts of this repository, read from this machine only"
 msgstr "このリポジトリのセッション、エージェント、ツール、フックの判定。このマシン上のデータだけを読み取ります。"
 
@@ -1240,35 +1248,35 @@ msgstr "設定、キャッシュ、ログの保存先です。移動するには
 msgid "Show a task's words on request"
 msgstr "要求時にタスクの本文を表示"
 
-#: crates/hv-app/ui/pages/assess.slint:228
+#: crates/hv-app/ui/pages/assess.slint:249
 msgid "Show in the harness"
 msgstr "ハーネスで表示"
 
-#: crates/hv-app/ui/pages/activity.slint:146
+#: crates/hv-app/ui/pages/activity.slint:147
 msgid "Show its task"
 msgstr "タスクを表示"
 
-#: crates/hv-app/ui/pages/operations.slint:141
+#: crates/hv-app/ui/pages/operations.slint:142
 msgid "Show the command"
 msgstr "コマンドを表示"
 
-#: crates/hv-app/ui/parts/detail.slint:299
+#: crates/hv-app/ui/parts/detail.slint:300
 msgid "Show the file rendered"
 msgstr "ファイルをプレビュー表示"
 
-#: crates/hv-app/ui/parts/detail.slint:299
+#: crates/hv-app/ui/parts/detail.slint:300
 msgid "Show the file's text as it is"
 msgstr "ファイルのテキストをそのまま表示"
 
-#: crates/hv-app/ui/pages/assess.slint:479
+#: crates/hv-app/ui/pages/assess.slint:501
 msgid "Show the rubric"
 msgstr "ルーブリックを表示"
 
-#: crates/hv-app/ui/pages/plan.slint:105
+#: crates/hv-app/ui/pages/plan.slint:106
 msgid "Show {} in the harness"
 msgstr "ハーネスで {} を表示"
 
-#: crates/hv-app/ui/pages/about.slint:98
+#: crates/hv-app/ui/pages/about.slint:99
 msgid "Shows what changes, then downloads, verifies and installs it"
 msgstr "変更内容を示してから、ダウンロード、検証、インストールを行います"
 
@@ -1276,7 +1284,7 @@ msgstr "変更内容を示してから、ダウンロード、検証、インス
 msgid "Skills"
 msgstr "スキル"
 
-#: crates/hv-app/ui/pages/about.slint:109
+#: crates/hv-app/ui/pages/about.slint:110
 msgid "Skip this version"
 msgstr "このバージョンをスキップ"
 
@@ -1300,15 +1308,15 @@ msgstr "ステージ"
 msgid "State"
 msgstr "状態"
 
-#: crates/hv-app/ui/pages/plan.slint:285
+#: crates/hv-app/ui/pages/plan.slint:286
 msgid "Status"
 msgstr "状態"
 
-#: crates/hv-app/ui/dialogs/steps.slint:26
+#: crates/hv-app/ui/dialogs/steps.slint:27
 msgid "Step {} is on"
 msgstr "ステップ {} はオン"
 
-#: crates/hv-app/ui/dialogs/steps.slint:68
+#: crates/hv-app/ui/dialogs/steps.slint:69
 msgid "Step {} text"
 msgstr "ステップ {} の文面"
 
@@ -1316,7 +1324,7 @@ msgstr "ステップ {} の文面"
 msgid "Steps of /{}"
 msgstr "/{} のステップ"
 
-#: crates/hv-app/ui/pages/activity.slint:199
+#: crates/hv-app/ui/pages/activity.slint:200
 msgid "Stops reading and deletes what was kept for this repository"
 msgstr "読み取りを止め、このリポジトリについて保存したものを削除します"
 
@@ -1324,15 +1332,15 @@ msgstr "読み取りを止め、このリポジトリについて保存したも
 msgid "TIERS"
 msgstr "TIERS"
 
-#: crates/hv-app/ui/pages/plan.slint:280
+#: crates/hv-app/ui/pages/plan.slint:281
 msgid "Task"
 msgstr "タスク"
 
-#: crates/hv-app/ui/pages/activity.slint:288
+#: crates/hv-app/ui/pages/activity.slint:289
 msgid "Task of {}"
 msgstr "{} のタスク"
 
-#: crates/hv-app/ui/pages/plan.slint:250
+#: crates/hv-app/ui/pages/plan.slint:251
 msgid "Tasks"
 msgstr "タスク"
 
@@ -1344,7 +1352,7 @@ msgstr "アーカイブに {} がありません。"
 msgid "The archive holds an unexpected entry: {}"
 msgstr "アーカイブに想定外のエントリがあります: {}"
 
-#: crates/hv-app/ui/pages/plan.slint:202
+#: crates/hv-app/ui/pages/plan.slint:203
 msgid "The board is consistent"
 msgstr "ボードに矛盾はありません"
 
@@ -1352,11 +1360,11 @@ msgstr "ボードに矛盾はありません"
 msgid "The board's rows, all of them or those in one state."
 msgstr "ボードの行を、すべてまたは指定した状態のものだけ表示します。"
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:69
+#: crates/hv-app/ui/dialogs/op-plan.slint:70
 msgid "The command"
 msgstr "コマンド"
 
-#: crates/hv-app/ui/pages/skills.slint:251
+#: crates/hv-app/ui/pages/skills.slint:252
 msgid "The copies of both skills in each tool, against this app's version {}"
 msgstr "各ツールにある両スキルのコピーと、このアプリのバージョン {} との比較"
 
@@ -1400,7 +1408,7 @@ msgstr "ウィンドウの表示言語です。すぐに切り替わります。
 msgid "The last hour"
 msgstr "直近1時間"
 
-#: crates/hv-app/ui/pages/assess.slint:299
+#: crates/hv-app/ui/pages/assess.slint:320
 msgid "The last rebuild failed"
 msgstr "前回の再構築に失敗しました"
 
@@ -1428,15 +1436,15 @@ msgstr "新しい harness-view が想定したバージョン ({}) を報告し�
 msgid "The new version starts the next time you open harness‑view."
 msgstr "新しいバージョンは、次に harness‑view を開いたときに有効になります。"
 
-#: crates/hv-app/ui/pages/plan.slint:341
+#: crates/hv-app/ui/pages/plan.slint:342
 msgid "The plan as written"
 msgstr "計画の原文"
 
-#: crates/hv-app/ui/pages/plan.slint:178
+#: crates/hv-app/ui/pages/plan.slint:179
 msgid "The plan cannot be shown"
 msgstr "計画を表示できません"
 
-#: crates/hv-app/ui/pages/plan.slint:269
+#: crates/hv-app/ui/pages/plan.slint:270
 msgid "The plan has no task index with a Task and a Status column."
 msgstr "計画に、Task 列と Status 列を持つタスク一覧がありません。"
 
@@ -1500,7 +1508,7 @@ msgstr "コードグラフはまだありません"
 msgid "There is no docs graph yet"
 msgstr "ドキュメントグラフはまだありません"
 
-#: crates/hv-app/ui/pages/skills.slint:183
+#: crates/hv-app/ui/pages/skills.slint:184
 msgid "They differ from this version and from what harness‑view installed, so they may hold your own edits. They are kept unless you choose otherwise."
 msgstr "このバージョンとも harness‑view がインストールした内容とも異なるため、手作業で編集された可能性があります。置き換えを指定しない限り保持します。"
 
@@ -1508,15 +1516,15 @@ msgstr "このバージョンとも harness‑view がインストールした�
 msgid "This build has no release key, so it cannot verify an update."
 msgstr "このビルドにはリリース鍵がないため、更新を検証できません。"
 
-#: crates/hv-app/ui/dialogs/steps.slint:119
+#: crates/hv-app/ui/dialogs/steps.slint:120
 msgid "This command has no numbered steps to edit."
 msgstr "このコマンドには、編集できる番号付きのステップがありません。"
 
-#: crates/hv-app/ui/dialogs/steps.slint:119
+#: crates/hv-app/ui/dialogs/steps.slint:120
 msgid "This command has no numbered steps to edit:"
 msgstr "このコマンドには、編集できる番号付きのステップがありません:"
 
-#: crates/hv-app/ui/pages/about.slint:138
+#: crates/hv-app/ui/pages/about.slint:139
 msgid "This copy"
 msgstr "このインストール"
 
@@ -1568,7 +1576,7 @@ msgstr "バイナリファイル ({} バイト) のため表示しません。"
 msgid "This item is protected."
 msgstr "この項目は保護されています。"
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:108
+#: crates/hv-app/ui/dialogs/op-plan.slint:109
 msgid "This needs a person's judgment, so the app runs nothing. Run the command in a terminal in the repository."
 msgstr "人の判断が必要なため、アプリは何も実行しません。リポジトリのターミナルでコマンドを実行してください。"
 
@@ -1580,11 +1588,11 @@ msgstr "このポータブル版はデータフォルダー {} に書き込め�
 msgid "This repository"
 msgstr "このリポジトリ"
 
-#: crates/hv-app/ui/pages/assess.slint:280
+#: crates/hv-app/ui/pages/assess.slint:301
 msgid "This repository cannot be assessed"
 msgstr "このリポジトリは評価できません"
 
-#: crates/hv-app/ui/pages/harness.slint:310
+#: crates/hv-app/ui/pages/harness.slint:311
 msgid "This repository cannot be drawn"
 msgstr "このリポジトリは描画できません"
 
@@ -1608,27 +1616,27 @@ msgstr "このリポジトリには {} がありません。リポジトリの�
 msgid "This repository's harness has no {}. Run /harness-update to bring it to the version this operation works with."
 msgstr "このリポジトリのハーネスには {} がありません。/harness-update を実行して、この操作に対応するバージョンにしてください。"
 
-#: crates/hv-app/ui/pages/activity.slint:279
+#: crates/hv-app/ui/pages/activity.slint:280
 msgid "This session started no agents."
 msgstr "このセッションはエージェントを起動していません。"
 
-#: crates/hv-app/ui/dialogs/steps.slint:87
+#: crates/hv-app/ui/dialogs/steps.slint:88
 msgid "This step closes the comment around the steps before it, so it stays on."
 msgstr "このステップは前のステップを囲むコメントを閉じているため、オンのままにします。"
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:119
+#: crates/hv-app/ui/dialogs/op-plan.slint:120
 msgid "This touches hooks, settings.json or a guard. To go on, type:"
 msgstr "フック、settings.json、ガードのいずれかに触れる操作です。続けるには次のとおり入力してください:"
 
-#: crates/hv-app/ui/pages/about.slint:59
+#: crates/hv-app/ui/pages/about.slint:60
 msgid "This version was withdrawn"
 msgstr "このバージョンは取り下げられました"
 
-#: crates/hv-app/ui/pages/plan.slint:281
+#: crates/hv-app/ui/pages/plan.slint:282
 msgid "Title"
 msgstr "タイトル"
 
-#: crates/hv-app/ui/pages/activity.slint:133
+#: crates/hv-app/ui/pages/activity.slint:134
 msgid "Tokens"
 msgstr "トークン"
 
@@ -1636,19 +1644,19 @@ msgstr "トークン"
 msgid "Too large to read node by node: folded by top‑level folder. Click a folder to open it."
 msgstr "ノード単位で読むには大きすぎるため、最上位フォルダーごとに折りたたんでいます。フォルダーをクリックすると展開します。"
 
-#: crates/hv-app/ui/dialogs/reference.slint:57
+#: crates/hv-app/ui/dialogs/reference.slint:58
 msgid "Tool"
 msgstr "ツール"
 
-#: crates/hv-app/ui/dialogs/reference.slint:83
+#: crates/hv-app/ui/dialogs/reference.slint:84
 msgid "Tool name"
 msgstr "ツール名"
 
-#: crates/hv-app/ui/dialogs/roster.slint:69
+#: crates/hv-app/ui/dialogs/roster.slint:70
 msgid "Tools"
 msgstr "ツール"
 
-#: crates/hv-app/ui/dialogs/reference.slint:73
+#: crates/hv-app/ui/dialogs/reference.slint:74
 msgid "Tools of this vendor"
 msgstr "このベンダーのツール"
 
@@ -1656,7 +1664,7 @@ msgstr "このベンダーのツール"
 msgid "Tune the harness"
 msgstr "ハーネスを調整"
 
-#: crates/hv-app/ui/pages/activity.slint:198
+#: crates/hv-app/ui/pages/activity.slint:199
 msgid "Turn off"
 msgstr "オフにする"
 
@@ -1664,7 +1672,7 @@ msgstr "オフにする"
 msgid "Turn on activity for the open repository first, on the Activity page."
 msgstr "まず「アクティビティ」ページで、開いているリポジトリのアクティビティをオンにしてください。"
 
-#: crates/hv-app/ui/pages/activity.slint:184
+#: crates/hv-app/ui/pages/activity.slint:185
 msgid "Turn on activity for this repository"
 msgstr "このリポジトリのアクティビティをオンにする"
 
@@ -1712,11 +1720,11 @@ msgstr "{} に更新"
 msgid "Update {} available"
 msgstr "更新 {} を利用できます"
 
-#: crates/hv-app/ui/pages/about.slint:63
+#: crates/hv-app/ui/pages/about.slint:64
 msgid "Updates"
 msgstr "更新"
 
-#: crates/hv-app/ui/pages/about.slint:150
+#: crates/hv-app/ui/pages/about.slint:151
 msgid "Updates are checked against a manifest signed with the project's release key. A download whose size or SHA‑256 differs from it is never installed."
 msgstr "更新は、プロジェクトのリリース鍵で署名されたマニフェストと照合します。サイズや SHA‑256 が一致しないダウンロードはインストールしません。"
 
@@ -1728,7 +1736,7 @@ msgstr "更新をお勧めします。"
 msgid "Updating: {}%"
 msgstr "更新中: {}%"
 
-#: crates/hv-app/ui/dialogs/reference.slint:63
+#: crates/hv-app/ui/dialogs/reference.slint:64
 msgid "Vendor"
 msgstr "ベンダー"
 
@@ -1736,7 +1744,7 @@ msgstr "ベンダー"
 msgid "Verifying and installing version {}..."
 msgstr "バージョン {} を検証してインストールしています..."
 
-#: crates/hv-app/ui/pages/about.slint:140
+#: crates/hv-app/ui/pages/about.slint:141
 msgid "Version"
 msgstr "バージョン"
 
@@ -1796,11 +1804,11 @@ msgstr "バージョン {}。バージョン情報を開く"
 msgid "Waiting for output."
 msgstr "出力を待っています。"
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:88
+#: crates/hv-app/ui/dialogs/op-plan.slint:89
 msgid "What it may write"
 msgstr "書き込む可能性があるもの"
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:69
+#: crates/hv-app/ui/dialogs/op-plan.slint:70
 msgid "What runs"
 msgstr "実行するもの"
 
@@ -1808,15 +1816,15 @@ msgstr "実行するもの"
 msgid "What the save changes in {}"
 msgstr "保存で {} に加わる変更"
 
-#: crates/hv-app/ui/dialogs/reference.slint:106
+#: crates/hv-app/ui/dialogs/reference.slint:107
 msgid "What the save records in {}"
 msgstr "保存で {} に記録される内容"
 
-#: crates/hv-app/ui/dialogs/steps.slint:132
+#: crates/hv-app/ui/dialogs/steps.slint:133
 msgid "What the step does; @ or a backtick suggests names and paths"
 msgstr "ステップの内容。@ かバッククォートで名前とパスを補完します"
 
-#: crates/hv-app/ui/pages/about.slint:127
+#: crates/hv-app/ui/pages/about.slint:128
 msgid "What version {} brings"
 msgstr "バージョン {} の内容"
 
@@ -1824,7 +1832,7 @@ msgstr "バージョン {} の内容"
 msgid "When the app starts, copies older than this version are updated. A copy with files you changed is left for you to review on the Skills page."
 msgstr "アプリの起動時に、このバージョンより古いコピーを更新します。変更したファイルがあるコピーはそのままにし、「スキル」ページで確認できるようにします。"
 
-#: crates/hv-app/ui/pages/activity.slint:160
+#: crates/hv-app/ui/pages/activity.slint:161
 msgid "When you turn it on, this app reads these files while this page is on screen. It keeps ids, agent types, models, tool names, token counts and times; never prompts, replies or tool output. The choice is stored in this app's own settings, not in the repository."
 msgstr "オンにすると、このページが表示されている間、アプリがこれらのファイルを読み取ります。保持するのは ID、エージェントの種類、モデル、ツール名、トークン数、時刻だけで、プロンプト、応答、ツールの出力は保持しません。この選択はリポジトリではなく、このアプリ自身の設定に保存されます。"
 
@@ -1844,12 +1852,12 @@ msgstr "仕様から確認シートとエージェント用インデックスを
 msgid "Write the harness graph"
 msgstr "ハーネスグラフを書き出す"
 
-#: crates/hv-app/ui/pages/skills.slint:241
+#: crates/hv-app/ui/pages/skills.slint:242
 msgid "Write {n} file"
 msgid_plural "Write {n} files"
 msgstr[0] "{n}件を書き込む"
 
-#: crates/hv-app/ui/pages/operations.slint:124
+#: crates/hv-app/ui/pages/operations.slint:125
 msgid "Writes {}"
 msgstr "書き込み先: {}"
 
@@ -1861,7 +1869,7 @@ msgstr "はい"
 msgid "Yes, but HV_HOME decides the data folder"
 msgstr "はい (ただしデータフォルダーは HV_HOME で決まります)"
 
-#: crates/hv-app/ui/pages/about.slint:86
+#: crates/hv-app/ui/pages/about.slint:87
 msgid "You chose to skip this version; a newer one will be announced again."
 msgstr "このバージョンはスキップしました。より新しいバージョンが出たら、またお知らせします。"
 
@@ -1873,11 +1881,11 @@ msgstr "変更を保持"
 msgid "Your change is replaced"
 msgstr "変更を置き換え"
 
-#: crates/hv-app/ui/graph/canvas.slint:369
+#: crates/hv-app/ui/graph/canvas.slint:395
 msgid "Zoom in (+)"
 msgstr "拡大 (+)"
 
-#: crates/hv-app/ui/graph/canvas.slint:375
+#: crates/hv-app/ui/graph/canvas.slint:401
 msgid "Zoom out (-)"
 msgstr "縮小 (-)"
 
@@ -1885,7 +1893,7 @@ msgstr "縮小 (-)"
 msgid "agent"
 msgstr "エージェント"
 
-#: crates/hv-app/ui/graph/canvas.slint:330
+#: crates/hv-app/ui/graph/canvas.slint:337
 msgid "blocked"
 msgstr "ブロック中"
 
@@ -1933,7 +1941,7 @@ msgstr "ドキュメント"
 msgid "docs"
 msgstr "ドキュメント"
 
-#: crates/hv-app/ui/graph/canvas.slint:330
+#: crates/hv-app/ui/graph/canvas.slint:337
 msgid "done"
 msgstr "完了"
 
@@ -1945,7 +1953,7 @@ msgstr "強制する"
 msgid "escalates"
 msgstr "エスカレートする"
 
-#: crates/hv-app/ui/pages/operations.slint:277
+#: crates/hv-app/ui/pages/operations.slint:278
 msgid "exit {}"
 msgstr "終了コード {}"
 
@@ -1957,7 +1965,7 @@ msgstr "終了コード {}、{}"
 msgid "failed"
 msgstr "失敗"
 
-#: crates/hv-app/ui/pages/assess.slint:380
+#: crates/hv-app/ui/pages/assess.slint:402
 msgid "fixed"
 msgstr "解消"
 
@@ -1981,11 +1989,11 @@ msgstr "harness-view は最新です。"
 msgid "harness-view {} (in process)"
 msgstr "harness-view {} (プロセス内)"
 
-#: crates/hv-app/ui/pages/about.slint:54
+#: crates/hv-app/ui/pages/about.slint:55
 msgid "harness‑view {}"
 msgstr "harness‑view {}"
 
-#: crates/hv-app/ui/pages/assess.slint:95
+#: crates/hv-app/ui/pages/assess.slint:96
 msgid "high"
 msgstr "高"
 
@@ -2001,7 +2009,7 @@ msgstr "人"
 msgid "imports"
 msgstr "取り込む"
 
-#: crates/hv-app/ui/pages/assess.slint:96
+#: crates/hv-app/ui/pages/assess.slint:97
 msgid "info"
 msgstr "情報"
 
@@ -2017,15 +2025,15 @@ msgstr "呼び出す"
 msgid "just now"
 msgstr "たった今"
 
-#: crates/hv-app/ui/pages/activity.slint:259
+#: crates/hv-app/ui/pages/activity.slint:260
 msgid "live"
 msgstr "ライブ"
 
-#: crates/hv-app/ui/pages/assess.slint:96
+#: crates/hv-app/ui/pages/assess.slint:97
 msgid "low"
 msgstr "低"
 
-#: crates/hv-app/ui/pages/assess.slint:95
+#: crates/hv-app/ui/pages/assess.slint:96
 msgid "medium"
 msgstr "中"
 
@@ -2037,11 +2045,11 @@ msgstr "モジュール"
 msgid "move {} to {}"
 msgstr "{} を {} に移動"
 
-#: crates/hv-app/ui/pages/assess.slint:154
+#: crates/hv-app/ui/pages/assess.slint:175
 msgid "n/a"
 msgstr "n/a"
 
-#: crates/hv-app/ui/pages/assess.slint:380
+#: crates/hv-app/ui/pages/assess.slint:402
 msgid "new"
 msgstr "新規"
 
@@ -2057,7 +2065,7 @@ msgstr "なし"
 msgid "not built"
 msgstr "未作成"
 
-#: crates/hv-app/ui/pages/assess.slint:161
+#: crates/hv-app/ui/pages/assess.slint:182
 msgid "nothing to assess"
 msgstr "評価対象なし"
 
@@ -2069,7 +2077,7 @@ msgstr "改行コードのみの変更"
 msgid "out of date"
 msgstr "古い"
 
-#: crates/hv-app/ui/pages/assess.slint:314
+#: crates/hv-app/ui/pages/assess.slint:335
 msgid "overall, out of 100"
 msgstr "総合 (100点満点)"
 
@@ -2141,7 +2149,7 @@ msgstr "振り分ける"
 msgid "rule"
 msgstr "ルール"
 
-#: crates/hv-app/ui/graph/canvas.slint:329
+#: crates/hv-app/ui/graph/canvas.slint:336
 msgid "running"
 msgstr "実行中"
 
@@ -2153,7 +2161,7 @@ msgstr "実行する"
 msgid "script"
 msgstr "スクリプト"
 
-#: crates/hv-app/ui/pages/activity.slint:115
+#: crates/hv-app/ui/pages/activity.slint:116
 msgid "seat {}"
 msgstr "席 {}"
 
@@ -2197,7 +2205,7 @@ msgstr "タスク"
 msgid "the default"
 msgstr "既定"
 
-#: crates/hv-app/ui/pages/plan.slint:119
+#: crates/hv-app/ui/pages/plan.slint:120
 msgid "the task file says {}"
 msgstr "タスクファイルでは {}"
 
@@ -2221,7 +2229,7 @@ msgstr "読み取り不可"
 msgid "uses"
 msgstr "使う"
 
-#: crates/hv-app/ui/graph/canvas.slint:329
+#: crates/hv-app/ui/graph/canvas.slint:336
 msgid "waiting"
 msgstr "待機中"
 
@@ -2233,19 +2241,19 @@ msgstr "書き込みに失敗しました: {}"
 msgid "wrote {}"
 msgstr "{} を書き込みました"
 
-#: crates/hv-app/ui/pages/assess.slint:357
+#: crates/hv-app/ui/pages/assess.slint:377
 msgid "{0} (x{1}, effort {2}, overall after {3})"
 msgstr "{0} ({1}件、effort {2}、修⁠正⁠後⁠の⁠総⁠合 {3})"
 
-#: crates/hv-app/ui/pages/plan.slint:330
+#: crates/hv-app/ui/pages/plan.slint:331
 msgid "{0} - phase {1} - {2}"
 msgstr "{0} - フェーズ {1} - {2}"
 
-#: crates/hv-app/ui/pages/harness.slint:325
+#: crates/hv-app/ui/pages/harness.slint:326
 msgid "{0} nodes shown, {1} hidden by the legend"
 msgstr "{0}個のノードを表示、{1}個は凡例で非表示"
 
-#: crates/hv-app/ui/parts/detail.slint:107
+#: crates/hv-app/ui/parts/detail.slint:108
 msgid "{0} {1}"
 msgstr "{0} {1}"
 
@@ -2257,21 +2265,21 @@ msgstr "{0}: ノード {1}、エッジ {2}"
 msgid "{0}: {1} nodes and {2} edges, folded into {3} parts"
 msgstr "{0}: ノード {1}、エッジ {2} ({3}グループに折りたたみ)"
 
-#: crates/hv-app/ui/parts/detail.slint:107
+#: crates/hv-app/ui/parts/detail.slint:108
 msgid "{1} {0} this"
 msgstr "{1} から {0}"
 
-#: crates/hv-app/ui/pages/skills.slint:182
+#: crates/hv-app/ui/pages/skills.slint:183
 msgid "{n} file changed here"
 msgid_plural "{n} files changed here"
 msgstr[0] "ローカルで変更されたファイル: {n}件"
 
-#: crates/hv-app/ui/pages/assess.slint:161
+#: crates/hv-app/ui/pages/assess.slint:182
 msgid "{n} finding"
 msgid_plural "{n} findings"
 msgstr[0] "指摘 {n}件"
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:26
+#: crates/hv-app/ui/dialogs/op-plan.slint:27
 msgid "{} (optional)"
 msgstr "{} (省略可)"
 
@@ -2327,7 +2335,7 @@ msgstr "{} は存在しないか、読み取れません。"
 msgid "{} earlier lines are not kept."
 msgstr "それより前の{}行は保持していません。"
 
-#: crates/hv-app/ui/dialogs/op-plan.slint:101
+#: crates/hv-app/ui/dialogs/op-plan.slint:102
 msgid "{} files there now were fingerprinted. If any changes before the run, it is refused."
 msgstr "現在そこにある{}件のファイルのハッシュを記録しました。実行前にどれかが変わると、実行は拒否されます。"
 
@@ -2391,7 +2399,7 @@ msgstr "{} は必須です。"
 msgid "{} is {} KB, over what the preview reads."
 msgstr "{} は {} KB あり、プレビューで読める大きさを超えています。"
 
-#: crates/hv-app/ui/pages/harness.slint:379
+#: crates/hv-app/ui/pages/harness.slint:380
 msgid "{} matches"
 msgstr "{}件一致"
 
@@ -2399,7 +2407,7 @@ msgstr "{}件一致"
 msgid "{} min ago"
 msgstr "{}分前"
 
-#: crates/hv-app/ui/pages/harness.slint:326
+#: crates/hv-app/ui/pages/harness.slint:327
 msgid "{} nodes"
 msgstr "{}個のノード"
 
@@ -2443,7 +2451,7 @@ msgstr "{}。下のコマンドで作り直してください。"
 msgid "{}. Open About"
 msgstr "{}。バージョン情報を開く"
 
-#: crates/hv-app/ui/pages/assess.slint:154
+#: crates/hv-app/ui/pages/assess.slint:175
 msgid "{}/100"
 msgstr "{}/100"
 
