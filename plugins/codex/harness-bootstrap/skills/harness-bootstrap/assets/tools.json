@@ -1,0 +1,897 @@
+{
+  "losses": {
+    "commands-antigravity": {
+      "en": "Antigravity replaced its workflows with skills, and the pages read name no place for project commands. The commands in .claude/commands/ are not available.",
+      "ja": "Antigravity はワークフローをスキルに置き換えており、確認したページにプロジェクトのコマンドの置き場所の記載はありません。.claude/commands/ のコマンドは使えません。"
+    },
+    "commands-codex": {
+      "en": "Codex keeps custom prompts in each user's own folder and calls them deprecated. The commands in .claude/commands/ are not available.",
+      "ja": "Codex のカスタムプロンプトは各ユーザーのフォルダーに置かれ、非推奨とされています。.claude/commands/ のコマンドは使えません。"
+    },
+    "commands-copilot": {
+      "en": "VS Code reads prompt files in .github/prompts/ only in its Local harness, which its page calls deprecated. This version of the harness writes nothing there.",
+      "ja": "VS Code が .github/prompts/ のプロンプトファイルを読むのは、ページで非推奨とされている Local ハーネスだけです。このバージョンのハーネスは、そこに何も書き込みません。"
+    },
+    "commands-cursor": {
+      "en": "The pages read name no folder for project commands. Whether Cursor reads .claude/commands/ is not stated.",
+      "ja": "確認したページに、プロジェクトのコマンドのフォルダーの記載はありません。Cursor が .claude/commands/ を読むかどうかは記載されていません。"
+    },
+    "commands-devin": {
+      "en": "Devin's page says it does not import slash commands. The commands in .claude/commands/ are not available.",
+      "ja": "Devin のページには、スラッシュコマンドは取り込まないと書かれています。.claude/commands/ のコマンドは使えません。"
+    },
+    "contract-copilot": {
+      "en": "Not every Copilot surface reads AGENTS.md. GitHub's page lists which ones do.",
+      "ja": "Copilot のすべての画面が AGENTS.md を読むわけではありません。どれが読むかは GitHub のページに記載されています。"
+    },
+    "deny-antigravity": {
+      "en": "The page read puts permission lists in each user's settings and names no file in the repository, so the deny list is not carried over.",
+      "ja": "確認したページでは権限のリストは各ユーザーの設定にあり、リポジトリ内のファイルの記載はないため、拒否リストは引き継がれません。"
+    },
+    "deny-codex": {
+      "en": "The deny list in .claude/settings.json is not carried over. Codex has command rules of its own in .codex/rules/, which its page calls experimental.",
+      "ja": ".claude/settings.json の拒否リストは引き継がれません。Codex には .codex/rules/ に独自のコマンドルールがあり、ページでは実験的とされています。"
+    },
+    "deny-cursor": {
+      "en": "The page read describes lists of what may run without approval in .cursor/permissions.json, and no list of what is denied. The deny list is not carried over.",
+      "ja": "確認したページにあるのは、.cursor/permissions.json の「承認なしで実行できるもの」のリストで、拒否のリストの記載はありません。拒否リストは引き継がれません。"
+    },
+    "deny-not-stated": {
+      "en": "The pages read name no deny list in the repository for this tool. The deny list in .claude/settings.json is not carried over.",
+      "ja": "確認したページに、このツールのリポジトリ内の拒否リストの記載はありません。.claude/settings.json の拒否リストは引き継がれません。"
+    },
+    "devin-not-imported": {
+      "en": "Devin's page says it does not import this part of a Claude Code setup. It has a place of its own, and this version of the harness writes nothing there for it.",
+      "ja": "Devin のページには、Claude Code の設定のこの部分は取り込まないと書かれています。専用の置き場所がありますが、このバージョンのハーネスは Devin 用には何も書き込みません。"
+    },
+    "guards-antigravity": {
+      "en": "This version of the harness writes no .agents/hooks.json. Antigravity also goes on with a call when a guard fails to start, times out or gives an answer it does not understand.",
+      "ja": "このバージョンのハーネスは .agents/hooks.json を書き込みません。また Antigravity は、ガードが起動しない、時間切れになる、応答を解釈できない場合、呼び出しをそのまま続けます。"
+    },
+    "guards-codex": {
+      "en": "The porter registers the guards that read a shell command, and for file edits only the guard for secrets. The other hooks are not carried over.",
+      "ja": "移植スクリプトが登録するのは、シェルコマンドを読むガードと、ファイル編集に対しては機密情報のガードだけです。その他のフックは引き継がれません。"
+    },
+    "guards-copilot": {
+      "en": "The cloud agent reads hooks only from .github/hooks/, and this version of the harness writes none there.",
+      "ja": "クラウドエージェントがフックを読むのは .github/hooks/ だけで、このバージョンのハーネスはそこに何も書き込みません。"
+    },
+    "guards-cursor": {
+      "en": "The porter's guards run before a shell command and a file read. An edit is checked only after it happened. The guard for starting agents is not carried over.",
+      "ja": "移植スクリプトのガードは、シェルコマンドとファイル読み取りの前に動きます。編集は行われた後にしか確認されません。エージェント起動のガードは引き継がれません。"
+    },
+    "guards-devin": {
+      "en": "Devin has a hook file of its own, and this version of the harness writes none. It can run the hooks in .claude/settings.json instead; whether each guard understands Devin's input has not been checked.",
+      "ja": "Devin には専用のフックファイルがあり、このバージョンのハーネスは書き込みません。代わりに .claude/settings.json のフックを動かせますが、各ガードが Devin の入力を解釈できるかは確認していません。"
+    },
+    "guards-opencode": {
+      "en": "The pages read name no hook file. A plugin can deny a call, and this version of the harness writes none, so its guards do not run here.",
+      "ja": "確認したページにフックファイルの記載はありません。プラグインで呼び出しを拒否できますが、このバージョンのハーネスはプラグインを書き込まないため、ハーネスのガードはここでは動きません。"
+    },
+    "own-place": {
+      "en": "The page read names a place of this tool's own for this and does not mention the harness's files. This version of the harness writes nothing there.",
+      "ja": "確認したページは、このツール専用の置き場所を示しており、ハーネスのファイルには触れていません。このバージョンのハーネスは、そこに何も書き込みません。"
+    },
+    "rules-not-scoped": {
+      "en": "The pages read name no rules that attach by path for this tool. If AGENTS.md names the rules in .claude/rules/, the model may open them, but nothing loads them for it.",
+      "ja": "確認したページには、このツールのパス単位のルールの記載がありません。AGENTS.md が .claude/rules/ のルールに触れていればモデルが開くことはありますが、自動では読み込まれません。"
+    },
+    "seats-antigravity": {
+      "en": "The page read names .agents/agents/ and does not mention .claude/agents/. This version of the harness writes nothing there. The fields it lists include a tool list with names of its own and a model tier, but no turn limit.",
+      "ja": "確認したページは .agents/agents/ を示しており、.claude/agents/ には触れていません。このバージョンのハーネスは、そこに何も書き込みません。記載されている項目に独自の名前によるツールの一覧とモデルの段階はありますが、ターン数の上限はありません。"
+    },
+    "seats-codex": {
+      "en": "The page read names .codex/agents/ and does not mention .claude/agents/. This version of the harness writes nothing there. The fields it lists include a model, but no tool list and no turn limit.",
+      "ja": "確認したページは .codex/agents/ を示しており、.claude/agents/ には触れていません。このバージョンのハーネスは、そこに何も書き込みません。記載されている項目にモデルはありますが、ツールの一覧とターン数の上限はありません。"
+    },
+    "seats-cursor": {
+      "en": "Cursor reads .claude/agents/ itself. The fields its page lists include a model and `readonly`, but no tool list and no turn limit, so those limits of a seat are not known to hold here.",
+      "ja": "Cursor は .claude/agents/ をそのまま読みます。ページに記載されている項目にモデルと `readonly` はありますが、ツールの一覧とターン数の上限はないため、エージェントのこれらの制限がここで効くとは確認できません。"
+    },
+    "seats-opencode": {
+      "en": "The page read names .opencode/agents/ and does not mention .claude/agents/. This version of the harness writes nothing there. Model, permissions and a step limit have a place, in a format of its own.",
+      "ja": "確認したページは .opencode/agents/ を示しており、.claude/agents/ には触れていません。このバージョンのハーネスは、そこに何も書き込みません。モデル、権限、ステップ数の上限は、独自の形式で指定できます。"
+    }
+  },
+  "machine": {
+    "antigravity-trust": {
+      "en": "Antigravity blocks .agents/hooks.json and .agents/agents/ until every folder of the project is trusted.",
+      "ja": "Antigravity は、プロジェクトのすべてのフォルダーが信頼されるまで .agents/hooks.json と .agents/agents/ をブロックします。"
+    },
+    "codex-review": {
+      "en": "Codex skips a project hook until you have reviewed it with /hooks, and skips it again after it changes.",
+      "ja": "Codex は、/hooks で確認するまでプロジェクトのフックを飛ばし、フックが変わると再び飛ばします。"
+    },
+    "codex-trust": {
+      "en": "Codex loads .codex/ only in a project that you have marked as trusted.",
+      "ja": "Codex が .codex/ を読み込むのは、信頼済みにしたプロジェクトだけです。"
+    },
+    "copilot-cli": {
+      "en": "True for Copilot CLI only. The cloud agent does not read .claude/settings.json.",
+      "ja": "Copilot CLI でだけ有効です。クラウドエージェントは .claude/settings.json を読みません。"
+    },
+    "copilot-skills": {
+      "en": "GitHub's page lists .claude/skills/. VS Code's page lists only .github/skills/ for its Copilot harness, so it depends on where Copilot runs.",
+      "ja": "GitHub のページには .claude/skills/ が記載されています。VS Code のページでは Copilot ハーネスが読むのは .github/skills/ だけなので、Copilot を動かす場所によります。"
+    },
+    "cursor-import": {
+      "en": "True only while Cursor's setting \"Include Third-Party Plugins, Skills, and Other Configs\" is on. It is on by default and is not in the repository.",
+      "ja": "Cursor の設定「Include Third-Party Plugins, Skills, and Other Configs」がオンの間だけ有効です。既定でオンですが、リポジトリには含まれません。"
+    },
+    "cursor-python": {
+      "en": "The porter's guards for Cursor start through python3, which has to be on PATH.",
+      "ja": "移植スクリプトの Cursor 用ガードは python3 で起動するため、PATH に python3 が必要です。"
+    },
+    "devin-import": {
+      "en": "True while Devin's import from Claude Code is on. It is on by default, and a user's own settings can turn it off.",
+      "ja": "Devin の Claude Code からの取り込みがオンの間だけ有効です。既定でオンですが、ユーザー自身の設定でオフにできます。"
+    },
+    "gemini-hooks": {
+      "en": "Gemini CLI treats a project hook that is new or changed as untrusted and warns before it runs.",
+      "ja": "Gemini CLI は、新しいまたは変更されたプロジェクトのフックを信頼されていないものとして扱い、実行前に警告します。"
+    }
+  },
+  "parts": [
+    "contract",
+    "rules",
+    "seats",
+    "skills",
+    "commands",
+    "guards",
+    "permissions"
+  ],
+  "tools": [
+    {
+      "called": [
+        "claude code"
+      ],
+      "docs": "https://code.claude.com/docs/en/memory",
+      "id": "claude-code",
+      "machine": [],
+      "name": "Claude Code",
+      "parts": {
+        "commands": {
+          "kind": "native",
+          "paths": [
+            ".claude/commands/*.md"
+          ],
+          "quote": "Your existing `.claude/commands/` files keep working.",
+          "source": "https://code.claude.com/docs/en/skills",
+          "stated": true
+        },
+        "contract": {
+          "fallback": [
+            "AGENTS.md"
+          ],
+          "imports": true,
+          "kind": "native",
+          "paths": [
+            "CLAUDE.md",
+            ".claude/CLAUDE.md"
+          ],
+          "quote": "A `CLAUDE.md` that already imports `AGENTS.md`",
+          "source": "https://code.claude.com/docs/en/memory",
+          "stated": true
+        },
+        "guards": {
+          "kind": "native",
+          "paths": [
+            ".claude/settings.json#hooks"
+          ],
+          "quote": "| `.claude/settings.json` | Single project",
+          "source": "https://code.claude.com/docs/en/hooks",
+          "stated": true
+        },
+        "permissions": {
+          "kind": "native",
+          "paths": [
+            ".claude/settings.json#permissions.deny"
+          ],
+          "quote": "Rules are evaluated in order: deny, then ask, then allow.",
+          "source": "https://code.claude.com/docs/en/permissions",
+          "stated": true
+        },
+        "rules": {
+          "kind": "native",
+          "paths": [
+            ".claude/rules/**/*.md"
+          ],
+          "quote": "All `.md` files are discovered recursively",
+          "source": "https://code.claude.com/docs/en/memory",
+          "stated": true
+        },
+        "seats": {
+          "kind": "native",
+          "paths": [
+            ".claude/agents/*.md"
+          ],
+          "quote": "| `.claude/agents/` | Current project",
+          "source": "https://code.claude.com/docs/en/sub-agents",
+          "stated": true
+        },
+        "skills": {
+          "kind": "native",
+          "paths": [
+            ".claude/skills/*/SKILL.md"
+          ],
+          "quote": "`.claude/skills/verify/SKILL.md` at the repo root",
+          "source": "https://code.claude.com/docs/en/skills",
+          "stated": true
+        }
+      },
+      "read": "2026-12-23",
+      "version": "2.1.355"
+    },
+    {
+      "called": [
+        "codex"
+      ],
+      "docs": "https://learn.chatgpt.com/docs/hooks",
+      "id": "codex",
+      "machine": [
+        "codex-trust",
+        "codex-review"
+      ],
+      "name": "Codex",
+      "parts": {
+        "commands": {
+          "kind": "none",
+          "loss": "commands-codex",
+          "quote": "so they're not shared through your repository.",
+          "source": "https://learn.chatgpt.com/docs/custom-prompts",
+          "stated": true
+        },
+        "contract": {
+          "kind": "native",
+          "max_bytes": 32768,
+          "max_bytes_key": ".codex/config.toml#project_doc_max_bytes",
+          "overridden_by": "AGENTS.override.md",
+          "paths": [
+            "AGENTS.md"
+          ],
+          "quote": "it checks for `AGENTS.override.md`, then `AGENTS.md`",
+          "source": "https://learn.chatgpt.com/docs/agent-configuration/agents-md",
+          "stated": true
+        },
+        "guards": {
+          "files": [
+            ".codex/hooks.json"
+          ],
+          "kind": "generated",
+          "loss": "guards-codex",
+          "paths": [
+            ".codex/hooks.json",
+            ".codex/config.toml#hooks"
+          ],
+          "quote": "| Trusted project | `.codex/hooks.json` |",
+          "source": "https://learn.chatgpt.com/docs/hooks",
+          "stated": true
+        },
+        "permissions": {
+          "kind": "own",
+          "loss": "deny-codex",
+          "paths": [
+            ".codex/rules/*.rules"
+          ],
+          "quote": "Project-local rules under `<repo>/.codex/rules/` load only when the project `.codex/` layer is trusted.",
+          "source": "https://learn.chatgpt.com/docs/agent-configuration/rules",
+          "stated": true
+        },
+        "rules": {
+          "kind": "none",
+          "loss": "rules-not-scoped",
+          "source": "https://learn.chatgpt.com/docs/agent-configuration/rules",
+          "stated": false
+        },
+        "seats": {
+          "kind": "own",
+          "loss": "seats-codex",
+          "paths": [
+            ".codex/agents/*.toml"
+          ],
+          "quote": "`.codex/agents/` for project-scoped",
+          "source": "https://learn.chatgpt.com/docs/agent-configuration/subagents",
+          "stated": true
+        },
+        "skills": {
+          "kind": "own",
+          "loss": "own-place",
+          "paths": [
+            ".agents/skills/*/SKILL.md"
+          ],
+          "quote": "Codex scans `.agents/skills` in every directory from your current working directory up to the repository root.",
+          "source": "https://learn.chatgpt.com/docs/build-skills",
+          "stated": true
+        }
+      },
+      "read": "2026-12-23",
+      "version": null
+    },
+    {
+      "called": [
+        "antigravity"
+      ],
+      "docs": "https://antigravity.google/docs/rules/",
+      "id": "antigravity",
+      "machine": [
+        "antigravity-trust"
+      ],
+      "name": "Antigravity",
+      "parts": {
+        "commands": {
+          "kind": "none",
+          "loss": "commands-antigravity",
+          "quote": "Workflows to skills migration: Replace deprecated workflows with skills.",
+          "source": "https://antigravity.google/docs/customization-discovery/",
+          "stated": true
+        },
+        "contract": {
+          "kind": "native",
+          "paths": [
+            "AGENTS.md",
+            "GEMINI.md",
+            ".agents/AGENTS.md",
+            ".agents/GEMINI.md"
+          ],
+          "quote": "You can place an AGENTS.md or GEMINI.md file",
+          "source": "https://antigravity.google/docs/rules/",
+          "stated": true
+        },
+        "guards": {
+          "kind": "own",
+          "loss": "guards-antigravity",
+          "paths": [
+            ".agents/hooks.json"
+          ],
+          "quote": "**Workspace level**: `.agents/hooks.json` in your workspace root.",
+          "source": "https://antigravity.google/docs/hooks/",
+          "stated": true
+        },
+        "permissions": {
+          "kind": "none",
+          "loss": "deny-antigravity",
+          "quote": "Permissions are evaluated across three distinct access lists configured inside your global settings",
+          "source": "https://antigravity.google/docs/permissions/",
+          "stated": true
+        },
+        "rules": {
+          "each_max_bytes": 24000,
+          "kind": "own",
+          "loss": "own-place",
+          "paths": [
+            ".agents/rules/*.md",
+            ".agent/rules/*.md"
+          ],
+          "quote": "Every .md file inside rules/ must start with YAML frontmatter declaring a valid trigger.",
+          "source": "https://antigravity.google/docs/rules/",
+          "stated": true,
+          "triggers": [
+            "always_on",
+            "glob",
+            "manual",
+            "model_decision"
+          ]
+        },
+        "seats": {
+          "kind": "own",
+          "loss": "seats-antigravity",
+          "paths": [
+            ".agents/agents/*.md",
+            ".agents/agents/*/agent.md"
+          ],
+          "quote": ".agents/agents/<name>.md or .agents/agents/<name>/agent.md",
+          "source": "https://antigravity.google/docs/subagents/",
+          "stated": true
+        },
+        "skills": {
+          "kind": "own",
+          "loss": "own-place",
+          "paths": [
+            ".agents/skills/*/SKILL.md",
+            ".agent/skills/*/SKILL.md"
+          ],
+          "quote": "<workspace-root>/.agents/skills/<skill-folder>/",
+          "source": "https://antigravity.google/docs/skills/",
+          "stated": true
+        }
+      },
+      "read": "2026-12-23",
+      "version": "2.42.0"
+    },
+    {
+      "called": [
+        "opencode"
+      ],
+      "docs": "https://opencode.ai/docs/instructions/",
+      "id": "opencode",
+      "machine": [],
+      "name": "OpenCode",
+      "parts": {
+        "commands": {
+          "kind": "own",
+          "loss": "own-place",
+          "paths": [
+            ".opencode/commands/**/*.md"
+          ],
+          "quote": "project commands in `.opencode/commands/`.",
+          "source": "https://opencode.ai/docs/commands/",
+          "stated": true
+        },
+        "contract": {
+          "fallback": [
+            "CLAUDE.md"
+          ],
+          "kind": "native",
+          "paths": [
+            "AGENTS.md"
+          ],
+          "quote": "In any directory without an `AGENTS.md`, OpenCode reads `CLAUDE.md` instead.",
+          "source": "https://opencode.ai/docs/instructions/",
+          "stated": true
+        },
+        "guards": {
+          "kind": "own",
+          "loss": "guards-opencode",
+          "paths": [
+            ".opencode/plugins/*.ts",
+            ".opencode/plugins/*.js",
+            ".opencode/plugins/*/package.json",
+            ".opencode/plugins/*/index.ts"
+          ],
+          "quote": "A hook may change `effect` to `allow`, `ask`, or `deny`.",
+          "source": "https://opencode.ai/docs/build/plugins/server/",
+          "stated": true
+        },
+        "permissions": {
+          "kind": "own",
+          "loss": "own-place",
+          "paths": [
+            "opencode.json#permissions",
+            "opencode.jsonc#permissions",
+            ".opencode/opencode.json#permissions",
+            ".opencode/opencode.jsonc#permissions"
+          ],
+          "quote": "| `deny` | Block the operation |",
+          "source": "https://opencode.ai/docs/permissions/",
+          "stated": true
+        },
+        "rules": {
+          "kind": "none",
+          "loss": "rules-not-scoped",
+          "source": "https://opencode.ai/docs/instructions/",
+          "stated": false
+        },
+        "seats": {
+          "kind": "own",
+          "loss": "seats-opencode",
+          "paths": [
+            ".opencode/agents/**/*.md"
+          ],
+          "quote": ".opencode/agents/<name>.md",
+          "source": "https://opencode.ai/docs/agents/",
+          "stated": true
+        },
+        "skills": {
+          "kind": "native",
+          "paths": [
+            ".claude/skills/*/SKILL.md"
+          ],
+          "quote": "| Project compatibility | `.claude/skills`, `.agents/skills` |",
+          "source": "https://opencode.ai/docs/skills/",
+          "stated": true
+        }
+      },
+      "read": "2026-12-23",
+      "version": "2.6.7"
+    },
+    {
+      "called": [
+        "cursor"
+      ],
+      "docs": "https://docs.grok.com/build/agents-window/rules",
+      "id": "cursor",
+      "machine": [
+        "cursor-python"
+      ],
+      "name": "Cursor",
+      "parts": {
+        "commands": {
+          "kind": "none",
+          "loss": "commands-cursor",
+          "source": "https://docs.grok.com/build/agents-window/skills",
+          "stated": false
+        },
+        "contract": {
+          "kind": "native",
+          "paths": [
+            "AGENTS.md"
+          ],
+          "quote": "Agent instructions in markdown format. Simple alternative to .cursor/rules.",
+          "source": "https://docs.grok.com/build/agents-window/rules",
+          "stated": true
+        },
+        "guards": {
+          "also": {
+            "condition": "cursor-import",
+            "paths": [
+              ".claude/settings.json#hooks"
+            ],
+            "quote": "The setting is on by default.",
+            "source": "https://docs.grok.com/build/agents-window/reference/third-party-hooks"
+          },
+          "files": [
+            ".cursor/hooks.json",
+            ".cursor/hooks/cursor-adapter.py"
+          ],
+          "kind": "generated",
+          "loss": "guards-cursor",
+          "paths": [
+            ".cursor/hooks.json"
+          ],
+          "quote": "create `<project>/.cursor/hooks.json`",
+          "source": "https://docs.grok.com/build/agents-window/hooks",
+          "stated": true
+        },
+        "permissions": {
+          "kind": "none",
+          "loss": "deny-cursor",
+          "source": "https://docs.grok.com/build/agents-window/reference/permissions",
+          "stated": false
+        },
+        "rules": {
+          "each": ".claude/rules/*.md",
+          "kind": "generated",
+          "paths": [
+            ".cursor/rules/**/*.mdc"
+          ],
+          "quote": "Project rules live in `.cursor/rules` as `.mdc` files",
+          "source": "https://docs.grok.com/build/agents-window/rules",
+          "stated": true,
+          "to": ".cursor/rules/{stem}.mdc"
+        },
+        "seats": {
+          "kind": "native",
+          "loss": "seats-cursor",
+          "paths": [
+            ".claude/agents/*.md"
+          ],
+          "quote": "| `.claude/agents/` | Current project only (Claude compatibility) |",
+          "source": "https://docs.grok.com/build/agents-window/subagents",
+          "stated": true
+        },
+        "skills": {
+          "kind": "native",
+          "paths": [
+            ".claude/skills/*/SKILL.md"
+          ],
+          "quote": "For compatibility, Grok Build also loads skills from Claude and Codex directories: `.claude/skills/`",
+          "source": "https://docs.grok.com/build/agents-window/skills",
+          "stated": true
+        }
+      },
+      "read": "2026-12-23",
+      "version": null
+    },
+    {
+      "called": [
+        "copilot"
+      ],
+      "docs": "https://docs.github.com/en/copilot/reference/custom-instructions-support",
+      "id": "copilot",
+      "machine": [],
+      "name": "GitHub Copilot",
+      "parts": {
+        "commands": {
+          "kind": "own",
+          "loss": "commands-copilot",
+          "paths": [
+            ".github/prompts/*.prompt.md"
+          ],
+          "quote": "Confirm that a workspace prompt is in .github/prompts for the open workspace",
+          "source": "https://code.visualstudio.com/docs/agent-customization/prompt-files",
+          "stated": true
+        },
+        "contract": {
+          "kind": "native",
+          "loss": "contract-copilot",
+          "paths": [
+            "AGENTS.md",
+            ".github/copilot-instructions.md"
+          ],
+          "quote": "**Agent** instructions (using an `AGENTS.md` file).",
+          "source": "https://docs.github.com/en/copilot/reference/custom-instructions-support",
+          "stated": true
+        },
+        "guards": {
+          "also": {
+            "condition": "copilot-cli",
+            "paths": [
+              ".claude/settings.json#hooks"
+            ],
+            "quote": "Cross-tool `.claude/settings.json` and `.claude/settings.local.json` files in the repository are also read.",
+            "source": "https://docs.github.com/en/copilot/reference/hooks-reference"
+          },
+          "kind": "own",
+          "loss": "guards-copilot",
+          "paths": [
+            ".github/hooks/*.json",
+            ".github/copilot/settings.json#hooks"
+          ],
+          "quote": "`.github/hooks/*.json` in the repository root.",
+          "source": "https://docs.github.com/en/copilot/reference/hooks-reference",
+          "stated": true
+        },
+        "permissions": {
+          "kind": "none",
+          "loss": "deny-not-stated",
+          "source": "https://docs.github.com/en/copilot/reference/hooks-reference",
+          "stated": false
+        },
+        "rules": {
+          "kind": "own",
+          "loss": "own-place",
+          "paths": [
+            ".github/instructions/**/*.instructions.md"
+          ],
+          "quote": "**Path-specific** instructions (using `.github/instructions/**/*.instructions.md` files).",
+          "source": "https://docs.github.com/en/copilot/reference/custom-instructions-support",
+          "stated": true
+        },
+        "seats": {
+          "kind": "own",
+          "loss": "own-place",
+          "paths": [
+            ".github/agents/*.md"
+          ],
+          "quote": "save it as .github/agents/reviewer.agent.md",
+          "source": "https://code.visualstudio.com/docs/agent-customization/custom-agents",
+          "stated": true
+        },
+        "skills": {
+          "condition": "copilot-skills",
+          "kind": "native_if",
+          "paths": [
+            ".claude/skills/*/SKILL.md"
+          ],
+          "quote": "create a `.github/skills`, `.claude/skills`, or `.agents/skills` directory in your repository.",
+          "source": "https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills",
+          "stated": true
+        }
+      },
+      "read": "2026-12-23",
+      "version": "1.0.129"
+    },
+    {
+      "called": [
+        "gemini"
+      ],
+      "docs": "https://geminicli.com/docs/cli/gemini-md/",
+      "id": "gemini-cli",
+      "machine": [
+        "gemini-hooks"
+      ],
+      "name": "Gemini CLI",
+      "parts": {
+        "commands": {
+          "kind": "own",
+          "loss": "own-place",
+          "paths": [
+            ".gemini/commands/**/*.toml"
+          ],
+          "quote": "<your-project-root>/.gemini/commands/.",
+          "source": "https://geminicli.com/docs/cli/custom-commands/",
+          "stated": true
+        },
+        "contract": {
+          "imports": true,
+          "kind": "native",
+          "names_from": ".gemini/settings.json#context.fileName",
+          "paths": [
+            "GEMINI.md"
+          ],
+          "quote": "While GEMINI.md is the default filename, you can configure this in your settings.json file.",
+          "source": "https://geminicli.com/docs/cli/gemini-md/",
+          "stated": true
+        },
+        "guards": {
+          "kind": "own",
+          "loss": "own-place",
+          "paths": [
+            ".gemini/settings.json#hooks"
+          ],
+          "quote": "Project settings: .gemini/settings.json in the current directory.",
+          "source": "https://geminicli.com/docs/hooks/",
+          "stated": true
+        },
+        "permissions": {
+          "kind": "own",
+          "loss": "own-place",
+          "paths": [
+            ".gemini/settings.json#tools.exclude"
+          ],
+          "quote": "Tool names to exclude from discovery.",
+          "source": "https://geminicli.com/docs/reference/configuration/",
+          "stated": true
+        },
+        "rules": {
+          "kind": "none",
+          "loss": "rules-not-scoped",
+          "source": "https://geminicli.com/docs/cli/gemini-md/",
+          "stated": false
+        },
+        "seats": {
+          "kind": "own",
+          "loss": "own-place",
+          "paths": [
+            ".gemini/agents/*.md"
+          ],
+          "quote": "Project-level: .gemini/agents/*.md (Shared with your team)",
+          "source": "https://geminicli.com/docs/core/subagents/",
+          "stated": true
+        },
+        "skills": {
+          "kind": "own",
+          "loss": "own-place",
+          "paths": [
+            ".gemini/skills/*/SKILL.md",
+            ".agents/skills/*/SKILL.md"
+          ],
+          "quote": "Workspace skills: Located in .gemini/skills/ or the .agents/skills/ alias.",
+          "source": "https://geminicli.com/docs/cli/skills/",
+          "stated": true
+        }
+      },
+      "read": "2026-12-23",
+      "version": "0.74.1"
+    },
+    {
+      "called": [
+        "devin",
+        "windsurf"
+      ],
+      "docs": "https://docs.devin.ai/cli/extensibility/rules",
+      "id": "devin",
+      "machine": [],
+      "name": "Devin (Windsurf)",
+      "parts": {
+        "commands": {
+          "kind": "none",
+          "loss": "commands-devin",
+          "quote": "Claude Code slash commands, subagents, plugins, permission rules,",
+          "source": "https://docs.devin.ai/cli/reference/configuration/read-config-from",
+          "stated": true
+        },
+        "contract": {
+          "kind": "native",
+          "paths": [
+            "AGENTS.md",
+            "CLAUDE.md",
+            "AGENT.md",
+            ".windsurfrules"
+          ],
+          "quote": "Devin CLI reads rules from any of these files:",
+          "source": "https://docs.devin.ai/cli/extensibility/rules",
+          "stated": true
+        },
+        "guards": {
+          "also": {
+            "condition": "devin-import",
+            "off": {
+              "file": ".devin/config.json",
+              "key": "read_config_from.claude"
+            },
+            "paths": [
+              ".claude/settings.json#hooks"
+            ],
+            "quote": "| Hooks | The `\"hooks\"` key of `.claude/settings.json`",
+            "source": "https://docs.devin.ai/cli/reference/configuration/read-config-from"
+          },
+          "kind": "own",
+          "loss": "guards-devin",
+          "paths": [
+            ".devin/hooks.v1.json",
+            ".devin/config.json#hooks"
+          ],
+          "quote": "| `.devin/hooks.v1.json` | Standalone hooks file (recommended) |",
+          "source": "https://docs.devin.ai/cli/extensibility/hooks/overview",
+          "stated": true
+        },
+        "permissions": {
+          "kind": "own",
+          "loss": "devin-not-imported",
+          "paths": [
+            ".devin/config.json#permissions.deny"
+          ],
+          "quote": "Claude Code slash commands, subagents, plugins, permission rules,",
+          "source": "https://docs.devin.ai/cli/reference/configuration/read-config-from",
+          "stated": true
+        },
+        "rules": {
+          "kind": "own",
+          "loss": "devin-not-imported",
+          "paths": [
+            ".devin/rules/*.md",
+            ".windsurf/rules/*.md",
+            ".cursor/rules/*.mdc",
+            ".cursor/rules/*.md"
+          ],
+          "quote": "and `.claude/rules/` are **not** imported.",
+          "source": "https://docs.devin.ai/cli/reference/configuration/read-config-from",
+          "stated": true
+        },
+        "seats": {
+          "kind": "own",
+          "loss": "devin-not-imported",
+          "paths": [
+            ".devin/agents/*.md",
+            ".devin/agents/*/AGENT.md",
+            ".agents/agents/*.md",
+            ".agents/agents/*/AGENT.md"
+          ],
+          "quote": "Claude Code slash commands, subagents, plugins, permission rules,",
+          "source": "https://docs.devin.ai/cli/reference/configuration/read-config-from",
+          "stated": true
+        },
+        "skills": {
+          "condition": "devin-import",
+          "kind": "native_if",
+          "off": {
+            "file": ".devin/config.json",
+            "key": "read_config_from.claude"
+          },
+          "paths": [
+            ".claude/skills/*/SKILL.md"
+          ],
+          "quote": "| Skills | `.claude/skills/**/SKILL.md` (project)",
+          "source": "https://docs.devin.ai/cli/reference/configuration/read-config-from",
+          "stated": true
+        }
+      },
+      "read": "2026-12-23",
+      "version": "3000.18.2"
+    }
+  ],
+  "version": 1,
+  "warnings": {
+    "contract-not-read": {
+      "en": "AGENTS.md exists, but this tool reads another file and that file does not import it.",
+      "ja": "AGENTS.md はありますが、このツールは別のファイルを読み、そのファイルは AGENTS.md を取り込んでいません。"
+    },
+    "contract-overridden": {
+      "en": "This file is read instead of AGENTS.md.",
+      "ja": "このファイルが AGENTS.md の代わりに読まれます。"
+    },
+    "contract-too-long": {
+      "en": "This file is larger than the tool reads by default. The rest may be left out.",
+      "ja": "このファイルは、ツールが既定で読む量を超えています。残りは読まれない可能性があります。"
+    },
+    "guard-file-missing": {
+      "en": "A guard is registered here, but its script is not in .claude/hooks/.",
+      "ja": "ここに登録されているガードのスクリプトが .claude/hooks/ にありません。"
+    },
+    "hooks-off": {
+      "en": "disableAllHooks is on in this file, so no hook in it runs.",
+      "ja": "このファイルで disableAllHooks がオンのため、フックは動きません。"
+    },
+    "import-off": {
+      "en": "The import from Claude Code is switched off in this file.",
+      "ja": "このファイルで Claude Code からの取り込みがオフになっています。"
+    },
+    "rule-dropped": {
+      "en": "This rule has no valid trigger in its frontmatter, so the tool drops it.",
+      "ja": "このルールの frontmatter に有効な trigger がないため、ツールはこのルールを無視します。"
+    },
+    "rule-not-copied": {
+      "en": "The porter copies only the rules directly in .claude/rules/, so this one has no copy.",
+      "ja": "移植スクリプトがコピーするのは .claude/rules/ の直下のルールだけなので、このルールのコピーはありません。"
+    },
+    "rule-too-long": {
+      "en": "This rule is larger than the tool reads. The rest is cut off.",
+      "ja": "このルールは、ツールが読む量を超えています。残りは切り捨てられます。"
+    },
+    "unreadable": {
+      "en": "This file could not be read as the format its name says.",
+      "ja": "このファイルは、名前が示す形式として読み取れませんでした。"
+    }
+  }
+}
