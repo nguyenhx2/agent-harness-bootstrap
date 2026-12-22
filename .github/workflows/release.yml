@@ -107,7 +107,7 @@ jobs:
       - name: Gate - the plugin tree matches the skills it packages
         run: python scripts/build_plugins.py --check
 
-      # The intro clips are not in the repository (about 30 MB of mp4 and gif) and not in this
+      # The intro clips are not in the repository (about 55 MB of mp4 and gif) and not in this
       # release: they are assets of the one release video/RENDERED.json names, pinned by sha256 and
       # size. This downloads them and refuses any file that is not the pinned one, so a README whose
       # clips would 404 at the next Pages deploy is noticed here.

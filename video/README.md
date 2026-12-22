@@ -55,7 +55,7 @@ seven questions asked in a second voice.
 
 ## Where the renders live
 
-The rendered files (about 30 MB) are **not in the repository**. They are published twice, from the
+The rendered files (about 55 MB) are **not in the repository**. They are published twice, from the
 same bytes: as assets of one GitHub release, the one `RENDERED.json` names in `release` (flat names
 such as `intro-en.mp4`), and on GitHub Pages, which serves them at
 `https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/00-intro.mp4` and the matching

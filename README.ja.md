@@ -47,7 +47,7 @@
 
 <p align="center">
   <a href="https://nguyenhx2.github.io/agent-harness-bootstrap/video/?lang=ja">
-    <img src="https://nguyenhx2.github.io/agent-harness-bootstrap/video/gif/ja/00-intro.gif" alt="イントロ動画: エージェントを実務に使うチームが尋ねる問い (合ったチーム、無駄のない安全、キー、ループ、仕様、制御、評価) と、それぞれに答える仕組み" width="860">
+    <img src="https://nguyenhx2.github.io/agent-harness-bootstrap/video/gif/ja/00-intro.gif" alt="イントロ動画: エージェントによる main への強制プッシュがプロンプトをすり抜け、フックにブロックされる。続いて、harness-view のグラフに表示された同じフック、86 から 100 に上がるハーネスのスコア、インストールのコマンド" width="860">
   </a>
 </p>
 <p align="center"><a href="https://nguyenhx2.github.io/agent-harness-bootstrap/video/?lang=ja">チャプター付きのイントロ動画</a> · <a href="https://nguyenhx2.github.io/agent-harness-bootstrap/presentation/?lang=ja">スライド</a></p>
