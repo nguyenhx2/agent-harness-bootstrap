@@ -40,7 +40,7 @@ start and again in the final report.
 skill self-identifying even before the packager injects its `VERSION` file, and the preflight in
 step 3 fails the release if a `SKILL.md` version does not match the tag.
 
-**And bump the tool.** `tools/harness-view/Cargo.toml`, then `cargo update -p harness-view` to
+**And bump the tool.** `tools/harness-view/Cargo.toml`, then `cargo update --workspace` to
 carry the number into `Cargo.lock`. The release workflow builds with `--locked`, which refuses to
 update the lockfile, so bumping the manifest alone stops the release workflow after the tag is
 already pushed - a tag with no release behind it. `validate_release.py` checks both.
@@ -152,13 +152,16 @@ fixed or withdrawn.
 ## Withdrawing a bad release
 
 If a release shipped without artifacts, or with a red eval, withdraw it rather than leaving it for
-someone to install:
+someone to install. The steps are "Withdrawing a release" in
+[`docs/RELEASING.md`](../../../docs/RELEASING.md); follow them there, in order.
 
-```bash
-gh release delete vX.Y.Z --yes --cleanup-tag
-```
+From 2.0.0 a withdrawn release is not deleted. It is marked a pre-release, its version goes into
+`tools/harness-view/WITHDRAWN` and the fix is published, and only its app archives and its signed
+manifest are removed. Copies already running it learn from the next manifest that they must update,
+and the page and its notes stay. `gh release delete --cleanup-tag` is for a 1.x release only, which
+has no updater.
 
-Then record it in the affected skill's `CHANGELOG.md` under **Removed**, with the reason.
+Either way, record it under **Removed** in the affected `CHANGELOG.md`, with the reason.
 
 ## Quality gate
 

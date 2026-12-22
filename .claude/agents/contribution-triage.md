@@ -46,7 +46,7 @@ Three outcomes, and they are all normal:
 - Does it touch a check without mutation-testing it? (Invariant 2.)
 - Does it change a published figure by hand? (Invariant 3.)
 - Does it introduce a timestamp into a generated file? (Invariant 4.)
-- Does it put scanned text near `innerHTML`? (Invariant 5.)
+- Does it turn scanned repository text into markup, a format string or Slint source? (Invariant 5.)
 - Does it move a version without moving the others? (Invariant 6.)
 
 **4. Check that CI ran.** `gh pr checks <n>`. Report the state literally. "No checks reported" is a
