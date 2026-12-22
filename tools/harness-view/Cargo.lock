@@ -1890,10 +1890,13 @@ name = "hv-release"
 version = "1.23.0"
 dependencies = [
  "anyhow",
+ "flate2",
  "hv-core",
  "minisign",
  "serde_json",
  "sha2",
+ "tar",
+ "zip",
 ]
 
 [[package]]

@@ -2,21 +2,24 @@
 //! section 11). Never shipped.
 //!
 //! ```text
-//! hv-release manifest --version X.Y.Z --dir DIR [--withdrawn FILE] [-o manifest.json]
+//! hv-release manifest --version X.Y.Z --dir DIR [--withdrawn FILE] [--previous FILE] [-o manifest.json]
 //!     write the manifest from the real files in DIR; fails when any target's archive or a
-//!     skill zip is missing
+//!     skill zip is missing, or when --previous (the last published manifest.json) withdrew a
+//!     version the new list leaves out: WITHDRAWN only ever grows
 //! hv-release sign FILE [--key-env NAME] [--password-env NAME]
 //!     write FILE.minisig with the secret key in $NAME (default MINISIGN_SECRET_KEY, the
 //!     contents of a minisign secret key file) and its password (default MINISIGN_PASSWORD)
 //! hv-release verify FILE [--version X.Y.Z] [--key BASE64]... [--dir DIR]
 //!     what the client does: signature (the keys compiled into hv-core unless --key is given),
-//!     schema, tag; with --dir also every artifact's size and SHA-256
+//!     schema, tag; with --dir also every artifact's size and SHA-256, and every app archive
+//!     against the client's own entry rules (hv_core::update::archive), so an archive the
+//!     updater would refuse is never published
 //! hv-release keygen --out FILE [--password-env NAME]
 //!     a new Ed25519 key pair: FILE (secret, password-protected) and FILE.pub
 //! ```
 
 use anyhow::{bail, Context, Result};
-use hv_core::update::{manifest::is_semver, verify, Artifact, Manifest};
+use hv_core::update::{archive, manifest::is_semver, verify, Artifact, Manifest};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
@@ -129,6 +132,14 @@ fn manifest(args: &[String]) -> Result<()> {
         artifacts.push(Artifact { asset, kind: "skill".into(), sha256, size, target: "any".into() });
     }
     let m = Manifest { artifacts, schema: 1, version: version.into(), withdrawn: withdrawn(a.get("--withdrawn"))? };
+    if let Some(prev) = a.get("--previous") {
+        let bytes = std::fs::read(prev).with_context(|| format!("read {prev}"))?;
+        let p = Manifest::parse(&bytes).map_err(|r| anyhow::anyhow!("{prev} is not a manifest: {r:?}"))?;
+        let dropped: Vec<&String> = p.withdrawn.iter().filter(|v| !m.withdraws(v)).collect();
+        if !dropped.is_empty() {
+            bail!("release {} withdrew {dropped:?}, which the withdrawn list of {version} leaves out; WITHDRAWN only ever grows (an older signed manifest must never be the last word)", p.version);
+        }
+    }
     // What the client will read must be what was written: parse it back with the client's rules.
     let bytes = m.to_bytes();
     Manifest::parse(&bytes).map_err(|r| anyhow::anyhow!("the manifest would be refused: {r:?}"))?;
@@ -186,6 +197,11 @@ fn verify_cmd(args: &[String]) -> Result<()> {
             let (sha256, size) = digest(&Path::new(dir).join(&art.asset))?;
             if sha256 != art.sha256 || size != art.size {
                 bail!("{} does not match the manifest", art.asset);
+            }
+            if art.kind == "app" {
+                let f = std::fs::File::open(Path::new(dir).join(&art.asset))?;
+                archive::inspect(f, &art.asset, &art.target)
+                    .map_err(|r| anyhow::anyhow!("{}: the updater would refuse it: {}", art.asset, r.describe()))?;
             }
         }
     }

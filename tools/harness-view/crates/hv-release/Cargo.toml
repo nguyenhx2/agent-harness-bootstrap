@@ -18,3 +18,9 @@ anyhow.workspace = true
 minisign.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+
+[dev-dependencies]
+# Real archives for the test, so `verify --dir` runs the client's entry rules on them.
+flate2.workspace = true
+tar.workspace = true
+zip.workspace = true
