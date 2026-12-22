@@ -22,7 +22,7 @@ export struct GraphKeyRow {
 
 component KeyNode inherits Rectangle {
     in property <GraphKeyRow> data;
-    width: name.preferred-width + 24px + (data.badge != "" ? count.preferred-width + 12px : 0px);
+    width: name.preferred-width + 42px + (data.badge != "" ? count.preferred-width + 12px : 0px);
     height: 26px;
     name := Text {
         visible: false;
@@ -44,6 +44,7 @@ component KeyNode inherits Rectangle {
         node: {
             label: data.label,
             kind: data.value,
+            icon: data.value,
             badge: data.badge,
             tone: data.state == "off" ? "off" : "cluster",
             disabled: data.state == "off",

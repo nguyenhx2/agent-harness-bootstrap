@@ -11,6 +11,7 @@ import { PageHeader } from "../common/card.slint";
 import { Btn, ActBtn } from "../common/button.slint";
 import { FilterChip } from "../common/chip.slint";
 import { InfoBar } from "../common/infobar.slint";
+import { Icon } from "../common/icon.slint";
 import { TipTrigger } from "../common/tip.slint";
 import { PaneSplitter } from "../common/splitter.slint";
 import { Selection, WindowSize } from "../globals.slint";
@@ -110,12 +111,11 @@ component NodeRow inherits Rectangle {
         padding-left: 8px;
         padding-right: 8px;
         spacing: 8px;
-        Rectangle {
-            width: 10px;
-            height: 10px;
-            border-radius: 3px;
+        Icon {
             cross-axis-self-alignment: center;
-            background: GraphLook.fill(item.kind, item.disabled);
+            horizontal-stretch: 0;
+            source: Theme.kind-icon(item.kind);
+            tint: GraphLook.fill(item.kind, item.disabled);
         }
         name := Text {
             text: item.label;

@@ -39,6 +39,7 @@ impl SceneRows {
                     label: txt(&n.label),
                     full: txt(&n.full),
                     kind: s(&n.kind),
+                    icon: s(&n.icon),
                     x: n.x,
                     y: n.y,
                     w: n.w,

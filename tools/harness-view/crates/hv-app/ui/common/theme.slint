@@ -175,6 +175,28 @@ export global Theme {
         return kind-other;
     }
 
+    // A node kind's icon, beside `kind-color`: the same one in the graph, the legend, the list and
+    // the detail pane. "cluster" is a folded card with no kind of its own, or a folder.
+    public pure function kind-icon(k: string) -> image {
+        if (k == "instruction") { return @image-url("../icons/document-text.svg"); }
+        if (k == "rule") { return @image-url("../icons/scale.svg"); }
+        if (k == "review") { return @image-url("../icons/clipboard-document-list.svg"); }
+        if (k == "command") { return @image-url("../icons/command-line.svg"); }
+        if (k == "agent") { return @image-url("../icons/cpu-chip.svg"); }
+        if (k == "skill") { return @image-url("../icons/puzzle-piece.svg"); }
+        if (k == "hook") { return @image-url("../icons/bolt.svg"); }
+        if (k == "settings") { return @image-url("../icons/cog-6-tooth.svg"); }
+        if (k == "gate") { return @image-url("../icons/shield-check.svg"); }
+        if (k == "human") { return @image-url("../icons/user.svg"); }
+        if (k == "script") { return @image-url("../icons/code-bracket.svg"); }
+        if (k == "module") { return @image-url("../icons/cube.svg"); }
+        if (k == "task") { return @image-url("../icons/flag.svg"); }
+        if (k == "doc") { return @image-url("../icons/book-open.svg"); }
+        if (k == "state") { return @image-url("../icons/circle-stack.svg"); }
+        if (k == "cluster") { return @image-url("../icons/folder.svg"); }
+        return @image-url("../icons/question-mark-circle.svg");
+    }
+
     // "high" | "medium" | "low" | "info".
     public pure function severity-color(s: string) -> color {
         if (s == "high") { return severity-high; }

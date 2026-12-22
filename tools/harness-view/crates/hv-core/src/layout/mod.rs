@@ -68,7 +68,9 @@ impl Default for Metrics {
 }
 
 /// Horizontal padding inside a node, both sides together, and 2 px for rounding.
-pub const NODE_PAD: f32 = 22.0;
+pub const NODE_PAD: f32 = 18.0;
+/// The icon before the label and the gap after it.
+pub const ICON_W: f32 = 18.0;
 /// Room a badge takes besides its text: its own padding and the gap before it.
 pub const BADGE_PAD: f32 = 14.0;
 /// A badge is drawn at a smaller size than the label.
@@ -286,7 +288,7 @@ pub fn fit_label(label: &str, max: usize) -> (String, bool) {
 /// The width of a node with this label and badge.
 pub fn node_width(n: &InNode, m: &Metrics) -> f32 {
     let badge = if n.badge.is_empty() { 0.0 } else { text_width(&n.badge, m) * BADGE_SCALE + BADGE_PAD };
-    round1((text_width(&n.label, m) + NODE_PAD + badge).max(NODE_MIN_W))
+    round1((text_width(&n.label, m) + ICON_W + NODE_PAD + badge).max(NODE_MIN_W))
 }
 
 /// `v` rounded to a tenth, the precision of every coordinate the layout gives out.

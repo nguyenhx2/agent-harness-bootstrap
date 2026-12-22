@@ -220,7 +220,12 @@ pub fn render(p: &Prepared, look: &Look) -> View {
     };
     let scene = if usable {
         let draw = layout::Draw { selected, viewport: look.viewport, metrics: look.metrics, ..layout::Draw::default() };
-        layout::scene(&p.input, spread.as_ref().unwrap_or(&p.layout), &draw)
+        let mut sc = layout::scene(&p.input, spread.as_ref().unwrap_or(&p.layout), &draw);
+        // A folded card is a folder here, not a kind.
+        for n in sc.nodes.iter_mut().filter(|n| n.kind == "cluster") {
+            n.icon.clone_from(&n.kind);
+        }
+        sc
     } else {
         Scene::default()
     };

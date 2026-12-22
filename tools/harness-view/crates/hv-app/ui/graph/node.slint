@@ -6,6 +6,7 @@
 // task its board state or DRIFT, an agent its tier.
 
 import { Theme } from "../common/theme.slint";
+import { Icon } from "../common/icon.slint";
 import { TipTrigger } from "../common/tip.slint";
 
 export struct GraphNodeData {
@@ -14,6 +15,8 @@ export struct GraphNodeData {
     // The full name when `label` was elided, else "".
     full: string,
     kind: string,
+    // The kind whose icon it carries: its own, or that of the nodes a folded card holds.
+    icon: string,
     // The box in layout units (logical pixels at zoom 1).
     x: float,
     y: float,
@@ -121,6 +124,7 @@ export component GraphNode inherits Rectangle {
     height: node.h * u;
     border-radius: 6 * u;
     // Outside the trace: a ghost, still readable.
+    property <bool> pictured: 14 * root.zoom >= 9;
     property <bool> ghost: node.dim && !node.selected;
     property <color> kind-fill: GraphLook.fill(node.kind, node.disabled);
     property <color> ink: ghost ? Theme.muted-text : Theme.on-kind;
@@ -132,14 +136,23 @@ export component GraphNode inherits Rectangle {
     accessible-item-selected: node.selected;
 
     HorizontalLayout {
-        padding-left: 10 * u;
-        padding-right: node.badge != "" ? 4 * u : 10 * u;
+        padding-left: 8 * u;
+        padding-right: node.badge != "" && !ghost ? 4 * u : 8 * u;
         spacing: 4 * u;
+        // Under 9 px an icon is a smudge: the colour and the name carry on without it.
+        if root.pictured: Icon {
+            cross-axis-self-alignment: center;
+            horizontal-stretch: 0;
+            width: GraphLook.whole-px(14, root.zoom);
+            height: self.width;
+            source: Theme.kind-icon(node.icon);
+            tint: ghost ? kind-fill : Theme.on-kind;
+        }
         label := Text {
             text: node.label;
             color: root.ink;
             font-size: 12 * u;
-            horizontal-alignment: node.badge != "" ? left : center;
+            horizontal-alignment: node.badge != "" || root.pictured ? left : center;
             vertical-alignment: center;
             overflow: elide;
             horizontal-stretch: 1;

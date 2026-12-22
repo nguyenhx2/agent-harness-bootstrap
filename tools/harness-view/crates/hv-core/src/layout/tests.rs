@@ -169,14 +169,14 @@ fn a_dragged_node_keeps_its_place_and_its_edges_follow() {
 #[test]
 fn node_width_follows_the_measured_font_and_wide_characters() {
     let m = Metrics::default();
-    let latin = InNode { label: "abcd".into(), ..InNode::default() };
+    let latin = InNode { label: "abc".into(), ..InNode::default() };
     let wide = InNode { label: "設計書類".into(), ..InNode::default() };
     let long = InNode { label: "a".repeat(30), ..InNode::default() };
     assert_eq!(node_width(&latin, &m), NODE_MIN_W);
     // Wide and narrow letters are told apart: a name full of `m` is not cut.
     assert!(text_width("mmmm", &m) > 1.5 * text_width("aaaa", &m) && text_width("iiii", &m) < text_width("aaaa", &m));
-    assert_eq!(node_width(&wide, &m), round1(4.0 * m.wide + NODE_PAD));
-    assert_eq!(node_width(&long, &m), round1(30.0 * m.cell + NODE_PAD));
+    assert_eq!(node_width(&wide, &m), round1(4.0 * m.wide + ICON_W + NODE_PAD));
+    assert_eq!(node_width(&long, &m), round1(30.0 * m.cell + ICON_W + NODE_PAD));
     let bigger = Metrics { cell: 9.0, ..m };
     assert!(node_width(&long, &bigger) > node_width(&long, &m));
     let badged = InNode { badge: "POST".into(), ..long.clone() };

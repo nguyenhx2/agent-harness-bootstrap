@@ -29,6 +29,8 @@ pub struct SceneNode {
     /// The full name when `label` is elided, else "".
     pub full: String,
     pub kind: String,
+    /// The kind whose icon it carries: a folded card has that of the nodes in it.
+    pub icon: String,
     pub x: f32,
     pub y: f32,
     pub w: f32,
@@ -202,6 +204,7 @@ pub fn scene(input: &GraphInput, l: &Layout, d: &Draw) -> Scene {
             label: n.label.clone(),
             full: n.full.clone(),
             kind: n.kind.clone(),
+            icon: if n.kind == "cluster" { n.group.clone() } else { n.kind.clone() },
             x: b.x,
             y: b.y,
             w: b.w,

@@ -444,6 +444,25 @@ fn a_ghost_node_can_still_be_read() {
     }
 }
 
+/// Every kind of the legend has an icon of its own, and each file is there and says where it is from.
+#[test]
+fn every_kind_has_an_icon_with_a_known_source() {
+    let theme = include_str!("../ui/common/theme.slint");
+    let sources = include_str!("../ui/icons/SOURCES.md");
+    let body = theme.split_once("function kind-icon(").unwrap().1.split_once("\n    }").unwrap().0;
+    let mut seen = std::collections::BTreeSet::new();
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ui/icons");
+    for kind in hv_core::view::harness::LEGEND_ORDER {
+        let line = body.lines().find(|l| l.contains(&format!("\"{kind}\""))).unwrap_or_else(|| panic!("{kind} has no icon"));
+        let file = line.split_once("../icons/").unwrap().1.split_once('"').unwrap().0;
+        assert!(seen.insert(file), "{file} stands for two kinds");
+    }
+    for file in body.match_indices("../icons/").map(|(i, m)| body[i + m.len()..].split_once('"').unwrap().0) {
+        assert!(folder.join(file).is_file(), "{file} is not in ui/icons");
+        assert!(sources.contains(&format!("| {file} |")), "{file} has no row in SOURCES.md");
+    }
+}
+
 fn contrast(a: [f32; 3], b: [f32; 3]) -> f32 {
     let lum = |c: [f32; 3]| {
         let l = c.map(|v| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) });
