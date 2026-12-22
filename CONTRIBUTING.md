@@ -9,7 +9,7 @@ that automatically, so you do not have to remember it by hand.
 Everything here runs on stdlib **Python 3.13** (`py -3.13` on Windows, `python3` elsewhere) - no
 `pip install` needed to run a gate. Some gates also run an external tool as a subprocess:
 `check_mermaid.py` (npx, so it needs Node on PATH), `check_js.py` (node), `check_shell.py`
-(shellcheck), `check_ps.py` (PSScriptAnalyzer) and `check_graph_parity.py` (cargo). Without the tool
+(shellcheck) and `check_ps.py` (PSScriptAnalyzer). Without the tool
 the gate prints a SKIP on your machine and fails in CI. Clone the repo and you can run every other
 gate immediately:
 

@@ -8,8 +8,7 @@ typed edges between them.
 
 ```mermaid
 flowchart LR
-    HG["harness-graph.py"] --> J[/"harness-graph.json"/]
-    HV["harness-view scan"] --> J
+    HV["harness-view scan"] --> J[/"harness-graph.json"/]
     J --> V["harness-view"]
 
     classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
@@ -17,16 +16,19 @@ flowchart LR
     classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
     classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
     classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
-    class HG,HV det
+    class HV det
     class J art
     class V hum
 ```
 
-- **Writers**: `.claude/scripts/harness-graph.py` and `harness-view scan`. Their output is byte for
-  byte the same; `scripts/check_graph_parity.py` holds them to it.
-- **Readers**: the `harness-view` viewer reads it directly (Flow and Graph views). The separate
-  `graph-html.py` page generator was removed in 1.24.0; `harness-graph.py` still accepts `--html`
-  and ignores it, so a hook written before keeps working.
+- **Writer**: `harness-view` only (`scan`, `watch` and the app's "Write the harness graph"
+  operation). The Python scanner a harness used to ship was removed in 2.0.0; the scaffolder reports
+  a leftover copy and never deletes it. The expected graphs are committed under
+  `tools/harness-view/tests/golden/` and `cargo test` compares them byte for byte.
+- **Readers**: the `harness-view` viewer (Flow and Graph views). No agent, hook or command of a
+  generated harness reads the file, so a machine without harness-view loses nothing it needs: agents
+  read the sources (`AGENTS.md`, seat frontmatter, `.claude/settings.json`) and `harness-check.py`
+  reports links that do not resolve.
 - **Contract**: a reader tolerates unknown extra keys; a writer keeps every guarantee below.
 
 The edges that carry the most meaning, as the Flow view draws them:
@@ -229,7 +231,5 @@ and a `since` block that diffs two assessments. Its shape is in "Assessment" in
 
 ## Freshness
 
-Where the opt-in `graph-stale` PostToolUse hook is enabled, it regenerates this file on every edit
-to a harness file. It ships parked. `harness-toggle.py` regenerates the file itself; other changes
-that bypass the hook - scaffold re-runs, external tools - and every change while the hook is parked
-need `python .claude/scripts/harness-graph.py` run by hand.
+The file is as fresh as the last `harness-view scan`, or current while `harness-view watch` runs.
+Nothing in a generated harness regenerates it.

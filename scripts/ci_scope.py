@@ -18,7 +18,6 @@ Job flags (written to $GITHUB_OUTPUT as name=true|false):
   guardrails  the guardrail eval, benchmark, integration, port adapter, cross-OS matrix
   mermaid     render every mermaid diagram - only when a changed .md carries a mermaid block
   rust        cargo test and cargo audit for tools/harness-view
-  parity      the two graph scanners agree (Rust side + harness-graph.py + fresh scaffolds)
   hooks       shellcheck and PSScriptAnalyzer over the hook scripts
 
     python scripts/ci_scope.py --base SHA --head SHA [--event push] [--ref refs/heads/main]
@@ -40,7 +39,7 @@ import sys
 from collections.abc import Callable, Iterable
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-JOBS = ("guardrails", "mermaid", "rust", "parity", "hooks")
+JOBS = ("guardrails", "mermaid", "rust", "hooks")
 ZERO_SHA = "0" * 40
 
 # A change to any of these re-runs everything: they decide what every other job does.
@@ -50,20 +49,19 @@ FULL = (".github/workflows/*", ".github/actions/*", ".github/codeql/*", "scripts
 # pattern -> the jobs a change matching it needs. The FIRST matching rule decides; fnmatch's `*`
 # crosses `/`. Order therefore matters: a narrow exception sits above the broad rule it carves out.
 RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    # The skill a harness is scaffolded from: the eval fires payloads at its hooks, and the
-    # parity gate scans a fresh scaffold with both scanners.
-    ("harness-bootstrap/assets/*", ("guardrails", "parity")),
-    ("harness-bootstrap/scripts/*", ("guardrails", "parity")),
-    ("shared/*", ("guardrails", "parity")),         # the scaffold engine both skills are built with
+    # The skill a harness is scaffolded from: the eval fires payloads at its hooks.
+    ("harness-bootstrap/assets/*", ("guardrails",)),
+    ("harness-bootstrap/scripts/*", ("guardrails",)),
+    ("shared/*", ("guardrails",)),                  # the scaffold engine both skills are built with
     ("harness-bootstrap/*", ()),                    # SKILL.md, README, CHANGELOG: cheap gates
-    ("eval/*", ("guardrails", "parity")),           # parity loads the eval's scaffold vars
+    ("eval/*", ("guardrails",)),
     ("benchmark/*", ("guardrails",)),
     ("scripts/check_integration.py", ("guardrails",)),
     ("tools/harness-view/*.md", ()),                # the viewer's README, SCHEMA, CHANGELOG
-    ("tools/harness-view/*", ("rust", "parity")),
-    ("scripts/check_graph_parity.py", ("parity",)),
+    ("tools/harness-view/*", ("rust",)),
     ("scripts/package_app.py", ("rust",)),          # packs and starts the built programs there
     ("scripts/check_installer.py", ("rust",)),
+    ("scripts/check_fresh_scan.py", ("rust",)),     # scans a fresh scaffold with the built program
     ("scripts/check_mermaid.py", ("mermaid",)),
     ("scripts/check_shell.py", ("hooks",)),
     ("scripts/check_ps.py", ("hooks",)),
@@ -216,19 +214,19 @@ def changed_files(base: str, head: str, event: str = "push",
 SELF_TEST = (
     ("docs only", ["README.md", "docs/RELEASING.md", "site/index.html"], (), JOBS),
     ("docs with a diagram", ["docs/FLOWS.md"], ("mermaid",),
-     ("guardrails", "rust", "parity", "hooks")),
-    ("viewer source", ["tools/harness-view/crates/hv-core/src/scan.rs"], ("rust", "parity"),
+     ("guardrails", "rust", "hooks")),
+    ("viewer source", ["tools/harness-view/crates/hv-core/src/scan.rs"], ("rust",),
      ("guardrails", "mermaid", "hooks")),
     ("viewer docs", ["tools/harness-view/SCHEMA.md"], (), JOBS),
     # A viewer test reads harness-bootstrap/assets as its corpus, so an asset change selects rust.
     ("hook asset", ["harness-bootstrap/assets/claude/hooks/guard-egress.sh"],
-     ("guardrails", "parity", "hooks", "rust"), ()),
+     ("guardrails", "hooks", "rust"), ()),
     # Compiled into the binary by include_str! in agentedit.rs (a Codex review finding).
     ("embedded model list", ["harness-bootstrap/assets/references/models-and-tools.json"],
-     ("rust", "guardrails", "parity"), ("hooks",)),
-    ("scaffolder", ["harness-bootstrap/scripts/scaffold.py"], ("guardrails", "parity"), ("rust",)),
-    ("shared engine", ["shared/scaffold_engine.py"], ("guardrails", "parity"), ("rust",)),
-    ("eval", ["eval/guardrail_eval.py"], ("guardrails", "parity"), ("rust",)),
+     ("rust", "guardrails"), ("hooks",)),
+    ("scaffolder", ["harness-bootstrap/scripts/scaffold.py"], ("guardrails",), ("rust",)),
+    ("shared engine", ["shared/scaffold_engine.py"], ("guardrails",), ("rust",)),
+    ("eval", ["eval/guardrail_eval.py"], ("guardrails",), ("rust",)),
     ("spec-builder", ["spec-builder/scripts/scaffold.py"], (), JOBS),
     ("cheap gate", ["scripts/check_numbers.py"], (), JOBS),
     ("repo hook", [".claude/hooks/guard-pr-merge.sh"], ("hooks", "rust"), ("guardrails",)),

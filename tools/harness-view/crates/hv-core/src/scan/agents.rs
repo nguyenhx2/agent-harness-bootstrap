@@ -147,7 +147,7 @@ pub(super) fn agent_meta_extra(
 }
 
 /// Seats: both trees, because a seat can be parked under disabled/agents and still belongs in
-/// the graph, greyed out (harness-graph.py scans both trees; parity depends on it).
+/// the graph, greyed out (both trees are scanned).
 pub(super) fn collect(b: &mut Build) {
     for (dir_tail, dis) in [(".claude/agents", false), (".claude/disabled/agents", true)] {
         for name in b.md_stems(&b.root.join(dir_tail)) {

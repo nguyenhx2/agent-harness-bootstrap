@@ -1,5 +1,5 @@
 ---
-description: Turn one rule, command, hook, or agent seat off or back on in the current repo - reversibly, with the reason recorded and the harness graph refreshed.
+description: Turn one rule, command, hook, or agent seat off or back on in the current repo - reversibly, with the reason recorded.
 allowed-tools: Read, Grep, Glob, AskUserQuestion, Bash(python .claude/scripts/harness-toggle.py:*), Bash(python3 .claude/scripts/harness-toggle.py:*), Bash(py -3 .claude/scripts/harness-toggle.py:*)
 ---
 
@@ -20,8 +20,8 @@ Procedure:
 3. Show the exact invocation and what it will do (which files move, which `settings.json`
    registrations are removed) BEFORE running it. One item per confirmation.
 4. Run it. The script updates `.claude/disabled.json` (committed - the team shares it, and
-   scaffold re-runs respect it), moves the files under `.claude/disabled/`, and regenerates
-   `harness-graph.json` so disabled items render greyed out in harness-view.
+   scaffold re-runs respect it) and moves the files under `.claude/disabled/`, where harness-view
+   shows them greyed out.
    Each run holds `.claude/state/toggle.lock` and journals what it changes in
    `.claude/state/toggle-journal.json` first; a run that was killed half way is rolled back
    by the next one ("rolled back an interrupted change"), and the toggle is simply repeated.

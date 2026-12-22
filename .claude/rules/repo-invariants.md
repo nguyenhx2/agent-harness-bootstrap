@@ -10,7 +10,7 @@ gate."* No workflow in `.github/workflows/` installs a Python package, so this i
 absence: add a third-party import to a gate and that CI job ends with an `ImportError`.
 
 Some gates run an external tool as a subprocess: `check_mermaid.py` (npx), `check_js.py` (node),
-`check_shell.py` (shellcheck), `check_ps.py` (PSScriptAnalyzer) and `check_graph_parity.py` (cargo).
+`check_shell.py` (shellcheck) and `check_ps.py` (PSScriptAnalyzer).
 A subprocess is not an import - that is the escape hatch when a real dependency is unavoidable.
 
 Enforced by `.claude/hooks/guard-stdlib-only.sh`.

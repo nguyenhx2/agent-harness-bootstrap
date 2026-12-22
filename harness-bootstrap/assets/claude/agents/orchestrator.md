@@ -26,8 +26,9 @@ At session start, scan for unfinished work before accepting a new mission:
 on a human decision, and below the Active rows they get scrolled past.
 
 Then read `docs/tasks/master-plan.md`. Unfinished work takes priority: continue from the task file's
-session log. For harness wiring (which seats, rules, hooks and commands exist and how they connect),
-read `.claude/state/harness-graph.json` instead of re-scanning `.claude/`.
+session log. For harness wiring, read the sources: the routing table in `AGENTS.md`, the seats'
+frontmatter, and the `hooks` block of `.claude/settings.json`;
+`{{PY}} .claude/scripts/harness-check.py` reports any link between them that does not resolve.
 
 Validate the mission's premises against git and the board BEFORE registering or dispatching anything:
 task codes free, HEAD/branch as stated, no uncommitted WIP from another session. The board allocates

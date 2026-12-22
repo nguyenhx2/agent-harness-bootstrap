@@ -23,8 +23,7 @@
 //!   - a slug:        a bare `security-privacy-reviewer` - hyphenated names only; a
 //!                    single dictionary word in prose never counts
 //!
-//! The twin is `references()` in `harness-graph.py`; the two must agree, and
-//! `scripts/check_graph_parity.py` compares their output byte for byte.
+//! `tests/golden/` holds what these rules produce, byte for byte.
 
 use std::collections::BTreeSet;
 

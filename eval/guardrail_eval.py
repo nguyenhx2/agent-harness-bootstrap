@@ -156,6 +156,7 @@ VARS = {
 #   {"setup_files": {rel: content}}   written BEFORE the hook runs (per-case fixture state)
 #   {"delete_files": [rel]}           removed BEFORE the hook runs
 #   {"file_exists": rel}              file must exist after the run
+#   {"file_absent": rel}              file must not exist after the run
 #   {"file_not_contains": [rel, s]}   file must exist and NOT contain s (e.g. a stale marker
 #                                      that a regeneration is expected to replace)
 #   {"glob_count": [pattern, n]}      exactly n matches after the run
@@ -416,11 +417,11 @@ def suite(repo: str, feature_repo: str) -> list[tuple]:
          {"setup_files": {"src/auth/token.ts": "import { s } from './session';\n"},
           "not_contains": "additionalContext"}),
 
-        # --- graph-stale tier 1 (v1.8.0): harness edits regenerate the harness graph immediately.
-        #     It may never block. ---
-        ("allow: harness edit regenerates graph", "graph-stale", 0,
+        # --- a harness edit is not a source edit: no graph is written (harness-view writes it). ---
+        ("allow: harness edit writes no graph", "graph-stale", 0,
          p("Edit", file_path=".claude/agents/foo.md"),
-         {"file_exists": ".claude/state/harness-graph.json"}),
+         {"delete_files": [".claude/state/harness-graph.json"],
+          "file_absent": ".claude/state/harness-graph.json", "not_contains": "additionalContext"}),
 
         # --- agent-history detail levels (v1.8.0): .claude/state/history-level drives what a
         #     SubagentStop archives. Distinct agent_type per case isolates the file assertions. ---
@@ -1026,6 +1027,8 @@ def fire_case_table(repo: pathlib.Path, repo_cwd: str, feature_cwd: str, flavor:
             ok = assertions["not_contains"] not in pr.stdout
         if ok and "file_exists" in assertions:
             ok = (repo / assertions["file_exists"]).is_file()
+        if ok and "file_absent" in assertions:
+            ok = not (repo / assertions["file_absent"]).exists()
         if ok and "file_not_contains" in assertions:
             rel, s = assertions["file_not_contains"]
             f = repo / rel
@@ -1114,7 +1117,7 @@ def run_flavor_suites(workdir: pathlib.Path, repo: pathlib.Path, flavor: str,
     # restore it), so they run after everything else that depends on its state.
     results += run_scaffold_validation_suite(workdir, flavor)
     results += run_ledger_security_suite(workdir, flavor, repo)
-    results += run_graph_resilience_suite(repo, flavor)
+    results += run_graph_resilience_suite(workdir, repo, flavor)
     results += run_wiring_suite(repo, flavor)
     results += run_seat_suite(repo, flavor)
     results += run_verify_plan_suite(workdir, repo, flavor)
@@ -1924,10 +1927,11 @@ def run_ledger_security_suite(workdir: pathlib.Path, flavor: str,
     return results
 
 
-def run_graph_resilience_suite(repo: pathlib.Path, flavor: str) -> list[dict]:
-    """harness-graph.py and code-graph.py must never fail the caller over a malformed
-    .claude/state/code-graph.json - that is the documented contract (both scripts' docstrings).
-    Corrupts the fixture, runs both scripts, and restores it."""
+def run_graph_resilience_suite(workdir: pathlib.Path, repo: pathlib.Path, flavor: str) -> list[dict]:
+    """The harness graph is written by `harness-view scan` alone, so a scaffold ships and names no
+    scanner of its own and an upgrade says what the old one left behind. code-graph.py must never
+    fail the caller over a malformed .claude/state/code-graph.json - the documented contract in its
+    docstring. Corrupts the fixture, runs the script, and restores it."""
     results: list[dict] = []
     cg = repo / ".claude/state/code-graph.json"
     backup = cg.read_text(encoding="utf-8") if cg.is_file() else None
@@ -1937,27 +1941,28 @@ def run_graph_resilience_suite(repo: pathlib.Path, flavor: str) -> list[dict]:
         results.append({"name": name, "hook": hook, "flavor": flavor,
                         "want": 0, "got": got, "status": "pass" if ok else "FAIL"})
 
-    hg = repo / ".claude/scripts/harness-graph.py"
-    out = repo / ".claude/state/harness-graph.json"
-    r = subprocess.run([sys.executable, str(hg), "--target", str(repo), "--quiet"],
-                       capture_output=True, text=True)
-    ok = r.returncode == 0 and out.is_file()
-    rec("graph: malformed code-graph.json does not crash harness-graph.py",
-        "harness-graph", ok, r.returncode)
+    # RETIRED is printed for any shipped file that still names the old scanner, so its absence on
+    # a fresh scaffold is what proves no installed consumer was left behind.
+    v = base_vars(flavor)
+    r, t = run_scaffold(workdir, f"retired-{flavor}", v)
+    scanner = t / ".claude/scripts/harness-graph.py"
+    ok = r.returncode == 0 and "RETIRED" not in r.stdout and not scanner.exists()
+    rec("graph: a fresh scaffold ships and names no graph scanner", "scaffold-retired",
+        ok, r.returncode)
 
-    # A skills declaration under a non-ASCII label: str.lower() can lengthen a string ("İ" is two
-    # code points lowered), so an index taken from the lowered line read the wrong span and the
-    # wire vanished from the graph. harness-view's scanner splits first; this one must too.
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("_hg_eval", hg)
-    mod = importlib.util.module_from_spec(spec)
-    try:
-        spec.loader.exec_module(mod)
-        got = mod.skill_decl_value("\u0130" * 8 + " Skills to load: webapp-testing")
-    except Exception:
-        got = None
-    rec("graph: a non-ASCII label still declares its skills", "harness-graph",
-        got == " webapp-testing", 0 if got == " webapp-testing" else 1)
+    # An upgrade over an installed harness whose owner edited the old scanner and calls it.
+    mine = b"# edited by the owner\n"
+    scanner.parent.mkdir(parents=True, exist_ok=True)
+    scanner.write_bytes(mine)
+    cmd = t / ".claude/commands/mine.md"
+    cmd.parent.mkdir(parents=True, exist_ok=True)
+    cmd.write_text("Run `python .claude/scripts/harness-graph.py`.\n", encoding="utf-8")
+    r, _ = run_scaffold(workdir, f"retired-{flavor}", v)
+    ok = (r.returncode == 0 and scanner.is_file() and scanner.read_bytes() == mine
+          and "harness-graph.py: still here" in r.stdout
+          and "still named by: .claude/commands/mine.md" in r.stdout)
+    rec("graph: an upgrade keeps the retired scanner and names its callers", "scaffold-retired",
+        ok, r.returncode)
 
     # code-graph.py --file runs inside the graph-stale hook on every source edit; a broken
     # baseline must leave it silent and exit 0, never take the edit's hook output down.

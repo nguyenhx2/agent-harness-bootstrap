@@ -380,8 +380,7 @@ edits, and it is protected by the golden files.
    then `cargo build -p harness-view-app --locked` (debug) and the smoke test (`xvfb-run` on
    Linux). Cargo's registry and `target/` are cached by lock-file hash.
 3. `python scripts/check_i18n.py --allow-untranslated` and `--self-test`.
-4. The existing parity job keeps comparing `harness-view scan` with `harness-graph.py` until H19b
-   removes the Python scanner.
+4. H19b removed the Python scanner and the parity job; the golden files hold the expected graph.
 
 `release.yml` (on the tag):
 

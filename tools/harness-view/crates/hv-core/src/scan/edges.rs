@@ -185,7 +185,7 @@ pub(super) fn collect(b: &mut Build) {
     }
     b.edges.push(("gate:merge-request".into(), "human".into(), "escalates".into(), 0));
     // invokes edges only for active commands; runs edges for every command
-    // node including quarantined ones (harness-graph.py emits runs for both)
+    // node including quarantined ones
     for cmd_id in &b.active_commands {
         b.edges.push(("human".into(), cmd_id.clone(), "invokes".into(), 0));
     }

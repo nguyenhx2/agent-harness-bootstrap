@@ -3,8 +3,7 @@
 [English](SCHEMA.md) · **日本語**
 
 本ツール (`harness-view
-scan`) とスキルの Python スキャナー (`.claude/scripts/harness-graph.py`) の両方が
-`.claude/state/harness-graph.json` に書き出す。
+scan` と `watch`) が `.claude/state/harness-graph.json` に書き出す。2.0.0 以降、書くのは本ツールだけである。
 出力はバイト単位で安定している。キーはソート済み、ノードは id 順、エッジは (from, to, type) 順に並び、
 インデントは 2 スペース、末尾に改行があり、タイムスタンプは一切含まない。
 
@@ -94,8 +93,7 @@ orchestrator-kit のボード: settings.json の `env` にある `TASK_BOARD_DIR
 
 `.claude/` の外にある唯一のノードである。各 AI コーディングツールが読む契約であるため、
 その集合はリポジトリのルートを走査して得るのではなく、出典付きの閉じた許可リストとして定義されている。
-`tools/harness-view/src/instruction.rs` の `instruction::FILES` と
-`harness-graph.py` の `INSTRUCTION_FILES` がそれであり、両者は一致していなければならない (`scripts/check_graph_parity.py`)。
+`crates/hv-core/src/instruction.rs` の `instruction::FILES` がそれである。
 
 | key | パス | 読み込むツール | 根拠 |
 |---|---|---|---|
@@ -159,16 +157,14 @@ type の列挙は閉じている。
 
 `invokes`、`cites`、`runs` は、コマンド、ルール、スクリプトを名指しするあらゆるファイルからも出力される。
 内容から導かれるものはすべて `docs/HARNESS-GRAPH-SCHEMA.md` の規則
-("Content references") に従い、`src/refs.rs` と `harness-graph.py` にあるその対の
-`references()` で実装されている。パス、`/command`、完全一致するコードスパンや太字スパン、
+("Content references") に従い、`crates/hv-core/src/refs.rs` で実装されている。パス、`/command`、完全一致するコードスパンや太字スパン、
 ハイフンでつながれたスラッグは参照として数えるが、散文中の単語 1 語は決して数えない。
 
-### パリティ
+### ゴールデンファイル
 
-`scripts/check_graph_parity.py` は両方のスキャナーを `tests/fixture`、
-`tests/kit-fixture` (サブエージェントの全フィールド、シートが登録するフック、タスクボード)、
-生成したエッジケースのツリー、新規の 2 つのスキャフォールドに対して実行し、
-1 バイトでも差があれば失敗する。このページにあるフィールドはすべて両方が出力する。
+`tests/golden/` には `tests/fixture`、`tests/kit-fixture` (サブエージェントの全フィールド、シートが登録するフック、
+タスクボード)、`crates/hv-cli/tests/edge_golden_test.rs` が書き出すエッジケースのツリーについて、期待される
+グラフがある。`cargo test` は 1 バイトでも差があれば失敗する。
 
 ## disabled.json (トグルの記録)
 

@@ -99,9 +99,8 @@ mostly for eighteen rules loading in every session and seats renamed without the
 
 ## Where the data comes from
 
-`.claude/state/harness-graph.json`, which the run writes. The schema is versioned and shared: the
-skill's Python scanner and the Rust tool produce byte-identical output on the same repository, and
-`scripts/check_graph_parity.py` checks it.
+`.claude/state/harness-graph.json`, which the run writes. The schema is versioned, and harness-view
+is the file's only writer: the generated harness neither writes it nor reads it.
 
 That file is not an input to the run. It is what the run leaves behind, which is why `state` sits
 at the foot of the overview figure.

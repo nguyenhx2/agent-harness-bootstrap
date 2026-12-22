@@ -1,17 +1,12 @@
 #!/usr/bin/env bash
 # graph-stale.sh
 # Event: PostToolUse   Matcher: Edit|Write
-# Non-blocking graph maintenance, two tiers by edited path:
-#   1. HARNESS edits (.claude/ agents, rules, commands, hooks, settings.json, disabled.json):
-#      regenerate .claude/state/harness-graph.json IMMEDIATELY - the scan
-#      is ~50 small files, cheap enough to rebuild as a side effect, and a stale wiring map is
-#      worse than the ~100ms it costs.
-#   2. SOURCE edits, once a module-boundary map exists (docs/context/code-graph.md, or the
-#      machine copy in .claude/state/): ask `code-graph.py --file` whether THIS file now imports
-#      across a module line the map does not list, and pass its additionalContext through. That
-#      is the decision the map exists for, raised on the edit that makes it - not a staleness
-#      count the agent has to act on later. Each new edge is named once until the next
-#      /code-graph rebuild accepts it; a re-edit stays quiet.
+# Non-blocking module-map maintenance on SOURCE edits, once a module-boundary map exists
+# (docs/context/code-graph.md, or the machine copy in .claude/state/): ask `code-graph.py --file`
+# whether THIS file now imports across a module line the map does not list, and pass its
+# additionalContext through. That is the decision the map exists for, raised on the edit that
+# makes it - not a staleness count the agent has to act on later. Each new edge is named once
+# until the next /code-graph rebuild accepts it; a re-edit stays quiet.
 # The docs graph is no longer rebuilt here: it is a check run on demand (/docs-graph).
 # Never blocks: always exit 0.
 # OPT-IN (v1.24.0): ships parked in .claude/disabled/hooks/ with its registration saved in
@@ -105,23 +100,7 @@ base_cwd=$(norm_path "$base_cwd")
 
 norm=${path//\\//}
 
-# Tier 1: harness wiring changed - rebuild the harness graph now. Requires the scanner to be
-# installed; a repo scaffolded before harness-graph.py existed just falls through harmlessly.
-case "$norm" in
-  */.claude/agents/*.md|*/.claude/rules/*.md|*/.claude/commands/*.md|\
-  */.claude/hooks/*.sh|*/.claude/hooks/*.ps1|*/.claude/settings.json|*/.claude/disabled.json|\
-  .claude/agents/*.md|.claude/rules/*.md|.claude/commands/*.md|\
-  .claude/hooks/*.sh|.claude/hooks/*.ps1|.claude/settings.json|.claude/disabled.json)
-    if [ -f "$base_cwd/.claude/scripts/harness-graph.py" ]; then
-      if command -v python3 >/dev/null 2>&1; then PY=python3
-      elif command -v python >/dev/null 2>&1; then PY=python
-      else exit 0; fi
-      "$PY" "$base_cwd/.claude/scripts/harness-graph.py" --target "$base_cwd" --quiet >/dev/null 2>&1
-    fi
-    exit 0 ;;
-esac
-
-# Tier 2: a source file changed - did it add a cross-module edge the boundary map lacks?
+# A source file changed - did it add a cross-module edge the boundary map lacks?
 case "$norm" in
   *.py|*.js|*.jsx|*.ts|*.tsx|*.mjs|*.cjs|*.go|*.java|*.cs|*.rb|*.php|*.rs) : ;;
   *) exit 0 ;;

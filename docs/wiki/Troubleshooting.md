@@ -13,7 +13,7 @@ the first move, then read the section.
 | A board edit is refused | `task.py move` | [below](#a-hand-edit-of-the-task-board-is-refused) |
 | A link points at nothing | `harness-check.py` | [below](#the-harness-does-not-hang-together) |
 | Cursor or Codex allows everything | `port.py --self-test` | [below](#the-adapter-allows-everything-on-cursor-or-codex) |
-| The viewer looks stale | `harness-graph.py` | [below](#the-graph-or-the-viewer-shows-stale-data) |
+| The viewer looks stale | `harness-view scan .` | [below](#the-graph-or-the-viewer-shows-stale-data) |
 | Scaffold reports CONFLICT or exits 1 | Reconcile, or fill the variable | [below](#scaffolding-reports-conflict-or-exits-1) |
 | Scaffold refuses to start, naming a journal | `scaffold.py --recover` | [below](#a-scaffold-run-was-interrupted) |
 
@@ -111,15 +111,16 @@ until then the ported hooks are on disk and inert. See
 
 ## The graph or the viewer shows stale data
 
-The `graph-stale` hook is opt-in since 1.24.0: it ships parked in `.claude/disabled/hooks/`, and
-`/code-graph` turns it on once a module-boundary map exists. When it is on, it regenerates
-`.claude/state/harness-graph.json` after an edit under `.claude/`. Either way `/harness-update` and `/harness-toggle` regenerate it themselves, because script-driven writes
-do not fire editor hooks. Two maps are on demand: `/code-graph` refreshes the module-boundary map,
-and `/docs-graph` prints orphan requirement IDs. To force a rebuild:
+Only `harness-view` writes `.claude/state/harness-graph.json`, so it is as fresh as the last scan.
+To rebuild it:
 
 ```bash
-python .claude/scripts/harness-graph.py     # or: harness-view scan .
+harness-view scan .     # or keep `harness-view watch .` running
 ```
+
+Two maps are on demand and need no viewer: `/code-graph` refreshes the module-boundary map, and
+`/docs-graph` prints orphan requirement IDs. The opt-in `graph-stale` hook (parked until
+`/code-graph` turns it on) only names a new cross-module import on the edit that makes it.
 
 ## A published number looks wrong
 

@@ -631,8 +631,11 @@ fn check_board(c: &Ctx, out: &mut Vec<Finding>) {
 }
 
 /// Traceability: a command that runs a script which is not installed fails at
-/// the moment someone needs it.
+/// the moment someone needs it. `spec-check` comes with the spec workflow, and
+/// the shipped commands name it for a repository that has one: until that
+/// workflow's index is there, its absence is not a finding.
 fn check_dangling_scripts(c: &Ctx, out: &mut Vec<Finding>) {
+    let has_specs = c.root.join("docs/specs/index.json").is_file();
     let ids: BTreeSet<&str> = c.nodes.iter().filter_map(|n| n.get("id").and_then(|x| x.as_str())).collect();
     for e in c.edges {
         if e.get("type").and_then(|x| x.as_str()) != Some("runs") {
@@ -644,6 +647,9 @@ fn check_dangling_scripts(c: &Ctx, out: &mut Vec<Finding>) {
             continue;
         }
         let script = to.strip_prefix("script:").unwrap_or(to);
+        if script == "spec-check" && !has_specs {
+            continue;
+        }
         let file = c
             .nodes
             .iter()

@@ -640,11 +640,6 @@
       "subst": false
     },
     {
-      "src": "scripts/harness-graph.py",
-      "dest": ".claude/scripts/harness-graph.py",
-      "subst": false
-    },
-    {
       "src": "scripts/harness-toggle.py",
       "dest": ".claude/scripts/harness-toggle.py",
       "subst": false

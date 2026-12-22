@@ -7,7 +7,7 @@ use super::text::{as_list, description};
 use super::{rel, Build};
 
 /// Rules and commands. `gating_rules`: unconditional rules in the ACTIVE tree - only these emit
-/// gates edges (harness-graph.py: `if not dis and not scoped`). Same for `active_commands` and
+/// gates edges (`!disabled && !scoped`). Same for `active_commands` and
 /// their invokes edges.
 pub(super) fn collect(b: &mut Build) {
     for (kind, sub, prefix) in [("rule", "rules", "rule"), ("command", "commands", "cmd")] {
@@ -17,7 +17,7 @@ pub(super) fn collect(b: &mut Build) {
                 let id = format!("{prefix}:{name}");
                 let label = if kind == "command" { format!("/{name}") } else { name.clone() };
                 // disabled.json ORs into the flag for rules (and hooks); commands follow the
-                // directory only, like harness-graph.py
+                // directory only
                 let disabled = dir_disabled || (kind == "rule" && b.listed.contains(&format!("rule/{name}")));
                 let mut node = Map::new();
                 node.insert("id".into(), json!(id));

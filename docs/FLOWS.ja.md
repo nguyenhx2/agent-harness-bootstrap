@@ -215,13 +215,12 @@ flowchart TD
     CI -->|"いいえ"| SM
     SM -.->|"依頼時"| CODE["/code-graph"]
     SM -.->|"仕様管理あり"| DOC["/docs-graph"]
-    MAPS["harness-graph.py"]
     PORT["Cursor、Codex へ移植"]
     DONE(["ハーネス導入完了"])
 
     GATE -->|"不合格"| FIX --> GATE
     GATE -->|"すべて合格"| HC --> HK --> CI
-    SM --> MAPS --> PORT --> DONE
+    SM --> PORT --> DONE
 
     classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
     classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
@@ -232,7 +231,7 @@ flowchart TD
     class FIX mod
     class OK gate
     class RETRY mod
-    class CI,PROVE,CODE,DOC,HC,HK,SM,MAPS,PORT det
+    class CI,PROVE,CODE,DOC,HC,HK,SM,PORT det
     class DONE hum
 ```
 
@@ -244,7 +243,7 @@ flowchart TD
 | `harness-check.py` | すべての席、ティア、ルート、フック、引用、スキルのリンクが解決する。 |
 | フック | このマシンでサンプルの入力に対して発火する: ブロックは終了コード 2、通過は 0。 |
 | 試験 | 本物のタスクを 1 つ登録し、記録し、`/task-resume` で再開し、`board-check.py` が 0 で終わる。 |
-| マップ | 必要に応じて `/code-graph` でモジュール境界を、`/docs-graph` で孤立 ID を調べます。セットアップ時に `docs-graph.py --check` を実行するのは仕様を管理する場合だけです。`harness-graph.py` が書く構成グラフは harness-view で表示します。 |
+| マップ | 必要に応じて `/code-graph` でモジュール境界を、`/docs-graph` で孤立 ID を調べます。セットアップ時に `docs-graph.py --check` を実行するのは仕様を管理する場合だけです。構成グラフは `harness-view scan` が書き、harness-view が表示します。エージェントは読みません。 |
 | 移植 | 記録された対象だけ: `port.py --tool cursor`、`codex`、`all`。移植できないものを表示します。 |
 
 質問 12b の既定値は「いいえ」で、簡易設定でも無効です。`ci` を選ぶと、TypeScript/JavaScript、Python、

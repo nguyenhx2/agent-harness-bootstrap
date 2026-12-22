@@ -70,10 +70,9 @@ Procedure:
    WITHOUT that marker was written by a human, so the porter reports `CONFLICT` and leaves it. Resolve
    those by hand exactly like step 2's queue - `--force` there discards work nobody asked you to discard.
 6. **Verify**: the scaffolder's spawn-boundary lint passed (exit 0), the `AGENTS.md` routing table covers every
-   seat, and the hooks still fire (run one known-bad payload by hand). Regenerate the harness graph
-   (`{{PY}} .claude/scripts/harness-graph.py`) - script-driven changes do not fire the
-   Edit/Write hooks that normally keep it current. Record what changed in
-   `docs/context/tool-changelog.md`.
+   seat, and the hooks still fire (run one known-bad payload by hand). Record what changed in
+   `docs/context/tool-changelog.md`. If the scaffolder listed a file as `RETIRED`, tell the user:
+   it deleted nothing, and the file goes once nothing still mentions it.
 7. **Final step:** `{{PY}} .claude/scripts/harness-check.py` must exit 0; every finding names file:line and the fix.
 
 What this never does: rewrite `tech-stack.md`, `coding-standards.md`, scopes, or any authored

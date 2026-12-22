@@ -131,8 +131,8 @@ pub fn agent_hook_regs_with(fx: &super::Files) -> Vec<HookReg> {
 
 /// Hooks: one node per name, across both flavors and the quarantine. A hook counts as disabled
 /// only when ALL its flavor files are quarantined; the representative file is the .sh if
-/// present, an active flavor beating a disabled one at equal extension (harness-graph.py's
-/// tie-break). Then settings.json: which hooks are registered, and under what.
+/// present, an active flavor beating a disabled one at equal extension. Then settings.json: which
+/// hooks are registered, and under what.
 pub(super) fn collect(b: &mut Build) {
     let mut hook_variants: BTreeMap<String, Vec<(String, bool)>> = BTreeMap::new();
     for (dir_tail, disabled) in [(".claude/hooks".to_string(), false), (".claude/disabled/hooks".to_string(), true)] {
