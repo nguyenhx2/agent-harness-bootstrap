@@ -54,6 +54,8 @@ flowchart TD
 ## 手順
 
 1. **バージョンを上げます。** 上の表のファイルすべてです。ただし `plugins/` は生成物なので除きます。
+   `docs/assets/CAPTURED.json` も手では書き換えません。X.Y.Z のビルドで UI のスクリーンショットを
+   撮り直すと、キャプチャのスクリプトが書き込みます。
 2. **CHANGELOG のエントリを書きます。**
    - 各スキルの `CHANGELOG.md` と `tools/harness-view/CHANGELOG.md` の先頭に `## [X.Y.Z] - YYYY-MM-DD` を追加
      します ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 形式、新しいものが先)。機能上の変更がない
@@ -84,8 +86,8 @@ flowchart TD
 
 6. **CI が公開します。** `release` ワークフローが eval、ベンチマーク、`package.py --check`、
    `validate_release.py X.Y.Z` を再実行し、zip を作り、`release_notes.py X.Y.Z` で本文を生成して (各 CHANGELOG の
-   節がそれぞれのブロックになる) 公開します。続いて `binaries` ジョブが `harness-view` の実行ファイルをビルドして
-   添付します。
+   節がそれぞれのブロックになる) 用意します。`binaries` ジョブが `harness-view` の実行ファイルをビルドし
+   終えると、それを添付して公開します。
 7. **公開されたものを確認します**: `gh release view vX.Y.Z --json assets -q '.assets[].name'`。アセットのない
    リリースは、ただのタグです。
 
