@@ -22,6 +22,8 @@ pub struct Tab {
     pub busy: bool,
     /// An operation runs in it.
     pub running: bool,
+    /// Something typed in it is not saved.
+    pub draft: bool,
     /// Why it could not be read, in the UI language; empty when it could.
     pub failed: String,
     pub has_plan: bool,

@@ -33,6 +33,8 @@ them up: text confirmed for one must never be written into another.
    that belongs to a folder is open. An operation keeps running in the background, one at a time in
    a tab. Closing a tab with a running operation or an unsaved edit asks first. A skill is not
    replaced, and the app is not, while an operation runs in any folder, also in one just closed.
+   The window does not close over an unsaved edit in any folder: the folder that has one comes on
+   screen and its editor asks. An edit in a seat behind the editor in front counts as well.
 6. **Only the folder on screen is scanned.** A change in another marks its tab. Showing it draws the
    old data at once and scans after. Scans run on threads of their own, at most two at a time and one
    per folder, so a slow folder does not hold up the worker.

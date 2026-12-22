@@ -10,12 +10,13 @@
 use crate::convert::{s, txt};
 use crate::pages::{self, Ctx, harness};
 use crate::state::{self, UiState};
-use crate::worker::{Activated, Cmd};
-use crate::{AppWindow, ConfirmDialogState, Dialogs, HarnessState, MapsState, Nav, Repo, Selection, TabItem, TabsState, TipHost};
+use crate::worker::{Activated, Cmd, Post};
+use crate::{AppWindow, ConfirmDialogState, Dialogs, EditorState, HarnessState, MapsState, Nav, Repo, Selection, TabItem, TabsState, TipHost};
 use hv_core::i18n::{tr, trf};
 use hv_core::view::tabs::{Tab, TabId};
 use hv_core::view::{Canvas, HarnessLook};
-use slint::ComponentHandle;
+use hv_core::view::{Msg, editors};
+use slint::{CloseRequestResponse, ComponentHandle, Model};
 use std::cell::Cell;
 
 /// The confirmation purpose of closing a tab that would lose something.
@@ -36,13 +37,18 @@ fn free(ui: &AppWindow) -> bool {
     ["", "repo", "op-run"].contains(&ui.global::<Dialogs>().get_open().as_str())
 }
 
-/// Ask the worker for a change of tab, with how this one looks now, so it comes back the same.
+/// Ask the worker for a change of tab.
 pub fn ask(ui: &AppWindow, ctx: &Ctx, cmd: Cmd) {
     if !free(ui) {
         refused(ui, &tr("Close the open dialog first. The folder stays the same until then."));
         return;
     }
     ui.global::<TabsState>().set_notice(s(""));
+    change(ui, ctx, cmd);
+}
+
+/// `cmd`, with how this tab looks now, so it comes back the same.
+fn change(ui: &AppWindow, ctx: &Ctx, cmd: Cmd) {
     let h = ui.global::<HarnessState>();
     let m = ui.global::<MapsState>();
     ctx.send(Cmd::Look {
@@ -90,6 +96,8 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     });
     let c = ctx.clone();
     g.on_retry(move || c.send(Cmd::Reload));
+    let (c, w) = (ctx.clone(), ui.as_weak());
+    ui.window().on_close_requested(move || w.upgrade().map_or(CloseRequestResponse::HideWindow, |ui| closing(&ui, &c)));
     let w = ui.as_weak();
     g.on_dismiss(move || {
         if let Some(ui) = w.upgrade() {
@@ -136,6 +144,26 @@ pub fn ask_close(ui: &AppWindow, tab: TabId, name: &str, running: Option<&str>, 
     ui.global::<Dialogs>().set_open(s("confirm"));
 }
 
+/// The window is asked to close. It stays while any folder holds something unsaved: closing the
+/// editor asks "Discard changes?", in its own folder, which comes on screen for it.
+fn closing(ui: &AppWindow, ctx: &Ctx) -> CloseRequestResponse {
+    let close = || Cmd::Page(Msg::Editors(editors::Msg::Close));
+    let g = ui.global::<TabsState>();
+    let shown = g.get_active();
+    let drafts: Vec<TabItem> = g.get_tabs().iter().filter(|t| t.draft).collect();
+    if ui.global::<EditorState>().get_dirty() || drafts.iter().any(|t| t.id == shown) {
+        ctx.send(close());
+        return CloseRequestResponse::KeepWindowShown;
+    }
+    let Some((t, tab)) = drafts.iter().find_map(|t| Some((t, id(&t.id)?))) else { return CloseRequestResponse::HideWindow };
+    // An editor on screen with nothing typed in it would hold its folder there.
+    ctx.send(close());
+    change(ui, ctx, Cmd::Activate(tab));
+    Post { tab: Some(tab), ..ctx.here() }.send(close());
+    refused(ui, &trf("An edit in {} is not saved. Save it or discard it, then close the window.", &[&t.name]));
+    CloseRequestResponse::KeepWindowShown
+}
+
 pub fn refused(ui: &AppWindow, why: &str) {
     ui.global::<TabsState>().set_notice(txt(why));
 }
@@ -153,6 +181,7 @@ pub fn list(ui: &AppWindow, st: &mut UiState, tabs: &[Tab], active: Option<TabId
                 changed: t.changed,
                 busy: t.busy,
                 running: t.running,
+                draft: t.draft,
                 failed: txt(&t.failed),
             })
             .collect(),

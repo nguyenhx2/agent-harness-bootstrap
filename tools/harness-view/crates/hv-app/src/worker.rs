@@ -19,7 +19,7 @@ use hv_core::layout::Metrics;
 use hv_core::ops::RunState;
 use hv_core::snapshot::{CoreError, check_root};
 use hv_core::view::tabs::{self, Tab, TabId};
-use hv_core::view::{AppStates, Built, Canvas, Env, Feed, HarnessLook, Msg, PageId, PageView, Placeholder, harness, maps, operations, placeholder, skills};
+use hv_core::view::{AppStates, Built, Canvas, Env, Feed, HarnessLook, Msg, PageId, PageView, Placeholder, editors, harness, maps, operations, placeholder, skills};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -376,11 +376,17 @@ impl<P: Fn(Out)> Loop<P> {
             },
         };
         let snap = w.snapshot();
+        let had = w.states.editors.has_draft();
+        let editors = matches!(msg, Msg::Editors(_));
         let page = w.states.update(&mut self.app, msg, &snap, &w.env);
+        let draft = w.states.editors.has_draft();
         // A page message may have saved a setting.
         self.reload_config();
-        if page == self.shown().page && (tab == self.active || !page.of_folder()) {
+        if (editors || page == self.shown().page) && (tab == self.active || !page.of_folder()) {
             self.build();
+        }
+        if had != draft {
+            self.post_tabs();
         }
     }
 
@@ -576,7 +582,7 @@ impl<P: Fn(Out)> Loop<P> {
             return;
         }
         let running = self.operations.contains(&id);
-        let draft = self.tabs[i].states.editors.is_open();
+        let draft = self.tabs[i].states.editors.has_draft();
         if !sure && (running || draft) {
             let title = self.tabs[i].env.operation.as_ref().filter(|e| e.state == RunState::Running).map(|e| tr(&e.title));
             let name = self.names().swap_remove(i);
@@ -633,6 +639,7 @@ impl<P: Fn(Out)> Loop<P> {
                     changed: w.changed && self.active != Some(id),
                     busy: (w.scanning && w.fresh) || (self.active == Some(id) && !w.is_warm() && w.failed.is_empty()),
                     running: self.operations.contains(&id),
+                    draft: w.states.editors.has_draft(),
                     failed: w.failed.clone(),
                     has_plan: w.has_plan,
                 })
@@ -747,7 +754,12 @@ impl<P: Fn(Out)> Loop<P> {
 
     fn views(&self) -> Vec<Built> {
         let w = self.shown();
-        w.states.show(&self.app, w.page, w.snap.as_deref(), w.placeholder(), &w.env)
+        let mut views = w.states.show(&self.app, w.page, w.snap.as_deref(), w.placeholder(), &w.env);
+        // An open editor holds its folder on screen, so it is seen, and seen to close, on any page.
+        if w.id.is_some() && !views.iter().any(|v| matches!(v, Built::Editors(_))) {
+            views.push(Built::Editors(editors::Page::build(&w.snapshot(), &w.states.editors, &w.env)));
+        }
+        views
     }
 
     fn post_built(&mut self, views: Vec<Built>) {

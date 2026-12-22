@@ -186,8 +186,12 @@ msgstr ""
 msgid "An agent seat, from .claude/agents"
 msgstr ""
 
-#: crates/hv-app/src/tabs.rs:129
+#: crates/hv-app/src/tabs.rs:137
 msgid "An edit in this folder is not saved. Closing the tab loses it."
+msgstr ""
+
+#: crates/hv-app/src/tabs.rs:163
+msgid "An edit in {} is not saved. Save it or discard it, then close the window."
 msgstr ""
 
 #: crates/hv-core/src/view/key.rs:67
@@ -198,7 +202,7 @@ msgstr ""
 msgid "An instruction file, such as AGENTS.md: read at the start of every session"
 msgstr ""
 
-#: crates/hv-app/src/worker.rs:583
+#: crates/hv-app/src/worker.rs:588
 msgid "An operation"
 msgstr ""
 
@@ -462,19 +466,19 @@ msgstr ""
 msgid "Close the detail pane (Esc)"
 msgstr ""
 
-#: crates/hv-app/src/tabs.rs:42
+#: crates/hv-app/src/tabs.rs:43
 msgid "Close the open dialog first. The folder stays the same until then."
 msgstr ""
 
-#: crates/hv-app/src/tabs.rs:134
+#: crates/hv-app/src/tabs.rs:142
 msgid "Close the tab"
 msgstr ""
 
-#: crates/hv-app/ui/tabs.slint:62
+#: crates/hv-app/ui/tabs.slint:65
 msgid "Close {}"
 msgstr ""
 
-#: crates/hv-app/src/tabs.rs:132
+#: crates/hv-app/src/tabs.rs:140
 msgid "Close {}?"
 msgstr ""
 
@@ -570,7 +574,7 @@ msgstr ""
 msgid "Disable"
 msgstr ""
 
-#: crates/hv-app/src/pages/editors.rs:365
+#: crates/hv-app/src/pages/editors.rs:356
 msgid "Disable {}?"
 msgstr ""
 
@@ -686,7 +690,7 @@ msgstr ""
 msgid "Enable"
 msgstr ""
 
-#: crates/hv-app/src/pages/editors.rs:365
+#: crates/hv-app/src/pages/editors.rs:356
 msgid "Enable {}?"
 msgstr ""
 
@@ -750,7 +754,7 @@ msgstr ""
 msgid "File"
 msgstr ""
 
-#: crates/hv-app/src/pages/editors.rs:381
+#: crates/hv-app/src/pages/editors.rs:372
 msgid "Files it changes"
 msgstr ""
 
@@ -962,7 +966,7 @@ msgstr ""
 msgid "It is a roster seat the orchestrator's routing table still lists, so parking it leaves a dispatch pointing at nothing."
 msgstr ""
 
-#: crates/hv-app/src/pages/editors.rs:369
+#: crates/hv-app/src/pages/editors.rs:360
 msgid "It is parked in .claude/disabled/ and recorded in disabled.json, so enabling it restores it exactly."
 msgstr ""
 
@@ -970,7 +974,7 @@ msgstr ""
 msgid "It keeps CI checks, deploys and secrets behind their gates."
 msgstr ""
 
-#: crates/hv-app/src/pages/editors.rs:367
+#: crates/hv-app/src/pages/editors.rs:358
 msgid "It moves back where it was, and a hook's registration returns to settings.json."
 msgstr ""
 
@@ -1402,7 +1406,7 @@ msgstr ""
 msgid "Open a terminal here"
 msgstr ""
 
-#: crates/hv-app/ui/tabs.slint:69
+#: crates/hv-app/ui/tabs.slint:72
 msgid "Open another folder"
 msgstr ""
 
@@ -1562,7 +1566,7 @@ msgstr ""
 msgid "Reads only."
 msgstr ""
 
-#: crates/hv-app/src/pages/editors.rs:382
+#: crates/hv-app/src/pages/editors.rs:373
 msgid "Reason (kept in disabled.json)"
 msgstr ""
 
@@ -1694,7 +1698,7 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
-#: crates/hv-app/src/worker.rs:529
+#: crates/hv-app/src/worker.rs:534
 msgid "Save or close the open editor first. The folder stays the same until then."
 msgstr ""
 
@@ -1986,10 +1990,6 @@ msgstr ""
 msgid "The files could not be replaced, so nothing was changed: {}"
 msgstr ""
 
-#: crates/hv-app/ui/app.slint:219
-msgid "The folder did not change"
-msgstr ""
-
 #: crates/hv-core/src/view/maps.rs:172
 msgid "The harness changed after this file was written, so the map below shows an older state. Write it again with the command below."
 msgstr ""
@@ -2226,7 +2226,7 @@ msgstr ""
 msgid "This file is {} KB, over the {} KB the preview reads. Open it in an editor."
 msgstr ""
 
-#: crates/hv-app/ui/app.slint:226
+#: crates/hv-app/ui/app.slint:225
 msgid "This folder cannot be read"
 msgstr ""
 
@@ -2254,7 +2254,7 @@ msgstr ""
 msgid "This is a binary file ({} bytes); it is not shown."
 msgstr ""
 
-#: crates/hv-app/src/pages/editors.rs:373
+#: crates/hv-app/src/pages/editors.rs:364
 msgid "This item is protected."
 msgstr ""
 
@@ -2354,7 +2354,7 @@ msgstr ""
 msgid "Top folder"
 msgstr ""
 
-#: crates/hv-app/ui/app.slint:228
+#: crates/hv-app/ui/app.slint:227
 msgid "Try again"
 msgstr ""
 
@@ -3074,23 +3074,27 @@ msgid "{n} finding"
 msgid_plural "{n} findings"
 msgstr[0] ""
 
-#: crates/hv-app/ui/tabs.slint:52
+#: crates/hv-app/ui/tabs.slint:54
 msgid "{} (cannot be read)"
 msgstr ""
 
-#: crates/hv-app/ui/tabs.slint:55
+#: crates/hv-app/ui/tabs.slint:58
 msgid "{} (changed)"
+msgstr ""
+
+#: crates/hv-app/ui/tabs.slint:56
+msgid "{} (not saved)"
 msgstr ""
 
 #: crates/hv-app/ui/dialogs/op-plan.slint:22
 msgid "{} (optional)"
 msgstr ""
 
-#: crates/hv-app/ui/tabs.slint:54
+#: crates/hv-app/ui/tabs.slint:57
 msgid "{} (reading)"
 msgstr ""
 
-#: crates/hv-app/ui/tabs.slint:53
+#: crates/hv-app/ui/tabs.slint:55
 msgid "{} (running)"
 msgstr ""
 
@@ -3206,7 +3210,7 @@ msgstr ""
 msgid "{} is required."
 msgstr ""
 
-#: crates/hv-app/src/tabs.rs:126
+#: crates/hv-app/src/tabs.rs:134
 msgid "{} is still running in this folder. Closing the tab stops it."
 msgstr ""
 
@@ -3230,7 +3234,7 @@ msgstr ""
 msgid "{} nodes, {} edges written to {}"
 msgstr ""
 
-#: crates/hv-app/src/pages/editors.rs:250
+#: crates/hv-app/src/pages/editors.rs:241
 msgid "{} of {} selected"
 msgstr ""
 

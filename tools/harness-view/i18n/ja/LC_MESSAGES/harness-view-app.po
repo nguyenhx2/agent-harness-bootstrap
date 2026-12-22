@@ -188,9 +188,13 @@ msgstr "このバージョンと同じ"
 msgid "An agent seat, from .claude/agents"
 msgstr ".claude/agents にあるエージェントの席"
 
-#: crates/hv-app/src/tabs.rs:129
+#: crates/hv-app/src/tabs.rs:137
 msgid "An edit in this folder is not saved. Closing the tab loses it."
 msgstr "このフォルダーの編集内容は保存されていません。タブを閉じると失われます。"
+
+#: crates/hv-app/src/tabs.rs:163
+msgid "An edit in {} is not saved. Save it or discard it, then close the window."
+msgstr "{} に保存されていない編集があります。保存または破棄してから、ウィンドウを閉じてください。"
 
 #: crates/hv-core/src/view/key.rs:67
 msgid "An installed skill"
@@ -200,7 +204,7 @@ msgstr "インストール済みのスキル"
 msgid "An instruction file, such as AGENTS.md: read at the start of every session"
 msgstr "AGENTS.md などの指示ファイル。毎回セッションの開始時に読み込まれます"
 
-#: crates/hv-app/src/worker.rs:583
+#: crates/hv-app/src/worker.rs:588
 msgid "An operation"
 msgstr "操作"
 
@@ -464,19 +468,19 @@ msgstr "「図の見方」、詳細の順に閉じ、最後に選択を解除"
 msgid "Close the detail pane (Esc)"
 msgstr "詳細ペインを閉じる (Esc)"
 
-#: crates/hv-app/src/tabs.rs:42
+#: crates/hv-app/src/tabs.rs:43
 msgid "Close the open dialog first. The folder stays the same until then."
 msgstr "先に、開いているダイアログを閉じてください。それまでフォルダーは切り替わりません。"
 
-#: crates/hv-app/src/tabs.rs:134
+#: crates/hv-app/src/tabs.rs:142
 msgid "Close the tab"
 msgstr "タブを閉じる"
 
-#: crates/hv-app/ui/tabs.slint:62
+#: crates/hv-app/ui/tabs.slint:65
 msgid "Close {}"
 msgstr "{} を閉じる"
 
-#: crates/hv-app/src/tabs.rs:132
+#: crates/hv-app/src/tabs.rs:140
 msgid "Close {}?"
 msgstr "{} を閉じますか?"
 
@@ -572,7 +576,7 @@ msgstr "実行されませんでした"
 msgid "Disable"
 msgstr "無効にする"
 
-#: crates/hv-app/src/pages/editors.rs:365
+#: crates/hv-app/src/pages/editors.rs:356
 msgid "Disable {}?"
 msgstr "{} を無効にしますか?"
 
@@ -688,7 +692,7 @@ msgstr "空のため、ファイルの説明は今のまま残ります。"
 msgid "Enable"
 msgstr "有効にする"
 
-#: crates/hv-app/src/pages/editors.rs:365
+#: crates/hv-app/src/pages/editors.rs:356
 msgid "Enable {}?"
 msgstr "{} を有効にしますか?"
 
@@ -752,7 +756,7 @@ msgstr "より薄い線: 選択したノードのリンクではありません"
 msgid "File"
 msgstr "ファイル"
 
-#: crates/hv-app/src/pages/editors.rs:381
+#: crates/hv-app/src/pages/editors.rs:372
 msgid "Files it changes"
 msgstr "変更されるファイル"
 
@@ -964,7 +968,7 @@ msgstr "Conventional Commits の規約を守らせています。"
 msgid "It is a roster seat the orchestrator's routing table still lists, so parking it leaves a dispatch pointing at nothing."
 msgstr "orchestrator の振り分け表に載っている担当なので、無効にすると呼び出し先がなくなります。"
 
-#: crates/hv-app/src/pages/editors.rs:369
+#: crates/hv-app/src/pages/editors.rs:360
 msgid "It is parked in .claude/disabled/ and recorded in disabled.json, so enabling it restores it exactly."
 msgstr ".claude/disabled/ に退避して disabled.json に記録するので、有効にすれば元どおりに戻ります。"
 
@@ -972,7 +976,7 @@ msgstr ".claude/disabled/ に退避して disabled.json に記録するので、
 msgid "It keeps CI checks, deploys and secrets behind their gates."
 msgstr "CI のチェック、デプロイ、シークレットをゲートの内側に保ちます。"
 
-#: crates/hv-app/src/pages/editors.rs:367
+#: crates/hv-app/src/pages/editors.rs:358
 msgid "It moves back where it was, and a hook's registration returns to settings.json."
 msgstr "元の場所に戻ります。フックの場合は登録も settings.json に戻ります。"
 
@@ -1404,7 +1408,7 @@ msgstr "ハーネスの詳細を見るには、リポジトリを開いてくだ
 msgid "Open a terminal here"
 msgstr "ここでターミナルを開く"
 
-#: crates/hv-app/ui/tabs.slint:69
+#: crates/hv-app/ui/tabs.slint:72
 msgid "Open another folder"
 msgstr "別のフォルダーを開く"
 
@@ -1564,7 +1568,7 @@ msgstr "このリポジトリのアクティビティを読み込んでいます
 msgid "Reads only."
 msgstr "読み取りのみ。"
 
-#: crates/hv-app/src/pages/editors.rs:382
+#: crates/hv-app/src/pages/editors.rs:373
 msgid "Reason (kept in disabled.json)"
 msgstr "理由 (disabled.json に記録)"
 
@@ -1696,7 +1700,7 @@ msgstr "システムと同じ"
 msgid "Save"
 msgstr "保存"
 
-#: crates/hv-app/src/worker.rs:529
+#: crates/hv-app/src/worker.rs:534
 msgid "Save or close the open editor first. The folder stays the same until then."
 msgstr "先に、開いているエディターを保存するか閉じてください。それまでフォルダーは切り替わりません。"
 
@@ -1988,10 +1992,6 @@ msgstr "このエディターで開いた後に、ディスク上のファイル
 msgid "The files could not be replaced, so nothing was changed: {}"
 msgstr "ファイルを置き換えられなかったため、何も変更していません: {}"
 
-#: crates/hv-app/ui/app.slint:219
-msgid "The folder did not change"
-msgstr ""
-
 #: crates/hv-core/src/view/maps.rs:172
 msgid "The harness changed after this file was written, so the map below shows an older state. Write it again with the command below."
 msgstr "このファイルの書き出し後にハーネスが変更されたため、下のマップは古い状態です。下のコマンドで書き出し直してください。"
@@ -2228,7 +2228,7 @@ msgstr "このファイルはプレビューで読める範囲 (.claude/、docs/
 msgid "This file is {} KB, over the {} KB the preview reads. Open it in an editor."
 msgstr "このファイルは {} KB あり、プレビューの上限 {} KB を超えています。エディターで開いてください。"
 
-#: crates/hv-app/ui/app.slint:226
+#: crates/hv-app/ui/app.slint:225
 msgid "This folder cannot be read"
 msgstr "このフォルダーを読み取れません"
 
@@ -2256,7 +2256,7 @@ msgstr "このフォルダーには .claude/ フォルダーがないため、�
 msgid "This is a binary file ({} bytes); it is not shown."
 msgstr "バイナリファイル ({} バイト) のため表示しません。"
 
-#: crates/hv-app/src/pages/editors.rs:373
+#: crates/hv-app/src/pages/editors.rs:364
 msgid "This item is protected."
 msgstr "この項目は保護されています。"
 
@@ -2356,7 +2356,7 @@ msgstr "ツール"
 msgid "Top folder"
 msgstr "最上位のフォルダー"
 
-#: crates/hv-app/ui/app.slint:228
+#: crates/hv-app/ui/app.slint:227
 msgid "Try again"
 msgstr "再試行"
 
@@ -3076,23 +3076,27 @@ msgid "{n} finding"
 msgid_plural "{n} findings"
 msgstr[0] "指摘 {n}件"
 
-#: crates/hv-app/ui/tabs.slint:52
+#: crates/hv-app/ui/tabs.slint:54
 msgid "{} (cannot be read)"
 msgstr "{} (読み取れません)"
 
-#: crates/hv-app/ui/tabs.slint:55
+#: crates/hv-app/ui/tabs.slint:58
 msgid "{} (changed)"
 msgstr "{} (変更あり)"
+
+#: crates/hv-app/ui/tabs.slint:56
+msgid "{} (not saved)"
+msgstr "{} (未保存)"
 
 #: crates/hv-app/ui/dialogs/op-plan.slint:22
 msgid "{} (optional)"
 msgstr "{} (省略可)"
 
-#: crates/hv-app/ui/tabs.slint:54
+#: crates/hv-app/ui/tabs.slint:57
 msgid "{} (reading)"
 msgstr "{} (読み込み中)"
 
-#: crates/hv-app/ui/tabs.slint:53
+#: crates/hv-app/ui/tabs.slint:55
 msgid "{} (running)"
 msgstr "{} (実行中)"
 
@@ -3208,7 +3212,7 @@ msgstr "{} は古くなっています"
 msgid "{} is required."
 msgstr "{} は必須です。"
 
-#: crates/hv-app/src/tabs.rs:126
+#: crates/hv-app/src/tabs.rs:134
 msgid "{} is still running in this folder. Closing the tab stops it."
 msgstr "このフォルダーで {} がまだ実行中です。タブを閉じると停止します。"
 
@@ -3232,7 +3236,7 @@ msgstr "{}個のノード"
 msgid "{} nodes, {} edges written to {}"
 msgstr "ノード {}、エッジ {} を {} に書き込みました"
 
-#: crates/hv-app/src/pages/editors.rs:250
+#: crates/hv-app/src/pages/editors.rs:241
 msgid "{} of {} selected"
 msgstr "{} / {} 個を選択中"
 

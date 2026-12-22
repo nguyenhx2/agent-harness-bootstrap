@@ -1095,6 +1095,11 @@ impl State {
     pub fn is_open(&self) -> bool {
         self.view.open != Open::None || self.view.toggle.is_some()
     }
+
+    /// Something was typed or chosen that is not written, here or in the seat this one was opened from.
+    pub fn has_draft(&self) -> bool {
+        self.view.dirty || self.parent.as_ref().is_some_and(|seat| seat.has_draft())
+    }
 }
 
 impl PageView for Page {

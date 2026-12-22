@@ -43,6 +43,7 @@ fn tab(id: u64, name: &str) -> Tab {
         changed: false,
         busy: false,
         running: false,
+        draft: false,
         failed: String::new(),
         has_plan: false,
     }
@@ -694,4 +695,36 @@ fn a_folder_change_closes_the_plan_of_the_folder_before() {
     ui.global::<Dialogs>().set_open("op-plan".into());
     activate(&ui, 2, HarnessLook::default(), 22);
     assert_eq!(ui.global::<Dialogs>().get_open(), "");
+}
+
+#[test]
+fn the_window_stays_open_over_a_draft_in_any_folder() {
+    let (_sb, ui, rx) = window();
+    activate(&ui, 1, HarnessLook::default(), 11);
+    let strip = |one: bool, two: bool| Out::Tabs {
+        tabs: vec![Tab { draft: one, ..tab(1, "example") }, Tab { draft: two, ..tab(2, "other") }],
+        active: Some(TabId(1)),
+    };
+    let close = |m: &Mail| matches!(m.cmd, Cmd::Page(PageMsg::Editors(Msg::Close)));
+    // In the background: that folder comes on screen, and its editor is asked to close.
+    crate::app::handle(&ui, strip(false, true));
+    assert!(shown(&ui, AccessibleRole::Button, "other (not saved)"));
+    rx.try_iter().count();
+    ui.window().dispatch_event(WindowEvent::CloseRequested);
+    assert!(ui.window().is_visible(), "the window closed over a draft in the background");
+    let sent: Vec<Mail> = rx.try_iter().collect();
+    let show = sent.iter().position(|m| matches!(m.cmd, Cmd::Activate(TabId(2)))).expect("the folder with the draft is shown");
+    assert!(sent[show + 1..].iter().any(|m| m.tab == Some(TabId(2)) && close(m)), "its editor is not asked");
+    assert!(ui.global::<crate::TabsState>().get_notice().contains("other"));
+    // In the folder on screen, also when only hv-core knows of it (a seat behind another editor).
+    crate::app::handle(&ui, strip(true, true));
+    ui.window().dispatch_event(WindowEvent::CloseRequested);
+    assert!(ui.window().is_visible());
+    let sent: Vec<Mail> = rx.try_iter().collect();
+    assert!(sent.len() == 1 && sent[0].tab == Some(TabId(1)) && close(&sent[0]));
+    // Nothing unsaved anywhere: it closes.
+    crate::app::handle(&ui, strip(false, false));
+    ui.window().dispatch_event(WindowEvent::CloseRequested);
+    assert!(!ui.window().is_visible());
+    assert_eq!(rx.try_iter().count(), 0);
 }

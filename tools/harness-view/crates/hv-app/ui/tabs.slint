@@ -16,6 +16,8 @@ export struct TabItem {
     busy: bool,
     // An operation runs in it.
     running: bool,
+    // Something typed in it is not saved.
+    draft: bool,
     // Why it cannot be read; "" when it can.
     failed: string,
 }
@@ -51,6 +53,7 @@ export component TabStrip inherits Rectangle {
                 kind: t.active ? "primary" : "subtle";
                 text: t.failed != "" ? @tr("{} (cannot be read)", t.name)
                     : t.running ? @tr("{} (running)", t.name)
+                    : t.draft ? @tr("{} (not saved)", t.name)
                     : t.busy ? @tr("{} (reading)", t.name)
                     : t.changed ? @tr("{} (changed)", t.name) : t.name;
                 tip: t.failed != "" ? t.failed : t.path;

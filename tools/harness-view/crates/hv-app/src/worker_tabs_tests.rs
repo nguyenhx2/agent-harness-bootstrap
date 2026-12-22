@@ -589,3 +589,75 @@ fn each_folder_keeps_its_page_its_view_and_the_font() {
     let kept: BTreeMap<_, _> = Config::load().session().0.into_iter().map(|t| (t.root, t.page)).collect();
     assert_eq!((kept[&ra].as_str(), kept[&rb].as_str()), ("harness", "plan"));
 }
+
+/// The editor on screen.
+fn editor(b: &Bench) -> editors::View {
+    b.page.iter().rev().find_map(|v| if let Built::Editors(e) = v { Some(e.clone()) } else { None }).expect("the page has an editor")
+}
+
+/// A draft can only be left in the background by a click that was faster than the switch; it is
+/// kept, marked, and never goes without a question.
+#[test]
+fn a_draft_in_the_background_is_marked_and_no_close_drops_it_unasked() {
+    let sb = Sandbox::new();
+    let mut b = Bench::new();
+    let (ra, rb) = (folder(&sb, &mut b, "alpha"), folder(&sb, &mut b, "beta"));
+    let one = b.open_read(&ra);
+    let two = b.open_read(&rb);
+    let before = agents_md(&ra);
+    let node = instruction_node(&b, one);
+    b.editors(one, editors::Msg::OpenInstruction(node.clone()));
+    assert!(!b.tab(one).draft, "an open editor with nothing typed in it is no draft");
+    b.editors(one, editors::Msg::InstructionText("A draft.\n".into()));
+    assert!(b.tab(one).draft && !b.tab(two).draft && b.shown == Some(two));
+    b.cmd(None, Cmd::Close { tab: one, sure: false });
+    assert_eq!(b.asked.take(), Some((one, None, true)));
+    assert_eq!(b.l.tabs.len(), 2);
+
+    // What the window sends when it is closed over that draft (tabs.rs): the folder comes on
+    // screen with the question, and the draft is still there.
+    let close = || Cmd::Page(Msg::Editors(editors::Msg::Close));
+    let other = instruction_node(&b, two);
+    b.editors(two, editors::Msg::OpenInstruction(other));
+    b.cmd(Some(two), close());
+    b.cmd(Some(two), Cmd::Activate(one));
+    b.cmd(Some(one), close());
+    assert_eq!(b.shown, Some(one));
+    let view = editor(&b);
+    assert!(view.asking && view.dirty && view.text == "A draft.\n", "{view:?}");
+    // On screen, with the question open: neither closing the tab nor leaving it gets past it.
+    b.cmd(None, Cmd::Close { tab: one, sure: true });
+    b.cmd(None, Cmd::Activate(two));
+    assert_eq!((b.shown, b.refused, b.l.tabs.len()), (Some(one), 2, 2));
+    b.editors(one, editors::Msg::Discard);
+    assert!(!b.tab(one).draft);
+    assert_eq!(agents_md(&ra), before);
+
+    // With nothing typed there is nothing to ask about.
+    b.editors(two, editors::Msg::Close);
+    b.cmd(None, Cmd::Activate(two));
+    b.editors(one, editors::Msg::OpenInstruction(node));
+    b.cmd(None, Cmd::Close { tab: one, sure: false });
+    assert!(b.asked.is_none() && b.l.tabs.len() == 1);
+}
+
+/// "Models and tools" opens over a seat: the seat's draft is behind it.
+#[test]
+fn a_draft_behind_another_editor_counts() {
+    let sb = Sandbox::new();
+    let mut b = Bench::new();
+    let (ra, rb) = (folder(&sb, &mut b, "alpha"), folder(&sb, &mut b, "beta"));
+    let one = b.open_read(&ra);
+    b.editors(one, editors::Msg::OpenRoster("agent:alpha-seat".into()));
+    b.editors(one, editors::Msg::RosterDescription("Changed".into()));
+    assert!(b.tab(one).draft);
+    b.editors(one, editors::Msg::OpenReference);
+    let e = editor(&b);
+    assert!(e.nested && !e.dirty, "the editor in front has nothing typed in it");
+    assert!(b.tab(one).draft, "the seat's draft is forgotten");
+    b.editors(one, editors::Msg::Close);
+    assert!(b.tab(one).draft && editor(&b).roster.description == "Changed");
+    b.editors(one, editors::Msg::Discard);
+    b.open_read(&rb);
+    assert!(!b.tab(one).draft);
+}

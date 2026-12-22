@@ -216,8 +216,7 @@ export component AppWindow inherits Window {
                     spacing: 8px;
                     if TabsState.notice != "": InfoBar {
                         severity: "caution";
-                        title: @tr("The folder did not change");
-                        message: TabsState.notice;
+                        title: TabsState.notice;
                         closable: true;
                         close => { TabsState.dismiss(); }
                     }
