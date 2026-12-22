@@ -308,7 +308,7 @@ msgstr "GitHub に接続できませんでした: {}"
 msgid "Could not write the skill: {}"
 msgstr "スキルを書き込めませんでした: {}"
 
-#: crates/hv-core/src/view/harness.rs:305
+#: crates/hv-core/src/view/harness.rs:307
 msgid "DRIFT"
 msgstr "DRIFT"
 
@@ -416,7 +416,7 @@ msgstr "ステップの文面を編集"
 msgid "Edit this instruction file, with the change shown before it is saved"
 msgstr "この指示ファイルを編集 (保存前に変更内容を表示)"
 
-#: crates/hv-core/src/view/editors.rs:668
+#: crates/hv-core/src/view/editors.rs:670
 msgid "Edit {}"
 msgstr "{} を編集"
 
@@ -540,7 +540,7 @@ msgstr "一般"
 msgid "GitHub is limiting requests for now. Try again later."
 msgstr "GitHub がリクエストを制限しています。しばらくしてからやり直してください。"
 
-#: crates/hv-core/src/view/editors.rs:703
+#: crates/hv-core/src/view/editors.rs:705
 msgid "Give the entry an id first."
 msgstr "先にエントリに id を付けてください。"
 
@@ -588,7 +588,7 @@ msgstr "このハーネスが書き出したフックの判定"
 msgid "How the score is computed"
 msgstr "スコアの計算方法"
 
-#: crates/hv-core/src/view/harness.rs:201
+#: crates/hv-core/src/view/harness.rs:203
 msgid "Human"
 msgstr "人"
 
@@ -660,7 +660,7 @@ msgstr "保持: これらのファイルはこのバージョンに含まれな�
 msgid "Kind"
 msgstr "種別"
 
-#: crates/hv-core/src/view/harness.rs:294
+#: crates/hv-core/src/view/harness.rs:296
 msgid "LIB"
 msgstr "LIB"
 
@@ -708,7 +708,7 @@ msgstr "マップ"
 msgid "Master plan"
 msgstr "マスタープラン"
 
-#: crates/hv-core/src/view/harness.rs:202
+#: crates/hv-core/src/view/harness.rs:204
 msgid "Merge request"
 msgstr "マージリクエスト"
 
@@ -724,7 +724,7 @@ msgstr "モデル ID"
 msgid "Model, effort, tools and description of this agent"
 msgstr "このエージェントのモデル、effort、ツール、説明"
 
-#: crates/hv-core/src/view/editors.rs:641
+#: crates/hv-core/src/view/editors.rs:643
 msgid "Models and tools"
 msgstr "モデルとツール"
 
@@ -792,7 +792,7 @@ msgstr "まだ変更はありません。"
 msgid "No comparison"
 msgstr "比較できません"
 
-#: crates/hv-core/src/view/editors.rs:712
+#: crates/hv-core/src/view/editors.rs:714
 msgid "No editor is open."
 msgstr "開いているエディターはありません。"
 
@@ -876,7 +876,7 @@ msgstr "メモ"
 msgid "Nothing can be saved"
 msgstr "何も保存できません"
 
-#: crates/hv-core/src/view/editors.rs:684
+#: crates/hv-core/src/view/editors.rs:686
 msgid "Nothing to save: the file would not change."
 msgstr "保存するものはありません。ファイルは変わりません。"
 
@@ -896,7 +896,7 @@ msgstr "書き込むものはありません。すべてのファイルが既に
 msgid "Nothing: it only reads."
 msgstr "なし (読み取りのみ)"
 
-#: crates/hv-core/src/view/harness.rs:287
+#: crates/hv-core/src/view/harness.rs:289
 msgid "OFF"
 msgstr "無効"
 
@@ -928,7 +928,7 @@ msgstr "アクティビティを見るには、リポジトリを開いてくだ
 msgid "Open a repository to see its code and docs maps."
 msgstr "コードとドキュメントのマップを見るには、リポジトリを開いてください。"
 
-#: crates/hv-core/src/view/harness.rs:696
+#: crates/hv-core/src/view/harness.rs:698
 msgid "Open a repository to see its harness as a graph."
 msgstr "ハーネスをグラフで見るには、リポジトリを開いてください。"
 
@@ -1184,7 +1184,7 @@ msgstr "リポジトリを再スキャン"
 msgid "Scripts run with {}, from the copies bundled in this app."
 msgstr "スクリプトは {} で、アプリ同梱のコピーから実行します。"
 
-#: crates/hv-core/src/view/editors.rs:621
+#: crates/hv-core/src/view/editors.rs:623
 msgid "Seat {}"
 msgstr "席 {}"
 
@@ -1304,7 +1304,7 @@ msgstr "ステップ {} はオン"
 msgid "Step {} text"
 msgstr "ステップ {} の文面"
 
-#: crates/hv-core/src/view/editors.rs:537
+#: crates/hv-core/src/view/editors.rs:539
 msgid "Steps of /{}"
 msgstr "/{} のステップ"
 
@@ -1312,7 +1312,7 @@ msgstr "/{} のステップ"
 msgid "Stops reading and deletes what was kept for this repository"
 msgstr "読み取りを止め、このリポジトリについて保存したものを削除します"
 
-#: crates/hv-core/src/view/harness.rs:320
+#: crates/hv-core/src/view/harness.rs:322
 msgid "TIERS"
 msgstr "TIERS"
 
@@ -1364,7 +1364,7 @@ msgstr "ダウンロードは {} バイトですが、マニフェストでは {
 msgid "The download is checked against the signed release manifest before anything changes. These files in the program folder are replaced; the old ones are kept, so About can put them back:"
 msgstr "変更を加える前に、ダウンロードを署名付きのリリースマニフェストと照合します。プログラムフォルダーの次のファイルを置き換えます。古いファイルは残すので、「バージョン情報」から元に戻せます:"
 
-#: crates/hv-core/src/view/editors.rs:677
+#: crates/hv-core/src/view/editors.rs:679
 msgid "The file changed on disk since this editor opened it. Close the editor and open it again to edit the current text."
 msgstr "このエディターで開いた後に、ディスク上のファイルが変更されました。エディターを閉じて開き直し、現在の内容を編集してください。"
 
@@ -1400,7 +1400,7 @@ msgstr "前回の再構築に失敗しました"
 msgid "The last rebuild failed; this is the assessment from before it."
 msgstr "表示中の評価は失敗前のものです。"
 
-#: crates/hv-core/src/view/harness.rs:731
+#: crates/hv-core/src/view/harness.rs:733
 msgid "The last rebuild failed; this is the graph from before it."
 msgstr "表示中のグラフは失敗前のものです。"
 
@@ -1520,7 +1520,7 @@ msgstr "このインストールは自身を置き換えられません (読み�
 msgid "This copy is a link or belongs to a plugin, so harness-view does not write it."
 msgstr "このコピーはリンクかプラグインの一部なので、harness-view は書き込みません。"
 
-#: crates/hv-core/src/view/editors.rs:360
+#: crates/hv-core/src/view/editors.rs:362
 msgid "This file is larger than the {} KB an editor opens."
 msgstr "このファイルは、エディターで開ける {} KB を超えています。"
 
@@ -1536,7 +1536,7 @@ msgstr "このファイルは {} KB あり、プレビューの上限 {} KB を�
 msgid "This folder has no .claude/ folder, so there is no harness to assess."
 msgstr "このフォルダーには .claude/ フォルダーがないため、評価するハーネスがありません。"
 
-#: crates/hv-core/src/view/harness.rs:709
+#: crates/hv-core/src/view/harness.rs:711
 msgid "This folder has no .claude/ folder, so there is no harness to draw."
 msgstr "このフォルダーには .claude/ フォルダーがないため、描画するハーネスがありません。"
 
@@ -1885,7 +1885,7 @@ msgstr "エージェント"
 msgid "blocked"
 msgstr "ブロック中"
 
-#: crates/hv-core/src/view/harness.rs:210
+#: crates/hv-core/src/view/harness.rs:212
 msgid "briefs"
 msgstr "指示する"
 
@@ -1893,7 +1893,11 @@ msgstr "指示する"
 msgid "cancelled"
 msgstr "キャンセル"
 
-#: crates/hv-core/src/view/harness.rs:211
+#: crates/hv-core/src/view/harness.rs:181
+msgid "checklist"
+msgstr "チェックリスト"
+
+#: crates/hv-core/src/view/harness.rs:213
 msgid "cites"
 msgstr "引用する"
 
@@ -1901,15 +1905,15 @@ msgstr "引用する"
 msgid "code"
 msgstr "コード"
 
-#: crates/hv-core/src/view/harness.rs:180
+#: crates/hv-core/src/view/harness.rs:182
 msgid "command"
 msgstr "コマンド"
 
-#: crates/hv-core/src/view/editors.rs:358
+#: crates/hv-core/src/view/editors.rs:360
 msgid "could not read {}: {}"
 msgstr "{} を読み取れません: {}"
 
-#: crates/hv-core/src/view/harness.rs:212
+#: crates/hv-core/src/view/harness.rs:214
 msgid "delegates"
 msgstr "委任する"
 
@@ -1917,7 +1921,7 @@ msgstr "委任する"
 msgid "disabled"
 msgstr "無効"
 
-#: crates/hv-core/src/view/harness.rs:189
+#: crates/hv-core/src/view/harness.rs:191
 msgid "doc"
 msgstr "ドキュメント"
 
@@ -1929,11 +1933,11 @@ msgstr "ドキュメント"
 msgid "done"
 msgstr "完了"
 
-#: crates/hv-core/src/view/harness.rs:213
+#: crates/hv-core/src/view/harness.rs:215
 msgid "enforces"
 msgstr "強制する"
 
-#: crates/hv-core/src/view/harness.rs:214
+#: crates/hv-core/src/view/harness.rs:216
 msgid "escalates"
 msgstr "エスカレートする"
 
@@ -1953,15 +1957,15 @@ msgstr "失敗"
 msgid "fixed"
 msgstr "解消"
 
-#: crates/hv-core/src/view/harness.rs:191
+#: crates/hv-core/src/view/harness.rs:193
 msgid "folder"
 msgstr "フォルダー"
 
-#: crates/hv-core/src/view/harness.rs:182
+#: crates/hv-core/src/view/harness.rs:184
 msgid "gate"
 msgstr "ゲート"
 
-#: crates/hv-core/src/view/harness.rs:215
+#: crates/hv-core/src/view/harness.rs:217
 msgid "gates"
 msgstr "ゲートする"
 
@@ -1981,15 +1985,15 @@ msgstr "harness‑view {}"
 msgid "high"
 msgstr "高"
 
-#: crates/hv-core/src/view/harness.rs:181
+#: crates/hv-core/src/view/harness.rs:183
 msgid "hook"
 msgstr "フック"
 
-#: crates/hv-core/src/view/harness.rs:183
+#: crates/hv-core/src/view/harness.rs:185
 msgid "human"
 msgstr "人"
 
-#: crates/hv-core/src/view/harness.rs:216
+#: crates/hv-core/src/view/harness.rs:218
 msgid "imports"
 msgstr "取り込む"
 
@@ -1997,11 +2001,11 @@ msgstr "取り込む"
 msgid "info"
 msgstr "情報"
 
-#: crates/hv-core/src/view/harness.rs:177
+#: crates/hv-core/src/view/harness.rs:178
 msgid "instruction"
 msgstr "指示ファイル"
 
-#: crates/hv-core/src/view/harness.rs:217
+#: crates/hv-core/src/view/harness.rs:219
 msgid "invokes"
 msgstr "呼び出す"
 
@@ -2021,11 +2025,11 @@ msgstr "低"
 msgid "medium"
 msgstr "中"
 
-#: crates/hv-core/src/view/harness.rs:187
+#: crates/hv-core/src/view/harness.rs:189
 msgid "module"
 msgstr "モジュール"
 
-#: crates/hv-core/src/view/editors.rs:272
+#: crates/hv-core/src/view/editors.rs:274
 msgid "move {} to {}"
 msgstr "{} を {} に移動"
 
@@ -2053,7 +2057,7 @@ msgstr "未作成"
 msgid "nothing to assess"
 msgstr "評価対象なし"
 
-#: crates/hv-core/src/view/editors.rs:328
+#: crates/hv-core/src/view/editors.rs:330
 msgid "only line endings change"
 msgstr "改行コードのみの変更"
 
@@ -2065,7 +2069,7 @@ msgstr "古い"
 msgid "overall, out of 100"
 msgstr "総合 (100点満点)"
 
-#: crates/hv-core/src/view/harness.rs:218
+#: crates/hv-core/src/view/harness.rs:220
 msgid "owns"
 msgstr "所有する"
 
@@ -2077,11 +2081,11 @@ msgstr "席の構成から判定"
 msgid "recorded in vars.json"
 msgstr "vars.json の記録"
 
-#: crates/hv-core/src/view/harness.rs:219
+#: crates/hv-core/src/view/harness.rs:221
 msgid "references"
 msgstr "参照する"
 
-#: crates/hv-core/src/view/harness.rs:220
+#: crates/hv-core/src/view/harness.rs:222
 msgid "refers"
 msgstr "言及する"
 
@@ -2089,7 +2093,7 @@ msgstr "言及する"
 msgid "refused"
 msgstr "拒否"
 
-#: crates/hv-core/src/view/editors.rs:692
+#: crates/hv-core/src/view/editors.rs:694
 msgid "refused: the command would be empty - disable it instead"
 msgstr "拒否: コマンドが空になります。代わりに無効にしてください"
 
@@ -2121,15 +2125,15 @@ msgstr "拒否: {} は引数 {} を取りません。"
 msgid "research"
 msgstr "調査"
 
-#: crates/hv-core/src/view/harness.rs:221
+#: crates/hv-core/src/view/harness.rs:223
 msgid "reviews"
 msgstr "レビューする"
 
-#: crates/hv-core/src/view/harness.rs:222
+#: crates/hv-core/src/view/harness.rs:224
 msgid "routes"
 msgstr "振り分ける"
 
-#: crates/hv-core/src/view/harness.rs:179
+#: crates/hv-core/src/view/harness.rs:180
 msgid "rule"
 msgstr "ルール"
 
@@ -2137,11 +2141,11 @@ msgstr "ルール"
 msgid "running"
 msgstr "実行中"
 
-#: crates/hv-core/src/view/harness.rs:223
+#: crates/hv-core/src/view/harness.rs:225
 msgid "runs"
 msgstr "実行する"
 
-#: crates/hv-core/src/view/harness.rs:185
+#: crates/hv-core/src/view/harness.rs:187
 msgid "script"
 msgstr "スクリプト"
 
@@ -2149,23 +2153,23 @@ msgstr "スクリプト"
 msgid "seat {}"
 msgstr "席 {}"
 
-#: crates/hv-core/src/view/harness.rs:184
+#: crates/hv-core/src/view/harness.rs:186
 msgid "settings"
 msgstr "設定"
 
-#: crates/hv-core/src/view/harness.rs:186
+#: crates/hv-core/src/view/harness.rs:188
 msgid "skill"
 msgstr "スキル"
 
-#: crates/hv-core/src/view/harness.rs:224
+#: crates/hv-core/src/view/harness.rs:226
 msgid "sources"
 msgstr "読み込む"
 
-#: crates/hv-core/src/view/harness.rs:225
+#: crates/hv-core/src/view/harness.rs:227
 msgid "spawns"
 msgstr "起動する"
 
-#: crates/hv-core/src/view/harness.rs:190
+#: crates/hv-core/src/view/harness.rs:192
 msgid "state"
 msgstr "状態"
 
@@ -2181,7 +2185,7 @@ msgstr "成功"
 msgid "switched off"
 msgstr "オフ"
 
-#: crates/hv-core/src/view/harness.rs:188
+#: crates/hv-core/src/view/harness.rs:190
 msgid "task"
 msgstr "タスク"
 
@@ -2197,7 +2201,7 @@ msgstr "タスクファイルでは {}"
 msgid "timed out"
 msgstr "タイムアウト"
 
-#: crates/hv-core/src/view/harness.rs:226
+#: crates/hv-core/src/view/harness.rs:228
 msgid "triggers"
 msgstr "発火させる"
 
@@ -2209,7 +2213,7 @@ msgstr "不明"
 msgid "unreadable"
 msgstr "読み取り不可"
 
-#: crates/hv-core/src/view/harness.rs:227
+#: crates/hv-core/src/view/harness.rs:229
 msgid "uses"
 msgstr "使う"
 
@@ -2217,11 +2221,11 @@ msgstr "使う"
 msgid "waiting"
 msgstr "待機中"
 
-#: crates/hv-core/src/view/editors.rs:694
+#: crates/hv-core/src/view/editors.rs:696
 msgid "write failed: {}"
 msgstr "書き込みに失敗しました: {}"
 
-#: crates/hv-core/src/view/editors.rs:695
+#: crates/hv-core/src/view/editors.rs:697
 msgid "wrote {}"
 msgstr "{} を書き込みました"
 
@@ -2291,7 +2295,7 @@ msgstr "ブロック {} · 確認 {} · 許可 {}"
 msgid "{} cannot be read"
 msgstr "{} を読み取れません"
 
-#: crates/hv-core/src/view/editors.rs:718
+#: crates/hv-core/src/view/editors.rs:720
 msgid "{} cannot be switched off or on."
 msgstr "{} はオン・オフを切り替えられません。"
 
@@ -2335,7 +2339,7 @@ msgstr "{}時間前"
 msgid "{} has no .claude/ folder. Choose the root of a repository that ran harness-bootstrap."
 msgstr "{} には .claude/ フォルダーがありません。harness-bootstrap を実行したリポジトリのルートを選んでください。"
 
-#: crates/hv-core/src/view/editors.rs:648
+#: crates/hv-core/src/view/editors.rs:650
 msgid "{} has no file."
 msgstr "{} にはファイルがありません。"
 
@@ -2347,7 +2351,7 @@ msgstr "{} は {} バイトを超えています"
 msgid "{} is no longer in the harness."
 msgstr "{} はもうハーネスにありません。"
 
-#: crates/hv-core/src/view/editors.rs:528
+#: crates/hv-core/src/view/editors.rs:530
 msgid "{} is not a command the step editor can open."
 msgstr "{} はステップエディターで開けるコマンドではありません。"
 
@@ -2359,11 +2363,11 @@ msgstr "{} は通常のファイルではありません"
 msgid "{} is not a report written by harness-view assess --json."
 msgstr "{} は harness-view assess --json が書き出したレポートではありません。"
 
-#: crates/hv-core/src/view/editors.rs:545
+#: crates/hv-core/src/view/editors.rs:547
 msgid "{} is not an agent."
 msgstr "{} はエージェントではありません。"
 
-#: crates/hv-core/src/view/editors.rs:656
+#: crates/hv-core/src/view/editors.rs:658
 msgid "{} is not an instruction file this editor knows."
 msgstr "{} はこのエディターが扱える指示ファイルではありません。"
 
@@ -2407,7 +2411,7 @@ msgstr "{} 秒"
 msgid "{} transcript lines were of a kind this version does not know and were skipped."
 msgstr "このバージョンが知らない種類のトランスクリプト行が{}行あり、読み飛ばしました。"
 
-#: crates/hv-core/src/view/editors.rs:342
+#: crates/hv-core/src/view/editors.rs:344
 msgid "{} unchanged lines"
 msgstr "変更のない{}行"
 

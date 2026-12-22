@@ -55,6 +55,17 @@ fn an_incremental_snapshot_equals_a_clean_scan_byte_for_byte() {
     fs::rename(root.join(".claude/rules/testing.md"), root.join(".claude/rules/tests-first.md")).unwrap();
     step(&mut svc, "rename a rule", &[".claude/rules/testing.md", ".claude/rules/tests-first.md"]);
 
+    // A review checklist: added in a new folder, read by a seat, then deleted.
+    let r = ".claude/review/security-review.md";
+    write(&root, r, "# Checklist\n");
+    step(&mut svc, "add a checklist", &[".claude/review", r]);
+    assert!(svc.current().graph_json.contains("\"review:security-review\""));
+    write(&root, ".claude/agents/docs-writer.md", "---\nname: docs-writer\n---\nRead `.claude/review/security-review.md`.\n");
+    step(&mut svc, "read the checklist", &[".claude/agents/docs-writer.md"]);
+    fs::remove_file(root.join(r)).unwrap();
+    step(&mut svc, "delete the checklist", &[r]);
+    assert!(!svc.current().graph_json.contains("review:security-review"));
+
     // A command deleted.
     fs::remove_file(root.join(".claude/commands/deploy.md")).unwrap();
     step(&mut svc, "delete a command", &[".claude/commands/deploy.md"]);

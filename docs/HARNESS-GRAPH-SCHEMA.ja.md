@@ -3,7 +3,7 @@
 [English](HARNESS-GRAPH-SCHEMA.md) · **日本語**
 
 `.claude/state/harness-graph.json` は、ハーネスを導入したリポジトリの制御面を機械可読な形で表した地図です。
-エージェント、ルール、コマンド、フック、スクリプト、スキル、指示ファイル、コードモジュール、タスクのすべてと、
+エージェント、ルール、レビューチェックリスト、コマンド、フック、スクリプト、スキル、指示ファイル、コードモジュール、タスクのすべてと、
 それらの間の型付きのエッジが入っています。
 
 ```mermaid
@@ -62,8 +62,10 @@ flowchart TD
 
 - **決定的**: ノードは `id` 順、エッジは `(from, to, type)` 順、JSON のキーはソート済み、インデントは
   スペース 2 つ、末尾に改行、タイムスタンプなし。同じツリーを 2 回スキャンしても、バイト単位で同一です。
-- **閉じた列挙**: ノードの `type` とエッジの `type` は、ここに挙げた値だけを使います。値を追加するときは
-  `version` を上げます。
+- **閉じた列挙**: ノードの `type` とエッジの `type` は、ここに挙げた値だけを使います。新しい値は
+  追加であり、`skill`、`instruction`、`review` のときと同じく `version` は 1 のままです。読み手は、知らない種類の
+  ノードやエッジを「その他」として残し、それを理由にファイルを拒否しません。`version` を上げるのは、既存の
+  フィールドの形か意味が変わるときだけです。
 - **自己完結**: id はファイル名の語幹から作る安定した文字列で、配列の添字は使いません。
 
 ## トップレベル
@@ -76,8 +78,8 @@ flowchart TD
 
 | フィールド | 型 | 備考 |
 |---|---|---|
-| `id` | string | `<prefix>:<name>` - 接頭辞は `agent:` `rule:` `cmd:` `hook:` `script:` `mod:` `task:` `gate:` `skill:` `instr:`。加えて接頭辞なしの id `settings` と `human` |
-| `type` | enum | `agent` `rule` `command` `hook` `settings` `script` `module` `task` `gate` `human` `skill` `instruction` |
+| `id` | string | `<prefix>:<name>` - 接頭辞は `agent:` `rule:` `review:` `cmd:` `hook:` `script:` `mod:` `task:` `gate:` `skill:` `instr:`。加えて接頭辞なしの id `settings` と `human` |
+| `type` | enum | `agent` `rule` `review` `command` `hook` `settings` `script` `module` `task` `gate` `human` `skill` `instruction` |
 | `label` | string | 必ずあります。コマンドは `/<name>`、合成ノードは `Merge request` と `Human`、settings は `settings.json`、スクリプトは `<name>.py`、モジュールはモジュールのパス、それ以外は素の名前 |
 | `file` | string? | リポジトリ相対パス。合成ノードとモジュールノードにはありません。フックに両方の形式があるときは、`.sh` があればそれを、なければ `.ps1` を指します (同じ拡張子なら有効な形式が無効な形式に優先) |
 | `disabled` | bool | 必ずあります。該当しないときは `false`。項目が `.claude/disabled/` の下にあるか、`.claude/disabled.json` に載っているとき true |
@@ -96,6 +98,10 @@ flowchart TD
   `tools/harness-view/SCHEMA.ja.md` の「エージェントのメタ情報」にあります。冒頭の `---` の前にある UTF-8 BOM は無視します。
 - `rule`: `scoped` (bool - `paths:` フロントマターがあるか)、`paths`? (先頭のグロブ、最大 8 個、値は
   引用符なし - フロントマターの単一または二重引用符は外します)、`description`?
+- `review`: `description`? のみで、なければ `meta` も付きません。`.claude/review/` にあるチェックリストで
+  (2.0.0 から)、レビュー席が差分の前に開きます。目印付きの `rule` ではなく独立した種類にしたのは、どの
+  セッションにも読み込まれないからです。無条件のルールを合計したり、そこから `gates` を引いたりする利用側が、
+  誤って数えてしまいます
 - `command`: `description`? のみ (エージェントと同じ規則)
 - `hook`: `registered` (bool - settings.json、または席自身のフロントマターの `hooks:` が登録しているか)、
   `event`? と `matcher`? (最初の登録。settings.json が先)、`events`? (登録が複数あるときの、すべての
@@ -138,7 +144,7 @@ flowchart TD
 
 ## 内容による参照
 
-エッジの大半は、ファイルの中身そのものから読み取ります。エージェント、ルール、コマンド、フック、スキル
+エッジの大半は、ファイルの中身そのものから読み取ります。エージェント、ルール、レビューチェックリスト、コマンド、フック、スキル
 (`SKILL.md`)、指示ファイルのすべてを、ほかのハーネス項目への参照についてスキャンし、見つけた参照をエッジに
 します。スキャナーの中にフックやルールの名前の表はありません。フックが強制するのは、一覧が「そうあるべき」と
 するルールではなく、そのフック自身の文面が名指しするルールです。
@@ -147,7 +153,7 @@ flowchart TD
 
 | 形 | 例 | 解決先 |
 |---|---|---|
-| ハーネスのパス | `.claude/rules/layering.md`、`.claude/skills/docs-sync/SKILL.md`、`.claude/scripts/check-env.sh` | そのルール、スキル、スクリプト、エージェント、コマンド、フック |
+| ハーネスのパス | `.claude/rules/layering.md`、`.claude/skills/docs-sync/SKILL.md`、`.claude/review/security-review.md`、`.claude/scripts/check-env.sh` | そのルール、レビューチェックリスト、スキル、スクリプト、エージェント、コマンド、フック |
 | 単語全体としての素のファイル名 | `. "$(dirname "$0")/_lib.sh"` | その名前のフックまたはスクリプト |
 | スラッシュ形式 | `/review` | コマンド |
 | コードまたは太字のスパン (完全一致) | `` `endpoint-scaffold` ``、`**docs-sync**` | エージェント、スキル、フック、ルール |
@@ -160,7 +166,8 @@ flowchart TD
 パスとして扱われるのは、そのディレクトリが `.claude/` の直後にある、または単語の先頭にあるときだけなので、
 `.cursor/rules/x.md` やスキル内部の `scripts/` フォルダは何にも解決されません。素の名前は 1 種類にだけ解決され、
 エージェントが先、次にスキル、次にフック (スパンの中ならその次にルール) です。コマンドは `/name` かパスでのみ
-到達します。スキルを裏に持つコマンドは、スキルと同じ名前であることが多いからです。参照は存在するノードに
+到達します。スキルを裏に持つコマンドは、スキルと同じ名前であることが多いからです。レビュー
+チェックリストはパスでのみ到達します。`security-review` はコマンド名でもあり得るからです。参照は存在するノードに
 対してだけ解決され、ファイルが自分自身を参照することはありません。
 
 エッジの種類は、両端が何であるかで決まります:
@@ -170,11 +177,11 @@ flowchart TD
 | hook | rule | `enforces` |
 | hook | hook | `sources` |
 | any | script | `runs` |
-| hook | agent, skill, command | `refers` |
+| hook | agent, skill, command, review | `refers` |
 | instruction | agent | `briefs` |
-| any | rule | `cites` |
+| hook 以外 | rule, review | `cites` |
 | any | skill | `uses` |
-| rule | agent | `refers` |
+| rule, review | agent | `refers` |
 | command, agent, skill | agent | `delegates` |
 | any | command | `invokes` |
 
@@ -199,13 +206,13 @@ flowchart TD
 | `owns` | 開発エージェントがコードモジュールを担当する、またはタスクを担当する (その `owner:` フロントマター) | agent -> module, agent -> task |
 | `references` | モジュールがモジュールを import する、またはタスクがモジュールを挙げる | module -> module, task -> module |
 | `uses` | ファイルが使うスキルを名指しする | agent, command, rule, skill, instruction -> skill |
-| `cites` | ファイルがルールを指す | any -> rule |
+| `cites` | ファイルがルール、またはレビューチェックリストを指す (席からなら、その席が読む) | any -> rule, any -> review |
 | `briefs` | 指示ファイルが席を名指しする | instruction -> agent |
 | `imports` | 指示ファイルが別の指示ファイルを `@` で読み込む | instruction -> instruction |
 | `routes` | 経路の段の行が、それを担う席を名指しする | instruction -> agent |
 | `delegates` | ファイルが席に仕事を渡す (コマンドが起動する、エージェントが引き継ぐ) | command, agent, skill -> agent |
 | `sources` | フックが共有の補助ファイルを読み込む | hook -> hook |
-| `refers` | それ以外の名前付きの参照 | hook -> any, rule -> agent |
+| `refers` | それ以外の名前付きの参照 | hook -> any, rule -> agent, review -> agent |
 
 ## 評価
 
@@ -216,7 +223,7 @@ flowchart TD
 
 ## スキャナーが取り込む入力
 
-- `.claude/{agents,rules,commands}/**.md`、`.claude/hooks/*.{sh,ps1}`、`.claude/settings.json`
+- `.claude/{agents,rules,review,commands}/*.md`、`.claude/hooks/*.{sh,ps1}`、`.claude/settings.json`
 - 上で挙げた指示ファイル (リポジトリのルートとその下)
 - `.claude/disabled/**` と `.claude/disabled.json` (実行時のトグル状態。なければ何も無効化されていない)
 - `.claude/state/code-graph.json` (モジュールノード、担当、import エッジ) - 任意

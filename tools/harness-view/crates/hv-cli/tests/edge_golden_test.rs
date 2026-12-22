@@ -6,10 +6,11 @@
 //! referenced with backslashes, a sourced library hook, a hook registered on PermissionRequest
 //! with an empty matcher, an inline settings hook, a code graph with a junk module and duplicate
 //! edges, a board whose folder, status and TASKS.md disagree, an index row with no file, a doubled
-//! `.md.md`, a translated tier table, a `checker` seat and a skills line behind a non-ASCII label.
+//! `.md.md`, a translated tier table, a `checker` seat a skills line behind a non-ASCII label,
+//! and a review checklist a seat names by path beside one that is only named by its bare slug.
 //!
 //! `tests/golden/edge-cases/graph.json` was recorded from the 1.x Python scanner before it was
-//! removed (H19b, #95), so it holds what the two implementations agreed on. The tree is written
+//! removed (H19b, #95), so it holds what the two implementations agreed on, plus the review checklists added since (#96). The tree is written
 //! by the test rather than committed, so no checkout can rewrite its CRLF and BOM bytes.
 //! Re-record a deliberate change with `HV_GOLDEN_BLESS=1` and say why in the changelog.
 
@@ -29,7 +30,7 @@ const TREE: &[(&str, &[u8])] = &[
     ),
     (
         ".claude/agents/checker.md",
-        b"---\nmodel: opus\ntools:\n  - Read\n  - Grep\n---\n",
+        b"---\nmodel: opus\ntools:\n  - Read\n  - Grep\n---\nRead `.claude/review/code-quality-review.md` before the diff, not `security-review`.\n",
     ),
     (
         ".claude/agents/writer.md",
@@ -46,6 +47,18 @@ const TREE: &[(&str, &[u8])] = &[
     (
         ".claude/rules/scoped.md",
         b"---\npaths: [\"src/**\", 'b/*']\ndescription: \"quoted\"\n---\n",
+    ),
+    (
+        ".claude/review/README.md",
+        b"readme\n",
+    ),
+    (
+        ".claude/review/code-quality-review.md",
+        b"# Code quality\nThe write-time rule is `.claude/rules/scoped.md`; `writer` answers it.\n",
+    ),
+    (
+        ".claude/review/security-review.md",
+        b"---\ndescription: read by nobody\n---\n",
     ),
     (
         ".claude/commands/go.md",

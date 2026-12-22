@@ -3,7 +3,7 @@
 **English** · [日本語](README.ja.md)
 
 A standalone, deterministic analyzer for a repo that ran the `harness-bootstrap`
-skill. It reads `.claude/` (agents, rules, commands, hooks, settings), the task
+skill. It reads `.claude/` (agents, rules, review checklists, commands, hooks, settings), the task
 board and the code graph, and shows how everything is wired together. No AI
 involved - it only reads files and reports relationships.
 

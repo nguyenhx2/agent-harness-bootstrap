@@ -306,7 +306,7 @@ msgstr ""
 msgid "Could not write the skill: {}"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:305
+#: crates/hv-core/src/view/harness.rs:307
 msgid "DRIFT"
 msgstr ""
 
@@ -414,7 +414,7 @@ msgstr ""
 msgid "Edit this instruction file, with the change shown before it is saved"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:668
+#: crates/hv-core/src/view/editors.rs:670
 msgid "Edit {}"
 msgstr ""
 
@@ -538,7 +538,7 @@ msgstr ""
 msgid "GitHub is limiting requests for now. Try again later."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:703
+#: crates/hv-core/src/view/editors.rs:705
 msgid "Give the entry an id first."
 msgstr ""
 
@@ -586,7 +586,7 @@ msgstr ""
 msgid "How the score is computed"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:201
+#: crates/hv-core/src/view/harness.rs:203
 msgid "Human"
 msgstr ""
 
@@ -658,7 +658,7 @@ msgstr ""
 msgid "Kind"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:294
+#: crates/hv-core/src/view/harness.rs:296
 msgid "LIB"
 msgstr ""
 
@@ -706,7 +706,7 @@ msgstr ""
 msgid "Master plan"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:202
+#: crates/hv-core/src/view/harness.rs:204
 msgid "Merge request"
 msgstr ""
 
@@ -722,7 +722,7 @@ msgstr ""
 msgid "Model, effort, tools and description of this agent"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:641
+#: crates/hv-core/src/view/editors.rs:643
 msgid "Models and tools"
 msgstr ""
 
@@ -790,7 +790,7 @@ msgstr ""
 msgid "No comparison"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:712
+#: crates/hv-core/src/view/editors.rs:714
 msgid "No editor is open."
 msgstr ""
 
@@ -874,7 +874,7 @@ msgstr ""
 msgid "Nothing can be saved"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:684
+#: crates/hv-core/src/view/editors.rs:686
 msgid "Nothing to save: the file would not change."
 msgstr ""
 
@@ -894,7 +894,7 @@ msgstr ""
 msgid "Nothing: it only reads."
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:287
+#: crates/hv-core/src/view/harness.rs:289
 msgid "OFF"
 msgstr ""
 
@@ -926,7 +926,7 @@ msgstr ""
 msgid "Open a repository to see its code and docs maps."
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:696
+#: crates/hv-core/src/view/harness.rs:698
 msgid "Open a repository to see its harness as a graph."
 msgstr ""
 
@@ -1182,7 +1182,7 @@ msgstr ""
 msgid "Scripts run with {}, from the copies bundled in this app."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:621
+#: crates/hv-core/src/view/editors.rs:623
 msgid "Seat {}"
 msgstr ""
 
@@ -1302,7 +1302,7 @@ msgstr ""
 msgid "Step {} text"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:537
+#: crates/hv-core/src/view/editors.rs:539
 msgid "Steps of /{}"
 msgstr ""
 
@@ -1310,7 +1310,7 @@ msgstr ""
 msgid "Stops reading and deletes what was kept for this repository"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:320
+#: crates/hv-core/src/view/harness.rs:322
 msgid "TIERS"
 msgstr ""
 
@@ -1362,7 +1362,7 @@ msgstr ""
 msgid "The download is checked against the signed release manifest before anything changes. These files in the program folder are replaced; the old ones are kept, so About can put them back:"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:677
+#: crates/hv-core/src/view/editors.rs:679
 msgid "The file changed on disk since this editor opened it. Close the editor and open it again to edit the current text."
 msgstr ""
 
@@ -1398,7 +1398,7 @@ msgstr ""
 msgid "The last rebuild failed; this is the assessment from before it."
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:731
+#: crates/hv-core/src/view/harness.rs:733
 msgid "The last rebuild failed; this is the graph from before it."
 msgstr ""
 
@@ -1518,7 +1518,7 @@ msgstr ""
 msgid "This copy is a link or belongs to a plugin, so harness-view does not write it."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:360
+#: crates/hv-core/src/view/editors.rs:362
 msgid "This file is larger than the {} KB an editor opens."
 msgstr ""
 
@@ -1534,7 +1534,7 @@ msgstr ""
 msgid "This folder has no .claude/ folder, so there is no harness to assess."
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:709
+#: crates/hv-core/src/view/harness.rs:711
 msgid "This folder has no .claude/ folder, so there is no harness to draw."
 msgstr ""
 
@@ -1883,7 +1883,7 @@ msgstr ""
 msgid "blocked"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:210
+#: crates/hv-core/src/view/harness.rs:212
 msgid "briefs"
 msgstr ""
 
@@ -1891,7 +1891,11 @@ msgstr ""
 msgid "cancelled"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:211
+#: crates/hv-core/src/view/harness.rs:181
+msgid "checklist"
+msgstr ""
+
+#: crates/hv-core/src/view/harness.rs:213
 msgid "cites"
 msgstr ""
 
@@ -1899,15 +1903,15 @@ msgstr ""
 msgid "code"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:180
+#: crates/hv-core/src/view/harness.rs:182
 msgid "command"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:358
+#: crates/hv-core/src/view/editors.rs:360
 msgid "could not read {}: {}"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:212
+#: crates/hv-core/src/view/harness.rs:214
 msgid "delegates"
 msgstr ""
 
@@ -1915,7 +1919,7 @@ msgstr ""
 msgid "disabled"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:189
+#: crates/hv-core/src/view/harness.rs:191
 msgid "doc"
 msgstr ""
 
@@ -1927,11 +1931,11 @@ msgstr ""
 msgid "done"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:213
+#: crates/hv-core/src/view/harness.rs:215
 msgid "enforces"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:214
+#: crates/hv-core/src/view/harness.rs:216
 msgid "escalates"
 msgstr ""
 
@@ -1951,15 +1955,15 @@ msgstr ""
 msgid "fixed"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:191
+#: crates/hv-core/src/view/harness.rs:193
 msgid "folder"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:182
+#: crates/hv-core/src/view/harness.rs:184
 msgid "gate"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:215
+#: crates/hv-core/src/view/harness.rs:217
 msgid "gates"
 msgstr ""
 
@@ -1979,15 +1983,15 @@ msgstr ""
 msgid "high"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:181
+#: crates/hv-core/src/view/harness.rs:183
 msgid "hook"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:183
+#: crates/hv-core/src/view/harness.rs:185
 msgid "human"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:216
+#: crates/hv-core/src/view/harness.rs:218
 msgid "imports"
 msgstr ""
 
@@ -1995,11 +1999,11 @@ msgstr ""
 msgid "info"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:177
+#: crates/hv-core/src/view/harness.rs:178
 msgid "instruction"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:217
+#: crates/hv-core/src/view/harness.rs:219
 msgid "invokes"
 msgstr ""
 
@@ -2019,11 +2023,11 @@ msgstr ""
 msgid "medium"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:187
+#: crates/hv-core/src/view/harness.rs:189
 msgid "module"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:272
+#: crates/hv-core/src/view/editors.rs:274
 msgid "move {} to {}"
 msgstr ""
 
@@ -2051,7 +2055,7 @@ msgstr ""
 msgid "nothing to assess"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:328
+#: crates/hv-core/src/view/editors.rs:330
 msgid "only line endings change"
 msgstr ""
 
@@ -2063,7 +2067,7 @@ msgstr ""
 msgid "overall, out of 100"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:218
+#: crates/hv-core/src/view/harness.rs:220
 msgid "owns"
 msgstr ""
 
@@ -2075,11 +2079,11 @@ msgstr ""
 msgid "recorded in vars.json"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:219
+#: crates/hv-core/src/view/harness.rs:221
 msgid "references"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:220
+#: crates/hv-core/src/view/harness.rs:222
 msgid "refers"
 msgstr ""
 
@@ -2087,7 +2091,7 @@ msgstr ""
 msgid "refused"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:692
+#: crates/hv-core/src/view/editors.rs:694
 msgid "refused: the command would be empty - disable it instead"
 msgstr ""
 
@@ -2119,15 +2123,15 @@ msgstr ""
 msgid "research"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:221
+#: crates/hv-core/src/view/harness.rs:223
 msgid "reviews"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:222
+#: crates/hv-core/src/view/harness.rs:224
 msgid "routes"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:179
+#: crates/hv-core/src/view/harness.rs:180
 msgid "rule"
 msgstr ""
 
@@ -2135,11 +2139,11 @@ msgstr ""
 msgid "running"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:223
+#: crates/hv-core/src/view/harness.rs:225
 msgid "runs"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:185
+#: crates/hv-core/src/view/harness.rs:187
 msgid "script"
 msgstr ""
 
@@ -2147,23 +2151,23 @@ msgstr ""
 msgid "seat {}"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:184
+#: crates/hv-core/src/view/harness.rs:186
 msgid "settings"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:186
+#: crates/hv-core/src/view/harness.rs:188
 msgid "skill"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:224
+#: crates/hv-core/src/view/harness.rs:226
 msgid "sources"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:225
+#: crates/hv-core/src/view/harness.rs:227
 msgid "spawns"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:190
+#: crates/hv-core/src/view/harness.rs:192
 msgid "state"
 msgstr ""
 
@@ -2179,7 +2183,7 @@ msgstr ""
 msgid "switched off"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:188
+#: crates/hv-core/src/view/harness.rs:190
 msgid "task"
 msgstr ""
 
@@ -2195,7 +2199,7 @@ msgstr ""
 msgid "timed out"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:226
+#: crates/hv-core/src/view/harness.rs:228
 msgid "triggers"
 msgstr ""
 
@@ -2207,7 +2211,7 @@ msgstr ""
 msgid "unreadable"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:227
+#: crates/hv-core/src/view/harness.rs:229
 msgid "uses"
 msgstr ""
 
@@ -2215,11 +2219,11 @@ msgstr ""
 msgid "waiting"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:694
+#: crates/hv-core/src/view/editors.rs:696
 msgid "write failed: {}"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:695
+#: crates/hv-core/src/view/editors.rs:697
 msgid "wrote {}"
 msgstr ""
 
@@ -2289,7 +2293,7 @@ msgstr ""
 msgid "{} cannot be read"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:718
+#: crates/hv-core/src/view/editors.rs:720
 msgid "{} cannot be switched off or on."
 msgstr ""
 
@@ -2333,7 +2337,7 @@ msgstr ""
 msgid "{} has no .claude/ folder. Choose the root of a repository that ran harness-bootstrap."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:648
+#: crates/hv-core/src/view/editors.rs:650
 msgid "{} has no file."
 msgstr ""
 
@@ -2345,7 +2349,7 @@ msgstr ""
 msgid "{} is no longer in the harness."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:528
+#: crates/hv-core/src/view/editors.rs:530
 msgid "{} is not a command the step editor can open."
 msgstr ""
 
@@ -2357,11 +2361,11 @@ msgstr ""
 msgid "{} is not a report written by harness-view assess --json."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:545
+#: crates/hv-core/src/view/editors.rs:547
 msgid "{} is not an agent."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:656
+#: crates/hv-core/src/view/editors.rs:658
 msgid "{} is not an instruction file this editor knows."
 msgstr ""
 
@@ -2405,7 +2409,7 @@ msgstr ""
 msgid "{} transcript lines were of a kind this version does not know and were skipped."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:342
+#: crates/hv-core/src/view/editors.rs:344
 msgid "{} unchanged lines"
 msgstr ""
 

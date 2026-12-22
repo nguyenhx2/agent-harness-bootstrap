@@ -149,19 +149,20 @@ pub const MAX_MATCHES: usize = 8;
 
 /// The legend in the order it reads best (1.x `LEGEND_ORDER`): every kind this viewer knows, so
 /// a repository without a board still shows that the concept exists.
-pub const LEGEND_ORDER: [&str; 14] = [
-    "instruction", "agent", "rule", "command", "hook", "gate", "human", "settings", "script", "skill", "module", "task",
-    "doc", "state",
+pub const LEGEND_ORDER: [&str; 15] = [
+    "instruction", "agent", "rule", "review", "command", "hook", "gate", "human", "settings", "script", "skill", "module",
+    "task", "doc", "state",
 ];
 
 /// The Flow column of a kind (1.x `FLOW_COL`): what constrains, what enforces, what a seat can
-/// reach for, the seats, the gate, the human, what they invoke, then scripts, modules and tasks.
+/// reach for (skills, review checklists), the seats, the gate, the human, what they invoke, then
+/// scripts, modules and tasks.
 pub fn flow_column(kind: &str) -> u32 {
     match kind {
         "instruction" => 0,
         "rule" => 1,
         "hook" | "settings" => 2,
-        "skill" => 3,
+        "skill" | "review" => 3,
         "agent" => 4,
         "gate" => 5,
         "human" => 6,
@@ -177,6 +178,7 @@ pub fn kind_label(kind: &str) -> String {
         "instruction" => tr("instruction"),
         "agent" => tr("agent"),
         "rule" => tr("rule"),
+        "review" => tr("checklist"),
         "command" => tr("command"),
         "hook" => tr("hook"),
         "gate" => tr("gate"),
@@ -785,6 +787,7 @@ pub fn badges_graph() -> Value {
         json!({"id": "agent:code-reviewer", "type": "agent", "label": "code-reviewer"}),
         json!({"id": "rule:testing", "type": "rule", "label": "testing"}),
         json!({"id": "rule:legacy", "type": "rule", "label": "legacy", "disabled": true}),
+        json!({"id": "review:security-review", "type": "review", "label": "security-review"}),
         json!({"id": "cmd:deploy", "type": "command", "label": "/deploy"}),
         json!({"id": "gate:merge-request", "type": "gate", "label": "Merge request"}),
         json!({"id": "human", "type": "human", "label": "Human"}),

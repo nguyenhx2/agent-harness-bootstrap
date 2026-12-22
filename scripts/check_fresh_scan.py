@@ -3,7 +3,8 @@
 
 The scanner's golden files hold fixed trees. This gate scaffolds a fresh harness from the current
 assets, once per hook flavor with and without the team pack, scans it, and compares the graph with the files on disk: every active
-agent, rule, command and hook script is a node, every edge joins two nodes (a `runs` edge to a script
+agent, rule, review checklist, command and hook script is a node, every review checklist is read by a
+seat, every edge joins two nodes (a `runs` edge to a script
 that is not installed may dangle, SCHEMA.md), and at least one hook is wired. `assess` must also
 have nothing to report: a repository should not start out marked down for what was generated here. A new asset shape the scanner cannot read fails here instead of in a user's window.
 
@@ -29,6 +30,7 @@ EVAL = ROOT / "eval/guardrail_eval.py"      # its scaffold vars: one known-good 
 GRAPH = ".claude/state/harness-graph.json"
 KINDS = (("agent", ".claude/agents", ("*.md",)),
          ("rule", ".claude/rules", ("*.md",)),
+         ("review", ".claude/review", ("*.md",)),
          ("command", ".claude/commands", ("*.md",)),
          ("hook", ".claude/hooks", ("*.sh", "*.ps1")))
 
@@ -50,6 +52,9 @@ def problems(graph: dict, disk: dict[str, set[str]]) -> list[str]:
     out += [f"edge {e['from']} -> {e['to']} ({e['type']}) ends at no node"
             for e in graph["edges"]
             if e["from"] not in ids or (e["to"] not in ids and e["type"] != "runs")]
+    cited = {e["to"] for e in graph["edges"] if e["from"].startswith("agent:")}
+    out += [f"no seat reads {n['id']}" for n in graph["nodes"]
+            if n["type"] == "review" and n["id"] not in cited]
     hooks = {n["id"] for n in graph["nodes"] if n["type"] == "hook"}
     if not any({e["from"], e["to"]} & hooks for e in graph["edges"]):
         out.append("no edge touches a hook: the settings.json registrations were not read")
@@ -62,8 +67,9 @@ def marked_down(report: dict) -> list[str]:
 
 
 def self_test() -> list[str]:
-    graph = {"nodes": [{"id": k, "type": k, "file": f"{k}.x"} for k, _, _ in KINDS],
-             "edges": [{"from": "agent", "to": "hook", "type": "gates"}]}
+    graph = {"nodes": [{"id": f"{k}:x", "type": k, "file": f"{k}.x"} for k, _, _ in KINDS],
+             "edges": [{"from": "agent:x", "to": "hook:x", "type": "triggers"},
+                       {"from": "agent:x", "to": "review:x", "type": "cites"}]}
     disk = {k: {f"{k}.x"} for k, _, _ in KINDS}
     bad = [] if not problems(graph, disk) else ["a matching graph is reported"]
     for k, _, _ in KINDS:
@@ -73,10 +79,12 @@ def self_test() -> list[str]:
             bad.append(f"a missing {k} is not reported")
         if not problems(graph, {**disk, k: set()}):
             bad.append(f"a scaffold without any {k} is not reported")
-    if not problems({**graph, "edges": graph["edges"] + [{"from": "agent", "to": "x", "type": "t"}]}, disk):
+    if not problems({**graph, "edges": graph["edges"] + [{"from": "agent:x", "to": "x", "type": "t"}]}, disk):
         bad.append("a dangling edge is not reported")
-    if not problems({**graph, "edges": []}, disk):
+    if not problems({**graph, "edges": graph["edges"][1:]}, disk):
         bad.append("a graph that wires no hook is not reported")
+    if not problems({**graph, "edges": graph["edges"][:1]}, disk):
+        bad.append("a review checklist no seat reads is not reported")
     if marked_down({"findings": []}) or not marked_down({"findings": [{"title": "t"}]}):
         bad.append("an assessment finding is not reported")
     return bad

@@ -17,7 +17,7 @@ scan` と `watch`) が `.claude/state/harness-graph.json` に書き出す。2.0.
 
 ## ノード
 
-`id` は `<prefix>:<name>` の形をとる。型ごとのプレフィックスは `agent:`、`rule:`、`cmd:`、
+`id` は `<prefix>:<name>` の形をとる。型ごとのプレフィックスは `agent:`、`rule:`、`review:`、`cmd:`、
 `hook:`、`script:`、`mod:`、`task:`、`instr:` で、これに単独ノードの `settings`、
 `gate:merge-request`、`human` が加わる。
 
@@ -30,6 +30,7 @@ scan` と `watch`) が `.claude/state/harness-graph.json` に書き出す。2.0.
 |---|---|---|
 | agent | `agent:code-reviewer` | `file`、`meta` (`model`、`effort`、`maxTurns`、`tools`、`description`。それ以外は「エージェントのメタ情報」の節を参照) |
 | rule | `rule:testing` | `file`、`meta` (`scoped`、スコープ付きかつ引用符なしの場合の `paths`、`description`) |
+| review | `review:security-review` | `file` (`.claude/review/` 配下の `README.md` 以外のすべての `*.md`)、frontmatter にある場合のみ `meta` (`description`)。`disabled` は常に false |
 | command | `cmd:deploy` | `file` |
 | hook | `hook:protect-secrets` | `file` (両方ある場合は .sh 版、なければ .ps1)、`meta` (`registered`、`event`、`matcher`、`blocking`、未登録で他のフックから読み込まれている場合の `library`。`events`、`scope` については「フックのメタ情報」の節を参照) |
 | settings | `settings` | `file`、`edit`。`meta.otherHooks` は `.claude/hooks/` のスクリプトを実行しない登録がある場合のみ (settings.json が存在する場合のみ出力) |
@@ -147,13 +148,13 @@ type の列挙は閉じている。
 | `owns` | エージェントがモジュールを所有する (code-graph の owner)、またはタスクを所有する (その `owner:` frontmatter)。`a+b` と書かれた共同所有のタスクは、名指しされたシートごとに 1 本のエッジを出す。エージェントノードを持たないシートは何も出さない。 |
 | `references` | モジュールがモジュールをインポートする。タスクがモジュールに言及する |
 | `briefs` | 指示ファイルがエージェントを名指ししている |
-| `cites` | 指示ファイルが `.claude/rules/<name>.md` のパスでルールを指している |
+| `cites` | 指示ファイルが `.claude/rules/<name>.md` のパスでルールを指している。フック以外のファイルが `.claude/review/<name>.md` のパスでレビューチェックリストを指している場合もこれで、シートからのエッジはそのシートが読むことを意味する |
 | `imports` | 指示ファイルが別のファイルを `@` インポートしている (`CLAUDE.md` -> `AGENTS.md`) |
 | `routes` | ルーティング区分の行が、その区分を実行するエージェントを名指ししている |
 | `uses` | ファイルがスキルを名指ししている |
 | `delegates` | コマンド、エージェント、スキルがエージェントに作業を引き渡す |
 | `sources` | フックが共有ヘルパーのフック (`_lib.sh`) を読み込む |
-| `refers` | その他の名前による参照 (hook -> agent/skill/command、rule -> agent) |
+| `refers` | その他の名前による参照 (hook -> agent/skill/command/review、rule または review -> agent) |
 
 `invokes`、`cites`、`runs` は、コマンド、ルール、スクリプトを名指しするあらゆるファイルからも出力される。
 内容から導かれるものはすべて `docs/HARNESS-GRAPH-SCHEMA.md` の規則
@@ -226,4 +227,6 @@ type の列挙は閉じている。
 ## バージョン管理
 
 `version` は形に破壊的な変更があった場合にのみ増える。利用側は、推測で読み進めるのではなく、
-より大きなメジャーバージョンを拒否しなければならない。
+より大きなメジャーバージョンを拒否しなければならない。新しいノードやエッジの型は破壊的な変更ではなく、
+利用側は知らない型を「その他」として残す。`review` (2.0.0) はその追加にあたる。`rule` ではないため、
+ルールの件数と `gates` エッジは変わらない。

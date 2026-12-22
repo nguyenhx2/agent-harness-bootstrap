@@ -46,6 +46,7 @@ pub(super) fn content_edges(b: &mut Build) {
             "command" => inv.command.insert(name),
             "hook" => inv.hook.insert(name),
             "script" => inv.script.insert(name),
+            "review" => inv.review.insert(name),
             _ => false,
         };
     }
@@ -53,7 +54,7 @@ pub(super) fn content_edges(b: &mut Build) {
         .values()
         .filter_map(|n| {
             let ty = n.get("type")?.as_str()?;
-            if !matches!(ty, "agent" | "rule" | "command" | "hook" | "skill" | "instruction") {
+            if !matches!(ty, "agent" | "rule" | "review" | "command" | "hook" | "skill" | "instruction") {
                 return None;
             }
             Some((
@@ -66,7 +67,7 @@ pub(super) fn content_edges(b: &mut Build) {
     // The inventory, as a key: a file's references are read again only when its text or the
     // set of names changes.
     let mut h = Fnv(0xcbf2_9ce4_8422_2325);
-    for (k, set) in [("a", &inv.agent), ("s", &inv.skill), ("r", &inv.rule), ("c", &inv.command), ("h", &inv.hook), ("x", &inv.script)] {
+    for (k, set) in [("a", &inv.agent), ("s", &inv.skill), ("r", &inv.rule), ("c", &inv.command), ("h", &inv.hook), ("x", &inv.script), ("v", &inv.review)] {
         h.add(k);
         for n in set {
             h.add("\u{0}");

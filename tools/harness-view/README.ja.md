@@ -3,7 +3,7 @@
 [English](README.md) · **日本語**
 
 `harness-bootstrap` スキルを実行したリポジトリ向けの、単体で動く決定論的なアナライザーです。
-`.claude/`(agents、rules、commands、hooks、settings)、タスクボード、コードグラフを読み取り、
+`.claude/`(agents、rules、レビューチェックリスト、commands、hooks、settings)、タスクボード、コードグラフを読み取り、
 すべてがどう配線されているかを示します。AI は介在しません。ファイルを読んで関係を報告するだけです。
 
 コーディング用のリポジトリであることは前提にしていません。リサーチや執筆のハーネス
