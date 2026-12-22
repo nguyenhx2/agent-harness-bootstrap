@@ -30,7 +30,7 @@ mod tree;
 
 pub use cluster::{CLUSTER_ABOVE, CLUSTER_PREFIX, Clustered, cluster};
 pub use line::LineStyle;
-pub use scene::{Bucket, EdgeLabel, LiveMark, STYLES, Scene, SceneNode, VISIBLE_MARGIN, scene};
+pub use scene::{Bucket, Draw, EdgeLabel, LiveMark, STYLES, Scene, SceneNode, VISIBLE_MARGIN, scene};
 
 use std::collections::{BTreeMap, BTreeSet};
 use unicode_width::UnicodeWidthChar;
@@ -196,12 +196,14 @@ impl NodeBox {
     }
 }
 
-/// One edge: its SVG path (line and arrow head) and the point its label sits on.
-#[derive(Debug, Clone, PartialEq)]
+/// One edge: its SVG path (line and arrow head), the head the same line has at its start when an
+/// edge runs the other way too, and the points on the two borders it joins.
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct EdgePath {
     pub d: String,
-    pub label_x: f32,
-    pub label_y: f32,
+    pub back: String,
+    pub start: (f32, f32),
+    pub end: (f32, f32),
 }
 
 /// The result: `nodes[i]` is the box of `input.nodes[i]`, `edges[j]` the path of

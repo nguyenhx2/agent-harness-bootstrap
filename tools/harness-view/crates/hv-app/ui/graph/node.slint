@@ -34,10 +34,15 @@ export struct GraphEdgeData {
     commands: string,
 }
 
+// The words of a traced link: its middle and size, and the way it runs ("left", "right", "up",
+// "down") when the two nodes have links both ways.
 export struct GraphLabelData {
     x: float,
     y: float,
+    w: float,
+    h: float,
     text: string,
+    way: string,
 }
 
 // A node's live state: "running", "waiting", "blocked" or "done".
@@ -51,6 +56,11 @@ export struct GraphLiveData {
 }
 
 export global GraphLook {
+    // `base` pixels at `zoom`, in whole pixels and never more than its share.
+    public pure function whole-px(base: float, zoom: float) -> length {
+        return max(1, floor(base * zoom + 0.01)) * 1px;
+    }
+
     // The badge colours of a tone (1.x nodeBadge): event, block, off, lib, drift, tiers,
     // cluster, board:<state>, tier:<tier>.
     public pure function badge-bg(tone: string) -> color {

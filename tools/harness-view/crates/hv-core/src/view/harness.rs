@@ -536,6 +536,7 @@ pub struct Look<'a> {
     pub hovered: &'a str,
     pub list: bool,
     pub viewport: layout::Viewport,
+    pub metrics: Metrics,
     pub live: &'a [LiveMark],
     /// Identifies the repository, for `fit_key`.
     pub root: &'a Path,
@@ -580,7 +581,8 @@ pub fn render(p: &Prepared, look: &Look) -> View {
     let selected = if p.input.find(look.selected).is_some() { look.selected } else { "" };
     // Organized is spread over the canvas; one too wide for it opens on whole columns.
     let (spread, r, widen) = layout::drawn(&p.input, &p.layout, look.how, &look.viewport);
-    let scene = layout::scene(&p.input, spread.as_ref().unwrap_or(&p.layout), selected, look.hovered, &hits, &look.viewport, look.live);
+    let draw = layout::Draw { selected, hovered: look.hovered, hits, viewport: look.viewport, live: look.live, metrics: look.metrics };
+    let scene = layout::scene(&p.input, spread.as_ref().unwrap_or(&p.layout), &draw);
     let mut count: BTreeMap<&str, usize> = BTreeMap::new();
     for n in &look.model.nodes {
         *count.entry(n.kind.as_str()).or_default() += 1;
@@ -908,6 +910,7 @@ impl PageView for Page {
             hovered: &state.hovered,
             list: state.list,
             viewport: env.viewport,
+            metrics: state.metrics,
             live: &live,
             root: &snap.root,
             arranged: state.cache.lock().unwrap_or_else(|e| e.into_inner()).arranged,
@@ -1004,6 +1007,7 @@ fn preset(json: &str, o: &PresetOpts) -> View {
             hovered: "",
             list: o.list,
             viewport: layout::Viewport::default(),
+            metrics: Metrics::default(),
             live: o.live,
             root,
             arranged: 0,

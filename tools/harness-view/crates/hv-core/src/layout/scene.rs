@@ -1,19 +1,23 @@
 //! What the canvas draws, as plain data (ADR 0007, point 4): the nodes inside the viewport, the
-//! edges batched into one path string per style, the labels of traced edges, and the live
-//! overlay. Shared by the Harness and Maps pages; `hv-app` maps it to Slint without deciding
+//! lines batched into one path string per style, the words of the traced links, and the live
+//! overlay. Two nodes with several edges between them get one line, with a head at each end an
+//! edge points to, so nothing is drawn twice and no word is lost under another. Shared by the Harness and Maps pages; `hv-app` maps it to Slint without deciding
 //! anything.
 
-use super::{Frame, GraphInput, Layout, Viewport, trace, visible};
+use super::{Frame, GraphInput, Layout, Metrics, NODE_FONT_PX, NodeBox, Viewport, text_width, trace, visible};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Screen pixels around the viewport whose nodes are kept in the model, so a pan shows nodes
 /// before the next visible set arrives.
 pub const VISIBLE_MARGIN: f32 = 240.0;
 
-/// An edge label's size in layout units: per character, padding, height.
-const LABEL_CHAR: f32 = 6.0;
-const LABEL_PAD: f32 = 10.0;
-const LABEL_H: f32 = 16.0;
+/// A label on a line in layout units: its font (`ui/graph/canvas.slint`), its padding, the room of
+/// the arrow glyph, its height, and the gap to the node it sits beside.
+const LABEL_FONT_PX: f32 = 11.0;
+const LABEL_PAD: f32 = 12.0;
+const LABEL_WAY: f32 = 11.0;
+pub const LABEL_H: f32 = 15.0;
+const LABEL_GAP: f32 = 4.0;
 
 /// The edge styles, in drawing order: one `Path` element each.
 pub const STYLES: [&str; 4] = ["off", "base", "dim", "lit"];
@@ -50,9 +54,26 @@ pub struct Bucket {
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct EdgeLabel {
+    /// The middle of the label.
     pub x: f32,
     pub y: f32,
+    pub w: f32,
+    pub h: f32,
     pub text: String,
+    /// Where the edge runs, when the two nodes have edges both ways: "left", "right", "up", "down".
+    pub way: &'static str,
+}
+
+/// What `scene` draws besides the layout: what is selected and pointed at, the search hits, the
+/// part on screen, the live states and the font.
+#[derive(Debug, Clone, Default)]
+pub struct Draw<'a> {
+    pub selected: &'a str,
+    pub hovered: &'a str,
+    pub hits: BTreeSet<usize>,
+    pub viewport: Viewport,
+    pub live: &'a [LiveMark],
+    pub metrics: Metrics,
 }
 
 /// A node's live state (ADR 0005): in from the activity tracker by id, out with its box.
@@ -79,15 +100,102 @@ pub struct Scene {
     pub total: usize,
 }
 
-/// The scene of `l` (the layout of `input`) with `selected` traced, `hits` marked and only the
-/// nodes near the viewport listed. With nothing selected, the edges of the `hovered` node are lit
-/// and nothing is dimmed: a look, not a choice.
-pub fn scene(input: &GraphInput, l: &Layout, selected: &str, hovered: &str, hits: &BTreeSet<usize>, vp: &Viewport, live: &[LiveMark]) -> Scene {
-    let t = if selected.is_empty() { Default::default() } else { trace(input, selected) };
+/// Every edge between the same two nodes: their places in `GraphInput::edges`.
+struct Link {
+    a: usize,
+    b: usize,
+    edges: Vec<usize>,
+}
+
+/// The links of `input` in the order of their first edge.
+fn links(input: &GraphInput) -> Vec<Link> {
+    let mut at: BTreeMap<(usize, usize), usize> = BTreeMap::new();
+    let mut out: Vec<Link> = Vec::new();
+    for (j, e) in input.edges.iter().enumerate() {
+        let k = *at.entry((e.from.min(e.to), e.from.max(e.to))).or_insert_with(|| {
+            out.push(Link { a: e.from, b: e.to, edges: Vec::new() });
+            out.len() - 1
+        });
+        out[k].edges.push(j);
+    }
+    out
+}
+
+/// Labels placed one after the other, each clear of every node and of those before it.
+struct Labels<'a> {
+    boxes: &'a [NodeBox],
+    metrics: &'a Metrics,
+    placed: Vec<EdgeLabel>,
+    /// How far from its first spot a label is tried: along the way out of the node and across it,
+    /// nearest first.
+    tries: Vec<(f32, f32)>,
+}
+
+impl<'a> Labels<'a> {
+    fn new(boxes: &'a [NodeBox], metrics: &'a Metrics) -> Labels<'a> {
+        let mut tries: Vec<(f32, f32)> =
+            (0..=60).flat_map(|a| (-10..=10).map(move |c| (a as f32 * 5.0, c as f32 * 6.0))).collect();
+        let cost = |t: &(f32, f32)| t.0 + 1.5 * t.1.abs();
+        tries.sort_by(|p, q| cost(p).total_cmp(&cost(q)));
+        Labels { boxes, metrics, placed: Vec::new(), tries }
+    }
+
+    fn free(&self, x: f32, y: f32, w: f32) -> bool {
+        let clear = |cx: f32, cy: f32, ow: f32, oh: f32| (x - cx).abs() >= (w + ow) / 2.0 || (y - cy).abs() >= (LABEL_H + oh) / 2.0;
+        self.boxes.iter().all(|b| clear(b.cx(), b.cy(), b.w, b.h)) && self.placed.iter().all(|l| clear(l.x, l.y, l.w, l.h))
+    }
+
+    /// Put `text` beside the node `at`, where a line meets its border at `port`. `into` says which
+    /// way the edge runs there; `both` that the two nodes have edges the other way as well.
+    fn put(&mut self, text: String, at: &NodeBox, port: (f32, f32), into: bool, both: bool) {
+        if text.is_empty() {
+            return;
+        }
+        // The way out of the node through that side.
+        let (dx, dy) = (port.0 - at.cx(), port.1 - at.cy());
+        let n = if dx.abs() / at.w >= dy.abs() / at.h { (if dx >= 0.0 { 1.0 } else { -1.0 }, 0.0) } else { (0.0, if dy >= 0.0 { 1.0 } else { -1.0 }) };
+        let w = text_width(&text, self.metrics) * LABEL_FONT_PX / NODE_FONT_PX + LABEL_PAD + if both { LABEL_WAY } else { 0.0 };
+        let out = LABEL_GAP + if n.0 != 0.0 { w / 2.0 } else { LABEL_H / 2.0 };
+        // With edges both ways, the two labels share the line: one above it, one below.
+        let side = if both && n.0 != 0.0 { if into { -LABEL_H / 2.0 } else { LABEL_H / 2.0 } } else { 0.0 };
+        let (x0, y0) = (port.0 + n.0 * out, port.1 + n.1 * out + side);
+        let spot = |(a, c): (f32, f32)| (x0 + n.0 * a + n.1 * c, y0 + n.1 * a + n.0 * c);
+        let found = self.tries.iter().map(|t| spot(*t)).find(|&(x, y)| self.free(x, y, w));
+        // Nothing near is free: straight on, a label's width at a time. The picture ends somewhere.
+        let (x, y) = found.unwrap_or_else(|| {
+            (1..).map(|k| spot((300.0 + k as f32 * w, 0.0))).find(|&(x, y)| self.free(x, y, w)).unwrap_or((x0, y0))
+        });
+        let way = match (both, n.0 * if into { -1.0 } else { 1.0 }, n.1 * if into { -1.0 } else { 1.0 }) {
+            (false, ..) => "",
+            (_, x, _) if x < 0.0 => "left",
+            (_, x, _) if x > 0.0 => "right",
+            (_, _, y) if y < 0.0 => "up",
+            _ => "down",
+        };
+        self.placed.push(EdgeLabel { x, y, w, h: LABEL_H, text, way });
+    }
+}
+
+/// The words of `edges` that run from `from`, each once.
+fn words(input: &GraphInput, link: &Link, from: usize) -> String {
+    let mut out: Vec<&str> = Vec::new();
+    for e in link.edges.iter().map(|&j| &input.edges[j]).filter(|e| e.from == from) {
+        if !e.word.is_empty() && !out.contains(&e.word.as_str()) {
+            out.push(&e.word);
+        }
+    }
+    out.join(", ")
+}
+
+/// The scene of `l` (the layout of `input`) with the selected node traced, the hits marked and only
+/// the nodes near the viewport listed. With nothing selected, the lines of the node under the
+/// pointer are lit and nothing is dimmed: a look, not a choice.
+pub fn scene(input: &GraphInput, l: &Layout, d: &Draw) -> Scene {
+    let t = if d.selected.is_empty() { Default::default() } else { trace(input, d.selected) };
     let traced = !t.is_empty();
-    let hover = if traced || hovered.is_empty() { None } else { input.find(hovered) };
+    let at = input.find(if traced { d.selected } else { d.hovered });
     let mut nodes = Vec::new();
-    for i in visible(l, vp, VISIBLE_MARGIN) {
+    for i in visible(l, &d.viewport, VISIBLE_MARGIN) {
         let (Some(n), Some(b)) = (input.nodes.get(i), l.nodes.get(i)) else { continue };
         nodes.push(SceneNode {
             id: n.id.clone(),
@@ -101,44 +209,44 @@ pub fn scene(input: &GraphInput, l: &Layout, selected: &str, hovered: &str, hits
             badge: n.badge.clone(),
             tone: n.tone.clone(),
             disabled: n.disabled,
-            selected: n.id == selected,
+            selected: n.id == d.selected,
             dim: traced && !t.nodes.contains(&i),
             lit: traced && t.nodes.contains(&i),
-            hit: hits.contains(&i),
+            hit: d.hits.contains(&i),
         });
     }
     let mut paths: BTreeMap<&str, String> = STYLES.iter().map(|s| (*s, String::new())).collect();
-    let mut labels = Vec::new();
-    for (j, (e, p)) in input.edges.iter().zip(&l.edges).enumerate() {
+    let mut labels = Labels::new(&l.nodes, &d.metrics);
+    for link in links(input) {
+        let p = &l.edges[link.edges[0]];
         if p.d.is_empty() {
             continue;
         }
-        let style = if traced {
-            if t.edges.contains(&j) { "lit" } else { "dim" }
-        } else if hover.is_some_and(|h| e.from == h || e.to == h) {
+        let touches = at.is_some_and(|k| link.a == k || link.b == k);
+        let style = if touches {
             "lit"
-        } else if e.off {
+        } else if traced {
+            "dim"
+        } else if link.edges.iter().all(|&j| input.edges[j].off) {
             "off"
         } else {
             "base"
         };
-        if traced && style == "lit" && !e.kind.is_empty() {
-            // Drawn at the zoom, so a clash in layout units is a clash on screen: a label that
-            // would cover one already placed is dropped (1.x did the same).
-            let w = e.kind.chars().count() as f32 * LABEL_CHAR + LABEL_PAD;
-            let clash = labels.iter().any(|l: &EdgeLabel| {
-                let lw = l.text.chars().count() as f32 * LABEL_CHAR + LABEL_PAD;
-                (l.x - p.label_x).abs() < (lw + w) / 2.0 && (l.y - p.label_y).abs() < LABEL_H
-            });
-            if !clash {
-                labels.push(EdgeLabel { x: p.label_x, y: p.label_y, text: e.kind.clone() });
+        let returns = link.a != link.b && link.edges.iter().any(|&j| input.edges[j].from == link.b);
+        if let Some(s) = paths.get_mut(style) {
+            for part in [Some(&p.d), returns.then_some(&p.back)].into_iter().flatten() {
+                if !s.is_empty() {
+                    s.push(' ');
+                }
+                s.push_str(part);
             }
         }
-        if let Some(s) = paths.get_mut(style) {
-            if !s.is_empty() {
-                s.push(' ');
-            }
-            s.push_str(&p.d);
+        if let (true, true, Some(k)) = (traced, touches, at) {
+            let (other, port) = if link.a == k { (link.b, p.end) } else { (link.a, p.start) };
+            let (into, out) = (words(input, &link, k), if other == k { String::new() } else { words(input, &link, other) });
+            let both = !into.is_empty() && !out.is_empty();
+            labels.put(into, &l.nodes[other], port, true, both);
+            labels.put(out, &l.nodes[other], port, false, both);
         }
     }
     let buckets = STYLES
@@ -146,12 +254,13 @@ pub fn scene(input: &GraphInput, l: &Layout, selected: &str, hovered: &str, hits
         .map(|s| Bucket { style: s.to_string(), d: paths.remove(s).unwrap_or_default() })
         .collect();
     let index: BTreeMap<&str, usize> = input.nodes.iter().enumerate().map(|(i, n)| (n.id.as_str(), i)).collect();
-    let live = live
+    let live = d
+        .live
         .iter()
         .filter_map(|m| {
             let b = l.nodes.get(*index.get(m.id.as_str())?)?;
             Some(LiveMark { id: m.id.clone(), state: m.state.clone(), x: b.x, y: b.y, w: b.w, h: b.h })
         })
         .collect();
-    Scene { nodes, buckets, labels, live, frame: l.frame(), total: l.nodes.len() }
+    Scene { nodes, buckets, labels: labels.placed, live, frame: l.frame(), total: l.nodes.len() }
 }

@@ -42,8 +42,8 @@ CONTROL = (24.0, 48.0)
 # (file under ui/, rule): how many are left. Only ever lower these.
 ALLOWED: dict[tuple[str, str], int] = {
     ("activity/timeline.slint", "border-radius"): 2,
-    ("graph/canvas.slint", "border-radius"): 3,
-    ("graph/canvas.slint", "font-size"): 2,
+    ("graph/canvas.slint", "border-radius"): 2,
+    ("graph/canvas.slint", "font-size"): 1,
     ("graph/key.slint", "border-radius"): 1,
     ("graph/key.slint", "font-size"): 8,
     ("graph/key.slint", "height"): 2,

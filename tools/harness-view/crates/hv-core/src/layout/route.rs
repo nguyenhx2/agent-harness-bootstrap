@@ -31,12 +31,20 @@ pub fn route(input: &GraphInput, nodes: &[NodeBox], arrangement: Arrangement, li
                 _ => line(a, b, lines, lean, (e.from % 7) as f64 / 3.0 - 1.0, &bands),
             },
             (Some(a), Some(_)) => self_loop(a),
-            _ => EdgePath { d: String::new(), label_x: 0.0, label_y: 0.0 },
+            _ => EdgePath::default(),
         })
         .collect()
 }
 
 pub(super) type P = (f64, f64);
+
+/// The edge drawn by `d` from `s` to `e`, whose line leaves `s` towards `next`.
+pub(super) fn edge(d: String, s: P, next: P, e: P) -> EdgePath {
+    let mut back = String::new();
+    arrow(&mut back, next, s);
+    let at = |p: P| (round1(p.0 as f32), round1(p.1 as f32));
+    EdgePath { d, back, start: at(s), end: at(e) }
+}
 
 fn centre(b: &NodeBox) -> P {
     (b.x as f64 + b.w as f64 / 2.0, b.y as f64 + b.h as f64 / 2.0)
@@ -55,8 +63,7 @@ fn flow_edge(a: &NodeBox, b: &NodeBox) -> EdgePath {
         let c2 = (e.0 + bulge, e.1);
         cubic(&mut d, s, c1, c2, e);
         arrow(&mut d, c2, e);
-        let m = bezier_at(s, c1, c2, e, 0.5);
-        return EdgePath { d, label_x: round1(m.0 as f32), label_y: round1(m.1 as f32) };
+        return edge(d, s, c1, e);
     }
     let right = cb.0 >= ca.0;
     let s = (if right { ca.0 + aw } else { ca.0 - aw }, ca.1);
@@ -66,8 +73,7 @@ fn flow_edge(a: &NodeBox, b: &NodeBox) -> EdgePath {
     let c2 = (mx, e.1);
     cubic(&mut d, s, c1, c2, e);
     arrow(&mut d, c2, e);
-    let m = bezier_at(s, c1, c2, e, 0.5);
-    EdgePath { d, label_x: round1(m.0 as f32), label_y: round1(m.1 as f32) }
+    edge(d, s, c1, e)
 }
 
 fn force_edge(a: &NodeBox, b: &NodeBox) -> EdgePath {
@@ -81,9 +87,7 @@ fn force_edge(a: &NodeBox, b: &NodeBox) -> EdgePath {
     let mut d = String::new();
     let _ = write!(d, "M {} {} Q {} {} {} {} ", f(s.0), f(s.1), f(c.0), f(c.1), f(e.0), f(e.1));
     arrow(&mut d, c, e);
-    // The quadratic's middle point.
-    let m = (0.25 * s.0 + 0.5 * c.0 + 0.25 * e.0, 0.25 * s.1 + 0.5 * c.1 + 0.25 * e.1);
-    EdgePath { d, label_x: round1(m.0 as f32), label_y: round1(m.1 as f32) }
+    edge(d, s, c, e)
 }
 
 fn self_loop(a: &NodeBox) -> EdgePath {
@@ -95,7 +99,7 @@ fn self_loop(a: &NodeBox) -> EdgePath {
     let mut d = String::new();
     cubic(&mut d, s, c1, c2, e);
     arrow(&mut d, c2, e);
-    EdgePath { d, label_x: round1((s.0 + 26.0) as f32), label_y: round1(c.1 as f32) }
+    edge(d, s, c1, e)
 }
 
 /// The point on the box `b` (centre `c`) in the direction of `t`.
@@ -125,15 +129,6 @@ pub(super) fn arrow(d: &mut String, from: P, e: P) {
     let by = e.1 - uy * ARROW_LEN;
     let (px, py) = (-uy * ARROW_HALF, ux * ARROW_HALF);
     let _ = write!(d, "M {} {} L {} {} L {} {}", f(bx + px), f(by + py), f(e.0), f(e.1), f(bx - px), f(by - py));
-}
-
-pub(super) fn bezier_at(s: P, c1: P, c2: P, e: P, t: f64) -> P {
-    let u = 1.0 - t;
-    let a = u * u * u;
-    let b = 3.0 * u * u * t;
-    let c = 3.0 * u * t * t;
-    let dd = t * t * t;
-    (a * s.0 + b * c1.0 + c * c2.0 + dd * e.0, a * s.1 + b * c1.1 + c * c2.1 + dd * e.1)
 }
 
 /// A coordinate with one decimal, never "-0.0".

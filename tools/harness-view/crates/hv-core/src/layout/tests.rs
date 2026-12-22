@@ -213,7 +213,7 @@ fn step_moves_along_edges_in_the_asked_direction() {
 #[test]
 fn layered_columns_are_derived_when_no_node_has_one() {
     let n = |id: &str| InNode { id: id.into(), label: id.into(), ..InNode::default() };
-    let e = |from, to| InEdge { from, to, kind: "x".into(), off: false, ..InEdge::default() };
+    let e = |from, to| InEdge { from, to, kind: "x".into(), ..InEdge::default() };
     // a -> b -> c, a -> c, and a cycle c -> a that must not loop forever.
     let i = GraphInput { nodes: vec![n("a"), n("b"), n("c")], edges: vec![e(0, 1), e(1, 2), e(0, 2), e(2, 0)] };
     let l = layout(&i, Arrangement::Organized, &Metrics::default(), &BTreeMap::new());
@@ -230,9 +230,9 @@ fn a_large_graph_folds_into_clusters_and_an_expanded_one_opens() {
     }
     for g in 0..11 {
         // inside one group, and from group g to group g+1 twice
-        i.edges.push(InEdge { from: g * 20, to: g * 20 + 1, kind: "imports".into(), off: false, ..InEdge::default() });
-        i.edges.push(InEdge { from: g * 20 + 2, to: (g + 1) * 20, kind: "imports".into(), off: false, ..InEdge::default() });
-        i.edges.push(InEdge { from: g * 20 + 3, to: (g + 1) * 20 + 4, kind: "imports".into(), off: false, ..InEdge::default() });
+        i.edges.push(InEdge { from: g * 20, to: g * 20 + 1, kind: "imports".into(), ..InEdge::default() });
+        i.edges.push(InEdge { from: g * 20 + 2, to: (g + 1) * 20, kind: "imports".into(), ..InEdge::default() });
+        i.edges.push(InEdge { from: g * 20 + 3, to: (g + 1) * 20 + 4, kind: "imports".into(), ..InEdge::default() });
     }
     assert!(i.nodes.len() > CLUSTER_ABOVE);
     let c = cluster(&i, &BTreeSet::new());
@@ -251,22 +251,94 @@ fn a_large_graph_folds_into_clusters_and_an_expanded_one_opens() {
     assert_eq!(l.nodes.len(), open.input.nodes.len());
 }
 
+/// How many pairs of nodes `edges` join: what `scene` draws one line for.
+fn pairs(i: &GraphInput, edges: impl Iterator<Item = usize>) -> usize {
+    edges.map(|j| (i.edges[j].from.min(i.edges[j].to), i.edges[j].from.max(i.edges[j].to))).collect::<BTreeSet<_>>().len()
+}
+
+/// The words of a traced node: one label per neighbour and direction, with every word of the edges
+/// that way once, and none under a node or under another label - in any arrangement, for any node.
+#[test]
+fn a_label_never_covers_a_name_or_another_label() {
+    let apart = |a: (f32, f32, f32, f32), b: (f32, f32, f32, f32)| {
+        (a.0 - b.0).abs() >= (a.2 + b.2) / 2.0 - 0.01 || (a.1 - b.1).abs() >= (a.3 + b.3) / 2.0 - 0.01
+    };
+    let mut seen = 0;
+    for json in [FIXTURE, KIT_FIXTURE] {
+        let (_, _, i) = input(json);
+        for arr in Arrangement::ALL {
+            let l = layout(&i, arr, &Metrics::default(), &BTreeMap::new());
+            for (k, n) in i.nodes.iter().enumerate() {
+                let s = scene(&i, &l, &Draw { selected: &n.id, ..Draw::default() });
+                let mut want: Vec<String> = Vec::new();
+                let ends: BTreeSet<(usize, usize)> = i.edges.iter().filter(|e| e.from == k || e.to == k).map(|e| (e.from, e.to)).collect();
+                for (from, to) in &ends {
+                    let mut words: Vec<&str> = Vec::new();
+                    for e in i.edges.iter().filter(|e| (e.from, e.to) == (*from, *to)) {
+                        if !words.contains(&e.word.as_str()) {
+                            words.push(&e.word);
+                        }
+                    }
+                    want.push(words.join(", "));
+                }
+                let mut got: Vec<String> = s.labels.iter().map(|l| l.text.clone()).collect();
+                want.sort();
+                got.sort();
+                assert_eq!(got, want, "{arr:?} {}", n.id);
+                for (p, a) in s.labels.iter().enumerate() {
+                    let at = (a.x, a.y, a.w, a.h);
+                    let hit = l.nodes.iter().zip(&i.nodes).find(|(b, _)| !apart(at, (b.cx(), b.cy(), b.w, b.h)));
+                    assert!(hit.is_none(), "{arr:?} {}: {} lies on {:?}", n.id, a.text, hit.map(|h| &h.1.id));
+                    let twin = s.labels[p + 1..].iter().find(|b| !apart(at, (b.x, b.y, b.w, b.h)));
+                    assert!(twin.is_none(), "{arr:?} {}: {} lies on {twin:?}", n.id, a.text);
+                    seen += 1;
+                }
+            }
+        }
+    }
+    assert!(seen > 500, "{seen}");
+}
+
+/// Two nodes with edges both ways: one line with a head at each end, and two labels that say which
+/// way each word runs.
+#[test]
+fn edges_both_ways_are_one_line_with_two_heads_and_two_labels() {
+    let n = |id: &str| InNode { id: id.into(), label: id.into(), ..InNode::default() };
+    let e = |from, to, word: &str| InEdge { from, to, word: word.into(), ..InEdge::default() };
+    let mut i = GraphInput { nodes: vec![n("a"), n("b")], edges: vec![e(0, 1, "names"), e(0, 1, "delegates"), e(1, 0, "gates"), e(0, 1, "names")] };
+    let l = layout(&i, Arrangement::Organized, &Metrics::default(), &BTreeMap::new());
+    assert!(l.nodes[0].cx() < l.nodes[1].cx());
+    let line = |s: &Scene, style: &str| s.buckets.iter().find(|b| b.style == style).unwrap().d.clone();
+    let s = scene(&i, &l, &Draw { selected: "a", ..Draw::default() });
+    let d = line(&s, "lit");
+    assert_eq!((d.matches(" C ").count(), d.matches("M ").count()), (1, 3), "one line and two heads: {d}");
+    let got: Vec<_> = s.labels.iter().map(|l| (l.text.as_str(), l.way)).collect();
+    assert_eq!(got, [("names, delegates", "right"), ("gates", "left")]);
+    // The head at the start has its tip on the first node.
+    let tip = points(d.rsplit_once("M ").unwrap().1)[1];
+    assert!((tip.0 - (l.nodes[0].x + l.nodes[0].w)).abs() < 0.2, "{tip:?}");
+    i.edges.remove(2);
+    let s = scene(&i, &l, &Draw { selected: "a", ..Draw::default() });
+    assert_eq!(line(&s, "lit").matches("M ").count(), 2, "one head when every edge runs one way");
+    assert_eq!(s.labels.iter().map(|l| l.way).collect::<Vec<_>>(), [""]);
+}
+
 #[test]
 fn the_scene_batches_edges_by_style_and_dims_outside_the_trace() {
     let (_, _, i) = input(FIXTURE);
     let l = layout(&i, Arrangement::Organized, &Metrics::default(), &BTreeMap::new());
-    let plain = scene(&i, &l, "", "", &BTreeSet::new(), &Viewport::default(), &[]);
+    let plain = scene(&i, &l, &Draw::default());
     assert_eq!(plain.buckets.iter().map(|b| b.style.as_str()).collect::<Vec<_>>(), STYLES.to_vec());
     assert!(plain.nodes.iter().all(|n| !n.dim && !n.lit));
     assert_eq!(plain.nodes.len(), i.nodes.len());
     assert!(plain.labels.is_empty());
-    let t = scene(&i, &l, "agent:orchestrator", "", &BTreeSet::new(), &Viewport::default(), &[]);
+    let t = scene(&i, &l, &Draw { selected: "agent:orchestrator", ..Draw::default() });
     let tr = trace(&i, "agent:orchestrator");
     assert_eq!(t.nodes.iter().filter(|n| n.lit).count(), tr.nodes.len());
     assert_eq!(t.nodes.iter().filter(|n| n.dim).count(), i.nodes.len() - tr.nodes.len());
-    assert!(!t.labels.is_empty() && t.labels.len() <= tr.edges.len());
+    assert!(!t.labels.is_empty());
     let lit = t.buckets.iter().find(|b| b.style == "lit").unwrap();
-    assert_eq!(lit.d.matches(" C ").count(), tr.edges.len());
+    assert_eq!(lit.d.matches(" C ").count(), pairs(&i, tr.edges.iter().copied()));
     assert!(t.nodes.iter().any(|n| n.selected && n.id == "agent:orchestrator"));
 }
 
@@ -369,14 +441,14 @@ fn a_hovered_node_lights_only_its_own_edges() {
     let l = layout(&i, Arrangement::Organized, &Metrics::default(), &BTreeMap::new());
     let id = "agent:app-dev";
     let k = i.find(id).unwrap();
-    let own = i.edges.iter().filter(|e| e.from == k || e.to == k).count();
-    let s = scene(&i, &l, "", id, &BTreeSet::new(), &Viewport::default(), &[]);
+    let own = pairs(&i, (0..i.edges.len()).filter(|&j| i.edges[j].from == k || i.edges[j].to == k));
+    let s = scene(&i, &l, &Draw { hovered: id, ..Draw::default() });
     let lit = |s: &Scene| s.buckets.iter().find(|b| b.style == "lit").unwrap().d.matches(" C ").count();
     assert!(own > 0 && own < i.edges.len());
     assert_eq!(lit(&s), own);
     assert!(s.nodes.iter().all(|n| !n.dim) && s.labels.is_empty());
-    let sel = scene(&i, &l, "human", id, &BTreeSet::new(), &Viewport::default(), &[]);
-    assert_eq!(sel, scene(&i, &l, "human", "", &BTreeSet::new(), &Viewport::default(), &[]));
+    let sel = scene(&i, &l, &Draw { selected: "human", hovered: id, ..Draw::default() });
+    assert_eq!(sel, scene(&i, &l, &Draw { selected: "human", ..Draw::default() }));
 }
 
 /// The numbers of a path string, in pairs.
@@ -434,7 +506,7 @@ fn every_line_style_joins_the_two_borders_in_every_arrangement() {
 #[test]
 fn a_hierarchy_puts_every_node_above_those_it_leads_to() {
     let n = |id: &str| InNode { id: id.into(), label: id.into(), column: Some(3), ..InNode::default() };
-    let e = |from, to| InEdge { from, to, kind: "x".into(), off: false, ..InEdge::default() };
+    let e = |from, to| InEdge { from, to, kind: "x".into(), ..InEdge::default() };
     // a -> b -> d, a -> c -> d, s -> d (a source right above d), alone.
     let i = GraphInput { nodes: ["a", "b", "c", "d", "s", "alone"].map(n).to_vec(), edges: vec![e(0, 1), e(0, 2), e(1, 3), e(2, 3), e(4, 3)] };
     let l = layout(&i, Arrangement::Hierarchical, &Metrics::default(), &BTreeMap::new());
@@ -506,7 +578,7 @@ fn a_harness_of_220_nodes_is_laid_out_at_once() {
     let nodes: Vec<InNode> = (0..220)
         .map(|k| InNode { id: format!("n{k:03}"), label: format!("a-node-{k}"), column: Some(harness::flow_column(kinds[k % 8])), ..InNode::default() })
         .collect();
-    let edges = (0..650).map(|k| InEdge { from: (k * 7) % 220, to: (k * k + 13) % 220, kind: "uses".into(), off: false, ..InEdge::default() }).collect();
+    let edges = (0..650).map(|k| InEdge { from: (k * 7) % 220, to: (k * k + 13) % 220, kind: "uses".into(), ..InEdge::default() }).collect();
     let i = GraphInput { nodes, edges };
     for arr in Arrangement::ALL {
         let t = std::time::Instant::now();

@@ -11,6 +11,7 @@
 
 import { Palette } from "std-widgets.slint";
 import { Theme, Motion, InputMode } from "../common/theme.slint";
+import { Icon } from "../common/icon.slint";
 import { ActBtn } from "../common/button.slint";
 import { GraphToolbar } from "toolbar.slint";
 import { GraphKey, GraphKeyRow } from "key.slint";
@@ -290,24 +291,6 @@ export component GraphCanvas inherits Rectangle {
             animate opacity { duration: 850ms; easing: ease-in-out; }
         }
 
-        for l in root.labels: Rectangle {
-            x: root.pan-x + l.x * root.zoom * 1px - self.width / 2;
-            y: root.pan-y + l.y * root.zoom * 1px - self.height / 2;
-            width: lt.preferred-width + 10px * root.zoom;
-            height: 16px * root.zoom;
-            border-radius: 8px * root.zoom;
-            background: Theme.surface;
-            border-width: 1px;
-            border-color: GraphLook.edge-color("lit");
-            lt := Text {
-                text: l.text;
-                font-size: 10px * root.zoom;
-                color: GraphLook.edge-color("lit");
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
-        }
-
         for n in root.nodes: GraphNode {
             node: n;
             zoom: root.zoom;
@@ -356,6 +339,38 @@ export component GraphCanvas inherits Rectangle {
                 }
                 double-clicked => {
                     root.activate(n.id);
+                }
+            }
+        }
+
+        // The words of the traced links. Rust gives each a place that no node and no other label
+        // takes (hv_core::layout::scene), so what stands there can always be read.
+        for l in root.labels: Rectangle {
+            x: root.pan-x + (l.x - l.w / 2) * root.zoom * 1px;
+            y: root.pan-y + (l.y - l.h / 2) * root.zoom * 1px;
+            width: l.w * root.zoom * 1px;
+            height: l.h * root.zoom * 1px;
+            border-radius: self.height / 2;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: GraphLook.edge-color("lit");
+            HorizontalLayout {
+                alignment: center;
+                spacing: 2px * root.zoom;
+                // The way this link runs, when the two nodes have links both ways.
+                if l.way != "": Icon {
+                    cross-axis-self-alignment: center;
+                    width: GraphLook.whole-px(9, root.zoom);
+                    height: self.width;
+                    source: l.way == "left" ? @image-url("../icons/chevron-left.svg") : l.way == "right" ? @image-url("../icons/chevron-right.svg")
+                        : l.way == "up" ? @image-url("../icons/chevron-up.svg") : @image-url("../icons/chevron-down.svg");
+                    tint: GraphLook.edge-color("lit");
+                }
+                Text {
+                    text: l.text;
+                    font-size: GraphLook.whole-px(11, root.zoom);
+                    color: GraphLook.edge-color("lit");
+                    vertical-alignment: center;
                 }
             }
         }
