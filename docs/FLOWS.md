@@ -220,13 +220,12 @@ flowchart TD
     CI -->|"no"| SM
     SM -.->|"on request"| CODE["/code-graph"]
     SM -.->|"spec workflow"| DOC["/docs-graph"]
-    MAPS["harness-graph.py"]
     PORT["Port to Cursor, Codex"]
     DONE(["Harness in place"])
 
     GATE -->|"a check fails"| FIX --> GATE
     GATE -->|"all green"| HC --> HK --> CI
-    SM --> MAPS --> PORT --> DONE
+    SM --> PORT --> DONE
 
     classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
     classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
@@ -237,7 +236,7 @@ flowchart TD
     class FIX mod
     class OK gate
     class RETRY mod
-    class CI,PROVE,CODE,DOC,HC,HK,SM,MAPS,PORT det
+    class CI,PROVE,CODE,DOC,HC,HK,SM,PORT det
     class DONE hum
 ```
 

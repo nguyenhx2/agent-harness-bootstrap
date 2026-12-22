@@ -82,6 +82,21 @@ fn clean_harness_reports_nothing() {
 }
 
 #[test]
+fn a_missing_script_is_reported_and_spec_check_only_with_a_spec_workflow() {
+    let d = tmp("dangling-script");
+    good(&d);
+    write(&d, ".claude/commands/go.md", "Run `.claude/scripts/spec-check.py` when the repo has it.\n");
+    assert!(!checks(&run(&d)).contains(&"dangling-script".to_string()), "no spec workflow here");
+    write(&d, "docs/specs/index.json", "{}");
+    assert!(checks(&run(&d)).contains(&"dangling-script".to_string()), "the spec workflow needs it");
+
+    let d = tmp("dangling-other");
+    good(&d);
+    write(&d, ".claude/commands/go.md", "Run `.claude/scripts/gone.py`.\n");
+    assert!(checks(&run(&d)).contains(&"dangling-script".to_string()), "a missing script");
+}
+
+#[test]
 fn agent_without_model_or_effort_is_reported() {
     let d = tmp("model");
     good(&d);

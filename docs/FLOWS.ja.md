@@ -215,13 +215,12 @@ flowchart TD
     CI -->|"いいえ"| SM
     SM -.->|"依頼時"| CODE["/code-graph"]
     SM -.->|"仕様管理あり"| DOC["/docs-graph"]
-    MAPS["harness-graph.py"]
     PORT["Cursor、Codex へ移植"]
     DONE(["ハーネス導入完了"])
 
     GATE -->|"不合格"| FIX --> GATE
     GATE -->|"すべて合格"| HC --> HK --> CI
-    SM --> MAPS --> PORT --> DONE
+    SM --> PORT --> DONE
 
     classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
     classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
@@ -232,7 +231,7 @@ flowchart TD
     class FIX mod
     class OK gate
     class RETRY mod
-    class CI,PROVE,CODE,DOC,HC,HK,SM,MAPS,PORT det
+    class CI,PROVE,CODE,DOC,HC,HK,SM,PORT det
     class DONE hum
 ```
 

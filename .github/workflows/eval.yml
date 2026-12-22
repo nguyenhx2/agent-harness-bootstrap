@@ -382,6 +382,12 @@ jobs:
         working-directory: tools/harness-view
         run: xvfb-run -a cargo test --workspace --locked
 
+      # The golden files hold fixed trees; this scans the harness the current assets produce. Linux
+      # only: it compares files, not the platform.
+      - name: The scanner must understand a freshly scaffolded harness
+        if: needs.scope.outputs.rust == 'true' && runner.os == 'Linux'
+        run: python scripts/check_fresh_scan.py --binary tools/harness-view/target/debug/harness-view
+
       # The archives, packed from this debug build and started from the unpacked copy on each OS,
       # and the Windows installer through its whole life: release.yml runs the same commands, and
       # without this they would first run on a tag.
