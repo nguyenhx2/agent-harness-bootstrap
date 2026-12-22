@@ -1132,8 +1132,9 @@ fn worklist(findings: &[Finding], na: &[&str]) -> Value {
 // ----------------------------------------------------------------------- diff
 
 /// What changed between two assessments of the same repository: findings fixed
-/// and introduced (matched by `key`), and every score that moved. `prev` and
-/// `cur` are `assess()` outputs; a previous one from an older version without
+/// and introduced (matched by `compare::finding_identity` of their `key`, so a
+/// finding whose line moved is the same one), and every score that moved. `prev`
+/// and `cur` are `assess()` outputs; a previous one from an older version without
 /// keys simply reports everything as new.
 pub fn diff(prev: &Value, cur: &Value) -> Value {
     let index = |a: &Value| -> BTreeMap<String, Value> {
@@ -1141,7 +1142,7 @@ pub fn diff(prev: &Value, cur: &Value) -> Value {
             .and_then(|f| f.as_array())
             .map(|arr| {
                 arr.iter()
-                    .filter_map(|f| f.get("key").and_then(|k| k.as_str()).map(|k| (k.to_string(), f.clone())))
+                    .filter_map(|f| f.get("key").and_then(|k| k.as_str()).map(|k| (compare::finding_identity(k), f.clone())))
                     .collect()
             })
             .unwrap_or_default()

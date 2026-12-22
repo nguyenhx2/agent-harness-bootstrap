@@ -5,7 +5,7 @@
 //! worklist, the diff and purpose-aware rules - each fire when they should.
 
 use hv_core::{agentedit, assess, rubric, scan};
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -182,6 +182,45 @@ fn a_one_click_fix_goes_through_the_agent_editor_and_the_diff_shows_it() {
     assert!(diff["new"].as_array().unwrap().is_empty());
     assert!(diff["overall"]["to"].as_u64() > diff["overall"]["from"].as_u64());
     assert!(diff["categories"]["Cost control"].is_object());
+}
+
+/// A finding whose key carries a line number or a line count is the same finding after an edit
+/// above it, also against a report an older version saved.
+#[test]
+fn a_moved_line_is_neither_fixed_nor_new_against_a_saved_report() {
+    let d = code_repo("moved");
+    let task = |above: &str| {
+        write(&d, "docs/tasks/active/TASK-01.md", &format!("---\nstatus: active\n---\n{above}| a |\n|---|\n| 1 |\n\n| 2 |\n"));
+        write(&d, "AGENTS.md", &format!("{}{above}", "line\n".repeat(250)));
+    };
+    task("");
+    let before = run(&d);
+    task("One.\nTwo.\n\n");
+    let after = run(&d);
+    for check in ["table-blank-line", "instruction-length"] {
+        let key = |a: &Value| find(a, check)[0]["key"].as_str().unwrap().to_string();
+        assert_ne!(key(&before), key(&after), "{check}: the edit did not move it");
+    }
+    // As it was written to disk: the keys a 1.x or 2.0 report has.
+    let saved: Value = serde_json::from_str(&serde_json::to_string(&before).unwrap()).unwrap();
+    let diff = assess::diff(&saved, &after);
+    assert_eq!((&diff["new"], &diff["fixed"]), (&json!([]), &json!([])));
+    assert_eq!(diff["unchanged"].as_u64().unwrap() as usize, after["findings"].as_array().unwrap().len());
+
+    // The finding itself gone is still fixed.
+    write(&d, "docs/tasks/active/TASK-01.md", "---\nstatus: active\n---\n");
+    let diff = assess::diff(&saved, &run(&d));
+    assert_eq!(diff["fixed"].as_array().unwrap().len(), 1);
+    assert_eq!(diff["fixed"][0]["check"], "table-blank-line");
+
+    // A report from before findings had keys still loads: everything is new, as before.
+    let mut old = saved.clone();
+    for f in old["findings"].as_array_mut().unwrap() {
+        f.as_object_mut().unwrap().remove("key");
+    }
+    let diff = assess::diff(&old, &after);
+    assert_eq!(diff["new"].as_array().unwrap().len(), after["findings"].as_array().unwrap().len());
+    assert_eq!(diff["overall"]["from"], before["scores"]["overall"]);
 }
 
 #[test]
