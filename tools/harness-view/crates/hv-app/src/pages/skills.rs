@@ -7,10 +7,11 @@ use crate::convert::{s, txt};
 use crate::jobs::skills::{self as job, Job};
 use crate::state::{Rows, UiState};
 use crate::worker::Cmd;
-use crate::{AppWindow, SettingsSkillsState, SkillPlanFile, SkillRow, SkillsState};
+use crate::{AppWindow, SettingsSkillsState, PlanChip, SkillRow, SkillsState, TableLine};
+use hv_core::table;
 use hv_core::view::skills::{Msg, Row, Status, View};
 use hv_core::view::Msg as PageMsg;
-use slint::ComponentHandle;
+use slint::{ComponentHandle, ModelRc, VecModel};
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::sync::mpsc::Sender;
@@ -19,8 +20,9 @@ use std::sync::mpsc::Sender;
 struct Local {
     installs: Rows<SkillRow>,
     targets: Rows<SkillRow>,
-    files: Rows<SkillPlanFile>,
-    kept: Rows<slint::SharedString>,
+    lines: Rows<TableLine>,
+    chips: Rows<PlanChip>,
+    widest: Rows<slint::SharedString>,
     job: Option<Sender<Job>>,
     /// The repository the job last looked in; `None` until the first page build.
     root: Option<PathBuf>,
@@ -44,8 +46,9 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
         let l = l.borrow();
         g.set_installs(l.installs.model());
         g.set_targets(l.targets.model());
-        g.set_plan_files(l.files.model());
-        g.set_plan_kept(l.kept.model());
+        g.set_table_lines(l.lines.model());
+        g.set_plan_chips(l.chips.model());
+        g.set_table_widest(l.widest.model());
     });
     g.on_act(|key| send(Job::Plan(key.to_string())));
     g.on_refresh(|| {
@@ -63,6 +66,26 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     g.on_cancel_plan(move || {
         send(Job::Cancel);
         c.send(Cmd::Page(PageMsg::Skills(Msg::CancelPlan)));
+    });
+    let ask = |ctx: &Ctx, m: table::Msg| ctx.send(Cmd::Page(PageMsg::Skills(Msg::PlanTable(m))));
+    let c = ctx.clone();
+    g.on_table_filter(move |k| ask(&c, table::Msg::Filter(k.to_string())));
+    let c = ctx.clone();
+    g.on_table_searched(move |q| ask(&c, table::Msg::Search(q.to_string())));
+    let c = ctx.clone();
+    g.on_table_group(move |on| ask(&c, table::Msg::Group(on)));
+    let c = ctx.clone();
+    g.on_table_sort_by(move |i| ask(&c, table::Msg::Sort(i.max(0) as usize)));
+    let c = ctx.clone();
+    g.on_table_fold(move |k| ask(&c, table::Msg::Fold(k.to_string())));
+    let c = ctx.clone();
+    g.on_table_show_page(move |n| ask(&c, table::Msg::Page(n.max(0) as usize)));
+    let (c, w) = (ctx.clone(), ui.as_weak());
+    g.on_table_clear(move || {
+        if let Some(ui) = w.upgrade() {
+            ui.global::<SkillsState>().set_table_search(s(""));
+        }
+        ask(&c, table::Msg::Clear);
     });
 
     // A preset shows fixture data and must not look at the machine.
@@ -97,6 +120,19 @@ fn row(r: &Row) -> SkillRow {
     }
 }
 
+/// A line of a table as Slint draws it. `key` goes back as it came; the rest is display text.
+fn line(l: &table::Line) -> TableLine {
+    TableLine {
+        group: l.group,
+        key: s(&l.key),
+        shown: txt(&l.key),
+        cells: ModelRc::new(VecModel::from(l.cells.iter().map(txt).collect::<Vec<_>>())),
+        tone: s(&l.tone),
+        count: l.count as i32,
+        folded: l.folded,
+    }
+}
+
 pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     let g = ui.global::<SkillsState>();
     g.set_ready(true);
@@ -106,6 +142,10 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_message(txt(&v.message));
     g.set_message_error(v.message_error);
     g.set_can_act(v.can_act);
+    // The search box keeps what is typed in it; another plan starts with an empty one.
+    if g.get_has_plan() != v.plan.is_some() {
+        g.set_table_search(s(v.plan.as_ref().map(|p| p.table.search.as_str()).unwrap_or_default()));
+    }
     g.set_has_plan(v.plan.is_some());
     let plan = v.plan.clone().unwrap_or_default();
     g.set_plan_title(txt(&plan.title));
@@ -114,6 +154,14 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_plan_local_changes(plan.local_changes as i32);
     g.set_plan_replace_local(plan.replace_local);
     g.set_plan_writes(plan.writes as i32);
+    let tv = &plan.table;
+    g.set_table_grouped(tv.grouped);
+    g.set_table_sort(tv.sort);
+    g.set_table_descending(tv.desc);
+    g.set_table_page(tv.page as i32);
+    g.set_table_pages(tv.pages as i32);
+    g.set_table_total(tv.total as i32);
+    g.set_table_matched(tv.matched as i32);
 
     let u = ui.global::<SettingsSkillsState>();
     u.set_ready(true);
@@ -123,8 +171,9 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         let mut l = l.borrow_mut();
         l.installs.sync(v.installs.iter().map(row).collect());
         l.targets.sync(v.targets.iter().map(row).collect());
-        l.files.sync(plan.files.iter().map(|f| SkillPlanFile { rel: txt(&f.rel), kind: f.kind, change: txt(&f.change) }).collect());
-        l.kept.sync(plan.kept.iter().map(txt).collect());
+        l.lines.sync(tv.lines.iter().map(line).collect());
+        l.chips.sync(plan.chips.iter().map(|c| PlanChip { key: s(&c.key), label: txt(&c.label), count: c.count as i32, on: c.on }).collect());
+        l.widest.sync(tv.widest.iter().map(txt).collect());
         // Look again when the open repository changed.
         let changed = l.job.is_some() && l.root.as_ref() != Some(&v.root);
         if changed {

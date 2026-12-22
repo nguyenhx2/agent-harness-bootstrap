@@ -82,7 +82,7 @@ export component TipLayer inherits Rectangle {
         x: clamp(TipHost.ax, 8px, max(8px, root.width - w - 8px));
         y: clamp(TipHost.ay + TipHost.ah + 6px + h <= root.height - 8px ? TipHost.ay + TipHost.ah + 6px : TipHost.ay - h - 6px, 8px, max(8px, root.height - h - 8px));
         background: Theme.tip-bg;
-        border-radius: 4px;
+        border-radius: Theme.radius-control;
         border-width: 1px;
         border-color: Theme.control-border;
         drop-shadow-blur: 8px;
@@ -94,7 +94,7 @@ export component TipLayer inherits Rectangle {
             y: 5px;
             width: parent.width - 16px;
             text: TipHost.text;
-            font-size: 12px;
+            font-size: Theme.text-caption;
             color: Palette.foreground;
             wrap: word-wrap;
         }

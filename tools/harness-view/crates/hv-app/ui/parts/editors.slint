@@ -4,6 +4,12 @@
 
 import { Palette } from "std-widgets.slint";
 import { Theme } from "../common/theme.slint";
+import { DialogFoot, DialogPinned } from "../common/dialog.slint";
+import { ChoiceItem } from "../common/picker.slint";
+import { CheckGroup } from "../common/checklist.slint";
+import { ScrollView } from "../common/scroll.slint";
+import { Disclosure } from "../common/form.slint";
+import { WindowSize } from "../globals.slint";
 import { Btn } from "../common/button.slint";
 import { InfoBar } from "../common/infobar.slint";
 
@@ -27,34 +33,50 @@ export struct StepItem {
     last: bool,
 }
 
-export struct EditChoice {
-    value: string,
-    label: string,
-    on: bool,
-}
-
 export global EditorState {
     in property <string> title;
     in property <string> file;
     in property <[DiffRow]> diff;
+    in property <int> diff-added;
+    in property <int> diff-removed;
     in property <bool> changed;
     in property <string> problem;
+    // "Discard changes?" is asked over the open editor.
+    in property <bool> asking;
+    // Closing would lose something.
+    in property <bool> dirty;
+    // Opened from the seat editor: closing goes back there.
+    in property <bool> nested;
     // Steps.
     in property <[StepItem]> steps;
     in property <string> body;
     in-out property <string> insert-text;
     in property <[string]> suggestions;
     // Roster.
-    in property <[EditChoice]> models;
-    in property <[EditChoice]> efforts;
-    in property <[EditChoice]> tools;
+    in property <[ChoiceItem]> models;
+    in property <string> model-value;
+    in property <[ChoiceItem]> efforts;
+    in property <string> effort-value;
+    in property <[CheckGroup]> tool-groups;
+    // The longest tool name, for the width of the list's columns.
+    in property <string> tool-widest;
+    in property <string> tool-count;
+    in property <bool> tools-chosen-only;
+    in-out property <string> tool-query;
     in-out property <string> description;
     // Reference.
     in property <string> ref-op;
     in property <string> ref-kind;
     in property <string> ref-vendor;
-    in property <[string]> ref-vendors;
-    in property <[EditChoice]> ref-entries;
+    in property <[ChoiceItem]> ref-vendors;
+    in property <[ChoiceItem]> ref-entries;
+    in property <[ChoiceItem]> ref-categories;
+    in property <string> ref-category;
+    // The id is an entry of the list, so a save changes it.
+    in property <bool> ref-exists;
+    in property <string> ref-id-problem;
+    // What the save does, in words.
+    in property <[string]> ref-summary;
     in-out property <string> ref-id;
     in-out property <string> ref-label;
     in-out property <string> ref-note;
@@ -70,15 +92,22 @@ export global EditorState {
     callback insert-edited(string);
     callback pick(int);
     callback step-insert(int);
+    // A step's text box holds something not applied yet, or no longer does.
+    callback step-typing(int, int, bool);
     callback model(string);
     callback effort(string);
     callback tool(string, bool);
+    callback tool-search(string);
+    callback tools-chosen(bool);
     callback description-edited(string);
     callback open-reference();
     callback ref-field(string, string);
+    callback ref-pick(string);
     callback text-edited(string);
     callback save();
     callback close();
+    callback discard();
+    callback keep-editing();
     callback dismiss();
 }
 
@@ -88,11 +117,10 @@ export component DiffView inherits Rectangle {
     in property <[DiffRow]> rows;
     border-width: 1px;
     border-color: Theme.stroke;
-    border-radius: 4px;
+    border-radius: Theme.radius-control;
     background: Theme.pane;
     VerticalLayout {
-        padding: 8px;
-        spacing: 0px;
+        padding: Theme.space-2;
         if rows.length == 0: Text {
             text: @tr("No change yet.");
             color: Theme.muted-text;
@@ -107,7 +135,7 @@ export component DiffView inherits Rectangle {
                 Text {
                     text: r.kind == 1 ? "+" : r.kind == 2 ? "-" : r.kind == 3 ? "…" : " ";
                     font-family: Theme.mono-font;
-                    font-size: 12px;
+                    font-size: Theme.text-caption;
                     color: r.kind == 1 ? Theme.success : r.kind == 2 ? Theme.critical : Theme.muted-text;
                     horizontal-stretch: 0;
                     accessible-role: none;
@@ -115,7 +143,7 @@ export component DiffView inherits Rectangle {
                 Text {
                     text: r.text;
                     font-family: r.kind == 3 ? "" : Theme.mono-font;
-                    font-size: 12px;
+                    font-size: Theme.text-caption;
                     color: r.kind == 0 || r.kind == 3 ? Theme.muted-text : Palette.foreground;
                     wrap: word-wrap;
                     horizontal-stretch: 1;
@@ -126,32 +154,47 @@ export component DiffView inherits Rectangle {
     }
 }
 
-// The foot of every editor's scrolling part: why a save was refused, and the diff it makes.
-export component EditorFoot inherits VerticalLayout {
-    in property <bool> show-diff: true;
-    spacing: 12px;
+// Why a save was refused; pinned above the buttons, so it is in sight wherever the form stands.
+export component EditorProblem inherits VerticalLayout {
     if EditorState.problem != "": InfoBar {
         severity: "critical";
         title: @tr("Not saved");
         message: EditorState.problem;
     }
-    if show-diff: VerticalLayout {
-        spacing: 6px;
-        Text {
-            text: @tr("What the save changes in {}", EditorState.file);
-            font-weight: 600;
-            wrap: word-wrap;
+}
+
+// What a save changes, between the form and the buttons: how many lines, always in sight, and the
+// diff itself, open where the window has the height for it.
+export component EditorChanges inherits DialogPinned {
+    property <bool> open: WindowSize.height >= 800px;
+    HorizontalLayout {
+        alignment: start;
+        Disclosure {
+            enabled: EditorState.diff.length > 0;
+            text: EditorState.diff.length == 0 ? @tr("No change yet.")
+                : @tr("Changes in {}: +{} -{}", EditorState.file, EditorState.diff-added, EditorState.diff-removed);
+            open <=> root.open;
         }
-        DiffView { rows: EditorState.diff; }
     }
+    if root.open && EditorState.diff.length > 0: Rectangle {
+        height: min(160px, rows.preferred-height);
+        ScrollView {
+            width: 100%;
+            height: 100%;
+            content-width: self.visible-width;
+            rows := VerticalLayout {
+                alignment: start;
+                DiffView { rows: EditorState.diff; }
+            }
+        }
+    }
+    EditorProblem { }
 }
 
 // Close and Save, under the scrolling part of a dialog so they never scroll away.
-export component EditorButtons inherits HorizontalLayout {
-    spacing: 8px;
-    alignment: end;
+export component EditorButtons inherits DialogFoot {
     Btn {
-        text: @tr("Close");
+        text: EditorState.nested ? @tr("Back to the seat") : @tr("Close");
         clicked => { EditorState.close(); }
     }
     Btn {

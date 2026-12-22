@@ -225,7 +225,7 @@ impl<P: Fn(Out)> Loop<P> {
             Err(e) => {
                 let message = match &e {
                     CoreError::NoHarness(p) => trf(
-                        "{} has no .claude/ folder. Choose the root of a repository that ran harness-bootstrap.",
+                        "{} has no .claude/ folder. Choose the root of a repository that ran Harness Bootstrap.",
                         &[&p.display()],
                     ),
                     CoreError::NotFound(p) => trf("{} does not exist or cannot be read.", &[&p.display()]),

@@ -4,6 +4,7 @@
 // Data comes from hv_core::view::operations through `OperationsState`; nothing here decides
 // anything.
 
+import { ChoiceItem } from "../common/picker.slint";
 import { Spinner, Palette } from "std-widgets.slint";
 import { ScrollView } from "../common/scroll.slint";
 import { Theme } from "../common/theme.slint";
@@ -32,7 +33,7 @@ export struct OpArg {
     name: string,
     label: string,
     kind: string,
-    values: [string],
+    values: [ChoiceItem],
     required: bool,
     value: string,
 }
@@ -98,7 +99,7 @@ export global OperationsState {
 
 
 component Section inherits Text {
-    font-size: 20px;
+    font-size: Theme.text-subtitle;
     font-weight: 600;
     wrap: word-wrap;
     accessible-role: none;
@@ -123,13 +124,13 @@ component OpText inherits VerticalLayout {
         text: op.kind == "handoff" ? @tr("Runs nothing here: it shows the command for you to run.")
             : op.writes == "" ? @tr("Reads only.")
             : @tr("Writes {}", op.writes);
-        font-size: 12px;
+        font-size: Theme.text-caption;
         color: Theme.muted-text;
         wrap: word-wrap;
     }
     if op.unavailable != "": Text {
         text: op.unavailable;
-        font-size: 12px;
+        font-size: Theme.text-caption;
         color: Theme.caution;
         wrap: word-wrap;
     }
@@ -148,7 +149,7 @@ component OpButton inherits HorizontalLayout {
 
 component OpCard inherits Rectangle {
     in property <OpItem> op;
-    border-radius: 6px;
+    border-radius: Theme.radius-card;
     border-width: 1px;
     border-color: Theme.card-border;
     background: Theme.card;
@@ -183,7 +184,7 @@ export component OperationsPage inherits Rectangle {
         Spinner {
             indeterminate: true;
             width: 32px;
-            height: 32px;
+            height: Theme.control-height;
             x: (parent.width - self.width) / 2;
         }
     }
@@ -220,7 +221,7 @@ export component OperationsPage inherits Rectangle {
                 wrap: word-wrap;
             }
             if OperationsState.has-run: Rectangle {
-                border-radius: 6px;
+                border-radius: Theme.radius-card;
                 border-width: 1px;
                 border-color: Theme.card-border;
                 background: Theme.card;

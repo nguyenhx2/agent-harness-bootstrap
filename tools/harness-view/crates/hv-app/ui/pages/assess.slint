@@ -95,7 +95,7 @@ component Severity inherits Rectangle {
     in property <string> severity;
     property <string> word: severity == "high" ? @tr("high") : severity == "medium" ? @tr("medium")
         : severity == "low" ? @tr("low") : @tr("info");
-    border-radius: 4px;
+    border-radius: Theme.radius-control;
     background: Theme.severity-color(severity).transparentize(0.85);
     border-width: 1px;
     border-color: Theme.severity-color(severity);
@@ -107,7 +107,7 @@ component Severity inherits Rectangle {
         Text {
             text: word;
             color: Palette.foreground;
-            font-size: 12px;
+            font-size: Theme.text-caption;
             vertical-alignment: center;
         }
     }
@@ -189,7 +189,7 @@ component CategoryBars inherits GridLayout {
 
 component FindingRow inherits Rectangle {
     in property <AssessFinding> f;
-    border-radius: 6px;
+    border-radius: Theme.radius-card;
     border-width: 1px;
     border-color: Theme.card-border;
     background: Theme.card;
@@ -263,7 +263,7 @@ export component AssessPage inherits Rectangle {
         Spinner {
             indeterminate: true;
             width: 32px;
-            height: 32px;
+            height: Theme.control-height;
             x: (parent.width - self.width) / 2;
         }
         Text {

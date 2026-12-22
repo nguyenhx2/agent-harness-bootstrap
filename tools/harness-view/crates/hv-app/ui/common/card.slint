@@ -16,7 +16,7 @@ export component SettingsCard inherits Rectangle {
     in property <bool> stacked;
     // Stacked, but in line with the description: for text, such as a path.
     in property <bool> inset;
-    border-radius: 8px;
+    border-radius: Theme.radius-card;
     border-width: 1px;
     border-color: Theme.card-border;
     background: Theme.card;
@@ -48,13 +48,13 @@ export component SettingsCard inherits Rectangle {
             horizontal-stretch: 1;
             Text {
                 text: header;
-                font-size: 14px;
+                font-size: Theme.text-body;
                 wrap: word-wrap;
                 accessible-role: none;
             }
             if description != "": Text {
                 text: description;
-                font-size: 12px;
+                font-size: Theme.text-caption;
                 color: Theme.muted-text;
                 wrap: word-wrap;
                 accessible-role: none;
@@ -87,7 +87,7 @@ export component PageHeader inherits VerticalLayout {
         alignment: start;
         Text {
             text: title;
-            font-size: 28px;
+            font-size: Theme.text-title;
             font-weight: 600;
             wrap: word-wrap;
             accessible-role: none;
@@ -102,7 +102,7 @@ export component PageHeader inherits VerticalLayout {
             border-color: Theme.caution;
             tag-text := Text {
                 text: tag;
-                font-size: 12px;
+                font-size: Theme.text-caption;
                 font-weight: 700;
                 color: Theme.caution;
                 accessible-role: none;
@@ -111,7 +111,7 @@ export component PageHeader inherits VerticalLayout {
     }
     if subtitle != "": Text {
         text: subtitle;
-        font-size: 14px;
+        font-size: Theme.text-body;
         color: Theme.muted-text;
         wrap: word-wrap;
     }
@@ -136,13 +136,13 @@ export component FeatureRow inherits HorizontalLayout {
         spacing: 2px;
         Text {
             text: title;
-            font-size: 14px;
+            font-size: Theme.text-body;
             font-weight: 600;
             wrap: word-wrap;
         }
         if text != "": Text {
             text: root.text;
-            font-size: 14px;
+            font-size: Theme.text-body;
             color: Theme.muted-text;
             wrap: word-wrap;
         }
@@ -152,7 +152,7 @@ export component FeatureRow inherits HorizontalLayout {
 // A card holding a titled block of the About page (its content: the children).
 export component AboutCard inherits Rectangle {
     in property <string> title;
-    border-radius: 8px;
+    border-radius: Theme.radius-card;
     border-width: 1px;
     border-color: Theme.card-border;
     background: Theme.card;
@@ -164,7 +164,7 @@ export component AboutCard inherits Rectangle {
         spacing: 12px;
         Text {
             text: title;
-            font-size: 14px;
+            font-size: Theme.text-body;
             font-weight: 600;
             wrap: word-wrap;
             accessible-role: none;
@@ -193,14 +193,14 @@ export component UpdateNotesView inherits VerticalLayout {
         alignment: start;
         if n.heading != "": Text {
             text: n.heading;
-            font-size: 14px;
+            font-size: Theme.text-body;
             font-weight: 600;
             wrap: word-wrap;
         }
         if n.text != "": Text {
             text: n.text;
             font-family: root.note-font;
-            font-size: 14px;
+            font-size: Theme.text-body;
             wrap: word-wrap;
         }
     }

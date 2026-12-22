@@ -119,7 +119,7 @@ component Drift inherits Text {
     in property <PlanTask> t;
     text: @tr("the task file says {}", t.file-status);
     color: Theme.caution;
-    font-size: 12px;
+    font-size: Theme.text-caption;
     wrap: word-wrap;
 }
 
@@ -130,7 +130,7 @@ component Cell inherits Text {
 }
 
 component Head inherits Text {
-    font-size: 12px;
+    font-size: Theme.text-caption;
     color: Theme.muted-text;
     horizontal-stretch: 0;
     min-width: self.preferred-width;
@@ -144,7 +144,7 @@ export component PlanPage inherits Rectangle {
         Spinner {
             indeterminate: true;
             width: 32px;
-            height: 32px;
+            height: Theme.control-height;
             x: (parent.width - self.width) / 2;
         }
         Text {
@@ -204,7 +204,7 @@ export component PlanPage inherits Rectangle {
                     message: @tr("No Board health finding: every task has a status, and the board agrees with its files.");
                 }
                 for f in PlanState.board: Rectangle {
-                    border-radius: 6px;
+                    border-radius: Theme.radius-card;
                     border-width: 1px;
                     border-color: Theme.card-border;
                     background: Theme.card;
@@ -232,7 +232,7 @@ export component PlanPage inherits Rectangle {
                             if f.evidence != "": Text {
                                 text: f.evidence;
                                 font-family: Theme.mono-font;
-                                font-size: 12px;
+                                font-size: Theme.text-caption;
                                 color: Theme.muted-text;
                                 vertical-alignment: center;
                                 wrap: word-wrap;
@@ -310,7 +310,7 @@ export component PlanPage inherits Rectangle {
                 if narrow: VerticalLayout {
                     spacing: 8px;
                     for t in PlanState.tasks: Rectangle {
-                        border-radius: 6px;
+                        border-radius: Theme.radius-card;
                         border-width: 1px;
                         border-color: Theme.card-border;
                         background: Theme.card;
@@ -329,7 +329,7 @@ export component PlanPage inherits Rectangle {
                             }
                             Text {
                                 text: @tr("{0} - phase {1} - {2}", t.owner, t.phase, t.priority);
-                                font-size: 12px;
+                                font-size: Theme.text-caption;
                                 color: Theme.muted-text;
                                 wrap: word-wrap;
                             }

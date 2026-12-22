@@ -1,0 +1,16 @@
+// The company behind a model. `icon` is the key hv_core::providers gives a vendor; a vendor we
+// have no icon of gets a neutral chip, never a drawing that resembles someone's logo. The drawings
+// and their licence are in ../icons/SOURCES.md; they are tinted like every other icon.
+
+import { Palette } from "std-widgets.slint";
+import { Icon } from "icon.slint";
+
+export component ProviderIcon inherits Icon {
+    in property <string> icon;
+    tint: Palette.foreground;
+    source: icon == "claude" ? @image-url("../icons/provider-claude.svg")
+        : icon == "openai" ? @image-url("../icons/provider-openai.svg")
+        : icon == "gemini" ? @image-url("../icons/provider-gemini.svg")
+        : icon == "glm" ? @image-url("../icons/provider-glm.svg")
+        : @image-url("../icons/cpu-chip.svg");
+}

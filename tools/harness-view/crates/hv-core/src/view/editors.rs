@@ -22,11 +22,13 @@
 use super::{Env, PageView, Placeholder};
 use crate::i18n::{tr, trf};
 use crate::model::{Node, NodeKind};
+use crate::providers::provider;
 use crate::snapshot::Snapshot;
 use crate::steps;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 
+#[derive(Debug)]
 pub enum Msg {
     /// Open the step editor for a command node.
     OpenSteps(String),
@@ -44,10 +46,17 @@ pub enum Msg {
     RosterModel(String),
     RosterEffort(String),
     RosterTool { name: String, on: bool },
+    /// The text typed into the tool list's search box.
+    RosterToolSearch(String),
+    /// Show only the tools the seat has.
+    RosterToolsChosen(bool),
     RosterDescription(String),
     /// Open the reference editor (the model and tool lists the roster picks from).
     OpenReference,
-    /// A field of the reference change: op, kind, vendor, id, label, note.
+    /// Take an entry of the list to change or remove; "" starts a new one.
+    ReferencePick(String),
+    /// A field of the reference change: op, kind, vendor, id, label, note, category. Another vendor
+    /// or kind starts a new entry: an id belongs to the vendor it was typed for.
     ReferenceField { field: String, value: String },
     /// Open the instruction editor for an instruction or settings node.
     OpenInstruction(String),
@@ -61,7 +70,13 @@ pub enum Msg {
     /// Write the open editor's change.
     Save,
     /// Close the open editor without writing.
+    /// Close the editor; with something unsaved in it, ask first (`View::asking`).
     Close,
+    /// The answers to that question.
+    Discard,
+    KeepEditing,
+    /// A step's text is being typed (`on`), or its box was closed without applying it.
+    StepTyping { group: usize, index: usize, on: bool },
     /// Forget the last result message.
     Dismiss,
 }
@@ -137,14 +152,38 @@ pub struct Choice {
     pub on: bool,
 }
 
+/// A vendor as the pickers show it (`crate::providers`).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct VendorChoice {
+    pub id: String,
+    pub name: String,
+    pub icon: String,
+}
+
+/// The tools of one category that match the search.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ToolGroup {
+    pub name: String,
+    pub tools: Vec<Choice>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct RosterView {
     pub name: String,
     pub vendor: String,
     pub models: Vec<Choice>,
     pub efforts: Vec<Choice>,
+    /// Every tool, in the order the file lists the seat's own.
     pub tools: Vec<Choice>,
     pub description: String,
+    pub vendor_name: String,
+    pub vendor_icon: String,
+    /// The tools by category, by name in each, narrowed by the search and the choice below.
+    pub tool_groups: Vec<ToolGroup>,
+    pub tool_search: String,
+    pub tools_chosen_only: bool,
+    /// How many tools the seat has.
+    pub tools_on: usize,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -155,7 +194,19 @@ pub struct ReferenceView {
     pub id: String,
     pub label: String,
     pub note: String,
+    /// A tool's category, one of `CATEGORIES`.
+    pub category: String,
     pub vendors: Vec<String>,
+    pub vendor_choices: Vec<VendorChoice>,
+    /// The id is an entry of the list, so a save changes it instead of adding one.
+    pub exists: bool,
+    /// Why the entry cannot be saved as typed; "".
+    pub id_problem: String,
+    /// What the save does, in words, one sentence or field a line.
+    pub summary: Vec<String>,
+    /// Goes up when the editor itself changed the fields (opened, picked, cleared), so the window
+    /// writes them back then and never over a newer keystroke.
+    pub rev: u32,
     /// The entries of the chosen vendor and kind, for picking one to edit or delete.
     pub entries: Vec<Choice>,
     /// What the save sends, as JSON, so the change is shown before it is made.
@@ -194,6 +245,12 @@ pub struct View {
     /// What a save would change; empty when nothing would.
     pub diff: Vec<DiffLine>,
     pub changed: bool,
+    /// Something was typed or chosen that closing would lose, whether or not it can be saved.
+    pub dirty: bool,
+    /// "Discard changes?" is asked: a close was requested while `dirty`.
+    pub asking: bool,
+    /// Opened from a seat; closing goes back to it.
+    pub nested: bool,
     /// Why the last action was refused, in the words of the function that refused it.
     pub problem: String,
     pub toggle: Option<ToggleView>,
@@ -209,8 +266,14 @@ pub struct State {
     path: PathBuf,
     parsed: Option<steps::Parsed>,
     agent_front: Map<String, Value>,
+    /// The category of each tool of the seat's vendor.
+    categories: std::collections::HashMap<String, String>,
     reference: Value,
     instruction: (String, String),
+    /// The steps whose text is open in a box that has been typed in.
+    typing: std::collections::HashSet<(usize, usize)>,
+    /// The seat "Models and tools" was opened from, with its unsaved draft.
+    parent: Option<Box<State>>,
     view: View,
 }
 
@@ -349,6 +412,27 @@ fn read_capped(path: &Path) -> Result<String, String> {
     std::fs::read_to_string(path).map_err(|e| trf("could not read {}: {}", &[&path.display(), &e]))
 }
 
+/// The tool categories of the reference, in the order the editors show them.
+pub const CATEGORIES: [&str; 9] = ["read", "search", "write", "execute", "web", "agent", "task", "mcp", "other"];
+
+pub fn category_name(category: &str) -> String {
+    match category {
+        "read" => tr("Reading"),
+        "search" => tr("Searching"),
+        "write" => tr("Writing"),
+        "execute" => tr("Running commands"),
+        "web" => tr("Web"),
+        "agent" => tr("Agents"),
+        "task" => tr("Tasks and plans"),
+        "mcp" => tr("MCP servers"),
+        _ => tr("Other tools"),
+    }
+}
+
+fn vendor_ids(reference: &Value) -> Vec<String> {
+    reference.get("vendors").and_then(Value::as_object).map(|m| m.keys().cloned().collect()).unwrap_or_default()
+}
+
 fn node<'a>(snap: &'a Snapshot, id: &str) -> Result<&'a Node, String> {
     snap.model.node(id).ok_or_else(|| trf("{} is no longer in the harness.", &[&id]))
 }
@@ -362,6 +446,72 @@ impl State {
         let notice = std::mem::take(&mut self.view.notice);
         let toggle = self.view.toggle.take();
         *self = State { view: View { notice, toggle, ..View::default() }, ..State::default() };
+    }
+
+    /// Leave the open editor: back to the seat it was opened from, or to none.
+    fn leave(&mut self) {
+        match self.parent.take() {
+            Some(seat) => {
+                *self = *seat;
+                // The list may have changed: offer what it holds now, and keep the draft.
+                match crate::agentedit::merged(&self.root) {
+                    Ok(reference) => self.offer(&reference),
+                    Err(e) => self.view.problem = e,
+                }
+            }
+            None => self.reset(),
+        }
+    }
+
+    /// The seat's choices from `reference`, with everything the draft had chosen still chosen.
+    fn offer(&mut self, reference: &Value) {
+        let draft = std::mem::take(&mut self.view.roster);
+        let front = self.agent_front.clone();
+        self.set_roster(&draft.name, &front, reference);
+        let r = &mut self.view.roster;
+        for (now, was) in [(&mut r.models, &draft.models), (&mut r.efforts, &draft.efforts)] {
+            let chosen = was.iter().find(|c| c.on);
+            for c in now.iter_mut() {
+                c.on = chosen.is_some_and(|x| x.value == c.value);
+            }
+            if let Some(c) = chosen.filter(|x| !now.iter().any(|c| c.value == x.value)) {
+                now.push(c.clone());
+            }
+        }
+        for c in &mut r.tools {
+            if let Some(was) = draft.tools.iter().find(|x| x.value == c.value) {
+                c.on = was.on;
+            }
+        }
+        for was in draft.tools.iter().filter(|x| x.on) {
+            if !r.tools.iter().any(|c| c.value == was.value) {
+                r.tools.push(was.clone());
+            }
+        }
+        r.description = draft.description;
+        r.tool_search = draft.tool_search;
+        r.tools_chosen_only = draft.tools_chosen_only;
+    }
+
+    /// Whether closing would lose something, saveable or not.
+    fn is_dirty(&self) -> bool {
+        let v = &self.view;
+        v.changed
+            || !self.typing.is_empty()
+            || match v.open {
+                Open::Steps => !v.steps.insert_text.trim().is_empty(),
+                Open::Roster => {
+                    let had = self.agent_front.get("description").and_then(Value::as_str).unwrap_or_default();
+                    self.proposed().is_err() || v.roster.description.trim() != had.trim()
+                }
+                Open::Reference if v.reference.op == "upsert" => {
+                    let r = &v.reference;
+                    let (label, note, category) = self.reference_record(self.reference_entry());
+                    (self.reference_entry().is_none() && !r.id.trim().is_empty())
+                        || (r.label.trim(), r.note.trim(), r.category.as_str()) != (label.trim(), note.trim(), category.as_str())
+                }
+                _ => false,
+            }
     }
 
     /// The text a save would write, for the open editor.
@@ -395,11 +545,17 @@ impl State {
         if self.view.open == Open::Steps {
             self.view.steps = self.steps_view();
         }
+        if self.view.open == Open::Roster {
+            self.group_tools();
+        }
         if self.view.open == Open::Reference {
             self.view.reference.change = self.reference_body().map(|b| pretty(&b)).unwrap_or_default();
-            self.view.changed = !self.view.reference.id.trim().is_empty();
             self.view.reference.entries = self.reference_entries();
+            self.view.reference.exists = self.reference_entry().is_some();
+            self.view.reference.id_problem = self.reference_problem();
+            (self.view.reference.summary, self.view.changed) = self.reference_summary();
         }
+        self.view.dirty = self.is_dirty();
     }
 
     fn steps_view(&self) -> StepsView {
@@ -464,6 +620,117 @@ impl State {
         out
     }
 
+    fn group_tools(&mut self) {
+        let r = &self.view.roster;
+        let category = |c: &Choice| {
+            let known = self.categories.get(&c.value).map(String::as_str);
+            known.unwrap_or(if c.value.starts_with("mcp__") { "mcp" } else { "other" }).to_string()
+        };
+        let mut shown: Vec<(usize, String, &Choice)> = r
+            .tools
+            .iter()
+            .filter(|c| (c.on || !r.tools_chosen_only) && crate::table::matches(&c.label, &r.tool_search))
+            .map(|c| {
+                let cat = category(c);
+                let at = CATEGORIES.iter().position(|k| **k == cat).unwrap_or(CATEGORIES.len() - 1);
+                (at, category_name(CATEGORIES[at]), c)
+            })
+            .collect();
+        shown.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| crate::table::natural_cmp(&a.2.label, &b.2.label)));
+        let mut groups: Vec<ToolGroup> = Vec::new();
+        for (_, name, c) in shown {
+            match groups.last_mut() {
+                Some(g) if g.name == name => g.tools.push(c.clone()),
+                _ => groups.push(ToolGroup { name, tools: vec![c.clone()] }),
+            }
+        }
+        let on = r.tools.iter().filter(|c| c.on).count();
+        self.view.roster.tool_groups = groups;
+        self.view.roster.tools_on = on;
+    }
+
+    /// The entry of the list that the id names.
+    fn reference_entry(&self) -> Option<&Value> {
+        let r = &self.view.reference;
+        let (list, key) = if r.kind == "tool" { ("tools", "name") } else { ("models", "id") };
+        let id = r.id.trim();
+        self.reference.get("vendors")?.get(&r.vendor)?.get(list)?.as_array()?.iter().find(|e| e.get(key).and_then(Value::as_str) == Some(id))
+    }
+
+    /// Fill the fields from the entry the id names, or clear them for a new one.
+    fn reference_fill(&mut self, id: &str) {
+        self.view.reference.id = id.to_string();
+        let (label, note, category) = self.reference_record(self.reference_entry());
+        let r = &mut self.view.reference;
+        (r.label, r.note, r.category) = (label, note, category);
+        r.rev = r.rev.wrapping_add(1);
+    }
+
+    /// The label, note and category of `entry` as the fields show them; empty ones for no entry.
+    fn reference_record(&self, entry: Option<&Value>) -> (String, String, String) {
+        let s = |k: &str| entry.and_then(|e| e.get(k)).and_then(Value::as_str).unwrap_or_default().to_string();
+        if self.view.reference.kind != "tool" {
+            return (s("label"), s("note"), String::new());
+        }
+        let category = s("category");
+        (String::new(), s("desc"), if category.is_empty() { "other".into() } else { category })
+    }
+
+    /// Why the id cannot be saved; "" while it is empty or fine.
+    fn reference_problem(&self) -> String {
+        let id = self.view.reference.id.trim();
+        if id.is_empty() || crate::agentedit::check_id("model", id).is_ok() {
+            return String::new();
+        }
+        if id.len() > crate::agentedit::SLUG_CAP {
+            return trf("At most {} characters.", &[&crate::agentedit::SLUG_CAP]);
+        }
+        tr("Only letters, digits, dash, underscore, dot and colon.")
+    }
+
+    /// What a save would do, in words, and whether it would do anything.
+    fn reference_summary(&self) -> (Vec<String>, bool) {
+        let r = &self.view.reference;
+        let id = r.id.trim();
+        if id.is_empty() || !r.id_problem.is_empty() {
+            return (Vec::new(), false);
+        }
+        let vendor = r.vendor_choices.iter().find(|v| v.id == r.vendor).map_or(r.vendor.as_str(), |v| v.name.as_str());
+        let tool = r.kind == "tool";
+        let have = self.reference_entry();
+        if r.op == "delete" {
+            return match have {
+                None => (Vec::new(), false),
+                Some(_) if tool => (vec![trf("Removes the tool {} from {}.", &[&id, &vendor])], true),
+                Some(_) => (vec![trf("Removes the model {} from {}.", &[&id, &vendor])], true),
+            };
+        }
+        let fields: &[(&str, String, String)] = &if tool {
+            [("desc", tr("What it does"), r.note.trim().to_string()), ("category", tr("Group"), r.category.clone())]
+        } else {
+            [("label", tr("Name shown"), r.label.trim().to_string()), ("note", tr("Note"), r.note.trim().to_string())]
+        };
+        let said = |k: &str, v: &str| if k == "category" { category_name(v) } else { v.to_string() };
+        let mut lines = Vec::new();
+        for (key, name, now) in fields {
+            let was = have.and_then(|e| e.get(*key)).and_then(Value::as_str).unwrap_or_default().trim();
+            // An empty field is not written, so it changes nothing.
+            if now.is_empty() || now == was {
+                continue;
+            }
+            lines.push(if was.is_empty() { trf("{}: {}", &[name, &said(key, now)]) } else { trf("{}: {} (was: {})", &[name, &said(key, now), &said(key, was)]) });
+        }
+        let first = match (have.is_some(), tool) {
+            (true, _) if lines.is_empty() => return (Vec::new(), false),
+            (true, true) => trf("Changes the tool {} of {}.", &[&id, &vendor]),
+            (true, false) => trf("Changes the model {} of {}.", &[&id, &vendor]),
+            (false, true) => trf("Adds the tool {} to {}.", &[&id, &vendor]),
+            (false, false) => trf("Adds the model {} to {}.", &[&id, &vendor]),
+        };
+        lines.insert(0, first);
+        (lines, true)
+    }
+
     fn reference_body(&self) -> Option<Value> {
         let r = &self.view.reference;
         if r.id.trim().is_empty() {
@@ -473,11 +740,12 @@ impl State {
         let mut entry = Map::new();
         if r.op == "upsert" {
             entry.insert(id_key.into(), json!(r.id.trim()));
-            if !r.label.trim().is_empty() {
-                entry.insert("label".into(), json!(r.label.trim()));
-            }
-            if !r.note.trim().is_empty() {
-                entry.insert("note".into(), json!(r.note.trim()));
+            // A tool has a description and a category where a model has a label and a note.
+            let fields = if r.kind == "tool" { [("desc", &r.note), ("category", &r.category)] } else { [("label", &r.label), ("note", &r.note)] };
+            for (key, v) in fields {
+                if !v.trim().is_empty() {
+                    entry.insert(key.into(), json!(v.trim()));
+                }
             }
         }
         Some(json!({ "op": r.op, "kind": r.kind, "vendor": r.vendor, "id": r.id.trim(), "entry": entry }))
@@ -526,16 +794,8 @@ impl State {
         Ok(())
     }
 
-    fn open_roster(&mut self, snap: &Snapshot, id: &str) -> Result<(), String> {
-        let n = node(snap, id)?;
-        if n.kind != NodeKind::Agent {
-            return Err(trf("{} is not an agent.", &[&id]));
-        }
-        let name = bare_name(&n.id).to_string();
-        let path = crate::agentedit::resolve_agent(&snap.root, &name)?;
-        let text = read_capped(&path)?;
-        let front = crate::agentedit::read_frontmatter(&text)?;
-        let reference = crate::agentedit::merged(&snap.root)?;
+    /// The seat's fields, and what its vendor offers for each.
+    fn set_roster(&mut self, name: &str, front: &Map<String, Value>, reference: &Value) {
         let s = |k: &str| front.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
         let model = s("model");
         let vendors = reference.get("vendors").and_then(Value::as_object).cloned().unwrap_or_default();
@@ -548,6 +808,7 @@ impl State {
             .map(|(k, _)| k.clone())
             .unwrap_or_else(|| "claude-code".into());
         let vref = vendors.get(&vendor).cloned().unwrap_or(Value::Null);
+        let list = |k: &str| vref.get(k).and_then(Value::as_array).cloned().unwrap_or_default();
         let mut models: Vec<Choice> = vref
             .get("models")
             .and_then(Value::as_array)
@@ -600,7 +861,35 @@ impl State {
             .collect();
         tools.retain(|c| !had.contains(&c.value));
         ordered.extend(tools);
-        self.view.roster = RosterView { name: name.clone(), vendor, models, efforts, tools: ordered, description: s("description") };
+        self.categories = list("tools")
+            .iter()
+            .filter_map(|x| Some((x.get("name")?.as_str()?.to_string(), x.get("category")?.as_str()?.to_string())))
+            .collect();
+        let shown = provider(&vendor, vref.get("label").and_then(Value::as_str));
+        self.view.roster = RosterView {
+            name: name.to_string(),
+            vendor,
+            models,
+            efforts,
+            tools: ordered,
+            description: s("description"),
+            vendor_name: shown.name,
+            vendor_icon: shown.icon.into(),
+            ..RosterView::default()
+        };
+    }
+
+    fn open_roster(&mut self, snap: &Snapshot, id: &str) -> Result<(), String> {
+        let n = node(snap, id)?;
+        if n.kind != NodeKind::Agent {
+            return Err(trf("{} is not an agent.", &[&id]));
+        }
+        let name = bare_name(&n.id).to_string();
+        let path = crate::agentedit::resolve_agent(&snap.root, &name)?;
+        let text = read_capped(&path)?;
+        let front = crate::agentedit::read_frontmatter(&text)?;
+        let reference = crate::agentedit::merged(&snap.root)?;
+        self.set_roster(&name, &front, &reference);
         self.agent_front = front;
         self.original = text;
         self.path = path;
@@ -610,17 +899,33 @@ impl State {
         Ok(())
     }
 
-    fn open_reference(&mut self, snap: &Snapshot) -> Result<(), String> {
-        let reference = crate::agentedit::merged(&snap.root)?;
-        let vendors: Vec<String> = reference.get("vendors").and_then(Value::as_object).map(|m| m.keys().cloned().collect()).unwrap_or_default();
+    /// An empty new entry of `kind` for `vendor`.
+    fn set_reference(&mut self, reference: Value, kind: &str, vendor: &str) {
+        let vendors = vendor_ids(&reference);
         self.view.reference = ReferenceView {
             op: "upsert".into(),
-            kind: "model".into(),
-            vendor: vendors.first().cloned().unwrap_or_default(),
+            kind: kind.into(),
+            vendor: vendor.into(),
+            vendor_choices: vendors
+                .iter()
+                .map(|id| {
+                    let p = provider(id, reference["vendors"][id].get("label").and_then(Value::as_str));
+                    VendorChoice { id: id.clone(), name: p.name, icon: p.icon.into() }
+                })
+                .collect(),
             vendors,
+            rev: self.view.reference.rev,
             ..ReferenceView::default()
         };
         self.reference = reference;
+        self.reference_fill("");
+    }
+
+    fn open_reference(&mut self, snap: &Snapshot) -> Result<(), String> {
+        let reference = crate::agentedit::merged(&snap.root)?;
+        let vendors = vendor_ids(&reference);
+        let first = vendors.first().cloned().unwrap_or_default();
+        self.set_reference(reference, "model", &first);
         let path = crate::agentedit::overrides_path(&snap.root);
         self.original = std::fs::read_to_string(&path).unwrap_or_default();
         self.path = path;
@@ -798,7 +1103,30 @@ impl PageView for Page {
                 state.view.open = Open::None;
             }
         };
+        // Another editor over an unsaved one: the same question as closing it. Only "Models and
+        // tools" keeps the seat it is opened from.
+        let nested = matches!(msg, Msg::OpenReference) && state.view.open == Open::Roster;
+        let opens = matches!(msg, Msg::OpenSteps(_) | Msg::OpenRoster(_) | Msg::OpenReference | Msg::OpenInstruction(_));
+        if opens && !nested && state.view.dirty {
+            state.view.asking = true;
+            return;
+        }
         match msg {
+            Msg::OpenReference if nested => {
+                let seat = std::mem::take(state);
+                state.root = snap.root.clone();
+                let r = state.open_reference(snap);
+                match r {
+                    Ok(()) => {
+                        state.parent = Some(Box::new(seat));
+                        state.view.nested = true;
+                    }
+                    Err(e) => {
+                        *state = seat;
+                        state.view.problem = e;
+                    }
+                }
+            }
             Msg::OpenSteps(id) => {
                 state.reset();
                 state.root = snap.root.clone();
@@ -839,8 +1167,11 @@ impl PageView for Page {
             }
             Msg::StepRetitle { group, index, text } => {
                 if let Some(p) = state.parsed.as_mut() {
-                    if let Err(e) = steps::retitle(p, group, index, &text) {
-                        state.view.problem = e;
+                    match steps::retitle(p, group, index, &text) {
+                        Ok(_) => {
+                            state.typing.remove(&(group, index));
+                        }
+                        Err(e) => state.view.problem = e,
                     }
                 }
             }
@@ -893,13 +1224,29 @@ impl PageView for Page {
                     c.on = on;
                 }
             }
+            Msg::RosterToolSearch(q) => state.view.roster.tool_search = q,
+            Msg::RosterToolsChosen(on) => state.view.roster.tools_chosen_only = on,
             Msg::RosterDescription(d) => state.view.roster.description = d,
+            Msg::ReferencePick(id) => state.reference_fill(&id),
             Msg::ReferenceField { field, value } => {
                 let r = &mut state.view.reference;
                 match field.as_str() {
-                    "op" if matches!(value.as_str(), "upsert" | "delete") => r.op = value,
-                    "kind" if matches!(value.as_str(), "model" | "tool") => r.kind = value,
-                    "vendor" if r.vendors.contains(&value) => r.vendor = value,
+                    "op" if matches!(value.as_str(), "upsert" | "delete") => {
+                        r.op = value;
+                        // Only an entry that is there can be removed.
+                        if r.op == "delete" && state.reference_entry().is_none() {
+                            state.reference_fill("");
+                        }
+                    }
+                    "kind" if matches!(value.as_str(), "model" | "tool") && r.kind != value => {
+                        r.kind = value;
+                        state.reference_fill("");
+                    }
+                    "vendor" if r.vendors.contains(&value) && r.vendor != value => {
+                        r.vendor = value;
+                        state.reference_fill("");
+                    }
+                    "category" if CATEGORIES.contains(&value.as_str()) => r.category = value,
                     "id" => r.id = value,
                     "label" => r.label = value,
                     "note" => r.note = value,
@@ -921,12 +1268,22 @@ impl PageView for Page {
             Msg::ToggleCancel => state.view.toggle = None,
             Msg::Save => match state.save() {
                 Ok(msg) => {
-                    state.reset();
+                    // What was saved is no draft any more; the seat behind it still is.
+                    state.leave();
                     state.view.notice = msg;
                 }
                 Err(e) => state.view.problem = e,
             },
-            Msg::Close => state.reset(),
+            Msg::Close if state.view.open != Open::None && state.view.dirty => state.view.asking = true,
+            Msg::Close | Msg::Discard => state.leave(),
+            Msg::KeepEditing => state.view.asking = false,
+            Msg::StepTyping { group, index, on } => {
+                if on {
+                    state.typing.insert((group, index));
+                } else {
+                    state.typing.remove(&(group, index));
+                }
+            }
             Msg::Dismiss => state.view.notice.clear(),
         }
         if state.view.open != Open::None {
@@ -959,7 +1316,27 @@ impl PageView for Page {
             ("steps", || preset_steps(true)),
             ("roster", preset_roster),
             ("instruction", preset_instruction),
-            ("reference", preset_reference),
+            ("roster-chosen", || {
+                let mut st = roster_state();
+                st.view.roster.tools_chosen_only = true;
+                st.refresh();
+                st.view
+            }),
+            ("roster-search", || {
+                let mut st = roster_state();
+                st.view.roster.tool_search = "web".into();
+                st.refresh();
+                st.view
+            }),
+            ("reference", || preset_reference("upsert", "model", "gemini-cli", "gemini-4-pro", "Gemini 4 Pro", "added by hand until the list ships it")),
+            ("reference-change", || preset_reference("upsert", "tool", "claude-code", "WebFetch", "", "Reads one page of the web")),
+            ("reference-remove", || preset_reference("delete", "model", "openai-codex", "gpt-5.4-mini", "", "")),
+            ("reference-empty", || preset_reference("upsert", "model", "zai-glm", "", "", "")),
+            ("discard", || {
+                let mut v = preset_roster();
+                v.asking = true;
+                v
+            }),
             ("toggle-hard", || preset_toggle("hook", "protect-secrets", true)),
             ("toggle-soft", || preset_toggle("rule", "testing", false)),
         ]
@@ -988,25 +1365,25 @@ fn preset_steps(edited: bool) -> View {
     st.view
 }
 
-fn preset_roster() -> View {
+fn roster_state() -> State {
     let front = crate::agentedit::read_frontmatter(APP_DEV).unwrap_or_default();
-    let mut st = State { original: APP_DEV.to_string(), agent_front: front, ..State::default() };
+    let mut st = State { original: APP_DEV.to_string(), ..State::default() };
+    st.set_roster("app-dev", &front, &crate::agentedit::seed_value().unwrap_or(Value::Null));
+    st.agent_front = front;
     st.view.open = Open::Roster;
     st.view.title = trf("Seat {}", &[&"app-dev"]);
     st.view.file = ".claude/agents/app-dev.md".into();
-    let reference = crate::agentedit::seed_value().unwrap_or(Value::Null);
-    let cc = reference.get("vendors").and_then(|v| v.get("claude-code")).cloned().unwrap_or(Value::Null);
-    let list = |k: &str, key: &str| -> Vec<String> {
-        cc.get(k).and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.get(key)?.as_str().map(str::to_string)).collect()).unwrap_or_default()
-    };
-    st.view.roster = RosterView {
-        name: "app-dev".into(),
-        vendor: "claude-code".into(),
-        models: list("models", "id").into_iter().map(|m| Choice { on: m == "opus", label: m.clone(), value: m }).collect(),
-        efforts: ["low", "medium", "high", "xhigh", "max"].iter().map(|e| Choice { value: e.to_string(), label: e.to_string(), on: *e == "high" }).collect(),
-        tools: list("tools", "name").into_iter().map(|t| Choice { on: ["Read", "Edit", "Write", "Bash", "Grep", "Glob"].contains(&t.as_str()), label: t.clone(), value: t }).collect(),
-        description: st.agent_front.get("description").and_then(Value::as_str).unwrap_or_default().to_string(),
-    };
+    for c in &mut st.view.roster.models {
+        c.on = c.value == "opus";
+    }
+    for c in &mut st.view.roster.tools {
+        c.on = c.on || ["Edit", "Write", "Grep"].contains(&c.value.as_str());
+    }
+    st
+}
+
+fn preset_roster() -> View {
+    let mut st = roster_state();
     st.refresh();
     st.view
 }
@@ -1021,23 +1398,21 @@ fn preset_instruction() -> View {
     st.view
 }
 
-fn preset_reference() -> View {
-    let reference = crate::agentedit::seed_value().unwrap_or(Value::Null);
-    let vendors: Vec<String> = reference.get("vendors").and_then(Value::as_object).map(|m| m.keys().cloned().collect()).unwrap_or_default();
-    let mut st = State { reference, ..State::default() };
+fn preset_reference(op: &str, kind: &str, vendor: &str, id: &str, label: &str, note: &str) -> View {
+    let mut st = State::default();
     st.view.open = Open::Reference;
     st.view.title = tr("Models and tools");
     st.view.file = ".claude/state/references.json".into();
-    st.view.reference = ReferenceView {
-        op: "upsert".into(),
-        kind: "model".into(),
-        vendor: "claude-code".into(),
-        vendors,
-        id: "sonnet-next".into(),
-        label: "Claude Sonnet (next)".into(),
-        note: "added by hand until the reference ships it".into(),
-        ..ReferenceView::default()
-    };
+    st.set_reference(crate::agentedit::seed_value().unwrap_or(Value::Null), kind, vendor);
+    st.reference_fill(id);
+    let r = &mut st.view.reference;
+    r.op = op.into();
+    if !label.is_empty() {
+        r.label = label.into();
+    }
+    if !note.is_empty() {
+        r.note = note.into();
+    }
     st.refresh();
     st.view
 }
@@ -1092,6 +1467,175 @@ mod tests {
         assert_eq!(soft_breaks("one\ntwo\n\n- a\n- b\n```\nx\ny\n```"), "one two\n\n- a\n- b\n```\nx\ny\n```");
         assert_eq!(soft_breaks("a\n   b"), "a b");
         assert_eq!(soft_breaks("a\n2. b"), "a\n2. b");
+    }
+
+    fn field(st: &mut State, f: &str, v: &str) {
+        let env = Env::new(std::sync::Arc::new(crate::config::Config::default()));
+        Page::update(st, Msg::ReferenceField { field: f.into(), value: v.into() }, &Snapshot::empty(), &env);
+    }
+
+    fn reference() -> State {
+        let mut st = State::default();
+        st.view.open = Open::Reference;
+        st.set_reference(crate::agentedit::seed_value().unwrap(), "model", "claude-code");
+        st
+    }
+
+    #[test]
+    fn another_vendor_or_kind_starts_a_new_entry() {
+        let env = Env::new(std::sync::Arc::new(crate::config::Config::default()));
+        let mut st = reference();
+        Page::update(&mut st, Msg::ReferencePick("fable".into()), &Snapshot::empty(), &env);
+        assert_eq!((st.view.reference.id.as_str(), st.view.reference.label.as_str()), ("fable", "Claude Fable"));
+        assert!(st.view.reference.exists && !st.view.changed, "a picked entry is not a change yet");
+        let rev = st.view.reference.rev;
+        field(&mut st, "vendor", "gemini-cli");
+        let r = &st.view.reference;
+        assert_eq!((r.id.as_str(), r.label.as_str(), r.note.as_str()), ("", "", ""), "the id of another vendor stayed");
+        assert!(r.rev != rev && r.summary.is_empty() && !st.view.changed);
+        field(&mut st, "id", "gemini-9");
+        field(&mut st, "kind", "tool");
+        assert_eq!(st.view.reference.id, "");
+        // The same choice again keeps what was typed.
+        field(&mut st, "id", "a_tool");
+        field(&mut st, "kind", "tool");
+        assert_eq!(st.view.reference.id, "a_tool");
+    }
+
+    #[test]
+    fn the_change_is_told_in_words_and_a_tool_keeps_its_own_fields() {
+        let mut st = reference();
+        field(&mut st, "vendor", "gemini-cli");
+        field(&mut st, "id", "gemini-9");
+        field(&mut st, "label", "Gemini 9");
+        assert_eq!(st.view.reference.summary, ["Adds the model gemini-9 to Gemini.", "Name shown: Gemini 9"]);
+        field(&mut st, "id", "gemini-2.5-pro");
+        assert_eq!(st.view.reference.summary, ["Changes the model gemini-2.5-pro of Gemini.", "Name shown: Gemini 9 (was: Gemini 2.5 Pro)"]);
+        field(&mut st, "op", "delete");
+        assert_eq!((st.view.reference.summary[0].as_str(), st.view.changed), ("Removes the model gemini-2.5-pro from Gemini.", true));
+        field(&mut st, "op", "upsert");
+        field(&mut st, "kind", "tool");
+        field(&mut st, "id", "my_tool");
+        field(&mut st, "note", "Does a thing");
+        field(&mut st, "category", "web");
+        let body = st.reference_body().unwrap();
+        assert_eq!(body["entry"], json!({ "name": "my_tool", "desc": "Does a thing", "category": "web" }), "the overlay keeps only these fields of a tool");
+        // Nothing to remove: the id is not in the list.
+        field(&mut st, "op", "delete");
+        assert!(st.view.reference.id.is_empty() && !st.view.changed);
+    }
+
+    /// A repository with one seat, and the seat open in the editor.
+    fn seat() -> (crate::testkit::Sandbox, Snapshot, State) {
+        let dir = crate::testkit::Sandbox::new();
+        let root = dir.dir.join("repo");
+        let agents = root.join(".claude/agents");
+        std::fs::create_dir_all(&agents).unwrap();
+        std::fs::write(agents.join("app-dev.md"), APP_DEV).unwrap();
+        let snap = Snapshot { root, ..Snapshot::empty() };
+        let mut st = roster_state();
+        st.root = snap.root.clone();
+        st.path = agents.join("app-dev.md");
+        // As the file has it: `roster_state` ticks more.
+        st.set_roster("app-dev", &st.agent_front.clone(), &crate::agentedit::seed_value().unwrap());
+        st.refresh();
+        (dir, snap, st)
+    }
+
+    fn does(st: &mut State, snap: &Snapshot, m: Msg) {
+        let env = Env::new(std::sync::Arc::new(crate::config::Config::default()));
+        Page::update(st, m, snap, &env);
+    }
+
+    #[test]
+    fn models_and_tools_gives_the_unsaved_seat_back() {
+        let (_dir, snap, mut st) = seat();
+        assert!(!st.view.dirty && !st.view.changed);
+        does(&mut st, &snap, Msg::RosterDescription("Another description".into()));
+        does(&mut st, &snap, Msg::RosterTool { name: "WebFetch".into(), on: true });
+        let draft = st.view.roster.clone();
+        // Cancelled: nothing of the seat moved.
+        does(&mut st, &snap, Msg::OpenReference);
+        assert_eq!(st.view.open, Open::Reference, "{}", st.view.problem);
+        does(&mut st, &snap, Msg::Close);
+        assert_eq!((st.view.open, &st.view.roster), (Open::Roster, &draft));
+        // Saved: the new model is offered, and the draft is still there.
+        does(&mut st, &snap, Msg::OpenReference);
+        for (f, v) in [("vendor", "claude-code"), ("id", "opus-next"), ("label", "Opus Next")] {
+            does(&mut st, &snap, Msg::ReferenceField { field: f.into(), value: v.into() });
+        }
+        does(&mut st, &snap, Msg::Save);
+        let r = &st.view.roster;
+        assert_eq!(st.view.open, Open::Roster, "{}", st.view.problem);
+        assert!(r.models.iter().any(|m| m.label == "Opus Next"), "the new model is not offered");
+        assert_eq!(r.models.iter().filter(|m| m.on).collect::<Vec<_>>(), draft.models.iter().filter(|m| m.on).collect::<Vec<_>>());
+        assert_eq!((r.description.as_str(), &r.tools), ("Another description", &draft.tools));
+        assert!(st.view.changed && st.view.dirty);
+        // And the seat itself still saves.
+        does(&mut st, &snap, Msg::Save);
+        assert_eq!(st.view.open, Open::None, "{}", st.view.problem);
+        assert!(std::fs::read_to_string(snap.root.join(".claude/agents/app-dev.md")).unwrap().contains("Another description"));
+    }
+
+    #[test]
+    fn a_changed_draft_is_never_dropped_without_asking() {
+        // One sandbox at a time: they are serialised by a lock.
+        {
+            let (_dir, snap, mut st) = seat();
+            does(&mut st, &snap, Msg::Close);
+            assert_eq!(st.view.open, Open::None, "an unchanged editor closes at once");
+        }
+        let (_dir, snap, mut st) = seat();
+        does(&mut st, &snap, Msg::RosterDescription("Changed".into()));
+        does(&mut st, &snap, Msg::Close);
+        assert!(st.view.asking && st.view.open == Open::Roster);
+        does(&mut st, &snap, Msg::KeepEditing);
+        assert!(!st.view.asking && st.view.roster.description == "Changed");
+        does(&mut st, &snap, Msg::OpenInstruction("instruction:AGENTS.md".into()));
+        assert!(st.view.asking && st.view.open == Open::Roster, "another editor replaced the draft");
+        does(&mut st, &snap, Msg::Discard);
+        assert_eq!((st.view.open, st.view.asking), (Open::None, false));
+
+        // A draft that cannot be saved is a draft too.
+        let mut st = reference();
+        field(&mut st, "note", "half an entry");
+        assert!(st.view.dirty && !st.view.changed);
+        field(&mut st, "note", "");
+        assert!(!st.view.dirty);
+        field(&mut st, "id", "not an id");
+        assert!(st.view.dirty && !st.view.changed && !st.view.reference.id_problem.is_empty());
+
+        let mut st = State { original: DEPLOY.into(), parsed: Some(steps::parse(DEPLOY)), ..State::default() };
+        st.view.open = Open::Steps;
+        does(&mut st, &snap, Msg::StepTyping { group: 0, index: 0, on: true });
+        assert!(st.view.dirty, "text typed into a step is lost on close");
+        does(&mut st, &snap, Msg::StepTyping { group: 0, index: 0, on: false });
+        assert!(!st.view.dirty);
+        does(&mut st, &snap, Msg::InsertText("a new step".into()));
+        does(&mut st, &snap, Msg::Close);
+        assert!(st.view.asking);
+    }
+
+    #[test]
+    fn the_tools_are_grouped_searched_and_counted() {
+        let mut st = roster_state();
+        st.refresh();
+        let total = |v: &View| v.roster.tool_groups.iter().map(|g| g.tools.len()).sum::<usize>();
+        assert!(st.view.roster.tools.len() >= 40, "the preset is smaller than a real seat");
+        assert_eq!(total(&st.view), st.view.roster.tools.len(), "a tool is missing from the groups");
+        assert_eq!(st.view.roster.tool_groups[0].name, "Reading");
+        for g in &st.view.roster.tool_groups {
+            assert!(g.tools.windows(2).all(|w| crate::table::natural_cmp(&w[0].label, &w[1].label).is_lt()), "{} is not in order", g.name);
+        }
+        st.view.roster.tools_chosen_only = true;
+        st.refresh();
+        assert_eq!(total(&st.view), st.view.roster.tools_on);
+        assert!(st.view.roster.tools_on > 0);
+        st.view.roster.tools_chosen_only = false;
+        st.view.roster.tool_search = "WEB".into();
+        st.refresh();
+        let names: Vec<&str> = st.view.roster.tool_groups.iter().flat_map(|g| g.tools.iter().map(|t| t.label.as_str())).collect();
+        assert_eq!(names, ["WebFetch", "WebSearch"]);
     }
 
     #[test]
