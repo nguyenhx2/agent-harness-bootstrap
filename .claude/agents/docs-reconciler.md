@@ -24,8 +24,19 @@ prose is wrong until you fix it.
 
 ## What to reconcile
 
-Sweep every `.md` outside `benchmark/baseline/` (the vendored old skill, frozen on purpose) and
-`node_modules`, and check for drift against the sources above:
+Sweep every `.md` and check it for drift against the sources above, except:
+
+- `benchmark/baseline/` - the vendored old skill, frozen on purpose;
+- `node_modules`, `.claude/worktrees/` and `.claude/skills/impeccable/` - not this repo's prose;
+- generated copies: `plugins/**` and `harness-bootstrap/commands/*.md`. A hand edit there turns
+  `build_plugins.py --check` red. If the source is a doc in the skill folder, fix it there and run
+  `python scripts/build_plugins.py`; if it is an asset or a `SKILL.md`, report it instead;
+- released `CHANGELOG` entries - a figure in a shipped entry is history, not drift.
+
+A doc with a Japanese twin (`X.ja.md`, or `X-ja.md` under `docs/wiki/`) is fixed in both files in
+the same pass.
+
+Check for:
 
 - **Stale commands and phrases** - an invocation the skill no longer uses, a natural-language trigger
   presented as the primary command, a renamed file or flag.

@@ -2,12 +2,12 @@
 
 ## Claude-specific
 
-The rule files are not auto-loaded. Read them when the work touches what they cover:
+Claude Code loads both rule files at session start. They cover:
 
-- `.claude/rules/repo-invariants.md` - before changing a gate, a published figure, a generated file,
-  or a version.
-- `.claude/rules/external-contributions.md` - before merging, closing or answering a PR or issue
-  from outside.
+- `.claude/rules/repo-invariants.md` - what must stay true when you change a gate, a published
+  figure, a generated file, or a version.
+- `.claude/rules/external-contributions.md` - how to judge a PR or issue from outside before
+  merging, closing or answering it.
 
 `.claude/skills/impeccable/` is vendored, not authored here. Leave it alone unless the task is
 upgrading it.
