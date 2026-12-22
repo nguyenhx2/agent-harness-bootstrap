@@ -2,9 +2,8 @@
 # Render the 00-intro clip, in English and Japanese, from the cached audio. No API call unless
 # --generate is passed.
 #
-#   MEDIA_RELEASE=media-N bash video/intro/render.sh
-#                                                   # derive figures, time captions, render, encode;
-#                                                   # media-N is the release that will hold the files
+#   bash video/intro/render.sh
+#                                                   # derive figures, time captions, render, encode
 #   bash video/intro/render.sh --generate [en|ja] [--force]
 #                                                   # record the voice with ElevenLabs first (costs
 #                                                   # credit; a cached recording is skipped unless
@@ -13,8 +12,8 @@
 # Writes, per language, the 1080p MP4, the README GIF and its poster:
 #   en: video/mp4/00-intro.mp4     video/gif/00-intro.gif     video/gif/00-intro-poster.png
 #   ja: video/mp4/ja/00-intro.mp4  video/gif/ja/00-intro.gif  video/gif/ja/00-intro-poster.png
-# then records their provenance and sha256 in video/RENDERED.json. The files stay out of git (they
-# are release assets and are served by Pages); see video/README.md.
+# then records their provenance and sha256 in video/RENDERED.json. Commit the files
+# with that pin: Pages serves them from the tree; see video/README.md.
 #
 # The picture and the mix are rendered by the fframes crate in fframes/ (Rust, pinned toolchain).
 # Needs: Rust (rustup), ffmpeg on PATH, node 22 (timing and audio scripts), Python 3.13 with numpy
@@ -25,7 +24,6 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 cd "$HERE"
-MEDIA_RELEASE="${MEDIA_RELEASE:?set it to the new GitHub release that will hold these renders, such as media-1 (video/README.md)}"
 
 if command -v py >/dev/null 2>&1; then PY=(py -3.13); else PY=(python3); fi
 if command -v sha256sum >/dev/null 2>&1; then SHA=(sha256sum); else SHA=(shasum -a 256); fi
@@ -121,9 +119,7 @@ console.log(['measured_I='+j.input_i,'measured_TP='+j.input_tp,'measured_LRA='+j
 done
 
 cd "$ROOT"
-"${PY[@]}" scripts/check_media.py --update --release "$MEDIA_RELEASE" "${ARTIFACTS[@]}"
+"${PY[@]}" scripts/check_media.py --update "${ARTIFACTS[@]}"
 ls -l "${ARTIFACTS[@]}"
 echo
-echo "The renders are not committed. Publish them as $MEDIA_RELEASE before the pin merges (video/README.md):"
-echo "  ${PY[*]} scripts/check_media.py --stage out/media"
-echo "  gh release create $MEDIA_RELEASE --prerelease --latest=false --title \"Intro clips\" out/media/*"
+echo "Look at the clips, then commit them together with video/RENDERED.json."

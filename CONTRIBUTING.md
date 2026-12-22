@@ -113,7 +113,7 @@ video's scripts bake the counts and the eval badge, and they drifted on every re
 follow. **One**: when skill content changes, the presentation and intro videos are part of the
 change - a repo hook (`.claude/hooks/media-sync-reminder.sh`) reminds the session, and
 `check_numbers.py` fails the build on baked-count drift, but wording, diagrams, and slide claims
-only a read can verify. **Two**: a re-render of the clips (`bash video/intro/render.sh`; the files are published on a release of their own, not committed)
+only a read can verify. **Two**: a re-render of the clips (`bash video/intro/render.sh`; commit the files with `video/RENDERED.json`)
 follows any change to `video/intro/SCRIPT.md` or `SCRIPT.ja.md` - the rendered artifact carries the
 numbers a viewer actually sees, and `scripts/check_media.py` fails until it is re-rendered.
 

@@ -55,29 +55,16 @@ seven questions asked in a second voice.
 
 ## Where the renders live
 
-The rendered files (about 55 MB) are **not in the repository**. They are published twice, from the
-same bytes: as assets of one GitHub release, the one `RENDERED.json` names in `release` (flat names
-such as `intro-en.mp4`), and on GitHub Pages, which serves them at
+The rendered files (about 55 MB) are committed in this folder, by format and language. GitHub Pages
+serves them from there, at
 `https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/00-intro.mp4` and the matching
 GIF, poster and Japanese paths beside it. Every reference to a render - the README, the site, the deck, this
-folder - uses that Pages URL and never a path in the tree, and `scripts/check_media.py` fails when
-one does not. `RENDERED.json` pins each file's sha256 and size, so a deploy refuses a file that is
-not the one that was rendered.
+folder - uses that Pages URL, and `scripts/check_media.py` fails when one does not. `RENDERED.json`
+pins each file's sha256 and size, so a deploy refuses a file that is not the one that was rendered.
 
-After a re-render, in this order:
-
-```bash
-MEDIA_RELEASE=media-N bash video/intro/render.sh                                         # render, and pin the new bytes
-py -3.13 scripts/check_media.py --stage out/media                                         # flat release names
-gh release create media-N --prerelease --latest=false --title "Intro clips" \
-  --notes "The clips the README and the web site show. Nothing to install." out/media/*   # before merging the pin
-```
-
-A new render gets a new release, so an older commit still finds its own. It is a pre-release and never
-the latest one: the app asks GitHub for the latest release to find its updates. Up to 1.25.0 every software
-release carried the clips. The Pages deploy downloads
-them (`check_media.py --fetch-tree`) before it uploads the site, and the release workflow checks that it
-can. Nothing here needs the files to be committed.
+After a render, look at the clips and commit them together with `RENDERED.json`. Every version stays in
+the history and every clone downloads it, so render the final clip once and keep drafts in `out/`,
+which is ignored. No release carries the clips. (Those of v1.24.0 and v1.25.0 did.)
 
 ## The README GIF
 
@@ -160,7 +147,7 @@ when asked for (`--generate`, below); a render never calls an API. `out/` and th
   for every line and for the closest 400 ms in it; it fails when an effect comes near a word.
 
 ```bash
-MEDIA_RELEASE=media-N bash video/intro/render.sh         # figures, timing, score, render; no API call
+bash video/intro/render.sh                               # figures, timing, score, render; no API call
 node video/intro/scripts/generate-audio.mjs --plan       # what a recording would send; no API call
 node video/intro/scripts/generate-audio.mjs en --force   # record a changed script again (costs credit)
 node video/intro/scripts/draft-timing.mjs                # estimated timing, before a voice exists
@@ -192,11 +179,11 @@ SOURCE that was right to an ARTIFACT that was stale. A retired clip (`04-solutio
 the number had moved twice and the GIF was re-rendered for neither.
 
 `video/RENDERED.json` closes that gap: it stores the sha256 of the script each shipped artifact was
-last rendered from (and, since the renders left the tree, the sha256 and size of the artifact itself), and `scripts/check_media.py` fails CI when a script has moved on without its
+last rendered from (and the sha256 and size of the artifact itself), and `scripts/check_media.py` fails CI when a script has moved on without its
 artifact. `render.sh` records it as its last step; by hand it is:
 
 ```bash
-py -3.13 scripts/check_media.py --update --release media-N <the six paths listed in RENDERED.json>
+py -3.13 scripts/check_media.py --update <the six paths listed in RENDERED.json>
 py -3.13 scripts/check_media.py          # must print "ok"
 ```
 

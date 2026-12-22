@@ -166,9 +166,8 @@ Every file on the page has a reader, and one name that never changes, so
 
 A new file is added to `release_files.py`, to `hv-release` and to this table, or the release fails:
 `check_release_assets.py` compares the folder with the list before anything is uploaded. Ask first who
-downloads it. Test output is on the workflow run. The intro clips are on the one release that
-`video/RENDERED.json` names (so do not delete that release); `video/README.md` says how
-to move them.
+downloads it. Test output is on the workflow run. The intro clips are not in a release:
+they are committed under `video/` and GitHub Pages serves them.
 
 ## What enforces this
 
@@ -335,4 +334,4 @@ A 1.x release (no updater) can still be deleted outright:
 gh release delete vX.Y.Z --yes --cleanup-tag
 ```
 
-Except the release `video/RENDERED.json` names: the web site takes its clips from there.
+The web site takes nothing from a release, so none has to be kept for it.

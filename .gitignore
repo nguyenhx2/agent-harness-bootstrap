@@ -12,11 +12,6 @@ notes.md
 video/**/node_modules/
 video/**/out/
 
-# The rendered clips are published (a release of their own + GitHub Pages), never committed; their
-# sha256 and size are pinned in video/RENDERED.json. See video/README.md.
-video/mp4/
-video/gif/
-
 # Motion-skills installed for building the intro videos (build tool, not a deliverable)
 .agents/*
 # ...except the Codex marketplace, which IS a deliverable: `codex plugin marketplace add

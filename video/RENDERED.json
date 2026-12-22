@@ -1,40 +1,33 @@
 {
-  "comment": "Each shipped render: the sha256 of the scene source it was rendered from, and the sha256 and size of the file itself. The files are not in the tree; they are assets of the release named in `release` and are served by GitHub Pages. Written by scripts/check_media.py --update, verified by the same script.",
-  "version": 2,
-  "release": "media-1",
+  "comment": "Each shipped render: the sha256 of the scene source it was rendered from, and the sha256 and size of the file itself. The files are committed and are served by GitHub Pages. Written by scripts/check_media.py --update, verified by the same script.",
+  "version": 3,
   "files": {
     "video/gif/00-intro-poster.png": {
-      "asset": "intro-en-poster.png",
       "rendered_from": "4f9c3664485772f66d10a02349065ac8c83967418e6925d9a197ee7846425fa5",
       "sha256": "9254eac03f420fc4bbc38ca5ed797d0ef5d49b22a858c9a4dcab5feacf462e87",
       "size": 569850
     },
     "video/gif/00-intro.gif": {
-      "asset": "intro-en.gif",
       "rendered_from": "4f9c3664485772f66d10a02349065ac8c83967418e6925d9a197ee7846425fa5",
       "sha256": "3add0c8e5eb228849410d8657ce7278bed5aa41e18ced29f161775a84e546840",
       "size": 4097702
     },
     "video/gif/ja/00-intro-poster.png": {
-      "asset": "intro-ja-poster.png",
       "rendered_from": "5a0604cd7fca795696e4a0d49fcc392228b9a6b0667094f5a62b0575527a1059",
       "sha256": "5d785bdae892441f7a024d843bf48b2f2e0c56bab8bec7cf55ca49414d63371e",
       "size": 568621
     },
     "video/gif/ja/00-intro.gif": {
-      "asset": "intro-ja.gif",
       "rendered_from": "5a0604cd7fca795696e4a0d49fcc392228b9a6b0667094f5a62b0575527a1059",
       "sha256": "0050f29446050f11523d36d29c22dcc93d8dab6751e43ccd7670cccce6b5f3bb",
       "size": 4008010
     },
     "video/mp4/00-intro.mp4": {
-      "asset": "intro-en.mp4",
       "rendered_from": "4f9c3664485772f66d10a02349065ac8c83967418e6925d9a197ee7846425fa5",
       "sha256": "8612c982418807dd60960c8f5587abf8849fad5c0936a316b969f2a8e26dbc12",
       "size": 22294630
     },
     "video/mp4/ja/00-intro.mp4": {
-      "asset": "intro-ja.mp4",
       "rendered_from": "5a0604cd7fca795696e4a0d49fcc392228b9a6b0667094f5a62b0575527a1059",
       "sha256": "3917a6a3af4dc28c9f53ea05c260652372d937ab453a848907aef3a7a29830e2",
       "size": 24773776

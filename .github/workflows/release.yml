@@ -107,14 +107,10 @@ jobs:
       - name: Gate - the plugin tree matches the skills it packages
         run: python scripts/build_plugins.py --check
 
-      # The intro clips are not in the repository (about 55 MB of mp4 and gif) and not in this
-      # release: they are assets of the one release video/RENDERED.json names, pinned by sha256 and
-      # size. This downloads them and refuses any file that is not the pinned one, so a README whose
-      # clips would 404 at the next Pages deploy is noticed here.
-      - name: Gate - the rendered clips are published and match their pins
-        run: |
-          python scripts/check_media.py
-          python scripts/check_media.py --fetch "$RUNNER_TEMP/media"
+      # The intro clips are committed and are not in the release. A README whose clip is missing or is
+      # not the pinned render is noticed here.
+      - name: Gate - the rendered clips match their pins
+        run: python scripts/check_media.py
 
       # The viewer's whole test suite, not just a build. Before this gate a release could compile
       # every binary while a failing Rust test went unnoticed, because nothing in any workflow ran
