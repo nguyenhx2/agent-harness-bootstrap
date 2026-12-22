@@ -10,7 +10,7 @@ scripts/check_numbers.py (a caption's figures must be the captured ones).
 
 It opens a copy of <repository> in the real app (a DEBUG build: the HV_DEV_* variables of
 crates/hv-app/src/dev.rs do not exist in a release build) and writes, at 1440x900 and scale 2,
-harness-view-{flow,assess,plan,settings}.png with a Japanese (-ja) and a dark (-dark) version of
+harness-view-{flow,arrange,key,assess,plan,settings}.png with a Japanese (-ja) and a dark (-dark) version of
 each, plus CAPTURED.json, to docs/assets. The repository itself is only read. The app gets its own
 data folder, a Claude folder of its own and a neutral data-folder text, so no picture shows a path
 or a setting of this machine. The task titles of the plan are the owner's work and may name
@@ -38,8 +38,10 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TOOL = ROOT / "tools" / "harness-view"
 WIDTH, HEIGHT, SCALE = 1440, 900, 2
-# Picture name -> the app's page (`PageId` in hv-core), which it reads from its config.
-PAGES = {"flow": "harness", "assess": "assess", "plan": "plan", "settings": "settings"}
+# Picture name -> the app's page (`PageId` in hv-core), which it reads from its config, and what is
+# open over it (`HV_DEV_OPEN`): the arrangement menu of the graph's toolbar, or its Key.
+PAGES = {"flow": ("harness", ""), "arrange": ("harness", "menu"), "key": ("harness", "key"),
+         "assess": ("assess", ""), "plan": ("plan", ""), "settings": ("settings", "")}
 VARIANTS = (("en", "light", ""), ("ja", "light", "-ja"), ("en", "dark", "-dark"))
 DATA_DIR = r"C:\Users\you\AppData\Local\harness-view"
 TITLES = (
@@ -104,10 +106,10 @@ def neutral_plan(repo: pathlib.Path) -> None:
     plan.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def shoot(app: pathlib.Path, repo: pathlib.Path, page: str, lang: str, theme: str, tmp: pathlib.Path,
-          out: pathlib.Path) -> None:
+def shoot(app: pathlib.Path, repo: pathlib.Path, page: str, opened: str, lang: str, theme: str,
+          tmp: pathlib.Path, out: pathlib.Path) -> None:
     """One picture, from a data folder nobody has used: what a first run shows."""
-    home = tmp / f"home-{page}-{lang}-{theme}"
+    home = tmp / f"home-{out.stem}"
     config = json.dumps({"language": lang, "theme": theme, "last_page": page})
     # The per-user folder of each system (hv-core, paths.rs), moved. HV_HOME would do the same, but
     # then the Settings page says that it is set, which no first run does.
@@ -120,15 +122,17 @@ def shoot(app: pathlib.Path, repo: pathlib.Path, page: str, lang: str, theme: st
             "HV_DEV_BACKGROUND": "1", "HV_DEV_SIZE": f"{WIDTH}x{HEIGHT}",
             "HV_DEV_DATA_DIR": DATA_DIR, "HV_DEV_SNAPSHOT": str(out),
             "SLINT_SCALE_FACTOR": str(SCALE)}
+    if opened:
+        env["HV_DEV_OPEN"] = opened
     if sys.platform == "darwin":
         env["HOME"] = str(home)
     r = subprocess.run([str(app), str(repo)], env=env, capture_output=True, text=True,
                        encoding="utf-8", errors="replace", timeout=180)
     if r.returncode or not out.is_file():
-        raise fail(f"{page} ({lang}, {theme}): the app exited {r.returncode} without a picture: "
+        raise fail(f"{out.stem} ({lang}, {theme}): the app exited {r.returncode} without a picture: "
                    f"{r.stderr.strip()[:500]}")
     if png_size(out) != (WIDTH * SCALE, HEIGHT * SCALE):
-        raise fail(f"{page} ({lang}, {theme}): the picture is {png_size(out)}, "
+        raise fail(f"{out.stem} ({lang}, {theme}): the picture is {png_size(out)}, "
                    f"not {(WIDTH * SCALE, HEIGHT * SCALE)}")
 
 
@@ -166,10 +170,10 @@ def main() -> int:
         report = json.loads(output(cli, "assess", repo, "--json", ok=(0, 1)))
         neutral_plan(repo)
         done = []
-        for name, page in PAGES.items():
+        for name, (page, opened) in PAGES.items():
             for lang, theme, suffix in VARIANTS:
                 out = tmp / f"harness-view-{name}{suffix}.png"
-                shoot(app, repo, page, lang, theme, tmp, out)
+                shoot(app, repo, page, opened, lang, theme, tmp, out)
                 print(f"  ok    {out.name}", flush=True)
                 done.append(out)
         a.out.mkdir(parents=True, exist_ok=True)
