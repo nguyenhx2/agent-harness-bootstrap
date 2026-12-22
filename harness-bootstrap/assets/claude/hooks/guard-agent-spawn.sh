@@ -159,6 +159,8 @@ root=$base_cwd
 while [ -n "$root" ] && [ ! -f "$root/.claude/hooks/guard-agent-spawn.sh" ]; do
   case $root in */*) root=${root%/*} ;; *) root= ;; esac
 done
+# The cwd is outside the project (a session that moved to another folder): this file's own tree.
+[ -n "$root" ] || root=$(cd "${0%/*}/../.." 2>/dev/null && pwd)
 # No harness in this repo: nothing to guard against, do not break other projects.
 [ -n "$root" ] && [ -d "$root/.claude/agents" ] || exit 0
 base_cwd=$root

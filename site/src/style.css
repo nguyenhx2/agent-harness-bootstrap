@@ -269,7 +269,7 @@ code, kbd, samp, pre { font-family: var(--mono); font-size: max(0.9em, 0.75rem);
 .brand { min-width: 0; }
 .mast-link { white-space: nowrap; }
 .brand b { font-weight: 500; }
-.brand span { color: var(--ink-3); }
+.brand span { color: var(--ink-3); white-space: nowrap; }
 
 .mast-link {
   display: inline-flex;
@@ -285,8 +285,10 @@ code, kbd, samp, pre { font-family: var(--mono); font-size: max(0.9em, 0.75rem);
 }
 .mast-link:hover { color: var(--ink); }
 .mast-link svg { flex: none; }
-/* On a phone the licence and the link icons go, so the name keeps two lines and clears the links. */
-@media (max-width: 27rem) { .brand span, .mast-link svg { display: none; } }
+/* When the name would share its row with too much, the licence goes first; on a phone the link icons
+   go too. */
+@media (max-width: 40rem) { .brand span { display: none; } }
+@media (max-width: 27rem) { .mast-link svg { display: none; } }
 
 /* ---------------------------------------------------------------- navigation */
 

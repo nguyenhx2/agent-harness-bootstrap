@@ -6,6 +6,22 @@ Guardrail layer 2. Ship ONE flavor per project - `.ps1` on Windows, `.sh` on mac
 register it from `registration.windows.json` / `registration.posix.json` (merge the `hooks` object
 into `.claude/settings.json`). The two flavors are behaviorally equivalent by contract.
 
+**A registration starts from the project root, never from a relative path.** Claude Code runs a hook
+in the session's current directory, so `bash .claude/hooks/x.sh` is "not found" (exit 127) once the
+session has moved into a subfolder, and with `onFailure: "block"` that refuses correct work. The forms,
+with the quotes, because a project path may hold a space:
+
+| Flavor | Command |
+|---|---|
+| `.sh` | `bash "${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/x.sh"` |
+| `.ps1` | `powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PROJECT_DIR}/.claude/hooks/x.ps1"` |
+| both, for a team on more than one OS | `bash "${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/launcher.bash" .claude/hooks/x.sh` |
+
+The `.ps1` form has no `:-.` fallback on purpose: without Git Bash, Claude Code runs the command in
+PowerShell and rewrites exactly `${CLAUDE_PROJECT_DIR}` there. Write a hook of your own the same way;
+`harness-check.py` warns (`hook-cwd`) about one that depends on the current directory. In a worktree the
+session entered, the script that runs is the project's, and the payload's `cwd` is the worktree.
+
 | Hook | Event | Matcher | Blocks / does | Flavor note |
 |------|-------|---------|---------------|-------------|
 | `protect-adr` | PreToolUse | `Edit\|Write` | Edits to an ADR whose on-disk `status: Accepted`. ADRs are immutable - supersede with a new one. | Both resolve `file_path` against payload `cwd`. |
@@ -153,7 +169,12 @@ eval case in both flavours (`eval/guardrail_eval.py`, `run_failure_mode_suite`, 
   the harness under a path with spaces and with the payload `cwd` set to `src/fm sub/`, must reach
   its real verdict (exit 2 without the fail-closed message). The guards that read files under
   `.claude/` find the harness root by walking up from `cwd` to the directory that holds their own
-  hook file (`guard-egress`: its allowlist), never stopping at a home directory's `.claude/`.
+  hook file (`guard-egress`: its allowlist), never stopping at a home directory's `.claude/`; so do the
+  hooks that keep state (`agent-history`, `agent-trace`, `compact-checkpoint`, `session-context`,
+  `retry-budget`, `guard-agent-scope`, `graph-stale`), which would otherwise start a second
+  `.claude/state/` in the subfolder. With no such directory above `cwd` - the session moved out of the
+  project - the root is the tree the running script is in. `eval/registered_commands.py` runs every
+  command as `settings.json` holds it, from a subfolder.
 - **CRLF.** `.claude/.gitattributes` pins `hooks/*.sh` to LF, because a CRLF `.sh` does not parse
   under bash on Linux, macOS or WSL (case "pinned to LF"). Data files a guard reads are read
   CR-tolerant: a seat's frontmatter, an ADR's status.
@@ -381,7 +402,7 @@ in the table above are this repo's installed values.
 
 ## Testing
 
-Pipe a sample payload in and assert the exit code - block case `2`, allow case `0`. In PowerShell
+From the project root, pipe a sample payload in and assert the exit code - block case `2`, allow case `0`. In PowerShell
 read **`$LASTEXITCODE`**, never `$?` (`$?` is a boolean, so it never equals 2):
 
 ```powershell

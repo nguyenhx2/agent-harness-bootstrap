@@ -75,13 +75,24 @@ added=$(json_str tool_input.new_string)
 [ -z "$added" ] && added=$(json_str tool_input.content)
 [ -z "$added" ] && exit 0
 
-python3 - "$added" <<'PY'
+# The repository this file is in: the shell's directory may be a subfolder, whose modules are few.
+here=$(cd "${0%/*}/../.." && pwd) || exit 1
+command -v cygpath >/dev/null 2>&1 && here=$(cygpath -m "$here")
+# Registered with "onFailure": "block", so a machine whose Python has another name must not be refused.
+PY=
+for c in python3 python "py -3"; do
+  # shellcheck disable=SC2086
+  $c -c "" >/dev/null 2>&1 && PY=$c && break
+done
+[ -n "$PY" ] || { echo "guard-stdlib-only: no python3, python or py on PATH, so this import cannot be judged." >&2; exit 1; }
+# shellcheck disable=SC2086
+$PY - "$added" "$here" <<'PY'
+import os
 import pathlib
 import sys
 
 added = sys.argv[1]
-root = pathlib.Path(__file__).resolve().parent.parent.parent if "__file__" in dir() else pathlib.Path.cwd()
-root = pathlib.Path.cwd()
+root = pathlib.Path(sys.argv[2])
 
 # Top-level module of every import statement in the added text. A dotted import is judged by its
 # root package: `import xml.etree.ElementTree` is stdlib because `xml` is.
@@ -106,8 +117,15 @@ if not mods:
 
 stdlib = set(sys.stdlib_module_names)
 # A module that exists in this repository is local, not a dependency.
-local = {p.stem for p in root.rglob("*.py") if "node_modules" not in p.parts}
-local |= {p.name for p in root.rglob("*") if p.is_dir() and (p / "__init__.py").exists()}
+# Build output, dependencies and other worktrees are not walked: they hold tens of thousands of files,
+# and a hook that runs into its timeout refuses the edit.
+local = set()
+for folder, dirs, files in os.walk(root):
+    dirs[:] = [d for d in dirs if d not in ("node_modules", ".git", "target", "worktrees")
+               and not d.startswith(".eval-workdir")]
+    local |= {f[:-3] for f in files if f.endswith(".py")}
+    if "__init__.py" in files:
+        local.add(pathlib.Path(folder).name)
 local.add("__future__")
 
 foreign = sorted(m for m in mods if m not in stdlib and m not in local)

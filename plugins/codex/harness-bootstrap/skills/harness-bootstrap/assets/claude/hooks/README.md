@@ -3,7 +3,9 @@
 What blocks or warns, at a glance. One flavor ships per project (`.sh` on macOS and Linux, `.ps1`
 on Windows), registered in `.claude/settings.json`; the two behave the same.{{#IF_MIXED_OS}} This team
 works on more than one OS, so both ship and every registration runs `launcher.bash`: the `.ps1`
-twin under Git Bash on Windows, the `.sh` file everywhere else.{{/IF_MIXED_OS}} A block's message says
+twin under Git Bash on Windows, the `.sh` file everywhere else.{{/IF_MIXED_OS}} Each command starts
+from the project root (`${CLAUDE_PROJECT_DIR}`), because a hook runs wherever the session has moved to;
+write your own the same way. A block's message says
 what to do instead. Full behaviour, the contract, failure modes, latency, the env-file policy and
 the gotchas: [`REFERENCE.md`](REFERENCE.md).
 

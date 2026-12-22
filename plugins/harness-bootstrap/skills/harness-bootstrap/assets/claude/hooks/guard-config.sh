@@ -109,16 +109,14 @@ sys.stdout.write("\0".join(out) + "\0")
 # (hooks/README.md, "Failure modes"). Called when the payload is empty or JF_OK is not 1. Logged
 # like every other refusal, because Claude Code shows a blocked ConfigChange to nobody.
 fail_closed() {
-  local why log="$PWD/.claude/state/config-guard.log"
+  local why log="${0%/*}/../state/config-guard.log"
   case ${1:-$JF_PARSER} in
     none)  why="no jq, perl or python3 on PATH to read the hook payload. Install one of them (Git for Windows and macOS ship perl)." ;;
     empty) why="the hook payload was empty." ;;
     *)     why="the hook payload is not a JSON object ${JF_PARSER:-the parser} could read (perl needs its core JSON::PP module)." ;;
   esac
-  if [ -d "$PWD/.claude" ]; then
-    mkdir -p "${log%/*}" 2>/dev/null
-    printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null)" "unknown" "$why" >> "$log" 2>/dev/null
-  fi
+  mkdir -p "${log%/*}" 2>/dev/null
+  printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null)" "unknown" "$why" >> "$log" 2>/dev/null
   echo "BLOCKED by guard-config: $why A blocking guard never fails open." >&2
   exit 2
 }
@@ -240,6 +238,8 @@ root=$base_cwd
 while [ -n "$root" ] && [ ! -f "$root/.claude/hooks/guard-config.sh" ]; do
   case $root in */*) root=${root%/*} ;; *) root= ;; esac
 done
+# The cwd is outside the project (a session that moved to another folder): this file's own tree.
+[ -n "$root" ] || root=$(cd "${0%/*}/../.." 2>/dev/null && pwd)
 [ -n "$root" ] && base_cwd=$root
 
 case "$src" in

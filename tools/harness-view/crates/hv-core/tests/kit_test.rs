@@ -300,6 +300,17 @@ fn the_hook_script_wins_over_other_hooks_paths_in_a_command() {
             .as_deref(),
         Some("scope-guard")
     );
+    // Every form harness-bootstrap registers, 2.0.2 and before, and PowerShell's own spelling.
+    for cmd in [
+        r#"bash "${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/guard.sh""#,
+        r#"bash "${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/launcher.bash" .claude/hooks/guard.sh"#,
+        r#"powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.ps1""#,
+        r#"& "$env:CLAUDE_PROJECT_DIR\.claude\hooks\guard.ps1""#,
+        "bash .claude/hooks/launcher.bash .claude/hooks/guard.sh",
+        "powershell -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/guard.ps1",
+    ] {
+        assert_eq!(scan::hook_name_from_command(cmd).as_deref(), Some("guard"), "{cmd}");
+    }
     assert_eq!(scan::hook_name_from_command("echo hi"), None);
 }
 

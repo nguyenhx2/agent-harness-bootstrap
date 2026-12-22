@@ -60,7 +60,8 @@ lists what is enforced and what is only advisory.
 
 No. The scaffolder never overwrites a file that exists. It reports `ADDED`, `KEPT` or `CONFLICT`,
 and a `CONFLICT` is yours to resolve. The one additive exception is `settings.json`, where a hook
-registration this version ships is added (`MERGED`) and nothing you wrote is changed or removed.
+registration this version ships is added (`MERGED`), or repaired when an older version wrote it with a
+path that fails in a subfolder, and nothing you wrote is changed or removed.
 
 ## Why so few agents? Other kits ship far more.
 

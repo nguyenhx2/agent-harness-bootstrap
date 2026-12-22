@@ -31,6 +31,14 @@ try {
     $trigger = if ($payload -and $payload.trigger) { [string]$payload.trigger } else { 'auto' }
     $instr = if ($payload -and $payload.custom_instructions) { [string]$payload.custom_instructions } else { '-' }
     $baseCwd = if ($payload -and $payload.cwd) { [string]$payload.cwd } else { (Get-Location).Path }
+    # The harness root: the nearest directory, from the payload's cwd upward, that holds this hook, else
+    # the tree this file is in. A session that has moved into a subfolder is still in this harness.
+    $root = $baseCwd
+    while ($root -and -not [IO.File]::Exists([IO.Path]::Combine($root, '.claude/hooks/compact-checkpoint.ps1'))) {
+        $root = [IO.Path]::GetDirectoryName($root)
+    }
+    if (-not $root) { $root = [IO.Path]::GetDirectoryName([IO.Path]::GetDirectoryName($PSScriptRoot)) }
+    $baseCwd = $root
     if (-not (Test-Path -LiteralPath (Join-Path $baseCwd '.claude') -PathType Container)) { exit 0 }
     $state = Join-Path $baseCwd '.claude/state'
     New-Item -ItemType Directory -Force -Path $state | Out-Null

@@ -7,6 +7,30 @@ parts: [`harness-bootstrap`](harness-bootstrap/CHANGELOG.md), [`spec-builder`](s
 and [`harness-view`](tools/harness-view/CHANGELOG.md). How a release is made:
 [`docs/RELEASING.md`](docs/RELEASING.md).
 
+## v2.0.2
+
+The safety checks of a harness now work from every folder of your project, on Windows, macOS and Linux.
+
+### Before you update
+
+- Run `/harness-update` in each project that has a harness, then start a new session. The fix is in the
+  files of the project, so updating the plugin alone changes nothing there.
+- If you use Codex or Cursor in the project, the update step for them reports a conflict in the files it
+  wrote before. Take the new ones, unless you edited them.
+
+### Added
+
+- The harness check warns when one of your own hooks would fail in a subfolder, and shows what to write.
+
+### Fixed
+
+- After a session moved into a subfolder, checks were not found: correct work was refused with "hook
+  failed, exit 127", or a check silently did nothing.
+- The update also repairs settings you have edited, and leaves your own hooks as they are.
+- In Codex and Cursor, a session in a subfolder was not guarded.
+- Session history, checkpoints and the task reminder stay in the project when the session is in a
+  subfolder.
+
 ## v2.0.1
 
 The desktop app is easier to read, no longer loses unsaved edits, and has a proper name: Harness View.

@@ -58,8 +58,12 @@ function Get-FastString([string]$raw, [string]$key) {
 try {
     $fe = Get-FastString $raw 'hook_event_name'
     $fw = Get-FastString $raw 'cwd'
+    # Upward to the harness root, as below; no root found takes the full path.
+    while ($fw -and -not [IO.File]::Exists([IO.Path]::Combine($fw, '.claude/hooks/retry-budget.ps1'))) {
+        $fw = [IO.Path]::GetDirectoryName($fw)
+    }
     if ($fe -ceq 'PreToolUse' -and $fw -and
-        -not (Test-Path -LiteralPath (Join-Path $fw '.claude/state/retry-budget'))) { exit 0 }
+        -not [IO.File]::Exists([IO.Path]::Combine($fw, '.claude/state/retry-budget'))) { exit 0 }
 } catch { }
 
 try {
@@ -74,6 +78,14 @@ try {
     if (-not $tool) { exit 0 }
     $session = if ($payload.session_id) { [string]$payload.session_id } else { '-' }
     $baseCwd = if ($payload.cwd) { [string]$payload.cwd } else { (Get-Location).Path }
+    # The harness root: the nearest directory, from the payload's cwd upward, that holds this hook, else
+    # the tree this file is in. A session that has moved into a subfolder is still in this harness.
+    $root = $baseCwd
+    while ($root -and -not [IO.File]::Exists([IO.Path]::Combine($root, '.claude/hooks/retry-budget.ps1'))) {
+        $root = [IO.Path]::GetDirectoryName($root)
+    }
+    if (-not $root) { $root = [IO.Path]::GetDirectoryName([IO.Path]::GetDirectoryName($PSScriptRoot)) }
+    $baseCwd = $root
     if (-not (Test-Path -LiteralPath (Join-Path $baseCwd '.claude') -PathType Container)) { exit 0 }
     $state = Join-Path $baseCwd '.claude/state/retry-budget'
 

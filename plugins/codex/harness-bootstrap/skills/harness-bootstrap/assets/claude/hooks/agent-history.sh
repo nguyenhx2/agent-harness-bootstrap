@@ -11,8 +11,8 @@
 # with SubagentStop we do not name the tool at all.
 #
 # SubagentStop payload fields used here:
-#   cwd                    - session working dir; ALL paths resolve against this, never a bare
-#                            relative path (the hook process's cwd is not the project's)
+#   cwd                    - session working dir, possibly a subfolder: the harness root is found
+#                            from it upward, and every path below is under that root
 #   agent_type             - the subagent's type/name
 #   agent_id               - the subagent's identifier
 #   agent_transcript_path  - JSONL transcript of the SUBAGENT's own run (preferred source)
@@ -183,15 +183,23 @@ sys.stdout.write((prompt or "") + "\0" + (response or "") + "\0")
     fi
   }
 
-  # --- resolve the archive dir against the payload's cwd -------------------------------------
+  # --- resolve the archive dir from the payload's cwd ----------------------------------------
   json_fields cwd agent_type agent_id agent_transcript_path transcript_path
   base="${JF[0]}"
   [ -z "$base" ] && base=$(pwd)
   base=$(norm_path "$base")
+  # The harness root: the nearest directory, from the payload's cwd upward, that holds this hook, else
+  # the tree this file is in. A session that has moved into a subfolder is still in this harness.
+  root=$base
+  while [ -n "$root" ] && [ ! -f "$root/.claude/hooks/agent-history.sh" ]; do
+    case $root in */*) root=${root%/*} ;; *) root= ;; esac
+  done
+  [ -n "$root" ] || root=$(cd "${0%/*}/../.." 2>/dev/null && pwd)
+  [ -n "$root" ] || root=$base
 
   # --- detail level + retention: .claude/state/history-level, 2 lines ------------------------
   level='full'; keep=200
-  cfg="$base/.claude/state/history-level"
+  cfg="$root/.claude/state/history-level"
   if [ -f "$cfg" ]; then
     l1=$(sed -n 1p "$cfg" | tr -d ' \r')
     l2=$(sed -n 2p "$cfg" | tr -d ' \r')
@@ -200,7 +208,7 @@ sys.stdout.write((prompt or "") + "\0" + (response or "") + "\0")
   fi
   [ "$level" = 'off' ] && exit 0
 
-  dir="$base/.claude/state/history"
+  dir="$root/.claude/state/history"
   mkdir -p "$dir" || exit 0
 
   agent="${JF[1]}";  [ -z "$agent" ] && agent='agent'

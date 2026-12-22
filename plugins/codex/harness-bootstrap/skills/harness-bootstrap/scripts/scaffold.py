@@ -83,9 +83,10 @@ Manifest (assets/manifest.json) entries:
 Flag validation: flags are checked against the closed set below and the run
 fails (exit 1) on an unknown name, a missing or doubled OS flag, or a
 contradictory combination (light with tdd/ddd; tdd/unit/e2e without tests).
-HOOK_RUNNER and HOOK_EXT are DERIVED from the OS flag (windows -> powershell/
-ps1, posix -> bash/sh); a conflicting value in vars.json is an error, not an
-override - the hook flavor and its registration must never disagree. With
+HOOK_START, HOOK_EXT and HOOK_END (and HOOK_RUNNER, which older versions used)
+are DERIVED from the OS flag (windows -> powershell/ps1, posix -> bash/sh); a
+conflicting value in vars.json is an error, not an override - the hook flavor and
+its registration must never disagree. With
 `mixed_os` (a team on more than one OS) both hook flavors are installed and
 every hook is registered through .claude/hooks/launcher.bash, which runs the
 .ps1 twin under Git Bash on Windows and the .sh file everywhere else.
@@ -242,16 +243,38 @@ def render_module_claude(template: str, module: dict, flags: set[str]) -> str:
 # OS flag -> the derived hook runner/extension vars. The flavor of the shipped
 # hook files and the commands registered in settings.json must never disagree;
 # deriving both from one flag makes the mismatch unrepresentable.
+#
+# A registration is {{HOOK_START}}.claude/hooks/<name>.{{HOOK_EXT}}{{HOOK_END}}, JSON-escaped here
+# because it lands inside a JSON string. Claude Code runs a hook in the session's CURRENT directory,
+# so the path starts from CLAUDE_PROJECT_DIR; a relative one is "not found" once the session has
+# moved into a subfolder. The bash form reads the exported variable and falls back to the current
+# directory when a tool does not set it. The Windows form is the exact placeholder the hooks
+# reference gives, which works in both shells that may run it: Git Bash expands it, and without Git
+# Bash Claude Code rewrites it to PowerShell's ${env:...}. A `:-.` fallback would break the second.
+# HOOK_RUNNER is no longer used by a template of this version. It stays derived because vars.json
+# files hold it and an older version's templates are rendered with it to recognise unedited files.
 OS_DERIVED = {
     "windows": {
         "HOOK_RUNNER": "powershell -NoProfile -ExecutionPolicy Bypass -File",
+        "HOOK_START": r'powershell -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PROJECT_DIR}/',
         "HOOK_EXT": "ps1",
+        "HOOK_END": r'\"',
     },
-    "posix": {"HOOK_RUNNER": "bash", "HOOK_EXT": "sh"},
+    "posix": {
+        "HOOK_RUNNER": "bash",
+        "HOOK_START": r'bash \"${CLAUDE_PROJECT_DIR:-.}/',
+        "HOOK_EXT": "sh",
+        "HOOK_END": r'\"',
+    },
     # Both flavors are installed and every registration names the .sh file through the launcher,
     # so one settings.json serves the whole team. The launcher is `.bash`, not `.sh`: every
     # scanner takes the first `hooks/<name>.sh` in a command as the hook's name.
-    "mixed_os": {"HOOK_RUNNER": "bash .claude/hooks/launcher.bash", "HOOK_EXT": "sh"},
+    "mixed_os": {
+        "HOOK_RUNNER": "bash .claude/hooks/launcher.bash",
+        "HOOK_START": r'bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/launcher.bash\" ',
+        "HOOK_EXT": "sh",
+        "HOOK_END": "",
+    },
 }
 
 # The interpreter the generated text names. Candidates in the order they are tried, per OS flag.
@@ -613,7 +636,7 @@ def main() -> int:
         return 1
     flags: set[str] = effective_flags(raw_flags)
 
-    # HOOK_RUNNER / HOOK_EXT are derived from the OS flag (see docstring). The flag as written:
+    # HOOK_* are derived from the OS flag (see docstring). The flag as written:
     # mixed_os adds the other one to `flags`, and the registration then goes through the launcher.
     if "solo_review" in given:
         print("Note: `solo_review` does nothing since 2.0 and can go: one merged reviewer is the "
@@ -780,6 +803,10 @@ def main() -> int:
 
     parked: list[str] = []
     park_entries: list[dict] = []
+    # Every hook this version ships, installed by these flags or not (root_registrations).
+    shipped_hooks = {Path(e["dest"]).stem for e in manifest
+                     if e["dest"].startswith((".claude/hooks/", ".claude/disabled/hooks/"))
+                     and e["dest"].endswith((".sh", ".ps1")) and "/lib/" not in e["dest"]}
     added: list[str] = []
     restored: list[str] = []            # written before, deleted since
     updated: list[str] = []
@@ -881,11 +908,17 @@ def main() -> int:
                     # calls. Registrations are ADDED; nothing the user wrote is changed or removed.
                     stems = {d.rsplit("/", 1)[-1].rsplit(".", 1)[0] for d in disabled_dests
                              if d.startswith(".claude/hooks/")}
-                    result = merge_hook_registrations(existing, payload, stems)
+                    # A registration an older version wrote with a relative path fails outside the
+                    # project root, and the merge counts it as present, so it is repaired first.
+                    new_bytes, rooted = root_registrations(existing, shipped_hooks)
+                    if rooted:
+                        merged.append(f"{dest_rel}: {rooted_note(rooted)}")
+                    result = merge_hook_registrations(new_bytes, payload, stems)
                     if result is not None:
                         new_bytes, added_regs = result
-                        plan.append(Planned(dest_rel, dest, new_bytes, False))
                         merged.append(f"{dest_rel}: registered {', '.join(added_regs)}")
+                    if new_bytes != existing:
+                        plan.append(Planned(dest_rel, dest, new_bytes, False))
                 if record.wrote(dest_rel, payload):
                     yours.append(dest_rel)      # edited, and nothing new was shipped since
                 else:
@@ -903,13 +936,19 @@ def main() -> int:
         plan.append(Planned(dest_rel, dest, payload, bool(entry.get("exec"))))
 
     # ---- opt-in hooks: the ledger entry harness-toggle.py enables them from ----
-    if park_entries or unparked:
-        ledger = json.loads(dj.read_text(encoding="utf-8")) if dj.is_file() else {}
+    # A parked hook keeps its registration in the ledger, and `enable` writes that back word for
+    # word, so an old relative one is repaired there too.
+    ledger_bytes, ledger_rooted = (root_registrations(dj.read_bytes(), shipped_hooks)
+                                   if dj.is_file() and not args.only else (b"", []))
+    if ledger_rooted:
+        merged.append(f".claude/disabled.json: {rooted_note(ledger_rooted)}")
+    if park_entries or unparked or ledger_rooted:
+        ledger = json.loads((ledger_bytes or dj.read_bytes()).decode("utf-8")) if dj.is_file() else {}
         entries = [e for e in ledger.get("disabled", []) if isinstance(e, dict)
                    and str(e.get("from")).replace("\\", "/") not in unparked]
         have = {(e.get("kind"), e.get("name")) for e in entries}
         new = [e for e in park_entries if (e["kind"], e["name"]) not in have]
-        if new or unparked:
+        if new or unparked or ledger_rooted:
             entries = sorted(entries + new, key=lambda e: (str(e.get("kind")), str(e.get("name"))))
             body = json.dumps({"disabled": entries, "version": 1}, indent=2, sort_keys=True) + "\n"
             # Planned like every other file: staged and applied in the same transaction, so a
@@ -1017,7 +1056,7 @@ def main() -> int:
          disabled_skips)
     show("PARKED (opt-in, off until `harness-toggle.py enable` - recorded in .claude/disabled.json)",
          parked)
-    show("WOULD MERGE" if args.dry_run else "MERGED (hook registrations added, nothing removed)",
+    show("WOULD MERGE" if args.dry_run else "MERGED (hook registrations added or repaired, nothing removed)",
          merged)
     if skipped:
         print(f"\nSKIPPED by flags ({len(skipped)}): {', '.join(sorted(skipped)[:8])}"
@@ -1120,7 +1159,16 @@ def main() -> int:
         import subprocess as _sp
         r = _sp.run([sys.executable, str(checker), "--target", str(target), "--stage", "scaffold"],
                     capture_output=True, text=True, encoding="utf-8", errors="replace")
-        print("\n" + (r.stdout.strip() if r.returncode else r.stdout.strip().splitlines()[-1]))
+        lines = r.stdout.strip().splitlines()
+        if not r.returncode:    # clean: the last line, with each warning and its fix above it
+            keep, shown = False, []
+            for line in lines[1:-1]:
+                if not line.startswith("     "):
+                    keep = line.startswith("  warn")
+                if keep:
+                    shown.append(line)
+            lines = [*shown, *lines[-1:]]
+        print("\n" + "\n".join(lines))
         if r.returncode:
             print("\nFAIL: harness-check found links that do not resolve (file:line and the fix "
                   "are above). The files are written; fix the links before relying on them.")
@@ -1183,6 +1231,47 @@ def _hook_stems(groups: object) -> set[str]:
             cmd = h.get("command", "") if isinstance(h, dict) else ""
             out.update(re.findall(r"hooks/([A-Za-z0-9_-]+)\.(?:sh|ps1)", str(cmd)))
     return out
+
+
+# The three commands versions before 2.0.2 registered a shipped hook with, and nothing else: a
+# command the user wrote or changed is not one of them, and harness-check warns about it instead.
+_RELATIVE_REGISTRATION = re.compile(
+    r'(?P<key>"command"\s*:\s*)"(?:'
+    r"bash (?P<launcher>\.claude/hooks/launcher\.bash) \.claude/hooks/(?P<mixed>[A-Za-z0-9_-]+)\.sh|"
+    r"bash \.claude/hooks/(?P<posix>[A-Za-z0-9_-]+)\.sh|"
+    r"powershell -NoProfile -ExecutionPolicy Bypass -File "
+    r'\.claude/hooks/(?P<windows>[A-Za-z0-9_-]+)\.ps1)"')
+
+
+def root_registrations(data: bytes, shipped: set[str]) -> tuple[bytes, list[str]]:
+    """-> (the same JSON text with each shipped hook's old relative command replaced by the form this
+    version writes, the hooks changed). Text, not parsed JSON, so every other byte stays: order,
+    indentation and whatever else the user wrote. A second run finds nothing to change."""
+    names: list[str] = []
+
+    def repl(m: re.Match[str]) -> str:
+        flavor = next(f for f in ("mixed", "posix", "windows") if m.group(f))
+        name = m.group(flavor)
+        if name not in shipped:
+            return m.group(0)
+        if name not in names:
+            names.append(name)
+        d = OS_DERIVED["mixed_os" if flavor == "mixed" else flavor]
+        return (f'{m.group("key")}"{d["HOOK_START"]}.claude/hooks/{name}.{d["HOOK_EXT"]}'
+                f'{d["HOOK_END"]}"')
+
+    try:
+        text = data.decode("utf-8")
+        json.loads(text.lstrip("\ufeff"))
+    except ValueError:      # unreadable or not JSON: left alone, and reported by the wiring check
+        return data, []
+    out = _RELATIVE_REGISTRATION.sub(repl, text)
+    return (out.encode("utf-8"), names) if names else (data, [])
+
+
+def rooted_note(names: list[str]) -> str:
+    return ("now starts from the project root, so it also runs from a subfolder: "
+            + ", ".join(sorted(names)))
 
 
 def merge_hook_registrations(existing: bytes, payload: bytes,

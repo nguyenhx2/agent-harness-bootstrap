@@ -7,6 +7,14 @@ This tool is versioned and released together with the two skills under one repo 
 [`docs/RELEASING.md`](../../docs/RELEASING.md). Its `Cargo.toml` version is gate-enforced against
 that number, so the binary can never report a version the release does not carry.
 
+## [2.0.2] - 2026-12-23
+
+### Fixed
+
+- **The fix for an unregistered hook works from a subfolder.** The command it suggests starts from
+  `${CLAUDE_PROJECT_DIR}` instead of a relative path (#110). No score or rule changes. The scanner reads
+  the new registration forms, PowerShell's included, and still reads the old ones.
+
 ## [2.0.1] - 2026-12-23
 
 The reported screens are rebuilt on one set of controls, and the app has a proper name.

@@ -234,10 +234,13 @@ try:
 except Exception:
     print(json.dumps({"permission": "allow"})); sys.exit(0)
 
-# The hook runs with cwd = the project root (that is how Cursor invokes this adapter), and the hook
-# is addressed by a RELATIVE path from there. Passing bash an absolute drive-letter path (C:\...)
-# fails to resolve on Windows bash and would make the guard silently allow everything.
-cwd = payload.get("cwd") or "."
+# The project is where this file is: <project>/.cursor/hooks/cursor-adapter.py. The payload's cwd is
+# the session's, which may be a subfolder; looking for the hooks from there found none and answered
+# "allow" for everything. Each hook is started from the project root by a RELATIVE path, because a
+# bash that is handed an absolute drive-letter path (C:\...) may not resolve it. The hook still gets
+# the session's cwd in its payload, which is what a relative path in a command means.
+root = pathlib.Path(__file__).resolve().parents[2]
+cwd = payload.get("cwd") or str(root)
 
 if event == "shell":
     claude = {"cwd": cwd, "tool_name": "Bash",
@@ -261,7 +264,7 @@ blob = json.dumps(claude)
 runner = resolve_runner()
 for name in names:
     rel = f".claude/hooks/{name}.{HOOK_EXT}"
-    if not (pathlib.Path(cwd) / rel).is_file():
+    if not (root / rel).is_file():
         continue
     if runner is None:
         # A guard that cannot execute must not answer "allow". It does not know. Denying is
@@ -273,7 +276,7 @@ for name in names:
             f"evaluated. Install one, or re-run port.py against a harness whose hooks match "
             f"this machine.")}))
         sys.exit(0)
-    r = subprocess.run([*runner, rel], input=blob, capture_output=True, text=True, cwd=cwd)
+    r = subprocess.run([*runner, rel], input=blob, capture_output=True, text=True, cwd=str(root))
     if r.returncode == 2:  # the hook blocked
         print(json.dumps({"permission": "deny",
                           "user_message": (r.stderr.strip() or f"{name} blocked this action.")}))
@@ -290,14 +293,22 @@ def port_codex_hooks(claude_hooks: pathlib.Path, dest: pathlib.Path, ext: str,
     # resolve the interpreter at run time. Resolve it here instead: port.py runs on the machine
     # that will run the hooks, so preferring the name that actually exists is the correct
     # semantics even though it makes the output machine-dependent.
-    if ext == "sh":
-        runner = "bash"
-    else:
-        exe = "pwsh" if (shutil.which("pwsh") or not shutil.which("powershell")) else "powershell"
-        runner = f"{exe} -NoProfile -ExecutionPolicy Bypass -File"
+    exe = "pwsh" if (shutil.which("pwsh") or not shutil.which("powershell")) else "powershell"
 
+    # Codex runs a hook with the session's cwd, and sets no project variable, so the path climbs to
+    # the git root first. `--show-cdup` answers "../../" (nothing at the root), which is ASCII
+    # whatever the project folder is called: Windows PowerShell 5.1 would decode the absolute path
+    # `--show-toplevel` prints with the console's code page. Outside a git repository it answers
+    # nothing, and the path is relative to the cwd as before. Codex hands the string to `$SHELL -lc`
+    # on macOS and Linux and to `cmd /C` on Windows; neither form needs that shell to expand
+    # anything, so both forms mean the same in all of them.
     def cmd(name: str) -> str:
-        return f"{runner} .claude/hooks/{name}.{ext}"
+        if ext == "sh":
+            return f'bash -c "exec bash ./$(git rev-parse --show-cdup).claude/hooks/{name}.sh"'
+        # Get-Item stops with exit 1 on a missing script; `&` alone would go on and exit 0.
+        return (f'{exe} -NoProfile -ExecutionPolicy Bypass -Command "& (Get-Item -ErrorAction Stop '
+                f"('./' + (git rev-parse --show-cdup) + '.claude/hooks/{name}.ps1')).FullName; "
+                'exit (Get-Variable LASTEXITCODE -ValueOnly)"')
 
     reg = {
         # Provenance, first key so it is the first thing a reader sees in the diff. Underscore

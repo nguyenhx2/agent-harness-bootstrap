@@ -10,8 +10,8 @@
 # `Task` tool); with SubagentStop we do not name the tool at all.
 #
 # SubagentStop payload fields used here:
-#   cwd                    - session working dir; ALL paths resolve against this, never a bare
-#                            relative path (the hook process's cwd is not the project's)
+#   cwd                    - session working dir, possibly a subfolder: the harness root is found
+#                            from it upward, and every path below is under that root
 #   agent_type             - the subagent's type/name
 #   agent_id               - the subagent's identifier
 #   agent_transcript_path  - JSONL transcript of the SUBAGENT's own run (preferred source)
@@ -43,12 +43,19 @@ try {
     if (-not $raw) { exit 0 }
     $payload = $raw | ConvertFrom-Json
 
-    # --- resolve the archive dir against the payload's cwd ------------------------------------
-    $base = if ($payload.cwd) { $payload.cwd } else { (Get-Location).Path }
+    # --- resolve the archive dir from the payload's cwd ---------------------------------------
+    $base = if ($payload.cwd) { [string]$payload.cwd } else { (Get-Location).Path }
+    # The harness root: the nearest directory, from the payload's cwd upward, that holds this hook, else
+    # the tree this file is in. A session that has moved into a subfolder is still in this harness.
+    $root = $base
+    while ($root -and -not [IO.File]::Exists([IO.Path]::Combine($root, '.claude/hooks/agent-history.ps1'))) {
+        $root = [IO.Path]::GetDirectoryName($root)
+    }
+    if (-not $root) { $root = [IO.Path]::GetDirectoryName([IO.Path]::GetDirectoryName($PSScriptRoot)) }
 
     # --- detail level + retention: .claude/state/history-level, 2 lines -----------------------
     $level = 'full'; $keep = 200
-    $cfg = Join-Path $base '.claude/state/history-level'
+    $cfg = Join-Path $root '.claude/state/history-level'
     if (Test-Path -LiteralPath $cfg) {
         $cfgLines = @(Get-Content -LiteralPath $cfg -TotalCount 2 -ErrorAction SilentlyContinue)
         $l1 = if ($cfgLines.Count -ge 1) { "$($cfgLines[0])".Trim() } else { '' }
@@ -58,7 +65,7 @@ try {
     }
     if ($level -eq 'off') { exit 0 }
 
-    $dir  = Join-Path $base '.claude/state/history'
+    $dir  = Join-Path $root '.claude/state/history'
     if (-not (Test-Path -LiteralPath $dir)) {
         New-Item -ItemType Directory -Path $dir -Force | Out-Null
     }

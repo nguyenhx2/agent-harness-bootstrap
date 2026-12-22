@@ -32,11 +32,10 @@ if ([IO.File]::Exists("$PSScriptRoot/../state/hook-log.on") -and [IO.File]::Exis
 
 function Stop-Unreadable([string]$why) {
     try {
-        if (Test-Path -LiteralPath '.claude' -PathType Container) {
-            New-Item -ItemType Directory -Force -Path '.claude/state' | Out-Null
-            $stamp = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
-            [System.IO.File]::AppendAllText((Join-Path (Get-Location).Path '.claude/state/config-guard.log'), "$stamp`tunknown`t$why.`n")
-        }
+        $state = Join-Path (Split-Path $PSScriptRoot) 'state'
+        New-Item -ItemType Directory -Force -Path $state | Out-Null
+        $stamp = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+        [System.IO.File]::AppendAllText((Join-Path $state 'config-guard.log'), "$stamp`tunknown`t$why.`n")
     } catch { }
     [Console]::Error.WriteLine("BLOCKED by guard-config: $why, and a blocking guard never fails open.")
     exit 2
@@ -67,6 +66,8 @@ while ($root -and -not (Test-Path -LiteralPath (Join-Path $root '.claude/hooks/g
     $up = [System.IO.Path]::GetDirectoryName($root)
     $root = if ($up -and $up -ne $root) { $up } else { $null }
 }
+# The cwd is outside the project (a session that moved to another folder): this file's own tree.
+if (-not $root) { $root = [IO.Path]::GetDirectoryName([IO.Path]::GetDirectoryName($PSScriptRoot)) }
 if ($root) { $baseCwd = $root }
 $file = [string]$payload.file_path
 if (-not $file) {
