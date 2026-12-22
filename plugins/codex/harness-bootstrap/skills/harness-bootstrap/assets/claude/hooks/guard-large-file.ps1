@@ -17,6 +17,11 @@
 # to Claude); exit 0 = allow. Fails CLOSED on an unreadable payload
 # (hooks/README.md, "Failure modes"); allows when git is missing, since nothing can be committed.
 
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.ps1).
+if ([IO.File]::Exists("$PSScriptRoot/../state/hook-log.on") -and [IO.File]::Exists("$PSScriptRoot/lib/hook-log.ps1")) {
+    . "$PSScriptRoot/lib/hook-log.ps1"; Invoke-HookLog $PSCommandPath
+}
+
 $LimitKB = 5120
 $BinExt = @('zip', 'tar', 'gz', 'tgz', 'bz2', 'xz', '7z', 'rar', 'jar', 'war', 'exe', 'dll', 'so', 'dylib',
     'bin', 'iso', 'dmg', 'msi', 'mp4', 'mov', 'avi', 'mkv', 'mp3', 'wav', 'flac', 'psd', 'sqlite', 'sqlite3',
@@ -90,7 +95,11 @@ try {
 } catch {
     Stop-Unreadable 'the hook payload could not be parsed as JSON (or ConvertFrom-Json is unavailable)'
 }
-if ($payload -isnot [System.Management.Automation.PSCustomObject]) { Stop-Unreadable 'the hook payload is not a JSON object' }
+# The text must open an object too: pwsh 7 enumerates a top-level array, so `[{...}]` would
+# arrive here as its one element and pass for an object. Windows PowerShell 5.1 does not.
+if ($payload -isnot [System.Management.Automation.PSCustomObject] -or -not $raw.TrimStart().StartsWith('{')) {
+    Stop-Unreadable 'the hook payload is not a JSON object'
+}
 
 function Unquote([string]$t) {
     if ($t.StartsWith('"')) { $t = $t.Substring(1) }

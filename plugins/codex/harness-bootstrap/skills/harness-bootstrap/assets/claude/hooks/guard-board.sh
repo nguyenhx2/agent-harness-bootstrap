@@ -8,7 +8,7 @@
 #   - a Write that replaces the board when it already exists
 #   - a MultiEdit of the board (its edits cannot be inspected cheaply, so it is refused whole)
 # A task's state lives in three places - the board row, the task file's `status:`, and the folder
-# it sits in - and `python .claude/scripts/task.py move` changes all three together and reads the
+# it sits in - and `{{PY}} .claude/scripts/task.py move` changes all three together and reads the
 # row back. A hand edit changes one of them, and the board then says one thing and the file
 # another.
 #
@@ -25,6 +25,9 @@
 # Contract: reads the PreToolUse JSON payload on stdin. exit 2 = BLOCK (reason on stderr, shown
 # to Claude); exit 0 = allow. Fails CLOSED on an unreadable payload
 # (hooks/README.md, "Failure modes").
+
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.sh).
+[ -f "${0%/*}/../state/hook-log.on" ] && . "${0%/*}/lib/hook-log.sh" 2>/dev/null && hook_log
 
 json_fields() {
   local keys=("$@")
@@ -126,7 +129,7 @@ norm_path() {
   fi
 }
 
-HINT='Use the task CLI, which updates the row, the task file status: and its folder together: python .claude/scripts/task.py move <TASK-NNN> <Planned|Active|Blocked|Pending|Done> --note "..." (task.py new "<title>" ... adds a task; task.py check reports drift).'
+HINT='Use the task CLI, which updates the row, the task file status: and its folder together: {{PY}} .claude/scripts/task.py move <TASK-NNN> <Planned|Active|Blocked|Pending|Done> --note "..." (task.py new "<title>" ... adds a task; task.py check reports drift).'
 
 # read_payload: stdin without a fork, so the payload is read even where no external tool can be
 # found. Copied verbatim from the fast-path hooks.

@@ -17,6 +17,12 @@
 
 # A blocking guard that cannot read its input refuses the call - it never waves it through
 # (hooks/README.md, "Failure modes").
+
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.ps1).
+if ([IO.File]::Exists("$PSScriptRoot/../state/hook-log.on") -and [IO.File]::Exists("$PSScriptRoot/lib/hook-log.ps1")) {
+    . "$PSScriptRoot/lib/hook-log.ps1"; Invoke-HookLog $PSCommandPath
+}
+
 function Stop-Unreadable([string]$why) {
     [Console]::Error.WriteLine("BLOCKED by guard-board: $why, and a blocking guard never fails open.")
     exit 2
@@ -29,9 +35,13 @@ try {
 } catch {
     Stop-Unreadable 'the hook payload could not be parsed as JSON (or ConvertFrom-Json is unavailable)'
 }
-if ($payload -isnot [System.Management.Automation.PSCustomObject]) { Stop-Unreadable 'the hook payload is not a JSON object' }
+# The text must open an object too: pwsh 7 enumerates a top-level array, so `[{...}]` would
+# arrive here as its one element and pass for an object. Windows PowerShell 5.1 does not.
+if ($payload -isnot [System.Management.Automation.PSCustomObject] -or -not $raw.TrimStart().StartsWith('{')) {
+    Stop-Unreadable 'the hook payload is not a JSON object'
+}
 
-$hint = 'Use the task CLI, which updates the row, the task file status: and its folder together: python .claude/scripts/task.py move <TASK-NNN> <Planned|Active|Blocked|Pending|Done> --note "..." (task.py new "<title>" ... adds a task; task.py check reports drift).'
+$hint = 'Use the task CLI, which updates the row, the task file status: and its folder together: {{PY}} .claude/scripts/task.py move <TASK-NNN> <Planned|Active|Blocked|Pending|Done> --note "..." (task.py new "<title>" ... adds a task; task.py check reports drift).'
 
 $tool = [string]$payload.tool_name
 $path = ([string]$payload.tool_input.file_path) -replace '\\', '/'

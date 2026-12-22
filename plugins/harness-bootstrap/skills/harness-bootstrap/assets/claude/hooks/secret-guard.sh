@@ -27,6 +27,9 @@
 # an unreadable payload (hooks/README.md, "Failure modes"): exit 2 holds back a prompt, and on
 # PostToolUse only shows the reason to Claude.
 
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.sh).
+[ -f "${0%/*}/../state/hook-log.on" ] && . "${0%/*}/lib/hook-log.sh" 2>/dev/null && hook_log
+
 PATTERNS=(
   'Anthropic API key|sk-ant-[A-Za-z0-9_-]{20,}'
   'OpenAI API key|sk-(proj-)?[A-Za-z0-9_-]{32,}'
@@ -196,6 +199,7 @@ case "$event" in
     [ -z "${JF[3]}" ] && exit 0
     kind=$(first_hit "${JF[3]}") || exit 0
     tool=$(printf '%s' "${JF[2]}" | tr -cd 'A-Za-z0-9_-')
+    hook_log_decision=warn hook_log_reason=secret-in-output
     printf '%s\n' "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"secret-guard: the output of that $tool call contains what looks like a $kind. It is now in the transcript. Do not repeat, quote, summarize or write it anywhere, and do not run anything that would print it again. Tell the user which secret was exposed and where it came from, so they can rotate it.\"}}"
     exit 0
     ;;

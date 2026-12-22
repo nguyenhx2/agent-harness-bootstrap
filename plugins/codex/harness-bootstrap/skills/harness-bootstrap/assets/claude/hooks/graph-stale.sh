@@ -23,6 +23,10 @@
 # json_fields fetches every field this hook needs in ONE parser invocation instead of one per
 # field - perl/python3 process startup (the fallback path when jq is absent) is the dominant cost
 # of this hook, and it was being paid twice per edit. Sets array JF, same length as the arg list.
+
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.sh).
+[ -f "${0%/*}/../state/hook-log.on" ] && . "${0%/*}/lib/hook-log.sh" 2>/dev/null && hook_log
+
 json_fields() {
   local keys=("$@")
   JF=()

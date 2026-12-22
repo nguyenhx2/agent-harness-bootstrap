@@ -32,6 +32,10 @@
 
 # json_fields KEY... -> array JF, one slot per key, same order. Strings verbatim, booleans as
 # true/false, numbers as text, anything else empty. jq -> perl (core JSON::PP) -> python3.
+
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.sh).
+[ -f "${0%/*}/../state/hook-log.on" ] && . "${0%/*}/lib/hook-log.sh" 2>/dev/null && hook_log
+
 json_fields() {
   local keys=("$@")
   JF=() JF_OK=0 JF_PARSER=
@@ -174,13 +178,13 @@ fast_str() {
     rc=0
     [[ $rest =~ $re2 ]] && rc=1
     case $s in *[!\ -~]*) rc=1 ;; esac
-    s=${s//"$bs$bs"/$'\001'}
+    s=${s//"$bs$bs"/$'\037'}
     case $s in *"$bs"[!nrt\"]*|*"$bs") rc=1 ;; esac
     s=${s//"$bs$q"/"$q"}
     s=${s//"${bs}n"/$'\n'}
     s=${s//"${bs}r"/$'\r'}
     s=${s//"${bs}t"/$'\t'}
-    FAST_STR=${s//$'\001'/"$bs"}
+    FAST_STR=${s//$'\037'/"$bs"}
   fi
   if [ "$had" = x ]; then LC_ALL=$old; else unset LC_ALL; fi
   return $rc
@@ -197,11 +201,13 @@ fast_unmatched() {
 }
 # fast_object: true only when the WHOLE payload is one JSON object. Every fast-path allow requires
 # it, so an array, a truncated payload or trailing junk that still holds a readable "command" field
-# falls through to the full parse, which refuses it. Builtins only: strings become \001, numbers
-# and literals \002, then innermost containers reduce to \003 until one is left. A payload over
+# falls through to the full parse, which refuses it. Builtins only: strings become \034, numbers
+# and literals \035, then innermost containers reduce to \036 until one is left. A payload over
 # 64 KB skips the fast path instead.
+# The markers are \034-\036, never \001: bash 3.2 (macOS /bin/bash) uses \001 as its internal
+# quoting byte and drops it from a regex or a replacement, which silently disabled this check.
 fast_object() {
-  local s m re prev had=${LC_ALL+x} old=${LC_ALL-} rc=1 S=$'\001' N=$'\002' V=$'\003'
+  local s m re prev had=${LC_ALL+x} old=${LC_ALL-} rc=1 S=$'\034' N=$'\035' V=$'\036'
   [ "${#payload}" -le 65536 ] || return 1
   LC_ALL=C
   s=$payload
