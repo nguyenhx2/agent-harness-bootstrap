@@ -259,7 +259,7 @@ component Differences inherits TablePane {
     data: CompareState.table;
     columns: [
         { title: @tr("Name"), gives: true },
-        { title: @tr("What is compared"), gives: WindowSize.width < Theme.narrow-below },
+        { title: @tr("Property"), gives: WindowSize.width < Theme.narrow-below },
         { title: @tr("State"), mark: "state" },
         { title: "A · " + CompareState.a.name, gives: true, hide-below: 720px },
         { title: "B · " + CompareState.b.name, gives: true, hide-below: 720px },

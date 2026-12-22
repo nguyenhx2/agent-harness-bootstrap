@@ -152,7 +152,7 @@ msgstr "中止したタスク"
 msgid "A was read and does not have it."
 msgstr "A を読み取りましたが、A にはありません。"
 
-#: crates/hv-app/ui/nav.slint:44
+#: crates/hv-app/ui/nav.slint:46
 msgid "About"
 msgstr "バージョン情報"
 
@@ -164,7 +164,7 @@ msgstr "操作"
 msgid "Active"
 msgstr "進行中"
 
-#: crates/hv-app/ui/nav.slint:37
+#: crates/hv-app/ui/nav.slint:39
 msgid "Activity"
 msgstr "アクティビティ"
 
@@ -316,7 +316,7 @@ msgstr "このリポジトリでは別の操作がまだ実行中です。"
 msgid "Any"
 msgstr "指定なし"
 
-#: crates/hv-app/ui/nav.slint:83
+#: crates/hv-app/ui/nav.slint:85
 msgid "App"
 msgstr "アプリ"
 
@@ -352,7 +352,7 @@ msgstr "確認"
 msgid "Asked for"
 msgstr "確認が必要"
 
-#: crates/hv-app/ui/nav.slint:34
+#: crates/hv-app/ui/nav.slint:36
 msgid "Assess"
 msgstr "評価"
 
@@ -724,7 +724,7 @@ msgstr "コマンド"
 msgid "Compactions"
 msgstr "圧縮回数"
 
-#: crates/hv-app/ui/nav.slint:41
+#: crates/hv-app/ui/nav.slint:43
 msgid "Compare"
 msgstr "比較"
 
@@ -1298,7 +1298,7 @@ msgstr "HARNESS_VIEW_NO_UPDATE が設定されているため、このインス�
 msgid "Hands work to an agent"
 msgstr "エージェントに作業を渡す"
 
-#: crates/hv-app/ui/nav.slint:33
+#: crates/hv-app/ui/nav.slint:35
 msgid "Harness"
 msgstr "ハーネス"
 
@@ -1610,7 +1610,7 @@ msgstr "インストール済みのスキルを探しています..."
 msgid "MCP servers"
 msgstr "MCP サーバー"
 
-#: crates/hv-app/ui/nav.slint:36
+#: crates/hv-app/ui/nav.slint:38
 msgid "Maps"
 msgstr "マップ"
 
@@ -2138,7 +2138,7 @@ msgstr "{} を開き、グラフでこれを選択します"
 msgid "Opening the repository..."
 msgstr "リポジトリを開いています..."
 
-#: crates/hv-app/ui/nav.slint:38
+#: crates/hv-app/ui/nav.slint:40
 msgid "Operations"
 msgstr "操作"
 
@@ -2214,7 +2214,7 @@ msgstr "権限が異なります: {}"
 msgid "Phase"
 msgstr "フェーズ"
 
-#: crates/hv-app/ui/nav.slint:35
+#: crates/hv-app/ui/nav.slint:37
 msgid "Plan"
 msgstr "計画"
 
@@ -2273,6 +2273,10 @@ msgstr "プロンプトをコピーしました: 指摘 {1} 件中 {0} 件"
 #: crates/hv-app/ui/dialogs/prompt.slint:22
 msgid "Prompt for an AI agent"
 msgstr "AI エージェント用のプロンプト"
+
+#: crates/hv-app/ui/pages/compare.slint:262
+msgid "Property"
+msgstr "項目"
 
 #: crates/hv-core/src/view/compare/words.rs:102
 msgid "Purposes"
@@ -2654,7 +2658,7 @@ msgstr "セッション"
 msgid "Sessions, agents, tools and hook verdicts of this repository, read from this machine only"
 msgstr "このリポジトリのセッション、エージェント、ツール、フックの判定。このマシン上のデータだけを読み取ります。"
 
-#: crates/hv-app/ui/nav.slint:43
+#: crates/hv-app/ui/nav.slint:45
 msgid "Settings"
 msgstr "設定"
 
@@ -2770,7 +2774,7 @@ msgstr "同じものも表示"
 msgid "Shows what changes, then downloads, verifies and installs it"
 msgstr "変更内容を示してから、ダウンロード、検証、インストールを行います"
 
-#: crates/hv-app/ui/nav.slint:42
+#: crates/hv-app/ui/nav.slint:44
 msgid "Skills"
 msgstr "スキル"
 
@@ -3254,7 +3258,7 @@ msgstr "このファイルはプレビューで読める範囲 (.claude/、docs/
 msgid "This file is {} KB, over the {} KB the preview reads. Open it in an editor."
 msgstr "このファイルは {} KB あり、プレビューの上限 {} KB を超えています。エディターで開いてください。"
 
-#: crates/hv-app/ui/nav.slint:61
+#: crates/hv-app/ui/nav.slint:63
 msgid "This folder"
 msgstr "このフォルダー"
 
@@ -3590,10 +3594,6 @@ msgstr "重要な違い"
 #: crates/hv-app/ui/pages/skills.slint:438
 msgid "What happens"
 msgstr "処理"
-
-#: crates/hv-app/ui/pages/compare.slint:262
-msgid "What is compared"
-msgstr "比較する項目"
 
 #: crates/hv-core/src/view/compare.rs:556
 msgid "What is shown here is from before that."

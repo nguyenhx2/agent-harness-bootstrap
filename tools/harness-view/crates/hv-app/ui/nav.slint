@@ -4,7 +4,7 @@
 
 import { Theme } from "common/theme.slint";
 import { NavItem } from "common/nav.slint";
-import { Nav, UpdateNews } from "globals.slint";
+import { Nav, UpdateNews, WindowSize } from "globals.slint";
 
 struct PageEntry {
     // hv_core::view::PageId.
@@ -29,6 +29,8 @@ export component NavList inherits Flickable {
     callback chosen();
     out property <length> full-width: list.preferred-width;
     out property <length> full-height: list.preferred-height;
+    // A window too low for the titles of the groups: a line stands between them.
+    property <bool> plain: compact || WindowSize.height < 520px;
     property <[PageEntry]> folder-pages: [
         { page: 0, icon: @image-url("icons/share.svg"), text: @tr("Harness") },
         { page: 1, icon: @image-url("icons/clipboard-document-check.svg"), text: @tr("Assess") },
@@ -55,7 +57,7 @@ export component NavList inherits Flickable {
     list := VerticalLayout {
         padding: Theme.space-2;
         alignment: start;
-        if !root.compact: HorizontalLayout {
+        if !root.plain: HorizontalLayout {
             padding-left: Theme.space-3;
             padding-right: Theme.space-3;
             GroupTitle { text: @tr("This folder"); first: true; }
@@ -73,11 +75,11 @@ export component NavList inherits Flickable {
                 }
             }
         }
-        if root.compact: Rectangle {
+        if root.plain: Rectangle {
             height: 13px;
             Rectangle { height: 1px; background: Theme.stroke; }
         }
-        if !root.compact: HorizontalLayout {
+        if !root.plain: HorizontalLayout {
             padding-left: Theme.space-3;
             padding-right: Theme.space-3;
             GroupTitle { text: @tr("App"); }

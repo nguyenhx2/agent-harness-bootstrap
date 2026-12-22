@@ -150,7 +150,7 @@ msgstr ""
 msgid "A was read and does not have it."
 msgstr ""
 
-#: crates/hv-app/ui/nav.slint:44
+#: crates/hv-app/ui/nav.slint:46
 msgid "About"
 msgstr ""
 
@@ -162,7 +162,7 @@ msgstr ""
 msgid "Active"
 msgstr ""
 
-#: crates/hv-app/ui/nav.slint:37
+#: crates/hv-app/ui/nav.slint:39
 msgid "Activity"
 msgstr ""
 
@@ -314,7 +314,7 @@ msgstr ""
 msgid "Any"
 msgstr ""
 
-#: crates/hv-app/ui/nav.slint:83
+#: crates/hv-app/ui/nav.slint:85
 msgid "App"
 msgstr ""
 
@@ -350,7 +350,7 @@ msgstr ""
 msgid "Asked for"
 msgstr ""
 
-#: crates/hv-app/ui/nav.slint:34
+#: crates/hv-app/ui/nav.slint:36
 msgid "Assess"
 msgstr ""
 
@@ -722,7 +722,7 @@ msgstr ""
 msgid "Compactions"
 msgstr ""
 
-#: crates/hv-app/ui/nav.slint:41
+#: crates/hv-app/ui/nav.slint:43
 msgid "Compare"
 msgstr ""
 
@@ -1296,7 +1296,7 @@ msgstr ""
 msgid "Hands work to an agent"
 msgstr ""
 
-#: crates/hv-app/ui/nav.slint:33
+#: crates/hv-app/ui/nav.slint:35
 msgid "Harness"
 msgstr ""
 
@@ -1608,7 +1608,7 @@ msgstr ""
 msgid "MCP servers"
 msgstr ""
 
-#: crates/hv-app/ui/nav.slint:36
+#: crates/hv-app/ui/nav.slint:38
 msgid "Maps"
 msgstr ""
 
@@ -2136,7 +2136,7 @@ msgstr ""
 msgid "Opening the repository..."
 msgstr ""
 
-#: crates/hv-app/ui/nav.slint:38
+#: crates/hv-app/ui/nav.slint:40
 msgid "Operations"
 msgstr ""
 
@@ -2212,7 +2212,7 @@ msgstr ""
 msgid "Phase"
 msgstr ""
 
-#: crates/hv-app/ui/nav.slint:35
+#: crates/hv-app/ui/nav.slint:37
 msgid "Plan"
 msgstr ""
 
@@ -2270,6 +2270,10 @@ msgstr ""
 
 #: crates/hv-app/ui/dialogs/prompt.slint:22
 msgid "Prompt for an AI agent"
+msgstr ""
+
+#: crates/hv-app/ui/pages/compare.slint:262
+msgid "Property"
 msgstr ""
 
 #: crates/hv-core/src/view/compare/words.rs:102
@@ -2652,7 +2656,7 @@ msgstr ""
 msgid "Sessions, agents, tools and hook verdicts of this repository, read from this machine only"
 msgstr ""
 
-#: crates/hv-app/ui/nav.slint:43
+#: crates/hv-app/ui/nav.slint:45
 msgid "Settings"
 msgstr ""
 
@@ -2768,7 +2772,7 @@ msgstr ""
 msgid "Shows what changes, then downloads, verifies and installs it"
 msgstr ""
 
-#: crates/hv-app/ui/nav.slint:42
+#: crates/hv-app/ui/nav.slint:44
 msgid "Skills"
 msgstr ""
 
@@ -3252,7 +3256,7 @@ msgstr ""
 msgid "This file is {} KB, over the {} KB the preview reads. Open it in an editor."
 msgstr ""
 
-#: crates/hv-app/ui/nav.slint:61
+#: crates/hv-app/ui/nav.slint:63
 msgid "This folder"
 msgstr ""
 
@@ -3587,10 +3591,6 @@ msgstr ""
 
 #: crates/hv-app/ui/pages/skills.slint:438
 msgid "What happens"
-msgstr ""
-
-#: crates/hv-app/ui/pages/compare.slint:262
-msgid "What is compared"
 msgstr ""
 
 #: crates/hv-core/src/view/compare.rs:556

@@ -1245,10 +1245,12 @@ fn the_findings_table_ticks_opens_and_copies_from_the_keyboard() {
     show_preset(&ui, "assess", "findings");
     let lines: Vec<crate::TableLine> = ui.global::<crate::AssessState>().get_findings().lines.iter().collect();
     assert!(lines[0].group && !lines[1].group);
-    // A click on the first line gives the table the keys.
-    labelled(&ui, AccessibleRole::Checkbox, &format!("Select {}", lines[1].spoken)).invoke_accessible_default_action();
+    // A click on the tick of the first line gives the table the keys.
     let sent = || rx.try_iter().map(|m| m.cmd).collect::<Vec<_>>();
-    assert!(matches!(&sent()[..], [Cmd::Page(PageMsg::Assess(Assess::Tick(k, true)))] if **k == *lines[1].key));
+    sent();
+    labelled(&ui, AccessibleRole::Checkbox, &format!("Select {}", lines[1].spoken)).invoke_accessible_default_action();
+    let got = sent();
+    assert!(matches!(&got[..], [Cmd::Page(PageMsg::Assess(Assess::Tick(k, true)))] if **k == *lines[1].key), "{} messages", got.len());
     key(&ui, " ");
     assert!(matches!(&sent()[..], [Cmd::Page(PageMsg::Assess(Assess::Tick(k, true)))] if **k == *lines[1].key), "Space does not tick");
     key(&ui, "\n");
@@ -1342,7 +1344,7 @@ fn the_plan_opens_a_task_and_activity_says_what_state_it_is_in() {
     assert!(g.get_detail_blocks().row_count() > 3, "the task file is not shown");
 
     let button = |label: &str| shown(&ui, AccessibleRole::Button, label);
-    show_preset(&ui, "activity", "off");
+    show_preset(&ui, "activity", "empty");
     assert!(button("Turn on activity for this repository") && !button("Turn off"));
     show_preset(&ui, "activity", "nothing");
     assert!(shown(&ui, AccessibleRole::Groupbox, "Nothing yet") && button("Turn off"));
