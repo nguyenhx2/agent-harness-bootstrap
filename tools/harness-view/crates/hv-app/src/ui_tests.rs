@@ -78,6 +78,11 @@ fn esc_on_an_editor_asks_hv_core_and_a_draft_is_kept_until_it_is_discarded() {
     assert!(msgs.iter().any(|m| matches!(m, Msg::Close)), "Esc did not reach hv-core");
     assert_eq!(ui.global::<Dialogs>().get_open(), "steps", "the draft was dropped before hv-core answered");
 
+    // Closing the window over the draft asks too, and the window stays.
+    ui.window().dispatch_event(WindowEvent::CloseRequested);
+    assert!(editor_msgs(&rx).iter().any(|m| matches!(m, Msg::Close)), "the window closed over a draft");
+    assert!(ui.window().is_visible());
+
     // The question: Esc and Enter both keep the draft.
     let mut asking = v.clone();
     asking.asking = true;

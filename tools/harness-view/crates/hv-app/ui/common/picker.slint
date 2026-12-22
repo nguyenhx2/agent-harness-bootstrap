@@ -25,6 +25,8 @@ export struct ChoiceItem {
 
 // List lookups, answered by hv-core (src/pages/mod.rs).
 export global Pick {
+    // The picker with this label opens by itself: pictures of an open list (src/dev.rs).
+    in-out property <string> open-now;
     // The choices that hold every word of the query, by their index.
     pure callback match([ChoiceItem], string) -> [int];
     // The index of the choice with this value, -1 when there is none.
@@ -53,6 +55,13 @@ export component Picker inherits Rectangle {
     // The line the keys are on, in `matching`.
     property <int> hot;
     property <bool> has-icons: choices.length > 0 && choices[0].icon != "";
+
+    property <bool> asked: Pick.open-now != "" && Pick.open-now == root.label;
+    changed asked => {
+        if (root.asked) {
+            root.open();
+        }
+    }
 
     public function open() {
         root.query = "";

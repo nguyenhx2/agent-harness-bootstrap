@@ -182,6 +182,15 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     // the view says so, or the view asks "Discard changes?".
     let c = ctx.clone();
     g.on_close(move || send(&c, Msg::Close));
+    // Closing the window over a draft is closing its editor: the window stays, with the question.
+    let (c, w) = (ctx.clone(), ui.as_weak());
+    ui.window().on_close_requested(move || match w.upgrade() {
+        Some(ui) if ui.global::<EditorState>().get_dirty() => {
+            send(&c, Msg::Close);
+            slint::CloseRequestResponse::KeepWindowShown
+        }
+        _ => slint::CloseRequestResponse::HideWindow,
+    });
     let c = ctx.clone();
     g.on_dismiss(move || send(&c, Msg::Dismiss));
 }
@@ -213,6 +222,9 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_title(txt(&v.title));
     g.set_file(txt(&v.file));
     g.set_changed(v.changed);
+    let lines = |k: DiffKind| v.diff.iter().filter(|l| l.kind == k).count() as i32;
+    g.set_diff_added(lines(DiffKind::Added));
+    g.set_diff_removed(lines(DiffKind::Removed));
     g.set_problem(txt(&v.problem));
     g.set_body(txt(&v.steps.body));
     g.set_suggestions(ModelRc::new(VecModel::from(v.steps.suggestions.iter().map(txt).collect::<Vec<_>>())));
@@ -228,6 +240,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     let groups: Vec<_> = CATEGORIES.iter().map(|c| ChoiceItem { value: s(c), label: txt(&category_name(c)), ..ChoiceItem::default() }).collect();
     g.set_ref_categories(ModelRc::new(VecModel::from(groups)));
     g.set_asking(v.asking);
+    g.set_dirty(v.dirty);
     g.set_nested(v.nested);
     let seat = &v.roster;
     g.set_model_value(s(chosen(&seat.models)));
@@ -296,6 +309,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         let opened = key.is_some() && sh.open != key;
         if opened {
             g.set_description(s(&v.roster.description));
+            g.set_tool_query(s(&v.roster.tool_search));
             g.set_text(s(&v.text));
         }
         // The reference fields follow hv-core only when it changed them itself (an entry picked,

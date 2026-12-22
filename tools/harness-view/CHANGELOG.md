@@ -13,7 +13,7 @@ that number, so the binary can never report a version the release does not carry
 
 - **An unsaved seat no longer disappears.** "Edit models and tools" keeps the seat's draft and comes back
   to it, with the changed list to choose from.
-- **Closing a changed editor asks first.** Esc, a click outside and Close ask "Discard changes?", with
+- **Closing a changed editor asks first.** Esc, a click outside, Close and closing the window ask "Discard changes?", with
   "Keep editing" as the default. An unchanged editor closes at once.
 - **Models and tools:** another vendor or kind starts an empty entry, so an id never moves to a vendor it
   was not typed for. Choosing an entry fills in all of its fields. A tool's description and group are
@@ -30,7 +30,8 @@ that number, so the binary can never report a version the release does not carry
   skills Harness Bootstrap and Spec Builder. The command, the file names and the folders stay
   `harness-view`. The installer replaces the shortcut and the list entry of 2.0.0.
 - **The seat editor** has one column of labelled fields: a searchable model list, the effort as a row of
-  choices, and the tools as a list with a search, groups and "Selected only".
+  choices, and the tools as a list with a search, groups and "Selected only". What a save changes stays in
+  sight above its buttons, here and in the steps editor.
 - **Models and tools** shows the vendors by name with their icons, a searchable list of entries, and what
   a save does in words. The JSON is one click away.
 - **The plan of a skill install is a table.** Your changed files come first, the counts filter it, the

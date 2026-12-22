@@ -4,12 +4,12 @@
 
 import { TextEdit } from "std-widgets.slint";
 import { Theme } from "../common/theme.slint";
-import { MetaDialog, DialogBody, DialogPinned } from "../common/dialog.slint";
+import { MetaDialog, DialogBody } from "../common/dialog.slint";
 import { Btn } from "../common/button.slint";
 import { FormField } from "../common/form.slint";
 import { Picker, Segmented } from "../common/picker.slint";
 import { CheckList } from "../common/checklist.slint";
-import { EditorState, EditorProblem, EditorDiff, EditorButtons } from "../parts/editors.slint";
+import { EditorState, EditorChanges, EditorButtons } from "../parts/editors.slint";
 
 export component RosterDialog inherits MetaDialog {
     title: EditorState.title;
@@ -71,6 +71,7 @@ export component RosterDialog inherits MetaDialog {
                 search-hint: @tr("Search the tools");
                 count-text: EditorState.tool-count;
                 empty-text: @tr("No tool matches.");
+                query <=> EditorState.tool-query;
                 chosen-only: EditorState.tools-chosen-only;
                 room: root.content-w;
                 toggled(v, on) => { EditorState.tool(v, on); }
@@ -78,10 +79,7 @@ export component RosterDialog inherits MetaDialog {
                 show-chosen(on) => { EditorState.tools-chosen(on); }
             }
         }
-        EditorDiff { }
     }
-    if EditorState.problem != "": DialogPinned {
-        EditorProblem { }
-    }
+    EditorChanges { }
     EditorButtons { }
 }

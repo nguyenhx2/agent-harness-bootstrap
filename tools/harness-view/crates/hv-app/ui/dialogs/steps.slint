@@ -4,9 +4,9 @@
 
 import { CheckBox, LineEdit, TextEdit, Palette } from "std-widgets.slint";
 import { Theme } from "../common/theme.slint";
-import { MetaDialog, DialogBody, DialogPinned } from "../common/dialog.slint";
+import { MetaDialog, DialogBody } from "../common/dialog.slint";
 import { Btn, RowAction } from "../common/button.slint";
-import { EditorState, EditorProblem, EditorDiff, EditorButtons, StepItem } from "../parts/editors.slint";
+import { EditorState, EditorChanges, EditorButtons, StepItem } from "../parts/editors.slint";
 
 component StepRow inherits VerticalLayout {
     in property <StepItem> step;
@@ -143,10 +143,7 @@ export component StepsDialog inherits MetaDialog {
                 }
             }
         }
-        EditorDiff { }
     }
-    if EditorState.problem != "": DialogPinned {
-        EditorProblem { }
-    }
+    EditorChanges { }
     EditorButtons { }
 }

@@ -155,7 +155,7 @@ pub struct Page;
 fn credits() -> Vec<Credit> {
     vec![
         Credit {
-            name: "harness-view".into(),
+            name: "Harness View".into(),
             licence: "AGPL-3.0-only".into(),
             text: tr("Part of agent-harness-bootstrap. The third-party notices in every download list the work of others it contains."),
         },
@@ -166,6 +166,11 @@ fn credits() -> Vec<Credit> {
         },
         Credit { name: "Slint".into(), licence: "GPL-3.0-only".into(), text: tr("The toolkit the window is drawn with.") },
         Credit { name: "Heroicons".into(), licence: "MIT".into(), text: tr("The interface icons, by Tailwind Labs.") },
+        Credit {
+            name: "lobe-icons".into(),
+            licence: "MIT".into(),
+            text: tr("The provider icons, by LobeHub. The marks are trademarks of their owners, who do not endorse this app."),
+        },
     ]
 }
 

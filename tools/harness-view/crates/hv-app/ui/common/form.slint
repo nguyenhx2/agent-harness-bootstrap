@@ -48,6 +48,13 @@ export component FormField inherits VerticalLayout {
 export component Disclosure inherits Rectangle {
     in property <string> text;
     in-out property <bool> open;
+    // Off: only the text, with nothing to open.
+    in property <bool> enabled: true;
+    function flip() {
+        if (root.enabled) {
+            root.open = !root.open;
+        }
+    }
     height: Theme.control-height;
     min-width: lay.preferred-width;
     preferred-width: lay.preferred-width;
@@ -56,14 +63,15 @@ export component Disclosure inherits Rectangle {
     background: touch.pressed ? Theme.subtle-pressed : touch.has-hover ? Theme.subtle-hover : transparent;
     accessible-role: button;
     accessible-label: root.text;
-    accessible-expandable: true;
+    accessible-enabled: root.enabled;
+    accessible-expandable: root.enabled;
     accessible-expanded: root.open;
-    accessible-action-default => { root.open = !root.open; }
-    accessible-action-expand => { root.open = !root.open; }
+    accessible-action-default => { root.flip(); }
+    accessible-action-expand => { root.flip(); }
     lay := HorizontalLayout {
         padding-right: Theme.space-2;
         spacing: Theme.space-2;
-        Icon {
+        if root.enabled: Icon {
             cross-axis-self-alignment: center;
             width: 12px;
             height: 12px;
@@ -73,26 +81,28 @@ export component Disclosure inherits Rectangle {
         Text {
             text: root.text;
             font-size: Theme.text-body;
-            color: Palette.foreground;
+            color: root.enabled ? Palette.foreground : Theme.muted-text;
             vertical-alignment: center;
             accessible-role: none;
         }
     }
     focus := FocusScope {
+        enabled: root.enabled;
         key-pressed(e) => {
             InputMode.keyboard = true;
             if (e.text == " " || e.text == "\n") {
-                root.open = !root.open;
+                root.flip();
                 return accept;
             }
             reject
         }
     }
     touch := TouchArea {
+        enabled: root.enabled;
         mouse-cursor: pointer;
         clicked => {
             InputMode.keyboard = false;
-            root.open = !root.open;
+            root.flip();
         }
     }
     if focus.has-focus && InputMode.keyboard: Rectangle {

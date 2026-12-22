@@ -336,7 +336,6 @@ export component SkillsPage inherits Rectangle {
             // As tall as what is left of the page; a low window scrolls to the buttons.
             if SkillsState.has-plan: PlanPanel {
                 vertical-stretch: 1;
-                min-height: 480px;
             }
             if SkillsState.loading && !SkillsState.has-plan: Text {
                 text: @tr("Looking for installed skills...");

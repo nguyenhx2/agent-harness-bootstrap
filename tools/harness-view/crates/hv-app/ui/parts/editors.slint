@@ -4,9 +4,12 @@
 
 import { Palette } from "std-widgets.slint";
 import { Theme } from "../common/theme.slint";
-import { DialogFoot } from "../common/dialog.slint";
+import { DialogFoot, DialogPinned } from "../common/dialog.slint";
 import { ChoiceItem } from "../common/picker.slint";
 import { CheckGroup } from "../common/checklist.slint";
+import { ScrollView } from "../common/scroll.slint";
+import { Disclosure } from "../common/form.slint";
+import { WindowSize } from "../globals.slint";
 import { Btn } from "../common/button.slint";
 import { InfoBar } from "../common/infobar.slint";
 
@@ -34,10 +37,14 @@ export global EditorState {
     in property <string> title;
     in property <string> file;
     in property <[DiffRow]> diff;
+    in property <int> diff-added;
+    in property <int> diff-removed;
     in property <bool> changed;
     in property <string> problem;
     // "Discard changes?" is asked over the open editor.
     in property <bool> asking;
+    // Closing would lose something.
+    in property <bool> dirty;
     // Opened from the seat editor: closing goes back there.
     in property <bool> nested;
     // Steps.
@@ -55,6 +62,7 @@ export global EditorState {
     in property <string> tool-widest;
     in property <string> tool-count;
     in property <bool> tools-chosen-only;
+    in-out property <string> tool-query;
     in-out property <string> description;
     // Reference.
     in property <string> ref-op;
@@ -155,15 +163,32 @@ export component EditorProblem inherits VerticalLayout {
     }
 }
 
-// The diff a save would make.
-export component EditorDiff inherits VerticalLayout {
-    spacing: Theme.space-2;
-    Text {
-        text: @tr("What the save changes in {}", EditorState.file);
-        font-weight: Theme.weight-strong;
-        wrap: word-wrap;
+// What a save changes, between the form and the buttons: how many lines, always in sight, and the
+// diff itself, open where the window has the height for it.
+export component EditorChanges inherits DialogPinned {
+    property <bool> open: WindowSize.height >= 800px;
+    HorizontalLayout {
+        alignment: start;
+        Disclosure {
+            enabled: EditorState.diff.length > 0;
+            text: EditorState.diff.length == 0 ? @tr("No change yet.")
+                : @tr("Changes in {}: +{} -{}", EditorState.file, EditorState.diff-added, EditorState.diff-removed);
+            open <=> root.open;
+        }
     }
-    DiffView { rows: EditorState.diff; }
+    if root.open && EditorState.diff.length > 0: Rectangle {
+        height: min(160px, rows.preferred-height);
+        ScrollView {
+            width: 100%;
+            height: 100%;
+            content-width: self.visible-width;
+            rows := VerticalLayout {
+                alignment: start;
+                DiffView { rows: EditorState.diff; }
+            }
+        }
+    }
+    EditorProblem { }
 }
 
 // Close and Save, under the scrolling part of a dialog so they never scroll away.
