@@ -227,6 +227,46 @@ Written by Harness View only; no timestamp. Every text field has a `_ja` twin.
 The weights, efforts and texts are in [RUBRIC.md](RUBRIC.md), generated from
 `crates/hv-core/src/rubric.rs`; `harness-view rubric` prints the same table.
 
+## Tools (`tools --json`)
+
+`harness-view tools [path] --json` prints which AI tools the harness works with, from the files of the
+repository (ADR 0013). The app's `Snapshot.tools` is the same value. Keys are sorted, and there is no
+timestamp. Every text comes in English and, with the suffix `_ja`, in Japanese.
+
+| Field | Content |
+|---|---|
+| `version` | `1` |
+| `table_version` | The version of `harness-bootstrap/assets/tools.json`, the table the facts come from |
+| `root` | The folder |
+| `parts` | The parts of a harness in the order they are shown: `contract`, `rules`, `seats`, `skills`, `commands`, `guards`, `permissions` |
+| `harness` | Per part: `count` (files; for `guards` hooks that can stop a call, for `permissions` deny entries) and `paths` |
+| `tools` | One entry per tool, in the order of the table |
+
+One entry of `tools`:
+
+| Field | Content |
+|---|---|
+| `id`, `name` | The tool |
+| `state`, `state_label` | `full`: the contract is read whole, and every part the tool has a place for is read as it is or is a current copy. `partial`. `none`: nothing in the repository is there for this tool |
+| `reasons` | Why it is not `full`, most important first: `id`, `count`, `text`. Ids: `no-contract`, `no-guard`, `edited`, `stale`, `can-add`, `unverified`, `own-guards`, `guards-if`, `warnings`, `own-files`, `not-set`, `native-if` |
+| `counts` | `can_add` (files `port.py` writes and has not), `stale`, `edited`, `limits` (parts with a `loss`, also for `full`) |
+| `recorded_target` | Does the line "Target AI tools" of `docs/context/tool-changelog.md` name the tool? `null` when there is no such line. It never changes the state |
+| `docs` | `url`, `read` (the day the pages were read), `version` (the tool's version that day, `null` when its pages name none) |
+| `machine` | What each machine needs besides the files: `id`, `text`. Files cannot prove these |
+| `parts` | One entry per part, in the order of `parts` |
+
+One entry of its `parts`:
+
+| Field | Content |
+|---|---|
+| `part` | The part |
+| `state`, `state_label` | `absent` (the harness does not have it), `native` (read as it is), `native_if` (read under `condition`), `generated` (written by the porter, in step), `stale`, `edited`, `unverified` (the porter's mark, and nothing that proves it is current), `own` (files of the tool's own, not checked), `missing` (the porter can write it), `not_set` (the tool has a place, and nothing is there), `unsupported` (the pages read name no place) |
+| `evidence` | Every file: `path`, `state` (`native`, `generated`, `stale`, `orphan`, `edited`, `unverified`, `own`, `missing`), `from` (its source in the harness) and `shared` (more than one tool reads this place) |
+| `warnings` | `id`, `path`, `detail`, `text`. Ids: `contract-not-read`, `contract-overridden`, `contract-too-long`, `guard-file-missing`, `hooks-off`, `import-off`, `rule-dropped`, `rule-not-copied`, `rule-too-long`, `unreadable`. A tool with a warning is never `full` |
+| `loss` | What the tool does not take over: `id`, `text`, or `null` |
+| `condition` | With `native_if`: `id`, `text`; else `null` |
+| `source` | `url` of the vendor's page, `quote` from it, and `stated`: `false` when the page does not say |
+
 ## Versioning
 
 `version` increments only on a breaking shape change. Consumers must reject a
