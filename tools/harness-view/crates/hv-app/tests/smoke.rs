@@ -30,6 +30,13 @@ fn snapshot(sb: &Sandbox, preset: &str, lang: &str, w: u32, h: u32) -> (u32, u32
     (info.width, info.height, buf)
 }
 
+/// The size asked for. macOS shrinks a window to fit the display, and a CI Mac's is lower than 720
+/// points: there a smaller window passes, never a larger one or a sliver. Windows and Linux hold the
+/// exact size.
+fn is_asked_size(got: (u32, u32), asked: (u32, u32)) -> bool {
+    got == asked || (cfg!(target_os = "macos") && (300..=asked.0).contains(&got.0) && (300..=asked.1).contains(&got.1))
+}
+
 #[test]
 #[cfg_attr(not(debug_assertions), ignore = "the dev variables exist only in debug builds")]
 fn presets_draw_a_window_of_the_asked_size() {
@@ -46,7 +53,7 @@ fn presets_draw_a_window_of_the_asked_size() {
         ("maps:missing", "ja", 375, 760),
     ] {
         let (pw, ph, rgba) = snapshot(&sb, preset, lang, w, h);
-        assert_eq!((pw, ph), (w, h), "{preset}: the snapshot is not the asked size");
+        assert!(is_asked_size((pw, ph), (w, h)), "{preset}: asked for {w}x{h}, the snapshot is {pw}x{ph}");
         let first = rgba.get(..4).expect("pixels").to_vec();
         assert!(rgba.chunks(4).any(|p| p != first.as_slice()), "{preset}: the window is one flat colour");
     }
