@@ -1736,7 +1736,7 @@ dependencies = [
 
 [[package]]
 name = "harness-view"
-version = "1.25.0"
+version = "2.0.0"
 dependencies = [
  "flate2",
  "hv-core",
@@ -1750,7 +1750,7 @@ dependencies = [
 
 [[package]]
 name = "harness-view-app"
-version = "1.25.0"
+version = "2.0.0"
 dependencies = [
  "hv-core",
  "i-slint-backend-testing",
@@ -1846,7 +1846,7 @@ checksum = "6dbf3de79e51f3d586ab4cb9d5c3e2c14aa28ed23d180cf89b4df0454a69cc87"
 
 [[package]]
 name = "hv-core"
-version = "1.25.0"
+version = "2.0.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1868,7 +1868,7 @@ dependencies = [
 
 [[package]]
 name = "hv-release"
-version = "1.25.0"
+version = "2.0.0"
 dependencies = [
  "anyhow",
  "flate2",

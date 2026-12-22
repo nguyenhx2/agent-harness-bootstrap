@@ -23,7 +23,7 @@ Safety tiers (hardcoded, not configurable):
          and reviewer SEATS. Disabling needs --confirm "disable <name>" typed
          literally by the USER.
   SOFT - guard-main-commit, check-commit-msg, protect-adr hooks; the
-         ai-governance rule; and EVERY agent seat, by category rather than by
+         ai-governance and ci rules; and EVERY agent seat, by category rather than by
          name - parking a seat the routing table still lists is a dispatch to
          nowhere. Disabling needs --yes.
 Parking a seat is reversible and recorded; ADDING or RETIRING one is still a
@@ -89,7 +89,7 @@ HARD = {"hook/protect-secrets", "hook/guard-agent-spawn", "hook/protect-harness"
         "agent/security-reviewer", "agent/reviewer", "agent/checker",
         "agent/spec-guardian"}
 SOFT = {"hook/guard-main-commit", "hook/check-commit-msg",
-        "hook/protect-adr", "rule/ai-governance"}
+        "hook/protect-adr", "rule/ai-governance", "rule/ci"}
 
 
 JOURNAL = ".claude/state/toggle-journal.json"

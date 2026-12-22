@@ -37,6 +37,7 @@ pub struct Inventory {
     pub command: BTreeSet<String>,
     pub hook: BTreeSet<String>,
     pub script: BTreeSet<String>,
+    pub review: BTreeSet<String>,
 }
 
 impl Inventory {
@@ -48,6 +49,7 @@ impl Inventory {
             "command" => self.command.contains(name),
             "hook" => self.hook.contains(name),
             "script" => self.script.contains(name),
+            "review" => self.review.contains(name),
             _ => false,
         }
     }
@@ -103,6 +105,8 @@ fn path_refs(word: &str, inv: &Inventory, out: &mut BTreeSet<(&'static str, Stri
         let hit = match segs[i] {
             "agents" => strip_ext(next, &[".md"]).map(|n| ("agent", n)),
             "rules" => strip_ext(next, &[".md"]).map(|n| ("rule", n)),
+            // By path only: `security-review` alone is as likely a command or a skill.
+            "review" => strip_ext(next, &[".md"]).map(|n| ("review", n)),
             "commands" => strip_ext(next, &[".md"]).map(|n| ("command", n)),
             "skills" => Some(("skill", next)),
             "hooks" => strip_ext(next, &[".sh", ".ps1"]).map(|n| ("hook", n)),
@@ -215,9 +219,9 @@ pub fn edge_type(from_kind: &str, to_kind: &str) -> &'static str {
         (_, "script") => "runs",
         ("hook", _) => "refers",
         ("instruction", "agent") => "briefs",
-        (_, "rule") => "cites",
+        (_, "rule" | "review") => "cites",
         (_, "skill") => "uses",
-        ("rule", "agent") => "refers",
+        ("rule" | "review", "agent") => "refers",
         (_, "agent") => "delegates",
         (_, "command") => "invokes",
         _ => "refers",

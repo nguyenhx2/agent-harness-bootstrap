@@ -44,7 +44,7 @@ flowchart TD
     Q{"Specs in docs/specs/?"}
     SB["spec-builder"]
     SPECS[/"Requirements contract"/]
-    NOSPEC["One app-dev,<br/>split later"]
+    NOSPEC["Start in the main session"]
     HB["harness-bootstrap"]
     HARNESS[/"The harness"/]
     RUN["/task-resume"]
@@ -148,8 +148,9 @@ flowchart TD
 ### 2b. Build: roster, scaffold, authoring
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
 flowchart TD
-    ROSTER["Pick the roster"]
+    ROSTER{"Which roster?"}
     SK["Skills, if asked"]
     OS["Detect the dev OS"]
     VARS[/"vars.json"/]
@@ -163,7 +164,11 @@ flowchart TD
     GAP["Author judgment files"]
     WIRE["Seed the board"]
 
-    ROSTER --> SK --> OS --> PY["Detect Python"] --> VARS --> DRY --> SC
+    ROSTER -->|"Code default"| LEAN["One read-only reviewer"] --> SK
+    ROSTER -->|"split_review"| SPLIT["code-reviewer +<br/>security-reviewer"] --> SK
+    ROSTER -->|"team_pack"| PACK["Add orchestrator,<br/>spec-guardian,<br/>dev agents<br/>and specialists"] --> SK
+    ROSTER -->|"Non-code"| OTHER["Purpose-specific seats with checker"] --> SK
+    SK --> OS --> PY["Detect Python"] --> VARS --> DRY --> SC
     SC --> ADDED
     SC --> KEPT
     SC --> CONF
@@ -184,7 +189,7 @@ flowchart TD
     classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
     classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
 
-    class ROSTER,SK,OS,REC,GAP,WIRE mod
+    class ROSTER,LEAN,SPLIT,PACK,OTHER,SK,OS,REC,GAP,WIRE mod
     class DRY,SC,PY,LA,SH,PS det
     class MISS gate
     class VARS,ADDED,KEPT,CONF,MERGED art
@@ -195,12 +200,13 @@ flowchart TD
 | Roster | The purpose sets the base. Code: one read-only `reviewer`; the orchestrator, `spec-guardian`, dev agents and other specialists are the opt-in team pack. Research, strategy, docs: two or three seats with a `checker`. Every seat gets explicit `model`, `effort`, `tools` and `maxTurns`. |
 | Skills | Runs only when the questionnaire asks. Each candidate's files are read; nothing installs without its own tick. `/skill-wire` maps a skill to a seat, `/new-skill` creates one when nothing fits. |
 | Dev OS | Windows gets `.ps1` hooks, macOS and Linux `.sh`. Exactly one of the `windows` / `posix` flags. |
-| `vars.json` | `vars` (names, commands, globs), `flags` and `modules` (one module `CLAUDE.md` each, 40 lines at most). Flags: the four `purpose_*`, then `ui`, `db`, `db_engineer`, `db_seeder`, `ai`, `audit`, `tdd`, `ddd`, `light`, `unit`, `e2e`, `tests`, `deploy_ask`, `long`, `solo_review`, `merge_gate`, `hooks_strict`, `terse`, `rtk`, `pr_cli`, `ci`, `ci_ts`, `ci_py`, `ci_go`, `ci_rust`, `ci_github`, `ci_gitlab`, `ci_deploy`, `target_cursor`, `target_codex`. |
+| `vars.json` | `vars` (names, commands, globs), `flags` and `modules` (one module `CLAUDE.md` each, 40 lines at most). Flags: the four `purpose_*`, then `ui`, `db`, `db_engineer`, `db_seeder`, `ai`, `audit`, `tdd`, `ddd`, `light`, `unit`, `e2e`, `tests`, `deploy_ask`, `long`, `team_pack`, `split_review`, `merge_gate`, `hooks_strict`, `terse`, `rtk`, `pr_cli`, `ci`, `ci_ts`, `ci_py`, `ci_go`, `ci_rust`, `ci_github`, `ci_gitlab`, `ci_deploy`, `target_cursor`, `target_codex`. |
 | Judgment files | What no template can know: the roster and routing tables in `AGENTS.md`, each dev agent's scope, `tech-stack.md`, `coding-standards.md`, `git-workflow.md`, the real deny commands in `settings.json`, `.env.example`. |
 | Wiring | `master-plan.md` seeded (brownfield: Phase 1 from the analysis gap list), `AGENTS.md` as the entry point, `CLAUDE.md` as a thin `@AGENTS.md` import. |
 
-**CONFLICT is a queue, not a failure.** The scaffolder never overwrites a file the user wrote: it
-lists the differing ones and exits 0, and each is kept, adapted or flagged by hand. Only an
+**CONFLICT is a queue, not a failure.** The scaffolder never overwrites a file the user edited: it
+lists those and exits 0, and each is kept, adapted or flagged by hand. A file nobody edited since the
+scaffolder wrote it is replaced (`UPDATED`); `.claude/harness.json` is how it knows (3a). Only an
 unresolved `{{VAR}}` stops the run, because a placeholder in a live rule matches nothing and fails
 silently.
 
@@ -259,6 +265,40 @@ GitHub Actions or GitLab CI. Both use `.claude/gates.json`.
 failure that identifies the planted defect is PROVEN. Missing the defect is DEAD. Fix a RED or DEAD
 gate and prove it again. A SKIP (missing tool or project file) does not stop setup, but it is named
 to the user as unproven. When you chose CI, its weekly run proves it there.
+
+### 2d. Install, update and roll back harness-view
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
+flowchart TD
+    GET{"Choose a download"}
+    GET -->|"Windows"| WIN["Run the<br/>per-user installer"]
+    GET -->|"All platforms"| ZIP["Extract the plain<br/>or portable archive"]
+    WIN --> RUN["Desktop app:<br/>harness-view-app<br/>CLI:<br/>harness-view"]
+    ZIP --> RUN
+    RUN --> CHECK["harness-view<br/>update --check"]
+    CHECK --> OFFER{"Signed, newer,<br/>not withdrawn,<br/>for this platform?"}
+    OFFER -->|"No"| KEEP["Keep current version"]
+    OFFER -->|"User approves"| APPLY["harness-view<br/>update --apply"]
+    APPLY --> VERIFY{"Signature, size,<br/>SHA-256, files<br/>and staged version<br/>all pass?"}
+    VERIFY -->|"No"| KEEP
+    VERIFY -->|"Yes"| SWAP["Replace app and CLI in place<br/>Keep portable mode"]
+    SWAP -->|"Swap fails"| UNDO["Restore original files"]
+    SWAP -->|"Success"| NEW["Updated app and CLI"]
+    NEW -->|"On request"| BACK["harness-view<br/>update --rollback"]
+    BACK --> VALID{"Previous copy<br/>kept and its<br/>SHA-256 matches?"}
+    VALID -->|"No"| KEEP
+    VALID -->|"Yes"| OLD["Swap the saved version back"]
+
+    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
+    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
+    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
+    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    class GET,WIN,ZIP,APPLY,BACK hum
+    class CHECK,SWAP,UNDO,OLD det
+    class OFFER,VERIFY,VALID gate
+    class RUN,KEEP,NEW art
+```
 
 ### Where each artifact comes from
 
@@ -332,11 +372,25 @@ flowchart TD
 | `DISABLED` | Listed in `.claude/disabled.json` by `/harness-toggle`; never brought back by a re-run. |
 | Resolve, substitute | `{{#IF_X}}` blocks are kept when flag X is set, `{{^IF_X}}` when it is not; then `{{VAR}}` is filled from `vars`, in the destination path too. A missing key is recorded, not blanked. |
 | `ADDED` / `KEPT` | Did not exist, so it is queued to write / already byte-identical, so it is left alone. |
-| `CONFLICT` | Exists and differs: not written unless `--force`. |
+| `UPDATED` | Differs from the new text and still matches the hash recorded in `.claude/harness.json`: nobody edited it, so it gets the new text. |
+| `YOURS` | Edited, and this version ships the same text as the one that wrote it: nothing to merge. |
+| `CONFLICT` | Edited, or there is no record of what was written: not replaced unless `--force`. |
 | `MERGED` | `settings.json` only: hook registrations this version ships are added, nothing is removed. |
 
 Before the loop it derives what follows from the flags: no purpose means `purpose_code`, any non-code
 purpose adds `checker`, and the detected interpreter fills `{{PY}}`. With `mixed_os`, the launcher selects the hook at runtime.
+
+**The record.** Each run writes `.claude/harness.json`: per skill, its version, the flags it ran with,
+and the path and SHA-256 (line endings normalised) of every file it wrote. Commit it. It has no
+timestamp and its keys are sorted. If a merge breaks it, the run says so, treats every difference as
+an edit, and leaves the file alone until you delete or repair it. A harness from before 2.0 has no
+record: the scaffolder compares its files with what 1.25.0 would have written from the same
+`vars.json` instead.
+
+**A roster change is whole or nothing.** Adding or pruning `team_pack` or `split_review` is first
+tried on a copy, and `harness-check.py` runs there. If it finds a file that would name a seat that is
+not installed, nothing is written, the exit code is 1, and the run lists what to resolve with the
+command for each.
 
 ### 3b. End of the run
 
@@ -372,7 +426,8 @@ manifest or asset exits 2.
 
 The scaffolder refuses three things on purpose:
 
-- **It never overwrites.** On a brownfield repo a differing file is usually something a human wrote.
+- **It never overwrites an edit.** On a brownfield repo a differing file is usually something a human
+  wrote, and without a record that says otherwise it is treated as one.
   `--force` exists for files you have decided to replace.
 - **It never writes a placeholder.** A literal `{{DB_RESET_CMD}}` in a deny rule would match nothing.
   When one is unresolved, nothing at all is written, so a failed run cannot leave a half-built
@@ -442,10 +497,10 @@ The `orchestrator` is opt-in (the `team_pack` flag): it runs only when the user 
 mission across several domains or repositories. No tier routes to it.
 
 The rest of this section is the **Guarded** gate for code, split into three sequences. The roster
-shown is the team pack (`team_pack` and `tests` set, split reviewers). On the default roster the only
+shown is the team pack with two reviewers (`team_pack`, `split_review` and `tests` set). On the default roster the only
 seat is `reviewer`: it takes the place of the two reviewers and of `spec-guardian` after the code, the
 main session locks the criteria with `/spec-lock`, writes the tests, and finds a root cause with the
-`debug` skill.
+`root-cause` skill.
 
 ### 4b. Register the task and lock the contract
 
@@ -455,12 +510,17 @@ sequenceDiagram
     actor User
     participant Main as main session
     participant Board as task board
-    participant Spec as spec-guardian
+    participant Spec as spec-guardian (team_pack)
 
     User->>Main: /implement-fr FR-07
-    Main->>Spec: Lock scope and criteria
-    Note over Spec: Read-only, no Bash
-    Spec-->>Main: Contract locked, or drift
+    alt Lean default
+        Main->>Main: /spec-lock FR-07 - Lock scope and acceptance criteria
+    else Optional team_pack
+        Main->>Spec: Lock scope and criteria
+        Note over Spec: Read-only, no Bash
+        Spec-->>Main: Contract locked, or drift
+    end
+    Note over Main: Stop if criteria are missing or untestable
     Main->>Board: /new-task - status Planned
     Main->>Board: task.py move - Active
 ```
@@ -481,6 +541,9 @@ sequenceDiagram
     participant Board as task board
 
     Note over Main: Read the module CLAUDE.md, design first
+    opt Delegation with team_pack
+        Note over Main: Assign module work to a dev agent
+    end
     Main->>Hooks: Edit / Write
     Hooks-->>Main: Allowed - exit 0
     Main->>Hooks: git commit on main
@@ -490,6 +553,9 @@ sequenceDiagram
     Main->>Plan: /test on this diff
     Plan-->>Main: Affected tests or full suite with reason
     Note over Main: Guarded requires the full suite
+    opt Without team_pack
+        Main->>Main: /spec-lock FR-07 - Check the diff against each criterion
+    end
     Main->>Board: task.py checkpoint
 ```
 
@@ -513,7 +579,7 @@ sequenceDiagram
     autonumber
     participant Main as main session
     participant Plan as verify-plan.py
-    participant Rev as reviewers
+    participant Rev as Read-only review
     participant Board as task board
     actor Human
 
@@ -521,7 +587,14 @@ sequenceDiagram
     Plan-->>Main: Required or skipped
     Note over Main: /secret-scan, always
     Note over Main: Cite green HEAD or run full suite
-    Main->>Rev: Required read-only reviewers
+    alt Default reviewer
+        Main->>Rev: reviewer - Code, security and criteria
+    else split_review
+        Main->>Rev: code-reviewer + security-reviewer
+    else team_pack
+        Main->>Rev: Two reviewers with split_review
+        Main->>Rev: spec-guardian - Check the linked FR
+    end
     Note over Rev: Read .claude/review/ before the diff
     Rev-->>Main: Pass or findings
     Note over Main,Rev: Two rounds at most
@@ -820,7 +893,8 @@ always.
 
 #### `/new-spec-section <section-number-or-name>`
 
-Scaffolds a spec section in the project's BA structure, dispatching `ba-analyst`. With no argument
+Scaffolds a spec section in the project's BA structure, written by the main session inside `docs/`
+(by `ba-analyst` with the team pack). With no argument
 it lists the missing sections and asks. Every FR gets an ID, acceptance criteria and a use case.
 
 **Writes:** the section, a revision-history row. **Refuses:** inventing a requirement - an
@@ -838,6 +912,15 @@ business logic; no slug. **Ships:** `purpose_code`.
 
 ### Implementing
 
+#### `/spec-lock <FR-NN | TASK-NNN>`
+
+Run by the main session, with nothing dispatched. Before the first edit it writes the scope, every
+acceptance criterion as an observable check, and the business rules. After the change it reports each
+criterion as `met`, `not met` or `drifted`, with evidence, and flags behaviour no requirement asked
+for. `/implement-fr` runs it at step 2.
+
+**Writes:** nothing. **Refuses:** an FR with no observable criteria. **Ships:** `purpose_code`.
+
 #### `/implement-fr <FR-id>`
 
 The Guarded gate of section 4, for one FR, run by the main session. If the work turns out to be
@@ -846,7 +929,8 @@ no open issues or task, and asks.
 
 1. Reads the FR's entry in `docs/specs/index.json` and only its block. **Stops unless it says
    `Confirmed` and `yes`.**
-2. `spec-guardian` locks scope and criteria; an FR with no observable criteria stops here.
+2. `/spec-lock` (`spec-guardian` with the team pack) locks scope and criteria; an FR with no
+   observable criteria stops here.
 3. Registers via `/new-task`, moves it to Active, and implements in the main
    session. The routing table names the area owner; that seat is dispatched only if the user asked.
 4. Design pass in the task file, then code: test-first under TDD, tests in the same change under
@@ -905,8 +989,9 @@ The review gate on the current diff, optionally for a `TASK-NNN`.
    required or skipped, with the reason. A gate that passed on these bytes is cited from the ledger;
    one whose files changed is narrowed to them.
 2. `/secret-scan` first - any real secret is a blocker.
-3. Only the required seats, in parallel: `reviewer` (under `solo_review`) or `code-reviewer` and
-   `security-reviewer`; `spec-guardian` for the linked FR; `checker` for changed non-code claims.
+3. Only the required seats, in parallel: `reviewer`, or `code-reviewer` and `security-reviewer`
+   under `split_review`; the linked FR, criterion by criterion, by the same reviewer
+   (`spec-guardian` with the team pack); `checker` for changed non-code claims.
 4. CI must be green in a terminal state - pending never counts.
 5. Findings by severity: blocker, should-fix, suggestion. Each gate is recorded with `task.py gate`.
 6. Two rounds at most; the second covers only the fix delta. What remains goes to the user.
@@ -1006,8 +1091,8 @@ it is reported as missing coverage. **Ships:** `audit`.
 
 Walks each `New` finding through confirmation, severity, requirement anchoring and task registration.
 A rejected finding becomes `False-positive` and keeps its reasoning, so the next scan does not
-re-open the argument. `spec-guardian` anchors each confirmed finding to the verified standards
-table; each becomes a task via `/new-task`, linked both ways.
+re-open the argument. The reviewing seat (`spec-guardian` with the team pack) anchors each confirmed
+finding to the verified standards table; each becomes a task via `/new-task`, linked both ways.
 
 **Writes:** finding status changes, task files. **Refuses:** anchoring to an unverified standards
 row; closing on a claim of a fix - only a clean re-check sets `Verified`; applying the fix.
@@ -1021,6 +1106,7 @@ row; closing on a claim of a fix - only a clean re-check sets `Verified`; applyi
 | `/new-adr` | ADR file, ADR index row | Always |
 | `/new-spec-section` | Spec section, revision-history row | `purpose_code` |
 | `/scaffold-feature` | Skeleton files, routing row for a new domain | `purpose_code` |
+| `/spec-lock` | Nothing - a criterion-by-criterion report | `purpose_code` |
 | `/implement-fr` | Log rows, checkpoint, code in the main session | `purpose_code` |
 | `/db-migration` | Migration, ERD and dictionary, seed script, tool-changelog | `db` |
 | `/seed-db` | Rows in the local database only | `db` + `db_seeder` |
@@ -1039,8 +1125,8 @@ row; closing on a claim of a fix - only a clean re-check sets `Verified`; applyi
 
 - Byte and file counts are exact, counted from disk. The token figures in `benchmark/RESULTS.md` are
   **estimated** at 3.6 chars/token: an order of magnitude, not a quote.
-- The orchestrator's session-start scan (`task.py resume`, `task.py check`) is a procedure in its
-  agent body, not a hook. Always registered: `PreToolUse` (protect-adr, guard-agent-scope,
+- With the team pack, the orchestrator's session-start scan (`task.py resume`, `task.py check`) is a
+  procedure in its agent body, not a hook. Always registered: `PreToolUse` (protect-adr, guard-agent-scope,
   guard-task-scope, guard-board, protect-secrets, guard-main-commit, check-commit-msg,
   guard-destructive, guard-agent-spawn), `PostToolUse` (specs-reminder) and
   `SubagentStop` (agent-history). The rest register with the flag that ships them: `hooks_strict`,

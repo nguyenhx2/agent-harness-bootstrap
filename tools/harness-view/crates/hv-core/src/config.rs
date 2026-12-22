@@ -89,6 +89,8 @@ pub struct RepoPrefs {
     pub activity: bool,
     /// Showing prompt or task text on request; off by default.
     pub activity_text: bool,
+    /// Kinds left off the harness graph. A board of a hundred tasks buries the wiring, so modules,
+    /// scripts and tasks start hidden, as in 1.x.
     pub hidden_kinds: Vec<String>,
     /// "flow" or "force".
     pub arrangement: String,
@@ -100,11 +102,14 @@ impl Default for RepoPrefs {
             path: PathBuf::new(),
             activity: false,
             activity_text: false,
-            hidden_kinds: Vec::new(),
+            hidden_kinds: HIDDEN_AT_FIRST.map(String::from).to_vec(),
             arrangement: "flow".into(),
         }
     }
 }
+
+/// The kinds a repository's graph hides until the user turns them on.
+pub const HIDDEN_AT_FIRST: [&str; 3] = ["module", "script", "task"];
 
 pub const MAX_RECENT: usize = 10;
 

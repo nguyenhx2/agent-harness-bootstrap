@@ -77,6 +77,7 @@ fn every_watched_input_kind_triggers_a_rebuild() {
         fs::write(path, s).unwrap();
     };
     expect_rebuild(&rx, "an agent under .claude/", || w(".claude/agents/app.md", "---\nname: app\nmodel: x\n---\n"));
+    expect_rebuild(&rx, "a checklist in a new .claude/review/", || w(".claude/review/security-review.md", "# c\n"));
     expect_rebuild(&rx, ".claude/settings.json", || w(".claude/settings.json", "{\"env\": {\"TASK_BOARD_DIR\": \"work/board\"}, \"x\": 1}\n"));
     expect_rebuild(&rx, ".claude/state/code-graph.json", || w(".claude/state/code-graph.json", "{\"modules\":[{\"id\":\"src\"}],\"edges\":[]}"));
     expect_rebuild(&rx, "the root AGENTS.md", || w("AGENTS.md", "# contract, edited\n"));
@@ -109,7 +110,7 @@ fn the_input_predicate_matches_the_scanner() {
     let root = Path::new("/r");
     let yes = |p: &str| watch::is_input(root, &root.join(p), Some("work/board"));
     for p in [
-        ".claude/agents/a.md", ".claude/settings.json", ".claude/state/code-graph.json",
+        ".claude/agents/a.md", ".claude/review/a.md", ".claude/settings.json", ".claude/state/code-graph.json",
         "AGENTS.md", "CLAUDE.md", "GEMINI.md", "src/deep/CLAUDE.md", ".cursor/rules/x.mdc",
         ".cursor", ".kiro/steering/p.md", ".agents/rules/x.md", ".agent/rules/x.md",
         "docs/specs/x.md", "docs", "work/board/pending/T.md", "work", ".claude",

@@ -107,7 +107,11 @@ pub fn run(path: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     }
 
     if let Some(out) = dev.snapshot.clone() {
-        dev::snapshot_later(&ui, out);
+        if dev.preset.is_some() {
+            dev::snapshot_later(&ui, out);
+        } else {
+            dev::snapshot_when_open(&ui, out);
+        }
     }
     ui.run()
 }

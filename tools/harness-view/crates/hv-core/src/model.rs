@@ -9,6 +9,8 @@ use serde_json::Value;
 pub enum NodeKind {
     Agent,
     Rule,
+    /// A review checklist, `.claude/review/*.md`.
+    Review,
     Command,
     Hook,
     Settings,
@@ -27,6 +29,7 @@ impl NodeKind {
         match s {
             "agent" => NodeKind::Agent,
             "rule" => NodeKind::Rule,
+            "review" => NodeKind::Review,
             "command" => NodeKind::Command,
             "hook" => NodeKind::Hook,
             "settings" => NodeKind::Settings,
@@ -46,6 +49,7 @@ impl NodeKind {
         match self {
             NodeKind::Agent => "agent",
             NodeKind::Rule => "rule",
+            NodeKind::Review => "review",
             NodeKind::Command => "command",
             NodeKind::Hook => "hook",
             NodeKind::Settings => "settings",

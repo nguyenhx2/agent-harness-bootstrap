@@ -203,9 +203,10 @@ pub fn render(p: &Prepared, look: &Look) -> View {
     let selected = if usable && p.input.find(look.selected).is_some() { look.selected } else { "" };
     // Flow spreads its rows over a canvas taller than the fitted picture.
     let r = if usable && look.arrangement == Arrangement::Flow { layout::spread_for(&p.layout, &look.viewport) } else { 1.0 };
-    let spread = (r > 1.0).then(|| layout::spread(&p.input, &p.layout, look.arrangement, r));
+    let widen = if usable && look.arrangement == Arrangement::Flow { layout::widen_for(&p.layout, &look.viewport) } else { 0.0 };
+    let spread = (r > 1.0 || widen > 0.0).then(|| layout::spread(&p.input, &p.layout, look.arrangement, r, widen));
     let scene = if usable {
-        layout::scene(&p.input, spread.as_ref().unwrap_or(&p.layout), selected, &BTreeSet::new(), &look.viewport, &[])
+        layout::scene(&p.input, spread.as_ref().unwrap_or(&p.layout), selected, "", &BTreeSet::new(), &look.viewport, &[])
     } else {
         Scene::default()
     };

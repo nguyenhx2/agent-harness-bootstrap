@@ -90,8 +90,8 @@ unconditional, *sometimes* gets a glob.
 
 What a session actually loads is measured, not estimated from rule counts: `scripts/measure_context.py`
 scaffolds a harness and adds up the bytes and tokens of what is read at session start. A default
-scaffold loads 20,938 bytes there, about 5,816 tokens, and v1.23.0 loaded ~8,421 tokens at session
-start. Session start fell by -31% against v1.23.0, because each rule now has one home, the hooks
+scaffold loads 20,751 bytes there, about 5,764 tokens, and v1.23.0 loaded ~8,421 tokens at session
+start. Session start fell by -32% against v1.23.0, because each rule now has one home, the hooks
 README is split from its reference, command and agent descriptions are trimmed, and a code harness
 installs one seat by default. First source touch
 adds ~2,779 tokens, down from ~13,100 in v1.24.0: the path-scoped rules keep only what an author needs
@@ -172,8 +172,8 @@ reads that subagent's transcript and writes the prompt it was given and its fina
   trail that can break a build is one people turn off.
 
 `history-tracker` (`haiku`, `effort: low`, `maxTurns: 10`) reads the archive and is told not to
-fill gaps: *"if the archive does not say, the answer is 'the archive does not say'."* On resume the
-orchestrator also checks it: an archive file newer than a task's last log row is a run that finished
+fill gaps: *"if the archive does not say, the answer is 'the archive does not say'."* With the team pack, the
+orchestrator also checks it on resume: an archive file newer than a task's last log row is a run that finished
 but was never logged. `/board-audit` runs that sweep on demand.
 
 **The limit:** `.claude/state/` is gitignored. The archive survives compaction, session end and a
@@ -210,13 +210,13 @@ ends.
 
 The failure this prevents is not that the agent forgets. It is that the agent remembers, and the
 memory is worthless as evidence. An agent that saw the suite go green and did not write it down
-holds a true belief the orchestrator cannot read, compaction will blur and a crash will delete.
+holds a true belief no one else can read, compaction will blur and a crash will delete.
 
 So the harness treats it as not having happened:
 
 - `task-tracking.md`: *"The conversation is not the record; it gets compacted."* and **"A gate counts
   as passed only when a log row records the run"**; anything else is a claim.
-- `orchestrator.md`: *A gate passed only when the session log records the run; an unlogged
+- `orchestrator.md` (team pack): *A gate passed only when the session log records the run; an unlogged
   "reviewed" is unverified.*
 - `AGENTS.md`, principle 4: **"Verify, do not trust."** A "done", "passed" or "merged" is a claim to
   check against git and the task file, *"This includes your own claims."*
@@ -230,7 +230,8 @@ anyone but the agent that did it.
 
 ### Session start: scan before accepting a mission
 
-Before it accepts a new mission, the orchestrator runs:
+A code harness has no orchestrator by default. You start this with `/task-resume`; with the team
+pack, the orchestrator runs it by itself before it accepts a new mission:
 
 ```
 python .claude/scripts/task.py resume
@@ -238,8 +239,8 @@ python .claude/scripts/task.py check
 ```
 
 `resume` with no argument lists every unfinished task, human gates first; `check` confirms the board
-and the task files agree. Unfinished work outranks a new mission, so the scan comes first: an
-orchestrator that accepts the new brief before scanning has already forked the board.
+and the task files agree. Unfinished work outranks a new mission, so the scan comes first: a
+session that starts a new brief before scanning has already forked the board.
 
 ### Rebuild from the files
 
@@ -260,7 +261,7 @@ reconciles; it cannot commit or push.
 
 From `task-control.md`:
 
-- **Only one orchestrator drives a project at a time.** A crashed instance can auto-resume, so a
+- **Only one driver (the main session or the orchestrator) works a project at a time.** A crashed instance can auto-resume, so a
   replacement verifies the old one is terminated, never presumes it, before dispatching anything.
 - **A silent stall is a crash.** Every wait has a deadline, and a supervisor treats prolonged
   silence as a crash and resumes from file state.
@@ -277,7 +278,7 @@ Before the first dispatch after a crash, reconcile:
 
 ### The MISSION COMPLETE marker
 
-A finished orchestrator sitting idle and a crashed one look the same: silence. Re-dispatching a
+A finished driver sitting idle and a crashed one look the same: silence. Re-dispatching a
 finished mission duplicates work; abandoning a crashed one loses it. So close-out leaves a mark on
 disk:
 
@@ -338,7 +339,7 @@ Midway through a fourth change, the IDE process is killed.
 | | The archive entry: the exact dispatch prompt and the last completed response |
 | | Uncommitted changes saved to disk, visible to `git status` |
 
-**The recovery.** A fresh orchestrator runs `task.py resume` and finds `TASK-014` before it accepts
+**The recovery.** A fresh session runs `task.py resume` and finds `TASK-014` before it accepts
 anything new. It confirms the old process is dead, runs `/task-resume TASK-014` and reads the
 digest. `git status`, `git diff`, `git log` and `git worktree list` show the worktree intact, two
 commits, one uncommitted hunk. It logs an incident row, adopts the hunk, and continues from the
@@ -360,7 +361,7 @@ Every claim above traces to a file in this repository:
 - `harness-bootstrap/assets/claude/rules/task-tracking.md` - task files as the record, the gate
   evidence rule, the post-compaction step.
 - `harness-bootstrap/assets/claude/rules/00-overview.md` - the rule-loading contract.
-- `harness-bootstrap/assets/claude/agents/orchestrator.md` - the session-start scan, the archive
+- `harness-bootstrap/assets/claude/agents/orchestrator.md` - team pack: the session-start scan, the archive
   reconciliation, the close-out marker.
 - `harness-bootstrap/assets/claude/agents/history-tracker.md` - who reads the archive.
 - `harness-bootstrap/assets/docs/templates/TASK.md` - the task file and its session log.

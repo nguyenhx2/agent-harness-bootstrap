@@ -7,9 +7,11 @@ beside this file: GENERATED from shared/scaffold_engine.py by scripts/build_plug
 to it is made once, under shared/, never in the copy.
 
 Copies the spec section templates into a target repo, substituting {{VARS}} and
-resolving conditional blocks. Never overwrites an existing file unless --force:
-existing files are reported as KEPT (identical) or CONFLICT (differs), which is
-what reconciliation on an existing spec set needs.
+resolving conditional blocks. Never overwrites a file somebody edited unless --force.
+What it wrote it knows from its own section of .claude/harness.json
+(scaffold_engine.Record): a file that still matches its entry is UPDATED, any other
+that differs is a CONFLICT and stays, which is what reconciliation on an existing
+spec set needs.
 
 All or nothing. A run first PLANS every file (destination, bytes, mode) and
 VALIDATES the plan - unresolved variables in a path or a body, a destination
@@ -76,11 +78,12 @@ from pathlib import Path
 # self-contained when installed alone.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from scaffold_engine import (  # noqa: E402,F401  (re-exported: tests and tools reach them here)
-    BLOCK_RE, EXEC_BITS, JOURNAL, VAR_RE, Planned, ScaffoldError, resolve_blocks, rollback,
-    substitute, verbatim_payload, within,
+    BLOCK_RE, EXEC_BITS, JOURNAL, VAR_RE, Planned, Record, ScaffoldError, digest, resolve_blocks,
+    rollback, skill_version, substitute, verbatim_payload, within,
 )
 import scaffold_engine as _engine  # noqa: E402
 
+SKILL = "spec-builder"
 STAGE_PREFIX = ".spec-builder-stage-"
 
 
@@ -505,7 +508,11 @@ def main() -> int:
             refuse_selection(target, problems, optional_sections)
             return 1
 
+    record = Record(target, SKILL)
+    if record.unreadable:
+        print(f"WARNING: {record.note()}")
     added: list[str] = []
+    updated: list[str] = []
     kept: list[str] = []
     conflicts: list[str] = []
     skipped: list[str] = []
@@ -606,14 +613,22 @@ def main() -> int:
                 continue
             if dest.exists():
                 existing = dest.read_bytes()
-                if existing == payload:
+                if digest(existing) == digest(payload):
                     kept.append(dest_rel)
+                    record.put(dest_rel, payload)
                     continue
-                conflicts.append(dest_rel)
-                if not args.force:
-                    continue
+                # A link is the user's arrangement, so it is never replaced on their behalf.
+                if record.wrote(dest_rel, existing) and not dest.is_symlink():
+                    updated.append(dest_rel)
+                else:
+                    conflicts.append(dest_rel)
+                    if not args.force:
+                        continue
+            else:
+                added.append(dest_rel)
 
             plan.append(Planned(dest_rel, dest, payload, bool(entry.get("exec"))))
+            record.put(dest_rel, payload)
 
     # ---- validate: any problem refuses the whole run, so nothing is half-written ----
     if all_missing or problems:
@@ -628,7 +643,10 @@ def main() -> int:
                  else "."), file=sys.stderr)
         return 1
 
-    # ---- stage and apply ----
+    # ---- the record goes in with the files it describes, then stage and apply ----
+    recorded = record.planned(skill_version(assets), record.flags if args.only else flags)
+    if recorded:
+        plan.append(recorded)
     if not args.dry_run:
         try:
             apply_plan(plan, target)
@@ -636,7 +654,6 @@ def main() -> int:
             print(f"FAIL: could not write the spec set ({type(e).__name__}: {e}). Every file "
                   f"this run had moved into place was rolled back.", file=sys.stderr)
             return 2
-    added = [f.rel for f in plan]
 
     # ---- report -------------------------------------------------------------
     def show(label: str, items: list[str]) -> None:
@@ -648,6 +665,8 @@ def main() -> int:
 
     verb = "WOULD ADD" if args.dry_run else "ADDED"
     show(verb, added)
+    show(("WOULD UPDATE" if args.dry_run else "UPDATED")
+         + " (still as the scaffolder wrote it, so nothing of yours was in it)", updated)
     show("KEPT (already identical)", kept)
     show("DISABLED (respected - listed in .claude/disabled.json, not re-added)", disabled_skips)
     show("CONFLICT (exists and differs - not written)" if not args.force
@@ -667,7 +686,7 @@ def main() -> int:
               f"{' ...' if len(skipped) > 8 else ''}")
 
     print(
-        f"\nSummary: {len(added)} written, {len(kept)} kept, "
+        f"\nSummary: {len(added)} written, {len(updated)} updated, {len(kept)} kept, "
         f"{len(conflicts)} conflict, {len(skipped)} skipped by flags, "
         f"{len(disabled_skips)} disabled."
     )

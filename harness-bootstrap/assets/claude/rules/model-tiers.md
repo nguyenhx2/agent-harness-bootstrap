@@ -24,8 +24,8 @@ tier - not analogy or habit - decides which model each seat gets.
 {{/IF_TEAM_PACK}}{{#IF_SOLO_REVIEW}}| Judgment | Review gate, quality and security in one pass | `reviewer` (high) | `opus` |
 {{/IF_SOLO_REVIEW}}{{^IF_SOLO_REVIEW}}| Judgment | Review gate, code quality | `code-reviewer` (high) | `opus` |
 | Judgment | Review gate, security | `security-reviewer` (high) | `opus` |
-{{/IF_SOLO_REVIEW}}| Implementation | Code against a settled contract | `<domain>-dev` (medium) | `sonnet` |
-{{#IF_TEAM_PACK}}{{#IF_TESTS}}| Implementation | Tests against stated criteria | `qa-test` (medium) | `sonnet` |
+{{/IF_SOLO_REVIEW}}{{#IF_TEAM_PACK}}| Implementation | Code against a settled contract | `<domain>-dev` (medium) | `sonnet` |
+{{#IF_TESTS}}| Implementation | Tests against stated criteria | `qa-test` (medium) | `sonnet` |
 {{/IF_TESTS}}{{/IF_TEAM_PACK}}{{#IF_DB}}{{#IF_TEAM_PACK}}| Implementation | Schema and data model | `data-modeler` (high) | `sonnet` |
 {{/IF_TEAM_PACK}}{{#IF_DB_ENGINEER}}| Implementation | Migrations and queries | `db-engineer` (medium) | `sonnet` |
 {{/IF_DB_ENGINEER}}{{#IF_DB_SEEDER}}| Mechanical | Synthetic seed data | `db-seeder` (low) | `haiku` |
@@ -50,7 +50,8 @@ effort in brackets is each seat's `effort:` line; change it here first, like the
 
 Seats this project did not field carry no row; the tier is the contract, the names are just this
 roster's instantiation of it. A new agent is classified by the tier definitions under the table, not by
-analogy to the closest-sounding name.
+analogy to the closest-sounding name.{{#IF_PURPOSE_CODE}}{{^IF_TEAM_PACK}} A dev seat the team adds needs none while it keeps the
+Implementation default: `<domain>-dev` (medium), `sonnet`.{{/IF_TEAM_PACK}}{{/IF_PURPOSE_CODE}}
 
 **Changing provider, or moving a seat between tiers, starts as an edit to THIS table.** The
 frontmatter sweep that follows is mechanical because the table says exactly which seats move; without

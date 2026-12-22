@@ -10,11 +10,14 @@ renders it, scores it, and lets you switch parts of it off.
 ## Install
 
 Prebuilt binaries for Windows, macOS and Linux, with checksums, are attached to
-[every release](https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest). Or build from
-source:
+[every release](https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest): a Windows
+per-user installer, a plain archive per platform and a portable archive per platform. There is no
+macOS `.app` bundle and no Linux AppImage. The programs are not code-signed, so the first start
+warns. Or build from source:
 
 ```bash
-cargo install --path tools/harness-view
+cargo install --locked --path tools/harness-view/crates/hv-cli   # harness-view
+cargo install --locked --path tools/harness-view/crates/hv-app   # harness-view-app
 ```
 
 Each release carries two programs: `harness-view-app`, the desktop window (double-click it, or run
@@ -60,13 +63,29 @@ app is the one that can fail a build.
 
 - **Flow** lays the control plane out left to right: rules, hooks and settings, agent seats, the
   merge gate, the human, commands. It answers "how is a change kept in check" in one screen.
-- **Graph** is the same data as a force layout, for clusters rather than order.
+- **Force** is the same data as a force layout, for clusters rather than order.
 - **Plan** appears when the repo has `docs/tasks/master-plan.md`, with each task's board
   status, or `DRIFT` when the board disagrees with itself.
 
 Every node is a file. Click it for the real content, formatted or raw. Selecting an agent also lets
 you edit its `model`, `effort`, `tools` and `description` from pickers, and a command's steps can be
 reordered, switched off or retitled in place.
+
+## The app
+
+Pages: Harness, Assess, Plan, Maps, Activity, Operations, Skills, Settings and About, in English or
+Japanese.
+
+- **Activity** is off until you enable it for a repository. It keeps no prompt, reply or tool output.
+- **Operations** runs only the scripts the app shipped with, never the repository's copy, and shows
+  the plan first.
+- **Skills** installs and updates both skills from the signed release, listing every file first.
+
+## Updating
+
+The app checks for a new release and installs it only when you confirm. From a terminal:
+`harness-view update --check`, `--apply` or `--rollback`. Only a release manifest signed with the
+project's key is accepted.
 
 ## What Assess scores
 

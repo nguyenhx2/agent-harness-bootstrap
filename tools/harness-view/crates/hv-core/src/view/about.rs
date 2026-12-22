@@ -133,6 +133,8 @@ pub struct View {
     pub replaces: Vec<String>,
     /// The kept previous version; empty when there is nothing to roll back to.
     pub previous: String,
+    /// Going back would install a withdrawn version: one sentence saying so, else empty.
+    pub previous_note: String,
     pub can_check: bool,
     pub download_page: String,
     /// Settings: automatic checks.
@@ -201,6 +203,9 @@ pub fn build_view(status: Option<&Status>, config: &Config, operation_running: b
     };
     if st.can_self_update {
         v.previous = st.previous.clone();
+        if st.previous_withdrawn && !v.previous.is_empty() {
+            v.previous_note = trf("Version {} was withdrawn because of a problem.", &[&v.previous]);
+        }
     }
     match &st.phase {
         Phase::Off => {
@@ -259,7 +264,11 @@ pub fn build_view(status: Option<&Status>, config: &Config, operation_running: b
             v.kind = Kind::Installed;
             v.offer = version.clone();
             v.headline = trf("Version {} is installed.", &[version]);
-            v.detail = tr("It starts the next time you open harness-view. The version it replaced is kept for a rollback.");
+            v.detail = if v.previous.is_empty() {
+                tr("It starts the next time you open harness-view.")
+            } else {
+                tr("It starts the next time you open harness-view. The version it replaced is kept for a rollback.")
+            };
         }
         Phase::RolledBack { version } => {
             v.kind = Kind::RolledBack;
@@ -335,7 +344,7 @@ fn sample_offer(withdrawn: bool) -> Offer {
 }
 
 fn preset(phase: Phase, can_self_update: bool, previous: &str) -> View {
-    let st = Status { phase, previous: previous.into(), can_self_update };
+    let st = Status { phase, previous: previous.into(), previous_withdrawn: false, can_self_update };
     let mut v = build_view(Some(&st), &Config::default(), false);
     // Presets never depend on the machine they are drawn on.
     v.target = "x86_64-pc-windows-msvc".into();
@@ -348,7 +357,7 @@ mod tests {
     use super::*;
 
     fn status(phase: Phase, can: bool) -> Status {
-        Status { phase, previous: "1.0.0".into(), can_self_update: can }
+        Status { phase, previous: "1.0.0".into(), previous_withdrawn: false, can_self_update: can }
     }
 
     #[test]
@@ -363,6 +372,19 @@ mod tests {
         assert!(!v.can_install && !v.install_blocked.is_empty());
         let v = build_view(Some(&status(Phase::UpToDate { latest: "1.0.0".into() }, true)), &c, false);
         assert!(!v.can_install && v.status_bar.is_empty());
+    }
+
+    #[test]
+    fn a_rollback_is_promised_only_when_a_version_is_kept_and_a_withdrawn_one_says_so() {
+        let c = Config::default();
+        let mut st = status(Phase::Installed { version: "2.1.0".into() }, true);
+        let v = build_view(Some(&st), &c, false);
+        assert!(v.detail.contains("kept for a rollback") && v.previous_note.is_empty(), "{v:?}");
+        st.previous_withdrawn = true;
+        assert!(build_view(Some(&st), &c, false).previous_note.contains("1.0.0"));
+        st.previous.clear();
+        let v = build_view(Some(&st), &c, false);
+        assert!(!v.detail.contains("rollback") && v.previous_note.is_empty(), "{v:?}");
     }
 
     #[test]

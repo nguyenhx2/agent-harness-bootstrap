@@ -137,7 +137,7 @@ the place to save money ([`cost-model.md`](cost-model.md)).
 | `perf-reviewer` | Performance findings |
 | `reviewer` (or `code-reviewer`) | Maintainability and quality findings |
 | `spec-guardian` (`team_pack`) | RE-PURPOSED: takes over the anchoring from the reviewer |
-| `debugger` (`team_pack`) | Reproduces suspected issues read-only - a PoC in scratch space, never in the repo. Without the pack: the `debug` skill, up to its proposed fix |
+| `debugger` (`team_pack`) | Reproduces suspected issues read-only - a PoC in scratch space, never in the repo. Without the pack: the `root-cause` skill, up to its proposed fix |
 | `history-tracker` | Curates the run archive; in an audit the audit trail is part of the deliverable |
 
 **Intentionally unfilled seats** (`roster.md`'s completeness check requires each to be named):

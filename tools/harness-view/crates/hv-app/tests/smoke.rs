@@ -59,6 +59,18 @@ fn presets_draw_a_window_of_the_asked_size() {
     }
 }
 
+/// Without a display the app names the commands that need none. Linux only: it is the one system
+/// where a test can take the display away.
+#[cfg(target_os = "linux")]
+#[test]
+fn without_a_display_the_app_points_to_the_command_line() {
+    let _sb = Sandbox::new();
+    let out = Command::new(BIN).env_remove("DISPLAY").env_remove("WAYLAND_DISPLAY").env_remove("WAYLAND_SOCKET").output().unwrap();
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(1), "{said}");
+    assert!(said.contains("harness-view scan and harness-view assess"), "{said}");
+}
+
 /// The app itself, portable: its log goes beside it and the per-user folders stay empty.
 #[test]
 #[cfg_attr(not(debug_assertions), ignore = "the dev variables exist only in debug builds")]

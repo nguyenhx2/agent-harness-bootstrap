@@ -169,7 +169,7 @@
         <dl class="record">
           <div><dt>Guardrail eval</dt><dd><b>569/569</b> <span class="u-quiet">per hook flavour, strict hooks on</span></dd></div>
           <div><dt>Licence</dt><dd><b>AGPL-3.0</b> <span class="u-quiet">free for any use</span></dd></div>
-          <div><dt>Latest</dt><dd><b>v1.25.0</b> <span class="u-quiet">binaries attached</span></dd></div>
+          <div><dt>Latest</dt><dd><b>v2.0.0</b> <span class="u-quiet">binaries attached</span></dd></div>
           <div><dt>Port adapter</dt><dd><b>34/34</b> <span class="u-quiet">Cursor and Codex</span></dd></div>
         </dl>
       </div>
@@ -260,7 +260,7 @@
         <li>
           <h3><svg aria-hidden="true"><use href="#i-eye"/></svg>harness-view</h3>
           <p>Reads the result, renders it, scores it, and lets you switch any part off. Because no model
-            is in the loop, a browser and a CI run cannot disagree.</p>
+            is in the loop, the app and a CI run cannot disagree.</p>
         </li>
       </ul>
     </div>
@@ -411,8 +411,8 @@
           <p class="rd__t">Purpose first, then the codebase, then the harness around the contract.</p>
           <ul>
             <li>Seats chosen from 18 agents by purpose and evidence, each with complete frontmatter: model, effort, tools, disallowed tools, turns, memory, isolation, preloaded skills, its own hooks</li>
-            <li>17 rules, 10 of them loaded only on the paths they govern</li>
-            <li>27 hooks and 25 commands, the stricter hooks and the CI gates opt-in</li>
+            <li>18 rules, 11 of them loaded only on the paths they govern</li>
+            <li>27 hooks and 26 commands, the stricter hooks and the CI gates opt-in</li>
           </ul>
           <p class="rd__out"><span>writes</span> .claude/ - agents, rules, hooks, commands, scripts, settings</p>
         </div>
@@ -444,7 +444,7 @@
     <div class="wrap">
       <h2 id="orch-h">Process sized to the change</h2>
       <p class="intro prose">Before anything is dispatched, the change is put in one of four tiers, and the
-        tier decides how much checking it gets. The main session does the work at every tier; the orchestrator is opt-in.</p>
+        tier decides how much checking it gets. The main session does the work at every tier. A code harness installs one seat, the read-only <code>reviewer</code>.</p>
 
       <figure class="tr__fig">
         <div class="plate">
@@ -605,9 +605,9 @@
             <p class="rd__t">It touches schema, auth, money, a public contract, a migration, a deploy or personal data.</p>
             <ul>
               <li>The main session does the work, then the independent read-only reviewer reads it - required, never skipped</li>
-              <li>For a new FR, <code>spec-guardian</code> locks the scope before anything is built</li>
+              <li>For a new FR, <code>/spec-lock</code> fixes the scope and criteria before anything is built</li>
               <li><code>/implement-fr FR-NN</code> is that flow, end to end</li>
-              <li>The orchestrator is opt-in: only when you ask, for a mission across several domains or repositories</li>
+              <li>The orchestrator ships only with the opt-in team pack, for a mission across several domains or repositories</li>
             </ul>
             <p class="rd__out"><span>result</span> tests plus an independent review, and none of it is optional</p>
           </div>
@@ -626,7 +626,7 @@
         </li>
         <li>
           <h3><svg aria-hidden="true"><use href="#i-route"/></svg>Spawns are capped</h3>
-          <p>Only the orchestrator delegates, and how deep and how wide it may fan out is set in
+          <p>No seat delegates on its own: only the main session does, or the orchestrator if you opted into the team pack. How deep and how wide the fan-out may go is set in
             <code>settings.json</code> through <code>CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH</code> and
             <code>CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS</code>, not left to a prompt.</p>
         </li>
@@ -645,13 +645,13 @@
   <section class="sec" id="fit" aria-labelledby="fit-h">
     <div class="wrap">
       <h2 id="fit-h">The roster is sized to the purpose</h2>
-      <p class="intro prose">Code, research, strategy, docs, or a mix. The purpose sets the base; the
-        contract and the modules that exist decide the rest. Pick a repo and watch it resolve.</p>
+      <p class="intro prose">Code, research, strategy, docs, or a mix. A code repo starts with one seat, the
+        read-only reviewer. The team pack and the database seats are opt-in. Pick a repo and watch it resolve.</p>
 
       <!-- Tallies derived with harness-bootstrap/scripts/scaffold.py's own effective_flags() and
-           wanted() over these flag sets: purpose_docs; purpose_strategy; purpose_code;
-           purpose_code+db+tests; purpose_code+db+db_engineer+db_seeder+tests+long+merge_gate.
-           Dev agents are instantiated per module on top and are not among the 18 seats. -->
+           wanted() over these flag sets: purpose_docs; purpose_strategy; purpose_code+db+tests;
+           purpose_code+db+db_engineer+db_seeder+tests+long; the same plus team_pack+merge_gate.
+           Dev agents (team pack only) are instantiated per module on top and are not among the 18 seats. -->
       <figure class="fit">
         <div class="plate">
           <p class="plate__head">Tailor <b>N2</b> <span>evidence in, roster out</span></p>
@@ -663,11 +663,11 @@
             <input type="radio" name="fit" id="fit-2">
             <label for="fit-2"><i class="dot"></i>a strategy repo</label>
             <input type="radio" name="fit" id="fit-3">
-            <label for="fit-3"><i class="dot"></i>one service, no database</label>
+            <label for="fit-3"><i class="dot"></i>web app, a database, tests</label>
             <input type="radio" name="fit" id="fit-4">
-            <label for="fit-4"><i class="dot"></i>web app, a database, tests</label>
+            <label for="fit-4"><i class="dot"></i>monorepo, long-running</label>
             <input type="radio" name="fit" id="fit-5">
-            <label for="fit-5"><i class="dot"></i>monorepo, long-running</label>
+            <label for="fit-5"><i class="dot"></i>the same, with the team pack</label>
           </fieldset>
 
           <svg class="dgm" viewBox="0 0 360 124" style="--on:1" aria-hidden="true" focusable="false">
@@ -695,48 +695,48 @@
           </svg>
 
           <ul class="fit__grid">
-            <li class="seat" data-p="1 2 3 4 5" style="--i:0">orchestrator</li>
+            <li class="seat" data-p="5" style="--i:0">orchestrator</li>
             <li class="seat" data-p="1 2" style="--i:1">checker</li>
             <li class="seat" data-p="1" style="--i:2">writer</li>
-            <li class="seat" data-p="2 5" style="--i:3">researcher</li>
-            <li class="seat" data-p="2 5" style="--i:4">strategist</li>
-            <li class="seat" data-p="3 4 5" style="--i:5">spec-guardian</li>
-            <li class="seat" data-p="3 4 5" style="--i:6">ba-analyst</li>
-            <li class="seat" data-p="3 4 5" style="--i:7">code-reviewer</li>
-            <li class="seat" data-p="3 4 5" style="--i:8">security-reviewer</li>
-            <li class="seat" data-p="3 4 5" style="--i:9">debugger</li>
-            <li class="seat" data-p="3 4 5" style="--i:10">devops</li>
-            <li class="seat" data-p="4 5" style="--i:11">qa-test</li>
-            <li class="seat" data-p="4 5" style="--i:12">data-modeler</li>
-            <li class="seat" data-p="5" style="--i:13">db-engineer</li>
-            <li class="seat" data-p="5" style="--i:14">db-seeder</li>
-            <li class="seat" data-p="5" style="--i:15">history-tracker</li>
+            <li class="seat" data-p="2 4 5" style="--i:3">researcher</li>
+            <li class="seat" data-p="2 4 5" style="--i:4">strategist</li>
+            <li class="seat" data-p="5" style="--i:5">spec-guardian</li>
+            <li class="seat" data-p="5" style="--i:6">ba-analyst</li>
+            <li class="seat" data-p="5" style="--i:7">code-reviewer</li>
+            <li class="seat" data-p="5" style="--i:8">security-reviewer</li>
+            <li class="seat" data-p="5" style="--i:9">debugger</li>
+            <li class="seat" data-p="5" style="--i:10">devops</li>
+            <li class="seat" data-p="5" style="--i:11">qa-test</li>
+            <li class="seat" data-p="5" style="--i:12">data-modeler</li>
+            <li class="seat" data-p="4 5" style="--i:13">db-engineer</li>
+            <li class="seat" data-p="4 5" style="--i:14">db-seeder</li>
+            <li class="seat" data-p="4 5" style="--i:15">history-tracker</li>
             <li class="seat" data-p="5" style="--i:16">merge-manager</li>
-            <li class="seat" data-p="" style="--i:17">reviewer</li>
+            <li class="seat" data-p="3 4" style="--i:17">reviewer</li>
           </ul>
         </div>
 
         <figcaption>
           <div class="rdset">
             <div class="rd" data-rd="1">
-              <p class="tally"><b>3</b> of the 18 seats installed <span class="u-quiet">15 left empty</span></p>
+              <p class="tally"><b>2</b> of the 18 seats installed <span class="u-quiet">16 left empty</span></p>
               <p class="rd__out"><span>because</span> a docs purpose fields a writer and a read-only checker - no code, so no dev, test or code-review seat</p>
             </div>
             <div class="rd" data-rd="2">
-              <p class="tally"><b>4</b> of the 18 seats installed <span class="u-quiet">14 left empty</span></p>
+              <p class="tally"><b>3</b> of the 18 seats installed <span class="u-quiet">15 left empty</span></p>
               <p class="rd__out"><span>because</span> strategy gets the planning pair and a checker that red-teams the recommendation</p>
             </div>
             <div class="rd" data-rd="3">
-              <p class="tally"><b>7</b> of the 18 seats installed <span class="u-quiet">11 left empty</span></p>
-              <p class="rd__out"><span>because</span> nothing in the contract or the tree justifies a database or a test seat, plus one dev agent per real module</p>
+              <p class="tally"><b>1</b> of the 18 seats installed <span class="u-quiet">17 left empty</span></p>
+              <p class="rd__out"><span>because</span> one read-only reviewer covers code, security and acceptance criteria; the main session writes the code, the tests and the migrations</p>
             </div>
             <div class="rd" data-rd="4">
-              <p class="tally"><b>9</b> of the 18 seats installed <span class="u-quiet">9 left empty</span></p>
-              <p class="rd__out"><span>because</span> a database pulls in the data modeler, and choosing tests fields qa-test</p>
+              <p class="tally"><b>6</b> of the 18 seats installed <span class="u-quiet">12 left empty</span></p>
+              <p class="rd__out"><span>because</span> long-running work earns the planning pair and a history tracker, and real database work earns an engineer and a seeder</p>
             </div>
             <div class="rd" data-rd="5">
               <p class="tally"><b>15</b> of the 18 seats installed <span class="u-quiet">3 left empty</span></p>
-              <p class="rd__out"><span>because</span> long-running work earns the planning pair and a history tracker, and parallel PRs earn a merge manager</p>
+              <p class="rd__out"><span>because</span> the team pack adds the orchestrator and the named seats, splits review in two, and parallel PRs can add a merge manager</p>
             </div>
           </div>
 
@@ -747,8 +747,8 @@
                 the ones nobody owns turn into generic advice.</p>
             </li>
             <li>
-              <h3>A run installs 3 to 17 of the 18 seats</h3>
-              <p>Rules are scoped to paths that exist, so 66% of rule content stays out of the default
+              <h3>A run installs 1 to 17 of the 18 seats</h3>
+              <p>Rules are scoped to paths that exist, so 67% of rule content stays out of the default
                 session.</p>
               <p class="src">derived by <code>scripts/check_numbers.py</code> and <code>benchmark/benchmark.py --json</code></p>
             </li>
@@ -850,7 +850,7 @@
           <div class="rd rd--stop" data-rd="3">
             <p class="rd__k">Stopped at layer 3 <b>spawn boundary</b></p>
             <p class="rd__t">A sub-agent tries to spawn another sub-agent.</p>
-            <p class="rd__out"><span>result</span> refused - only the orchestrator delegates, within the caps</p>
+            <p class="rd__out"><span>result</span> refused - a seat does not spawn seats; delegation stays within the caps</p>
           </div>
           <div class="rd" data-rd="4">
             <p class="rd__k">Through all five <b>held for review</b></p>
@@ -905,8 +905,8 @@
   <section class="sec" id="viewer" aria-labelledby="viewer-h">
     <div class="wrap">
       <h2 id="viewer-h">harness-view reads it back</h2>
-      <p class="intro prose">A small Rust binary that reads the harness off disk and shows how it is
-        actually wired. It calls no model and no network, and makes no judgment calls.</p>
+      <p class="intro prose">A native desktop app (Rust and Slint) with a command line beside it. It reads the harness off
+        disk and shows how it is actually wired. It calls no model, and goes online only to fetch releases: the update check, updates and skill installs.</p>
 
       <figure class="vwfig">
       <div class="plate">
@@ -934,8 +934,8 @@
           <text class="n-name" x="36" y="152">.claude/state/harness-graph.json</text>
 
           <rect class="n-box" x="8" y="178" width="104" height="46" rx="3"/>
-          <text class="n-code" x="18" y="195">SERVE</text>
-          <text class="n-name" x="18" y="209">the local UI</text>
+          <text class="n-code" x="18" y="195">APP</text>
+          <text class="n-name" x="18" y="209">the window</text>
           <text class="n-sub" x="18" y="220">flow + graph</text>
 
           <rect class="n-box" x="118" y="178" width="104" height="46" rx="3"/>
@@ -949,17 +949,17 @@
           <text class="n-sub" x="238" y="220">on every change</text>
 
           <rect class="n-box" x="44" y="262" width="252" height="44" rx="3"/>
-          <text class="n-code" x="56" y="279">WRITE BACK - SAME ORIGIN ONLY</text>
+          <text class="n-code" x="56" y="279">WRITE BACK - ON YOUR CLICK</text>
           <text class="n-name" x="56" y="293">toggle / steps / roster</text>
-          <text class="n-sub" x="56" y="303">bound to 127.0.0.1</text>
+          <text class="n-sub" x="56" y="303">bare names, inside the repo</text>
         </svg>
       </div>
       <figcaption class="vw__cap">
         <p><b>Nothing here is a model's opinion.</b> <code>scan</code> writes a byte-stable graph -
-          sorted, no timestamps - and the three commands below it are three readings of that one file.
-          The Assess tab and <code>harness-view assess</code> in CI run the same engine.</p>
-        <p>Every change the page makes goes back through one narrow door: the server binds to
-          <code>127.0.0.1</code>, and every mutating request must be same-origin.</p>
+          sorted, no timestamps - and the app, the score and the watcher are three readings of the same files.
+          The Assess page and <code class="tok">harness-view assess</code> in CI run the same engine.</p>
+        <p>The app opens no network port. A write takes a bare file name, never a path, and a protected
+          control needs its confirmation phrase typed by you.</p>
       </figcaption>
       </figure>
 
@@ -985,15 +985,15 @@
 
       <div class="shots">
         <figure class="shot">
-          <img src="docs/assets/harness-view-flow.png" width="1456" height="790" loading="lazy" decoding="async"
+          <img src="docs/assets/harness-view-flow.png" width="1440" height="900" loading="lazy" decoding="async"
                alt="harness-view Flow view of a real project: rules on the left feeding through hooks into agent seats and converging on a merge gate">
           <figcaption><b>Flow</b> lays the graph out left to right: rules, hooks and settings, the seats,
             the merge gate. Clicking a node traces its connected subgraph. A real harness, not a mock-up:
             219 nodes, 655 edges.</figcaption>
         </figure>
         <figure class="shot">
-          <img src="docs/assets/harness-view-assess.png" width="1456" height="790" loading="lazy" decoding="async"
-               alt="harness-view Assess tab scoring a real harness 99 out of 100, with per-category bars for board health, contract, cost control, docs quality, safety and traceability, and two low findings, each with the fix that clears it">
+          <img src="docs/assets/harness-view-assess.png" width="1440" height="900" loading="lazy" decoding="async"
+               alt="harness-view Assess tab scoring a real harness 98 out of 100, with per-category bars for board health, contract, cost control, docs quality, safety and traceability, and one medium and two low findings, each with the fix that clears it">
           <figcaption><b>Assess</b> is a plain rules engine, scoring a real harness 98/100 with the
             per-category derivation shown. Every deduction names its rule, the evidence and the fix,
             and every finding that names a node can be shown in the graph.</figcaption>
@@ -1005,13 +1005,14 @@
           <h3><svg aria-hidden="true"><use href="#i-term"/></svg>The commands</h3>
         </div>
         <div class="listing">
-          <div class="scroller scroller--code" tabindex="0" role="region" aria-label="harness-view commands"><pre><code>harness-view                              <span class="cmt"># serve the current folder, open a browser</span>
+          <div class="scroller scroller--code" tabindex="0" role="region" aria-label="harness-view commands"><pre><code>harness-view-app    [path]                <span class="cmt"># the window; with no path, a folder picker</span>
 harness-view scan   [path]                <span class="cmt"># write .claude/state/harness-graph.json</span>
-harness-view serve  [path] [--port 7420]  <span class="cmt"># the local UI</span>
 harness-view watch  [path]                <span class="cmt"># rebuild on .claude/, docs/ or .agent-base/ changes</span>
-harness-view assess [path] [--json]       <span class="cmt"># score it; exit 1 on a high finding</span></code></pre></div>
+harness-view assess [path] [--json]       <span class="cmt"># score it; exit 1 on a high finding</span>
+harness-view rubric [--lang ja]           <span class="cmt"># print the rubric behind every score</span>
+harness-view update [--check | --apply | --rollback]  <span class="cmt"># verified self-update</span></code></pre></div>
         </div>
-        <p>Detail, including the safety model and every endpoint:
+        <p><code>harness-view serve</code> was removed in 2.0.0. Detail, including the safety model:
           <a href="https://github.com/nguyenhx2/agent-harness-bootstrap/blob/main/tools/harness-view/README.md">tools/harness-view/README.md</a>.</p>
       </div>
 
@@ -1083,11 +1084,22 @@ unzip agent-harness-bootstrap.zip -d ~/.claude/skills/</code></pre></div>
           <h3><svg aria-hidden="true"><use href="#i-eye"/></svg>The viewer</h3>
           <p class="tag tag--q">Optional</p>
         </div>
-        <p>Each release attaches a standalone executable for Windows, macOS and Linux, with the web UI
-          compiled in. On Windows, drop it into a repo and double-click it. Nothing in the harness
-          requires it.</p>
+        <p>Each <a href="https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest">release</a> attaches
+          the desktop app and the command line for Windows, macOS and Linux, in English and Japanese. Nothing in the
+          harness requires it.</p>
+        <dl class="states">
+          <div><dt>Installer</dt><dd>Windows, per user, no administrator rights: <code class="tok">...-setup.exe</code>.</dd></div>
+          <div><dt>Archive</dt><dd>One per platform. Unpack it and start <code class="tok">harness-view-app</code>.</dd></div>
+          <div><dt>Portable</dt><dd>The <code class="tok">-portable</code> archive keeps settings and data beside the program.</dd></div>
+          <div><dt>Update</dt><dd>In the app or with <code class="tok">harness-view update --apply</code>. The release manifest is
+            signed and checked first, and <code class="tok">--rollback</code> restores the previous version.</dd></div>
+        </dl>
+        <p>The programs are not code-signed, so Windows and macOS warn on the first start. The
+          <a href="https://github.com/nguyenhx2/agent-harness-bootstrap/blob/main/tools/harness-view/README.md#the-first-start-windows-and-macos-warn">README</a>
+          says how to check a download. There is no macOS <code>.app</code> bundle and no Linux AppImage.</p>
         <div class="listing">
-          <div class="scroller scroller--code" tabindex="0" role="region" aria-label="Build harness-view from source"><pre><code>cargo install --path tools/harness-view   <span class="cmt"># or build it yourself</span></code></pre></div>
+          <div class="scroller scroller--code" tabindex="0" role="region" aria-label="Build harness-view from source"><pre><code>cargo install --locked --path tools/harness-view/crates/hv-cli   <span class="cmt"># or build it yourself: harness-view</span>
+cargo install --locked --path tools/harness-view/crates/hv-app   <span class="cmt"># harness-view-app</span></code></pre></div>
         </div>
       </div>
     </div>
@@ -1137,15 +1149,17 @@ unzip agent-harness-bootstrap.zip -d ~/.claude/skills/</code></pre></div>
 /harness-bootstrap:harness-update                          <span class="cmt"># the harness in this repo</span></code></pre></div>
         </div>
         <p>The update re-reads the code, re-runs the scaffolder against your recorded answers, and
-          reports every file in one of three states:</p>
+          reports every file by state:</p>
         <dl class="states">
           <div><dt>ADDED</dt><dd>New in the newer skill version. Written in.</dd></div>
           <div><dt>KEPT</dt><dd>Identical on both sides. Left alone.</dd></div>
           <div><dt>CONFLICT</dt><dd>You edited it. It stays as you had it and joins a queue you resolve
             one file at a time.</dd></div>
+          <div><dt>RETIRED</dt><dd>No longer shipped, such as the old graph scanner. Reported, never deleted.</dd></div>
         </dl>
         <p>A control you switched off stays off, and authored content such as agent scopes and
-          <code>coding-standards.md</code> is reached only through that queue.</p>
+          <code>coding-standards.md</code> is reached only through that queue. A harness built before 2.0
+          keeps every seat it has; <code class="tok">--prune team_pack</code> moves it to the one-reviewer roster, as a dry run first.</p>
       </div>
     </div>
   </section>
@@ -1177,7 +1191,7 @@ unzip agent-harness-bootstrap.zip -d ~/.claude/skills/</code></pre></div>
         <li>
           <h3><svg aria-hidden="true"><use href="#i-book"/></svg>/new-skill</h3>
           <p>Decide whether a recurring workflow should be a skill at all. If it should: scaffold it from
-            the template, write six kinds of trigger case, lint it with <code>skill-check.py</code>.</p>
+            the template, write six kinds of trigger case, lint it with <code class="tok">skill-check.py</code>.</p>
         </li>
         <li>
           <h3><svg aria-hidden="true"><use href="#i-steps"/></svg>/skill-wire</h3>
@@ -1201,8 +1215,8 @@ unzip agent-harness-bootstrap.zip -d ~/.claude/skills/</code></pre></div>
         </li>
       </ul>
 
-      <p class="note">None of them will give a reviewer write access, let a seat other than the
-        orchestrator spawn, or remove the review gate.</p>
+      <p class="note">None of them will give a reviewer write access, give a seat the right to spawn (only the
+        team pack's orchestrator has it), or remove the review gate.</p>
     </div>
   </section>
 

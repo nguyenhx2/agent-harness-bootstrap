@@ -3,7 +3,7 @@
 **English** · [日本語](README.ja.md)
 
 A standalone, deterministic analyzer for a repo that ran the `harness-bootstrap`
-skill. It reads `.claude/` (agents, rules, commands, hooks, settings), the task
+skill. It reads `.claude/` (agents, rules, review checklists, commands, hooks, settings), the task
 board and the code graph, and shows how everything is wired together. No AI
 involved - it only reads files and reports relationships.
 
@@ -137,18 +137,36 @@ repository at a time, and recently opened folders are listed for one-click
 return. A folder with no `.claude/` is reported in the window rather than shown
 as an empty graph.
 
+### The app's pages
+
+| Page | What it does |
+|---|---|
+| Harness | The Flow and Graph views, the file preview, the toggles and the editors |
+| Assess | The score, what to fix first, what changed since the last check, and the rubric |
+| Plan | The master plan. Listed only when the repository has `docs/tasks/master-plan.md` |
+| Maps | The code graph, the docs graph and the written harness graph file |
+| Activity | What the harness and Claude Code did. Off until you enable it for a repository; it keeps no prompt, reply or tool output, and nothing leaves the machine |
+| Operations | Checks and maintenance from a closed list. The app runs only the scripts it shipped with, never the repository's copy, and shows the plan first |
+| Skills | The installed copies of both skills, with install and update from the signed release |
+| Settings, About | Language, theme, renderer, data folder, updates and licences |
+
+The app speaks English and Japanese. It checks for updates at start and every four hours, and installs
+one only when you confirm; `HARNESS_VIEW_NO_UPDATE=1` turns the check off. The same update runs from
+the command line with `harness-view update`.
+
 ### Coming from `harness-view serve` (1.x)
 
 2.0.0 removed `serve`. `harness-view serve` and a bare `harness-view` now print
 one line (`serve was removed in 2.0.0 - start harness-view-app instead`) and
-exit 2. Remote use through a forwarded port (SSH, devcontainer, Codespaces) has
+exit 2; double-clicked on Windows, `harness-view` opens the app. Remote use through a forwarded port (SSH, devcontainer, Codespaces) has
 no replacement; the command line covers the headless cases. The full list is in
 the [changelog](CHANGELOG.md).
 
 ### 3. Build from source (needs Rust)
 
 ```
-cargo install --path tools/harness-view
+cargo install --locked --path tools/harness-view/crates/hv-cli   # harness-view
+cargo install --locked --path tools/harness-view/crates/hv-app   # harness-view-app
 ```
 
 ### Everyday invocations
@@ -224,13 +242,15 @@ harness-view: rebuilt (219 nodes, 655 edges)
   sorted edges, sorted keys, no timestamps.
 - The app renders two views of the same graph on its Harness page: **Flow**
   (layered left to right: rules -> hooks and settings -> agents -> merge-request
-  gate -> human -> commands, with edge-type labels) and **Graph** (force-directed).
+  gate -> human -> commands, with edge-type labels) and **Force** (force-directed).
   The legend toggles node types; modules, tasks and scripts are hidden by default.
   The graph follows file changes by itself, and leaves the layout and zoom alone
-  when nothing changed. Selecting a node traces its connected subgraph: the node,
-  its neighbours and the edges between any two of them stay lit while everything
-  unrelated fades back. Hooks carry a badge for the event they fire on (`PRE`,
-  `POST`, `PERM`, `PROMPT`, `START`, `STOP`, `SUB-`, `COMPACT`, ...), tool-gating
+  when nothing changed. Edges are faint until you point at a node, which lights
+  its own; selecting it keeps the node, its neighbours and the edges between them
+  and it lit while everything else fades back. A graph too wide for the panel at a
+  readable size opens on whole columns, and "More to the right" shows the rest.
+  Hooks carry a badge for the event they fire on (`PRE`, `POST`, `PERM`,
+  `PROMPT`, `START`, `STOP`, `SUB STOP`, `COMPACT`, ...), tool-gating
   hooks in red; tasks carry their board status, or `DRIFT` when the board
   disagrees with itself; a disabled item is dashed, red-bordered and struck
   through. A **Plan** page appears only when the repo has
@@ -255,10 +275,9 @@ Every finding is action-oriented. It names:
 - the **evidence**: `file:line` - the key's own line, or the closing `---` where a
   missing key belongs
 - **why** it matters, and the concrete **fix**: a command or an exact edit
-- where it is safe, a **one-click fix** through the roster editor's write path
-  (pin a model, set an effort, give a seat an explicit tool list, strip write
-  tools from a reviewer, drop a bare `Agent`). It is offered only when the agent
-  editor would accept the edit, and the app asks before it writes.
+- the **place**: "Show in the harness" opens the node in the graph. A seat's model,
+  effort and tools can be changed there in the roster editor, which asks before it
+  writes. With `--json`, a fix that editor would accept is also in the finding's `action`.
 
 ```
 $ harness-view assess tools/harness-view/tests/fixture
@@ -288,15 +307,14 @@ harness assessment: .../tools/harness-view/tests/fixture
 ### Fix these first
 
 The worklist groups findings by rule and orders the rules by **weight x count /
-effort** (effort 1 = one click or one line, 2 = a small edit, 3 = a decision or a
-new file). Each card says what full marks means, how to get there, how many
-one-click fixes it has, and what the overall score would be with that rule
+effort** (effort 1 = one line, 2 = a small edit, 3 = a decision or a
+new file). Each card says what full marks means, how to get there, and what the overall score would be with that rule
 cleared. The Assess page shows the top three and folds the rest.
 
 ### What changed since the last check
 
-The app keeps the previous assessment of each root in memory. Re-checking -
-after a one-click fix, or after you edited files by hand - shows the score
+The app keeps the previous assessment of each root in memory. Re-checking after
+an edit shows the score
 before and after, the findings fixed, the findings new, and the graph nodes added
 or removed. Nothing is written into the repository. In CI, `--since` does the
 same with a saved JSON file.
@@ -357,7 +375,7 @@ Safety model, in two tiers:
 
 **HARD** - the `protect-secrets`, `guard-agent-spawn` and `protect-harness` hooks, the
 `security-privacy` and `agent-guardrails` rules, the `/review-changes` and `/spec-lock` commands,
-and the `orchestrator`, `code-reviewer`, `security-reviewer`, `reviewer` and
+and the `orchestrator`, `code-reviewer`, `security-reviewer`, `reviewer`, `checker` and
 `spec-guardian` seats. Refused unless the operation carries
 `confirm_hard` holding the literal phrase `disable <name>`. The app prompts for
 it and uses what was typed, byte for byte: nothing is trimmed or case-folded, so
@@ -368,7 +386,7 @@ behalf; in the app there is no model in the loop at all, so the human typing
 it *is* the gate rather than a proxy for it.
 
 **SOFT** - the `guard-main-commit`, `check-commit-msg` and `protect-adr` hooks,
-the `ai-governance` rule, and **every** agent seat (by category, not by name: the
+the `ai-governance` and `ci` rules, and **every** agent seat (by category, not by name: the
 orchestrator's routing table still lists it). Refused until the
 operation carries `confirm_soft: true`; the app asks for that explicitly. A HARD
 seat needs both flags, because it is in both tiers.
@@ -519,7 +537,7 @@ remember that choice separately.
 ```
 cargo test --workspace --locked   # scanner fixtures, determinism, golden CLI output,
                                   # toggle round trips, step parser, the orchestrator-kit fixture
-cargo build --release
+cargo build --release -p harness-view -p harness-view-app
 ```
 
 Dependencies are deliberately small and auditable; the full list with licences

@@ -162,11 +162,20 @@ fn manifest(args: &[String]) -> Result<()> {
     }
     // What the client will read must be what was written: parse it back with the client's rules.
     let bytes = m.to_bytes();
-    Manifest::parse(&bytes).map_err(|r| anyhow::anyhow!("the manifest would be refused: {r:?}"))?;
+    known_kinds(&Manifest::parse(&bytes).map_err(|r| anyhow::anyhow!("the manifest would be refused: {r:?}"))?)?;
     let out = a.get("-o").unwrap_or("manifest.json");
     std::fs::write(out, &bytes).with_context(|| format!("write {out}"))?;
     println!("hv-release: wrote {out} ({} artifacts, version {version})", m.artifacts.len());
     Ok(())
+}
+
+/// A release lists only kinds this version knows. The client ignores an unknown one, so without
+/// this a mistyped `kind` would ship and the download it names would never be found.
+fn known_kinds(m: &Manifest) -> Result<()> {
+    match m.unknown_kind() {
+        Some(a) => bail!("{}: {:?} is not a kind of artifact this version knows", a.asset, a.kind),
+        None => Ok(()),
+    }
 }
 
 fn secret(a: &Args) -> Result<minisign::SecretKey> {
@@ -188,6 +197,7 @@ fn sign(args: &[String]) -> Result<()> {
     let file = a.file()?;
     let bytes = std::fs::read(&file).with_context(|| format!("read {}", file.display()))?;
     let m = Manifest::parse(&bytes).map_err(|r| anyhow::anyhow!("not a manifest: {r:?}"))?;
+    known_kinds(&m)?;
     let sk = secret(&a)?;
     // No timestamp in the trusted comment (repo invariant 4): the same manifest gets the same text.
     let comment = format!("harness-view {} manifest", m.version);
@@ -212,6 +222,7 @@ fn verify_cmd(args: &[String]) -> Result<()> {
         None => verify::verify(&bytes, &sig, &keys).and_then(|_| Manifest::parse(&bytes)),
     }
     .map_err(|r| anyhow::anyhow!("refused: {}", r.describe()))?;
+    known_kinds(&m)?;
     if let Some(dir) = a.get("--dir") {
         for art in &m.artifacts {
             let (sha256, size) = digest(&Path::new(dir).join(&art.asset))?;

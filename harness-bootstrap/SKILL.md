@@ -1,6 +1,6 @@
 ---
 name: harness-bootstrap
-version: 1.25.0
+version: 2.0.0
 description: Bootstraps, standardizes or re-runs the AI-agent harness for a repo - analyzes the existing source first, then generates the .claude folder (agents, path-scoped rules, commands, hooks, settings.json), the docs tree and AGENTS.md + CLAUDE.md. Covers code repos and repos dedicated to research, strategy or documentation, plus a read-only audit mode beside untouched source. Use when the user asks to "set up base", "thiet lap base coding", "chuan hoa claude folder", "chuan hoa source thanh claude ready", "khoi tao workspace cho AI agents", "set up agents for this repo", or adopts a project that should follow the standard structure. Not for writing a specification set - that is spec-builder.
 allowed-tools: Bash(python:*), Bash(python3:*), Bash(git:*), Read, Write, Edit, Grep, Glob, AskUserQuestion, Agent, WebSearch
 ---
@@ -86,13 +86,14 @@ then `ui`, `db`, `db_engineer`, `db_seeder`, `ai`, `audit`, `tdd`, `ddd`, `light
 `ci_deploy`, `ci_ts`, `ci_py`, `ci_go`, `ci_rust`, `target_cursor`, `target_codex`, `mixed_os`.
 What each one ships is in intake's vars table. The scaffolder refuses code-only flags without
 `purpose_code`, `gh_sync` without `pr_cli` on GitHub, `gh_sync_ci` without `gh_sync`, a `ci_*` flag
-without `ci`, `merge_gate` without `team_pack`, and derives `checker` itself.
+without `ci`, `merge_gate` without `team_pack`; it derives `checker` and ignores `solo_review`.
 
 Each `modules` entry renders a module `CLAUDE.md` (owner, scope, local invariants, commands; 40 lines
 at most), loaded only when files there are read. Put module- and path-specific guidance there or in
 a path-scoped rule, never in the root files.
 
-The scaffolder **never overwrites a file**: it reports `ADDED`, `KEPT` (identical) or `CONFLICT`.
+The scaffolder **never overwrites an edited file**: it reports `ADDED`, `UPDATED` (nobody edited it),
+`KEPT` (identical) or `CONFLICT`. It knows by `.claude/harness.json`, its committed record of what it wrote.
 **CONFLICT is the brownfield reconciliation queue, not an error** - resolve each by hand and never
 delete what the user wrote without asking. An unresolved `{{VAR}}` fails the run. Without Python,
 copy the assets and substitute by hand, say so, and fix Python.

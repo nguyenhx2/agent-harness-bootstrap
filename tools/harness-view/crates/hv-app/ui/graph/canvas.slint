@@ -54,6 +54,8 @@ export component GraphCanvas inherits Rectangle {
     in-out property <length> drag-dy;
 
     callback select(string);
+    // The node under the pointer once it rests there, "" when it leaves.
+    callback hover(string);
     callback activate(string);
     callback escape();
     // "left", "right", "up" or "down".
@@ -71,6 +73,12 @@ export component GraphCanvas inherits Rectangle {
     property <length> start-y;
     property <bool> panned;
     property <bool> pulse;
+    // The part of the panel the graph is drawn in; the control row takes the rest.
+    property <length> stage-height: max(0px, root.height - 37px);
+    // How much of the picture lies right of the panel.
+    property <length> beyond: root.pan-x + root.content-width * root.zoom * 1px - root.width;
+    property <string> hovering;
+    property <string> hover-sent;
 
     clip: true;
     background: Theme.dark ? #1a1a1a : #fbfbfb;
@@ -81,7 +89,7 @@ export component GraphCanvas inherits Rectangle {
     accessible-label: @tr("Graph");
 
     public function fit() {
-        let f = GraphFit.fit(root.content-width, root.content-height, root.width / 1px, root.height / 1px, root.flow);
+        let f = GraphFit.fit(root.content-width, root.content-height, root.width / 1px, root.stage-height / 1px, root.flow);
         if (!f.ok) {
             return;
         }
@@ -90,6 +98,12 @@ export component GraphCanvas inherits Rectangle {
         root.pan-y = f.pan-y * 1px;
         root.touched = false;
         root.notify();
+    }
+
+    // One panel to the right (-1) or back (1), never past an end of the picture.
+    function page(way: int) {
+        root.touched = true;
+        root.pan-x = way < 0 ? root.pan-x - min(root.width, root.beyond) : min(0px, root.pan-x + root.width);
     }
 
     public function zoom-by(f: float, cx: length, cy: length) {
@@ -101,7 +115,7 @@ export component GraphCanvas inherits Rectangle {
     }
 
     function notify() {
-        root.viewport(-root.pan-x / root.zoom / 1px, -root.pan-y / root.zoom / 1px, root.width / 1px, root.height / 1px, root.zoom);
+        root.viewport(-root.pan-x / root.zoom / 1px, -root.pan-y / root.zoom / 1px, root.width / 1px, root.stage-height / 1px, root.zoom);
     }
 
     init => {
@@ -143,7 +157,21 @@ export component GraphCanvas inherits Rectangle {
         }
     }
 
+    // A pointer crossing the graph must not light every node on its way.
+    Timer {
+        interval: 60ms;
+        running: root.hovering != root.hover-sent;
+        triggered => {
+            root.hover-sent = root.hovering;
+            root.hover(root.hovering);
+        }
+    }
+
     keys := FocusScope {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.stage-height;
         key-pressed(e) => {
             InputMode.keyboard = true;
             if (e.text == Key.LeftArrow) { root.step("left"); return accept; }
@@ -151,8 +179,8 @@ export component GraphCanvas inherits Rectangle {
             if (e.text == Key.UpArrow) { root.step("up"); return accept; }
             if (e.text == Key.DownArrow) { root.step("down"); return accept; }
             if (e.text == Key.Escape) { root.escape(); return accept; }
-            if (e.text == "+" || e.text == "=") { root.zoom-by(1.2, root.width / 2, root.height / 2); return accept; }
-            if (e.text == "-") { root.zoom-by(1 / 1.2, root.width / 2, root.height / 2); return accept; }
+            if (e.text == "+" || e.text == "=") { root.zoom-by(1.2, root.width / 2, root.stage-height / 2); return accept; }
+            if (e.text == "-") { root.zoom-by(1 / 1.2, root.width / 2, root.stage-height / 2); return accept; }
             if (e.text == "0") { root.fit(); return accept; }
             reject
         }
@@ -196,11 +224,11 @@ export component GraphCanvas inherits Rectangle {
             x: 0;
             y: 0;
             width: root.width;
-            height: root.height;
+            height: root.stage-height;
             viewbox-x: -root.pan-x / root.zoom / 1px;
             viewbox-y: -root.pan-y / root.zoom / 1px;
             viewbox-width: root.width / root.zoom / 1px;
-            viewbox-height: root.height / root.zoom / 1px;
+            viewbox-height: root.stage-height / root.zoom / 1px;
             clip: true;
             commands: e.commands;
             fill: transparent;
@@ -239,6 +267,13 @@ export component GraphCanvas inherits Rectangle {
             }
             TouchArea {
                 mouse-cursor: pointer;
+                changed has-hover => {
+                    if (self.has-hover) {
+                        root.hovering = n.id;
+                    } else if (root.hovering == n.id) {
+                        root.hovering = "";
+                    }
+                }
                 pointer-event(e) => {
                     if (e.kind == PointerEventKind.down) {
                         root.drag-id = n.id;
@@ -300,36 +335,50 @@ export component GraphCanvas inherits Rectangle {
                 }
             }
         }
+    }
 
-        // Zoom controls, bottom right, on a surface so they stay readable over the graph.
+    // The controls have a row of their own, so they never cover a node.
+    Rectangle {
+        x: 0;
+        y: stage-height;
+        width: root.width;
+        height: root.height - stage-height;
+        background: Theme.surface;
         Rectangle {
-            x: root.width - self.width - 8px;
-            y: root.height - self.height - 8px;
-            width: controls.preferred-width;
-            height: controls.preferred-height;
-            background: Theme.surface.with-alpha(0.92);
-            border-radius: 6px;
-            border-width: 1px;
-            border-color: Theme.card-border;
-            controls := HorizontalLayout {
-            padding: 2px;
+            y: 0;
+            height: 1px;
+            background: Theme.card-border;
+        }
+        HorizontalLayout {
+            padding: 4px;
             spacing: 2px;
+            if root.pan-x < -4px: ActBtn {
+                kind: "subtle";
+                text: @tr("Back to the left");
+                clicked => { root.page(1); }
+            }
+            if root.beyond > 4px: ActBtn {
+                kind: "subtle";
+                text: @tr("More to the right");
+                clicked => { root.page(-1); }
+            }
+            Rectangle { horizontal-stretch: 1; }
             ActBtn {
                 kind: "subtle";
                 text: "+";
                 tip: @tr("Zoom in (+)");
-                clicked => { root.zoom-by(1.2, root.width / 2, root.height / 2); }
+                clicked => { root.zoom-by(1.2, root.width / 2, root.stage-height / 2); }
             }
             ActBtn {
                 kind: "subtle";
                 text: "-";
                 tip: @tr("Zoom out (-)");
-                clicked => { root.zoom-by(1 / 1.2, root.width / 2, root.height / 2); }
+                clicked => { root.zoom-by(1 / 1.2, root.width / 2, root.stage-height / 2); }
             }
             ActBtn {
                 kind: "subtle";
                 text: @tr("Fit");
-                tip: @tr("Fit the whole graph (0)");
+                tip: @tr("Fit the graph to the panel, with labels you can read (0)");
                 clicked => { root.fit(); }
             }
             if root.draggable: ActBtn {
@@ -338,13 +387,12 @@ export component GraphCanvas inherits Rectangle {
                 tip: @tr("Put every dragged node back where the layout places it");
                 clicked => { root.reset-positions(); }
             }
-            }
         }
+    }
 
-        if keys.has-focus && InputMode.keyboard: Rectangle {
-            border-width: Theme.focus-ring-width;
-            border-radius: 8px;
-            border-color: Theme.focus-ring;
-        }
+    if keys.has-focus && InputMode.keyboard: Rectangle {
+        border-width: Theme.focus-ring-width;
+        border-radius: 8px;
+        border-color: Theme.focus-ring;
     }
 }

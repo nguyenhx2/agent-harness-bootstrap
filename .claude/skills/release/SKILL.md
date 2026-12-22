@@ -50,7 +50,7 @@ already pushed - a tag with no release behind it. `validate_release.py` checks b
 `.claude-plugin/marketplace.json` is bumped by hand; without it plugin users never receive the
 release. `docs/assets/CAPTURED.json` is not typed: it records which version the UI screenshots were
 captured from, so retake the screenshots from a build of X.Y.Z with
-`scripts/capture/capture-screens.mjs` and let that script write the file. `plugins/` and each
+`py -3.13 scripts/capture/capture_screens.py <sample repository> --build` and let that script write the file. `plugins/` and each
 skill's `.claude-plugin/plugin.json` are generated in step 2.
 
 **2. Write the CHANGELOG entries, then rebuild the plugin tree.** The release body is

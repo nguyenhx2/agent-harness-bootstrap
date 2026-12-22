@@ -1,5 +1,5 @@
 ---
-name: debug
+name: root-cause
 description: Use when a test, CI job or run fails and the cause is not in the file that failed. Not for a failure whose cause is already plain: fix that directly.
 ---
 

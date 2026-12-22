@@ -84,8 +84,8 @@ paths:
 
 セッションが実際に読み込む量は、ルール数からの推定ではなく測定値です。`scripts/measure_context.py` が
 ハーネスをスキャフォールドし、セッション開始時に読まれるものをバイトとトークンで合計します。既定の
-スキャフォールドでセッション開始時に読み込むのは 20,938 バイト、約 5,816 トークンです。v1.23.0 は約 8,421
-トークンだったので、31% 減りました。各ルールの置き場所を 1 か所にし、フックの README をリファレンスから分け、
+スキャフォールドでセッション開始時に読み込むのは 20,751 バイト、約 5,764 トークンです。v1.23.0 は約 8,421
+トークンだったので、32% 減りました。各ルールの置き場所を 1 か所にし、フックの README をリファレンスから分け、
 コマンドとエージェントの説明を削り、コードのハーネスが既定で 1 席だけを入れるようにしたためです。最初にソースへ触れた時点で、さらに約 2,779 トークンが加わります。
 v1.24.0 では約 13,100 トークンでした。パススコープ付きのルールには書くときに必要なことだけを残し、レビュー用の
 チェックリストはレビュー担当の席が読む `.claude/review/` に置いています。
@@ -164,7 +164,7 @@ stateDiagram-v2
   壊しうる監査証跡は、いずれ無効にされます。
 
 `history-tracker` (`haiku`、`effort: low`、`maxTurns: 10`) がアーカイブを読み、空白を埋めないよう指示されています:
-*"if the archive does not say, the answer is 'the archive does not say'."* 再開時にはオーケストレーターもアーカイブを
+*"if the archive does not say, the answer is 'the archive does not say'."* チームパックを入れた場合は、再開時にオーケストレーターもアーカイブを
 確認します。タスクの最後のログ行より新しいアーカイブのファイルは、終わったのに記録されなかった実行です。
 `/board-audit` はこの点検を必要なときに実行します。
 
@@ -198,14 +198,14 @@ the task file, which the agent reads as a message."* 状態を永続させる規
 ## 2. 会話の記憶が記録ではない理由
 
 防ぎたい失敗は、エージェントが忘れることではありません。覚えていても、その記憶が証拠として役に立たないことです。
-テストが緑になるのを見て書き残さなかったエージェントは、オーケストレーターには読めず、圧縮でぼやけ、クラッシュで
+テストが緑になるのを見て書き残さなかったエージェントは、ほかの誰にも読めず、圧縮でぼやけ、クラッシュで
 消える、正しい思い込みを抱えているだけです。
 
 だからハーネスは、それを起きなかったこととして扱います。
 
 - `task-tracking.md`: *"The conversation is not the record; it gets compacted."* と **"A gate counts as passed only when
   a log row records the run"**。それ以外は主張にすぎない。
-- `orchestrator.md`: *A gate passed only when the session log records the run; an unlogged "reviewed" is unverified.*
+- `orchestrator.md` (チームパック): *A gate passed only when the session log records the run; an unlogged "reviewed" is unverified.*
 - `AGENTS.md` の原則 4: **"Verify, do not trust."** 「done」「passed」「merged」は git とタスクファイルで確かめる
   主張であり、*"This includes your own claims."*
 
@@ -217,7 +217,8 @@ the task file, which the agent reads as a message."* 状態を永続させる規
 
 ### セッション開始: ミッションを受ける前に走査する
 
-新しいミッションを受ける前に、オーケストレーターは次を実行します。
+コードのハーネスには、既定ではオーケストレーターがいません。この手順は `/task-resume` で始めます。チームパックを
+入れた場合は、オーケストレーターが新しいミッションを受ける前に自分で次を実行します。
 
 ```
 python .claude/scripts/task.py resume
@@ -226,7 +227,7 @@ python .claude/scripts/task.py check
 
 引数なしの `resume` は未完了のタスクをすべて、人間のゲートを先頭にして一覧します。`check` はボードとタスクファイルが
 一致していることを確かめます。未完了の作業は新しいミッションより優先されるので、走査が先です。走査の前に新しい
-ブリーフを受けたオーケストレーターは、すでにボードを分岐させています。
+ブリーフに手を付けたセッションは、すでにボードを分岐させています。
 
 ### ファイルから組み立て直す
 
@@ -246,7 +247,7 @@ python .claude/scripts/task.py check
 
 `task-control.md` より:
 
-- **プロジェクトを動かすオーケストレーターは一度に一つだけ。** クラッシュしたインスタンスは自動で再開しうるので、
+- **プロジェクトを動かすのは、メインセッションかオーケストレーターのどちらか一つだけ。** クラッシュしたインスタンスは自動で再開しうるので、
   後継は何かを割り当てる前に、前のものが終了していることを確かめます。推測はしません。
 - **黙って止まるのはクラッシュです。** 待ちにはすべて期限があり、監督者は長い沈黙をクラッシュとみなしてファイルの
   状態から再開します。
@@ -263,7 +264,7 @@ python .claude/scripts/task.py check
 
 ### MISSION COMPLETE マーカー
 
-完了して待機しているオーケストレーターと、クラッシュしたものは、同じに見えます。沈黙です。完了したミッションを
+完了して待機している実行者と、クラッシュしたものは、同じに見えます。沈黙です。完了したミッションを
 再び割り当てれば作業が重複し、クラッシュしたものを放置すれば作業を失います。だから締めくくりでディスクに印を残します。
 
 1. ミッションのタスクをすべて `task.py move` で終端の状態にする。
@@ -323,7 +324,7 @@ flowchart LR
 | | アーカイブ: 割り当て時の正確なプロンプトと、最後に完了した応答 |
 | | ディスクに保存済みの未コミットの変更。`git status` で見える |
 
-**復旧。** 新しいオーケストレーターは `task.py resume` を実行し、新しい仕事を受ける前に `TASK-014` を見つけます。
+**復旧。** 新しいセッションは `task.py resume` を実行し、新しい仕事を受ける前に `TASK-014` を見つけます。
 古いプロセスが終わっていることを確かめ、`/task-resume TASK-014` で要約を読みます。`git status`、`git diff`、
 `git log`、`git worktree list` は、ワークツリーが無傷で、コミットが 2 つ、未コミットの差分が 1 つあることを示します。
 インシデントを一行記録し、差分を引き取り、チェックポイントが示す基準から続けます。
@@ -343,7 +344,7 @@ flowchart LR
 - `harness-bootstrap/assets/claude/rules/task-tracking.md` - 記録としてのタスクファイル、ゲートの証拠のルール、
   圧縮後の手順。
 - `harness-bootstrap/assets/claude/rules/00-overview.md` - ルールの読み込みの約束事。
-- `harness-bootstrap/assets/claude/agents/orchestrator.md` - セッション開始時の走査、アーカイブの照合、締めくくりの
+- `harness-bootstrap/assets/claude/agents/orchestrator.md` - チームパック: セッション開始時の走査、アーカイブの照合、締めくくりの
   マーカー。
 - `harness-bootstrap/assets/claude/agents/history-tracker.md` - アーカイブを読む者。
 - `harness-bootstrap/assets/docs/templates/TASK.md` - タスクファイルとセッションログ。

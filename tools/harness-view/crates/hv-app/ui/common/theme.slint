@@ -72,6 +72,7 @@ export global Theme {
     // Light: the 1.x values. Dark: the same hue lighter, so a node stands off the dark canvas.
     out property <color> kind-agent: dark ? #60a5fa : #2563eb;
     out property <color> kind-rule: dark ? #fb923c : #ea580c;
+    out property <color> kind-review: dark ? #f472b6 : #db2777;
     out property <color> kind-command: dark ? #4ade80 : #16a34a;
     out property <color> kind-hook: dark ? #facc15 : #ca8a04;
     out property <color> kind-settings: dark ? #fb7185 : #e11d48;
@@ -111,6 +112,7 @@ export global Theme {
     public pure function kind-color(k: string) -> color {
         if (k == "agent") { return kind-agent; }
         if (k == "rule") { return kind-rule; }
+        if (k == "review") { return kind-review; }
         if (k == "command") { return kind-command; }
         if (k == "hook") { return kind-hook; }
         if (k == "settings") { return kind-settings; }

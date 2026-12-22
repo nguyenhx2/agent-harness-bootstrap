@@ -106,15 +106,15 @@ Each category starts at 100 and loses the weight of every finding in it (high 12
 ### SAF-11 `no-review-gate`
 
 - severity: high (weight 12) · effort: 3 · applies: code
-- full marks: A code repository has a review seat (code-reviewer, reviewer ...) or a `/review*` command.
-- finding: no review command and no review seat
+- full marks: A code repository has an active review seat (code-reviewer, reviewer ...) or a `/review*` command. A command that dispatches seats counts only while at least one of them is installed and active.
+- finding: no review seat, and no review command that works without one
 - why: The review gate is the fourth guardrail layer and the only one that reads the diff as a whole.
 - fix: Add a read-only `.claude/agents/code-reviewer.md` (`tools: Read, Grep, Glob`) and a `.claude/commands/review-changes.md` that dispatches it.
 
 ### SAF-12 `no-review-command`
 
 - severity: low (weight 2) · effort: 2 · applies: code
-- full marks: A code repository with a review seat also has a `/review*` command that routes work to it.
+- full marks: A code repository with a review seat also has a `/review*` command that routes work to a seat that is there.
 - finding: a review seat exists but no command invokes it
 - why: A reviewer nobody routes work to is only enforced by whoever remembers to dispatch it by hand.
 - fix: Add `.claude/commands/review-changes.md` that runs the review seat over the current diff.
@@ -122,7 +122,7 @@ Each category starts at 100 and loses the weight of every finding in it (high 12
 ### SAF-13 `noncode-checker`
 
 - severity: high (weight 12) · effort: 3 · applies: non-code
-- full marks: A research, strategy or docs repository has a read-only checking seat (`checker`, or any review seat without Edit or Write).
+- full marks: A research, strategy or docs repository has a read-only checking seat (`checker`, or any review seat without Edit or Write). A checking seat that can write is reported once, by SAF-01.
 - finding: no read-only seat checks the deliverable
 - why: Without a seat that only reads, every claim and every figure is approved by whoever wrote it.
 - fix: Add `.claude/agents/checker.md` with `tools: Read, Grep, Glob, WebFetch, WebSearch` and `disallowedTools: Edit, Write, NotebookEdit` (the skill ships one for non-code purposes).

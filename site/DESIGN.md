@@ -27,7 +27,8 @@ the claim, mechanism first, and only then asks the visitor to install:
    the diff, capped spawns, and task state as one command.
 5. **The roster is sized to the purpose** - N2, the tailor, over five purpose presets.
 6. **Watch a request get stopped** - N3, the control route.
-7. **harness-view reads it back** - N5, what the scanner reads, the two shipped screenshots.
+7. **harness-view reads it back** - N5, what the scanner reads, what the app and the command line
+   do with it, the two shipped screenshots.
 8. **Install it** - plugin route first, zip second, the viewer last.
 9. **Run it** - the first run, day to day, and moving to a new version.
 10. **Change the harness, narrowly** - the eight post-bootstrap commands, one line each.
@@ -93,18 +94,15 @@ boundaries. The measured pairs are recorded as comments beside the tokens.
 - **`--mono`**: the platform mono stack, used where there is a value or a designator: figures,
   listings, net labels, controls, the document register.
 - Japanese sets Andada Pro over a mincho stack (`Hiragino Mincho ProN`, `Yu Mincho`,
-  `Noto Serif JP`) at 1.9 leading and no Latin tracking, on the same rem measure as English.
+  `Noto Serif JP`) at 1.9 leading and no Latin tracking.
 
 Six fluid steps, `--t--2` through `--t-3`, all `clamp()` except the smallest, which is 12px: no
 text on the page, inline code included, sets below it. Display tracking is `-0.032em`; the floor is
 `-0.04em`.
 
-Every prose block - intro, note, caption, readout list, footer - shares one measure, `--measure:
-50rem`. It is counted in rem on purpose: a `ch` measure resolves against each element's own font
-size, so a 70ch intro and a 70ch note one step smaller ended 170px apart and the small text stopped
-at half the sheet. 50rem is about 70ch at body size and about 90ch at the small step, in both
-languages. Prose uses `text-wrap: pretty`; short statements (readout headlines, callouts, layer and
-command descriptions, provenance lines) use `balance` so none ends on a one- or two-word line.
+No text block caps its own width. An intro, note, caption or list takes its container, so a line
+breaks only where the room ends; a narrower column is made on the grid. Prose uses
+`text-wrap: pretty`.
 Japanese text breaks by phrase (`word-break: auto-phrase`, with `line-break: strict`), so a word
 never splits and a paragraph never ends on a stranded 「す。」. A source newline between two CJK
 characters renders as a space in Chromium, so Japanese sentences are kept on one source line.
@@ -192,8 +190,8 @@ Five authored SVG diagrams, inline in the markup so CSS can reach their internal
   a change that reached the MR without passing the gate, which is the one thing this drawing must
   not say. Like N1 it is drawn twice: four lanes side by side from 56rem, and below that the lanes
   stacked between two rails, because four lanes across a phone shrink their labels past reading.
-- **N5, the viewer route** - `.claude/` on disk into `scan`, out to `serve`, `assess` and `watch`,
-  and back to disk through the one same-origin write-back door. It carries no picker, so it ships
+- **N5, the viewer route** - `.claude/` on disk into `scan`, out to the app, `assess` and `watch`,
+  and back to disk only on a click, by bare file name. It carries no picker, so it ships
   energized (`style="--on:1"`) like N2.
 
 Each net is `aria-hidden`; the accessible content is the picker plus the readout, which states in

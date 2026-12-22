@@ -6,6 +6,27 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 This skill is released together with `harness-bootstrap` under one repo version - see
 [`docs/RELEASING.md`](../docs/RELEASING.md).
 
+## [2.0.0] - 2026-12-22
+
+The version moves with the repo release. The skill follows the leaner `harness-bootstrap` roster.
+
+### Added
+
+- **`.claude/harness.json`,** shared with `harness-bootstrap`: an unedited file is updated on a re-run,
+  and only an edited one can be a `CONFLICT`. Commit it.
+
+### Changed
+
+- **The handoff and the BA standards describe a module map and a spec check,** not dev agents and
+  `spec-guardian`. Dev agents apply only where the harness opted into `team_pack`.
+- **`/spec-ingest` updates the `AGENTS.md` routing row** of a changed requirement, and the dev
+  agent's list only where there is one.
+
+### Upgrading from 1.x
+
+- Nothing to do for existing specs. There is no breaking change in this skill; see the
+  `harness-bootstrap` changelog for the roster.
+
 ## [1.25.0] - 2026-12-22
 
 ### Added

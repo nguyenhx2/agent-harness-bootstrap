@@ -81,10 +81,12 @@ pub struct Scene {
 }
 
 /// The scene of `l` (the layout of `input`) with `selected` traced, `hits` marked and only the
-/// nodes near the viewport listed.
-pub fn scene(input: &GraphInput, l: &Layout, selected: &str, hits: &BTreeSet<usize>, vp: &Viewport, live: &[LiveMark]) -> Scene {
+/// nodes near the viewport listed. With nothing selected, the edges of the `hovered` node are lit
+/// and nothing is dimmed: a look, not a choice.
+pub fn scene(input: &GraphInput, l: &Layout, selected: &str, hovered: &str, hits: &BTreeSet<usize>, vp: &Viewport, live: &[LiveMark]) -> Scene {
     let t = if selected.is_empty() { Default::default() } else { trace(input, selected) };
     let traced = !t.is_empty();
+    let hover = if traced || hovered.is_empty() { None } else { input.find(hovered) };
     let mut nodes = Vec::new();
     for i in visible(l, vp, VISIBLE_MARGIN) {
         let (Some(n), Some(b)) = (input.nodes.get(i), l.nodes.get(i)) else { continue };
@@ -114,12 +116,14 @@ pub fn scene(input: &GraphInput, l: &Layout, selected: &str, hits: &BTreeSet<usi
         }
         let style = if traced {
             if t.edges.contains(&j) { "lit" } else { "dim" }
+        } else if hover.is_some_and(|h| e.from == h || e.to == h) {
+            "lit"
         } else if e.off {
             "off"
         } else {
             "base"
         };
-        if style == "lit" && !e.kind.is_empty() {
+        if traced && style == "lit" && !e.kind.is_empty() {
             // Drawn at the zoom, so a clash in layout units is a clash on screen: a label that
             // would cover one already placed is dropped (1.x did the same).
             let w = e.kind.chars().count() as f32 * LABEL_CHAR + LABEL_PAD;

@@ -15,6 +15,17 @@
 /// VERSIONINFO resource by build.rs.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// The version this program reports and updates from: `VERSION`. In a test build only, a `VERSION`
+/// file beside the executable replaces it, so that copies of the one test binary can stand for an
+/// old and a new release in the update tests.
+pub fn version() -> String {
+    #[cfg(any(test, feature = "testkit"))]
+    if let Some(v) = paths::exe_dir().and_then(|d| std::fs::read_to_string(d.join("VERSION")).ok()) {
+        return v.trim().to_string();
+    }
+    VERSION.to_string()
+}
+
 // Moved from 1.x unchanged.
 pub mod agentedit;
 pub mod assess;
@@ -29,6 +40,7 @@ pub mod watch;
 
 // The 2.0 foundations (slice S1).
 pub mod config;
+pub mod console;
 pub mod i18n;
 pub mod log;
 pub mod model;

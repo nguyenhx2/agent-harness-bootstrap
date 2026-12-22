@@ -215,8 +215,8 @@ def main() -> int:
     files = [ROOT / f for f in a.files] if a.files else sorted(ROOT.rglob("*.md"))
     # baseline/ is the superseded skill, vendored only so its byte counts can be recomputed.
     # It is not maintained, so its diagrams are not this repo's problem.
-    skip = {".git", "node_modules", ".eval-workdir", "dist", "baseline"}
-    files = [f for f in files if not (skip & set(f.parts))]
+    skip = {".git", "node_modules", ".eval-workdir", "dist", "baseline", "worktrees"}
+    files = [f for f in files if not (skip & set(f.relative_to(ROOT).parts))]
 
     total = failed = 0
     for f in files:

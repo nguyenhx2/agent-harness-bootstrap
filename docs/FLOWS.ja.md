@@ -42,7 +42,7 @@ flowchart TD
     Q{"docs/specs/ に仕様あり?"}
     SB["spec-builder"]
     SPECS[/"要件の契約書"/]
-    NOSPEC["app-dev 1 つ、<br/>後で分割"]
+    NOSPEC["メインセッションで着手"]
     HB["harness-bootstrap"]
     HARNESS[/"ハーネス"/]
     RUN["/task-resume"]
@@ -143,8 +143,9 @@ flowchart TD
 ### 2b. 作る: 編成、スキャフォールド、記述
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
 flowchart TD
-    ROSTER["編成を選ぶ"]
+    ROSTER{"どの編成を使う?"}
     SK["スキル (希望時)"]
     OS["開発 OS を検出"]
     VARS[/"vars.json"/]
@@ -158,7 +159,11 @@ flowchart TD
     GAP["判断が要るファイルを記述"]
     WIRE["ボードを種まき"]
 
-    ROSTER --> SK --> OS --> PY["Python を検出"] --> VARS --> DRY --> SC
+    ROSTER -->|"コード開発の既定"| LEAN["読み取り専用の reviewer のみ"] --> SK
+    ROSTER -->|"split_review"| SPLIT["code-reviewer +<br/>security-reviewer"] --> SK
+    ROSTER -->|"team_pack"| PACK["orchestrator、<br/>spec-guardian、<br/>開発・専門<br/>エージェントを追加"] --> SK
+    ROSTER -->|"コード開発以外"| OTHER["目的別の担当と checker"] --> SK
+    SK --> OS --> PY["Python を検出"] --> VARS --> DRY --> SC
     SC --> ADDED
     SC --> KEPT
     SC --> CONF
@@ -179,7 +184,7 @@ flowchart TD
     classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
     classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
 
-    class ROSTER,SK,OS,REC,GAP,WIRE mod
+    class ROSTER,LEAN,SPLIT,PACK,OTHER,SK,OS,REC,GAP,WIRE mod
     class DRY,SC,PY,LA,SH,PS det
     class MISS gate
     class VARS,ADDED,KEPT,CONF,MERGED art
@@ -190,12 +195,13 @@ flowchart TD
 | 編成 | 目的が土台を決めます。コード: 読み取り専用の `reviewer` 1 席。オーケストレーター、`spec-guardian`、開発エージェントなどの専門席はオプトインのチームパック。リサーチ、戦略、ドキュメント: `checker` を含む 2 から 3 席。すべての席に `model`、`effort`、`tools`、`maxTurns` を明示します。 |
 | スキル | 質問票で希望したときだけ。候補ごとにファイルを読み、個別のチェックなしには何も入れません。`/skill-wire` がスキルを席に割り当て、合うものがなければ `/new-skill` で作ります。 |
 | 開発 OS | Windows は `.ps1` のフック、macOS と Linux は `.sh`。`windows` / `posix` のどちらか 1 つだけを立てます。 |
-| `vars.json` | `vars` (名前、コマンド、glob)、`flags`、`modules` (各モジュールに 40 行以内の `CLAUDE.md`)。フラグ: 4 つの `purpose_*`、続いて `ui`、`db`、`db_engineer`、`db_seeder`、`ai`、`audit`、`tdd`、`ddd`、`light`、`unit`、`e2e`、`tests`、`deploy_ask`、`long`、`solo_review`、`merge_gate`、`hooks_strict`、`terse`、`rtk`、`pr_cli`、`target_cursor`、`target_codex`。 |
+| `vars.json` | `vars` (名前、コマンド、glob)、`flags`、`modules` (各モジュールに 40 行以内の `CLAUDE.md`)。フラグ: 4 つの `purpose_*`、続いて `ui`、`db`、`db_engineer`、`db_seeder`、`ai`、`audit`、`tdd`、`ddd`、`light`、`unit`、`e2e`、`tests`、`deploy_ask`、`long`、`team_pack`、`split_review`、`merge_gate`、`hooks_strict`、`terse`、`rtk`、`pr_cli`、`target_cursor`、`target_codex`。 |
 | 判断が要るファイル | テンプレートでは分からないもの: `AGENTS.md` の編成表とルーティング表、各開発エージェントの範囲、`tech-stack.md`、`coding-standards.md`、`git-workflow.md`、`settings.json` の実際の deny コマンド、`.env.example`。 |
 | 配線 | `master-plan.md` の種まき (brownfield では分析のギャップ一覧から Phase 1)、入口としての `AGENTS.md`、薄い `@AGENTS.md` インポートとしての `CLAUDE.md`。 |
 
-**CONFLICT は失敗ではなくキューです。** スキャフォルダは利用者が書いたファイルを上書きしません。差分のある
+**CONFLICT は失敗ではなくキューです。** スキャフォルダは利用者が編集したファイルを上書きしません。該当する
 ファイルを一覧にして終了コード 0 で終わり、それぞれを手で残す、適応する、フラグを立てる、のいずれかにします。
+書き込んだあと誰も編集していないファイルは置き換えます (`UPDATED`)。判断の根拠は `.claude/harness.json` です (3a)。
 実行を止めるのは未解決の `{{VAR}}` だけです。生きたルールに残ったプレースホルダーは何にも一致せず、黙って失敗する
 からです。
 
@@ -254,6 +260,40 @@ Go、Rust のうち該当するスタックの検査に、シークレット検�
 仕込んだ欠陥を検出して失敗すれば PROVEN、見逃せば DEAD です。RED と DEAD は修正して
 再検証します。ツールやプロジェクトファイルがない SKIP はセットアップを止めませんが、未検証として名前を挙げて
 報告します。CI を選んだ場合は、週次の実行がそこで検証します。
+
+### 2d. harness-view の導入、更新、ロールバック
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
+flowchart TD
+    GET{"配布形式を選択"}
+    GET -->|"Windows"| WIN["ユーザー単位で<br/>インストール"]
+    GET -->|"全対応 OS"| ZIP["通常版または<br/>ポータブル版を展開"]
+    WIN --> RUN["デスクトップ:<br/>harness-view-app<br/>CLI:<br/>harness-view"]
+    ZIP --> RUN
+    RUN --> CHECK["harness-view<br/>update --check"]
+    CHECK --> OFFER{"署名が有効で、<br/>取り下げられていない<br/>この OS 向けの<br/>新版がある?"}
+    OFFER -->|"いいえ"| KEEP["現在の版を維持"]
+    OFFER -->|"利用者が更新を承認"| APPLY["harness-view<br/>update --apply"]
+    APPLY --> VERIFY{"署名、サイズ、<br/>SHA-256、<br/>ファイル構成、<br/>展開後の版が<br/>すべて一致?"}
+    VERIFY -->|"いいえ"| KEEP
+    VERIFY -->|"はい"| SWAP["アプリと CLI を<br/>入れ替え、<br/>ポータブル設定を維持"]
+    SWAP -->|"入れ替え失敗"| UNDO["元のファイルを<br/>復元"]
+    SWAP -->|"成功"| NEW["更新済みの<br/>アプリと CLI"]
+    NEW -->|"希望する場合"| BACK["harness-view<br/>update --rollback"]
+    BACK --> VALID{"旧版の控えがあり、<br/>SHA-256 が<br/>一致?"}
+    VALID -->|"いいえ"| KEEP
+    VALID -->|"はい"| OLD["保存していた<br/>旧版に戻す"]
+
+    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
+    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
+    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
+    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    class GET,WIN,ZIP,APPLY,BACK hum
+    class CHECK,SWAP,UNDO,OLD det
+    class OFFER,VERIFY,VALID gate
+    class RUN,KEEP,NEW art
+```
 
 ### 各成果物がどこから来るか
 
@@ -325,11 +365,22 @@ flowchart TD
 | `DISABLED` | `/harness-toggle` が `.claude/disabled.json` に載せたもの。再実行しても復活しません。 |
 | 解決、置換 | `{{#IF_X}}` のブロックはフラグ X があれば残り、`{{^IF_X}}` はなければ残ります。続いて `{{VAR}}` を `vars` から埋めます (出力先のパスも)。足りないキーは空にせず記録します。 |
 | `ADDED` / `KEPT` | 存在しないので書き込み待ちに / すでにバイト単位で同一なので触らない。 |
-| `CONFLICT` | 存在して差分がある。`--force` がなければ書きません。 |
+| `UPDATED` | 新しい内容と差分があるが、`.claude/harness.json` に記録したハッシュとは一致する。誰も編集していないので新しい内容にします。 |
+| `YOURS` | 編集されているが、このバージョンの内容は書き込んだときと同じ。取り込むものはありません。 |
+| `CONFLICT` | 編集されている、または何を書いたかの記録がない。`--force` がなければ置き換えません。 |
 | `MERGED` | `settings.json` だけ: このバージョンが出荷するフック登録を追加し、何も削除しません。 |
 
 ループの前に、フラグから導かれるものを決めます。目的がなければ `purpose_code`、コード以外の目的があれば
 `checker` を追加、検出した Python コマンドを `{{PY}}` に設定します。`mixed_os` ではランチャーが実行時にフックを選びます。
+
+**記録。** 実行のたびに `.claude/harness.json` を書きます。内容はスキルごとのバージョン、使ったフラグ、書いた各ファイルの
+パスと SHA-256 (改行コードは正規化) です。コミットしてください。タイムスタンプはなく、キーは並べ替え済みです。マージで
+壊れた場合はそう表示し、差分をすべて編集として扱い、削除か修復をするまでこのファイルには触りません。2.0 より前の
+ハーネスには記録がないので、同じ `vars.json` から 1.25.0 が書いたはずの内容と比べます。
+
+**編成の変更は、すべてか無しかです。** `team_pack` や `split_review` の追加と削除は先にコピーの上で試し、そこで
+`harness-check.py` を実行します。入っていない席を名指しするファイルが残るなら、何も書かずに終了コード 1 で終わり、
+先に解決することをそれぞれのコマンドとともに一覧にします。
 
 ### 3b. 実行の終わり
 
@@ -364,7 +415,8 @@ flowchart TD
 
 スキャフォルダは 3 つのことを意図的に拒みます。
 
-- **上書きしません。** brownfield のリポジトリでは、差分のあるファイルはたいてい人が書いたものです。置き換えると
+- **編集を上書きしません。** brownfield のリポジトリでは、差分のあるファイルはたいてい人が書いたもので、そうでないと示す
+  記録がなければ編集として扱います。置き換えると
   決めたファイルのために `--force` があります。
 - **プレースホルダーを書きません。** deny ルールに残った `{{DB_RESET_CMD}}` は何にも一致しません。未解決のものが
   あれば何も書かないので、失敗した実行が作りかけのハーネスを残すことはありません。
@@ -430,10 +482,10 @@ flowchart TD
 `orchestrator` はオプトイン (フラグ `team_pack`) です。利用者が求めたときだけ、複数のドメインやリポジトリにまたがるミッションのために
 動きます。どのティアもここへは振り分けません。
 
-このセクションの残りはコード向けの **Guarded** ゲートで、3 つのシーケンスに分けています。編成はチームパック
-(`team_pack` と `tests` あり、レビュアー分割) です。既定の編成にある席は `reviewer` だけです。`reviewer` が
+このセクションの残りはコード向けの **Guarded** ゲートで、3 つのシーケンスに分けています。編成はチームパックに
+レビュアー 2 人を加えたもの (`team_pack`、`split_review`、`tests` あり) です。既定の編成にある席は `reviewer` だけです。`reviewer` が
 2 人のレビュアーと、コードのあとの `spec-guardian` の代わりになります。基準の確定は `/spec-lock`、テスト、
-`debug` スキルによる原因調査は、メインセッションが行います。
+`root-cause` スキルによる原因調査は、メインセッションが行います。
 
 ### 4b. タスクを登録し、契約を固める
 
@@ -443,12 +495,17 @@ sequenceDiagram
     actor User as 利用者
     participant Main as メインセッション
     participant Board as タスクボード
-    participant Spec as spec-guardian
+    participant Spec as spec-guardian (team_pack)
 
     User->>Main: /implement-fr FR-07
-    Main->>Spec: 範囲と基準を固める
-    Note over Spec: 読み取り専用、Bash なし
-    Spec-->>Main: 契約確定、またはずれ
+    alt 既定の構成
+        Main->>Main: /spec-lock FR-07 - 範囲と受け入れ基準を確定
+    else team_pack を選択した場合
+        Main->>Spec: 範囲と基準を固める
+        Note over Spec: 読み取り専用、Bash なし
+        Spec-->>Main: 契約確定、またはずれ
+    end
+    Note over Main: 受け入れ基準がない場合や検証できない場合は中断
     Main->>Board: /new-task - Planned
     Main->>Board: task.py move - Active
 ```
@@ -469,6 +526,9 @@ sequenceDiagram
     participant Board as タスクボード
 
     Note over Main: モジュールの CLAUDE.md を読み、設計が先
+    opt team_pack で委任する場合
+        Note over Main: モジュールの実装を開発エージェントに委任
+    end
     Main->>Hooks: Edit / Write
     Hooks-->>Main: 許可 - 終了 0
     Main->>Hooks: main で git commit
@@ -478,6 +538,9 @@ sequenceDiagram
     Main->>Plan: /test で差分を確認
     Plan-->>Main: 影響を受けるテストまたは全件とその理由
     Note over Main: Guarded では全件を実行
+    opt team_pack を使わない場合
+        Main->>Main: /spec-lock FR-07 - 各基準と差分を照合
+    end
     Main->>Board: task.py checkpoint
 ```
 
@@ -500,7 +563,7 @@ sequenceDiagram
     autonumber
     participant Main as メインセッション
     participant Plan as verify-plan.py
-    participant Rev as レビュアー
+    participant Rev as 読み取り専用レビュー
     participant Board as タスクボード
     actor Human as 人
 
@@ -508,7 +571,14 @@ sequenceDiagram
     Plan-->>Main: 必須かスキップか
     Note over Main: /secret-scan、常に
     Note over Main: HEAD の合格記録を引用、なければ全件実行
-    Main->>Rev: 必要な担当者に読み取り専用で依頼
+    alt 既定の reviewer
+        Main->>Rev: reviewer - コード、安全性、受け入れ基準
+    else split_review
+        Main->>Rev: code-reviewer + security-reviewer
+    else team_pack
+        Main->>Rev: split_review なら二人で分担
+        Main->>Rev: spec-guardian - 関連する FR と差分を照合
+    end
     Note over Rev: 差分の前に .claude/review/ を読む
     Rev-->>Main: 合格か指摘
     Note over Main,Rev: 最大 2 ラウンド
@@ -799,7 +869,7 @@ flowchart LR
 
 #### `/new-spec-section <section-number-or-name>`
 
-プロジェクトの BA 構造で仕様のセクションの骨組みを作り、`ba-analyst` をディスパッチします。引数がなければ
+プロジェクトの BA 構造で仕様のセクションの骨組みを作ります。書くのはメインセッションで、`docs/` の中だけです (チームパックでは `ba-analyst`)。引数がなければ
 足りないセクションを一覧にして聞きます。すべての FR に ID、受け入れ基準、ユースケースが付きます。
 
 **書くもの:** セクション、改訂履歴の行。**拒むもの:** 要件の作り出し - 答えのない問いは未解決として記録します
@@ -816,6 +886,14 @@ flowchart LR
 
 ### 実装
 
+#### `/spec-lock <FR-NN | TASK-NNN>`
+
+メインセッションが実行し、何もディスパッチしません。最初の編集の前に、範囲、すべての受け入れ基準 (観察できる
+確認の形で)、業務ルールを書き出します。変更のあとは、基準ごとに `met`、`not met`、`drifted` を根拠つきで報告し、
+どの要件も求めていない振る舞いを指摘します。`/implement-fr` は手順 2 でこれを実行します。
+
+**書き込むもの:** なし。**拒否:** 観察できる基準のない FR。**同梱:** `purpose_code`。
+
 #### `/implement-fr <FR-id>`
 
 1 つの FR に対するセクション 4 の Guarded ゲートを、メインセッションが実行します。作業が Direct だと分かれば、そう
@@ -823,7 +901,7 @@ flowchart LR
 
 1. `docs/specs/index.json` の FR のエントリと、そのブロックだけを読みます。**`Confirmed` と `yes` でなければ
    止まります。**
-2. `spec-guardian` が範囲と基準を固めます。観察可能な基準のない FR はここで止まります。
+2. `/spec-lock` (チームパックでは `spec-guardian`) が範囲と基準を固めます。観察可能な基準のない FR はここで止まります。
 3. `/new-task` で登録し、Active に動かし、メインセッションで実装します。ルーティング表は領域の担当を示しますが、その席は利用者が頼んだ
    ときだけディスパッチします。
 4. タスクファイルで設計してからコード: TDD ならテストが先、DDD なら同じ変更でテスト、スイートがなければ
@@ -876,8 +954,8 @@ lint と、`verify-plan.py` がこの変更に対応づけたテストを走ら�
 1. `verify-plan.py --base <既定ブランチ>` が 3 点の差分を読み、各ゲートを必須かスキップかに分けて理由を示します。
    同じバイトで合格したゲートは台帳から引用し、ファイルが変わったゲートはそこに絞ります。
 2. 最初に `/secret-scan`。本物の秘密は blocker です。
-3. 必須の席だけを並列で: `reviewer` (`solo_review` のとき) または `code-reviewer` と `security-reviewer`、
-   結び付いた FR には `spec-guardian`、変わったコード以外の主張には `checker`。
+3. 必須の席だけを並列で: `reviewer`、または `split_review` のとき `code-reviewer` と `security-reviewer`、
+   結び付いた FR は同じレビュアーが基準ごとに確認し (チームパックでは `spec-guardian`)、変わったコード以外の主張には `checker`。
 4. CI は終端状態で合格でなければなりません。pending は数えません。
 5. 指摘は重大度別: blocker、should-fix、suggestion。走った各ゲートを `task.py gate` で記録します。
 6. 最大 2 ラウンド。2 ラウンド目は修正の差分だけ。残りは利用者に渡します。
@@ -969,7 +1047,7 @@ JWT、秘密鍵のヘッダー、ハードコードされた `password=` など)
 #### `/triage-findings [repo-slug]`
 
 `New` の各発見を、確認、重大度、要件への結び付け、タスク登録へと進めます。却下した発見は理由を残したまま
-`False-positive` になり、次の走査で議論が蒸し返されません。`spec-guardian` が確認済みの発見を検証済みの基準表に
+`False-positive` になり、次の走査で議論が蒸し返されません。レビューする席 (チームパックでは `spec-guardian`) が確認済みの発見を検証済みの基準表に
 結び付け、それぞれが `/new-task` で双方向にリンクしたタスクになります。
 
 **書くもの:** 発見の状態の変更、タスクファイル。**拒むもの:** 未検証の基準表の行への結び付け、修正したという
@@ -1001,7 +1079,7 @@ JWT、秘密鍵のヘッダー、ハードコードされた `password=` など)
 
 - バイト数とファイル数はディスクから数えた正確な値です。`benchmark/RESULTS.md` のトークン数は 3.6 文字/トークンで
   **推定** したもので、桁の目安であって見積もりではありません。
-- オーケストレーターのセッション開始時の走査 (`task.py resume`、`task.py check`) はフックではなく、エージェント
+- チームパックを入れた場合、オーケストレーターのセッション開始時の走査 (`task.py resume`、`task.py check`) はフックではなく、エージェント
   本体の手順です。常に登録されるのは `PreToolUse` (protect-adr、guard-agent-scope、guard-task-scope、guard-board、
   protect-secrets、guard-main-commit、check-commit-msg、guard-destructive、guard-agent-spawn)、`PostToolUse`
   (specs-reminder)、`SubagentStop` (agent-history) です。残りは、それを出荷するフラグのブロックの中で

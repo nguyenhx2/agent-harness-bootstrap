@@ -15,7 +15,9 @@ about to be published:
   2. every download the manifest lists is there, with the size and SHA-256 it states;
   3. SHA256SUMS lists exactly the same downloads, with the same digests, and so does each
      `<download>.sha256`;
-  4. the manifest is of the version being released, and lists at least one download of each kind.
+  4. the manifest is of the version being released, and lists at least one download of each kind;
+  5. a copy of 2.0.0 can still update to this release: the manifest and every app archive pass the
+     frozen rules of that client (client_2_0.py), whatever the current client accepts.
 
     python scripts/check_release_assets.py --dir release --version 2.0.0
     python scripts/check_release_assets.py --assemble collected --manifest-dir signed \
@@ -33,6 +35,8 @@ import shutil
 import sys
 import tempfile
 from collections.abc import Callable
+
+import client_2_0
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RENDERED = ROOT / "video" / "RENDERED.json"
@@ -122,18 +126,23 @@ def check(folder: pathlib.Path, version: str, clip_names: set[str]) -> list[str]
         beside = folder / f"{n}.sha256"
         if beside.is_file() and read_sums(beside)[0] != {n: d}:
             problems.append(f"{beside.name} does not state the digest of {n}")
-    return problems
+    return problems + client_2_0.check(folder)
 
 
 # ------------------------------------------------------------------ self-test
 def plant(folder: pathlib.Path) -> None:
     """A small complete release: one download per kind and every side file."""
-    names = {k: f"{k}.zip" for k in KINDS}
-    for n in names.values():
+    names = [(k, f"{k}.zip", "any") for k in sorted(KINDS - {"app"})]
+    for _, n, _ in names:
         (folder / n).write_text(f"body of {n}", encoding="utf-8")
-    write_sums(folder, list(names.values()))
-    arts = [{"asset": n, "kind": k, "sha256": sha256(folder / n), "target": "any",
-             "size": (folder / n).stat().st_size} for k, n in sorted(names.items())]
+    # The first app archive is named app.zip, for the defects below; one per target.
+    apps = [("app", f"app{i or ''}.zip", t) for i, t in enumerate(client_2_0.TARGETS)]
+    for _, n, t in apps:
+        client_2_0.plant_archive(folder / n, t)
+    names = sorted(apps + names)
+    write_sums(folder, [n for _, n, _ in names])
+    arts = [{"asset": n, "kind": k, "sha256": sha256(folder / n), "target": t,
+             "size": (folder / n).stat().st_size} for k, n, t in names]
     (folder / MANIFEST).write_text(json.dumps(
         {"artifacts": arts, "schema": 1, "version": "2.0.0", "withdrawn": []}), encoding="utf-8")
     (folder / "app.zip.sha256").write_text(f"{sha256(folder / 'app.zip')}  app.zip\n",
@@ -155,6 +164,18 @@ def _drop_sum(d: pathlib.Path) -> None:
     (d / SUMS).write_text("".join(x for x in lines if "installer" not in x), encoding="utf-8")
 
 
+def _strands_2_0(d: pathlib.Path) -> None:
+    """A release that is consistent in itself, with a library 2.0.0 does not know."""
+    n, t = "app2.zip", client_2_0.TARGETS[2]
+    client_2_0.plant_archive(d / n, t, ("{top}/engine.dll", "file", 0o644))
+    m = json.loads((d / MANIFEST).read_text(encoding="utf-8"))
+    for a in m["artifacts"]:
+        if a["asset"] == n:
+            a.update(sha256=sha256(d / n), size=(d / n).stat().st_size)
+    (d / MANIFEST).write_text(json.dumps(m), encoding="utf-8")
+    write_sums(d, [a["asset"] for a in m["artifacts"]])
+
+
 def _wrong_sum(d: pathlib.Path) -> None:
     text = (d / SUMS).read_text(encoding="utf-8")
     (d / SUMS).write_text(text.replace(sha256(d / "app.zip"), "0" * 64), encoding="utf-8")
@@ -163,7 +184,8 @@ def _wrong_sum(d: pathlib.Path) -> None:
 # (what is broken, how, a phrase the report must hold)
 DEFECTS: tuple[tuple[str, Callable[[pathlib.Path], object], str], ...] = (
     ("a download the manifest leaves out",
-     _edit_manifest(lambda m: m["artifacts"].pop(2)), "installer.zip would be published"),
+     _edit_manifest(lambda m: m["artifacts"].remove(
+         next(a for a in m["artifacts"] if a["kind"] == "installer"))), "installer.zip would be published"),
     ("a manifest entry with no file", lambda d: (d / "portable.zip").unlink(),
      "lists portable.zip, which would not be published"),
     ("an unknown extra file", lambda d: (d / "setup.msi").write_text("x"),
@@ -175,12 +197,16 @@ DEFECTS: tuple[tuple[str, Callable[[pathlib.Path], object], str], ...] = (
     ("a stale .sha256 file", lambda d: (d / "app.zip.sha256").write_text("0" * 64 + "  app.zip\n"),
      "app.zip.sha256 does not state"),
     ("another version", _edit_manifest(lambda m: m.update(version="1.9.0")), "manifest is of 1.9.0"),
+    ("an app archive a 2.0 copy refuses", _strands_2_0,
+     "a 2.0 copy could not update to this release: app2.zip: app2/engine.dll"),
+    ("a manifest a 2.0 copy refuses", _edit_manifest(lambda m: m.update(schema=2)),
+     "a 2.0 copy could not update to this release: manifest.json"),
     ("no signature", lambda d: (d / SIGNATURE).unlink(), "minisig is not among"),
 )
 
 
 def self_test() -> list[str]:
-    problems = []
+    problems = client_2_0.self_test()
     for label, damage, phrase in (("nothing", lambda d: None, ""), *DEFECTS):
         with tempfile.TemporaryDirectory() as td:
             d = pathlib.Path(td)
@@ -196,8 +222,8 @@ def self_test() -> list[str]:
         (d / "plan").mkdir()
         plant(d / "plan")
         for up, names in (("skills", ("skill.zip", "bundle.zip", SUMS)), ("media", ("clip.mp4",)),
-                          ("bin-a", ("app.zip", "app.zip.sha256")),
-                          ("bin-b", ("portable.zip", "installer.zip")),
+                          ("bin-a", ("app.zip", "app.zip.sha256", "app1.zip")),
+                          ("bin-b", ("app2.zip", "app3.zip", "portable.zip", "installer.zip")),
                           ("signed", (MANIFEST, SIGNATURE))):
             (d / "up" / up).mkdir(parents=True)
             for n in names:

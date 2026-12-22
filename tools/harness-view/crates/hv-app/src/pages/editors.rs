@@ -303,7 +303,14 @@ fn toggle(ui: &AppWindow, t: Option<&ToggleView>) {
     } else {
         tr("It is parked in .claude/disabled/ and recorded in disabled.json, so enabling it restores it exactly.")
     };
-    c.set_message(txt(&if hard { format!("{}\n\n{what}", tr("This item is protected.")) } else { what }));
+    let mut why = Vec::new();
+    if hard {
+        why.push(tr("This item is protected."));
+    }
+    if !t.protects.is_empty() {
+        why.push(t.protects.clone());
+    }
+    c.set_message(txt(&if why.is_empty() { what } else { format!("{}\n\n{what}", why.join(if hv_core::i18n::current() == "ja" { "" } else { " " })) }));
     c.set_confirm_text(s(&if t.enable { tr("Enable") } else { tr("Disable") }));
     c.set_danger(!t.enable);
     c.set_items_label(s(tr("Files it changes")));

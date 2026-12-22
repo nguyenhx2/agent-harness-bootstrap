@@ -6,6 +6,11 @@
       "type": "reviews"
     },
     {
+      "from": "agent:checker",
+      "to": "review:code-quality-review",
+      "type": "cites"
+    },
+    {
       "from": "agent:lead",
       "to": "agent:writer",
       "type": "spawns"
@@ -156,6 +161,16 @@
       "refs": 4,
       "to": "mod:src/app",
       "type": "references"
+    },
+    {
+      "from": "review:code-quality-review",
+      "to": "agent:writer",
+      "type": "refers"
+    },
+    {
+      "from": "review:code-quality-review",
+      "to": "rule:scoped",
+      "type": "cites"
     },
     {
       "from": "rule:empty-paths",
@@ -416,6 +431,23 @@
         "owner": "writer"
       },
       "type": "module"
+    },
+    {
+      "disabled": false,
+      "file": ".claude/review/code-quality-review.md",
+      "id": "review:code-quality-review",
+      "label": "code-quality-review",
+      "type": "review"
+    },
+    {
+      "disabled": false,
+      "file": ".claude/review/security-review.md",
+      "id": "review:security-review",
+      "label": "security-review",
+      "meta": {
+        "description": "read by nobody"
+      },
+      "type": "review"
     },
     {
       "disabled": false,

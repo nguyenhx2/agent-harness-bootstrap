@@ -74,13 +74,13 @@ here.
 - **The independent review** - {{#IF_PURPOSE_CODE}}{{#IF_SOLO_REVIEW}}`reviewer`{{/IF_SOLO_REVIEW}}{{^IF_SOLO_REVIEW}}`code-reviewer` and `security-reviewer`{{/IF_SOLO_REVIEW}}{{/IF_PURPOSE_CODE}}{{^IF_PURPOSE_CODE}}`checker`{{/IF_PURPOSE_CODE}}, read-only. **Required** on every
   Guarded change and whenever the user asks; never for work you can check in a handful of calls.
 - **A large read that returns only a summary** - a codebase sweep, a long source, a failing run's
-  logs. The seat reads; you get the conclusion.
-- **Independent batches in parallel** - units that share no file and need no result from each other.
-
+  logs. It reads; you get the conclusion.
+{{#IF_TEAM_PACK}}- **Independent batches in parallel** - units that share no file and need no result from each other.
+{{/IF_TEAM_PACK}}
 Dispatch, then **wait for the report and check it** (`git diff --stat`, the task file) before your
 final answer. Never end a turn with a subagent still running: a background result nobody verified is
-lost work. A seat that can write (its `tools:` grants Edit or Write) is not dispatched by default:
-the user can name one{{#IF_TEAM_PACK}}, and the orchestrator uses them{{/IF_TEAM_PACK}}.
+lost work. {{#IF_TEAM_PACK}}A seat that can write (its `tools:` grants Edit or Write) is not dispatched by default:
+the user can name one, and the orchestrator uses them.{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}A seat that can write, if the team has one, runs only when the user names it.{{/IF_TEAM_PACK}}
 
 {{#IF_TEAM_PACK}}**The orchestrator is opt-in.** It runs only when the user asks for it, for a mission across several
 domains or repositories. No tier routes to it.

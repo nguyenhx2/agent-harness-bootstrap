@@ -35,6 +35,33 @@ fn a_bare_launch_gives_the_same_notice() {
     assert!(stderr.contains("harness-view-app"), "{stderr}");
 }
 
+/// Double-clicked in Explorer, the program is alone in a console of its own: it opens the app
+/// instead of printing a line nobody can read. Windows' own `hostname` stands for the app here.
+#[cfg(windows)]
+#[test]
+fn a_bare_launch_in_its_own_console_starts_the_app_beside_it() {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NEW_CONSOLE: u32 = 0x10;
+    let sb = hv_core::testkit::Sandbox::new();
+    let cli = sb.dir.join("harness-view.exe");
+    std::fs::copy(BIN, &cli).unwrap();
+    let bare = |flags: u32| {
+        let out = Command::new(&cli).creation_flags(flags).stdin(std::process::Stdio::null()).output().unwrap();
+        // The app inherits stdout, so what it prints shows that it ran.
+        (out.status.code(), String::from_utf8_lossy(&out.stderr).into_owned() + &String::from_utf8_lossy(&out.stdout))
+    };
+    let (code, said) = bare(CREATE_NEW_CONSOLE);
+    assert_eq!(code, Some(2), "{said}");
+    assert!(said.contains("could not be started") && said.contains("harness-view-app.exe"), "{said}");
+    let hostname = std::path::PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32").join("hostname.exe");
+    std::fs::copy(&hostname, sb.dir.join("harness-view-app.exe")).unwrap();
+    let name = Command::new(&hostname).output().unwrap().stdout;
+    assert_eq!(bare(CREATE_NEW_CONSOLE), (Some(0), String::from_utf8_lossy(&name).into_owned()));
+    // The same copy from a terminal keeps the notice.
+    let (code, said) = bare(0);
+    assert!(code == Some(2) && said.contains("removed in 2.0.0"), "{said}");
+}
+
 #[test]
 fn the_ordinary_usage_text_no_longer_offers_serve() {
     let (code, _, stderr) = run(&["--help"]);

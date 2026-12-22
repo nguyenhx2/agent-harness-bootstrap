@@ -48,6 +48,11 @@ pub enum Msg {
 pub struct State {
     pub selected: String,
     pub search: String,
+    /// The node under the pointer: its edges are lit while nothing is selected.
+    pub hovered: String,
+    /// Kinds shown although the preferences hide them, because a node of theirs was asked for
+    /// (a finding's "Show in the harness"). Not saved.
+    pub revealed: BTreeSet<String>,
     pub list: bool,
     pub metrics: Metrics,
     cache: Mutex<Cache>,
@@ -149,19 +154,20 @@ pub const MAX_MATCHES: usize = 8;
 
 /// The legend in the order it reads best (1.x `LEGEND_ORDER`): every kind this viewer knows, so
 /// a repository without a board still shows that the concept exists.
-pub const LEGEND_ORDER: [&str; 14] = [
-    "instruction", "agent", "rule", "command", "hook", "gate", "human", "settings", "script", "skill", "module", "task",
-    "doc", "state",
+pub const LEGEND_ORDER: [&str; 15] = [
+    "instruction", "agent", "rule", "review", "command", "hook", "gate", "human", "settings", "script", "skill", "module",
+    "task", "doc", "state",
 ];
 
 /// The Flow column of a kind (1.x `FLOW_COL`): what constrains, what enforces, what a seat can
-/// reach for, the seats, the gate, the human, what they invoke, then scripts, modules and tasks.
+/// reach for (skills, review checklists), the seats, the gate, the human, what they invoke, then
+/// scripts, modules and tasks.
 pub fn flow_column(kind: &str) -> u32 {
     match kind {
         "instruction" => 0,
         "rule" => 1,
         "hook" | "settings" => 2,
-        "skill" => 3,
+        "skill" | "review" => 3,
         "agent" => 4,
         "gate" => 5,
         "human" => 6,
@@ -177,6 +183,7 @@ pub fn kind_label(kind: &str) -> String {
         "instruction" => tr("instruction"),
         "agent" => tr("agent"),
         "rule" => tr("rule"),
+        "review" => tr("checklist"),
         "command" => tr("command"),
         "hook" => tr("hook"),
         "gate" => tr("gate"),
@@ -229,7 +236,8 @@ pub fn edge_label(edge: &str) -> String {
     }
 }
 
-/// Hook event to its short badge (1.x `EVENT_BADGE`): the node is too small for the full name.
+/// Hook event to its short badge (after 1.x `EVENT_BADGE`): a clear short form for the common
+/// events, the full name for any other. Never a cut word.
 pub fn event_badge(event: &str) -> String {
     let short = match event {
         "PreToolUse" => "PRE",
@@ -240,11 +248,12 @@ pub fn event_badge(event: &str) -> String {
         "SessionStart" => "START",
         "SessionEnd" => "END",
         "Stop" => "STOP",
-        "SubagentStart" => "SUB+",
-        "SubagentStop" => "SUB-",
+        "SubagentStart" => "SUB START",
+        "SubagentStop" => "SUB STOP",
         "PreCompact" => "COMPACT",
+        "ConfigChange" => "CONFIG",
         "Notification" => "NOTIFY",
-        other => return other.chars().take(5).collect::<String>().to_uppercase(),
+        other => return other.to_uppercase(),
     };
     short.to_string()
 }
@@ -410,6 +419,7 @@ pub struct Look<'a> {
     pub arrangement: Arrangement,
     pub selected: &'a str,
     pub search: &'a str,
+    pub hovered: &'a str,
     pub list: bool,
     pub viewport: layout::Viewport,
     pub live: &'a [LiveMark],
@@ -450,8 +460,10 @@ pub fn render(p: &Prepared, look: &Look) -> View {
     let selected = if p.input.find(look.selected).is_some() { look.selected } else { "" };
     // Flow spreads its rows over a canvas taller than the fitted picture.
     let r = if look.arrangement == Arrangement::Flow { layout::spread_for(&p.layout, &look.viewport) } else { 1.0 };
-    let spread = (r > 1.0).then(|| layout::spread(&p.input, &p.layout, look.arrangement, r));
-    let scene = layout::scene(&p.input, spread.as_ref().unwrap_or(&p.layout), selected, &hits, &look.viewport, look.live);
+    // One too wide for it opens on whole columns.
+    let widen = if look.arrangement == Arrangement::Flow { layout::widen_for(&p.layout, &look.viewport) } else { 0.0 };
+    let spread = (r > 1.0 || widen > 0.0).then(|| layout::spread(&p.input, &p.layout, look.arrangement, r, widen));
+    let scene = layout::scene(&p.input, spread.as_ref().unwrap_or(&p.layout), selected, look.hovered, &hits, &look.viewport, look.live);
     let mut count: BTreeMap<&str, usize> = BTreeMap::new();
     for n in &look.model.nodes {
         *count.entry(n.kind.as_str()).or_default() += 1;
@@ -490,7 +502,7 @@ pub fn render(p: &Prepared, look: &Look) -> View {
         fit.push(',');
     }
     fit.push_str(if p.input.nodes.is_empty() { "|0" } else { "|1" });
-    fit.push_str(&format!("|{r}"));
+    fit.push_str(&format!("|{r}|{widen}"));
     View {
         status: Status::Normal,
         message: String::new(),
@@ -521,8 +533,8 @@ fn prefs(env: &Env, root: &Path) -> RepoPrefs {
     env.config.repo(root)
 }
 
-fn hidden_of(p: &RepoPrefs) -> BTreeSet<String> {
-    p.hidden_kinds.iter().cloned().collect()
+fn hidden_of(p: &RepoPrefs, state: &State) -> BTreeSet<String> {
+    p.hidden_kinds.iter().filter(|k| !state.revealed.contains(*k)).cloned().collect()
 }
 
 fn pinned_file(root: &Path) -> PathBuf {
@@ -575,7 +587,7 @@ impl State {
     /// The prepared layout for `snap` under the current preferences, built or from the cache.
     fn prepared(&self, snap: &Snapshot, env: &Env) -> Prepared {
         let p = prefs(env, &snap.root);
-        let hidden = hidden_of(&p);
+        let hidden = hidden_of(&p, self);
         let arrangement = Arrangement::parse(&p.arrangement);
         let mut c = self.cache.lock().unwrap_or_else(|e| e.into_inner());
         c.load_pinned(&snap.root);
@@ -608,7 +620,15 @@ impl PageView for Page {
 
     fn update(state: &mut State, msg: Msg, snap: &Snapshot, env: &Env) {
         match msg {
-            Msg::Select(id) => state.selected = id,
+            Msg::Select(id) => {
+                if let Some(n) = snap.model.nodes.iter().find(|n| n.id == id) {
+                    let kind = n.kind.as_str();
+                    if hidden_of(&prefs(env, &snap.root), state).contains(kind) {
+                        state.revealed.insert(kind.to_string());
+                    }
+                }
+                state.selected = id;
+            }
             Msg::Step(dir) => {
                 let p = state.prepared(snap, env);
                 let from = p.input.find(&state.selected);
@@ -622,13 +642,16 @@ impl PageView for Page {
                 }
             }
             Msg::Search(q) => state.search = q,
-            Msg::ShowKind(kind, on) => save_prefs(&snap.root, |p| {
-                p.hidden_kinds.retain(|k| *k != kind);
-                if !on {
-                    p.hidden_kinds.push(kind);
-                    p.hidden_kinds.sort();
-                }
-            }),
+            Msg::ShowKind(kind, on) => {
+                state.revealed.remove(&kind);
+                save_prefs(&snap.root, |p| {
+                    p.hidden_kinds.retain(|k| *k != kind);
+                    if !on {
+                        p.hidden_kinds.push(kind);
+                        p.hidden_kinds.sort();
+                    }
+                });
+            }
             Msg::SetArrangement(a) => {
                 let a = Arrangement::parse(&a).as_str().to_string();
                 save_prefs(&snap.root, |p| p.arrangement = a);
@@ -643,10 +666,15 @@ impl PageView for Page {
                 if snap.root.as_os_str().is_empty() || !x.is_finite() || !y.is_finite() {
                     return;
                 }
-                // The drop is on the picture as drawn, perhaps with its rows spread.
+                // The drop is on the picture as drawn, perhaps with its rows spread and its gaps widened.
                 let p = state.prepared(snap, env);
                 let arrangement = Arrangement::parse(&prefs(env, &snap.root).arrangement);
-                let r = if arrangement == Arrangement::Flow { layout::spread_for(&p.layout, &env.viewport) } else { 1.0 };
+                let (r, widen) = if arrangement == Arrangement::Flow {
+                    (layout::spread_for(&p.layout, &env.viewport), layout::widen_for(&p.layout, &env.viewport))
+                } else {
+                    (1.0, 0.0)
+                };
+                let x = layout::unspread_x(x, &p.layout, widen);
                 let y = layout::unspread_y(y, state.metrics.node_height, r);
                 let mut c = state.cache.lock().unwrap_or_else(|e| e.into_inner());
                 c.load_pinned(&snap.root);
@@ -670,7 +698,7 @@ impl PageView for Page {
     fn build(snap: &Snapshot, state: &State, env: &Env) -> View {
         let p = state.prepared(snap, env);
         let prefs = prefs(env, &snap.root);
-        let hidden = hidden_of(&prefs);
+        let hidden = hidden_of(&prefs, state);
         let live = live_marks(env);
         let look = Look {
             model: &snap.model,
@@ -678,6 +706,7 @@ impl PageView for Page {
             arrangement: Arrangement::parse(&prefs.arrangement),
             selected: &state.selected,
             search: &state.search,
+            hovered: &state.hovered,
             list: state.list,
             viewport: env.viewport,
             live: &live,
@@ -763,6 +792,7 @@ fn preset(json: &str, o: &PresetOpts) -> View {
             arrangement: o.arrangement,
             selected: o.selected,
             search: o.search,
+            hovered: "",
             list: o.list,
             viewport: layout::Viewport::default(),
             live: o.live,
@@ -785,6 +815,7 @@ pub fn badges_graph() -> Value {
         json!({"id": "agent:code-reviewer", "type": "agent", "label": "code-reviewer"}),
         json!({"id": "rule:testing", "type": "rule", "label": "testing"}),
         json!({"id": "rule:legacy", "type": "rule", "label": "legacy", "disabled": true}),
+        json!({"id": "review:security-review", "type": "review", "label": "security-review"}),
         json!({"id": "cmd:deploy", "type": "command", "label": "/deploy"}),
         json!({"id": "gate:merge-request", "type": "gate", "label": "Merge request"}),
         json!({"id": "human", "type": "human", "label": "Human"}),
@@ -846,6 +877,20 @@ mod tests {
         let mut st = State::default();
         let v = Page::build(&snap, &st, &env());
         assert_eq!(v.status, Status::Normal);
+        // Modules, scripts and tasks start hidden (the 1.x default).
+        let off = |n: &&crate::model::Node| crate::config::HIDDEN_AT_FIRST.contains(&n.kind.as_str());
+        assert!(v.hidden_nodes > 0);
+        assert_eq!(v.hidden_nodes, snap.model.nodes.iter().filter(off).count());
+        assert_eq!(v.scene.total, snap.model.nodes.len() - v.hidden_nodes);
+        // Asking for one of them, as a finding does, shows its kind without saving that.
+        Page::update(&mut st, Msg::Select("task:TASK-01".into()), &snap, &env());
+        assert_eq!(Page::build(&snap, &st, &env()).selected, "task:TASK-01");
+        assert!(env().config.repo(&snap.root).hidden_kinds.contains(&"task".to_string()));
+        for k in crate::config::HIDDEN_AT_FIRST {
+            Page::update(&mut st, Msg::ShowKind(k.into(), true), &snap, &env());
+        }
+        Page::update(&mut st, Msg::Select(String::new()), &snap, &env());
+        let v = Page::build(&snap, &st, &env());
         assert_eq!(v.scene.total, snap.model.nodes.len());
         assert_eq!(v.scene.nodes.len(), v.scene.total, "an unmeasured viewport shows everything");
         assert_eq!(v.arrangement, Arrangement::Flow);
@@ -948,7 +993,7 @@ mod tests {
             assert!(tones.contains(t), "no badge of tone {t}");
         }
         let badges: BTreeSet<&str> = v.scene.nodes.iter().map(|n| n.badge.as_str()).collect();
-        for b in ["PRE", "POST", "FAIL", "PERM", "PROMPT", "START", "END", "STOP", "SUB+", "SUB-", "COMPACT", "NOTIFY", "SOMET", "LIB", "OFF", "DRIFT", "TIERS"] {
+        for b in ["PRE", "POST", "FAIL", "PERM", "PROMPT", "START", "END", "STOP", "SUB START", "SUB STOP", "COMPACT", "NOTIFY", "SOMETHINGNEW", "LIB", "OFF", "DRIFT", "TIERS"] {
             assert!(badges.contains(b), "no {b} badge");
         }
         assert!(v.scene.nodes.iter().any(|n| n.disabled && n.badge == "OFF" && n.kind == "rule"));

@@ -116,7 +116,7 @@ A seat nobody owns, a skill nobody is told to use and a rule that matches no fil
 harness-view assess .
 ```
 
-"Tailored" is a word anyone can put in a README. *Three to seventeen of eighteen, and a finding when
+"Tailored" is a word anyone can put in a README. *One to seventeen of eighteen, and a finding when
 a seat has no module* is something you can check.
 
 ## See also

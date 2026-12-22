@@ -175,6 +175,35 @@ fn missing_deny_list_and_review_gate_are_reported() {
     assert!(found.contains(&"no-review-gate".to_string()), "{found:?}");
 }
 
+/// A lean harness whose only review seat was never installed, or was parked, has a review command
+/// that sends the diff to nobody. It used to score 100.
+#[test]
+fn a_review_command_whose_seats_are_all_gone_is_not_a_gate() {
+    let d = tmp("reviewnobody");
+    good(&d);
+    let seat = d.join(".claude/agents/code-reviewer.md");
+    let body = fs::read_to_string(&seat).unwrap();
+    let gate = |d: &Path| -> Vec<String> { checks(&run(d)).into_iter().filter(|c| c.starts_with("no-review")).collect() };
+    for text in ["Dispatch `code-reviewer` with the diff.\n", "| code review | code | `code-reviewer` |\n", "Dispatch the `diff-reader`, then report.\n"] {
+        write(&d, ".claude/commands/review-changes.md", text);
+        fs::remove_file(&seat).unwrap();
+        assert_eq!(gate(&d), ["no-review-gate"], "missing seat: {text}");
+        write(&d, ".claude/disabled/agents/code-reviewer.md", &body);
+        assert_eq!(gate(&d), ["no-review-gate"], "parked seat: {text}");
+        fs::remove_file(d.join(".claude/disabled/agents/code-reviewer.md")).unwrap();
+        fs::write(&seat, &body).unwrap();
+        // With a review seat the command does not name, it is the command that is missing.
+        let want: &[&str] = if text.contains("diff-reader") { &["no-review-command"] } else { &[] };
+        assert_eq!(gate(&d), want, "seat there: {text}");
+    }
+    // One of several seats is enough, and a command that needs no seat is a gate by itself.
+    write(&d, ".claude/commands/review-changes.md", "Dispatch `security-reviewer` and `code-reviewer`.\n");
+    assert!(gate(&d).is_empty());
+    fs::remove_file(&seat).unwrap();
+    write(&d, ".claude/commands/review-changes.md", "Read `git diff`, run `cargo test`, and list what is wrong. A dispatch is not needed.\n");
+    assert!(gate(&d).is_empty(), "a command that reviews by itself was reported");
+}
+
 /// The false positive found on a real harness: a repo whose review gate is
 /// called `/review-pr` has a review gate.
 #[test]
