@@ -244,12 +244,12 @@ def module_problems(modules: object) -> list[str]:
     if modules is None:
         return []
     if not isinstance(modules, list):
-        return ['"modules" must be a list of {"path", "owner", ...} objects']
+        return ['"modules" must be a list of {"path", ...} objects']
     out: list[str] = []
     for i, m in enumerate(modules):
         path = str(m.get("path", "")).replace("\\", "/").strip("/") if isinstance(m, dict) else ""
-        if not path or not m.get("owner"):
-            out.append(f"modules[{i}] needs a non-empty \"path\" and \"owner\"")
+        if not path:
+            out.append(f"modules[{i}] needs a non-empty \"path\"")
         elif path.startswith(("/", "~")) or ":" in path or ".." in path.split("/") \
                 or path.split("/")[0] in (".claude", ".git", "docs"):
             out.append(f"modules[{i}].path `{path}` must be a relative module path inside the repo, "
@@ -262,7 +262,7 @@ def render_module_claude(template: str, module: dict, flags: set[str]) -> str:
     values = {
         "MODULE_NAME": str(module.get("name") or path.rsplit("/", 1)[-1]),
         "MODULE_PATH": path + "/",
-        "MODULE_OWNER": str(module["owner"]),
+        "MODULE_OWNER": str(module.get("owner") or "main session"),  # no dev seat by default
         "MODULE_INVARIANTS": str(module.get("invariants") or "- None recorded yet. Add one when a "
                                  "rule holds here and nowhere else."),
         "MODULE_COMMANDS": str(module.get("commands") or "- The root commands apply unchanged."),

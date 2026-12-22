@@ -74,18 +74,19 @@ python scripts/scaffold.py --target <repo> --vars vars.json
 {
   "vars":  { "PROJECT_NAME": "...", "DEFAULT_BRANCH": "main", "PR_OR_MR": "PR", "...": "..." },
   "flags": ["posix", "ui", "db", "ai", "ddd"],
-  "modules": [{"path": "src/billing", "owner": "billing-dev", "invariants": "- amounts are integer cents"}]
+  "modules": [{"path": "src/billing", "invariants": "- amounts are integer cents"}]
 }
 ```
 
 Flags gate conditional assets and blocks: exactly one of `windows` / `posix`; the purposes
 `purpose_code`, `purpose_research`, `purpose_strategy`, `purpose_docs` (none means `purpose_code`);
 then `ui`, `db`, `db_engineer`, `db_seeder`, `ai`, `audit`, `tdd`, `ddd`, `light`, `unit`, `e2e`,
-`tests`, `deploy_ask`, `long`, `team_pack`, `split_review`, `solo_review`, `merge_gate`, `hooks_strict`, `terse`, `rtk`, `pr_cli`,
-`gh_sync`, `gh_sync_ci`, `ci`, `ci_github`, `ci_gitlab`, `ci_deploy`, `ci_ts`, `ci_py`, `ci_go`, `ci_rust`,
-`target_cursor`, `target_codex`, `mixed_os`. What each one ships is in intake's vars
-table. The scaffolder refuses code-only flags without `purpose_code`, `gh_sync` without `pr_cli` on
-GitHub, `gh_sync_ci` without `gh_sync`, a `ci_*` flag without `ci`, `merge_gate` without `team_pack`, and derives `checker` itself.
+`tests`, `deploy_ask`, `long`, `team_pack`, `split_review`, `solo_review`, `merge_gate`,
+`hooks_strict`, `terse`, `rtk`, `pr_cli`, `gh_sync`, `gh_sync_ci`, `ci`, `ci_github`, `ci_gitlab`,
+`ci_deploy`, `ci_ts`, `ci_py`, `ci_go`, `ci_rust`, `target_cursor`, `target_codex`, `mixed_os`.
+What each one ships is in intake's vars table. The scaffolder refuses code-only flags without
+`purpose_code`, `gh_sync` without `pr_cli` on GitHub, `gh_sync_ci` without `gh_sync`, a `ci_*` flag
+without `ci`, `merge_gate` without `team_pack`, and derives `checker` itself.
 
 Each `modules` entry renders a module `CLAUDE.md` (owner, scope, local invariants, commands; 40 lines
 at most), loaded only when files there are read. Put module- and path-specific guidance there or in

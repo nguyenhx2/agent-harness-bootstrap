@@ -11,7 +11,8 @@ are the opt-in `team_pack`. Five things have to stay true, and none of them show
   names      No Markdown file of a harness names a pack seat it did not install. harness-check has
              the backticked cases; this one reads plain prose too.
   homes      What a dropped seat was responsible for is in a file the lean harness installs
-             (HOMES): the phrase that carries the duty, not only the file.
+             (HOMES): the phrase that carries the duty, not only the file. A module with no
+             dev seat to own it still gets its CLAUDE.md.
   review     A security, schema or dependency change still requires a review gate, and the seat
              `/review-changes` sends it to is installed and cannot write.
   upgrade    A harness bootstrapped before 2.0 (its vars.json has no `team_pack`) keeps every seat
@@ -124,7 +125,8 @@ RISKY = (("src/auth/session.ts", "security-review"), ("prisma/schema.prisma", "c
 
 
 def scaffold(target: pathlib.Path, flags: list[str], *extra: str,
-             script: pathlib.Path | None = None, roster: str | None = None) -> tuple[int, str]:
+             script: pathlib.Path | None = None, roster: str | None = None,
+             modules: list[dict] | None = None) -> tuple[int, str]:
     v = json.loads(json.dumps(base_vars()))
     v["flags"] = ["posix", *flags]
     v["vars"].update(HOOK_RUNNER="bash", HOOK_EXT="sh", PY="python3")
@@ -132,6 +134,8 @@ def scaffold(target: pathlib.Path, flags: list[str], *extra: str,
     v["vars"].setdefault("WORKSPACE_ROOT", ".")
     if roster is not None:
         v["vars"]["AGENT_ROSTER_TABLE"] = roster
+    if modules is not None:
+        v["modules"] = modules
     target.mkdir(parents=True, exist_ok=True)
     vf = target.parent / f"{target.name}.vars.json"
     vf.write_text(json.dumps(v), encoding="utf-8")
@@ -198,6 +202,16 @@ def review_problems(target: pathlib.Path) -> list[str]:
         if not tools or re.search(r"\b(Edit|Write|NotebookEdit)\b", tools.group(1)):
             out.append(f"review: {seat.stem} can write, so it is not an independent review")
     return out
+
+
+def module_problems(target: pathlib.Path, script: pathlib.Path | None = None) -> list[str]:
+    """A lean repo has no dev seat to name, so a module without an owner must still get its file."""
+    rc, log = scaffold(target, ["purpose_code"], script=script, modules=[{"path": "src/billing"}])
+    f = target / "src/billing/CLAUDE.md"
+    if rc or not f.is_file():
+        return [f"modules: an entry with no owner was refused (exit {rc}): {log[-200:]}"]
+    ok = "Owner: `main session`" in f.read_text(encoding="utf-8")
+    return [] if ok else ["modules: an entry with no owner names a seat"]
 
 
 def files(target: pathlib.Path) -> dict[str, bytes]:
@@ -331,6 +345,13 @@ def self_test(work: pathlib.Path) -> list[str]:
         script.write_text(src.replace(old, new), encoding="utf-8")
         if not any(needle in p for p in upgrade_problems(d, script)):
             dead.append(f"{label}: the upgrade check did not fire")
+    d = work / "module-owner"
+    shutil.copytree(SKILL / "scripts", d / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
+    need = d / "scripts" / "scaffold.py"
+    need.write_text(src.replace('if not path:', 'if not path or not m.get("owner"):', 1),
+                    encoding="utf-8")
+    if not module_problems(d / "t", need):
+        dead.append("modules: an owner made mandatory again went unreported")
     return dead
 
 
@@ -366,6 +387,7 @@ def main() -> int:
             if rc != 1 or needle not in log:
                 bad.append(f"{'+'.join(flags)}: not refused with {needle!r} (exit {rc})")
         bad += upgrade_problems(work / "up")
+        bad += module_problems(work / "modules")
     if bad:
         print(f"check_roster: {len(bad)} problem(s)")
         for b in bad:

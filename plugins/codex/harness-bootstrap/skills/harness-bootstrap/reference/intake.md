@@ -422,12 +422,12 @@ variable or flag; the remaining variables come from the analysis.
 | - deploy command (from analysis or Q6) | `{{DEPLOY_CMD}}` |
 | - glossary seed rows (from spec section 03 when spec-builder hands off; `-` if none) | `{{GLOSSARY_SEED}}` |
 | - module paths, routing, dev agents (with `team_pack`) | `{{MODULE_PATHS}}`, `{{ROUTING_TABLE}}`, `{{DEV_AGENT_NAME}}` - from the analysis |
-| - per-module guidance (from the analysis, no question) | the `modules` list in `vars.json`: one `{path, owner, invariants, commands}` per module or large directory, rendered into `<path>/CLAUDE.md` (40 lines at most) |
+| - per-module guidance (from the analysis, no question) | the `modules` list in `vars.json`: one `{path, owner, invariants, commands}` per module or large directory (`owner` only when a dev seat owns it), rendered into `<path>/CLAUDE.md` (40 lines at most) |
 
 Flags are exactly: `purpose_code`, `purpose_research`, `purpose_strategy`, `purpose_docs`, `ui`,
 `db`, `db_engineer`, `db_seeder`, `ai`, `audit`, `tdd`, `ddd`, `light`, `unit`, `e2e`, `tests`,
-`deploy_ask`, `long`, `team_pack`, `split_review`, `solo_review`, `merge_gate`, `hooks_strict`, `terse`, `rtk`, `pr_cli`, `gh_sync`,
-`gh_sync_ci`, `ci`, `ci_github`, `ci_gitlab`, `ci_deploy`, `ci_ts`, `ci_py`, `ci_go`, `ci_rust`,
+`deploy_ask`, `long`, `team_pack`, `split_review`, `solo_review`, `merge_gate`,
+`hooks_strict`, `terse`, `rtk`, `pr_cli`, `gh_sync`, `gh_sync_ci`, `ci`, `ci_github`, `ci_gitlab`, `ci_deploy`, `ci_ts`, `ci_py`, `ci_go`, `ci_rust`,
 `target_cursor`, `target_codex`, `mixed_os`, and exactly one of `windows`/`posix`. `checker` is
 derived, never written.
 `ddd` is the default methodology; `tdd` is opt-in and `light` replaces both - never assumed. `tests`
