@@ -7,3 +7,4 @@
 # Empty on purpose until the maintainer generates the release key (docs/RELEASING.md, "The signing
 # key"). With no key here every update is refused, and the release job's `hv-release verify` step
 # fails, so no 2.0 release can ship unsigned.
+RWSCdi5ohOiHzi32Z4WzXDLAPPyHrl5G3PIe/tma6lPoV7QWc0t243GD
