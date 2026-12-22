@@ -63,6 +63,11 @@ Read "569/569" as "569/569 on this flag set", never as a property of every insta
   the generated settings call, and under `pwsh` elsewhere. 5.1 prefixed piped payloads with a
   byte-order mark that switched the verification ledger off in real Windows sessions while an eval
   under `pwsh` stayed green. That was fixed in v1.20.1.
+- **The registered commands** run too, by `registered_commands.py`, in every run: each `command` string
+  as `settings.json` holds it, through the shell Claude Code uses (`sh -c`, Git Bash, and on Windows
+  also PowerShell 7 and 5.1), from a subfolder of a project whose path has a space and non-ASCII letters.
+  The cases above start the hook files from the project root, which is why a relative path in the
+  registration went unseen until v2.0.2. They are reported apart and are not in the count.
 
 ## What it covers
 

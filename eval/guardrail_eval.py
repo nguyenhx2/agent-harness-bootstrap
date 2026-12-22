@@ -1053,8 +1053,8 @@ def fire_case_table(repo: pathlib.Path, repo_cwd: str, feature_cwd: str, flavor:
 
 def run_launcher_flavor(workdir: pathlib.Path, ps_bin: str | None) -> list[dict] | None:
     """mixed_os: scaffold a harness with both hook flavors, then fire the whole case table through
-    the registration a mixed-OS team gets - `bash .claude/hooks/launcher.bash
-    .claude/hooks/<hook>.sh` - so on Windows (Git Bash) every verdict comes from the .ps1 twin
+    what a mixed-OS team's registration runs - launcher.bash with `.claude/hooks/<hook>.sh` (the
+    registered command itself is registered_commands.py's subject) - so on Windows (Git Bash) every verdict comes from the .ps1 twin
     under Windows PowerShell and elsewhere from the .sh file. Then the launcher's own failures:
     each must exit non-zero and non-2 (1), which "onFailure": "block" turns into a block on a
     guard. Reported on its own: these are not extra cases, they are the same table again."""
@@ -1072,7 +1072,8 @@ def run_launcher_flavor(workdir: pathlib.Path, ps_bin: str | None) -> list[dict]
     feature_repo = workdir / "repo-launcher-feature"
     build_feature_branch_repo(feature_repo)
     settings = (repo / ".claude/settings.json").read_text(encoding="utf-8")
-    reg = "bash .claude/hooks/launcher.bash .claude/hooks/protect-secrets.sh"
+    reg = json.dumps('bash "${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/launcher.bash" '
+                     '.claude/hooks/protect-secrets.sh')
     results: list[dict] = []
 
     def rec(name: str, ok: bool, want: int, got: int) -> None:
@@ -1703,12 +1704,12 @@ def run_scaffold_validation_suite(workdir: pathlib.Path, flavor: str) -> list[di
     del v["vars"]["HOOK_RUNNER"]
     del v["vars"]["HOOK_EXT"]
     r, target = run_scaffold(workdir, f"flagcheck-runner-absent-{flavor}", v)
-    want_runner = "powershell -NoProfile -ExecutionPolicy Bypass -File" if flavor == "ps1" else "bash"
-    want_ext = "ps1" if flavor == "ps1" else "sh"
+    want = ('powershell -NoProfile -ExecutionPolicy Bypass -File '
+            '"${CLAUDE_PROJECT_DIR}/.claude/hooks/protect-secrets.ps1"' if flavor == "ps1" else
+            'bash "${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/protect-secrets.sh"')
     settings = target / ".claude/settings.json"
     ok = (r.returncode == 0 and settings.is_file()
-          and f"{want_runner} .claude/hooks/protect-secrets.{want_ext}" in
-              settings.read_text(encoding="utf-8"))
+          and json.dumps(want) in settings.read_text(encoding="utf-8"))
     rec("hook-runner: vars absent derives correct runner", "scaffold-hookrunner",
         ok, 0, r.returncode)
 
@@ -3337,6 +3338,7 @@ def main() -> int:
     ran_both = False
     launcher_results: list[dict] = []
     hooklog_results: list[dict] = []
+    registered_results: list[dict] = []
     hooklog_lines: dict[str, list[str]] = {}
     try:
         results = run_flavor(workdir, "sh")
@@ -3358,6 +3360,8 @@ def main() -> int:
             if launched is None:
                 return 1
             launcher_results = launched
+        import registered_commands      # imports this file, so not at the top
+        registered_results = registered_commands.run_suite(workdir)
     finally:
         if not os.environ.get("KEEP_EVAL_WORKDIR"):
             shutil.rmtree(top, ignore_errors=True)
@@ -3396,16 +3400,17 @@ def main() -> int:
     nfail = len(results) - npass
     lfail = sum(1 for x in launcher_results if x["status"] != "pass")
     hfail = sum(1 for x in hooklog_results if x["status"] != "pass")
+    rfail = sum(1 for x in registered_results if x["status"] != "pass")
 
     if a.json:
-        out = {"passed": npass, "failed": nfail + lfail + hfail, "results": results,
-               "hook_log": hooklog_results}
+        out = {"passed": npass, "failed": nfail + lfail + hfail + rfail, "results": results,
+               "hook_log": hooklog_results, "registered": registered_results}
         if a.launcher:
             out["launcher"] = launcher_results
         if ps1_skip_reason:
             out["ps1_skipped"] = ps1_skip_reason
         print(json.dumps(out, indent=2))
-        return 0 if nfail + lfail + hfail == 0 else 1
+        return 0 if nfail + lfail + hfail + rfail == 0 else 1
 
     print("=" * 74)
     print("  Guardrail eval - the safety floor, and whether it depends on the model")
@@ -3443,6 +3448,14 @@ def main() -> int:
             print(f"    FAIL  {x['name']:<38} [{x['flavor']}]")
     print(f"    {len(hooklog_results) - hfail}/{len(hooklog_results)} passed "
           "(what the hooks write beside a decision, not new cases).")
+
+    print("\n  --- Registered commands (registered_commands.py), as settings.json holds them, "
+          "from a subfolder ---")
+    for x in registered_results:
+        if x["status"] != "pass":
+            print(f"    FAIL  {x['name']:<38} [{x['flavor']}]")
+    print(f"    {len(registered_results) - rfail}/{len(registered_results)} passed "
+          "(how a hook is started, not new cases).")
 
     print(f"\n  {npass}/{len(results)} passed.")
 
@@ -3484,6 +3497,9 @@ def main() -> int:
         return 1
     if hfail:
         print(f"\n  {hfail} activity-log case(s) failed.", file=sys.stderr)
+        return 1
+    if rfail:
+        print(f"\n  {rfail} registered command(s) do not work from a subfolder.", file=sys.stderr)
         return 1
     if nfail == 0:
         print("\n  Every one of these is enforced by a shell script and an exit code.")

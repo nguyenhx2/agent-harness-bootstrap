@@ -3,6 +3,7 @@ __pycache__/
 vars.json
 .DS_Store
 .eval-workdir/
+.eval-workdir-registered/
 .diag/
 dist/
 notes.md
