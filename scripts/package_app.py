@@ -27,6 +27,7 @@ import gzip
 import io
 import os
 import pathlib
+import re
 import shutil
 import stat
 import subprocess
@@ -117,6 +118,23 @@ def contents(top: pathlib.Path, target: str, version: str) -> list[str]:
     return problems
 
 
+def newer_glibc(top: pathlib.Path, limit: str) -> list[str]:
+    """The programs that need a glibc newer than `limit`: they do not start on an older Linux.
+
+    The machine that built them always has the glibc they need, so starting them there proves
+    nothing. A 2.0.0 dry run built on a new image needed 2.43 and passed; Ubuntu 24.04 has 2.39.
+    """
+    key = lambda v: tuple(int(n) for n in v.split("."))
+    found = []
+    for exe in EXES:
+        needs = {m.decode() for m in re.findall(rb"GLIBC_(\d+(?:\.\d+)+)", (top / exe).read_bytes())}
+        if not needs:
+            found.append(f"{exe}: names no glibc version, so the limit {limit} cannot be checked")
+        elif key(most := max(needs, key=key)) > key(limit):
+            found.append(f"{exe}: needs glibc {most}, the limit is {limit}: build it on an older image")
+    return found
+
+
 def start(top: pathlib.Path, target: str, version: str, portable: bool,
           scratch: pathlib.Path) -> list[str]:
     """Run both executables out of `top`; `scratch` holds the stand-in user folder."""
@@ -172,13 +190,15 @@ def start(top: pathlib.Path, target: str, version: str, portable: bool,
     return problems
 
 
-def check(archive: pathlib.Path, target: str, version: str) -> list[str]:
+def check(archive: pathlib.Path, target: str, version: str, max_glibc: str = "") -> list[str]:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         scratch = pathlib.Path(td).resolve()
         (scratch / "unpacked").mkdir()
         unpack(archive, scratch / "unpacked")
         top = scratch / "unpacked" / release_files.stem(archive.name)
         if problems := contents(top, target, version):
+            return problems
+        if max_glibc and "linux" in target and (problems := newer_glibc(top, max_glibc)):
             return problems
         for portable in (True, False):
             if not portable:
@@ -234,6 +254,13 @@ def self_test() -> list[str]:
             found = " ".join(contents(top, target, "2.0.0"))
             if any(n not in found for n in ("THIRD-PARTY.md", MARKER, "._harness-view")):
                 problems.append(f"{made.name}: missing and extra files: {found!r}")
+    with tempfile.TemporaryDirectory() as td:
+        top = pathlib.Path(td)
+        for needs, bad in ((b"GLIBC_2.9\0GLIBC_2.35\0", False), (b"GLIBC_2.4\0GLIBC_2.36\0", True), (b"x", True)):
+            for exe in EXES:
+                (top / exe).write_bytes(needs)
+            if bool(newer_glibc(top, "2.35")) != bad:
+                problems.append(f"glibc limit 2.35: {needs!r} was {'accepted' if bad else 'refused'}")
     return problems
 
 
@@ -248,6 +275,7 @@ def main() -> int:
                     "(what check_installer.py --compile takes)")
     ap.add_argument("--target")
     ap.add_argument("--version")
+    ap.add_argument("--max-glibc", default="", help="with --check, refuse Linux programs that need a newer one")
     a = ap.parse_args()
     problems = self_test()
     if problems:
@@ -273,7 +301,7 @@ def main() -> int:
                 (folder / MARKER).unlink()
                 shutil.copytree(folder, a.stage, dirs_exist_ok=True)
     if a.check:
-        found = check(archive, a.target, a.version)
+        found = check(archive, a.target, a.version, a.max_glibc)
         print("\n".join(f"  FAIL  {archive.name}: {p}" for p in found) if found else
               f"  {archive.name}: complete, starts, scans, opens a window, keeps its data beside it, "
               f"and in the user folder once {MARKER} is deleted")

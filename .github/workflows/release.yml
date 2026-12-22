@@ -218,7 +218,9 @@ jobs:
             target: aarch64-apple-darwin
           - os: macos-15-intel          # x86_64, so the Intel binary runs natively
             target: x86_64-apple-darwin
-          - os: ubuntu-latest
+          # The oldest image GitHub offers: a program needs at least the glibc it was built with, and
+          # -latest gave one that did not start on Ubuntu 24.04. --max-glibc below holds the limit.
+          - os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
     runs-on: ${{ matrix.os }}
     steps:
@@ -334,7 +336,8 @@ jobs:
         run: |
           RUN=()
           if [ "$RUNNER_OS" = "Linux" ]; then RUN=(xvfb-run -a); fi
-          "${RUN[@]}" python scripts/package_app.py --check --target "$TARGET" --version "$V" --out out
+          "${RUN[@]}" python scripts/package_app.py --check --target "$TARGET" --version "$V" --out out \
+            --max-glibc 2.35
 
       # The per-user installer over the same files, then the whole life of an installed copy:
       # install, upgrade over a self-update, refused downgrade, uninstall with the data kept.

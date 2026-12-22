@@ -39,6 +39,7 @@
 ファイル名はどのリリースでも同じで、版は中の `VERSION` で分かります。アーカイブは[ポータブル版](#ポータブル版)で、
 設定をプログラムと同じ場所に置きます。macOS と Linux にインストーラーはありません。設定をユーザーフォルダーに
 置きたい場合は、最初に起動する前に `harness-view.portable` を削除してください。
+Linux 版には glibc 2.35 以降が必要です (Ubuntu 22.04、Debian 12、Fedora 36)。
 
 各アーカイブには `harness-view`(コマンドライン)、`harness-view-app`(ウィンドウ)、この README、
 `SCHEMA.md`、`LICENSE`、`THIRD-PARTY.md`、`VERSION`、目印の `harness-view.portable` が含まれます。ダウンロードできるファイルはすべて、

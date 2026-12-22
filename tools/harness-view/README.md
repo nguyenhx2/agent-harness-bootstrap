@@ -41,7 +41,7 @@ runner:
 The names are the same in every release; `VERSION` inside says which one it is. The archives are the
 [portable copy](#portable-copy): settings stay beside the programs. On macOS and Linux there is no
 installer; to keep settings in your user folder instead, delete `harness-view.portable` before the
-first start.
+first start. The Linux programs need glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36).
 
 Each archive contains `harness-view` (the command line), `harness-view-app` (the
 window), this README, `SCHEMA.md`, `LICENSE`, `THIRD-PARTY.md`, `VERSION` and the marker `harness-view.portable`. Every
