@@ -104,7 +104,7 @@ graph. Read "Upgrading from 1.x" first.
 used the browser UI.
 
 - **What replaced it.** `harness-view-app`, a native desktop window shipped next to `harness-view`
-  in every release archive. The Harness page has Flow and Graph, with the file preview, the toggles
+  in every release archive. The Harness page has the graph and a list, with the file preview, the toggles
   and the steps, roster and reference editors in its detail pane; Assess has the score, the
   worklist, what changed since the last check and the rubric; Plan shows the master plan.
 - **How to open it.** Double-click `harness-view-app`: with no arguments it opens a folder picker.
