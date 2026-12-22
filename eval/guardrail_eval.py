@@ -144,7 +144,7 @@ VARS = {
     # purpose_research/purpose_docs hooks get their own scaffold in run_purpose_hook_suite,
     # because adding those purposes here would change the roster every other suite relies on.
     "flags": ["posix", "ui", "db", "ai", "ddd", "tests", "unit", "e2e", "long", "pr_cli", "rtk",
-              "team_pack",
+              "team_pack", "split_review",
               "target_cursor", "hooks_strict"],
 }
 
