@@ -263,6 +263,9 @@ jobs:
           targets: ${{ matrix.target }}
 
       - name: Build
+        # bash on every runner: under the Windows default (pwsh) "$TARGET" is an unset
+        # PowerShell variable, which built nothing for v1.24.0 (check_workflows.py rule 4).
+        shell: bash
         run: cargo build --release --locked --target "$TARGET"
         working-directory: tools/harness-view
         env:
