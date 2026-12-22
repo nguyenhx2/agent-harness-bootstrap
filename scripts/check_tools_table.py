@@ -71,6 +71,8 @@ def shape(t: dict) -> list[str]:
             bad.append(f"{name}: `read` is not the date the pages were read")
         if "version" not in tool or not tool.get("docs", "").startswith("https://"):
             bad.append(f"{name}: `docs` or `version` is missing (null: the pages name no version)")
+        if not tool.get("called") or any(c != c.lower() for c in tool["called"]):
+            bad.append(f"{name}: `called` lists, in lower case, what a repository calls the tool")
         for m in tool["machine"]:
             text("machine", m, name)
         for p in sorted(set(parts) ^ set(tool["parts"])):
@@ -241,6 +243,7 @@ def self_test(t: dict, sources: list[str], wrote: dict[str, set[str]]) -> list[s
     fault("a quote for what is not stated", lambda x: cell(x, "codex", "seats").update(stated=False), shape, "quotes its page")
     fault("a source that is no page", lambda x: cell(x, "codex", "seats").update(source="the docs"), shape, "https:// page")
     fault("a missing read date", lambda x: x["tools"][0].update(read="today"), shape, "the date the pages were read")
+    fault("a tool with no name to look for", lambda x: x["tools"][0].update(called=[]), shape, "calls the tool")
     fault("a path outside the repository", lambda x: cell(x, "codex", "seats").update(paths=["../x"]), shape, "inside the repository")
     fault("a generated part with no files", lambda x: cell(x, "codex", "guards").pop("files"), shape, "belong to `generated`")
     fault("paths of a part that has none", lambda x: cell(x, "codex", "commands").update(paths=["x"]), shape, "has no paths")

@@ -142,6 +142,9 @@
   ],
   "tools": [
     {
+      "called": [
+        "claude code"
+      ],
       "docs": "https://code.claude.com/docs/en/memory",
       "id": "claude-code",
       "machine": [],
@@ -220,6 +223,9 @@
       "version": "2.1.355"
     },
     {
+      "called": [
+        "codex"
+      ],
       "docs": "https://learn.chatgpt.com/docs/hooks",
       "id": "codex",
       "machine": [
@@ -302,6 +308,9 @@
       "version": null
     },
     {
+      "called": [
+        "antigravity"
+      ],
       "docs": "https://antigravity.google/docs/rules/",
       "id": "antigravity",
       "machine": [
@@ -390,6 +399,9 @@
       "version": "2.42.0"
     },
     {
+      "called": [
+        "opencode"
+      ],
       "docs": "https://opencode.ai/docs/instructions/",
       "id": "opencode",
       "machine": [],
@@ -473,6 +485,9 @@
       "version": "2.6.7"
     },
     {
+      "called": [
+        "cursor"
+      ],
       "docs": "https://docs.grok.com/build/agents-window/rules",
       "id": "cursor",
       "machine": [
@@ -491,7 +506,7 @@
           "paths": [
             "AGENTS.md"
           ],
-          "quote": "**AGENTS.md** — Agent instructions in markdown format.",
+          "quote": "Agent instructions in markdown format. Simple alternative to .cursor/rules.",
           "source": "https://docs.grok.com/build/agents-window/rules",
           "stated": true
         },
@@ -558,6 +573,9 @@
       "version": null
     },
     {
+      "called": [
+        "copilot"
+      ],
       "docs": "https://docs.github.com/en/copilot/reference/custom-instructions-support",
       "id": "copilot",
       "machine": [],
@@ -599,7 +617,7 @@
             ".github/hooks/*.json",
             ".github/copilot/settings.json#hooks"
           ],
-          "quote": "**Repository-level hook files** — `.github/hooks/*.json` in the repository root.",
+          "quote": "`.github/hooks/*.json` in the repository root.",
           "source": "https://docs.github.com/en/copilot/reference/hooks-reference",
           "stated": true
         },
@@ -644,6 +662,9 @@
       "version": "1.0.129"
     },
     {
+      "called": [
+        "gemini"
+      ],
       "docs": "https://geminicli.com/docs/cli/gemini-md/",
       "id": "gemini-cli",
       "machine": [
@@ -724,6 +745,10 @@
       "version": "0.74.1"
     },
     {
+      "called": [
+        "devin",
+        "windsurf"
+      ],
       "docs": "https://docs.devin.ai/cli/extensibility/rules",
       "id": "devin",
       "machine": [],
@@ -848,9 +873,17 @@
       "en": "disableAllHooks is on in this file, so no hook in it runs.",
       "ja": "このファイルで disableAllHooks がオンのため、フックは動きません。"
     },
+    "import-off": {
+      "en": "The import from Claude Code is switched off in this file.",
+      "ja": "このファイルで Claude Code からの取り込みがオフになっています。"
+    },
     "rule-dropped": {
       "en": "This rule has no valid trigger in its frontmatter, so the tool drops it.",
       "ja": "このルールの frontmatter に有効な trigger がないため、ツールはこのルールを無視します。"
+    },
+    "rule-not-copied": {
+      "en": "The porter copies only the rules directly in .claude/rules/, so this one has no copy.",
+      "ja": "移植スクリプトがコピーするのは .claude/rules/ の直下のルールだけなので、このルールのコピーはありません。"
     },
     "rule-too-long": {
       "en": "This rule is larger than the tool reads. The rest is cut off.",
