@@ -64,10 +64,6 @@ ALLOWED: dict[tuple[str, str], int] = {
     ("parts/detail.slint", "border-radius"): 1,
     ("parts/detail.slint", "height"): 1,
     ("parts/markdown.slint", "border-radius"): 1,
-    ("settings/activity.slint", "font-size"): 1,
-    ("settings/general.slint", "font-size"): 1,
-    ("settings/skills.slint", "font-size"): 1,
-    ("settings/updates.slint", "font-size"): 1,
 }
 
 

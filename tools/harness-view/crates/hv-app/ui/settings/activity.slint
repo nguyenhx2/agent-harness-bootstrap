@@ -3,8 +3,7 @@
 // Filled from hv_core::view::activity.
 
 import { Switch } from "std-widgets.slint";
-import { Theme } from "../common/theme.slint";
-import { SettingsCard } from "../common/card.slint";
+import { SettingsCard, SectionTitle } from "../common/card.slint";
 import { Btn } from "../common/button.slint";
 import { WindowSize } from "../globals.slint";
 
@@ -25,13 +24,9 @@ export global SettingsActivityState {
 }
 
 export component SettingsActivitySection inherits VerticalLayout {
-    property <bool> stack: WindowSize.width < 760px;
+    property <bool> stack: WindowSize.stacked;
     spacing: 8px;
-    Text {
-        text: @tr("Activity");
-        font-size: 16px;
-        font-weight: 600;
-    }
+    SectionTitle { text: @tr("Activity"); }
     SettingsCard {
         stacked: root.stack;
         icon: @image-url("../icons/document-text.svg");

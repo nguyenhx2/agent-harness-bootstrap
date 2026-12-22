@@ -1,6 +1,7 @@
 // Globals shared by more than one part of the window (ADR 0002). A page reads and writes only
 // its own `<Page>State` global (in its own file); these are the few that are truly shared.
 
+import { Theme } from "common/theme.slint";
 import { ToastView } from "common/toast.slint";
 
 // Which page is on screen. Order: Harness 0, Assess 1, Plan 2, Maps 3, Activity 4,
@@ -9,6 +10,8 @@ export global Nav {
     in-out property <int> page: 1;
     // Plan is listed only when the repository has docs/tasks/master-plan.md.
     in property <bool> has-plan;
+    // The page shows the open folder; the others are the app's own (PageId::of_folder).
+    out property <bool> of-folder: page >= 0 && page <= 5;
     callback navigate(int);
 }
 
@@ -17,6 +20,12 @@ export global Nav {
 export global WindowSize {
     in-out property <length> width: 1280px;
     in-out property <length> height: 800px;
+    // The room around every page, so a title stands at the same place on each.
+    out property <length> page-pad: width < Theme.narrow-below ? Theme.space-3 : Theme.space-4;
+    // Two columns of cards on a page of forms (Settings, About).
+    out property <bool> two-columns: width >= Theme.two-columns-from;
+    // Too narrow for a description beside its control.
+    out property <bool> stacked: width < 760px;
 }
 
 // The product as people see it named, in one place (hv_core::APP_NAME is the same word for Rust).

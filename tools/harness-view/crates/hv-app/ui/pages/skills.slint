@@ -449,11 +449,6 @@ component PlanPanel inherits Rectangle {
     }
 }
 
-component SkillsHeader inherits PageHeader {
-    title: @tr("Skills");
-    subtitle: @tr("The copies of both skills in each tool, against this app's version {}", SkillsState.app-version);
-}
-
 component LookAgainBtn inherits Btn {
     icon: @image-url("../icons/arrow-path.svg");
     text: @tr("Look again");
@@ -463,26 +458,16 @@ component LookAgainBtn inherits Btn {
 }
 
 export component SkillsPage inherits Rectangle {
-    property <bool> stack: WindowSize.width < 760px;
+    property <bool> stack: WindowSize.stacked;
     view := ScrollView {
         content-width: self.visible-width;
         page := VerticalLayout {
-            padding: root.stack ? 16px : 24px;
+            padding: WindowSize.page-pad;
             spacing: 16px;
             alignment: SkillsState.has-plan ? stretch : start;
-            // Narrow: the button goes under the header, so the subtitle keeps the full width.
-            if !root.stack: HorizontalLayout {
-                spacing: 12px;
-                SkillsHeader { horizontal-stretch: 1; }
-                VerticalLayout {
-                    alignment: start;
-                    horizontal-stretch: 0;
-                    LookAgainBtn { }
-                }
-            }
-            if root.stack: SkillsHeader { }
-            if root.stack: HorizontalLayout {
-                alignment: start;
+            PageHeader {
+                title: @tr("Skills");
+                subtitle: @tr("The copies of both skills in each tool, against this app's version {}", SkillsState.app-version);
                 LookAgainBtn { }
             }
             if SkillsState.busy != "": InfoBar {

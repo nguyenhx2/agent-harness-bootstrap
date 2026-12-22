@@ -29,9 +29,14 @@ export global Theme {
     out property <length> narrow-below: 640px;
     out property <length> wide-from: 1008px;
 
-    // Text (Fluent): caption 12, body 14, subtitle 20, title 28. Strong text is 600.
+    // Two columns of cards on a page of forms from `two-columns-from`.
+    out property <length> two-columns-from: 1600px;
+
+    // Text (Fluent): caption 12, body 14, the title of a section 16, of a page or a dialog 20, a
+    // display number 28. Strong text is 600.
     out property <length> text-caption: 12px;
     out property <length> text-body: 14px;
+    out property <length> text-section: 16px;
     out property <length> text-subtitle: 20px;
     out property <length> text-title: 28px;
     out property <int> weight-normal: 400;
