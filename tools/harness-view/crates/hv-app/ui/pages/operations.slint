@@ -8,7 +8,7 @@ import { ChoiceItem } from "../common/picker.slint";
 import { Spinner, Palette } from "std-widgets.slint";
 import { ScrollView } from "../common/scroll.slint";
 import { Theme } from "../common/theme.slint";
-import { PageHeader } from "../common/card.slint";
+import { PageHeader, SectionTitle } from "../common/card.slint";
 import { Btn, ActBtn } from "../common/button.slint";
 import { StatusPill } from "../common/chip.slint";
 import { InfoBar } from "../common/infobar.slint";
@@ -98,10 +98,7 @@ export global OperationsState {
 }
 
 
-component Section inherits Text {
-    font-size: Theme.text-subtitle;
-    font-weight: 600;
-    wrap: word-wrap;
+component Section inherits SectionTitle {
     accessible-role: none;
 }
 

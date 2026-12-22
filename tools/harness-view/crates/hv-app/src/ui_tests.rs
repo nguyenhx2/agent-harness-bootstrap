@@ -1120,3 +1120,57 @@ fn an_action_does_what_its_button_does() {
     run(Act::Reveal, "/work/one/a b.sh");
     crate::actions::HANDED.with(|h| assert_eq!(h.borrow().last(), Some(&(Act::Reveal, "/work/one/a b.sh".to_string()))));
 }
+
+#[test]
+fn a_right_click_on_the_graph_asks_for_a_menu_and_leaves_the_graph_as_it_is() {
+    use slint::platform::PointerEventButton as Button;
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    activate(&ui, 1, HarnessLook::default(), 11);
+    let h = ui.global::<crate::HarnessState>();
+    let was = (h.get_pan_x(), h.get_pan_y(), h.get_zoom(), h.get_selected());
+    rx.try_iter().count();
+    let (mut nodes, mut ground, mut others) = (0, 0, 0);
+    // All over the graph, with the button moved a little while it is down.
+    for x in (180..1400).step_by(40) {
+        for y in (260..800).step_by(20) {
+            let position = slint::LogicalPosition::new(x as f32, y as f32);
+            let moved = slint::LogicalPosition::new(x as f32 + 9.0, y as f32 + 9.0);
+            ui.window().dispatch_event(WindowEvent::PointerMoved { position });
+            ui.window().dispatch_event(WindowEvent::PointerPressed { position, button: Button::Right });
+            ui.window().dispatch_event(WindowEvent::PointerMoved { position: moved });
+            ui.window().dispatch_event(WindowEvent::PointerReleased { position: moved, button: Button::Right });
+        }
+    }
+    for m in rx.try_iter() {
+        match m.cmd {
+            Cmd::Menu { target: Target::Node(id), .. } if !id.is_empty() => nodes += 1,
+            Cmd::Menu { target: Target::Canvas, .. } => ground += 1,
+            Cmd::Page(PageMsg::Harness(_)) => others += 1,
+            _ => {}
+        }
+    }
+    assert!(nodes > 0 && ground > 0, "{nodes} menus of a node, {ground} of the canvas");
+    assert_eq!(others, 0, "a right click did something to the graph");
+    assert!((h.get_pan_x(), h.get_pan_y(), h.get_zoom(), h.get_selected()) == was, "the graph moved, or a node was selected");
+}
+
+#[test]
+fn a_skill_copy_and_the_node_in_the_pane_have_their_menu_without_a_mouse() {
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 2400.0));
+    let menus = |page: &str, state: &str| {
+        crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, page, state)));
+        wait();
+        rx.try_iter().count();
+        let all: Vec<_> = ElementHandle::find_by_element_type_name(&ui, "MenuArea").collect();
+        for e in &all {
+            assert!(e.accessible_label().unwrap().len() > "Menu of ".len());
+            e.invoke_accessible_default_action();
+        }
+        asked(&rx).into_iter().map(|(t, _)| t).collect::<Vec<_>>()
+    };
+    let copies = menus("skills", "normal");
+    assert!(copies.len() > 1 && copies.iter().all(|t| matches!(t, Target::Copy(k) if !k.is_empty())), "{copies:?}");
+    assert!(matches!(&menus("detail", "normal")[..], [Target::Node(id)] if !id.is_empty()));
+}

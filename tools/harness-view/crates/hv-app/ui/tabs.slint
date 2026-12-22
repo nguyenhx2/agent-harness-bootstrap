@@ -82,8 +82,9 @@ component FolderTab inherits Rectangle {
     in property <bool> focused;
     callback menu(length, length);
     callback scrolled(length);
-    // A name gives way down to this much; its whole path is in the tooltip.
-    property <length> name-min: 72px;
+    // A name gives way down to this much; its whole path is in the tooltip. The active one keeps
+    // more of it.
+    property <length> name-min: tab.active ? 240px : 72px;
     height: Theme.control-height;
     min-width: lay.min-width;
     preferred-width: lay.preferred-width;
@@ -127,7 +128,10 @@ component FolderTab inherits Rectangle {
             vertical-alignment: center;
             accessible-role: none;
         }
-        if tab.mark != "": TabMark { tab: tab; }
+        if tab.mark != "": TabMark {
+            tab: tab;
+            cross-axis-self-alignment: center;
+        }
         shut := RowAction {
             cross-axis-self-alignment: center;
             icon: @image-url("icons/x-mark.svg");
@@ -352,7 +356,10 @@ export component FolderBar inherits Rectangle {
                     vertical-alignment: center;
                     accessible-role: none;
                 }
-                if root.now.mark != "": TabMark { tab: root.now; }
+                if root.now.mark != "": TabMark {
+                    tab: root.now;
+                    cross-axis-self-alignment: center;
+                }
                 Icon {
                     width: 12px;
                     height: 12px;
