@@ -76,9 +76,8 @@ def pairs() -> dict[str, str]:
     """Every shipped artifact mapped to the scene source that produces it."""
     out: dict[str, str] = {}
     # The intro (fframes). Its scene source is SCRIPT.md, not the .rs: the script carries every
-    # spoken line, every caption, and the generated block of on-screen figures that
-    # video/intro/derive_figures.py writes - so a figure that moves in the repo moves this file,
-    # and the clip reads stale until `bash video/intro/render.sh` re-renders it.
+    # spoken line and every caption, so a changed line moves this file and the clip reads stale
+    # until `bash video/intro/render.sh` re-renders it. The clip shows no derived figure.
     for art in ("video/mp4/00-intro.mp4", "video/gif/00-intro.gif",
                 "video/gif/00-intro-poster.png"):
         out[art] = "video/intro/SCRIPT.md"

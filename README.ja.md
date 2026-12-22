@@ -47,7 +47,7 @@
 
 <p align="center">
   <a href="https://nguyenhx2.github.io/agent-harness-bootstrap/video/?lang=ja">
-    <img src="https://nguyenhx2.github.io/agent-harness-bootstrap/video/gif/ja/00-intro.gif" alt="イントロ動画: エージェントによる main への強制プッシュがプロンプトをすり抜け、フックにブロックされる。続いて、harness-view のグラフに表示された同じフック、86 から 100 に上がるハーネスのスコア、インストールのコマンド" width="860">
+    <img src="https://nguyenhx2.github.io/agent-harness-bootstrap/video/gif/ja/00-intro.gif" alt="イントロ動画: 青い馬の金の手綱を光が走り、枠を描く。その中で、資料が一つの仕様書になり、人が計画を承認するとエージェントのチームが形になり、フックが強制プッシュをブロックし、人がマージする。最後に /spec-builder と /harness-bootstrap のコマンド" width="860">
   </a>
 </p>
 <p align="center"><a href="https://nguyenhx2.github.io/agent-harness-bootstrap/video/?lang=ja">チャプター付きのイントロ動画</a> · <a href="https://nguyenhx2.github.io/agent-harness-bootstrap/presentation/?lang=ja">スライド</a></p>

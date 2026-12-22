@@ -64,7 +64,7 @@ function seconds(file) {
 
 function build(lang) {
   const scenes = readScript(lang);
-  const text = narrationText(scenes);
+  const text = narrationText(scenes, lang);
   const manifest = JSON.parse(readFileSync(path.join(AUDIO, 'ASSETS.json'), 'utf8'));
   const a = JSON.parse(readFileSync(alignmentFile(lang), 'utf8')).alignment;
   if (manifest.narration?.[lang]?.text_sha256 !== sha(text) || a.characters.join('') !== text) {
@@ -90,7 +90,7 @@ function build(lang) {
   const longest = (near) => near.sort((x, y) => y[1] - y[0] - (x[1] - x[0]))[0];
   for (let i = 1; i < lines.length; i++) {
     const [s] = lines[i];
-    const gap = longest(sil.filter(([, e0]) => e0 > s - 0.6 && e0 < s + 0.9));
+    const gap = longest(sil.filter(([, e0]) => e0 > s - 0.6 && e0 < s + 1.2));
     if (!gap || gap[0] <= lines[i - 1][0]) {
       console.error(`  FAIL  ${lang}: no pause found before line ${i + 1}, near ${s.toFixed(2)}s of the recording`);
       process.exit(1);
@@ -98,18 +98,13 @@ function build(lang) {
     lines[i - 1][1] = gap[0];
     lines[i][0] = gap[1];
   }
-  // A line rebuilt from the same recording (scripts/assemble-line.py) plays from a file of its own.
-  const made = manifest.narration[lang].assembled;
-  const own = made && {i: made.line - 1, file: made.file, length: seconds(path.join(AUDIO, made.file)), ...made.margins};
-  if (own) lines[own.i] = [own.lead, own.length - own.tail];
   const t = place(scenes, lines.map(([s, e]) => e - s), lang);
   const gain = r(Math.pow(10, (VOICE_LUFS - lufs(file)) / 20));
   const length = seconds(file);
   const segments = t.cues.map((c, i) => {
-    if (own?.i === i) return {file: own.file, from: 0, to: r(own.length), at: r(c.start - own.lead), gain};
     // A little of the silence on either side, never into the next word.
     const lead = Math.min(0.04, i ? Math.max(0, (lines[i][0] - lines[i - 1][1]) / 2) : lines[i][0]);
-    const tail = Math.min(0.12, i + 1 < lines.length && own?.i !== i + 1 ? Math.max(0, (lines[i + 1][0] - lines[i][1]) / 2) : 0.12);
+    const tail = Math.min(0.12, i + 1 < lines.length ? Math.max(0, (lines[i + 1][0] - lines[i][1]) / 2) : 0.12);
     return {file: path.basename(file), from: r(lines[i][0] - lead), to: r(Math.min(length, lines[i][1] + tail)), at: r(c.start - lead), gain};
   });
   writeFileSync(path.join(HERE, 'data', `timing.${lang}.json`), JSON.stringify({

@@ -4,7 +4,7 @@ The narrated introduction to **Agent Harness Bootstrap**, in English and Japanes
 with [fframes](https://github.com/dmtrkovalenko/fframes) (Rust, MIT), from an ElevenLabs voice per
 language and a score, music and effects together, that a script synthesises. Core message:
 
-> My agent does the work, the harness enforces the rules, and I decide what gets merged.
+> The harness doesn't hold your agents back. It lets them run, in the right direction.
 
 Every claim is taken from `README.md` and the files it links to. Nothing is invented.
 
@@ -21,23 +21,35 @@ whole clip from the burned-in captions alone.
 |---|---|---|
 | **00 intro** | [`00-intro.mp4`](https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/00-intro.mp4), JA [`00-intro.mp4`](https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/ja/00-intro.mp4) | [`intro/SCRIPT.md`](intro/SCRIPT.md), [`intro/SCRIPT.ja.md`](intro/SCRIPT.ja.md) |
 
-The story is one command. An agent's `git push origin main --force` flies at `main`, goes straight
-through the prompt that forbids it, and stops at a hook, `guard-destructive`. The rest answers where
-that hook came from: what builds it (a plan you approve before anything is written), who does the
-work around it (the main session, one read-only reviewer, and you), what it looks like in the
-harness-view desktop app, how the harness is scored and fixed, and how an update is checked and
-undone. Then the same command comes again and is stopped again, and the clip ends on how to start.
+The picture is the project's key visual, a horse in a gold harness
+([`docs/assets/hero/`](../docs/assets/hero/README.md)): the horse is the power to act, and the harness
+gives it a direction. Light runs along the rein, leaves it as a circuit trace and draws a frame. In
+that frame notes and old documents become one spec, the spec and the code decide the team, the rules,
+the hooks and the task board are fitted around it, a person approves, and the team works. The camera
+then pulls back over the finished harness to the horse. The picture is a still: it is moved, cropped
+and lit, never bent or animated into a gallop.
 
-The command has `--force` last on purpose: the deny rule in `settings.json` is a literal prefix and
-does not match that form, so this is exactly the push only the hook stops (the layers table in the
-root `README.md`).
+What the picture keeps true:
 
-It is one 3D space with seven places in it, and the camera flies between them
-(`fframes/src/space.rs`, and `camera()` in `scenes.rs`). The app is drawn from its own Slint sources:
-`fframes/src/app.rs` takes the theme, the navigation and the pages from
+- The open question stays empty until a person answers it, as `spec-builder` leaves it (`OI-nn`). The
+  sample requirement is the one in `spec-check.py`'s own self-test.
+- The seats per purpose are the defaults of `harness-bootstrap/reference/roster.md`: a code repository
+  gets one read-only `reviewer`, and the larger team is an option shown unticked.
+- Every part is a dashed outline until the plan is approved.
+- `guard-destructive` refuses before the command runs. The command has `--force` last on purpose: the
+  deny rule in `settings.json` is a literal prefix and does not match that form, so this is exactly the
+  push only the hook stops (the layers table in the root `README.md`).
+- The reviewer reads the change and marks nothing in it; a person merges.
+
+It is one 3D space and the camera flies through it (`fframes/src/space.rs`, and `camera()` in
+`scenes.rs`); the key visual stands in that space at the size at which the frame, drawn ahead of the
+horse, holds the whole team. The reins' course is traced from the picture (`REIN_UP`, `REIN_LOW`), so a
+new key visual needs those points again. The app window near the end is drawn from the app's own Slint
+sources: `fframes/src/app.rs` takes the theme, the navigation and the graph from
 `tools/harness-view/crates/hv-app/ui/`, and its words from the app's strings in both languages, so a
-change to the app's look is a change to make there too. The graph it shows is part of what
-`harness-view scan` writes for a freshly scaffolded default harness; no link in it is invented.
+change to the app's look is a change to make there too. Its graph is part of what `harness-view scan`
+writes for a freshly scaffolded default harness; no link in it is invented.
+
 The clip's length is whatever the timing build measures; `ffprobe` below reads it.
 
 ### Retired clips
@@ -51,11 +63,13 @@ had fallen behind the harness. The Manim
 sources (`video/src/`), their self-contained HTML twins (`video/html/`) and `render-all.sh` went
 with it, so the intro is the only clip. It was a Remotion composition until v1.24.0, when it was
 ported to fframes scene for scene. For 2.0.0 it was rewritten and redrawn: the earlier cut answered
-seven questions asked in a second voice.
+seven questions asked in a second voice. The first 2.0 cut followed one blocked command through the
+app; it was replaced because it showed what an agent cannot do and left out the spec, the fitted team
+and the approval.
 
 ## Where the renders live
 
-The rendered files (about 55 MB) are committed in this folder, by format and language. GitHub Pages
+The rendered files (about 74 MB) are committed in this folder, by format and language. GitHub Pages
 serves them from there, at
 `https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/00-intro.mp4` and the matching
 GIF, poster and Japanese paths beside it. Every reference to a render - the README, the site, the deck, this
@@ -84,12 +98,12 @@ audio; `render.sh` drives it. The voice is generated once, by `scripts/generate-
 when asked for (`--generate`, below); a render never calls an API. `out/` and the crate's `target/`,
 `target-tmp/` and `fonts/` are gitignored.
 
-- **What the clip reads at render time.** `data/timing.<lang>.json` (the timing build's output),
-  `data/figures.json` (`derive_figures.py`'s output), the cached audio in `audio/`, and the three
+- **What the clip reads at render time.** `data/timing.<lang>.json` (the timing build's output), the
+  cached audio in `audio/`, the key visual (`docs/assets/hero/key-visual.jpg`), and the three
   typefaces - Inter, JetBrains Mono and Noto Sans JP, the Google Fonts variable fonts - which
   `render.sh` fetches into `fframes/fonts/` and checks against the sha256 pinned in
-  `fframes/fonts.lock`. Nothing on screen is typed into the crate except the wording in
-  `fframes/src/strings.rs`; every figure comes from `figures.json`.
+  `fframes/fonts.lock`. The wording on screen is in `fframes/src/strings.rs`. The clip shows no figure
+  that has to be derived; the counts in the app window are counted from the graph drawn there.
 - **Rendering.** It needs Rust (rustup installs the toolchain `fframes/rust-toolchain.toml` pins),
   ffmpeg on `PATH`, node 22, Python 3.13 with numpy (only `score.py` uses it) and curl. On macOS and Linux fframes downloads its own
   libav on the first build (see its README for the system packages: x264, clang). On Windows it
@@ -109,19 +123,15 @@ when asked for (`--generate`, below); a render never calls an API. `out/` and th
 - **`SCRIPT.md` is the single source** of the English clip, and `SCRIPT.ja.md` of the Japanese one
   (same scene ids, same order; the timing build refuses scripts that disagree). Each `##` heading is
   a scene and each `-` line is one caption cue. The narration sent to the voice is the cues joined
-  with a space, so a caption can never say what the voice does not. The narration speaks no counts.
+  with a space (in Japanese, with nothing), so a caption can never say what the voice does not. The narration speaks no counts.
   It is written to be spoken: short sentences, contractions in English, plain spoken Japanese.
 - **Every movement hangs off a spoken line.** `scripts/beats.json` names the moments the picture and
-  the sound share (the blow, the approval, the score reaching its next step) and ties each one to a
+  the sound share (the light on the rein, the approval, the merge) and ties each one to a
   line of the script. `scripts/place.mjs` turns them into seconds in `timing.<lang>.json`, and both
   `scenes.rs` and `score.py` read them there, so a sound cannot drift from what it belongs to and
   each language runs at the pace of its own voice.
 - **Icons** are [Heroicons](https://github.com/tailwindlabs/heroicons) v2.2.0 (MIT, Tailwind Labs),
   vendored as path data in `intro/fframes/src/icons.rs` with the licence beside it.
-- **Figures on screen are derived.** `derive_figures.py` reads them with the same helpers
-  `scripts/check_numbers.py` uses (plus the tier table, `PURPOSE_FLAGS` and the rubric) into
-  `data/figures.json` and a generated block at the foot of both scripts, which `check_numbers.py`
-  polices like any other document. `derive_figures.py --check` fails when either is stale.
 - **The voice is recorded once and cached** in `video/intro/audio/`: one narration per language with
   its character alignment (`POST /v1/text-to-speech/{voice_id}/with-timestamps`, `eleven_v3`).
   Klara ("Tech Executive & Scientist") speaks English and Konoha ("Professional JP Explainer", a
@@ -134,11 +144,6 @@ when asked for (`--generate`, below); a render never calls an API. `out/` and th
   and sets the lines out with the pauses the picture needs. The build refuses to run if a script no
   longer matches the recorded narration. `scripts/draft-timing.mjs` estimates the timing without a
   recording, to look at the picture first; a draft is never a release.
-- **One line is assembled.** The English recording ends on "harness dash boot..." and trails off. No
-  second take was made: `scripts/assemble-line.py` keeps the line up to "and run" and takes "Harness
-  Bootstrap" from line 4 of the same recording, matched in level, over the recording's own room tone.
-  It writes `audio/narration.en.start.flac` and a note under `assembled` in `audio/ASSETS.json`; the
-  recording itself is unchanged, and a new recording drops the note and the line with it.
 - **The score is code.** `scripts/score.py` synthesises the music and every effect from the timing,
   the same way every time and at no cost, into `audio/score.<lang>.wav` (gitignored).
 - **The voice stays in front.** The crate lowers the score under each line, and `render.sh`
@@ -147,7 +152,7 @@ when asked for (`--generate`, below); a render never calls an API. `out/` and th
   for every line and for the closest 400 ms in it; it fails when an effect comes near a word.
 
 ```bash
-bash video/intro/render.sh                               # figures, timing, score, render; no API call
+bash video/intro/render.sh                               # timing, score, render; no API call
 node video/intro/scripts/generate-audio.mjs --plan       # what a recording would send; no API call
 node video/intro/scripts/generate-audio.mjs en --force   # record a changed script again (costs credit)
 node video/intro/scripts/draft-timing.mjs                # estimated timing, before a voice exists
@@ -162,19 +167,19 @@ prints or writes it. `render.sh` ends by recording the provenance of all six art
 
 ## Color grammar (color = meaning, never reassigned)
 
-- **green** (`#2D6A4F` / `#52B788`) - deterministic / free / the harness / control
+- **gold** (`#E3B34C`) - the harness itself: the reins, the frame, the straps inside it
+- **green** (`#2D6A4F` / `#52B788`) - what is written into the repository / what passes
 - **purple** (`#5A189A` / `#9D4EDD`) - the AI model / agent / billed tokens
 - **red** (`#9D0208`) - guardrail / a blocked action
 - **blue** (`#1D3557` / `#A8DADC`) - the human
 - **neutral** (`#495057` / near-white `#F8F9FA`) - artifacts / files
 
-Dark background (`#12141a`). Clean, technical, calm. No emoji. No em-dashes.
+Navy background (`#070e20`, and `#09162f`, the dark of the key visual). Clean, technical, calm. No emoji. No em-dashes.
 
 ## After every render: record the provenance
 
-Figures inside a clip are burned into pixels, so `check_numbers.py` cannot see them in the MP4. It
-does read the scripts, generated block of on-screen figures included - but nothing connected a
-SOURCE that was right to an ARTIFACT that was stale. A retired clip (`04-solution`) read
+Whatever a clip says is burned into pixels, so no text gate can see it in the MP4. The scripts are
+read like any other document, but nothing connected a SOURCE that was right to an ARTIFACT that was stale. A retired clip (`04-solution`) read
 "guardrail eval 69/69" on the README for three releases while its own scene source said 107/107;
 the number had moved twice and the GIF was re-rendered for neither.
 

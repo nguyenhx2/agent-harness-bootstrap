@@ -3,9 +3,9 @@
 //!   cargo run --release -- --lang en render -o out/en/raw.mp4
 //!   cargo run --release -- --lang ja frame 42s -o out/frames
 //!
-//! `render.sh` drives it: it derives the figures, builds the timing, fetches the fonts, renders both
-//! languages and encodes the README GIF and poster. Everything the clip shows is read at start-up
-//! from data/ (timing and figures, both generated) and audio/ (the narration and the score).
+//! `render.sh` drives it: it builds the timing, fetches the fonts, renders both languages and encodes
+//! the README GIF and poster. What the clip is made of is read at start-up: data/ (the generated
+//! timing), audio/ (the narration and the score) and docs/assets/hero/key-visual.jpg.
 
 mod anim;
 mod app;
@@ -16,12 +16,13 @@ mod icons;
 mod scenes;
 mod space;
 mod strings;
+#[allow(dead_code)] // a small layout kit: not every helper is in use in every cut
 mod ui;
 
 use audio::Stem;
 use fframes::{
-    CombinedMediaProvider, Duration, EncoderOptions, FFramesContext, Frame, MediaDirectory, MediaProvider,
-    RenderOptions, Svgr, Video, YuvMatrix, cli,
+    CombinedMediaProvider, Duration, DynamicMediaProvider, EncoderOptions, FFramesContext, Frame, MediaDirectory,
+    MediaProvider, RenderOptions, Svgr, Video, YuvMatrix, cli, media::ImageData,
 };
 use scenes::Cx;
 use std::path::{Path, PathBuf};
@@ -55,7 +56,6 @@ const H: usize = 1080;
 struct Intro {
     lang: Lang,
     tm: data::Timing,
-    figures: data::Figures,
     stem: Stem,
     mark: bool,
     score: Option<String>,
@@ -75,7 +75,6 @@ impl Intro {
             lang: self.lang,
             tm: &self.tm,
             s: self.strings(),
-            f: &self.figures,
         };
         let mut body = scenes::frame(&cx, t);
         if self.mark {
@@ -125,9 +124,14 @@ fn main() -> ExitCode {
         Ok(t) => t,
         Err(e) => return fail(e),
     };
-    let figures = match data::load_figures(&intro.join("data")) {
-        Ok(f) => f,
-        Err(e) => return fail(e),
+    let picture = intro.join("../../docs/assets/hero/key-visual.jpg");
+    let horse = match std::fs::read(&picture) {
+        Ok(b) => b,
+        Err(e) => return fail(format!("{}: {e}", picture.display())),
+    };
+    let pictures = match ImageData::new_from_bytes(scenes::KEY_VISUAL, &horse) {
+        Ok(i) => DynamicMediaProvider::default().with_image(scenes::KEY_VISUAL, i),
+        Err(e) => return fail(format!("{}: {e:?}", picture.display())),
     };
     let (audio_dir, font_dir) = match (
         MediaDirectory::read_folder(intro.join("audio")),
@@ -140,13 +144,12 @@ fn main() -> ExitCode {
         (Ok(a), Ok(f)) => (a, f),
         (Err(e), _) | (_, Err(e)) => return fail(e.to_string()),
     };
-    let media = CombinedMediaProvider::from([&audio_media as &dyn MediaProvider, &font_media]);
+    let media = CombinedMediaProvider::from([&audio_media as &dyn MediaProvider, &font_media, &pictures]);
     // scripts/score.py writes one score per language, because the two are timed to their own speech.
     let score = Some(format!("score.{}.wav", lang.code())).filter(|f| intro.join("audio").join(f).exists());
     let video = Intro {
         lang,
         tm,
-        figures,
         stem: args.app.stem,
         mark: args.app.mark,
         score,

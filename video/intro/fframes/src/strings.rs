@@ -1,6 +1,7 @@
 //! On-screen text, English and Japanese. Spoken text and captions are not here: they come from
-//! SCRIPT.md / SCRIPT.ja.md through data/timing.<lang>.json. Nothing here carries a figure; every
-//! number on screen is read from data/figures.json where it is drawn.
+//! SCRIPT.md / SCRIPT.ja.md through data/timing.<lang>.json. Nothing here carries a figure. Paths,
+//! seat names, requirement IDs and the Given / when / then keywords are the skills' own, so they are
+//! the same in both languages.
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Lang {
@@ -17,7 +18,7 @@ impl Lang {
     }
 }
 
-/// The words of the harness-view window: the app's own strings (its English source texts and
+/// The words of the Harness View window: the app's own strings (its English source texts and
 /// tools/harness-view/i18n/ja), so the picture says what the app says.
 pub struct App {
     lang: Lang,
@@ -29,18 +30,8 @@ pub struct App {
     pub key: &'static str,
     pub list: &'static str,
     pub find: &'static str,
-    /// instruction, agent, rule, command, hook, module
+    /// instruction, agent, rule, command, hook, settings, gate, human
     pub kinds: [&'static str; 8],
-    pub purposes: &'static str,
-    pub overall: &'static str,
-    /// high, medium, low
-    pub severity: [&'static str; 3],
-    pub categories: &'static str,
-    pub fix_first: &'static str,
-    pub updates: &'static str,
-    pub check_now: &'static str,
-    pub this_copy: &'static str,
-    pub manifest_note: &'static str,
 }
 
 impl App {
@@ -50,55 +41,47 @@ impl App {
             Lang::Ja => format!("{n}個のノード"),
         }
     }
-    pub fn findings_n(&self, n: u32) -> String {
-        match self.lang {
-            Lang::En if n == 1 => format!("{n} finding"),
-            Lang::En => format!("{n} findings"),
-            Lang::Ja => format!("指摘 {n}件"),
-        }
-    }
-    /// What follows a "fix these first" line: one finding of the rule, its effort, the score after.
-    pub fn fix_note(&self, effort: u32, after: u32) -> String {
-        match self.lang {
-            Lang::En => format!(" (x1, effort {effort}, overall after {after})"),
-            Lang::Ja => format!(" (1件、effort {effort}、修正後の総合 {after})"),
-        }
-    }
 }
 
 pub struct Strings {
     pub app: App,
     pub title: &'static str,
-    pub prompt_rule: &'static str,
-    pub request: &'static str,
-    pub blocked: &'static str,
-    pub before: &'static str,
-    pub reason: &'static str,
+
+    /// The sample requirement: its name, then what follows Given, when and then.
+    pub requirement: &'static str,
+    pub criterion: [&'static str; 3],
+    pub question: &'static str,
+    pub answer: &'static str,
+    pub open: &'static str,
+    pub resolved: &'static str,
+    pub people: &'static str,
 
     pub your_code: &'static str,
+    pub the_spec: &'static str,
+    /// code, research, strategy, docs
+    pub purposes: [&'static str; 4],
+    pub main_session: (&'static str, &'static str),
+    /// What a seat does: reviewer and checker, researcher, strategist, writer.
+    pub read_only: &'static str,
+    pub researcher: &'static str,
+    pub strategist: &'static str,
+    pub writer: &'static str,
+
+    /// Rules, hooks, task board.
+    pub parts: [&'static str; 3],
     pub plan: &'static str,
+    pub team_pack: &'static str,
+    pub optional: &'static str,
     pub approve: &'static str,
     pub approved: &'static str,
-    /// Rules, hooks, reviewer: name and what it is.
-    pub parts: [(&'static str, &'static str); 3],
+    pub you: &'static str,
+    pub you_decide: &'static str,
 
-    pub scope: &'static str,
-    pub main_session: (&'static str, &'static str),
-    pub reviewer: (&'static str, &'static str),
-    pub merge: (&'static str, &'static str),
+    pub loaded: &'static str,
+    pub blocked: &'static str,
+    pub merge: &'static str,
+    pub merged: &'static str,
 
-    pub out_of: &'static str,
-    pub fixed: &'static str,
-
-    pub installed: &'static str,
-    pub new_version: &'static str,
-    pub previous: &'static str,
-    pub signed: &'static str,
-    /// signature, size, SHA-256
-    pub checks: [&'static str; 3],
-    pub go_back: &'static str,
-
-    pub in_claude: &'static str,
     pub url: &'static str,
 }
 
@@ -132,49 +115,44 @@ pub static EN: Strings = Strings {
             "gate",
             "human",
         ],
-        purposes: "Purposes: code (read from the roster)",
-        overall: "overall, out of 100",
-        severity: ["high", "medium", "low"],
-        categories: "Categories",
-        fix_first: "Fix these first",
-        updates: "Updates",
-        check_now: "Check now",
-        this_copy: "This copy",
-        manifest_note: "Updates are checked against a manifest signed with the project's release key.",
     },
     title: "Agent Harness Bootstrap",
-    prompt_rule: "Never force-push to main.",
-    request: "only an instruction",
-    blocked: "BLOCKED",
-    before: "runs before the command",
-    reason: "force push to protected branch 'main'",
 
-    your_code: "your code",
+    requirement: "Reject a request",
+    criterion: [
+        "a pending request",
+        "the approver rejects it with a reason",
+        "its status is Rejected",
+    ],
+    question: "Is a reason mandatory for every rejection?",
+    answer: "Yes, for every rejection.",
+    open: "Open",
+    resolved: "Resolved",
+    people: "People",
+
+    your_code: "Your code",
+    the_spec: "Your spec",
+    purposes: ["Code", "Research", "Strategy", "Docs"],
+    main_session: ("Main session", "does the work"),
+    read_only: "read-only",
+    researcher: "finds the sources",
+    strategist: "weighs the options",
+    writer: "writes the docs",
+
+    parts: ["Rules", "Hooks", "Task board"],
     plan: "The plan",
+    team_pack: "Larger team",
+    optional: "optional",
     approve: "Approve",
     approved: "Approved",
-    parts: [
-        ("Rules", "guide the agent"),
-        ("Hooks", "stop the command"),
-        ("Reviewer", "checks the risk"),
-    ],
+    you: "You",
+    you_decide: "decide",
 
-    scope: "scope locked",
-    main_session: ("Main session", "does the work"),
-    reviewer: ("reviewer", "read-only"),
-    merge: ("You", "decide the merge"),
+    loaded: "loaded here",
+    blocked: "BLOCKED",
+    merge: "Merge",
+    merged: "Merged",
 
-    out_of: "out of 100",
-    fixed: "fixed",
-
-    installed: "installed",
-    new_version: "New version",
-    previous: "Previous version",
-    signed: "signed manifest",
-    checks: ["signature", "size", "SHA-256"],
-    go_back: "Go back",
-
-    in_claude: "Claude Code",
     url: "github.com/nguyenhx2/agent-harness-bootstrap",
 };
 
@@ -208,48 +186,43 @@ pub static JA: Strings = Strings {
             "ゲート",
             "人",
         ],
-        purposes: "目的: コード (席の構成から判定)",
-        overall: "総合 (100点満点)",
-        severity: ["高", "中", "低"],
-        categories: "カテゴリー",
-        fix_first: "まず直すもの",
-        updates: "更新",
-        check_now: "今すぐ確認",
-        this_copy: "このインストール",
-        manifest_note: "更新は、プロジェクトのリリース鍵で署名されたマニフェストと照合します。",
     },
     title: "Agent Harness Bootstrap",
-    prompt_rule: "main への強制プッシュは禁止",
-    request: "指示にすぎない",
-    blocked: "ブロック",
-    before: "コマンドの前に動く",
-    reason: "保護ブランチ main への強制プッシュ",
 
-    your_code: "あなたのコード",
+    requirement: "申請を却下する",
+    criterion: [
+        "承認待ちの申請がある",
+        "承認者が理由を付けて却下する",
+        "状態が「却下」になる",
+    ],
+    question: "却下の理由は、毎回必須ですか",
+    answer: "はい、毎回必須です。",
+    open: "未決",
+    resolved: "解決済み",
+    people: "人",
+
+    your_code: "コード",
+    the_spec: "仕様書",
+    purposes: ["開発", "調査", "戦略", "ドキュメント"],
+    main_session: ("メインセッション", "作業を担当"),
+    read_only: "読み取り専用",
+    researcher: "出典を集める",
+    strategist: "選択肢を比べる",
+    writer: "文書を書く",
+
+    parts: ["ルール", "フック", "タスクボード"],
     plan: "計画",
+    team_pack: "より大きなチーム",
+    optional: "任意",
     approve: "承認する",
     approved: "承認済み",
-    parts: [
-        ("ルール", "エージェントを導く"),
-        ("フック", "コマンドを止める"),
-        ("レビュアー", "リスクを確認する"),
-    ],
+    you: "あなた",
+    you_decide: "決める人",
 
-    scope: "範囲を確定",
-    main_session: ("メインセッション", "作業を担当"),
-    reviewer: ("reviewer", "読み取り専用"),
-    merge: ("あなた", "マージを決める"),
+    loaded: "ここで読み込み",
+    blocked: "ブロック",
+    merge: "マージする",
+    merged: "マージ済み",
 
-    out_of: "100点満点",
-    fixed: "修正済み",
-
-    installed: "使用中",
-    new_version: "新しいバージョン",
-    previous: "前のバージョン",
-    signed: "署名付きマニフェスト",
-    checks: ["署名", "サイズ", "SHA-256"],
-    go_back: "元に戻す",
-
-    in_claude: "Claude Code",
     url: "github.com/nguyenhx2/agent-harness-bootstrap",
 };
