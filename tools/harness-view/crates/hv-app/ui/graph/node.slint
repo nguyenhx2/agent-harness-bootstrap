@@ -5,7 +5,7 @@
 // disabled node is greyed, its label struck through and badged OFF; a hook carries its event, a
 // task its board state or DRIFT, an agent its tier.
 
-import { Theme, Motion } from "../common/theme.slint";
+import { Theme } from "../common/theme.slint";
 import { TipTrigger } from "../common/tip.slint";
 
 export struct GraphNodeData {
@@ -120,14 +120,16 @@ export component GraphNode inherits Rectangle {
     width: node.w * u;
     height: node.h * u;
     border-radius: 6 * u;
-    background: GraphLook.fill(node.kind, node.disabled);
+    // Outside the trace: a ghost, still readable.
+    property <bool> ghost: node.dim && !node.selected;
+    property <color> kind-fill: GraphLook.fill(node.kind, node.disabled);
+    property <color> ink: ghost ? Theme.muted-text : Theme.on-kind;
+    background: ghost ? Theme.ghost-fill(kind-fill) : kind-fill;
     border-width: node.selected ? max(2px, 2.5 * u) : node.hit ? max(2px, 2 * u) : node.disabled ? max(1px, 1.5 * u) : max(1px, 1 * u);
-    border-color: node.selected ? Theme.focus-ring : node.hit ? Theme.caution : node.disabled ? Theme.critical : #00000026;
-    opacity: node.dim ? 0.18 : node.disabled ? 0.8 : 1;
+    border-color: node.selected ? Theme.focus-ring : node.hit ? Theme.caution : ghost ? Theme.ghost-border(kind-fill) : node.disabled ? Theme.critical : #00000026;
     accessible-role: button;
     accessible-label: (node.full != "" ? node.full : node.label) + (node.badge != "" ? ", " + node.badge : "") + (node.disabled ? ", " + @tr("switched off") : "");
     accessible-item-selected: node.selected;
-    animate opacity { duration: Motion.reduce ? 0ms : 160ms; }
 
     HorizontalLayout {
         padding-left: 10 * u;
@@ -135,7 +137,7 @@ export component GraphNode inherits Rectangle {
         spacing: 4 * u;
         label := Text {
             text: node.label;
-            color: Theme.on-kind;
+            color: root.ink;
             font-size: 12 * u;
             horizontal-alignment: node.badge != "" ? left : center;
             vertical-alignment: center;
@@ -148,10 +150,10 @@ export component GraphNode inherits Rectangle {
                 y: (parent.height - self.height) / 2;
                 width: min(parent.width, label.preferred-width) + 4 * u;
                 height: max(1px, 1.4 * u);
-                background: Theme.on-kind;
+                background: root.ink;
             }
         }
-        if node.badge != "": Rectangle {
+        if node.badge != "" && !ghost: Rectangle {
             y: (parent.height - self.height) / 2;
             height: 17 * u;
             width: badge-text.preferred-width + 8 * u;

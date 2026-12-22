@@ -264,7 +264,7 @@ msgstr "戻る"
 msgid "Back to the graph"
 msgstr "グラフに戻る"
 
-#: crates/hv-app/ui/graph/canvas.slint:410
+#: crates/hv-app/ui/graph/canvas.slint:425
 msgid "Back to the left"
 msgstr "左へ戻る"
 
@@ -276,7 +276,7 @@ msgstr "ノード自身のファイルに戻る"
 msgid "Back to the seat"
 msgstr "席に戻る"
 
-#: crates/hv-app/ui/graph/canvas.slint:424
+#: crates/hv-app/ui/graph/canvas.slint:439
 msgid "Back to the top"
 msgstr "上へ戻る"
 
@@ -460,7 +460,7 @@ msgstr "「図の見方」、詳細の順に閉じ、最後に選択を解除"
 msgid "Close the detail pane (Esc)"
 msgstr "詳細ペインを閉じる (Esc)"
 
-#: crates/hv-core/src/view/maps.rs:133
+#: crates/hv-core/src/view/maps.rs:134
 msgid "Code graph"
 msgstr "コードグラフ"
 
@@ -572,7 +572,7 @@ msgstr "変更を破棄しますか?"
 msgid "Dismiss"
 msgstr "閉じる"
 
-#: crates/hv-core/src/view/maps.rs:134
+#: crates/hv-core/src/view/maps.rs:135
 msgid "Docs graph"
 msgstr "ドキュメントグラフ"
 
@@ -808,7 +808,7 @@ msgstr "{} に戻す"
 msgid "Go to the next linked node that way"
 msgstr "その方向にある、リンク先のノードへ移動"
 
-#: crates/hv-app/ui/graph/canvas.slint:127
+#: crates/hv-app/ui/graph/canvas.slint:128
 msgid "Graph"
 msgstr "グラフ"
 
@@ -840,7 +840,7 @@ msgstr "ハーネス"
 msgid "Harness View is up to date."
 msgstr "Harness View は最新です。"
 
-#: crates/hv-core/src/view/maps.rs:135
+#: crates/hv-core/src/view/maps.rs:136
 msgid "Harness graph file"
 msgstr "ハーネスグラフ"
 
@@ -1088,11 +1088,11 @@ msgstr "モデルとツール"
 msgid "Module edges from the source, written to the code map and its state file."
 msgstr "ソースからモジュール間のエッジを求め、コードマップとその状態ファイルに書き込みます。"
 
-#: crates/hv-app/ui/graph/canvas.slint:431
+#: crates/hv-app/ui/graph/canvas.slint:446
 msgid "More below"
 msgstr "下へ続く"
 
-#: crates/hv-app/ui/graph/canvas.slint:417
+#: crates/hv-app/ui/graph/canvas.slint:432
 msgid "More to the right"
 msgstr "右へ続く"
 
@@ -1360,11 +1360,11 @@ msgstr "ハーネスの評価を見るには、リポジトリを開いてくだ
 msgid "Open a repository to see its activity."
 msgstr "アクティビティを見るには、リポジトリを開いてください。"
 
-#: crates/hv-core/src/view/maps.rs:399
+#: crates/hv-core/src/view/maps.rs:407
 msgid "Open a repository to see its code and docs maps."
 msgstr "コードとドキュメントのマップを見るには、リポジトリを開いてください。"
 
-#: crates/hv-core/src/view/harness.rs:925
+#: crates/hv-core/src/view/harness.rs:928
 msgid "Open a repository to see its harness as a graph."
 msgstr "ハーネスをグラフで見るには、リポジトリを開いてください。"
 
@@ -1952,11 +1952,11 @@ msgstr "このエディターで開いた後に、ディスク上のファイル
 msgid "The files could not be replaced, so nothing was changed: {}"
 msgstr "ファイルを置き換えられなかったため、何も変更していません: {}"
 
-#: crates/hv-core/src/view/maps.rs:170
+#: crates/hv-core/src/view/maps.rs:171
 msgid "The harness changed after this file was written, so the map below shows an older state. Write it again with the command below."
 msgstr "このファイルの書き出し後にハーネスが変更されたため、下のマップは古い状態です。下のコマンドで書き出し直してください。"
 
-#: crates/hv-core/src/view/maps.rs:149
+#: crates/hv-core/src/view/maps.rs:150
 msgid "The harness graph has not been written to a file"
 msgstr "ハーネスグラフはまだファイルに書き出されていません"
 
@@ -1996,7 +1996,7 @@ msgstr "前回の再構築に失敗しました"
 msgid "The last rebuild failed; this is the assessment from before it."
 msgstr "表示中の評価は失敗前のものです。"
 
-#: crates/hv-core/src/view/harness.rs:965
+#: crates/hv-core/src/view/harness.rs:968
 msgid "The last rebuild failed; this is the graph from before it."
 msgstr "表示中のグラフは失敗前のものです。"
 
@@ -2140,11 +2140,11 @@ msgstr "ウィンドウを開けませんでした: {}"
 msgid "Theme"
 msgstr "テーマ"
 
-#: crates/hv-core/src/view/maps.rs:147
+#: crates/hv-core/src/view/maps.rs:148
 msgid "There is no code graph yet"
 msgstr "コードグラフはまだありません"
 
-#: crates/hv-core/src/view/maps.rs:148
+#: crates/hv-core/src/view/maps.rs:149
 msgid "There is no docs graph yet"
 msgstr "ドキュメントグラフはまだありません"
 
@@ -2196,7 +2196,7 @@ msgstr "このファイルは {} KB あり、プレビューの上限 {} KB を�
 msgid "This folder has no .claude/ folder, so there is no harness to assess."
 msgstr "このフォルダーには .claude/ フォルダーがないため、評価するハーネスがありません。"
 
-#: crates/hv-core/src/view/harness.rs:938
+#: crates/hv-core/src/view/harness.rs:941
 msgid "This folder has no .claude/ folder, so there is no harness to draw."
 msgstr "このフォルダーには .claude/ フォルダーがないため、描画するハーネスがありません。"
 
@@ -2208,7 +2208,7 @@ msgstr "このフォルダーには .claude/ フォルダーがないため、�
 msgid "This folder has no .claude/ folder, so there is no harness to watch."
 msgstr "このフォルダーには .claude/ フォルダーがないため、監視するハーネスがありません。"
 
-#: crates/hv-core/src/view/maps.rs:411
+#: crates/hv-core/src/view/maps.rs:419
 msgid "This folder has no .claude/ folder, so there is nothing to map."
 msgstr "このフォルダーには .claude/ フォルダーがないため、マップの対象がありません。"
 
@@ -2244,7 +2244,7 @@ msgstr "このリポジトリは描画できません"
 msgid "This repository cannot be mapped"
 msgstr "このリポジトリのマップを作成できません"
 
-#: crates/hv-core/src/view/maps.rs:152
+#: crates/hv-core/src/view/maps.rs:153
 msgid "This repository has neither {0} nor {1}, the script that builds it. Update the harness with Harness Bootstrap, then run the command below from the repository root."
 msgstr "このリポジトリには {0} も、それを作るスクリプト {1} もありません。Harness Bootstrap でハーネスを更新してから、リポジトリのルートで下のコマンドを実行してください。"
 
@@ -2252,7 +2252,7 @@ msgstr "このリポジトリには {0} も、それを作るスクリプト {1}
 msgid "This repository has no {}, so there is no plan to show."
 msgstr "このリポジトリには {} がないため、表示する計画がありません。"
 
-#: crates/hv-core/src/view/maps.rs:156
+#: crates/hv-core/src/view/maps.rs:157
 msgid "This repository has no {}. Run the command below from the repository root; the map appears here as soon as the file exists."
 msgstr "このリポジトリには {} がありません。リポジトリのルートで下のコマンドを実行してください。ファイルができるとすぐ、ここにマップが表示されます。"
 
@@ -2645,7 +2645,7 @@ msgstr "倍率 {}%。クリックで 100%"
 msgid "agent"
 msgstr "エージェント"
 
-#: crates/hv-app/ui/graph/canvas.slint:382
+#: crates/hv-app/ui/graph/canvas.slint:397
 msgid "blocked"
 msgstr "ブロック中"
 
@@ -2693,7 +2693,7 @@ msgstr "ドキュメント"
 msgid "docs"
 msgstr "ドキュメント"
 
-#: crates/hv-app/ui/graph/canvas.slint:382
+#: crates/hv-app/ui/graph/canvas.slint:397
 msgid "done"
 msgstr "完了"
 
@@ -2901,7 +2901,7 @@ msgstr "振り分ける"
 msgid "rule"
 msgstr "ルール"
 
-#: crates/hv-app/ui/graph/canvas.slint:381
+#: crates/hv-app/ui/graph/canvas.slint:396
 msgid "running"
 msgstr "実行中"
 
@@ -2945,7 +2945,7 @@ msgstr "戦略"
 msgid "succeeded"
 msgstr "成功"
 
-#: crates/hv-app/ui/graph/node.slint:118
+#: crates/hv-app/ui/graph/node.slint:131
 msgid "switched off"
 msgstr "オフ"
 
@@ -2981,7 +2981,7 @@ msgstr "読み取り不可"
 msgid "uses"
 msgstr "使う"
 
-#: crates/hv-app/ui/graph/canvas.slint:381
+#: crates/hv-app/ui/graph/canvas.slint:396
 msgid "waiting"
 msgstr "待機中"
 
@@ -3060,7 +3060,7 @@ msgstr "エージェント: {}、実行中: {}"
 msgid "{} blocked · {} asked · {} allowed"
 msgstr "ブロック {} · 確認 {} · 許可 {}"
 
-#: crates/hv-core/src/view/maps.rs:164
+#: crates/hv-core/src/view/maps.rs:165
 msgid "{} cannot be read"
 msgstr "{} を読み取れません"
 
@@ -3072,7 +3072,7 @@ msgstr "{} はオン・オフを切り替えられません。"
 msgid "{} changed after the plan was made. Nothing more was written; plan again."
 msgstr "計画の作成後に {} が変更されました。これ以上は書き込んでいません。計画をやり直してください。"
 
-#: crates/hv-core/src/view/maps.rs:172
+#: crates/hv-core/src/view/maps.rs:173
 msgid "{} changed after this file was written, so the map below may be missing what changed. Build it again with the command below."
 msgstr "このファイルの書き出し後に {} が変更されたため、下のマップには変更が反映されていない可能性があります。下のコマンドで作り直してください。"
 
@@ -3144,7 +3144,7 @@ msgstr "{} はこのエディターが扱える指示ファイルではありま
 msgid "{} is not there."
 msgstr "{} が見つかりません。"
 
-#: crates/hv-core/src/view/maps.rs:168
+#: crates/hv-core/src/view/maps.rs:169
 msgid "{} is out of date"
 msgstr "{} は古くなっています"
 
@@ -3204,7 +3204,7 @@ msgstr "{}、昇順"
 msgid "{}, sorted descending"
 msgstr "{}、降順"
 
-#: crates/hv-core/src/view/maps.rs:165
+#: crates/hv-core/src/view/maps.rs:166
 msgid "{}. Build it again with the command below."
 msgstr "{}。下のコマンドで作り直してください。"
 

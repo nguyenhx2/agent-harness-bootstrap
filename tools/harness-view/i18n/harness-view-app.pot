@@ -262,7 +262,7 @@ msgstr ""
 msgid "Back to the graph"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:410
+#: crates/hv-app/ui/graph/canvas.slint:425
 msgid "Back to the left"
 msgstr ""
 
@@ -274,7 +274,7 @@ msgstr ""
 msgid "Back to the seat"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:424
+#: crates/hv-app/ui/graph/canvas.slint:439
 msgid "Back to the top"
 msgstr ""
 
@@ -458,7 +458,7 @@ msgstr ""
 msgid "Close the detail pane (Esc)"
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:133
+#: crates/hv-core/src/view/maps.rs:134
 msgid "Code graph"
 msgstr ""
 
@@ -570,7 +570,7 @@ msgstr ""
 msgid "Dismiss"
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:134
+#: crates/hv-core/src/view/maps.rs:135
 msgid "Docs graph"
 msgstr ""
 
@@ -806,7 +806,7 @@ msgstr ""
 msgid "Go to the next linked node that way"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:127
+#: crates/hv-app/ui/graph/canvas.slint:128
 msgid "Graph"
 msgstr ""
 
@@ -838,7 +838,7 @@ msgstr ""
 msgid "Harness View is up to date."
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:135
+#: crates/hv-core/src/view/maps.rs:136
 msgid "Harness graph file"
 msgstr ""
 
@@ -1086,11 +1086,11 @@ msgstr ""
 msgid "Module edges from the source, written to the code map and its state file."
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:431
+#: crates/hv-app/ui/graph/canvas.slint:446
 msgid "More below"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:417
+#: crates/hv-app/ui/graph/canvas.slint:432
 msgid "More to the right"
 msgstr ""
 
@@ -1358,11 +1358,11 @@ msgstr ""
 msgid "Open a repository to see its activity."
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:399
+#: crates/hv-core/src/view/maps.rs:407
 msgid "Open a repository to see its code and docs maps."
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:925
+#: crates/hv-core/src/view/harness.rs:928
 msgid "Open a repository to see its harness as a graph."
 msgstr ""
 
@@ -1950,11 +1950,11 @@ msgstr ""
 msgid "The files could not be replaced, so nothing was changed: {}"
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:170
+#: crates/hv-core/src/view/maps.rs:171
 msgid "The harness changed after this file was written, so the map below shows an older state. Write it again with the command below."
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:149
+#: crates/hv-core/src/view/maps.rs:150
 msgid "The harness graph has not been written to a file"
 msgstr ""
 
@@ -1994,7 +1994,7 @@ msgstr ""
 msgid "The last rebuild failed; this is the assessment from before it."
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:965
+#: crates/hv-core/src/view/harness.rs:968
 msgid "The last rebuild failed; this is the graph from before it."
 msgstr ""
 
@@ -2138,11 +2138,11 @@ msgstr ""
 msgid "Theme"
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:147
+#: crates/hv-core/src/view/maps.rs:148
 msgid "There is no code graph yet"
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:148
+#: crates/hv-core/src/view/maps.rs:149
 msgid "There is no docs graph yet"
 msgstr ""
 
@@ -2194,7 +2194,7 @@ msgstr ""
 msgid "This folder has no .claude/ folder, so there is no harness to assess."
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:938
+#: crates/hv-core/src/view/harness.rs:941
 msgid "This folder has no .claude/ folder, so there is no harness to draw."
 msgstr ""
 
@@ -2206,7 +2206,7 @@ msgstr ""
 msgid "This folder has no .claude/ folder, so there is no harness to watch."
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:411
+#: crates/hv-core/src/view/maps.rs:419
 msgid "This folder has no .claude/ folder, so there is nothing to map."
 msgstr ""
 
@@ -2242,7 +2242,7 @@ msgstr ""
 msgid "This repository cannot be mapped"
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:152
+#: crates/hv-core/src/view/maps.rs:153
 msgid "This repository has neither {0} nor {1}, the script that builds it. Update the harness with Harness Bootstrap, then run the command below from the repository root."
 msgstr ""
 
@@ -2250,7 +2250,7 @@ msgstr ""
 msgid "This repository has no {}, so there is no plan to show."
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:156
+#: crates/hv-core/src/view/maps.rs:157
 msgid "This repository has no {}. Run the command below from the repository root; the map appears here as soon as the file exists."
 msgstr ""
 
@@ -2643,7 +2643,7 @@ msgstr ""
 msgid "agent"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:382
+#: crates/hv-app/ui/graph/canvas.slint:397
 msgid "blocked"
 msgstr ""
 
@@ -2691,7 +2691,7 @@ msgstr ""
 msgid "docs"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:382
+#: crates/hv-app/ui/graph/canvas.slint:397
 msgid "done"
 msgstr ""
 
@@ -2899,7 +2899,7 @@ msgstr ""
 msgid "rule"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:381
+#: crates/hv-app/ui/graph/canvas.slint:396
 msgid "running"
 msgstr ""
 
@@ -2943,7 +2943,7 @@ msgstr ""
 msgid "succeeded"
 msgstr ""
 
-#: crates/hv-app/ui/graph/node.slint:118
+#: crates/hv-app/ui/graph/node.slint:131
 msgid "switched off"
 msgstr ""
 
@@ -2979,7 +2979,7 @@ msgstr ""
 msgid "uses"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:381
+#: crates/hv-app/ui/graph/canvas.slint:396
 msgid "waiting"
 msgstr ""
 
@@ -3058,7 +3058,7 @@ msgstr ""
 msgid "{} blocked · {} asked · {} allowed"
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:164
+#: crates/hv-core/src/view/maps.rs:165
 msgid "{} cannot be read"
 msgstr ""
 
@@ -3070,7 +3070,7 @@ msgstr ""
 msgid "{} changed after the plan was made. Nothing more was written; plan again."
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:172
+#: crates/hv-core/src/view/maps.rs:173
 msgid "{} changed after this file was written, so the map below may be missing what changed. Build it again with the command below."
 msgstr ""
 
@@ -3142,7 +3142,7 @@ msgstr ""
 msgid "{} is not there."
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:168
+#: crates/hv-core/src/view/maps.rs:169
 msgid "{} is out of date"
 msgstr ""
 
@@ -3202,7 +3202,7 @@ msgstr ""
 msgid "{}, sorted descending"
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:165
+#: crates/hv-core/src/view/maps.rs:166
 msgid "{}. Build it again with the command below."
 msgstr ""
 

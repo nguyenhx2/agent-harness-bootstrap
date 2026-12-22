@@ -131,6 +131,17 @@ export global Theme {
     // theme's light fills.
     out property <color> on-kind: dark ? #111827 : #ffffff;
 
+    // The ground the graph is drawn on, and what a node outside the trace becomes: its kind's
+    // colour thinned over that ground. Solid colours, so every label keeps its contrast (the test
+    // in src/ui_tests.rs measures them) and no node needs a layer of its own.
+    out property <color> graph-ground: dark ? #1a1a1a : #fbfbfb;
+    public pure function ghost-fill(kind: color) -> color {
+        return kind.mix(graph-ground, 0.14);
+    }
+    public pure function ghost-border(kind: color) -> color {
+        return kind.mix(graph-ground, 0.4);
+    }
+
     // Finding severities on the Assess page (1.x ui.html, .afind-r.sev-*).
     out property <color> severity-high: dark ? #f87171 : #dc2626;
     out property <color> severity-medium: dark ? #fbbf24 : #d97706;

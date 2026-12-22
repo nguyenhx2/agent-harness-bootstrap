@@ -425,6 +425,25 @@ fn labels_can_be_read_on_every_colour_of_the_graph() {
     }
 }
 
+/// A node outside the trace is a ghost: its name still has the contrast of any text.
+#[test]
+fn a_ghost_node_can_still_be_read() {
+    let (_sb, ui, _rx) = window();
+    for theme in ["dark", "light"] {
+        ui.set_theme(theme.into());
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+        let t = ui.global::<crate::Theme>();
+        let ground = t.get_graph_ground();
+        let kinds = hv_core::view::harness::LEGEND_ORDER.iter().map(|k| (*k, t.invoke_kind_color((*k).into())));
+        for (kind, colour) in kinds.chain([("disabled", t.get_kind_disabled()), ("other", t.get_kind_other())]) {
+            let (fill, border) = (over(t.invoke_ghost_fill(colour), ground), over(t.invoke_ghost_border(colour), ground));
+            let r = contrast(over(t.get_muted_text(), ground), fill);
+            assert!(r >= 4.5, "{theme} {kind}: the name on a ghost has a contrast of {r:.2}");
+            assert!(contrast(border, over(ground, ground)) > contrast(fill, over(ground, ground)), "{theme} {kind}: the border does not show");
+        }
+    }
+}
+
 fn contrast(a: [f32; 3], b: [f32; 3]) -> f32 {
     let lum = |c: [f32; 3]| {
         let l = c.map(|v| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) });
