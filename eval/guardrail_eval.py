@@ -627,7 +627,7 @@ def optin_hook_cases(repo: str, feature_repo: str) -> list[tuple]:
         ("context: after compaction, points at checkpoint", "session-context", 0,
          ev("SessionStart", source="compact"), {"contains": "compact-checkpoint.md"}),
         ("context: no board, stays quiet", "session-context", 0,
-         ev("SessionStart", cwd=feature_repo, source="startup"),
+         ev("SessionStart", cwd=feature_repo + "/no-board", source="startup"),
          {"not_contains": "additionalContext"}),
 
         # --- retry-budget: identical FAILURES, not repeats, exhaust the budget ---------------
@@ -925,6 +925,12 @@ def build_feature_branch_repo(path: pathlib.Path) -> None:
     (path / "README.md").write_text("fixture\n", encoding="utf-8")
     subprocess.run(["git", "add", "-A"], cwd=str(path), capture_output=True)
     subprocess.run(["git", "commit", "-qm", "chore: fixture"], cwd=str(path), capture_output=True)
+    # A second harness root, whose board is missing: session-context finds a root by its own file.
+    # Without that file it would report the board of the harness it runs from.
+    hooks = path / "no-board/.claude/hooks"
+    hooks.mkdir(parents=True, exist_ok=True)
+    for ext in ("sh", "ps1"):
+        (hooks / f"session-context.{ext}").touch()
 
 
 def base_vars(flavor: str) -> dict:
@@ -2832,10 +2838,11 @@ def run_fast_path_suite(repo: pathlib.Path, flavor: str, ps_bin: str | None) -> 
     # retry-budget's fast path reads the payload's cwd, and the exact decoder takes printable
     # ASCII only: a non-ASCII repository path (PATH_CASE) is always decided by the full parse,
     # which is correct and only slower. So its fast path is proven against an ASCII project root
-    # (one with .claude/ and no state file), the case it exists for.
+    # (one with the hook file, which marks a harness root, and no state file), the case it exists for.
     ascii_root = None if repo.as_posix().isascii() else pathlib.Path(tempfile.mkdtemp())
     if ascii_root is not None:
-        (ascii_root / ".claude").mkdir()
+        (ascii_root / ".claude/hooks").mkdir(parents=True)
+        (ascii_root / f".claude/hooks/retry-budget.{flavor}").touch()
     for hook, cmd in FAST_PATH_HOOKS:
         name = f"fast path: {hook} decides `{cmd}` unparsed"
         if not (repo / f".claude/hooks/{hook}.{flavor}").is_file():

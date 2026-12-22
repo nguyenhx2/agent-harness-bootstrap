@@ -85,7 +85,8 @@ fails (exit 1) on an unknown name, a missing or doubled OS flag, or a
 contradictory combination (light with tdd/ddd; tdd/unit/e2e without tests).
 HOOK_START, HOOK_EXT and HOOK_END (and HOOK_RUNNER, which older versions used)
 are DERIVED from the OS flag (windows -> powershell/ps1, posix -> bash/sh); a
-conflicting value in vars.json is an error, not an override - the hook flavor and its registration must never disagree. With
+conflicting value in vars.json is an error, not an override - the hook flavor and
+its registration must never disagree. With
 `mixed_os` (a team on more than one OS) both hook flavors are installed and
 every hook is registered through .claude/hooks/launcher.bash, which runs the
 .ps1 twin under Git Bash on Windows and the .sh file everywhere else.

@@ -7,7 +7,7 @@
 #     bash "${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/launcher.bash" .claude/hooks/<name>.sh
 # The second path names the hook; the file that runs is the one beside this launcher, so the current
 # directory never matters (Claude Code runs a hook wherever the session has moved to). At run time
-# this file picks the flavor at run time: under Git Bash on Windows (where Claude Code runs
+# this file picks the flavor: under Git Bash on Windows (where Claude Code runs
 # hook commands) it runs the .ps1 twin with Windows PowerShell; everywhere else, WSL included, it
 # runs the .sh file with the bash that is running this one. stdin, stdout, stderr and the exit
 # code pass straight through (exec), so a hook's verdict is the launcher's verdict.
