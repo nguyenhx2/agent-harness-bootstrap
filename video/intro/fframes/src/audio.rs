@@ -19,7 +19,7 @@ pub enum Stem {
 /// louder than the file measures on its own.
 const MONO_TO_STEREO_DB: f32 = -3.01;
 /// How far the score drops while a line is spoken: down over 0.3 s, back over half a second.
-const DUCK_DB: f32 = -6.0;
+const DUCK_DB: f32 = -10.0;
 
 pub fn map<'a>(tm: &'a Timing, stem: Stem, score: Option<&'a str>) -> AudioMap<'a> {
     let mut tracks: Vec<AudioTrack> = Vec::new();

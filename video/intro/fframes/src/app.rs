@@ -53,19 +53,6 @@ fn nav_width(s: &App) -> f32 {
     label + NAV_ICON + NAV_GAP + 2.0 * (NAV_ITEM_PAD + NAV_PAD)
 }
 
-/// The app's own icon, in its title-bar drawing (tools/harness-view/assets/icon-24.svg): change it
-/// there and here together.
-fn app_icon(size: f32) -> El {
-    let k = size / 24.0;
-    svg(
-        size,
-        size,
-        format!(
-            "<g transform=\"scale({k})\"><path fill=\"#3B6FE0\" d=\"M0 12C0 11.829 0.324 11.202 0.72 10.56C3.72 5.7 7.44 3 12 3C16.56 3 20.28 5.7 23.28 10.56C23.676 11.202 24 11.829 24 12C24 12.171 23.676 12.798 23.28 13.44C20.28 18.3 16.56 21 12 21C7.44 21 3.72 18.3 0.72 13.44C0.324 12.798 0 12.171 0 12Z\"/><rect x=\"5\" y=\"8\" width=\"14\" height=\"8\" rx=\"4\" fill=\"#101B33\"/><circle cx=\"15\" cy=\"12\" r=\"3\" fill=\"#EAF4FC\"/></g>"
-        ),
-    )
-}
-
 /// The app window: caption bar, navigation pane, title row with the repository, and one page.
 fn window(s: &App, w: f32, h: f32, page: usize, content: El) -> El {
     const BAR: f32 = 38.0;
@@ -83,7 +70,7 @@ fn window(s: &App, w: f32, h: f32, page: usize, content: El) -> El {
         .bg(PANE)
         .pad(0.0, 16.0)
         .gap(10.0)
-        .kid(app_icon(22.0))
+        .kid(mark(22.0, 1.0))
         .kid(
             text(format!("{} - harness-view", s.repo))
                 .size(17.0)

@@ -10,7 +10,7 @@
         "similarity_boost": 0.75,
         "use_speaker_boost": true
       },
-      "text_sha256": "4972097bba4c2f6f3f9a3916628802ba93b239e056a2f7009cafa894793e3cfb"
+      "text_sha256": "525b6f846b3859db8b2557623e60c612e6768d2d3442aa91cc65201fb9ebb8bc"
     },
     "ja": {
       "endpoint": "POST /v1/text-to-speech/{voice_id}/with-timestamps",
@@ -22,7 +22,7 @@
         "similarity_boost": 0.75,
         "use_speaker_boost": true
       },
-      "text_sha256": "e76a373bfe3f83868093f440a80e53d580922e53da1ed6219f3fa68f830545c4"
+      "text_sha256": "6bf4463b93fcaf8e52d324473f9e3f3a265ec2b8b0bf29d5586400bb9e38ecd6"
     }
   }
 }

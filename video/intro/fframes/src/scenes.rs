@@ -331,7 +331,17 @@ fn label(s: &str, size: f32, color: &str) -> El {
     text(s).size(size).weight(600).color(color).nowrap()
 }
 
-/// A mark that draws itself.
+/// The project's mark beside its name. The mark is wide, so it is set by its height: a little over
+/// the capitals, which is where the two look the same size.
+fn lockup(cx: &Cx, size: f32, on: f32) -> El {
+    row()
+        .items(AlignItems::CENTER)
+        .gap(size * 0.3)
+        .kid(mark(size * 1.3, on))
+        .kid(text(cx.s.title).size(size).weight(800).ls(-2.0).color(TEXT).nowrap())
+}
+
+/// A tick that draws itself.
 fn tick(size: f32, k: f32, color: &str) -> El {
     svg(
         size,
@@ -776,7 +786,7 @@ fn build(p: &mut Pen) {
     let el = centred()
         .w(1700.0)
         .h(150.0)
-        .kid(text(cx.s.title).size(116.0).weight(800).ls(-2.0).color(TEXT).nowrap());
+        .kid(lockup(cx, 116.0, ramp(t, cx.b("title") + 0.95, 0.4)));
     p.light(at.add(0.0, -350.0, 80.0), 900.0, GREEN, 0.20 * named);
     p.facing(
         at.add(0.0, -322.0 + 50.0 * (1.0 - named), 0.0),
@@ -1357,7 +1367,8 @@ fn start(p: &mut Pen) {
         .w(1700.0)
         .h(210.0)
         .gap(4.0)
-        .kid(text(cx.s.title).size(104.0).weight(800).ls(-2.0).color(TEXT).nowrap())
+        // Its switch goes on as the harness closes around the command.
+        .kid(lockup(cx, 104.0, ramp(t, cx.b("seal") - 0.1, 0.45)))
         .kid(text(cx.s.url).mono().size(50.0).color(GREEN).nowrap());
     p.facing(
         at.add(0.0, -300.0 + 40.0 * (1.0 - titled), 0.0),

@@ -251,6 +251,27 @@ pub fn icon(name: &str, size: f32, color: &str) -> El {
     body.push_str("</g>");
     svg(size, size, body)
 }
+/// The project's mark, `w` wide and three quarters as tall: the drawing of
+/// tools/harness-view/assets/icon.svg without its margins. Change it there and here together.
+/// `on` slides the switch in the eye from off (0, grey) to on (1, as the mark is drawn).
+pub fn mark(w: f32, on: f32) -> El {
+    let k = w / 1024.0;
+    let knob = 384.0 + 256.0 * on;
+    let part = |o: f32, lens: &str| {
+        format!(
+            "<path fill=\"{lens}\" opacity=\"{o:.3}\" d=\"M0 512C0 504.704 13.824 477.939 30.72 450.56C158.72 243.2 317.44 128 512 128C706.56 128 865.28 243.2 993.28 450.56C1010.18 477.939 1024 504.704 1024 512C1024 519.296 1010.18 546.061 993.28 573.44C865.28 780.8 706.56 896 512 896C317.44 896 158.72 780.8 30.72 573.44C13.824 546.061 0 519.296 0 512Z\"/>"
+        )
+    };
+    svg(
+        w,
+        w * 0.75,
+        format!(
+            "<g transform=\"scale({k}) translate(0 -128)\">{}{}<rect x=\"192\" y=\"320\" width=\"640\" height=\"384\" rx=\"192\" fill=\"#101B33\"/><circle cx=\"{knob:.1}\" cy=\"512\" r=\"128\" fill=\"#EAF4FC\"/></g>",
+            part(1.0, "#465069"),
+            part(on.clamp(0.0, 1.0), "#3B6FE0"),
+        ),
+    )
+}
 pub fn svg(w: f32, h: f32, body: String) -> El {
     let mut e = base(Display::Block);
     e.style.size = Size {
