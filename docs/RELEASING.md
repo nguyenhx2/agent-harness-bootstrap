@@ -119,7 +119,7 @@ reaches the user.
 | Every archive carries a `VERSION` file matching the tag | `release.yml`, "Assert VERSION is inside every archive" |
 | The built binary reports the release version | the `binaries` job runs `harness-view --version` and checks the exe metadata |
 | A re-run does not fail on an existing release | `gh release edit` and `gh release upload --clobber` |
-| The application icons are complete | `make_icons.py --check` (`eval.yml`) |
+| The application icons are complete and match their SVG source | `make_icons.py --check` (`eval.yml`) |
 | No em dashes in the notes | convention, checked in review |
 | `manifest.json` lists every download with size and SHA-256: each target's plain and portable archive, the installer, every zip | `hv-release manifest` in the `manifest` job; refuses a missing or an unknown file |
 | What is published, what the signed manifest lists and what `SHA256SUMS` lists are the same set | `check_release_assets.py`, in the `manifest` job (dry runs too) and again in `publish` before anything is uploaded |

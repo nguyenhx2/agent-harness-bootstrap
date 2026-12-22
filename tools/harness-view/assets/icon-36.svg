@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" role="img" aria-label="harness-view">
+  <!-- icon.svg fitted to 36 px: the taskbar at 150 percent. -->
+  <g id="lens">
+    <path fill="#3B6FE0"
+          d="M0 18
+             C0 17.734 0.486 16.758 1.08 15.76
+             C5.58 8.2 11.16 4 18 4
+             C24.84 4 30.42 8.2 34.92 15.76
+             C35.514 16.758 36 17.734 36 18
+             C36 18.266 35.514 19.242 34.92 20.24
+             C30.42 27.8 24.84 32 18 32
+             C11.16 32 5.58 27.8 1.08 20.24
+             C0.486 19.242 0 18.266 0 18 Z"/>
+  </g>
+  <g id="track">
+    <rect x="7" y="11" width="22" height="14" rx="7" fill="#101B33"/>
+  </g>
+  <g id="knob">
+    <circle cx="22" cy="18" r="5" fill="#EAF4FC"/>
+  </g>
+</svg>

@@ -45,6 +45,37 @@ pub fn select_renderer(config: &Config, dev: &Dev) {
     }
 }
 
+/// Give the title bar and the taskbar the icon drawn for exactly their size. Slint hands Windows
+/// one 64 px picture for both, and Windows shrinks it. The sizes are those of the monitor the
+/// window opens on. What cannot be loaded keeps Slint's icon.
+#[cfg(windows)]
+fn sharp_window_icon(ui: &AppWindow) {
+    use slint::winit_030::{WinitWindowAccessor, winit};
+    use winit::platform::windows::{IconExtWindows, WindowExtWindows};
+    use winit::{dpi::PhysicalSize, window::Icon};
+    /// The id winresource gives the icon in build.rs.
+    const ICON: u16 = 1;
+    let weak = ui.as_weak();
+    let shown = slint::spawn_local(async move {
+        let Some(ui) = weak.upgrade() else { return };
+        let Ok(window) = ui.window().winit_window().await else { return };
+        let load = |at_100: f64| {
+            let px = (at_100 * window.scale_factor()).round() as u32;
+            Icon::from_resource(ICON, Some(PhysicalSize::new(px, px)))
+        };
+        match (load(16.0), load(24.0)) {
+            (Ok(title), Ok(taskbar)) => {
+                window.set_window_icon(Some(title));
+                window.set_taskbar_icon(Some(taskbar));
+            }
+            (Err(e), _) | (_, Err(e)) => hv_core::log::warn(format!("window icon: {e}")),
+        }
+    });
+    if let Err(e) = shown {
+        hv_core::log::warn(format!("window icon: {e}"));
+    }
+}
+
 fn apply_language(ui: &AppWindow, used: &str) {
     if let Err(e) = slint::select_bundled_translation(if used == "en" { "" } else { used }) {
         hv_core::log::warn(format!("translation {used}: {e}"));
@@ -59,6 +90,8 @@ pub fn run(path: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     select_renderer(&config, &dev);
 
     let ui = AppWindow::new()?;
+    #[cfg(windows)]
+    sharp_window_icon(&ui);
     apply_language(&ui, used);
     ui.set_theme(s(dev.theme.as_deref().unwrap_or(&config.theme)));
     ui.global::<StatusBarState>().set_version(s(hv_core::VERSION));
