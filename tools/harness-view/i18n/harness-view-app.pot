@@ -110,6 +110,10 @@ msgstr ""
 msgid "At start and every four hours while the window is open. Nothing is installed until you confirm it."
 msgstr ""
 
+#: ../../harness-bootstrap/assets/operations.json:board-audit
+msgid "Audit the board"
+msgstr ""
+
 #: crates/hv-app/ui/parts/detail.slint:287
 msgid "Back"
 msgstr ""
@@ -168,6 +172,22 @@ msgstr ""
 
 #: crates/hv-app/ui/pages/about.slint:103
 msgid "Check now"
+msgstr ""
+
+#: ../../harness-bootstrap/assets/operations.json:code-graph-check
+msgid "Check the code map"
+msgstr ""
+
+#: ../../harness-bootstrap/assets/operations.json:harness-check
+msgid "Check the harness"
+msgstr ""
+
+#: ../../harness-bootstrap/assets/operations.json:skill-check
+msgid "Check the skills"
+msgstr ""
+
+#: ../../harness-bootstrap/assets/operations.json:spec-check
+msgid "Check the spec"
 msgstr ""
 
 #: crates/hv-core/src/view/operations.rs:352
@@ -342,6 +362,10 @@ msgstr ""
 msgid "Each one is planned first: what runs and what it writes. Scripts run from the copies shipped inside this app, never from the repository."
 msgstr ""
 
+#: ../../harness-bootstrap/assets/operations.json:skill-check
+msgid "Each skill under .claude/skills/ is well formed and wired into the harness."
+msgstr ""
+
 #: crates/hv-app/ui/parts/detail.slint:226
 msgid "Edit file"
 msgstr ""
@@ -374,6 +398,10 @@ msgstr ""
 msgid "Effort"
 msgstr ""
 
+#: ../../harness-bootstrap/assets/operations.json:spec-builder
+msgid "Elicit requirements and scaffold the spec set; it asks questions only a person can answer."
+msgstr ""
+
 #: crates/hv-app/ui/parts/detail.slint:233
 msgid "Enable"
 msgstr ""
@@ -398,12 +426,24 @@ msgstr ""
 msgid "Every kind is hidden. Turn one on in the legend above."
 msgstr ""
 
+#: ../../harness-bootstrap/assets/operations.json:harness-check
+msgid "Every link between the harness's parts points at something real: seats, hooks, rules, commands, skills, the board and the spec."
+msgstr ""
+
+#: ../../harness-bootstrap/assets/operations.json:board-check
+msgid "Every task file, its board row and its folder agree."
+msgstr ""
+
 #: crates/hv-app/ui/parts/detail.slint:247
 msgid "Facts"
 msgstr ""
 
 #: crates/hv-core/src/view/activity.rs:170
 msgid "Failed"
+msgstr ""
+
+#: ../../harness-bootstrap/assets/operations.json:code-graph-check
+msgid "Fails when the code imports across a module line the map does not list."
 msgstr ""
 
 #: crates/hv-core/src/view/detail.rs:142
@@ -608,6 +648,10 @@ msgstr ""
 
 #: crates/hv-app/ui/pages/harness.slint:351
 msgid "List"
+msgstr ""
+
+#: ../../harness-bootstrap/assets/operations.json:task-list
+msgid "List the tasks"
 msgstr ""
 
 #: crates/hv-app/ui/pages/skills.slint:270
@@ -906,6 +950,10 @@ msgstr ""
 msgid "Plan"
 msgstr ""
 
+#: ../../harness-bootstrap/assets/operations.json:verify-plan
+msgid "Plan the verification"
+msgstr ""
+
 #: crates/hv-app/src/pages/plan.rs:29
 msgid "Planned"
 msgstr ""
@@ -970,6 +1018,10 @@ msgstr ""
 msgid "Rebuild the code map"
 msgstr ""
 
+#: ../../harness-bootstrap/assets/operations.json:docs-graph
+msgid "Rebuild the docs graph"
+msgstr ""
+
 #: crates/hv-app/ui/dialogs/repo.slint:73
 msgid "Recent"
 msgstr ""
@@ -978,8 +1030,16 @@ msgstr ""
 msgid "Recent runs"
 msgstr ""
 
+#: ../../harness-bootstrap/assets/operations.json:board-audit
+msgid "Reconcile the board with the work that was really done."
+msgstr ""
+
 #: crates/hv-core/src/update/mod.rs:121
 msgid "Refused to download from {}: not a GitHub release host."
+msgstr ""
+
+#: ../../harness-bootstrap/assets/operations.json:spec-write
+msgid "Regenerate the spec sheet and index"
 msgstr ""
 
 #: crates/hv-app/ui/app.slint:182
@@ -1018,6 +1078,14 @@ msgstr ""
 msgid "Replaces version {}"
 msgstr ""
 
+#: ../../harness-bootstrap/assets/operations.json:docs-graph
+msgid "Requirement IDs and the documents that define and cite them; orphans are listed."
+msgstr ""
+
+#: ../../harness-bootstrap/assets/operations.json:harness-tune
+msgid "Rescope seats, rules and hooks to how the repository is really worked."
+msgstr ""
+
 #: crates/hv-app/ui/graph/canvas.slint:337
 msgid "Reset positions"
 msgstr ""
@@ -1044,6 +1112,10 @@ msgstr ""
 
 #: crates/hv-app/ui/parts/editors.slint:159
 msgid "Save"
+msgstr ""
+
+#: ../../harness-bootstrap/assets/operations.json:graph-write
+msgid "Scan the harness and write the graph file other tools read."
 msgstr ""
 
 #: crates/hv-app/ui/app.slint:183
@@ -1142,6 +1214,10 @@ msgstr ""
 msgid "Software drawing works without a GPU driver. Takes effect the next time the app starts."
 msgstr ""
 
+#: ../../harness-bootstrap/assets/operations.json:harness-check
+msgid "Stage"
+msgstr ""
+
 #: crates/hv-core/src/view/detail.rs:145
 msgid "State"
 msgstr ""
@@ -1192,6 +1268,10 @@ msgstr ""
 
 #: crates/hv-app/ui/pages/plan.slint:202
 msgid "The board is consistent"
+msgstr ""
+
+#: ../../harness-bootstrap/assets/operations.json:task-list
+msgid "The board's rows, all of them or those in one state."
 msgstr ""
 
 #: crates/hv-app/ui/dialogs/op-plan.slint:69
@@ -1312,6 +1392,10 @@ msgstr ""
 
 #: crates/hv-core/src/skills.rs:291
 msgid "The skill archive holds an entry harness-view does not accept: {}"
+msgstr ""
+
+#: ../../harness-bootstrap/assets/operations.json:spec-check
+msgid "The spec's IDs, criteria and generated files agree."
 msgstr ""
 
 #: crates/hv-core/src/view/about.rs:132
@@ -1490,6 +1574,10 @@ msgstr ""
 msgid "Tools of this vendor"
 msgstr ""
 
+#: ../../harness-bootstrap/assets/operations.json:harness-tune
+msgid "Tune the harness"
+msgstr ""
+
 #: crates/hv-app/ui/pages/activity.slint:210
 msgid "Turn off"
 msgstr ""
@@ -1658,9 +1746,26 @@ msgstr ""
 msgid "When you turn it on, this app reads these files while this page is on screen. It keeps ids, agent types, models, tool names, token counts and times; never prompts, replies or tool output. The choice is stored in this app's own settings, not in the repository."
 msgstr ""
 
+#: ../../harness-bootstrap/assets/operations.json:verify-plan
+msgid "Which gates the change on this branch needs, from its diff and, given a task, the task's acceptance criteria."
+msgstr ""
+
+#: ../../harness-bootstrap/assets/operations.json:spec-builder
+msgid "Write or extend the spec"
+msgstr ""
+
+#: ../../harness-bootstrap/assets/operations.json:spec-write
+msgid "Write the confirmation sheet and the agent index from the spec, then check it."
+msgstr ""
+
+#: ../../harness-bootstrap/assets/operations.json:graph-write
+msgid "Write the harness graph"
+msgstr ""
+
 #: crates/hv-app/ui/pages/skills.slint:241
 msgid "Write {n} file"
-msgstr ""
+msgid_plural "Write {n} files"
+msgstr[0] ""
 
 #: crates/hv-app/ui/pages/operations.slint:134
 msgid "Writes {}"
@@ -1956,7 +2061,8 @@ msgstr ""
 
 #: crates/hv-app/ui/pages/skills.slint:182
 msgid "{n} file changed here"
-msgstr ""
+msgid_plural "{n} files changed here"
+msgstr[0] ""
 
 #: crates/hv-app/ui/dialogs/op-plan.slint:26
 msgid "{} (optional)"

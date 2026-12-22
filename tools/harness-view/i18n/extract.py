@@ -5,6 +5,14 @@ translated there already. A build tool, not a gate: scripts/check_i18n.py is the
 
 UI: @tr("...") in crates/hv-app/ui/**/*.slint. Rust: tr("..."), trf("...", ...) and n_("...")
 in crates/*/src/**/*.rs. English is the source language, so the msgid is the English text.
+Data: the title, summary and argument labels of every entry of harness-bootstrap/assets/
+operations.json, which hv-core compiles in and shows through tr() on the field (ADR 0006).
+
+A Slint plural, @tr("{n} file" | "{n} files" % count), is one entry with a msgid_plural, and its
+translation is msgstr[0]: Slint looks a plural up only in msgstr[N], so a plain msgstr on it would
+leave the window in English. Such an entry is keyed "msgid" + PLURAL_SEP + "msgid_plural" (the key a
+.mo file uses), so a template written without the plural differs from the source and the gate says
+the template is stale.
 
 Deterministic on purpose (repository invariant 4): no POT-Creation-Date or PO-Revision-Date
 header, entries sorted by msgid, LF line endings, so running it twice changes nothing.
@@ -13,6 +21,7 @@ Run from anywhere: python tools/harness-view/i18n/extract.py
 """
 from __future__ import annotations
 
+import json
 import pathlib
 import re
 
@@ -22,6 +31,7 @@ DOMAIN = "harness-view-app"
 LANGS = ["ja"]
 PLURAL = {"ja": "nplurals=1; plural=0;"}
 STR = r'"((?:[^"\\]|\\.)*)"'
+PLURAL_SEP = "\x00"
 
 
 def unescape(s: str) -> str:
@@ -53,8 +63,22 @@ def collect(tool: pathlib.Path = TOOL) -> dict[str, str]:
                 line = text.count("\n", 0, m.start()) + 1
                 found.setdefault(unescape(m.group(1)), f"{f.relative_to(tool).as_posix()}:{line}")
 
-    scan((tool / "crates" / "hv-app" / "ui").rglob("*.slint"), r"@tr\(\s*" + STR)
+    ui = sorted((tool / "crates" / "hv-app" / "ui").rglob("*.slint"))
+    for f in ui:
+        text = f.read_text(encoding="utf-8")
+        for m in re.finditer(r"@tr\(\s*" + STR + r"\s*\|\s*" + STR, text):
+            line = text.count("\n", 0, m.start()) + 1
+            key = unescape(m.group(1)) + PLURAL_SEP + unescape(m.group(2))
+            found.setdefault(key, f"{f.relative_to(tool).as_posix()}:{line}")
+    scan(ui, r"@tr\(\s*" + STR + r"(?!\s*\|)")
     scan((tool / "crates").glob("*/src/**/*.rs"), r"\b(?:tr|trf|n_)\(\s*" + STR)
+    ops = tool.parent.parent / "harness-bootstrap" / "assets" / "operations.json"
+    if ops.is_file():
+        rel = "../../harness-bootstrap/assets/operations.json"
+        for o in json.loads(ops.read_text(encoding="utf-8")).get("operations", []):
+            for text in [o.get("title"), o.get("summary")] + [a.get("label") for a in o.get("args", [])]:
+                if isinstance(text, str):
+                    found.setdefault(text, f"{rel}:{o.get('id', '')}")
     found.pop("", None)
     return found
 
@@ -65,7 +89,9 @@ def eval_po(q: str) -> str:
 
 
 def read_po(path: pathlib.Path) -> dict[str, dict]:
-    """msgid -> {"str": msgstr, "fuzzy": bool, "obsolete": bool}. The header is under ""."""
+    """msgid -> {"str": msgstr, "fuzzy": bool, "obsolete": bool}. The header is under "".
+    A plural entry is keyed msgid + PLURAL_SEP + msgid_plural and its "str" is msgstr[0]; a plain
+    msgstr on it counts as untranslated, because Slint would not show it."""
     out: dict[str, dict] = {}
     if not path.exists():
         return out
@@ -75,7 +101,10 @@ def read_po(path: pathlib.Path) -> dict[str, dict]:
     def flush():
         nonlocal cur
         if cur is not None and cur.get("id") is not None:
-            out[cur["id"]] = {"str": cur.get("str", ""), "fuzzy": cur["fuzzy"], "obsolete": cur["obsolete"]}
+            key, text = cur["id"], cur.get("str", "")
+            if cur.get("plural") is not None:
+                key, text = key + PLURAL_SEP + cur["plural"], cur.get("str0", "")
+            out[key] = {"str": text, "fuzzy": cur["fuzzy"], "obsolete": cur["obsolete"]}
         cur = None
 
     for raw in path.read_text(encoding="utf-8").splitlines() + [""]:
@@ -97,19 +126,29 @@ def read_po(path: pathlib.Path) -> dict[str, dict]:
         if line.startswith("#"):
             continue
         if line.startswith("msgid "):
-            if part == "str":
+            if part in ("str", "str0", "strN"):
                 flush()
                 cur = {"id": None, "fuzzy": False, "obsolete": obsolete}
             cur["id"] = eval_po(line[6:])
             part = "id"
+        elif line.startswith("msgid_plural "):
+            cur["plural"] = eval_po(line[13:])
+            part = "plural"
         elif line.startswith("msgstr "):
             cur["str"] = eval_po(line[7:])
             part = "str"
+        elif line.startswith("msgstr["):
+            index, _, rest = line[7:].partition("]")
+            part = "str0" if index.strip() == "0" else "strN"
+            if part == "str0":
+                cur["str0"] = eval_po(rest)
         elif line.startswith('"'):
             if part == "id":
                 cur["id"] += eval_po(line)
-            elif part == "str":
-                cur["str"] = cur.get("str", "") + eval_po(line)
+            elif part == "plural":
+                cur["plural"] += eval_po(line)
+            elif part in ("str", "str0"):
+                cur[part] = cur.get(part, "") + eval_po(line)
     return out
 
 
@@ -120,10 +159,15 @@ def write_po(path: pathlib.Path, lang: str | None, entries: dict[str, str], old:
     lines.append("")
     for msgid in sorted(entries):
         lines.append(f"#: {entries[msgid]}")
-        lines.append("msgid " + po_quote(msgid))
+        single, sep, plural = msgid.partition(PLURAL_SEP)
+        lines.append("msgid " + po_quote(single))
         prev = old.get(msgid)
         keep = prev["str"] if prev and not prev["obsolete"] else ""
-        lines.append("msgstr " + po_quote(keep))
+        if sep:
+            lines.append("msgid_plural " + po_quote(plural))
+            lines.append("msgstr[0] " + po_quote(keep))
+        else:
+            lines.append("msgstr " + po_quote(keep))
         lines.append("")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines), encoding="utf-8", newline="\n")
