@@ -97,6 +97,9 @@ fn every_watched_input_kind_triggers_a_rebuild() {
     expect_rebuild(&rx, "an edit to it", || w("lib/a/b/CLAUDE.md", "# b, edited\n"));
     expect_quiet(&rx, "an AGENTS.md in a build tree the scanner skips", || w("dist/AGENTS.md", "# built\n"));
 
+    // a file of another AI tool, in a folder made with it
+    expect_rebuild(&rx, "a .codex/hooks.json", || w(".codex/hooks.json", "{}\n"));
+
     expect_quiet(&rx, "the rebuild's own harness-graph.json", || w(".claude/state/harness-graph.json", "{}"));
     expect_quiet(&rx, "a source file", || w("src/main.rs", "fn main() { }\n"));
 
@@ -114,7 +117,7 @@ fn the_input_predicate_matches_the_scanner() {
         "AGENTS.md", "CLAUDE.md", "GEMINI.md", "src/deep/CLAUDE.md", ".cursor/rules/x.mdc",
         ".cursor", ".kiro/steering/p.md", ".agents/rules/x.md", ".agent/rules/x.md",
         "docs/specs/x.md", "docs", "work/board/pending/T.md", "work", ".claude",
-        "a/b/c/d/e/f/g/AGENTS.md",
+        "a/b/c/d/e/f/g/AGENTS.md", ".codex/hooks.json", ".agents/skills/x/SKILL.md", "opencode.json",
     ] {
         assert!(yes(p), "{p} is a scanner input");
     }
