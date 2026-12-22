@@ -13,6 +13,12 @@
 
 # A blocking guard that cannot read its input refuses the call - it never waves it through
 # (hooks/README.md, "Failure modes").
+
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.ps1).
+if ([IO.File]::Exists("$PSScriptRoot/../state/hook-log.on") -and [IO.File]::Exists("$PSScriptRoot/lib/hook-log.ps1")) {
+    . "$PSScriptRoot/lib/hook-log.ps1"; Invoke-HookLog $PSCommandPath
+}
+
 function Stop-Unreadable([string]$why) {
     [Console]::Error.WriteLine("BLOCKED by protect-harness: $why, and a blocking guard never fails open.")
     exit 2
@@ -54,9 +60,14 @@ try {
 } catch {
     Stop-Unreadable 'the hook payload could not be parsed as JSON (or ConvertFrom-Json is unavailable)'
 }
-if ($payload -isnot [System.Management.Automation.PSCustomObject]) { Stop-Unreadable 'the hook payload is not a JSON object' }
+# The text must open an object too: pwsh 7 enumerates a top-level array, so `[{...}]` would
+# arrive here as its one element and pass for an object. Windows PowerShell 5.1 does not.
+if ($payload -isnot [System.Management.Automation.PSCustomObject] -or -not $raw.TrimStart().StartsWith('{')) {
+    Stop-Unreadable 'the hook payload is not a JSON object'
+}
 
 function Ask([string]$why) {
+    $script:HookLogDecision = 'ask'; $script:HookLogReason = 'harness-edit'
     $o = @{ hookSpecificOutput = @{ hookEventName = 'PreToolUse'; permissionDecision = 'ask'; permissionDecisionReason = $why } }
     [Console]::Out.WriteLine(($o | ConvertTo-Json -Compress -Depth 4))
     exit 0
@@ -76,7 +87,9 @@ $cmd = [string]$payload.tool_input.command
 if ($cmd) {
     $c = $cmd -replace '\\', '/'
     if ($c -match '\.claude/(settings(\.local)?\.json|hooks/)') {
-        $writeRe = '(>|(^|[^a-zA-Z0-9_-])(sed\s+-i|tee|cp|mv|rm|truncate|chmod|ln|install|dd|perl|python3?|node|ruby|Set-Content|Add-Content|Out-File|Remove-Item|Move-Item|Copy-Item|New-Item|ri|del|move|copy)([^a-zA-Z0-9_-]|$))'
+        # The interpreter in any form the scaffolder renders it as: python, python3, python3.N, or the Windows
+        # py launcher with its version switch. A bare `py` would match a .py file name.
+        $writeRe = '(>|(^|[^a-zA-Z0-9_-])(sed\s+-i|tee|cp|mv|rm|truncate|chmod|ln|install|dd|perl|python(3(\.\d+)?)?|py\s+-3(\.\d+)?|node|ruby|Set-Content|Add-Content|Out-File|Remove-Item|Move-Item|Copy-Item|New-Item|ri|del|move|copy)([^a-zA-Z0-9_-]|$))'
         if ($c -match $writeRe) {
             [Console]::Error.WriteLine('BLOCKED by protect-harness: this command writes to a file that enforces the harness (.claude/settings or .claude/hooks). Change it with the Edit tool, which asks the user, or switch a control off on purpose with /harness-toggle.')
             exit 2

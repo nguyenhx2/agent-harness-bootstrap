@@ -24,6 +24,9 @@
 #
 # Contract: reads the hook JSON payload on stdin. Always exit 0, nothing on stdout.
 
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.sh).
+[ -f "${0%/*}/../state/hook-log.on" ] && . "${0%/*}/lib/hook-log.sh" 2>/dev/null && hook_log
+
 json_fields() {
   local keys=("$@")
   JF=()

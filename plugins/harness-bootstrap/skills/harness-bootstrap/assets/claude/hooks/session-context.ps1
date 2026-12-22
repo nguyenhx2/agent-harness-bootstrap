@@ -12,6 +12,11 @@
 # Contract: reads the SessionStart JSON payload on stdin. Emits
 # hookSpecificOutput.additionalContext JSON on stdout, or nothing. Always exit 0.
 
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.ps1).
+if ([IO.File]::Exists("$PSScriptRoot/../state/hook-log.on") -and [IO.File]::Exists("$PSScriptRoot/lib/hook-log.ps1")) {
+    . "$PSScriptRoot/lib/hook-log.ps1"; Invoke-HookLog $PSCommandPath
+}
+
 try {
     $raw = [Console]::In.ReadToEnd()
     $payload = if ($raw) { $raw | ConvertFrom-Json } else { $null }
@@ -64,7 +69,7 @@ try {
     if ($files.Count -gt 0) {
         $more = ''
         if ($files.Count -gt $listed) { $more = " ($($files.Count - $listed) more not shown)" }
-        $msg = "session-context: active tasks in docs/tasks/active/${more}:$msg`nDetail for one task: python .claude/scripts/task.py resume <TASK-NNN>. Update the board only through task.py."
+        $msg = "session-context: active tasks in docs/tasks/active/${more}:$msg`nDetail for one task: {{PY}} .claude/scripts/task.py resume <TASK-NNN>. Update the board only through task.py."
     }
     if ($sourceKind -ceq 'compact' -and (Test-Path -LiteralPath (Join-Path $baseCwd '.claude/state/compact-checkpoint.md') -PathType Leaf)) {
         $note = 'Context was just compacted. Re-read .claude/state/compact-checkpoint.md - it records the branch, the active tasks and the uncommitted changes as they were before the summary - before continuing.'

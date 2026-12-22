@@ -34,6 +34,11 @@
 # Contract: reads the PreToolUse JSON payload on stdin. Always exit 0 - this hook never blocks.
 # On stdout: either rtk's hookSpecificOutput JSON, or nothing at all (meaning "no rewrite").
 
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.ps1).
+if ([IO.File]::Exists("$PSScriptRoot/../state/hook-log.on") -and [IO.File]::Exists("$PSScriptRoot/lib/hook-log.ps1")) {
+    . "$PSScriptRoot/lib/hook-log.ps1"; Invoke-HookLog $PSCommandPath
+}
+
 $MinVersion = [version]'0.45.0'
 
 try {

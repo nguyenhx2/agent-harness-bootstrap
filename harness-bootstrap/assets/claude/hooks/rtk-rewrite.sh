@@ -31,6 +31,9 @@
 # Contract: reads the PreToolUse JSON payload on stdin. Always exit 0 - this hook never blocks.
 # On stdout: either rtk's hookSpecificOutput JSON, or nothing at all (meaning "no rewrite").
 
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.sh).
+[ -f "${0%/*}/../state/hook-log.on" ] && . "${0%/*}/lib/hook-log.sh" 2>/dev/null && hook_log
+
 MIN_VERSION="0.45.0"
 
 # read_payload: stdin without a fork - this hook starts on every Bash call, and on Windows a

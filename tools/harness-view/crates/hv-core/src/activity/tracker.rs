@@ -30,7 +30,9 @@ pub fn enabled(root: &Path) -> bool {
     Config::load().repo(root).activity
 }
 
-/// Turn activity on or off for `root`. Off deletes its cache (ADR 0005 point 1).
+/// Turn activity on or off for `root`. Off deletes its cache (ADR 0005 point 1). Either way the
+/// hooks' log switch follows (`hooklog::set_switch`); failing to write it leaves the setting
+/// saved and the hooks silent, and is logged.
 pub fn set_enabled(root: &Path, on: bool) -> anyhow::Result<()> {
     Config::update(|c| {
         let r = c.repos.entry(crate::paths::root_id(root)).or_default();
@@ -42,6 +44,9 @@ pub fn set_enabled(root: &Path, on: bool) -> anyhow::Result<()> {
     })?;
     if !on {
         store::delete_cache(root);
+    }
+    if let Err(e) = super::hooklog::set_switch(root, on) {
+        crate::log::warn(format!("hook log switch: {e}"));
     }
     Ok(())
 }

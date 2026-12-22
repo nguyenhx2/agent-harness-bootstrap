@@ -32,6 +32,8 @@ Usage:
                                                    # (skipped cleanly if no powershell/pwsh on PATH)
     python eval/guardrail_eval.py --launcher     # ALSO run the case table through the mixed-OS
                                                    # launcher (mixed_os): .ps1 on Windows, .sh elsewhere
+    python eval/guardrail_eval.py --write-hook-log-fixture   # refresh the hv-core hook-log fixture
+                                                   # from what the hooks write (run with --flavor ps1)
 
 Every harness is scaffolded under a folder whose name holds a space and non-ASCII letters
 (PATH_CASE), so each run proves the hooks, the scaffolder and the scripts on such a path.
@@ -2967,6 +2969,286 @@ def run_rtk_suite(repo: pathlib.Path, flavor: str, ps_bin: str | None) -> list[d
     return results
 
 
+# --- The activity log (hooks/lib/hook-log.*), read by harness-view's Activity page --------------
+# Reported apart from the per-flavor figures, like the launcher: these cases prove what every hook
+# writes BESIDE its decision, not one more decision. Logging is off unless
+# .claude/state/hook-log.on exists, and a record holds names and codes only.
+HOOKLOG_MARK = "HOOKLOG-MARKER-q7v2"
+HOOKLOG_KEYS = ["ts", "hook", "event", "decision", "reason"]
+# Lines the real hooks wrote, read by hv-core's hooklog test. Their time is replaced by this one
+# and "ms" is dropped, so the file holds no timestamp and does not change between runs.
+HOOKLOG_FIXTURE = ROOT / "tools/harness-view/tests/hook-log/hook-log.jsonl"
+HOOKLOG_TS = "2026-12-22T00:00:00.000Z"
+HOOKLOG_PRELUDE = {
+    "sh": '[ -f "${0%/*}/../state/hook-log.on" ] && . "${0%/*}/lib/hook-log.sh" 2>/dev/null && hook_log\n',
+    "ps1": ('if ([IO.File]::Exists("$PSScriptRoot/../state/hook-log.on") -and '
+            '[IO.File]::Exists("$PSScriptRoot/lib/hook-log.ps1")) {\n'
+            '    . "$PSScriptRoot/lib/hook-log.ps1"; Invoke-HookLog $PSCommandPath\n}\n'),
+}
+
+
+def hooklog_cases(repo: pathlib.Path) -> list[tuple]:
+    """(name, hook, stdin, exit, decision, event). Each plants HOOKLOG_MARK where a careless logger
+    would copy it from: the command, a path, an old_string, a commit message, the stdin itself."""
+    cwd, m = repo.as_posix(), HOOKLOG_MARK
+
+    def ev(event: str, tool: str | None = None, **ti) -> str:
+        d = {"session_id": "hooklog", "cwd": cwd, "hook_event_name": event}
+        if tool:
+            d.update(tool_name=tool, tool_input=ti)
+        if event == "PostToolUse":
+            d["tool_response"] = {"success": True}
+        return json.dumps(d)
+
+    return [
+        ("block: rm -rf the root", "guard-destructive",
+         ev("PreToolUse", "Bash", command=f"echo {m} && rm -rf ."), 2, "block", "PreToolUse"),
+        ("allow: an unrelated command", "protect-secrets",
+         ev("PreToolUse", "Bash", command=f"ls {m}"), 0, "allow", "PreToolUse"),
+        ("block: read .env", "protect-secrets",
+         ev("PreToolUse", "Read", file_path=f"{m}/.env"), 2, "block", "PreToolUse"),
+        ("ask: edit settings.json", "protect-harness",
+         ev("PreToolUse", "Edit", file_path=".claude/settings.json", old_string=m, new_string=m),
+         0, "ask", "PreToolUse"),
+        ("warn: a spec edit", "specs-reminder",
+         ev("PostToolUse", "Edit", file_path=f"docs/specs/{m}.md", old_string=m, new_string=m),
+         0, "warn", "PostToolUse"),
+        ("block: a non-conventional commit", "check-commit-msg",
+         ev("PreToolUse", "Bash", command=f'git commit -m "{m}"'), 2, "block", "PreToolUse"),
+        ("block: unreadable stdin", "guard-destructive", f"not json {m}", 2, "block", "unknown"),
+        ("allow: session start", "session-context",
+         json.dumps({"session_id": "hooklog", "cwd": cwd, "hook_event_name": "SessionStart",
+                     "source": m}), 0, "allow", "SessionStart"),
+    ]
+
+
+def hooklog_problems(line: str, flavor: str, hook: str, code: int, decision: str | None = None,
+                     event: str | None = None) -> list[str]:
+    """What is wrong with one log line written for `hook`, which exited `code`."""
+    import datetime
+    import re as _re
+    try:
+        rec = json.loads(line)
+    except ValueError:
+        return [f"not JSON: {line[:100]!r}"]
+    if not isinstance(rec, dict):
+        return [f"not an object: {line[:100]!r}"]
+    out = []
+    want = HOOKLOG_KEYS + (["ms"] if "ms" in rec or flavor == "ps1" else [])
+    if list(rec) != want:
+        out.append(f"keys {list(rec)}, want {want}")
+    ts = str(rec.get("ts", ""))
+    if not _re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{3})?Z", ts):
+        out.append(f"ts {ts!r} is not UTC ISO 8601")
+    else:
+        t = datetime.datetime.strptime(ts[:19], "%Y-%m-%dT%H:%M:%S").replace(
+            tzinfo=datetime.timezone.utc)
+        if abs((datetime.datetime.now(datetime.timezone.utc) - t).total_seconds()) > 600:
+            out.append(f"ts {ts} is not now")
+    if rec.get("hook") != hook:
+        out.append(f"hook {rec.get('hook')!r}, want {hook!r}")
+    allowed = {0: {"allow", "ask", "warn"}, 2: {"block"}}.get(code, {"error"})
+    if rec.get("decision") not in allowed or (decision and rec.get("decision") != decision):
+        out.append(f"decision {rec.get('decision')!r} for exit {code}"
+                   + (f", want {decision!r}" if decision else ""))
+    if event and rec.get("event") != event:
+        out.append(f"event {rec.get('event')!r}, want {event!r}")
+    reason = str(rec.get("reason", ""))
+    if not _re.fullmatch(r"[a-z0-9-]{1,40}", reason) or (
+            rec.get("decision") in ("allow", "block", "error") and reason != f"exit-{code}"):
+        out.append(f"reason {reason!r}")
+    if "ms" in rec and (not isinstance(rec["ms"], int) or rec["ms"] < 0):
+        out.append(f"ms {rec['ms']!r}")
+    return out
+
+
+def hooklog_normal(line: str) -> str:
+    rec = json.loads(line)
+    rec["ts"] = HOOKLOG_TS
+    rec.pop("ms", None)
+    return json.dumps(rec, separators=(",", ":"))
+
+
+def run_hook_log_suite(workdir: pathlib.Path, flavor: str,
+                       ps_bin: str | None) -> tuple[list[dict], list[str]]:
+    """The activity log, for one flavor: (a) off by default, nothing is written; (b) on, each
+    decision appends exactly one well-formed line holding no command text, path or payload; (c) a
+    log that cannot be written changes no decision. Returns the results and the normalised lines
+    of the (b) cases, which must match the other flavor's and HOOKLOG_FIXTURE."""
+    results: list[dict] = []
+
+    def rec(name: str, ok: bool, problems: list[str] | None = None) -> None:
+        if not ok and problems:
+            print(f"    hook log [{flavor}] {name}: {'; '.join(problems[:4])}", file=sys.stderr)
+        results.append({"name": name, "hook": "hook-log", "flavor": flavor,
+                        "status": "pass" if ok else "FAIL"})
+
+    missing = [f.relative_to(SKILL).as_posix()
+               for f in sorted((SKILL / "assets").glob(f"*/hooks/*.{flavor}"))
+               if HOOKLOG_PRELUDE[flavor] not in f.read_text(encoding="utf-8")]
+    rec(f"prelude: every shipped .{flavor} hook calls lib/hook-log", not missing, missing)
+
+    r, repo = run_scaffold(workdir, f"repo-{flavor}-hooklog", base_vars(flavor))
+    if r.returncode != 0:
+        rec("scaffold", False, [r.stdout[-300:] + r.stderr[-300:]])
+        return results, []
+    build_fixtures(repo)
+    lib = repo / f".claude/hooks/lib/hook-log.{flavor}"
+    rec("the scaffold installs the shared prelude", lib.is_file(), [str(lib)])
+    state = repo / ".claude/state"
+    log, rotated, switch = state / "hook-log.jsonl", state / "hook-log.jsonl.1", state / "hook-log.on"
+
+    def argv(hook: str) -> list[str]:
+        if flavor == "sh":
+            return [BASH, f".claude/hooks/{hook}.sh"]
+        return [ps_bin, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", f".claude/hooks/{hook}.ps1"]
+
+    def fire(hook: str, stdin: str, env: dict | None = None) -> subprocess.CompletedProcess:
+        return subprocess.run(argv(hook), input=stdin, capture_output=True, text=True,
+                              cwd=str(repo), env=env)
+
+    def lines() -> list[str]:
+        try:
+            return log.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            return []
+
+    def seen(pr: subprocess.CompletedProcess) -> tuple:
+        """What Claude Code acts on. A JSON line is compared parsed: pwsh 7 orders a hashtable's
+        keys differently in every process (randomised string hashing), with or without a log."""
+        def canon(text: str) -> list:
+            out = []
+            for ln in text.splitlines():
+                try:
+                    out.append(json.loads(ln))
+                except ValueError:
+                    out.append(ln)
+            return out
+        return pr.returncode, canon(pr.stdout), pr.stderr
+
+    cases = hooklog_cases(repo)
+
+    # (a) Off: the default. Every decision is what it always was, and nothing is written.
+    off = {}
+    for name, hook, stdin, code, _d, _e in cases:
+        pr = fire(hook, stdin)
+        off[name] = seen(pr)
+        rec(f"off: {name}", pr.returncode == code, [f"exit {pr.returncode}, want {code}"])
+    rec("off: no log file is created", not log.exists() and not rotated.exists(),
+        [p.name for p in (log, rotated) if p.exists()])
+
+    # (b) On: one line per decision, and the same decision, stdout and stderr as with it off.
+    switch.write_text("", encoding="utf-8")
+    normal: list[str] = []
+    for name, hook, stdin, code, decision, event in cases:
+        before = lines()
+        pr = fire(hook, stdin)
+        new = lines()[len(before):]
+        problems = [] if len(new) == 1 else [f"{len(new)} new lines"]
+        if new:
+            problems += hooklog_problems(new[-1], flavor, hook, pr.returncode, decision, event)
+            normal.append(hooklog_normal(new[-1]) if not problems else "")
+        if seen(pr) != off[name]:
+            problems.append(f"output changed: exit {pr.returncode}, stderr {pr.stderr[-120:]!r}")
+        rec(f"on: {name}", not problems, problems)
+    text = log.read_text(encoding="utf-8") if log.is_file() else ""
+    leaks = [s for s in (HOOKLOG_MARK, repo.as_posix(), str(repo), PATH_CASE) if s in text]
+    rec("on: no command text, path or payload reaches the log", bool(text) and not leaks, leaks)
+
+    # Every installed hook, whatever it decides on a payload it may not even handle.
+    bad = []
+    generic = json.dumps({"session_id": "hooklog", "cwd": repo.as_posix(),
+                          "hook_event_name": "PreToolUse", "tool_name": "Bash",
+                          "tool_input": {"command": f"echo {HOOKLOG_MARK}"}})
+    hooks = sorted(p.stem for p in (repo / ".claude/hooks").glob(f"*.{flavor}"))
+    for hook in hooks:
+        before = lines()
+        pr = fire(hook, generic)
+        new = lines()[len(before):]
+        if len(new) != 1:
+            bad.append(f"{hook}: {len(new)} lines")
+        else:
+            bad += [f"{hook}: {p}" for p in hooklog_problems(new[0], flavor, hook, pr.returncode,
+                                                             event="PreToolUse")]
+    rec(f"on: each of the {len(hooks)} installed hooks writes one line", bool(hooks) and not bad,
+        bad)
+
+    # Hooks run in parallel: every line arrives whole.
+    log.unlink(missing_ok=True)
+    allow = next(c for c in cases if c[0] == "allow: an unrelated command")
+    procs = [subprocess.Popen(argv(allow[1]), stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, cwd=str(repo), text=True)
+             for _ in range(12)]
+    for p in procs:
+        p.communicate(allow[2])
+    got = lines()
+    bad = [p for ln in got for p in hooklog_problems(ln, flavor, allow[1], 0, "allow")]
+    rec("on: 12 hooks at once write 12 whole lines", len(got) == 12 and not bad,
+        [f"{len(got)} lines"] + bad)
+
+    # Rotation: past HARNESS_HOOK_LOG_MAX the log moves to .1 and starts again.
+    log.write_text("{}\n" + "x" * 300 + "\n", encoding="utf-8")
+    size = log.stat().st_size
+    fire(allow[1], allow[2], dict(os.environ, HARNESS_HOOK_LOG_MAX="200"))
+    rec("on: a log past its cap rotates to .1",
+        rotated.is_file() and rotated.stat().st_size == size and len(lines()) == 1,
+        [f".1 {rotated.stat().st_size if rotated.is_file() else None} bytes, log {len(lines())} lines"])
+    rotated.unlink(missing_ok=True)
+
+    # Logging on keeps the fast path: no process (.sh, PATH empty) and no module load (.ps1).
+    before = lines()
+    fast = json.dumps({"cwd": repo.as_posix(), "hook_event_name": "PreToolUse",
+                       "session_id": "fast-path", "tool_name": "Bash",
+                       "tool_input": {"command": "ls -la", "description": "x"}})
+    if flavor == "sh":
+        pr = subprocess.run(argv("protect-secrets"), input=fast, capture_output=True, text=True,
+                            cwd=str(repo), env=dict(os.environ, PATH=str(repo / ".no-such-dir")))
+        slow = bool(pr.stderr.strip())
+    else:
+        probe = ("& './.claude/hooks/protect-secrets.ps1'; $c = $LASTEXITCODE; "
+                 "if (Get-Module Microsoft.PowerShell.Utility) { 'SLOW-PATH' }; exit $c")
+        pr = subprocess.run([ps_bin, "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", probe],
+                            input=fast, capture_output=True, text=True, cwd=str(repo))
+        slow = "SLOW-PATH" in pr.stdout
+    rec("on: the fast path still starts nothing", pr.returncode == 0 and not slow
+        and len(lines()) == len(before) + 1, [f"exit {pr.returncode}, slow {slow}, {pr.stderr[-200:]!r}"])
+
+    # (c) A log that cannot be written changes nothing: the log path is a directory (any OS),
+    # the state directory is read-only (POSIX; Windows has no read-only directories), the shared
+    # prelude is missing (a partial upgrade), the state directory is gone.
+    def same_as_off(label: str) -> None:
+        for name, hook, stdin, _code, _d, _e in cases:
+            pr = fire(hook, stdin)
+            rec(f"{label}: {name}", seen(pr) == off[name],
+                [f"exit {pr.returncode} vs {off[name][0]}, stderr {pr.stderr[-160:]!r}"])
+
+    log.unlink(missing_ok=True)
+    log.mkdir()
+    same_as_off("log is a directory")
+    log.rmdir()
+    if os.name != "nt":
+        os.chmod(state, 0o555)
+        try:
+            same_as_off("read-only state")
+        finally:
+            os.chmod(state, 0o755)
+        log.unlink(missing_ok=True)
+    held = lib.read_bytes()
+    lib.unlink()
+    same_as_off("prelude missing")
+    rec("prelude missing: nothing is written", not log.exists(), [])
+    lib.write_bytes(held)
+    away = repo / ".claude/state-away"
+    state.rename(away)
+    same_as_off("state missing")
+    rec("state missing: no log appears", not log.exists(), [])
+    if state.exists():
+        shutil.rmtree(state)
+    away.rename(state)
+    switch.unlink()
+    return results, normal
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", action="store_true")
@@ -2976,6 +3258,9 @@ def main() -> int:
     ap.add_argument("--launcher", action="store_true",
                     help="ALSO run the case table through the mixed_os launcher, reported apart "
                          "from the per-flavor figures")
+    ap.add_argument("--write-hook-log-fixture", action="store_true",
+                    help=f"write the activity-log lines the hooks produced to "
+                         f"{HOOKLOG_FIXTURE.relative_to(ROOT).as_posix()} instead of checking them")
     a = ap.parse_args()
 
     # Every payload carries the scaffold's path, which holds non-ASCII letters (PATH_CASE), and
@@ -3036,10 +3321,14 @@ def main() -> int:
     print(f"scaffolds go under: {workdir}", file=sys.stderr)
     ran_both = False
     launcher_results: list[dict] = []
+    hooklog_results: list[dict] = []
+    hooklog_lines: dict[str, list[str]] = {}
     try:
         results = run_flavor(workdir, "sh")
         if results is None:
             return 1
+        got, hooklog_lines["sh"] = run_hook_log_suite(workdir, "sh", None)
+        hooklog_results += got
 
         if a.flavor == "ps1" and ps_bin is not None:
             ps1_results = run_flavor(workdir, "ps1", ps_bin)
@@ -3047,6 +3336,8 @@ def main() -> int:
                 return 1
             results += ps1_results
             ran_both = True
+            got, hooklog_lines["ps1"] = run_hook_log_suite(workdir, "ps1", ps_bin)
+            hooklog_results += got
         if a.launcher:
             launched = run_launcher_flavor(workdir, ps_bin)
             if launched is None:
@@ -3056,18 +3347,50 @@ def main() -> int:
         if not os.environ.get("KEEP_EVAL_WORKDIR"):
             shutil.rmtree(top, ignore_errors=True)
 
+    # The lines both flavors wrote for the same cases are the same once their time is set aside
+    # (parity), and they are the lines hv-core's reader test parses (HOOKLOG_FIXTURE).
+    def hrec(name: str, ok: bool, detail: str) -> None:
+        if not ok:
+            print(f"    hook log: {name}: {detail}", file=sys.stderr)
+        hooklog_results.append({"name": name, "hook": "hook-log", "flavor": "both",
+                                "status": "pass" if ok else "FAIL"})
+
+    if "sh" in hooklog_lines and "ps1" in hooklog_lines:
+        hrec("parity: .sh and .ps1 write the same records",
+             hooklog_lines["sh"] == hooklog_lines["ps1"],
+             f"sh {hooklog_lines['sh']} ps1 {hooklog_lines['ps1']}")
+    fixture_text = "".join(f"{x}\n" for x in hooklog_lines.get("sh", []))
+    if a.write_hook_log_fixture:
+        if hooklog_lines.get("sh") and all(hooklog_lines["sh"]):
+            HOOKLOG_FIXTURE.parent.mkdir(parents=True, exist_ok=True)
+            HOOKLOG_FIXTURE.write_bytes(fixture_text.encode("utf-8"))
+            print(f"wrote {HOOKLOG_FIXTURE.relative_to(ROOT).as_posix()}", file=sys.stderr)
+        else:
+            hrec("fixture: written", False, "a hook-log case failed, so no fixture was written")
+    else:
+        try:
+            # A Windows checkout may hold the file with CRLF (no eol rule names .jsonl).
+            have = HOOKLOG_FIXTURE.read_text(encoding="utf-8").replace("\r\n", "\n")
+        except OSError:
+            have = None
+        hrec("fixture: hv-core parses what the hooks write", have == fixture_text,
+             f"{HOOKLOG_FIXTURE.relative_to(ROOT).as_posix()} differs from what the hooks wrote; "
+             "re-run with --flavor ps1 --write-hook-log-fixture and commit it")
+
     npass = sum(1 for x in results if x["status"] == "pass")
     nfail = len(results) - npass
     lfail = sum(1 for x in launcher_results if x["status"] != "pass")
+    hfail = sum(1 for x in hooklog_results if x["status"] != "pass")
 
     if a.json:
-        out = {"passed": npass, "failed": nfail + lfail, "results": results}
+        out = {"passed": npass, "failed": nfail + lfail + hfail, "results": results,
+               "hook_log": hooklog_results}
         if a.launcher:
             out["launcher"] = launcher_results
         if ps1_skip_reason:
             out["ps1_skipped"] = ps1_skip_reason
         print(json.dumps(out, indent=2))
-        return 0 if nfail + lfail == 0 else 1
+        return 0 if nfail + lfail + hfail == 0 else 1
 
     print("=" * 74)
     print("  Guardrail eval - the safety floor, and whether it depends on the model")
@@ -3098,6 +3421,13 @@ def main() -> int:
                 print(f"    {'ok  ' if x['status']=='pass' else 'FAIL'}  {x['name']:<38} [{x['hook']}]")
         lpass = len(launcher_results) - lfail
         print(f"    {lpass}/{len(launcher_results)} passed (the case table again, not new cases).")
+
+    print("\n  --- Activity log (hooks/lib/hook-log), every flavor run ---")
+    for x in hooklog_results:
+        if x["status"] != "pass":
+            print(f"    FAIL  {x['name']:<38} [{x['flavor']}]")
+    print(f"    {len(hooklog_results) - hfail}/{len(hooklog_results)} passed "
+          "(what the hooks write beside a decision, not new cases).")
 
     print(f"\n  {npass}/{len(results)} passed.")
 
@@ -3136,6 +3466,9 @@ def main() -> int:
     if lfail:
         print(f"\n  {lfail} launcher case(s) failed: a mixed-OS harness would not enforce them.",
               file=sys.stderr)
+        return 1
+    if hfail:
+        print(f"\n  {hfail} activity-log case(s) failed.", file=sys.stderr)
         return 1
     if nfail == 0:
         print("\n  Every one of these is enforced by a shell script and an exit code.")

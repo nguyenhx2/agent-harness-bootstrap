@@ -25,6 +25,10 @@
 # to perl (core JSON::PP - ships with macOS and every Linux), then python3. With no extractor at
 # all, or a payload it cannot read, the write is refused: a blocking guard never fails open
 # (hooks/README.md, "Failure modes").
+
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.sh).
+[ -f "${0%/*}/../state/hook-log.on" ] && . "${0%/*}/lib/hook-log.sh" 2>/dev/null && hook_log
+
 json_fields() {
   local keys=("$@")
   JF=() JF_OK=0 JF_PARSER=

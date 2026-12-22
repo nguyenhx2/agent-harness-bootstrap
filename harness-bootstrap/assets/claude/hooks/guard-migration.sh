@@ -24,6 +24,9 @@
 # "Failure modes"); allows with a missing git or a repo with no {{DEFAULT_BRANCH}} branch, where no
 # migration can be on it.
 
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.sh).
+[ -f "${0%/*}/../state/hook-log.on" ] && . "${0%/*}/lib/hook-log.sh" 2>/dev/null && hook_log
+
 json_fields() {
   local keys=("$@")
   JF=() JF_OK=0 JF_PARSER=

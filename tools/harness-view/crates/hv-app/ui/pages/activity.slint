@@ -305,7 +305,7 @@ export component ActivityPage inherits Rectangle {
                     for v in ActivityState.verdicts: HorizontalLayout {
                         spacing: 12px;
                         StatusPill {
-                            status: v.decision == "block" ? "critical" : v.decision == "ask" ? "caution" : "success";
+                            status: v.decision == "block" || v.decision == "error" ? "critical" : v.decision == "ask" || v.decision == "warn" ? "caution" : "success";
                             label: v.decision;
                             min-width: self.preferred-width;
                         }

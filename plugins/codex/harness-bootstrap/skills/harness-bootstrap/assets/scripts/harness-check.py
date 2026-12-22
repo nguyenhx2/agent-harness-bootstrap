@@ -104,7 +104,7 @@ CATALOG_SEATS = (
 # Seats an audit harness authors per audited repo, so the tier table may name them before they exist.
 AUDIT_AUTHORED = ("sast-runner", "perf-reviewer")
 CATALOG_COMMANDS = (
-    "agent-permissions", "board-audit", "brainstorm", "code-graph", "db-migration", "deploy",
+    "agent-permissions", "board-audit", "board-sync", "brainstorm", "code-graph", "db-migration", "deploy",
     "docs-graph", "harness-toggle", "harness-tune", "harness-update", "implement-fr", "new-adr",
     "new-skill", "new-spec-section", "new-task", "review-changes", "scaffold-feature",
     "secret-scan", "security-scan", "seed-db", "skill-wire", "sync-context", "task-resume",
@@ -289,6 +289,26 @@ def spawn_list(tools: list[str]) -> list[str]:
 
 HOOK_PATH = re.compile(r"hooks/([A-Za-z0-9_-]+)\.(sh|ps1|py)\b")
 
+# The interpreter this harness names. The scaffolder renders it into settings.json's allow list as
+# `Bash(<py> .claude/scripts/:*)`, so a message here tells the agent the same command the rules
+# do. With none, or several (a mixed-OS team, or a harness older than the rendering), the usual
+# name on this platform: python on Windows, python3 elsewhere (macOS and Debian ship no `python`).
+_SCRIPT_RULE = re.compile(r"^Bash\((?P<py>python(?:3(?:\.\d+)?)?|py -3(?:\.\d+)?) "
+                          r"\.claude/scripts/:\*\)$")
+
+
+def harness_py(root: pathlib.Path) -> str:
+    try:
+        allow = json.loads((root / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        allow = allow["permissions"]["allow"]
+    except (OSError, ValueError, KeyError, TypeError):
+        allow = []
+    names = [m.group("py") for r in (allow if isinstance(allow, list) else [])
+             if isinstance(r, str) for m in [_SCRIPT_RULE.match(r)] if m]
+    if len(names) == 1:
+        return names[0]
+    return "python" if os.name == "nt" else "python3"
+
 
 class Harness:
     """Everything the checks read, loaded once."""
@@ -303,6 +323,7 @@ class Harness:
         self.parked = {k: {p.stem for p in (dis / k).glob("*")} for k in
                        ("agents", "commands", "rules", "hooks")}
         self.texts: dict[pathlib.Path, str] = {}
+        self.py = harness_py(root)
 
     def text(self, p: pathlib.Path) -> str:
         if p not in self.texts:
@@ -341,7 +362,7 @@ def check_hooks(h: Harness, out: list[Finding]) -> None:
             out.append(Finding("settings-json", h.rel(settings), getattr(e, "lineno", None),
                                f"settings.json is not valid JSON ({e.msg if hasattr(e, 'msg') else e})"
                                " - no hook, allow or deny entry is in force",
-                               "fix the JSON syntax at that line; `python -m json.tool` names it"))
+                               f"fix the JSON syntax at that line; `{h.py} -m json.tool` names it"))
             data = {}
         for event, groups in (data.get("hooks") or {}).items() if isinstance(data, dict) else []:
             for g in groups if isinstance(groups, list) else []:
@@ -368,7 +389,7 @@ def check_hooks(h: Harness, out: list[Finding]) -> None:
                 f"runs .claude/hooks/{stem}.{ext}, which is not on disk"
                 + (" (it is parked in .claude/disabled/hooks/ but still registered)" if parked else "")
                 + " - the guardrail never fires and nothing reports it",
-                "run `python .claude/scripts/harness-toggle.py reapply`" if parked else
+                f"run `{h.py} .claude/scripts/harness-toggle.py reapply`" if parked else
                 f"restore .claude/hooks/{stem}.{ext}, or remove the registration"))
         elif ext == "sh" and os.name == "posix" and not os.access(f, os.X_OK):
             out.append(Finding("hook-not-exec", h.rel(f), None,
@@ -384,7 +405,7 @@ def check_hooks(h: Harness, out: list[Finding]) -> None:
                     "hook-unregistered", h.rel(f), None,
                     f"hook {f.stem} is installed but nothing registers it - it looks like a "
                     "control and enforces nothing",
-                    f"register it in .claude/settings.json, or park it with `python "
+                    f"register it in .claude/settings.json, or park it with `{h.py} "
                     f".claude/scripts/harness-toggle.py disable hook/{f.stem} --yes`"))
 
 
@@ -843,7 +864,7 @@ def check_board(h: Harness, out: list[Finding]) -> None:
         if not msg:
             file, msg = None, f
         out.append(Finding("board", file, None, msg,
-                           "fix it with `python .claude/scripts/task.py move ...` - /board-audit "
+                           f"fix it with `{h.py} .claude/scripts/task.py move ...` - /board-audit "
                            "explains each"))
 
 
@@ -862,7 +883,7 @@ def check_skills(h: Harness, out: list[Finding]) -> None:
         findings, _warn, _info = mod.check_skill(d, h.root, False, False)
         for code, msg in findings:
             out.append(Finding("skill-lint", h.rel(d / "SKILL.md"), None, f"[{code}] {msg}",
-                               "see `python .claude/scripts/skill-check.py --skill "
+                               f"see `{h.py} .claude/scripts/skill-check.py --skill "
                                f"{h.rel(d)}`"))
 
 
@@ -898,7 +919,7 @@ def check_specs(h: Harness, out: list[Finding]) -> None:
         m = re.match(r"^((?:docs|\.claude)/[^\s:]+?)(?::(\d+))?(?::|\s)", msg)
         out.append(Finding("spec", m.group(1) if m else "docs/specs",
                            int(m.group(2)) if m and m.group(2) else None, f"[{code}] {msg}",
-                           "fix the spec, then `python .claude/scripts/spec-check.py --write`"))
+                           f"fix the spec, then `{h.py} .claude/scripts/spec-check.py --write`"))
 
 
 def walk(root: pathlib.Path):

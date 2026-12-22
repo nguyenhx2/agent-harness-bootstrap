@@ -1,6 +1,6 @@
 ---
 description: Re-run the harness bootstrap on this repo to pick up new assets, add or retire agents, or re-derive scopes after the codebase changed - reconciling, never clobbering.
-allowed-tools: Read, Grep, Glob, Write, Edit, Bash(python:*), Bash(python3:*), Bash(git diff:*), Bash(git status), AskUserQuestion
+allowed-tools: Read, Grep, Glob, Write, Edit, Bash({{PY}}:*), Bash(git diff:*), Bash(git status), AskUserQuestion
 ---
 
 Update an already-bootstrapped harness in place. Safe to run any number of times: the scaffolder
@@ -14,7 +14,7 @@ Procedure:
    mapping. A dev agent scoped to a path that no longer exists is a seat pointing at nothing.
 2. **Re-run the scaffolder** with the existing `vars.json` (update variables first if intake answers
    changed):
-   `python <skill>/scripts/scaffold.py --target . --vars vars.json`
+   `{{PY}} <skill>/scripts/scaffold.py --target . --vars vars.json`
    Read the report: `ADDED` are new assets from a newer skill version, `KEPT` are unchanged, and
    `CONFLICT` is the reconciliation queue - resolve each by hand (keep / adapt / take-new), never
    in bulk with `--force`.
@@ -31,14 +31,14 @@ Procedure:
    - Retiring an agent: remove the routing row first, confirm no Active task names it as owner
      (`/board-audit`), then delete the seat file.
 4. **Respect the toggle state.** If `.claude/disabled.json` exists, run
-   `python .claude/scripts/harness-toggle.py reapply` after resolving conflicts - a `--force`
+   `{{PY}} .claude/scripts/harness-toggle.py reapply` after resolving conflicts - a `--force`
    overwrite or a hand edit can resurrect a deliberately disabled control; `reapply` re-quarantines
    it and re-strips its `settings.json` registration.
 5. **Re-port to the RECORDED targets** - do not ask again, and do not re-scan the tree. Intake wrote
    the answer in two places that must agree: the `target_cursor` / `target_codex` flags in
    `vars.json`, and the "Target AI tools" line in `docs/context/tool-changelog.md`. Read them and run
    the matching command - nothing at all when neither flag is set:
-   `python <skill>/scripts/port.py --target . --tool cursor|codex|all`
+   `{{PY}} <skill>/scripts/port.py --target . --tool cursor|codex|all`
    Re-detecting instead would be a guess: Cursor reads `.claude/agents/`, `.claude/skills/` and
    `CLAUDE.md` natively and all three tools read `AGENTS.md`, so the tree does not name its own tool.
    Adding or dropping a target is an edit to those two places plus this step, never a re-bootstrap.
@@ -47,10 +47,10 @@ Procedure:
    those by hand exactly like step 2's queue - `--force` there discards work nobody asked you to discard.
 6. **Verify**: the scaffolder's spawn-boundary lint passed (exit 0), the `AGENTS.md` routing table covers every
    seat, and the hooks still fire (run one known-bad payload by hand). Regenerate the harness graph
-   (`python .claude/scripts/harness-graph.py`) - script-driven changes do not fire the
+   (`{{PY}} .claude/scripts/harness-graph.py`) - script-driven changes do not fire the
    Edit/Write hooks that normally keep it current. Record what changed in
    `docs/context/tool-changelog.md`.
-7. **Final step:** `python .claude/scripts/harness-check.py` must exit 0; every finding names file:line and the fix.
+7. **Final step:** `{{PY}} .claude/scripts/harness-check.py` must exit 0; every finding names file:line and the fix.
 
 What this never does: rewrite `tech-stack.md`, `coding-standards.md`, scopes, or any authored
 content from a template. Those were derived from your code and your answers; the update touches

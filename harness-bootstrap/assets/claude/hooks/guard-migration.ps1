@@ -21,6 +21,12 @@
 
 # A blocking guard that cannot read its input refuses the call - it never waves it through
 # (hooks/README.md, "Failure modes").
+
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.ps1).
+if ([IO.File]::Exists("$PSScriptRoot/../state/hook-log.on") -and [IO.File]::Exists("$PSScriptRoot/lib/hook-log.ps1")) {
+    . "$PSScriptRoot/lib/hook-log.ps1"; Invoke-HookLog $PSCommandPath
+}
+
 function Stop-Unreadable([string]$why) {
     [Console]::Error.WriteLine("BLOCKED by guard-migration: $why, and a blocking guard never fails open.")
     exit 2

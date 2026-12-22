@@ -34,6 +34,10 @@
 # parser invocation instead of one per field - see hooks/README.md. This hook could call the
 # perl/python3 fallback up to 4 times per spawn without it; now it is always at most 1. Sets
 # array JF, same length as the arg list, in order.
+
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.sh).
+[ -f "${0%/*}/../state/hook-log.on" ] && . "${0%/*}/lib/hook-log.sh" 2>/dev/null && hook_log
+
 json_fields() {
   local keys=("$@")
   JF=() JF_OK=0 JF_PARSER=

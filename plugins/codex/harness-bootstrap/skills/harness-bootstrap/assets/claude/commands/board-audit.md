@@ -1,11 +1,11 @@
 ---
 description: Find orphaned, stale, and loop-suspect work - Active tasks nobody is driving, finished subagent runs nobody logged, worktrees and branches the board does not know about.
-allowed-tools: Read, Grep, Glob, Bash(git worktree list), Bash(git branch:*), Bash(git log:*), Bash(ls:*), Bash(python:*), Bash(python3:*)
+allowed-tools: Read, Grep, Glob, Bash(git worktree list), Bash(git branch:*), Bash(git log:*), Bash(ls:*), Bash({{PY}}:*)
 ---
 
 Audit the board against reality. Read-only: report, never fix silently.
 
-Run `python .claude/scripts/board-check.py` FIRST, before any sweep below. It checks
+Run `{{PY}} .claude/scripts/board-check.py` FIRST, before any sweep below. It checks
 every task file's frontmatter enums, `deps:` cycles, and drift - folder vs `status:`, file vs
 board row, rows with no file - so no sweep below re-reads files to find those. A non-zero exit
 means the board is malformed: report its findings verbatim before continuing.
@@ -26,11 +26,15 @@ Then run these sweeps and report each finding as `WHAT | WHERE | SUGGESTED ACTIO
 6. **Blocked with no unblocker.** `status: Blocked` files whose notes name no owner or condition
    that would unblock them - those never resurface on their own.
 
-{{#IF_PURPOSE_CODE}}7. **Unreviewed module edge.** `python .claude/scripts/code-graph.py --check` exits 1: the code
+{{#IF_PURPOSE_CODE}}7. **Unreviewed module edge.** `{{PY}} .claude/scripts/code-graph.py --check` exits 1: the code
    imports across a module line that `docs/context/code-graph.md` does not list. Name each edge it
    prints. Fix is a decision per edge - remove the import, or accept it with `/code-graph` - never
    ignoring it. No map at all is not a finding: the map is opt-in, and `--check` exits 0 without one.
-{{/IF_PURPOSE_CODE}}
+{{/IF_PURPOSE_CODE}}{{#IF_GH_SYNC}}8. **Board and GitHub.** `{{PY}} .claude/scripts/gh-sync.py check` (no network), then
+   `{{PY}} .claude/scripts/gh-sync.py plan`. Report every `CONFLICT`, `REJECT` and `finding` line
+   verbatim as `WHAT | WHERE | SUGGESTED ACTION`. Exit 3 means GitHub was not reachable: report
+   "not checked", not "clean". The audit never runs `push`, `pull` or `sync`.
+{{/IF_GH_SYNC}}
 End with a one-line verdict: `BOARD CLEAN` or `N findings - board needs reconciliation`, and if
 findings exist, the single next action that clears the most of them.
 

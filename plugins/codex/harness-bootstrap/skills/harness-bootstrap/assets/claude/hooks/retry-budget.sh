@@ -27,6 +27,9 @@
 # Contract: reads the hook JSON payload on stdin. exit 2 = BLOCK (PreToolUse only, reason on
 # stderr); exit 0 otherwise, optionally with hookSpecificOutput JSON on stdout. Fails OPEN.
 
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.sh).
+[ -f "${0%/*}/../state/hook-log.on" ] && . "${0%/*}/lib/hook-log.sh" 2>/dev/null && hook_log
+
 LIMIT=3
 WARN_AT=2
 
@@ -153,13 +156,13 @@ fast_str() {
     rc=0
     [[ $rest =~ $re2 ]] && rc=1
     case $s in *[!\ -~]*) rc=1 ;; esac
-    s=${s//"$bs$bs"/$'\001'}
+    s=${s//"$bs$bs"/$'\037'}
     case $s in *"$bs"[!nrt\"]*|*"$bs") rc=1 ;; esac
     s=${s//"$bs$q"/"$q"}
     s=${s//"${bs}n"/$'\n'}
     s=${s//"${bs}r"/$'\r'}
     s=${s//"${bs}t"/$'\t'}
-    FAST_STR=${s//$'\001'/"$bs"}
+    FAST_STR=${s//$'\037'/"$bs"}
   fi
   if [ "$had" = x ]; then LC_ALL=$old; else unset LC_ALL; fi
   return $rc
@@ -232,6 +235,7 @@ case "$event" in
     mkdir -p "${state%/*}" 2>/dev/null
     printf '%s\037%s\037%s\n' "$session" "$sig" "$count" > "$state" 2>/dev/null
     if [ "$count" -eq "$WARN_AT" ]; then
+      hook_log_decision=warn hook_log_reason=repeated-failure
       printf '%s\n' "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUseFailure\",\"additionalContext\":\"retry-budget: this exact $tool call has now failed $count times in a row. Do not retry it unchanged - read the error and change the input or the approach. After $LIMIT identical failures the next identical attempt is blocked.\"}}"
     fi
     exit 0
@@ -240,7 +244,7 @@ case "$event" in
     [ -f "$state" ] || exit 0
     if [ "$s_session" = "$session" ] && [ "$s_sig" = "$sig" ]; then
       if [ "$s_count" -ge "$LIMIT" ]; then
-        echo "BLOCKED by retry-budget: this exact $tool call has failed $s_count times in a row with the same input; a further identical attempt will fail the same way. Change the input or the approach (any different call resets this count), or stop and report the blocker - for a dispatched task, record it with: python .claude/scripts/task.py attempt <TASK-NNN> --reason <infra|scope|env> --note \"...\"." >&2
+        echo "BLOCKED by retry-budget: this exact $tool call has failed $s_count times in a row with the same input; a further identical attempt will fail the same way. Change the input or the approach (any different call resets this count), or stop and report the blocker - for a dispatched task, record it with: {{PY}} .claude/scripts/task.py attempt <TASK-NNN> --reason <infra|scope|env> --note \"...\"." >&2
         exit 2
       fi
     else

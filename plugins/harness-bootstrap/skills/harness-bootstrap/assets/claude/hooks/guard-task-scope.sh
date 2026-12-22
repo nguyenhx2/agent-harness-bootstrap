@@ -29,6 +29,9 @@
 # "Failure modes"): a blocking guard never fails open. No `set -u`: see "Failure modes" for why
 # no shipped hook uses it.
 
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.sh).
+[ -f "${0%/*}/../state/hook-log.on" ] && . "${0%/*}/lib/hook-log.sh" 2>/dev/null && hook_log
+
 json_fields() {
   local keys=("$@")
   JF=() JF_OK=0 JF_PARSER=
@@ -95,7 +98,7 @@ fail_closed() {
   case ${1:-$JF_PARSER} in
     none)  echo "BLOCKED by guard-task-scope: no jq, perl or python3 on PATH to read the hook payload, and a blocking guard never fails open. Install one of them (Git for Windows and macOS ship perl)." >&2 ;;
     empty) echo "BLOCKED by guard-task-scope: the hook payload was empty, and a blocking guard never fails open." >&2 ;;
-    checker) echo "BLOCKED by guard-task-scope: no working python3 or python to check this new task file against the bar in .claude/rules/task-tracking.md, and a blocking guard never fails open. Install Python 3, or create the task with python .claude/scripts/task.py." >&2 ;;
+    checker) echo "BLOCKED by guard-task-scope: no working python3 or python to check this new task file against the bar in .claude/rules/task-tracking.md, and a blocking guard never fails open. Install Python 3, or create the task with {{PY}} .claude/scripts/task.py." >&2 ;;
     *)     echo "BLOCKED by guard-task-scope: the hook payload is not a JSON object ${JF_PARSER:-the parser} could read (perl needs its core JSON::PP module), and a blocking guard never fails open." >&2 ;;
   esac
   exit 2

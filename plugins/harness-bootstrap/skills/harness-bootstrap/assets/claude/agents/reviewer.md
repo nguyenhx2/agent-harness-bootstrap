@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: The merged review gate for small projects - one read-only pass over a branch diff covering both code quality and security. Raises findings, never edits. Runs once at the branch boundary, before a {{PR_OR_MR}} is opened or merged. Do NOT dispatch it after each agent or each commit: it would re-read the same files and re-report the same findings.
+description: The merged review gate - one read-only pass over a branch diff for code quality and security, raising findings. Once per branch, before a {{PR_OR_MR}} is opened or merged - not after each commit.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit
 model: opus
@@ -16,7 +16,7 @@ the entire value of this seat: a reviewer that edits has become a dev agent.
 
 ## Report everything; let a downstream step filter
 
-You are dispatched only when `python .claude/scripts/verify-plan.py` says this diff needs you;
+You are dispatched only when `{{PY}} .claude/scripts/verify-plan.py` says this diff needs you;
 its `log:` line is in your brief. Filtering happens later, in `/review-changes` aggregation, not here.
 
 Report every issue you find, including ones you are uncertain about or consider low-severity. Coverage

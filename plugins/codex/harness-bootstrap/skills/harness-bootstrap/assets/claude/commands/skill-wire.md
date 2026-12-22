@@ -1,6 +1,6 @@
 ---
-description: Wire an installed or newly created skill to a roster seat after re-vetting its content - scope match, mandatory content review, invariant refusals, a skills preload entry, and a changelog record. Skills serve nobody until wired.
-allowed-tools: Read, Grep, Glob, Edit, AskUserQuestion, Bash(npx skills:*), Bash(git diff:*), Bash(python:*), Bash(python3:*), WebFetch
+description: Wire an installed or new skill to a roster seat after re-vetting its content, with a skills preload entry and a changelog record.
+allowed-tools: Read, Grep, Glob, Edit, AskUserQuestion, Bash(npx skills:*), Bash(git diff:*), Bash({{PY}}:*), WebFetch
 ---
 
 Wire one installed skill to one roster seat. Usage: `/skill-wire <skill-slug> <agent>`.
@@ -41,7 +41,7 @@ Procedure:
 
    This is a capability, not a `tools:` grant - if the skill's instructions need tools the seat
    does not hold, that is an `/agent-permissions` conversation, not a wire.
-5. On yes: apply, then run `python .claude/scripts/skill-check.py --skill .claude/skills/<skill-slug>`
+5. On yes: apply, then run `{{PY}} .claude/scripts/skill-check.py --skill .claude/skills/<skill-slug>`
    (a project skill only) - it must no longer report `orphan`. Record in
    `docs/context/tool-changelog.md`: seat, skill, source (`local` for one made with `/new-skill`),
    installs-at-wire-time, audit status (`n/a` for a local skill), date, why.

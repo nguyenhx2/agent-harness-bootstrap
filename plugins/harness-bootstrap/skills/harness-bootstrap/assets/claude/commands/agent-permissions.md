@@ -1,5 +1,5 @@
 ---
-description: Grant or revoke a single tool on a single roster seat, with the invariants that keep the roster safe enforced - reviewers stay read-only, only the orchestrator spawns, model changes go through the roster file.
+description: Grant or revoke one tool on one roster seat, keeping reviewers read-only and spawning with the orchestrator.
 allowed-tools: Read, Grep, Glob, Edit, AskUserQuestion, Bash(git diff:*)
 ---
 

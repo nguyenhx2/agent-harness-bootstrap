@@ -17,6 +17,11 @@
 # Contract: reads the hook JSON payload on stdin. exit 2 = BLOCK (PreToolUse only, reason on
 # stderr); exit 0 otherwise, optionally with hookSpecificOutput JSON on stdout. Fails OPEN.
 
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.ps1).
+if ([IO.File]::Exists("$PSScriptRoot/../state/hook-log.on") -and [IO.File]::Exists("$PSScriptRoot/lib/hook-log.ps1")) {
+    . "$PSScriptRoot/lib/hook-log.ps1"; Invoke-HookLog $PSCommandPath
+}
+
 $Limit = 3
 $WarnAt = 2
 
@@ -102,6 +107,7 @@ if ($hookEvent -ceq 'PostToolUseFailure') {
         [System.IO.File]::WriteAllText($state, "$session$us$sig$us$count`n")
     } catch { }
     if ($count -eq $WarnAt) {
+        $script:HookLogDecision = 'warn'; $script:HookLogReason = 'repeated-failure'
         $out = @{
             hookSpecificOutput = @{
                 hookEventName     = 'PostToolUseFailure'

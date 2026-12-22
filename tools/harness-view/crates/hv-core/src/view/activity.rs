@@ -100,7 +100,7 @@ pub struct LaneRow {
     pub kind: i32,
     /// Flattened bars: from, to and a status code (0 running, 1 done, 2 failed, 3 unknown).
     pub bars: Vec<(f32, f32, i32)>,
-    /// Marks: position and decision code (0 block, 1 ask, 2 allow).
+    /// Marks: position and decision code (0 block or error, 1 ask or warn, 2 allow).
     pub marks: Vec<(f32, i32)>,
 }
 
@@ -307,12 +307,20 @@ fn build_inner(
                     (b.from, b.to, code)
                 })
                 .collect(),
-            marks: l.marks.iter().map(|m| (m.at, if m.decision == "block" { 0 } else if m.decision == "ask" { 1 } else { 2 })).collect(),
+            marks: l
+                .marks
+                .iter()
+                .map(|m| (m.at, match m.decision.as_str() {
+                    "block" | "error" => 0,
+                    "ask" | "warn" => 1,
+                    _ => 2,
+                }))
+                .collect(),
         })
         .collect();
     v.notices.push(tr("Claude Code's transcript format is undocumented; what this page cannot read is skipped, and costs are estimates at list prices."));
     if !snap.has_hook_log {
-        v.notices.push(tr("No hook log yet: this harness's hooks do not write .claude/state/hook-log.jsonl, so hook verdicts are not shown."));
+        v.notices.push(tr("No hook log yet: the hooks write .claude/state/hook-log.jsonl from their next decision once activity is on. A harness without .claude/hooks/lib/hook-log never writes it."));
     }
     if snap.unknown_lines > 0 {
         v.notices.push(trf("{} transcript lines were of a kind this version does not know and were skipped.", &[&snap.unknown_lines]));

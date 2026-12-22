@@ -96,7 +96,7 @@ suite green - a changed approved output goes back to the human.
 ## When to run what
 
 Tests are verification for a finished piece of work, not a ritual after every edit.
-`python .claude/scripts/verify-plan.py` decides which layers a diff needs; this is what it encodes.
+`{{PY}} .claude/scripts/verify-plan.py` decides which layers a diff needs; this is what it encodes.
 
 - **While building**: run only the tests that touch the code you just changed, and only when you
   need the answer to continue.
