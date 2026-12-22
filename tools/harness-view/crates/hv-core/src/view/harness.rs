@@ -1264,6 +1264,29 @@ mod tests {
     }
 
     #[test]
+    fn a_node_that_joins_a_free_picture_keeps_the_place_it_was_given() {
+        let sb = Sandbox::new();
+        let root = sb.repo("fixture");
+        let snap = SnapshotService::open(&root).unwrap().current();
+        let mut st = State::default();
+        Page::update(&mut st, Msg::Metrics(Metrics { cell: 7.0, ..Metrics::default() }), &snap, &env());
+        Page::update(&mut st, Msg::SetArrangement("free".into()), &snap, &env());
+        let scripts = |st: &State| -> Vec<(String, f32, f32)> {
+            let v = Page::build(&snap, st, &env());
+            v.scene.nodes.iter().filter(|n| n.kind == "script").map(|n| (n.id.clone(), n.x, n.y)).collect()
+        };
+        assert!(scripts(&st).is_empty());
+        Page::update(&mut st, Msg::ShowKind("script".into(), true), &snap, &env());
+        let given = scripts(&st);
+        assert!(!given.is_empty());
+        // What they were placed beside goes away: they stay.
+        for kind in ["hook", "command", "rule", "agent"] {
+            Page::update(&mut st, Msg::ShowKind(kind.into(), false), &snap, &env());
+        }
+        assert_eq!(scripts(&st), given);
+    }
+
+    #[test]
     fn a_mind_map_follows_the_selection_and_stays_when_it_is_cleared() {
         let sb = Sandbox::new();
         let root = sb.repo("fixture");

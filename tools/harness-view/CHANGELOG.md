@@ -85,7 +85,7 @@ graph. Read "Upgrading from 1.x" first.
   then only that node's own light up; a graph too wide for the panel opens on whole columns with
   "More to the right"; nodes are as wide as their names, and a badge is never a cut word; a graph taller than the panel opens
   at its top with "More below"; the legend lists only the kinds the repository has.
-- **Dark theme:** the success bar is green instead of grey, and scrollbars can be seen. Settings
+- **Dark theme:** the success bar is green instead of olive, and scrollbars can be seen. Settings
   controls sit on the centre line of their label, and the "Fix these first" rows of Assess share one
   baseline and one column.
 - **The update dialog spread the release notes over blank gaps** when they were shorter than its
