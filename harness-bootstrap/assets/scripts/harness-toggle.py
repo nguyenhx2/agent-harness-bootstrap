@@ -160,8 +160,8 @@ class Locked:
         writable(self.root, self.path)
         flags = (os.O_RDWR | os.O_CREAT | getattr(os, "O_BINARY", 0)
                  | getattr(os, "O_NOFOLLOW", 0))
-        # 0o644: readable by others as any file in a checkout is, writable only by its owner.
-        self.fh = os.fdopen(os.open(self.path, flags, 0o644), "r+b")
+        # The lock holds no data, but nobody else needs to open it: owner-only.
+        self.fh = os.fdopen(os.open(self.path, flags, 0o600), "r+b")
         start = time.monotonic()
         while True:
             try:
@@ -268,10 +268,16 @@ def write_file(root: pathlib.Path, p: pathlib.Path, text: str) -> None:
     tmp = p.with_name(f".{p.name}.{os.getpid()}.{secrets.token_hex(8)}.tmp")
     flags = (os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
              | getattr(os, "O_NOFOLLOW", 0))
-    fd = os.open(tmp, flags, 0o644)  # owner-writable only, whatever the umask
+    # Created owner-only; a file being replaced then gets its own mode back (an executable hook
+    # stays executable), and a new file stays owner-only.
+    fd = os.open(tmp, flags, 0o600)
     try:
         with os.fdopen(fd, "wb") as fh:
             fh.write(text.encode("utf-8"))
+            try:
+                os.chmod(fh.fileno(), os.stat(p).st_mode & 0o777)
+            except (OSError, NotImplementedError, TypeError):
+                pass  # no original, or a platform without fchmod (Windows): keep 0o600
         replace(tmp, p)
     except BaseException:
         try:
