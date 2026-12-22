@@ -46,6 +46,12 @@ export global Toasts {
     callback dismiss(int);
 }
 
+// The data folder of a portable copy (hv_core::paths::data_problem): why nothing can be saved,
+// empty when it can.
+export global DataFolder {
+    in property <string> problem;
+}
+
 export global StatusBarState {
     in property <string> version;
     in property <int> errors;

@@ -4,7 +4,7 @@ use crate::convert::{s, txt};
 use crate::pages::Ctx;
 use crate::state::UiState;
 use crate::worker::Cmd;
-use crate::{AppWindow, SettingsGeneralState};
+use crate::{AppWindow, DataFolder, SettingsGeneralState};
 use hv_core::view::settings::{Msg, View};
 use hv_core::view::Msg as PageMsg;
 use slint::ComponentHandle;
@@ -58,5 +58,8 @@ pub fn apply(ui: &AppWindow, st: &mut UiState, v: View) {
     g.set_theme(index(&v.themes, &v.theme));
     g.set_renderer(index(&v.renderers, &v.renderer));
     g.set_data_dir(txt(&v.data_dir));
+    g.set_portable(txt(&v.portable));
+    g.set_data_note(txt(&v.data_note));
+    ui.global::<DataFolder>().set_problem(txt(&v.data_problem));
     g.set_problem(txt(&v.problem));
 }

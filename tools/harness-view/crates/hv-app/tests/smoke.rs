@@ -52,6 +52,36 @@ fn presets_draw_a_window_of_the_asked_size() {
     }
 }
 
+/// The app itself, portable: its log goes beside it and the per-user folders stay empty.
+#[test]
+#[cfg_attr(not(debug_assertions), ignore = "the dev variables exist only in debug builds")]
+fn a_portable_app_writes_beside_itself_and_nowhere_else() {
+    use hv_core::paths::{PORTABLE_DATA, PORTABLE_MARKER};
+    let sb = Sandbox::new();
+    let (app, user) = (sb.dir.join("app"), sb.dir.join("user"));
+    std::fs::create_dir_all(&app).unwrap();
+    std::fs::create_dir_all(&user).unwrap();
+    let exe = app.join(format!("harness-view-app{}", std::env::consts::EXE_SUFFIX));
+    std::fs::copy(BIN, &exe).unwrap();
+    std::fs::write(app.join(PORTABLE_MARKER), "").unwrap();
+    let mut c = Command::new(&exe);
+    c.env_remove("HV_HOME");
+    // HOME stays on Linux and macOS: the window toolkit finds the X authority and fonts through it.
+    for v in ["LOCALAPPDATA", "XDG_DATA_HOME"] {
+        c.env(v, &user);
+    }
+    let status = c
+        .env("HV_DEV_BACKGROUND", "1")
+        .env("HV_DEV_PRESET", "settings:portable")
+        .env("HV_DEV_SNAPSHOT", sb.dir.join("p.png"))
+        .status()
+        .expect("start the portable copy");
+    assert!(status.success(), "exited with {status}");
+    assert!(app.join(PORTABLE_DATA).join("harness-view.log").is_file(), "no log beside the app");
+    let left: Vec<_> = std::fs::read_dir(&user).unwrap().map(|e| e.unwrap().file_name()).collect();
+    assert!(!left.iter().any(|n| n == "harness-view"), "written to the per-user folder: {left:?}");
+}
+
 #[test]
 fn version_prints_the_workspace_version() {
     let out = Command::new(BIN).arg("--version").output().expect("start harness-view-app");

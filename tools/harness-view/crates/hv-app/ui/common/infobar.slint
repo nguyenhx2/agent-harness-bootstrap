@@ -234,6 +234,8 @@ export component InfoBar inherits Rectangle {
                     padding-left: 28px;
                     Text {
                         text: message;
+                        // A long path in it must not make the window's content wider than the window.
+                        min-width: 0px;
                         font-size: 14px;
                         wrap: word-wrap;
                         horizontal-stretch: 1;

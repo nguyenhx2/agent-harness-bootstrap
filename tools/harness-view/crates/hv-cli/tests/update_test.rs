@@ -589,3 +589,56 @@ fn an_older_signed_manifest_is_not_installed_after_a_newer_one() {
     assert_eq!(got, Err(Problem::Refused(Refusal::Withdrawn(NEW.into()))), "a version an earlier manifest withdrew was installed");
     assert_eq!(w.files(), before);
 }
+
+/// An update keeps the mode it finds (ADR 0010 point 11). Both directions, with the same archive:
+/// a portable copy keeps its marker, its data and its state through an update and a rollback; an
+/// installed copy (the installer's `unins000.*` beside the executables) gets no marker, and the
+/// uninstaller's files stay as they were.
+#[test]
+fn an_update_keeps_the_mode_and_the_data_of_the_copy() {
+    use hv_core::paths::{PORTABLE_DATA, PORTABLE_MARKER};
+    for portable in [true, false] {
+        let mut w = World::new();
+        let dir = w.layout.install.clone();
+        let mine: Vec<(PathBuf, &[u8])> = if portable {
+            w.layout.work = dir.join(PORTABLE_DATA).join("update");
+            vec![
+                (dir.join(PORTABLE_MARKER), b"my own words"),
+                (dir.join(PORTABLE_DATA).join("config.json"), b"{\"theme\": \"dark\"}"),
+                (dir.join(PORTABLE_DATA).join("ops-log").join("a.jsonl"), b"{}\n"),
+            ]
+        } else {
+            vec![(dir.join("unins000.exe"), b"uninstaller"), (dir.join("unins000.dat"), b"what it laid down")]
+        };
+        for (path, body) in &mine {
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, body).unwrap();
+        }
+        let kept = |when: &str| {
+            for (path, body) in &mine {
+                assert_eq!(std::fs::read(path).ok().as_deref(), Some(*body), "{} changed by {when} (portable: {portable})", path.display());
+            }
+            assert_eq!(dir.join(PORTABLE_MARKER).exists(), portable, "{when} changed the mode");
+            assert_eq!(dir.join(PORTABLE_DATA).exists(), portable, "{when} made or removed a portable data folder");
+        };
+        w.good(Format::Zip);
+        let fetch = FolderFetch::new(&w.rel);
+        let up = updater(&w, &fetch, OLD);
+        let mut state = State::default();
+        assert_eq!(up.install(&w.layout, &mut state, &mut |_, _| {}), Ok(NEW.to_string()));
+        assert_eq!(version_of(&dir), format!("harness-view {NEW}"));
+        kept("the update");
+        assert!(w.layout.state_file().is_file(), "the update's own state is not in this copy's data folder");
+        let up_new = Updater { current: NEW.into(), ..up };
+        assert_eq!(up_new.rollback(&w.layout, &mut state), Ok(OLD.to_string()));
+        kept("the rollback");
+
+        // An archive that carries the marker is refused whole, so no release can change the mode.
+        let top = w.asset(NEW, Format::Zip).trim_end_matches(".zip").to_string();
+        let mut files = good_files();
+        files.push((PORTABLE_MARKER, b"x".to_vec()));
+        w.publish(NEW, Format::Zip, &archive(Format::Zip, Some(&top), &files), |_| {}, |_| {}, &w.key);
+        assert_eq!(w.install(OLD), Err(Problem::Refused(Refusal::UnexpectedEntry(format!("{top}/{PORTABLE_MARKER}")))));
+        kept("a refused update");
+    }
+}

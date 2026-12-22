@@ -18,6 +18,11 @@ pub fn run(args: &[String]) -> i32 {
         eprintln!("harness-view: updates are turned off (HARNESS_VIEW_NO_UPDATE)");
         return 2;
     }
+    // Its state, lock and rollback record live in the data folder: without one, say so and stop.
+    if let Some(problem) = hv_core::paths::data_problem() {
+        eprintln!("harness-view: {problem}");
+        return 1;
+    }
     let fetch = HttpFetch::new();
     let up = Updater::for_this_copy(&fetch);
     let layout = update::layout_for_this_copy();

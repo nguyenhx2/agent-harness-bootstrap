@@ -7,7 +7,7 @@ use crate::dev::{self, Dev};
 use crate::on_screen::OnScreen;
 use crate::pages::{self, Ctx};
 use crate::worker::{Cmd, Out, Worker};
-use crate::{AppWindow, Dialogs, Nav, Repo, RepoDialogState, StatusBarState, TipHost};
+use crate::{AppWindow, DataFolder, Dialogs, Nav, Repo, RepoDialogState, StatusBarState, TipHost};
 use hv_core::config::Config;
 use hv_core::i18n;
 use hv_core::view::PageId;
@@ -62,6 +62,8 @@ pub fn run(path: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     apply_language(&ui, used);
     ui.set_theme(s(dev.theme.as_deref().unwrap_or(&config.theme)));
     ui.global::<StatusBarState>().set_version(s(hv_core::VERSION));
+    // A portable copy that cannot save says so on every page, from the first frame (ADR 0010).
+    ui.global::<DataFolder>().set_problem(txt(hv_core::paths::data_problem().unwrap_or_default()));
     let (w, h) = dev.size.or(config.window.map(|g| (g.w, g.h))).unwrap_or((1280, 800));
     ui.window().set_size(slint::LogicalSize::new(w as f32, h as f32));
 
@@ -165,7 +167,10 @@ pub(crate) fn handle(ui: &AppWindow, out: Out) {
             dlg.set_problem(txt(&message));
             ui.global::<Dialogs>().set_open(s("repo"));
         }
-        Out::Language(used) => apply_language(ui, used),
+        Out::Language(used) => {
+            apply_language(ui, used);
+            ui.global::<DataFolder>().set_problem(txt(hv_core::paths::data_problem().unwrap_or_default()));
+        }
         Out::Recent(list) => crate::state::with(|st| {
             st.recent.sync(list.iter().map(|p| s(p.display().to_string())).collect());
             ui.global::<RepoDialogState>().set_recent(st.recent.model());

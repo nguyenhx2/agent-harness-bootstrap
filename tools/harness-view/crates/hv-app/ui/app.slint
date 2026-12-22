@@ -10,7 +10,8 @@ import { Btn, ActBtn } from "common/button.slint";
 import { TipHost, TipLayer } from "common/tip.slint";
 import { Toast } from "common/toast.slint";
 import { StatusBar } from "common/status.slint";
-import { Nav, Repo, Selection, Dialogs, Toasts, StatusBarState, WindowSize } from "globals.slint";
+import { InfoBar } from "common/infobar.slint";
+import { Nav, Repo, Selection, Dialogs, Toasts, StatusBarState, WindowSize, DataFolder } from "globals.slint";
 
 import { HarnessPage, HarnessState } from "pages/harness.slint";
 import { AssessPage, AssessState } from "pages/assess.slint";
@@ -40,7 +41,7 @@ import { UpdateDialog, UpdateDialogState } from "dialogs/update.slint";
 import { OpPlanDialog, OpPlanDialogState } from "dialogs/op-plan.slint";
 import { OpRunDialog, OpRunDialogState } from "dialogs/op-run.slint";
 
-export { Theme, Motion, Nav, Repo, Selection, Dialogs, Toasts, StatusBarState, TipHost }
+export { Theme, Motion, Nav, Repo, Selection, Dialogs, Toasts, StatusBarState, DataFolder, TipHost }
 export { HarnessState, AssessState, PlanState, MapsState, ActivityState, OperationsState, SkillsState, SettingsState, AboutState }
 export { SettingsGeneralState, SettingsUpdatesState, SettingsActivityState, SettingsSkillsState, DetailState, EditorState }
 export { GraphFit }
@@ -184,6 +185,17 @@ export component AppWindow inherits Window {
                             clicked => { Repo.reload(); }
                         }
                         Rectangle { horizontal-stretch: 1; }
+                    }
+                }
+                // A portable copy whose data folder cannot be written: on every page, and it stays.
+                if DataFolder.problem != "": VerticalLayout {
+                    padding: 8px;
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    InfoBar {
+                        severity: "critical";
+                        title: @tr("Nothing can be saved");
+                        message: DataFolder.problem;
                     }
                 }
                 Rectangle {

@@ -14,6 +14,9 @@ export global SettingsGeneralState {
     in property <[string]> renderers;
     in property <int> renderer;
     in property <string> data-dir;
+    // Whether this copy is portable, and what decides where the data folder is.
+    in property <string> portable;
+    in property <string> data-note;
     in property <string> problem;
     callback set-language(int);
     callback set-theme(int);
@@ -78,11 +81,25 @@ export component SettingsGeneralSection inherits VerticalLayout {
     }
     SettingsCard {
         stacked: root.stack;
+        icon: @image-url("../icons/information-circle.svg");
+        header: @tr("Portable copy");
+        description: @tr("A portable copy keeps its data beside the app and writes nothing to your user folder.");
+        Text {
+            text: SettingsGeneralState.portable;
+            wrap: word-wrap;
+            vertical-alignment: center;
+        }
+    }
+    SettingsCard {
+        // Always under its description: a full path needs the card's whole width.
+        stacked: true;
         icon: @image-url("../icons/folder-open.svg");
         header: @tr("Data folder");
-        description: @tr("Settings, caches and the log. Set HV_HOME to move it.");
+        description: SettingsGeneralState.data-note;
         Text {
             text: SettingsGeneralState.data-dir;
+            // One long folder name must not make the page wider than the window.
+            min-width: 0px;
             font-family: Theme.mono-font;
             wrap: word-wrap;
             vertical-alignment: center;

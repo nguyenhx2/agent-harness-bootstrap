@@ -8,12 +8,18 @@
 //! | `HV_HOME` | the app's data folder |
 //! | `CLAUDE_CONFIG_DIR` | Claude Code's folder (`~/.claude`) |
 //!
+//! A copy is portable when the file `harness-view.portable` sits beside its executables (beside
+//! the `.app`, not inside it, for a macOS bundle). Its data folder is then `harness-view-data` in
+//! the same place, and the per-user folder is never touched, not even when the portable one cannot
+//! be written: `data_problem` says so instead (ADR 0010 point 11).
+//!
 //! Under `cfg(test)` and the `testkit` feature both functions panic when their variable is unset:
 //! a test that would otherwise read or write the developer's real folders stops instead.
 //! `testkit::Sandbox` is the way a test gets both.
 
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 const APP_DIR: &str = "harness-view";
 
@@ -29,9 +35,28 @@ fn home() -> PathBuf {
     h.unwrap_or_else(|| PathBuf::from("."))
 }
 
-/// The app's data folder: `HV_HOME`, else the per-user application data folder of the system
-/// (`%LOCALAPPDATA%\harness-view`, `~/Library/Application Support/harness-view`,
-/// `$XDG_DATA_HOME/harness-view` or `~/.local/share/harness-view`).
+/// The file that makes a copy portable. Only its presence counts; the text in it is for people.
+/// The updater never installs, replaces or removes it, and the Windows installer never lays it
+/// down, so an update keeps the mode it finds.
+pub const PORTABLE_MARKER: &str = "harness-view.portable";
+/// The data folder of a portable copy, beside the marker.
+pub const PORTABLE_DATA: &str = "harness-view-data";
+
+/// Where the data folder is and why.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DataMode {
+    /// The per-user application data folder of the system.
+    PerUser,
+    /// `harness-view-data` beside a portable copy.
+    Portable,
+    /// `HV_HOME` names it, whatever the copy is.
+    HvHome,
+}
+
+/// The app's data folder: `HV_HOME`, else `harness-view-data` beside a portable copy, else the
+/// per-user application data folder of the system (`%LOCALAPPDATA%\harness-view`,
+/// `~/Library/Application Support/harness-view`, `$XDG_DATA_HOME/harness-view` or
+/// `~/.local/share/harness-view`).
 pub fn data_dir() -> PathBuf {
     match try_data_dir() {
         Some(p) => p,
@@ -42,12 +67,31 @@ pub fn data_dir() -> PathBuf {
 /// `data_dir`, or `None` in a test build outside a sandbox. For the log, which must never be the
 /// reason a test panics.
 pub(crate) fn try_data_dir() -> Option<PathBuf> {
-    if let Some(p) = var("HV_HOME") {
-        return Some(p);
+    let per_user = || (!SANDBOXED).then(per_user_dir);
+    resolve(var("HV_HOME"), portable_dir(), per_user).map(|(p, _)| p)
+}
+
+/// How `data_dir` was chosen.
+pub fn data_mode() -> DataMode {
+    resolve(var("HV_HOME"), portable_dir(), || Some(PathBuf::new())).map_or(DataMode::PerUser, |(_, m)| m)
+}
+
+/// This copy carries the portable marker (true also when `HV_HOME` overrides where its data is).
+pub fn is_portable() -> bool {
+    portable_dir().is_some()
+}
+
+fn resolve(hv_home: Option<PathBuf>, portable: Option<PathBuf>, per_user: impl FnOnce() -> Option<PathBuf>) -> Option<(PathBuf, DataMode)> {
+    if let Some(p) = hv_home {
+        return Some((p, DataMode::HvHome));
     }
-    if SANDBOXED {
-        return None;
+    if let Some(p) = portable {
+        return Some((p, DataMode::Portable));
     }
+    per_user().map(|p| (p, DataMode::PerUser))
+}
+
+fn per_user_dir() -> PathBuf {
     let base = if cfg!(windows) {
         var("LOCALAPPDATA").unwrap_or_else(|| home().join("AppData").join("Local"))
     } else if cfg!(target_os = "macos") {
@@ -55,7 +99,79 @@ pub(crate) fn try_data_dir() -> Option<PathBuf> {
     } else {
         var("XDG_DATA_HOME").unwrap_or_else(|| home().join(".local").join("share"))
     };
-    Some(base.join(APP_DIR))
+    base.join(APP_DIR)
+}
+
+/// The portable data folder of this process, decided once: a marker that comes or goes while the
+/// app runs must not split its data over two folders.
+fn portable_dir() -> Option<PathBuf> {
+    static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
+    DIR.get_or_init(|| portable_dir_of(&real_exe()?)).clone()
+}
+
+/// The running executable, through a link to it (`~/bin/harness-view -> .../harness-view`): the
+/// marker sits beside the file itself.
+fn real_exe() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    if !std::fs::symlink_metadata(&exe).is_ok_and(|m| m.file_type().is_symlink()) {
+        return Some(exe);
+    }
+    let real = exe.canonicalize().ok()?;
+    // Windows answers `\\?\C:\...`; the path is shown to the user, so take the plain form.
+    let plain = real.to_str().and_then(|r| r.strip_prefix(r"\\?\")).filter(|r| r.as_bytes().get(1) == Some(&b':')).map(PathBuf::from);
+    Some(plain.unwrap_or(real))
+}
+
+/// The folder a copy with this executable is unpacked in: the executable's own, or for a macOS
+/// bundle (`X.app/Contents/MacOS/x`) the one holding the bundle.
+fn app_folder(exe: &Path) -> Option<&Path> {
+    let dir = exe.parent()?;
+    if dir.ends_with("Contents/MacOS") {
+        let bundle = dir.parent()?.parent()?;
+        if bundle.extension().is_some_and(|e| e == "app") {
+            return bundle.parent();
+        }
+    }
+    Some(dir)
+}
+
+/// The data folder of the copy with this executable when it is portable. A marker that cannot be
+/// looked at counts as present: guessing "not portable" would write to the per-user folder.
+fn portable_dir_of(exe: &Path) -> Option<PathBuf> {
+    let folder = app_folder(exe)?;
+    match std::fs::symlink_metadata(folder.join(PORTABLE_MARKER)) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        _ => Some(folder.join(PORTABLE_DATA)),
+    }
+}
+
+/// Why nothing can be saved, in the UI language, when this is a portable copy whose data folder
+/// cannot be written; checked once per run. There is no fallback to the per-user folder.
+pub fn data_problem() -> Option<String> {
+    static CANNOT: OnceLock<Option<(PathBuf, String)>> = OnceLock::new();
+    let found = CANNOT.get_or_init(|| {
+        if data_mode() != DataMode::Portable {
+            return None;
+        }
+        let dir = portable_dir()?;
+        write_check(&dir).err().map(|e| (dir, e.to_string()))
+    });
+    found.as_ref().map(|(dir, why)| describe_problem(dir, why))
+}
+
+pub(crate) fn describe_problem(dir: &Path, why: &str) -> String {
+    crate::i18n::trf(
+        "This portable copy cannot write its data folder {} ({}). Settings, logs and caches are not saved, and nothing is saved elsewhere. Move the whole folder to a place you can write to, or set HV_HOME.",
+        &[&dir.display(), &why],
+    )
+}
+
+/// Create `dir` when needed and write a file into it.
+fn write_check(dir: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(dir)?;
+    let probe = dir.join(format!(".write-test-{}", std::process::id()));
+    std::fs::OpenOptions::new().write(true).create_new(true).open(&probe)?;
+    std::fs::remove_file(&probe)
 }
 
 /// Claude Code's folder: `CLAUDE_CONFIG_DIR`, else `~/.claude`.
@@ -109,6 +225,61 @@ pub fn log_file() -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn scratch(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("hv-paths-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn hv_home_wins_then_the_portable_folder_then_the_per_user_one() {
+        let (h, p, u) = (PathBuf::from("h"), PathBuf::from("p"), PathBuf::from("u"));
+        let at = |hv: Option<&PathBuf>, portable: Option<&PathBuf>| resolve(hv.cloned(), portable.cloned(), || Some(u.clone())).unwrap();
+        assert_eq!(at(Some(&h), Some(&p)), (h.clone(), DataMode::HvHome));
+        assert_eq!(at(Some(&h), None), (h.clone(), DataMode::HvHome));
+        assert_eq!(at(None, Some(&p)), (p.clone(), DataMode::Portable));
+        assert_eq!(at(None, None), (u.clone(), DataMode::PerUser));
+        assert!(per_user_dir().ends_with(APP_DIR));
+    }
+
+    #[test]
+    fn the_marker_beside_the_executable_makes_a_copy_portable() {
+        let d = scratch("marker");
+        let exe = d.join("harness-view-app");
+        assert_eq!(portable_dir_of(&exe), None, "portable without a marker");
+        std::fs::write(d.join(PORTABLE_MARKER), "").unwrap();
+        assert_eq!(portable_dir_of(&exe), Some(d.join(PORTABLE_DATA)));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_macos_bundle_looks_beside_itself_not_inside() {
+        let d = scratch("bundle");
+        let inside = d.join("harness-view.app").join("Contents").join("MacOS");
+        std::fs::create_dir_all(&inside).unwrap();
+        let exe = inside.join("harness-view-app");
+        std::fs::write(inside.join(PORTABLE_MARKER), "").unwrap();
+        assert_eq!(portable_dir_of(&exe), None, "a marker inside the bundle counted");
+        std::fs::write(d.join(PORTABLE_MARKER), "").unwrap();
+        assert_eq!(portable_dir_of(&exe), Some(d.join(PORTABLE_DATA)));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_folder_that_cannot_be_written_is_named_in_the_problem() {
+        let d = scratch("blocked");
+        let data = d.join(PORTABLE_DATA);
+        assert!(write_check(&data).is_ok() && data.read_dir().unwrap().next().is_none(), "the check left a file");
+        std::fs::remove_dir(&data).unwrap();
+        // A file where the folder should be: no system can create the folder.
+        std::fs::write(&data, "").unwrap();
+        let e = write_check(&data).unwrap_err();
+        let said = describe_problem(&data, &e.to_string());
+        assert!(said.contains(&data.display().to_string()) && said.contains("HV_HOME"), "{said}");
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn encodes_like_claude_code() {

@@ -11,6 +11,15 @@ use serde::{Deserialize, Serialize};
 
 pub const SCHEMA: u32 = 1;
 
+/// What a release file is. The client installs only the first two; the others are listed so that
+/// every published download has a signed digest, and are never chosen by the updater:
+/// - `app`: one archive per target with both executables, what the self-update installs;
+/// - `skill`: a skill's versioned zip;
+/// - `portable`: the `app` files with the portable marker, for a first download;
+/// - `installer`: the Windows installer;
+/// - `bundle`: another zip of the skills (both in one, or under an unversioned name).
+pub const KINDS: [&str; 5] = ["app", "skill", "portable", "installer", "bundle"];
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Manifest {
     pub artifacts: Vec<Artifact>,
@@ -24,7 +33,7 @@ pub struct Manifest {
 pub struct Artifact {
     /// A plain file name of the release, never a path.
     pub asset: String,
-    /// `app` (one archive per target with both executables) or `skill` (a skill zip).
+    /// One of `KINDS`.
     pub kind: String,
     /// Lower-case hex.
     pub sha256: String,
@@ -81,7 +90,7 @@ impl Manifest {
         for a in &m.artifacts {
             let hex = a.sha256.len() == 64 && a.sha256.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
             let target_ok = !a.target.is_empty() && a.target.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
-            if !is_plain_name(&a.asset) || !hex || !target_ok || !matches!(a.kind.as_str(), "app" | "skill") {
+            if !is_plain_name(&a.asset) || !hex || !target_ok || !KINDS.contains(&a.kind.as_str()) {
                 return bad("an artifact entry is malformed");
             }
         }
@@ -136,6 +145,18 @@ mod tests {
         assert!(!is_newer("1.0.0", "1.0.0"));
         assert!(!is_newer("garbage", "0.0.1"));
         assert!(is_semver("10.0.1") && !is_semver("1.0") && !is_semver("01.0.0") && !is_semver("1.0.0-rc1"));
+    }
+
+    /// The updater installs the `app` archive only: taking the portable one would turn an
+    /// installed copy portable, and the installer is not an archive at all.
+    #[test]
+    fn only_the_app_archive_is_offered_to_the_updater() {
+        let mut m = good();
+        for kind in ["portable", "installer", "bundle", "skill"] {
+            m.artifacts.insert(0, Artifact { asset: format!("a-{kind}.zip"), kind: kind.into(), ..good().artifacts[0].clone() });
+        }
+        let m = Manifest::parse(&m.to_bytes()).unwrap();
+        assert_eq!(m.app_for("x86_64-pc-windows-msvc").unwrap().asset, "harness-view-2.0.0-x86_64-pc-windows-msvc.zip");
     }
 
     #[test]
