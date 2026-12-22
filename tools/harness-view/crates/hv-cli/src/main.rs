@@ -1,5 +1,5 @@
 //! harness-view: deterministic analyzer for a repo bootstrapped with the
-//! harness-bootstrap skill. Subcommands: scan, watch, assess, compare, rubric, update. No AI involved;
+//! harness-bootstrap skill. Subcommands: scan, watch, assess, prompt, compare, rubric, update. No AI involved;
 //! it only reads files and reports relationships.
 
 // No `unwrap()` outside tests: repository text reaches almost every function
@@ -16,6 +16,7 @@ use std::path::PathBuf;
 use std::process::exit;
 
 mod compare_cmd;
+mod prompt_cmd;
 mod update_cmd;
 
 fn usage() -> ! {
@@ -26,6 +27,9 @@ fn usage() -> ! {
          harness-view watch [path]                 rebuild the graph when a scanner input changes\n  \
          harness-view assess [path] [--json] [--lang ja] [--since prev.json] [--purpose code,docs]\n  \
                                                    score the harness; exit 1 on a high finding\n  \
+         harness-view prompt [path] [--rule ID[,ID...]] [--severity high,medium,low,info] [--key KEY]...\n  \
+                             [--lang ja] [--max-chars N]\n  \
+                                                   print a prompt that has an AI agent fix the findings\n  \
          harness-view compare <folder A> <folder B> [--json]\n  \
                                                    show what differs between two harnesses\n  \
          harness-view rubric [--lang ja]           print the rubric every score comes from\n  \
@@ -36,6 +40,18 @@ fn usage() -> ! {
          The window is harness-view-app; `serve` was removed in 2.0.0."
     );
     exit(2)
+}
+
+/// Whether `path` has a harness; says so on standard error when it has none.
+fn has_harness(path: &std::path::Path) -> bool {
+    let has = path.join(".claude").is_dir();
+    if !has {
+        eprintln!(
+            "harness-view: {} has no .claude/ directory - point it at a repo that ran harness-bootstrap",
+            hv_core::paths::shown(path)
+        );
+    }
+    has
 }
 
 /// Start the desktop app that sits beside this program. When it cannot be started, say so and
@@ -68,6 +84,11 @@ fn main() {
     // Two folders and flags of its own.
     if args.first().map(String::as_str) == Some("compare") {
         exit(compare_cmd::run(&args[1..]).unwrap_or_else(|| usage()));
+    }
+
+    // Flags of its own; nothing is printed on standard output when there is nothing to fix.
+    if args.first().map(String::as_str) == Some("prompt") {
+        exit(prompt_cmd::run(&args[1..]).unwrap_or_else(|| usage()));
     }
 
     // ADR 0008: `serve` and a bare launch used to start a web server. Neither starts anything
@@ -136,11 +157,7 @@ fn main() {
     // full of nothing, or a score computed from nothing, is worse than an error
     // because it looks like a result.
     let needs_harness = matches!(cmd.as_str(), "scan" | "assess" | "watch");
-    if needs_harness && !path.join(".claude").is_dir() {
-        eprintln!(
-            "harness-view: {} has no .claude/ directory - point it at a repo that ran harness-bootstrap",
-            hv_core::paths::shown(&path)
-        );
+    if needs_harness && !has_harness(&path) {
         exit(1);
     }
     match cmd.as_str() {
