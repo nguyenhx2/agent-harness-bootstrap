@@ -264,7 +264,7 @@ export component DataTable inherits Rectangle {
     property <length> room: root.width - lead - tail;
     property <length> give: room - (need-0 + need-1 + need-2 + need-3 + need-4 + need-5) + need(giver) + (giver-2 < 0 ? 0px : need(giver-2));
     // The first may keep the larger part, and no less than it needs when the other leaves it.
-    property <length> give-1: giver-2 < 0 ? min(need(giver), max(96px, give)) : min(need(giver), max(96px, max(give - need(giver-2), give * 0.6)));
+    property <length> give-1: giver-2 < 0 ? min(need(giver), max(96px, give)) : min(need(giver), max(96px, max(give - need(giver-2), give * 0.7)));
     pure function width-of(i: int) -> length {
         return i == giver ? give-1 : i == giver-2 ? min(need(i), max(96px, give - give-1)) : need(i);
     }
