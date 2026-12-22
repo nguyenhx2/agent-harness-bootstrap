@@ -178,7 +178,7 @@ msgstr ""
 msgid "An instruction file, such as AGENTS.md: read at the start of every session"
 msgstr ""
 
-#: crates/hv-app/src/worker.rs:584
+#: crates/hv-app/src/worker.rs:583
 msgid "An operation"
 msgstr ""
 
@@ -1534,7 +1534,7 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
-#: crates/hv-app/src/worker.rs:530
+#: crates/hv-app/src/worker.rs:529
 msgid "Save or close the open editor first. The folder stays the same until then."
 msgstr ""
 

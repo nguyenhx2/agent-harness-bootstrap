@@ -180,7 +180,7 @@ msgstr "インストール済みのスキル"
 msgid "An instruction file, such as AGENTS.md: read at the start of every session"
 msgstr "AGENTS.md などの指示ファイル。毎回セッションの開始時に読み込まれます"
 
-#: crates/hv-app/src/worker.rs:584
+#: crates/hv-app/src/worker.rs:583
 msgid "An operation"
 msgstr "操作"
 
@@ -1536,7 +1536,7 @@ msgstr "システムと同じ"
 msgid "Save"
 msgstr "保存"
 
-#: crates/hv-app/src/worker.rs:530
+#: crates/hv-app/src/worker.rs:529
 msgid "Save or close the open editor first. The folder stays the same until then."
 msgstr "先に、開いているエディターを保存するか閉じてください。それまでフォルダーは切り替わりません。"
 

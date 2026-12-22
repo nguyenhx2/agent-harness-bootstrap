@@ -353,7 +353,6 @@ impl<P: Fn(Out)> Loop<P> {
                     measured(w, &mut self.app, m);
                 }
                 self.build_if(tab);
-                return;
             }
             // Which skills there are depends on the folder the job looked in.
             Msg::Skills(skills::Msg::Detected(found)) => {
