@@ -111,6 +111,14 @@ path="${JF[0]}"
 [ -z "$path" ] && exit 0
 base_cwd=$(norm_path "${JF[1]}")
 [ -z "$base_cwd" ] && base_cwd=$(pwd)
+# The harness root: the nearest directory, from the payload's cwd upward, that holds this hook, else
+# the tree this file is in. A session that has moved into a subfolder is still in this harness.
+root=$base_cwd
+while [ -n "$root" ] && [ ! -f "$root/.claude/hooks/guard-agent-scope.sh" ]; do
+  case $root in */*) root=${root%/*} ;; *) root= ;; esac
+done
+[ -n "$root" ] || root=$(cd "${0%/*}/../.." 2>/dev/null && pwd)
+[ -n "$root" ] && base_cwd=$root
 
 [ -f "$base_cwd/.claude/state/code-graph.json" ] || exit 0
 

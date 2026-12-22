@@ -110,6 +110,16 @@ event="${JF[0]}"
 raw_cwd=$(printf '%s' "${JF[1]}" | tr '\\' '/')
 base_cwd=$(norm_path "${JF[1]}")
 [ -z "$base_cwd" ] && base_cwd=$(pwd)
+# The harness root: the nearest directory, from the payload's cwd upward, that holds this hook, else
+# the tree this file is in. A session that has moved into a subfolder is still in this harness.
+root=$base_cwd
+while [ -n "$root" ] && [ ! -f "$root/.claude/hooks/agent-trace.sh" ]; do
+  case $root in */*) root=${root%/*} ;; *) root= ;; esac
+done
+[ -n "$root" ] || root=$(cd "${0%/*}/../.." 2>/dev/null && pwd)
+# The project's own files are logged relative to the root, so the raw prefix climbs with it.
+raw_cwd=${raw_cwd%"${base_cwd#"$root"}"}
+[ -n "$root" ] && base_cwd=$root
 [ -d "$base_cwd/.claude" ] || exit 0
 
 case "$event" in

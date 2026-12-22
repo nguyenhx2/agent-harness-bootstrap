@@ -27,6 +27,14 @@ try {
 try {
     $sourceKind = if ($payload) { [string]$payload.source } else { '' }
     $baseCwd = if ($payload -and $payload.cwd) { [string]$payload.cwd } else { (Get-Location).Path }
+    # The harness root: the nearest directory, from the payload's cwd upward, that holds this hook, else
+    # the tree this file is in. A session that has moved into a subfolder is still in this harness.
+    $root = $baseCwd
+    while ($root -and -not [IO.File]::Exists([IO.Path]::Combine($root, '.claude/hooks/session-context.ps1'))) {
+        $root = [IO.Path]::GetDirectoryName($root)
+    }
+    if (-not $root) { $root = [IO.Path]::GetDirectoryName([IO.Path]::GetDirectoryName($PSScriptRoot)) }
+    $baseCwd = $root
 
     function Clean([string]$s) { return ($s -replace '["\\]', '' -replace '[\x00-\x1f]', '') }
 

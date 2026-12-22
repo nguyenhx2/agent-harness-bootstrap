@@ -6,23 +6,23 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/protect-adr.sh",
+            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/protect-adr.sh\"",
             "timeout": 30,
             "onFailure": "block"
           },
           {
             "type": "command",
-            "command": "bash .claude/hooks/guard-agent-scope.sh"
+            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/guard-agent-scope.sh\""
           },
           {
             "type": "command",
-            "command": "bash .claude/hooks/guard-task-scope.sh",
+            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/guard-task-scope.sh\"",
             "timeout": 30,
             "onFailure": "block"
           },
           {
             "type": "command",
-            "command": "bash .claude/hooks/guard-board.sh",
+            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/guard-board.sh\"",
             "timeout": 30,
             "onFailure": "block"
           }
@@ -33,14 +33,14 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/guard-main-commit.sh",
+            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/guard-main-commit.sh\"",
             "if": "Bash(*git *)",
             "timeout": 30,
             "onFailure": "block"
           },
           {
             "type": "command",
-            "command": "bash .claude/hooks/check-commit-msg.sh",
+            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/check-commit-msg.sh\"",
             "if": "Bash(*git *)",
             "timeout": 30,
             "onFailure": "block"
@@ -52,14 +52,14 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/guard-main-commit.sh",
+            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/guard-main-commit.sh\"",
             "if": "PowerShell(*git *)",
             "timeout": 30,
             "onFailure": "block"
           },
           {
             "type": "command",
-            "command": "bash .claude/hooks/check-commit-msg.sh",
+            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/check-commit-msg.sh\"",
             "if": "PowerShell(*git *)",
             "timeout": 30,
             "onFailure": "block"
@@ -71,7 +71,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/protect-secrets.sh",
+            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/protect-secrets.sh\"",
             "timeout": 30,
             "onFailure": "block"
           }
@@ -82,7 +82,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/guard-destructive.sh",
+            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/guard-destructive.sh\"",
             "timeout": 30,
             "onFailure": "block"
           }
@@ -93,7 +93,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/guard-agent-spawn.sh",
+            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/guard-agent-spawn.sh\"",
             "timeout": 30,
             "onFailure": "block"
           }
@@ -106,11 +106,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/specs-reminder.sh"
+            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/specs-reminder.sh\""
           },
           {
             "type": "command",
-            "command": "bash .claude/hooks/graph-stale.sh"
+            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/graph-stale.sh\""
           }
         ]
       }
@@ -121,7 +121,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/agent-history.sh"
+            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/agent-history.sh\""
           }
         ]
       }

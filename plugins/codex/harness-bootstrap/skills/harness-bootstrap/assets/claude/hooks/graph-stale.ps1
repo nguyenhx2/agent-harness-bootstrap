@@ -23,7 +23,7 @@ if (-not $payload) { exit 0 }
 
 $path = $payload.tool_input.file_path
 if (-not $path) { exit 0 }
-$base = $payload.cwd
+$base = [string]$payload.cwd
 if (-not $base) { $base = "." }
 
 # The interpreter: the one the scaffolder found running ({{PY}}) first, then python, python3 and
@@ -48,6 +48,14 @@ $srcExts = @('.py', '.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs', '.go', '.java'
 $ext = [System.IO.Path]::GetExtension($norm)
 if ($srcExts -notcontains $ext) { exit 0 }
 
+# The harness root: the nearest directory, from the payload's cwd upward, that holds this hook, else
+# the tree this file is in. A session that has moved into a subfolder is still in this harness.
+$root = $base
+while ($root -and -not [IO.File]::Exists([IO.Path]::Combine($root, '.claude/hooks/graph-stale.ps1'))) {
+    $root = [IO.Path]::GetDirectoryName($root)
+}
+if (-not $root) { $root = [IO.Path]::GetDirectoryName([IO.Path]::GetDirectoryName($PSScriptRoot)) }
+$base = $root
 $helper = Join-Path $base ".claude/scripts/code-graph.py"
 if (-not (Test-Path $helper)) { exit 0 }
 if (-not ((Test-Path (Join-Path $base "docs/context/code-graph.md")) -or

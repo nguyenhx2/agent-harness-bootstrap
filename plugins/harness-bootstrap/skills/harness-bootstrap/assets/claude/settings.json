@@ -70,24 +70,24 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/protect-adr.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/protect-adr.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 30,
             "onFailure": "block"
           },
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/guard-agent-scope.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/guard-agent-scope.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/guard-task-scope.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/guard-task-scope.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 30,
             "onFailure": "block"
           },
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/guard-board.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/guard-board.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 30,
             "onFailure": "block"
           }
@@ -98,7 +98,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/protect-harness.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/protect-harness.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 30,
             "onFailure": "block"
           }
@@ -109,7 +109,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/protect-secrets.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/protect-secrets.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 30,
             "onFailure": "block"
           }
@@ -120,7 +120,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/protect-repos.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/protect-repos.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 30,
             "onFailure": "block"
           }
@@ -131,19 +131,19 @@
         "hooks": [
 {{#IF_RTK}}          {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/rtk-rewrite.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/rtk-rewrite.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 10
           },
 {{/IF_RTK}}          {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/guard-main-commit.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/guard-main-commit.{{HOOK_EXT}}{{HOOK_END}}",
             "if": "Bash(*git *)",
             "timeout": 30,
             "onFailure": "block"
           },
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/check-commit-msg.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/check-commit-msg.{{HOOK_EXT}}{{HOOK_END}}",
             "if": "Bash(*git *)",
             "timeout": 30,
             "onFailure": "block"
@@ -155,14 +155,14 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/guard-main-commit.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/guard-main-commit.{{HOOK_EXT}}{{HOOK_END}}",
             "if": "PowerShell(*git *)",
             "timeout": 30,
             "onFailure": "block"
           },
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/check-commit-msg.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/check-commit-msg.{{HOOK_EXT}}{{HOOK_END}}",
             "if": "PowerShell(*git *)",
             "timeout": 30,
             "onFailure": "block"
@@ -174,7 +174,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/guard-destructive.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/guard-destructive.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 30,
             "onFailure": "block"
           }
@@ -185,14 +185,14 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/guard-large-file.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/guard-large-file.{{HOOK_EXT}}{{HOOK_END}}",
             "if": "Bash(*git *)",
             "timeout": 30,
             "onFailure": "block"
           },
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/guard-large-file.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/guard-large-file.{{HOOK_EXT}}{{HOOK_END}}",
             "if": "PowerShell(*git *)",
             "timeout": 30,
             "onFailure": "block"
@@ -204,7 +204,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/guard-egress.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/guard-egress.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 30,
             "onFailure": "block"
           }
@@ -215,7 +215,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/guard-deps.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/guard-deps.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 30,
             "onFailure": "block"
           }
@@ -226,7 +226,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/guard-migration.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/guard-migration.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 30,
             "onFailure": "block"
           }
@@ -237,7 +237,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/retry-budget.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/retry-budget.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 10
           }
         ]
@@ -247,7 +247,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/guard-agent-spawn.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/guard-agent-spawn.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 30,
             "onFailure": "block"
           }
@@ -260,7 +260,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/secret-guard.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/secret-guard.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 10
           }
         ]
@@ -270,7 +270,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/guard-egress.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/guard-egress.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 10
           }
         ]
@@ -280,7 +280,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/research-sources.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/research-sources.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 10
           }
         ]
@@ -290,7 +290,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/docs-links.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/docs-links.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 10
           }
         ]
@@ -300,7 +300,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/specs-reminder.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/specs-reminder.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 10
           }
         ]
@@ -312,7 +312,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/retry-budget.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/retry-budget.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 10
           }
         ]
@@ -324,7 +324,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/compact-checkpoint.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/compact-checkpoint.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 15
           }
         ]
@@ -336,7 +336,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/session-context.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/session-context.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 10
           }
         ]
@@ -348,7 +348,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/agent-trace.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/agent-trace.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 10
           }
         ]
@@ -359,7 +359,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/agent-trace.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/agent-trace.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 10
           }
         ]
@@ -371,7 +371,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/agent-trace.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/agent-trace.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 10
           }
         ]
@@ -382,7 +382,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/stop-evidence.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/stop-evidence.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 10
           }
         ]
@@ -393,7 +393,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/secret-guard.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/secret-guard.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 30,
             "onFailure": "block"
           }
@@ -406,7 +406,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/guard-config.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/guard-config.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 30,
             "onFailure": "block"
           }
@@ -419,7 +419,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/stop-evidence.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/stop-evidence.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 10
           }
         ]
@@ -429,7 +429,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{HOOK_RUNNER}} .claude/hooks/agent-history.{{HOOK_EXT}}",
+            "command": "{{HOOK_START}}.claude/hooks/agent-history.{{HOOK_EXT}}{{HOOK_END}}",
             "timeout": 15
           }
         ]

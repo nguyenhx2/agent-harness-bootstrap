@@ -500,7 +500,7 @@
         "matcher": "Edit|Write",
         "hook": {
           "type": "command",
-          "command": "{{HOOK_RUNNER}} .claude/hooks/graph-stale.{{HOOK_EXT}}",
+          "command": "{{HOOK_START}}.claude/hooks/graph-stale.{{HOOK_EXT}}{{HOOK_END}}",
           "timeout": 10
         },
         "reason": "opt-in: /code-graph enables it once a module-boundary map exists"
@@ -624,7 +624,7 @@
         "matcher": "Edit|Write",
         "hook": {
           "type": "command",
-          "command": "{{HOOK_RUNNER}} .claude/hooks/graph-stale.{{HOOK_EXT}}",
+          "command": "{{HOOK_START}}.claude/hooks/graph-stale.{{HOOK_EXT}}{{HOOK_END}}",
           "timeout": 10
         },
         "reason": "opt-in: /code-graph enables it once a module-boundary map exists"

@@ -105,6 +105,14 @@ case "$norm" in
   *.py|*.js|*.jsx|*.ts|*.tsx|*.mjs|*.cjs|*.go|*.java|*.cs|*.rb|*.php|*.rs) : ;;
   *) exit 0 ;;
 esac
+# The harness root: the nearest directory, from the payload's cwd upward, that holds this hook, else
+# the tree this file is in. A session that has moved into a subfolder is still in this harness.
+root=$base_cwd
+while [ -n "$root" ] && [ ! -f "$root/.claude/hooks/graph-stale.sh" ]; do
+  case $root in */*) root=${root%/*} ;; *) root= ;; esac
+done
+[ -n "$root" ] || root=$(cd "${0%/*}/../.." 2>/dev/null && pwd)
+[ -n "$root" ] && base_cwd=$root
 [ -f "$base_cwd/.claude/scripts/code-graph.py" ] || exit 0
 [ -f "$base_cwd/docs/context/code-graph.md" ] || [ -f "$base_cwd/.claude/state/code-graph.json" ] || exit 0
 if command -v python3 >/dev/null 2>&1; then PY=python3
