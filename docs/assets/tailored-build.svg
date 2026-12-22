@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1300" height="830" viewBox="0 0 1300 830" role="img" aria-labelledby="tb-title tb-desc" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
-  <title id="tb-title">Tailored build: the contract and the codebase decide the team, not a catalogue</title>
-  <desc id="tb-desc">A figure in two halves. The top half shows the step that joins spec-builder to harness-bootstrap. Two inputs feed it: the contract, holding functional requirements, non-functional requirements and business rules with stable identifiers, and the codebase analysis, holding the modules, the detected stack and the risky operations. Both arrows enter a step labelled Tailor, whose job is to decide the team from evidence rather than from a catalogue. Out of it come three results: the roster, which is between 3 and 17 of the 18 available seats plus one development agent per module that actually exists; the skills, which are only the ones the project's own manifests justify and which are never installed without the user choosing them; and the rules, which are scoped to paths that exist in this repository. Those three become the harness. The bottom half is a comparison. On the left, the kit approach: install every agent, install a hundred skills, ship every rule and every hook, and do it before anyone has read the codebase. Its consequences are listed as paying context for all of it in every session, seats that no module owns, rules that match no path, and advice too generic to act on. Completeness is mistaken for fit. On the right, the tailored build: the roster is derived from the contract and the modules, the skills come from the manifests, the rules are scoped to real paths, and everything installed has a named owner. An arrow runs from the left panel to the right, labelled instead. The closing line reads: a seat nobody owns is a cost, not a capability.</desc>
+  <title id="tb-title">Tailored build - one reviewer by default</title>
+  <desc id="tb-desc">The contract and repository determine module routing, skills and scoped rules. A code harness starts with one read-only reviewer. Only team_pack adds module development agents. The lower panels compare installing everything with selecting what the project needs.</desc>
 
   <defs>
     <marker id="tb-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -56,8 +56,8 @@
 
   <rect x="594" y="112" width="288" height="66" rx="10" fill="#17203A" stroke="#3FA9A0" stroke-width="1.6"/>
   <text x="608" y="136" font-size="12.5" font-weight="700" fill="#E8EEF9">The roster</text>
-  <text x="608" y="156" font-size="10.5" fill="#93A4C0">3 to 17 of the 18 seats, plus one dev</text>
-  <text x="608" y="171" font-size="10.5" fill="#93A4C0">agent per module that exists</text>
+  <text x="608" y="156" font-size="10.5" fill="#93A4C0">1 to 17 of the 18 seats</text>
+  <text x="608" y="171" font-size="10.5" fill="#93A4C0">Code defaults to one reviewer.</text>
 
   <rect x="594" y="188" width="288" height="66" rx="10" fill="#17203A" stroke="#3FA9A0" stroke-width="1.6"/>
   <text x="608" y="212" font-size="12.5" font-weight="700" fill="#E8EEF9">The skills</text>
@@ -77,11 +77,11 @@
   <text x="1105" y="150" font-size="14" font-weight="700" fill="#6FB8F5" text-anchor="middle">harness-bootstrap</text>
   <text x="1105" y="178" font-size="11" fill="#93A4C0" text-anchor="middle">the .claude/ this repo actually needs,</text>
   <text x="1105" y="195" font-size="11" fill="#93A4C0" text-anchor="middle">and nothing it does not</text>
-  <text x="1105" y="228" font-size="10.5" fill="#7C8AA6" text-anchor="middle">Every seat has a module.</text>
+  <text x="1105" y="228" font-size="10.5" fill="#7C8AA6" text-anchor="middle">Each module has a routing row.</text>
   <text x="1105" y="245" font-size="10.5" fill="#7C8AA6" text-anchor="middle">Scoped rules match files.</text>
-  <text x="1105" y="262" font-size="10.5" fill="#7C8AA6" text-anchor="middle">Every skill has an agent.</text>
-  <text x="1105" y="296" font-size="10" fill="#3FA9A0" text-anchor="middle">harness-view proves each of those three,</text>
-  <text x="1105" y="311" font-size="10" fill="#3FA9A0" text-anchor="middle">and names anything that fails</text>
+  <text x="1105" y="262" font-size="10.5" fill="#7C8AA6" text-anchor="middle">Every skill is wired in.</text>
+  <text x="1105" y="296" font-size="10" fill="#3FA9A0" text-anchor="middle">harness-view checks the wiring</text>
+  <text x="1105" y="311" font-size="10" fill="#3FA9A0" text-anchor="middle">and reports gaps.</text>
 
   <line x1="40" y1="372" x2="1260" y2="372" stroke="#26324F" stroke-width="1"/>
 
@@ -101,7 +101,7 @@
   <text x="62" y="606" font-size="11" font-weight="700" fill="#E5575B">So you get</text>
   <g font-size="11" fill="#93A4C0">
     <text x="62" y="628">a context bill for all of it, in every single session</text>
-    <text x="62" y="648">seats no module owns, and rules that match no path</text>
+    <text x="62" y="648">seats nobody calls, and rules that match no path</text>
     <text x="62" y="668">advice general enough to be true anywhere, and useless here</text>
     <text x="62" y="688">no way to tell what is load-bearing and what is decoration</text>
   </g>
@@ -115,7 +115,7 @@
   <text x="686" y="456" font-size="10.5" fill="#7C8AA6">Smaller on purpose, and every piece is answerable for.</text>
 
   <g font-size="11.5" fill="#C9D4E6">
-    <text x="686" y="490">The roster comes from the contract and the real modules.</text>
+    <text x="686" y="490">The main session builds. A read-only reviewer checks it.</text>
     <text x="686" y="514">The skills come from your manifests, and you pick them.</text>
     <text x="686" y="538">The rules are scoped to paths this repo actually has.</text>
     <text x="686" y="562">Nothing is installed before the codebase has been read.</text>
@@ -124,13 +124,13 @@
   <line x1="686" y1="582" x2="1238" y2="582" stroke="#1E3A36" stroke-width="1"/>
   <text x="686" y="606" font-size="11" font-weight="700" fill="#3FA9A0">So you get</text>
   <g font-size="11" fill="#93A4C0">
-    <text x="686" y="628">66% of rule content out of the default session</text>
-    <text x="686" y="648">one named owner per module, and no orphan seats</text>
+    <text x="686" y="628">67% of rule content out of the default session</text>
+    <text x="686" y="648">module routing rows, with dev agents only under team_pack</text>
     <text x="686" y="668">guidance that names your stack, because it read it</text>
     <text x="686" y="688">a score that says which parts are wired and which are not</text>
   </g>
   <text x="686" y="718" font-size="11.5" font-style="italic" fill="#3FA9A0">Fit is the thing being optimised.</text>
 
-  <text x="650" y="786" font-size="13" font-weight="700" fill="#E8EEF9" text-anchor="middle">A seat nobody owns is a cost, not a capability.</text>
+  <text x="650" y="786" font-size="13" font-weight="700" fill="#E8EEF9" text-anchor="middle">A seat nobody calls is a cost, not a capability.</text>
   <text x="650" y="808" font-size="10.5" fill="#7C8AA6" text-anchor="middle">The same is true of a skill nobody is told to use, and a rule that matches no file in the repo.</text>
 </svg>

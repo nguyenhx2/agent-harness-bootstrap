@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="1568" viewBox="0 0 880 1568" role="img" aria-labelledby="gc-title gc-desc" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
-  <title id="gc-title">How the harness is built, and how it holds itself</title>
-  <desc id="gc-desc">Two panels. Part A, generation: three sources - the codebase in brownfield, the specs in greenfield, and the human at intake - each derive specific artifacts. The codebase analysis produces the Inventory Report, whose module map gives one dev agent per module, whose conventions give the three project-specific rules, whose risky operations give the deny list and the hooks, whose glob sets give the path frontmatter that makes rules lazy-load, and whose detected stack decides which skills are even worth offering. The specs give FR clusters and the flags: db alone fields the data-modeler, while db_engineer and db_seeder add their seats only when that work is real; ui fields the frontend-ui-dev seat; ai adds the prompt-injection clauses. The human answers only what code cannot decide, including what to test and whether to install stack gates that must detect planted defects. All three converge into vars.json, which carries flags including - one or more purpose profiles, ui, db, db_engineer, db_seeder, ai, audit, tdd, ddd, light, unit, e2e, tests, deploy_ask, long, solo_review, merge_gate, hooks_strict, terse, and windows or posix, with mixed_os for both hook flavors and gh_sync for optional Projects sync - and drives scaffold.py, a deterministic funnel that copies real files, substitutes variables, resolves flag blocks, journals writes, and exits non-zero on an unresolved variable. It emits 18 seat files of which 17 are flag-gated, 17 rules, 25 commands, 27 hooks with settings.json, the python scripts, and the task board. The model authors only what cannot be templated. Part B, mutual constraint: a green enforcement band of hooks, deny list, maxTurns and the harness-toggle ledger encloses a closed ring in which the optional orchestrator dispatches but cannot build, spec-guardian locks the contract, the dev agents write code but only inside their module paths, the reviewers - two seats, or one merged reviewer under solo_review - gate them with no Edit and no Write, and the task board holds the orchestrator to account. Governance decides which model may touch a class of data before dispatch, and the rules are drawn soft and dashed because they are advisory.</desc>
+  <title id="gc-title">Building the harness and reviewing a change</title>
+  <desc id="gc-desc">Repository paths, requirements and intake answers drive scaffold.py. The main session selects the tier, runs /spec-lock, implements and checks the diff. The read-only reviewer checks code, security and criteria. The user merges. team_pack adds delegation and split_review separates review roles. Hooks and tool permissions enforce limits.</desc>
 
   <rect x="0" y="0" width="880" height="1568" rx="10" fill="#23272B"/>
 
@@ -17,7 +17,7 @@
   <text x="42" y="136" font-size="14" font-weight="700" fill="#F8F9FA">1   THE CODEBASE   -   brownfield</text>
   <text x="42" y="158" font-size="13" fill="#F8F9FA">codebase analysis, read-only, produces the Inventory Report you confirm</text>
   <text x="42" y="182" font-size="13" font-weight="700" fill="#F8F9FA">module map</text>
-  <text x="150" y="182" font-size="13" fill="#F8F9FA">-&gt;  one dev agent per module, scoped to real paths</text>
+  <text x="150" y="182" font-size="13" fill="#F8F9FA">-&gt;  one routing row per module</text>
   <text x="42" y="202" font-size="13" font-weight="700" fill="#F8F9FA">conventions</text>
   <text x="150" y="202" font-size="13" fill="#F8F9FA">-&gt;  tech-stack, coding-standards, git-workflow</text>
   <text x="42" y="222" font-size="13" font-weight="700" fill="#F8F9FA">risky ops</text>
@@ -32,12 +32,12 @@
   <rect x="24" y="288" width="8" height="138" rx="4" fill="#5A189A"/>
   <text x="42" y="310" font-size="14" font-weight="700" fill="#F8F9FA">2   THE SPECS   -   greenfield</text>
   <text x="42" y="334" font-size="13" font-weight="700" fill="#F8F9FA">FR clusters</text>
-  <text x="150" y="334" font-size="13" fill="#F8F9FA">-&gt;  one dev agent per feature domain</text>
+  <text x="150" y="334" font-size="13" fill="#F8F9FA">-&gt;  dev agents only with team_pack</text>
   <text x="42" y="354" font-size="13" font-weight="700" fill="#F8F9FA">data model</text>
-  <text x="150" y="354" font-size="13" fill="#F8F9FA">-&gt;  flag db  -&gt;  data-modeler. db_engineer and</text>
-  <text x="150" y="372" font-size="13" fill="#F8F9FA">db_seeder add their seats when that work is real</text>
+  <text x="150" y="354" font-size="13" fill="#F8F9FA">-&gt;  db + team_pack enable data-modeler</text>
+  <text x="150" y="372" font-size="13" fill="#F8F9FA">db_engineer and db_seeder are independent</text>
   <text x="42" y="392" font-size="13" font-weight="700" fill="#F8F9FA">UI present</text>
-  <text x="150" y="392" font-size="13" fill="#F8F9FA">-&gt;  flag ui  -&gt;  the frontend-ui-dev seat</text>
+  <text x="150" y="392" font-size="13" fill="#F8F9FA">-&gt;  ui + team_pack enable frontend-ui-dev</text>
   <text x="42" y="412" font-size="13" font-weight="700" fill="#F8F9FA">LLM in it</text>
   <text x="150" y="412" font-size="13" fill="#F8F9FA">-&gt;  flag ai  -&gt;  the prompt-injection clauses</text>
 
@@ -59,11 +59,11 @@
   <!-- vars.json -->
   <rect x="534" y="150" width="322" height="126" rx="8" fill="#495057" stroke="#212529" stroke-width="2"/>
   <text x="548" y="172" font-size="14" font-weight="700" fill="#F8F9FA">vars.json</text>
-  <text x="548" y="192" font-size="13" fill="#F8F9FA">the vars, and the flags:</text>
+  <text x="548" y="192" font-size="13" fill="#F8F9FA">Selected flags include</text>
   <text x="548" y="212" font-size="13" fill="#F8F9FA">ui, db, db_engineer, db_seeder, ai,</text>
   <text x="548" y="230" font-size="13" fill="#F8F9FA">audit, tdd, ddd, light, unit, e2e,</text>
-  <text x="548" y="248" font-size="13" fill="#F8F9FA">tests, deploy_ask, long, solo_review, terse,</text>
-  <text x="548" y="266" font-size="13" fill="#F8F9FA">purpose_*, hooks_strict, mixed_os, gh_sync, ci</text>
+  <text x="548" y="248" font-size="13" fill="#F8F9FA">team_pack, split_review, solo_review,</text>
+  <text x="548" y="266" font-size="13" fill="#F8F9FA">purpose_*, tests, hooks_strict, ci</text>
 
   <line x1="695" y1="276" x2="695" y2="296" stroke="#CED4DA" stroke-width="2"/>
   <polygon points="695,302 690,293 700,293" fill="#CED4DA"/>
@@ -97,20 +97,20 @@
   <!-- the five artifact groups -->
   <rect x="24" y="576" width="160" height="100" rx="8" fill="#495057" stroke="#212529" stroke-width="2"/>
   <text x="36" y="598" font-size="13" font-weight="700" fill="#F8F9FA">.claude/agents/</text>
-  <text x="36" y="620" font-size="13" fill="#F8F9FA">18 seat files, 17 of</text>
-  <text x="36" y="638" font-size="13" fill="#F8F9FA">them flag-gated</text>
+  <text x="36" y="620" font-size="13" fill="#F8F9FA">1 to 17 of 18 seats</text>
+  <text x="36" y="638" font-size="13" fill="#F8F9FA">Default: reviewer</text>
   <text x="36" y="656" font-size="13" fill="#F8F9FA">model, effort, tools</text>
 
   <rect x="192" y="576" width="160" height="100" rx="8" fill="#495057" stroke="#212529" stroke-width="2"/>
   <text x="204" y="598" font-size="13" font-weight="700" fill="#F8F9FA">.claude/rules/</text>
-  <text x="204" y="620" font-size="13" fill="#F8F9FA">17 rules</text>
+  <text x="204" y="620" font-size="13" fill="#F8F9FA">18 rules</text>
   <text x="204" y="638" font-size="13" fill="#F8F9FA">7 unconditional</text>
-  <text x="204" y="656" font-size="13" fill="#F8F9FA">10 path-scoped, lazy</text>
+  <text x="204" y="656" font-size="13" fill="#F8F9FA">11 path-scoped</text>
 
   <rect x="360" y="576" width="160" height="100" rx="8" fill="#495057" stroke="#212529" stroke-width="2"/>
   <text x="372" y="598" font-size="13" font-weight="700" fill="#F8F9FA">.claude/commands/</text>
-  <text x="372" y="620" font-size="13" fill="#F8F9FA">25 slash commands</text>
-  <text x="372" y="638" font-size="13" fill="#F8F9FA">11 flag-gated</text>
+  <text x="372" y="620" font-size="13" fill="#F8F9FA">26 slash commands</text>
+  <text x="372" y="638" font-size="13" fill="#F8F9FA">12 flag-gated</text>
   <text x="372" y="656" font-size="13" fill="#F8F9FA">/gates needs ci</text>
 
   <rect x="528" y="576" width="160" height="100" rx="8" fill="#495057" stroke="#212529" stroke-width="2"/>
@@ -122,21 +122,21 @@
   <rect x="696" y="576" width="160" height="100" rx="8" fill="#495057" stroke="#212529" stroke-width="2"/>
   <text x="708" y="598" font-size="13" font-weight="700" fill="#F8F9FA">.claude/scripts/</text>
   <text x="708" y="620" font-size="13" font-weight="700" fill="#F8F9FA">and docs/tasks/</text>
-  <text x="708" y="638" font-size="13" fill="#F8F9FA">12 Python tools</text>
+  <text x="708" y="638" font-size="13" fill="#F8F9FA">11 Python tools</text>
   <text x="708" y="656" font-size="13" fill="#F8F9FA">and the board</text>
 
   <!-- the invariant -->
   <rect x="24" y="690" width="832" height="52" rx="8" fill="#5A189A" stroke="#240046" stroke-width="2"/>
-  <text x="440" y="714" font-size="13" font-weight="700" fill="#E0AAFF" text-anchor="middle">The model authors only what cannot be templated: the routing table, each dev agent's scope,</text>
-  <text x="440" y="734" font-size="13" fill="#E0AAFF" text-anchor="middle">and the 3 project-specific rules. Everything else is a file copy.</text>
+  <text x="440" y="714" font-size="13" font-weight="700" fill="#E0AAFF" text-anchor="middle">The model writes module routing rows and project rules. Only team_pack needs dev agent scopes.</text>
+  <text x="440" y="734" font-size="13" fill="#E0AAFF" text-anchor="middle">Without team_pack, the debug skill handles root cause and ci.md covers DevOps duties.</text>
 
   <!-- ============================ PART B ============================ -->
   <text x="24" y="782" font-size="15" font-weight="700" fill="#F8F9FA">PART B   MUTUAL CONSTRAINT - each one is held by another</text>
-  <text x="24" y="804" font-size="13" fill="#ADB5BD">Not a hierarchy. A closed loop, inside a band none of them can open.</text>
+  <text x="24" y="804" font-size="13" fill="#ADB5BD">Not a hierarchy: a closed loop. team_pack adds the orchestrator, spec-guardian and dev agents as opt-in seats.</text>
 
   <!-- the hard band -->
   <rect x="24" y="820" width="832" height="616" rx="10" fill="#2D6A4F" stroke="#081C15" stroke-width="5"/>
-  <text x="42" y="846" font-size="14" font-weight="700" fill="#D8F3DC">HARD - shell scripts and glob rules. No model gets a vote, not even the orchestrator.</text>
+  <text x="42" y="846" font-size="14" font-weight="700" fill="#D8F3DC">HARD - shell scripts and glob rules apply to the main session and all seats.</text>
 
   <rect x="42" y="856" width="262" height="48" rx="6" fill="#2D6A4F" stroke="#081C15" stroke-width="2"/>
   <text x="54" y="874" font-size="13" font-weight="700" fill="#D8F3DC">HOOKS - PreToolUse</text>
@@ -150,7 +150,7 @@
 
   <rect x="586" y="856" width="254" height="48" rx="6" fill="#2D6A4F" stroke="#081C15" stroke-width="2"/>
   <text x="598" y="874" font-size="13" font-weight="700" fill="#D8F3DC">maxTurns - the circuit breaker</text>
-  <text x="598" y="894" font-size="13" fill="#D8F3DC">debugger 30, code-reviewer 25</text>
+  <text x="598" y="894" font-size="13" fill="#D8F3DC">reviewer: 25 turns</text>
 
   <!-- turning a control off is itself a recorded act -->
   <rect x="42" y="912" width="798" height="48" rx="6" fill="#2D6A4F" stroke="#081C15" stroke-width="2"/>
@@ -196,35 +196,35 @@
   <line x1="440" y1="1236" x2="440" y2="1296" stroke="#E0AAFF" stroke-width="2" stroke-dasharray="5 4"/>
   <polygon points="440,1302 435,1293 445,1293" fill="#E0AAFF"/>
 
-  <!-- ORCHESTRATOR -->
+  <!-- MAIN SESSION -->
   <rect x="330" y="992" width="220" height="108" rx="8" fill="#5A189A" stroke="#240046" stroke-width="2"/>
-  <text x="342" y="1016" font-size="14" font-weight="700" fill="#E0AAFF">ORCHESTRATOR</text>
-  <text x="342" y="1038" font-size="13" fill="#E0AAFF">opt-in for missions. Its</text>
-  <text x="342" y="1056" font-size="13" fill="#E0AAFF">Write and Edit reach docs/</text>
-  <text x="342" y="1074" font-size="13" fill="#E0AAFF">and .claude/ only. It routes;</text>
-  <text x="342" y="1092" font-size="13" font-weight="700" fill="#E0AAFF">it does not build.</text>
+  <text x="342" y="1016" font-size="14" font-weight="700" fill="#E0AAFF">MAIN SESSION</text>
+  <text x="342" y="1038" font-size="13" fill="#E0AAFF">Select the work tier.</text>
+  <text x="342" y="1056" font-size="13" fill="#E0AAFF">Read the module rules.</text>
+  <text x="342" y="1074" font-size="13" fill="#E0AAFF">Register the task.</text>
+  <text x="342" y="1092" font-size="13" font-weight="700" fill="#E0AAFF">Run /spec-lock.</text>
 
-  <!-- SPEC-GUARDIAN -->
+  <!-- /spec-lock -->
   <rect x="590" y="1076" width="220" height="84" rx="8" fill="#5A189A" stroke="#240046" stroke-width="2"/>
-  <text x="602" y="1098" font-size="14" font-weight="700" fill="#E0AAFF">SPEC-GUARDIAN</text>
-  <text x="602" y="1118" font-size="13" fill="#E0AAFF">checks every agent's output</text>
-  <text x="602" y="1136" font-size="13" fill="#E0AAFF">against the specs.</text>
-  <text x="602" y="1154" font-size="13" font-weight="700" fill="#E0AAFF">Read-only. No Bash.</text>
+  <text x="602" y="1098" font-size="14" font-weight="700" fill="#E0AAFF">/spec-lock</text>
+  <text x="602" y="1118" font-size="13" fill="#E0AAFF">Lock the scope and</text>
+  <text x="602" y="1136" font-size="13" fill="#E0AAFF">acceptance criteria.</text>
+  <text x="602" y="1154" font-size="13" font-weight="700" fill="#E0AAFF">Flag missing criteria.</text>
 
-  <!-- DEV AGENTS -->
+  <!-- MAIN SESSION -->
   <rect x="590" y="1226" width="220" height="84" rx="8" fill="#5A189A" stroke="#240046" stroke-width="2"/>
-  <text x="602" y="1248" font-size="14" font-weight="700" fill="#E0AAFF">DEV AGENTS</text>
-  <text x="602" y="1268" font-size="13" fill="#E0AAFF">write the code, but only</text>
-  <text x="602" y="1286" font-size="13" fill="#E0AAFF">inside their own module paths.</text>
-  <text x="602" y="1304" font-size="13" font-weight="700" fill="#E0AAFF">They cannot merge it.</text>
+  <text x="602" y="1248" font-size="14" font-weight="700" fill="#E0AAFF">MAIN SESSION</text>
+  <text x="602" y="1268" font-size="13" fill="#E0AAFF">Build and test the change.</text>
+  <text x="602" y="1286" font-size="13" fill="#E0AAFF">Check the diff with /spec-lock.</text>
+  <text x="602" y="1304" font-size="13" font-weight="700" fill="#E0AAFF">The user merges after review.</text>
 
   <!-- REVIEWERS -->
   <rect x="330" y="1302" width="220" height="104" rx="8" fill="#5A189A" stroke="#240046" stroke-width="2"/>
-  <text x="342" y="1324" font-size="14" font-weight="700" fill="#E0AAFF">REVIEWERS   code + security</text>
-  <text x="342" y="1346" font-size="13" fill="#E0AAFF">or one merged reviewer under</text>
-  <text x="342" y="1364" font-size="13" fill="#E0AAFF">solo_review.</text>
+  <text x="342" y="1324" font-size="14" font-weight="700" fill="#E0AAFF">REVIEWER</text>
+  <text x="342" y="1346" font-size="13" fill="#E0AAFF">Check code, security and</text>
+  <text x="342" y="1364" font-size="13" fill="#E0AAFF">acceptance criteria.</text>
   <text x="342" y="1382" font-size="13" font-weight="700" fill="#E0AAFF">Read .claude/review/ first.</text>
-  <text x="342" y="1400" font-size="13" fill="#E0AAFF">No Edit or Write.</text>
+  <text x="342" y="1400" font-size="13" fill="#E0AAFF">Read-only. No Edit or Write.</text>
 
   <!-- TASK BOARD -->
   <rect x="80" y="1226" width="200" height="102" rx="8" fill="#495057" stroke="#212529" stroke-width="2"/>
@@ -249,7 +249,7 @@
 
   <!-- the closing idea -->
   <rect x="24" y="1452" width="832" height="56" rx="8" fill="#495057" stroke="#212529" stroke-width="2"/>
-  <text x="440" y="1476" font-size="15" font-weight="700" fill="#F8F9FA" text-anchor="middle">No agent is trusted, including the one doing the routing. Each is bounded by something it does not control.</text>
+  <text x="440" y="1476" font-size="15" font-weight="700" fill="#F8F9FA" text-anchor="middle">No agent is trusted, including the main session. Each is bounded by something it does not control.</text>
   <text x="440" y="1497" font-size="13" fill="#DEE2E6" text-anchor="middle">And the harness itself is scored: harness-view assess grades it against the same quality gate, with no model in the loop.</text>
 
   <!-- legend -->
