@@ -11,6 +11,7 @@ use std::sync::mpsc::Sender;
 pub mod about;
 pub mod activity;
 pub mod assess;
+pub mod compare;
 pub mod detail;
 pub mod editors;
 pub mod harness;
@@ -72,6 +73,7 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     skills::wire(ui, ctx);
     settings::wire(ui, ctx);
     about::wire(ui, ctx);
+    compare::wire(ui, ctx);
     crate::tabs::wire(ui, ctx);
 }
 
@@ -90,6 +92,7 @@ pub fn apply(ui: &AppWindow, st: &mut UiState, generation: u64, views: Vec<Built
             Built::Skills(_) => "skills",
             Built::Settings(_) => "settings",
             Built::About(_) => "about",
+            Built::Compare(_) => "compare",
         };
         if !st.fresh(part, generation) {
             continue;
@@ -106,6 +109,7 @@ pub fn apply(ui: &AppWindow, st: &mut UiState, generation: u64, views: Vec<Built
             Built::Skills(v) => skills::apply(ui, st, v),
             Built::Settings(v) => settings::apply(ui, st, v),
             Built::About(v) => about::apply(ui, st, v),
+            Built::Compare(v) => compare::apply(ui, st, v),
         }
     }
 }

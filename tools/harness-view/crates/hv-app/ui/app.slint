@@ -23,6 +23,7 @@ import { OperationsPage, OperationsState } from "pages/operations.slint";
 import { SkillsPage, SkillsState } from "pages/skills.slint";
 import { SettingsPage, SettingsState } from "pages/settings.slint";
 import { AboutPage, AboutState } from "pages/about.slint";
+import { ComparePage, CompareState } from "pages/compare.slint";
 
 import { SettingsGeneralState } from "settings/general.slint";
 import { SettingsUpdatesState } from "settings/updates.slint";
@@ -44,7 +45,7 @@ import { OpPlanDialog, OpPlanDialogState } from "dialogs/op-plan.slint";
 import { OpRunDialog, OpRunDialogState } from "dialogs/op-run.slint";
 
 export { Theme, Motion, Nav, Repo, Selection, Dialogs, Toasts, StatusBarState, DataFolder, TipHost }
-export { HarnessState, AssessState, PlanState, MapsState, ActivityState, OperationsState, SkillsState, SettingsState, AboutState }
+export { HarnessState, AssessState, PlanState, MapsState, ActivityState, OperationsState, SkillsState, SettingsState, AboutState, CompareState }
 export { SettingsGeneralState, SettingsUpdatesState, SettingsActivityState, SettingsSkillsState, DetailState, EditorState }
 export { GraphFit, GraphFrame }
 export { TabsState }
@@ -155,6 +156,13 @@ export component AppWindow inherits Window {
                     Rectangle { vertical-stretch: 1; }
                     NavItem {
                         compact: !wide;
+                        icon: @image-url("icons/view-columns.svg");
+                        text: @tr("Compare");
+                        selected: Nav.page == 9;
+                        clicked => { Nav.navigate(9); }
+                    }
+                    NavItem {
+                        compact: !wide;
                         icon: @image-url("icons/cog-6-tooth.svg");
                         text: @tr("Settings");
                         selected: Nav.page == 7;
@@ -239,6 +247,7 @@ export component AppWindow inherits Window {
                     if Nav.page == 6: SkillsPage { }
                     if Nav.page == 7: SettingsPage { }
                     if Nav.page == 8: AboutPage { }
+                    if Nav.page == 9: ComparePage { }
                 }
                 // Below 640 px the navigation is a row of icons at the bottom; About stays reachable
                 // from the version in the status bar.
@@ -255,6 +264,7 @@ export component AppWindow inherits Window {
                         NavItem { compact: true; icon: @image-url("icons/bolt.svg"); text: @tr("Activity"); selected: Nav.page == 4; clicked => { Nav.navigate(4); } }
                         NavItem { compact: true; icon: @image-url("icons/command-line.svg"); text: @tr("Operations"); selected: Nav.page == 5; clicked => { Nav.navigate(5); } }
                         NavItem { compact: true; icon: @image-url("icons/puzzle-piece.svg"); text: @tr("Skills"); selected: Nav.page == 6; clicked => { Nav.navigate(6); } }
+                        NavItem { compact: true; icon: @image-url("icons/view-columns.svg"); text: @tr("Compare"); selected: Nav.page == 9; clicked => { Nav.navigate(9); } }
                         NavItem { compact: true; icon: @image-url("icons/cog-6-tooth.svg"); text: @tr("Settings"); selected: Nav.page == 7; clicked => { Nav.navigate(7); } }
                     }
                 }

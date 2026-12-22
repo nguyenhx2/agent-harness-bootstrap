@@ -1,7 +1,7 @@
 //! A comparison as `harness-view compare` prints it. Both forms are the same bytes for the same
 //! two folders: no time, no order that depends on the machine.
 
-use super::{filter, Comparison, Domain, Filter, Row, Side, State, Value};
+use super::{filter, Comparison, Domain, Filter, Property, Row, Side, State, Value};
 use serde_json::{json, Map, Value as Json};
 use std::fmt;
 
@@ -16,6 +16,15 @@ impl fmt::Display for Value {
             Value::Set(s) => f.write_str(&s.iter().map(String::as_str).collect::<Vec<_>>().join(", ")),
             Value::Unnamed(l) => f.write_str(&l.join("; ")),
             Value::Hash(h) => f.write_str(h.get(..12).unwrap_or(h)),
+            Value::Object(facts) if facts.is_empty() => f.write_str("present"),
+            Value::Object(facts) => {
+                let one = |(p, v): &(Property, Value)| match (p, v) {
+                    (Property::Enabled, _) => "disabled".to_string(),
+                    (Property::Tools, n) => format!("{n} tools"),
+                    (_, v) => v.to_string(),
+                };
+                f.write_str(&facts.iter().map(one).collect::<Vec<_>>().join(", "))
+            }
             Value::NotAssessed => f.write_str("not assessed"),
             Value::Unavailable => f.write_str("unavailable"),
         }
@@ -30,6 +39,7 @@ fn value_json(v: &Option<Value>) -> Json {
         Some(Value::Set(s)) => json!(s),
         Some(Value::Unnamed(l)) => json!(l),
         Some(Value::Text(s) | Value::Hash(s)) => json!(s),
+        Some(o @ Value::Object(_)) => json!(o.to_string()),
         // The row's `state` says which.
         Some(Value::NotAssessed | Value::Unavailable) => Json::Null,
     }

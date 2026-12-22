@@ -1,0 +1,590 @@
+// The Compare page (issue #108): what differs between the harnesses of two folders. First the two
+// folders, then what differs that matters, then every difference in the shared table, and the open
+// one with both sides next to each other. Filled from hv_core::view::compare. It only reads.
+
+import { Palette, LineEdit, CheckBox, Spinner } from "std-widgets.slint";
+import { ScrollView } from "../common/scroll.slint";
+import { Theme, Motion } from "../common/theme.slint";
+import { PageHeader } from "../common/card.slint";
+import { Btn, ActBtn, RowAction } from "../common/button.slint";
+import { InfoBar } from "../common/infobar.slint";
+import { Icon } from "../common/icon.slint";
+import { TipTrigger } from "../common/tip.slint";
+import { CountChip, StatusPill } from "../common/chip.slint";
+import { Picker, ChoiceItem } from "../common/picker.slint";
+import { DataTable, TableLine } from "../common/table.slint";
+import { DiffView, DiffRow } from "../parts/editors.slint";
+import { WindowSize } from "../globals.slint";
+
+export struct CompareSource {
+    // The value of its choice, "" while none is chosen.
+    value: string,
+    name: string,
+    path: string,
+    // 0 not chosen, 1 being read, 2 stopped, 3 read, 4 cannot be read.
+    status: int,
+    step: string,
+    problem: string,
+    score: string,
+}
+
+export struct CompareNotice {
+    tone: string,
+    title: string,
+    message: string,
+    refresh: bool,
+}
+
+export struct CompareHighlight {
+    text: string,
+    // A key of Theme.status-color.
+    tone: string,
+}
+
+export struct CompareChip {
+    key: string,
+    label: string,
+    means: string,
+    count: int,
+    on: bool,
+}
+
+export struct ComparePart {
+    label: string,
+    text: string,
+    // One token without a place to break: on one line, elided when the room ends.
+    whole: bool,
+}
+
+export struct CompareSide {
+    name: string,
+    file: string,
+    parts: [ComparePart],
+    can-show: bool,
+}
+
+export global CompareState {
+    // 0 a folder is to be chosen, 1 reading, 2 compared, 3 a folder cannot be read.
+    in property <int> status;
+    in property <string> message;
+    in property <CompareSource> a;
+    in property <CompareSource> b;
+    in property <[ChoiceItem]> choices;
+    in property <[CompareNotice]> notices;
+    in property <string> summary;
+    in property <string> score-difference;
+    in property <[CompareHighlight]> highlights;
+    in property <[CompareChip]> chips;
+    // The chosen state in a sentence.
+    in property <string> means;
+    in property <[ChoiceItem]> domains;
+    in property <string> domain;
+    in property <bool> everything;
+    in property <string> empty-text;
+    in-out property <string> search;
+    in property <[TableLine]> table-lines;
+    in property <[string]> table-widest;
+    in property <bool> table-grouped;
+    in property <int> table-sort: -1;
+    in property <bool> table-descending;
+    in property <int> table-page;
+    in property <int> table-pages: 1;
+    in property <int> table-total;
+    in property <int> table-matched;
+    // The open row.
+    in property <bool> has-detail;
+    in property <string> detail-key;
+    in property <string> detail-title;
+    in property <string> detail-about;
+    in property <string> detail-state;
+    in property <string> detail-tone;
+    in property <string> detail-means;
+    in property <string> detail-note;
+    in property <CompareSide> detail-a;
+    in property <CompareSide> detail-b;
+    in property <[DiffRow]> diff;
+
+    // The side is `true` for B in all of these.
+    callback choose(bool, string);
+    callback browse(bool);
+    callback read(bool);
+    callback stop(bool);
+    callback show-in(bool);
+    callback swap();
+    callback read-again();
+    callback look(int);
+    callback set-domain(string);
+    callback set-everything(bool);
+    callback select(string);
+    callback copy();
+    callback table-filter(string);
+    callback table-searched(string);
+    callback table-group(bool);
+    callback table-sort-by(int);
+    callback table-fold(string);
+    callback table-show-page(int);
+    callback table-clear();
+}
+
+component Card inherits Rectangle {
+    border-radius: Theme.radius-card;
+    border-width: 1px;
+    border-color: Theme.card-border;
+    background: Theme.card;
+    vertical-stretch: 0;
+}
+
+// One of the two folders: which it is, and how far its reading is.
+component SourceCard inherits Card {
+    in property <bool> b;
+    in property <CompareSource> source;
+    accessible-role: groupbox;
+    accessible-label: b ? @tr("Folder B") : @tr("Folder A");
+    VerticalLayout {
+        padding: Theme.space-3;
+        spacing: Theme.space-2;
+        alignment: start;
+        HorizontalLayout {
+            spacing: Theme.space-3;
+            Text {
+                text: root.b ? "B" : "A";
+                font-size: Theme.text-subtitle;
+                font-weight: Theme.weight-strong;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+            Picker {
+                horizontal-stretch: 1;
+                label: root.b ? @tr("Folder B") : @tr("Folder A");
+                placeholder: @tr("Choose a folder");
+                choices: CompareState.choices;
+                value: root.source.value;
+                enabled: CompareState.choices.length > 0;
+                chosen(v) => { CompareState.choose(root.b, v); }
+            }
+            Btn {
+                icon: @image-url("../icons/folder-open.svg");
+                tip: @tr("Choose another folder on this computer");
+                clicked => { CompareState.browse(root.b); }
+            }
+        }
+        if root.source.path != "": Text {
+            text: root.source.path;
+            font-family: Theme.mono-font;
+            font-size: Theme.text-caption;
+            color: Theme.muted-text;
+            wrap: word-wrap;
+        }
+        if root.source.status == 0: Text {
+            text: @tr("No folder chosen");
+            color: Theme.muted-text;
+        }
+        if root.source.status == 4: Text {
+            text: root.source.problem;
+            color: Theme.critical;
+            wrap: word-wrap;
+        }
+        if root.source.status > 0: HorizontalLayout {
+            spacing: Theme.space-2;
+            alignment: start;
+            if root.source.status == 1 && !Motion.reduce: Spinner {
+                width: 16px;
+                height: 16px;
+                indeterminate: true;
+                cross-axis-self-alignment: center;
+            }
+            if root.source.status != 4: Text {
+                text: root.source.status == 1 ? root.source.step : root.source.status == 2 ? @tr("Stopped") : @tr("Score {}", root.source.score);
+                font-weight: root.source.status == 3 ? Theme.weight-strong : Theme.weight-normal;
+                height: Theme.control-height;
+                vertical-alignment: center;
+            }
+            if root.source.status == 1: ActBtn {
+                text: @tr("Stop");
+                clicked => { CompareState.stop(root.b); }
+            }
+            if root.source.status == 2 || root.source.status == 4: ActBtn {
+                icon: @image-url("../icons/arrow-path.svg");
+                text: @tr("Read it again");
+                clicked => { CompareState.read(root.b); }
+            }
+        }
+    }
+}
+
+component SwapBtn inherits ActBtn {
+    icon: @image-url("../icons/arrows-right-left.svg");
+    tip: @tr("Swap A and B");
+    enabled: CompareState.a.status > 0 || CompareState.b.status > 0;
+    clicked => { CompareState.swap(); }
+}
+
+component Sources inherits VerticalLayout {
+    in property <bool> stack;
+    vertical-stretch: 0;
+    if !root.stack: HorizontalLayout {
+        spacing: Theme.space-2;
+        // The same width for both, whatever is in them.
+        SourceCard { min-width: 0px; preferred-width: 0px; horizontal-stretch: 1; b: false; source: CompareState.a; }
+        SwapBtn { cross-axis-self-alignment: center; }
+        SourceCard { min-width: 0px; preferred-width: 0px; horizontal-stretch: 1; b: true; source: CompareState.b; }
+    }
+    if root.stack: VerticalLayout {
+        spacing: Theme.space-2;
+        SourceCard { b: false; source: CompareState.a; }
+        HorizontalLayout {
+            alignment: center;
+            SwapBtn { }
+        }
+        SourceCard { b: true; source: CompareState.b; }
+    }
+}
+
+// What differs that matters: each line lists what it is about.
+component Summary inherits Card {
+    accessible-role: groupbox;
+    accessible-label: @tr("What differs that matters");
+    VerticalLayout {
+        padding: Theme.space-3;
+        spacing: Theme.space-3;
+        FlexboxLayout {
+            spacing-horizontal: Theme.space-4;
+            spacing-vertical: Theme.space-1;
+            Text {
+                text: CompareState.summary;
+                font-weight: Theme.weight-strong;
+                wrap: word-wrap;
+            }
+            if CompareState.score-difference != "": Text {
+                text: CompareState.score-difference;
+                color: Theme.muted-text;
+                wrap: word-wrap;
+            }
+        }
+        if CompareState.highlights.length > 0: FlexboxLayout {
+            spacing: Theme.space-2;
+            for h[i] in CompareState.highlights: ActBtn {
+                icon: h.tone == "critical" ? @image-url("../icons/exclamation-circle.svg")
+                    : h.tone == "caution" ? @image-url("../icons/exclamation-triangle.svg")
+                    : @image-url("../icons/information-circle.svg");
+                text: h.text;
+                clicked => { CompareState.look(i); }
+            }
+        }
+    }
+}
+
+component Search inherits LineEdit {
+    text <=> CompareState.search;
+    placeholder-text: @tr("Search the differences");
+    accessible-label: @tr("Search the differences");
+    edited(t) => { CompareState.table-searched(t); }
+}
+
+component Identical inherits CheckBox {
+    property <bool> on: CompareState.everything;
+    horizontal-stretch: 0;
+    text: @tr("Show what is identical");
+    checked: on;
+    changed on => { self.checked = self.on; }
+    toggled => { CompareState.set-everything(self.checked); }
+}
+
+component Group inherits CheckBox {
+    property <bool> on: CompareState.table-grouped;
+    horizontal-stretch: 0;
+    text: @tr("Group by kind");
+    checked: on;
+    changed on => { self.checked = self.on; }
+    toggled => { CompareState.table-group(self.checked); }
+}
+
+component Filters inherits VerticalLayout {
+    in property <bool> stack;
+    vertical-stretch: 0;
+    spacing: Theme.space-3;
+    FlexboxLayout {
+        spacing: Theme.space-2;
+        for c in CompareState.chips: CountChip {
+            text: c.label;
+            count: c.count;
+            on: c.on;
+            tip: c.means;
+            clicked => { CompareState.table-filter(c.key); }
+        }
+    }
+    if CompareState.means != "": Text {
+        text: CompareState.means;
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+    if root.stack: Search { }
+    HorizontalLayout {
+        spacing: Theme.space-4;
+        alignment: root.stack ? start : stretch;
+        if !root.stack: Search { horizontal-stretch: 1; }
+        Picker {
+            horizontal-stretch: 0;
+            label: @tr("Kind");
+            choices: CompareState.domains;
+            value: CompareState.domain;
+            searchable: false;
+            chosen(v) => { CompareState.set-domain(v); }
+        }
+        if !root.stack: Identical { }
+        if !root.stack: Group { }
+    }
+    if root.stack: FlexboxLayout {
+        spacing: Theme.space-3;
+        Identical { }
+        Group { }
+    }
+}
+
+component Differences inherits DataTable {
+    label: @tr("Differences");
+    columns: [
+        { title: @tr("Name"), gives: true },
+        { title: @tr("What is compared") },
+        { title: @tr("State"), mark: "state" },
+        { title: "A · " + CompareState.a.name, gives: true, hide-below: 720px },
+        { title: "B · " + CompareState.b.name, gives: true, hide-below: 720px },
+    ];
+    widest: CompareState.table-widest;
+    lines: CompareState.table-lines;
+    grouped: CompareState.table-grouped;
+    sort: CompareState.table-sort;
+    descending: CompareState.table-descending;
+    page: CompareState.table-page;
+    pages: CompareState.table-pages;
+    total: CompareState.table-total;
+    matched: CompareState.table-matched;
+    empty-text: CompareState.empty-text;
+    opens: true;
+    open-key: CompareState.detail-key;
+    open(k) => { CompareState.select(k); }
+    sort-by(i) => { CompareState.table-sort-by(i); }
+    fold(k) => { CompareState.table-fold(k); }
+    show-page(n) => { CompareState.table-show-page(n); }
+    clear => { CompareState.table-clear(); }
+}
+
+// One side of the open row.
+component SideBox inherits Card {
+    in property <bool> b;
+    in property <CompareSide> side;
+    accessible-role: groupbox;
+    accessible-label: (b ? "B · " : "A · ") + side.name;
+    VerticalLayout {
+        padding: Theme.space-3;
+        spacing: Theme.space-2;
+        alignment: start;
+        Text {
+            text: (root.b ? "B · " : "A · ") + root.side.name;
+            font-weight: Theme.weight-strong;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+        if root.side.file != "": Text {
+            text: root.side.file;
+            font-family: Theme.mono-font;
+            font-size: Theme.text-caption;
+            color: Theme.muted-text;
+            wrap: word-wrap;
+        }
+        for p in root.side.parts: VerticalLayout {
+            spacing: Theme.space-1;
+            if p.label != "": Text {
+                text: p.label;
+                font-size: Theme.text-caption;
+                color: Theme.muted-text;
+                wrap: word-wrap;
+            }
+            if !p.whole: Text {
+                text: p.text;
+                wrap: word-wrap;
+            }
+            if p.whole: token := Text {
+                text: p.text;
+                font-family: Theme.mono-font;
+                font-size: Theme.text-caption;
+                overflow: elide;
+                min-width: 0px;
+                over := TouchArea { }
+                TipTrigger {
+                    tip: p.text;
+                    hovered: over.has-hover;
+                    ax: token.absolute-position.x;
+                    ay: token.absolute-position.y;
+                    ah: token.height;
+                }
+            }
+        }
+        if root.side.can-show: HorizontalLayout {
+            alignment: start;
+            ActBtn {
+                icon: @image-url("../icons/share.svg");
+                text: root.b ? @tr("Show in B") : @tr("Show in A");
+                tip: @tr("Open {} and select this in its graph", root.side.name);
+                clicked => { CompareState.show-in(root.b); }
+            }
+        }
+    }
+}
+
+component Sides inherits VerticalLayout {
+    in property <bool> stack;
+    if !root.stack: HorizontalLayout {
+        spacing: Theme.space-2;
+        SideBox { min-width: 0px; preferred-width: 0px; horizontal-stretch: 1; b: false; side: CompareState.detail-a; }
+        SideBox { min-width: 0px; preferred-width: 0px; horizontal-stretch: 1; b: true; side: CompareState.detail-b; }
+    }
+    if root.stack: VerticalLayout {
+        spacing: Theme.space-2;
+        SideBox { b: false; side: CompareState.detail-a; }
+        SideBox { b: true; side: CompareState.detail-b; }
+    }
+}
+
+// The open row in full: beside the list in a wide window, in its place otherwise.
+component Difference inherits VerticalLayout {
+    in property <bool> stack;
+    in property <bool> beside;
+    spacing: Theme.space-3;
+    alignment: start;
+    if !root.beside: HorizontalLayout {
+        alignment: start;
+        Btn {
+            icon: @image-url("../icons/chevron-left.svg");
+            text: @tr("Back to the list");
+            clicked => { CompareState.select(""); }
+        }
+    }
+    HorizontalLayout {
+        spacing: Theme.space-3;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: Theme.space-1;
+            Text {
+                text: CompareState.detail-title;
+                font-size: Theme.text-subtitle;
+                font-weight: Theme.weight-strong;
+                wrap: word-wrap;
+            }
+            Text {
+                text: CompareState.detail-about;
+                color: Theme.muted-text;
+                wrap: word-wrap;
+            }
+        }
+        VerticalLayout {
+            alignment: start;
+            horizontal-stretch: 0;
+            RowAction {
+                icon: @image-url("../icons/clipboard-document-check.svg");
+                label: @tr("Copy this difference as text");
+                clicked => { CompareState.copy(); }
+            }
+        }
+        if root.beside: VerticalLayout {
+            alignment: start;
+            horizontal-stretch: 0;
+            RowAction {
+                icon: @image-url("../icons/x-mark.svg");
+                label: @tr("Close");
+                clicked => { CompareState.select(""); }
+            }
+        }
+    }
+    FlexboxLayout {
+        spacing-horizontal: Theme.space-3;
+        spacing-vertical: Theme.space-1;
+        cross-axis-alignment: center;
+        StatusPill {
+            status: CompareState.detail-tone;
+            label: CompareState.detail-state;
+            font-family: "";
+            min-width: self.preferred-width;
+        }
+        Text {
+            text: CompareState.detail-means;
+            wrap: word-wrap;
+        }
+    }
+    Sides { stack: root.stack; }
+    if CompareState.detail-note != "": Text {
+        text: CompareState.detail-note;
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+    if CompareState.diff.length > 0: DiffView { rows: CompareState.diff; }
+}
+
+export component ComparePage inherits Rectangle {
+    property <bool> stack: WindowSize.width < 760px;
+    property <bool> beside: WindowSize.width >= 1360px;
+    property <bool> compared: CompareState.status == 2;
+    // The open row takes the page where there is no room beside the list.
+    property <bool> alone: compared && CompareState.has-detail && !beside;
+    changed alone => { view.content-y = 0px; }
+    view := ScrollView {
+        content-width: self.visible-width;
+        VerticalLayout {
+            padding: root.stack ? Theme.space-4 : Theme.space-5;
+            spacing: Theme.space-4;
+            alignment: root.compared && !root.alone ? stretch : start;
+            if !root.alone: PageHeader {
+                vertical-stretch: 0;
+                title: @tr("Compare");
+                subtitle: @tr("What differs between the harnesses of two folders. Both are only read, and nothing is written.");
+            }
+            if !root.alone: Sources { stack: root.stack; }
+            for n in CompareState.notices: InfoBar {
+                severity: n.tone;
+                title: n.title;
+                message: n.message;
+                action-text: n.refresh ? @tr("Read both again") : "";
+                action => { CompareState.read-again(); }
+            }
+            if !root.compared: Card {
+                VerticalLayout {
+                    padding: Theme.space-5;
+                    spacing: Theme.space-3;
+                    Icon {
+                        height: Theme.space-5;
+                        width: self.height;
+                        cross-axis-self-alignment: center;
+                        tint: Theme.muted-text;
+                        source: CompareState.status == 3 ? @image-url("../icons/exclamation-circle.svg") : @image-url("../icons/view-columns.svg");
+                    }
+                    Text {
+                        text: CompareState.message;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            if root.compared && !root.alone: Summary { }
+            if root.compared && !root.alone: Filters { stack: root.stack; }
+            if root.compared && !root.alone: HorizontalLayout {
+                vertical-stretch: 1;
+                spacing: Theme.space-4;
+                Differences { horizontal-stretch: 1; preferred-width: 0px; }
+                if CompareState.has-detail: Rectangle {
+                    preferred-width: 0px;
+                    horizontal-stretch: 1;
+                    side := ScrollView {
+                        content-width: self.visible-width;
+                        VerticalLayout {
+                            alignment: start;
+                            // Clear of the scroll bar.
+                            padding-right: Theme.space-3;
+                            Difference { beside: true; }
+                        }
+                    }
+                }
+            }
+            if root.alone: Difference { stack: root.stack; }
+        }
+    }
+}

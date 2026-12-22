@@ -50,6 +50,8 @@ Only the icons the app uses are here.
 | chevron-double-down.svg | Graph toolbar: expand all | Heroicons |
 | chevron-double-up.svg | Graph toolbar: collapse all | Heroicons |
 | cpu-chip.svg | A vendor without an icon of its own | Heroicons |
+| view-columns.svg | Navigation: Compare; a folder tab: compare with another | Heroicons |
+| arrows-right-left.svg | Compare: swap A and B | Heroicons |
 
 ## Provider icons
 

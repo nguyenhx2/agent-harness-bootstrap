@@ -100,6 +100,8 @@ export component CountChip inherits Rectangle {
     in property <string> text;
     in property <int> count;
     in property <bool> on;
+    // What the count is of, on hover.
+    in property <string> tip;
     callback clicked;
     height: Theme.control-height;
     min-width: lay.preferred-width;
@@ -111,6 +113,7 @@ export component CountChip inherits Rectangle {
     background: on ? Palette.accent-background.with-alpha(0.14) : touch.pressed ? Theme.control-pressed : touch.has-hover ? Theme.control-hover : Theme.control-fill;
     accessible-role: button;
     accessible-label: text + " " + count;
+    accessible-description: tip;
     accessible-checkable: true;
     accessible-checked: on;
     accessible-action-default => { root.clicked(); }
@@ -153,6 +156,13 @@ export component CountChip inherits Rectangle {
         border-width: Theme.focus-ring-width;
         border-radius: root.border-radius;
         border-color: Theme.focus-ring;
+    }
+    TipTrigger {
+        tip: root.tip;
+        hovered: touch.has-hover;
+        ax: root.absolute-position.x;
+        ay: root.absolute-position.y;
+        ah: root.height;
     }
 }
 

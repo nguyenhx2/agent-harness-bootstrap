@@ -15,6 +15,12 @@ pub fn txt(text: impl AsRef<str>) -> SharedString {
     SharedString::from(hv_core::view::text::unbroken(text.as_ref()))
 }
 
+/// A text with a path in it, for a `Text` that wraps: it breaks after a `\\` as it does after a
+/// `/`, and not between a drive and its first folder. The break is a zero-width space.
+pub fn path(text: impl AsRef<str>) -> SharedString {
+    SharedString::from(txt(text).replace('\\', "\\\u{200b}").replace(":\\\u{200b}", ":\u{2060}\\\u{200b}"))
+}
+
 /// Several texts to be drawn, as `txt` does each.
 pub fn texts(list: &[String]) -> Vec<SharedString> {
     list.iter().map(txt).collect()

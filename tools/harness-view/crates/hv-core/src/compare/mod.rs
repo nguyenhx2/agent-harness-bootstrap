@@ -188,6 +188,8 @@ pub enum Value {
     Unnamed(Vec<String>),
     /// SHA-256 of a file's bytes with CRLF read as LF.
     Hash(String),
+    /// What is worth knowing of an object only one folder has.
+    Object(Vec<(Property, Value)>),
     /// The rule or category does not apply to this repository.
     NotAssessed,
     /// The folder, or the file the value comes from, could not be read.
@@ -306,6 +308,14 @@ pub struct Summary {
 }
 
 impl Summary {
+    /// The summary of `rows`, which are in the order of `diff`.
+    pub fn of(rows: &[Row], score_a: Option<i64>, score_b: Option<i64>) -> Summary {
+        let mut s = Summary { score_a, score_b, score_difference: score_a.zip(score_b).map(|(x, y)| y - x), ..Summary::default() };
+        for object in rows.chunk_by(|x, y| (x.domain, &x.object) == (y.domain, &y.object)) {
+            *s.domains.entry(object[0].domain).or_default().0.entry(object_state(object)).or_insert(0) += 1;
+        }
+        s
+    }
     pub fn total(&self, s: State) -> usize {
         self.domains.values().map(|c| c.of(s)).sum()
     }
@@ -360,7 +370,6 @@ pub fn diff(a: &Side, b: &Side) -> Comparison {
     let mut out = Comparison::default();
     let objects = matched(da.map_or(&none, |d| &d.objects), db.map_or(&none, |d| &d.objects));
     for ((domain, id), pair) in objects {
-        let from = out.rows.len();
         let row = |label: &[String; 2]| Row {
             domain: *domain,
             object: id.clone(),
@@ -407,12 +416,8 @@ pub fn diff(a: &Side, b: &Side) -> Comparison {
                 out.rows.push(Row { a: other, b: Some(y.summary()), state, place_b: Some(y.place.clone()), ..row(&y.label) });
             }
         }
-        let state = object_state(&out.rows[from..]);
-        *out.summary.domains.entry(*domain).or_default().0.entry(state).or_insert(0) += 1;
     }
-    out.summary.score_a = da.and_then(|d| d.overall);
-    out.summary.score_b = db.and_then(|d| d.overall);
-    out.summary.score_difference = out.summary.score_a.zip(out.summary.score_b).map(|(x, y)| y - x);
+    out.summary = Summary::of(&out.rows, da.and_then(|d| d.overall), db.and_then(|d| d.overall));
     out
 }
 

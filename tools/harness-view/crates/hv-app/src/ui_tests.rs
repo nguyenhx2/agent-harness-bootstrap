@@ -812,3 +812,67 @@ fn a_skill_is_asked_for_by_its_folder_and_not_by_the_path_shown() {
     let Some(Job::Plan { copies, .. }) = jobs.try_iter().find(|j| matches!(j, Job::Plan { .. })) else { panic!("no plan was asked for") };
     assert_eq!(copies, [(row.place, row.skill_id)]);
 }
+
+#[test]
+fn a_comparison_is_narrowed_opened_and_followed_through_hv_core() {
+    use hv_core::view::compare::{Msg, Page};
+    let (_sb, ui, rx) = window();
+    crate::app::wire_shell(&ui, &Ctx { tx: channel().0 }, false);
+    let show = |name: &str| {
+        let presets = <Page as hv_core::view::PageView>::presets();
+        let v = presets.iter().find(|(n, _)| *n == name).unwrap().1();
+        crate::state::with(|st| crate::pages::compare::apply(&ui, st, v));
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(50));
+    };
+    // The folders of a preset are nowhere, so the readings answer too: those are left out.
+    let sent = || -> Vec<String> {
+        rx.try_iter()
+            .filter_map(|m| match m.cmd {
+                Cmd::Page(PageMsg::Compare(m)) => Some(match m {
+                    Msg::Look(n) => format!("look {n}"),
+                    Msg::Table(m) => format!("{m:?}"),
+                    Msg::Select(k) => format!("select {k}"),
+                    Msg::Swap => "swap".into(),
+                    _ => return None,
+                }),
+                Cmd::Show { root, node } => Some(format!("show {node} in {}", root.display())),
+                _ => None,
+            })
+            .collect()
+    };
+    let button = |label: &str| element(&ui, AccessibleRole::Button, &unbroken(label)).invoke_accessible_default_action();
+    let size = |w: f32| {
+        ui.window().set_size(slint::LogicalSize::new(w, 900.0));
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(50));
+    };
+    ui.global::<crate::Nav>().set_page(PageId::Compare.index());
+    size(1440.0);
+    show("normal");
+    sent();
+    button("1 high finding only in A");
+    button("Only in A 3");
+    button("Swap A and B");
+    assert_eq!(sent(), ["look 0", "Filter(\"only in A\")", "swap"]);
+    // A line says all of itself, and opens.
+    let line = ui.global::<crate::CompareState>().get_table_lines().iter().find(|l| l.key.ends_with("app-dev\u{1f}tools")).unwrap();
+    assert!(line.spoken.contains(&unbroken("app-dev, Tools, Changed")));
+    element(&ui, AccessibleRole::ListItem, &line.spoken).invoke_accessible_default_action();
+    assert_eq!(sent(), [format!("select {}", line.key)]);
+
+    // Beside the list where there is room, in its place where there is none.
+    show("detail");
+    let table = || ElementHandle::find_by_accessible_label(&ui, "Differences").any(|e| e.accessible_role() == Some(AccessibleRole::Table));
+    assert!(table() && shown(&ui, AccessibleRole::Button, "Close"));
+    size(1024.0);
+    assert!(!table());
+    button("Show in B");
+    button("Back to the list");
+    assert_eq!(sent(), ["show agent:app-dev in /home/user/work/docs-site", "select "]);
+
+    // The strip's button speaks for its own tab, and the page opens.
+    crate::app::handle(&ui, Out::Tabs { tabs: vec![tab(1, "one"), tab(2, "two")], active: Some(TabId(2)) });
+    ui.global::<crate::Nav>().set_page(0);
+    ui.global::<crate::TabsState>().invoke_compare("2".into());
+    let mail = rx.try_iter().find(|m| matches!(m.cmd, Cmd::Page(PageMsg::Compare(Msg::With)))).expect("the comparison is asked for");
+    assert_eq!((mail.tab, ui.global::<crate::Nav>().get_page()), (Some(TabId(2)), PageId::Compare.index()));
+}

@@ -34,6 +34,8 @@ export global TabsState {
     callback open();
     callback activate(string);
     callback close(string);
+    // Compare this folder with another.
+    callback compare(string);
     // To this place in the order, from 0.
     callback move(string, int);
     callback reopen();
@@ -58,6 +60,12 @@ export component TabStrip inherits Rectangle {
                     : t.changed ? @tr("{} (changed)", t.name) : t.name;
                 tip: t.failed != "" ? t.failed : t.path;
                 clicked => { TabsState.activate(t.id); }
+            }
+            if t.active: ActBtn {
+                kind: "subtle";
+                icon: @image-url("icons/view-columns.svg");
+                tip: @tr("Compare {} with another folder", t.name);
+                clicked => { TabsState.compare(t.id); }
             }
             ActBtn {
                 kind: "subtle";

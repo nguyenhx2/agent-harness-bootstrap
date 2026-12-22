@@ -150,7 +150,7 @@ pub fn run(path: Option<PathBuf>) -> Result<(), slint::PlatformError> {
 }
 
 /// The callbacks of the shell: navigation, the title row, the repository dialog, confirmations.
-fn wire_shell(ui: &AppWindow, ctx: &Ctx, live: bool) {
+pub(crate) fn wire_shell(ui: &AppWindow, ctx: &Ctx, live: bool) {
     let weak = ui.as_weak();
     let c = ctx.clone();
     ui.global::<Nav>().on_navigate(move |i| {
