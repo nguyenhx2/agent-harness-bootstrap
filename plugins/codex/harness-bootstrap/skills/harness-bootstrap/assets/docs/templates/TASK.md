@@ -21,13 +21,17 @@ owner: <agent>
 deps: <TASK-NNN, TASK-NNN, or "-">
 # Optional. Set only when status: Blocked AND the blocker needs a human DECISION rather than more
 # agent work - a policy call, a requirement trade-off, an owner-only trigger. Value is the reason. board-check.py rejects human_gate on any status other than
-# Blocked, and the orchestrator's session-start scan lists human_gate rows before ordinary
+# Blocked, and {{#IF_TEAM_PACK}}the orchestrator's session-start scan{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}`task.py resume`{{/IF_TEAM_PACK}} lists human_gate rows before ordinary
 # Active/Blocked ones. Omit the field entirely on a task that has never needed it.
 # human_gate: <reason>
-# Dispatch attempts so far. The orchestrator increments this on every dispatch of this task and
+{{#IF_TEAM_PACK}}# Dispatch attempts so far. The orchestrator increments this on every dispatch of this task and
 # stops at 3: after two failed re-dispatches the task goes Blocked and escalates to the user
 # (orchestrator.md, Supervise). This is the counter that makes "retry forever" impossible to do silently.
-attempts: 0
+{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}# Failed attempts so far. After each one run `task.py attempt TASK-NNN --reason <infra|scope|env>
+# --note "..."`. `scope` counts here, and the next attempt must change something: the same attempt
+# again is a loop, not a retry. `infra` may retry as it was. `env` blocks the task at once. At 3 the
+# task goes Blocked and escalates to the user: "retry forever" cannot happen silently.
+{{/IF_TEAM_PACK}}attempts: 0
 priority: <P0 | P1 | P2>
 phase: <phase number in docs/tasks/master-plan.md, or "-">
 created: <YYYY-MM-DD>

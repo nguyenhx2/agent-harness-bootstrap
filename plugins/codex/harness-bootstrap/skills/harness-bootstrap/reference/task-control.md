@@ -2,7 +2,7 @@
 
 The procedure and the canonical state machine. `.claude/rules/task-tracking.md` (loaded every
 session) says WHERE state lives; the orchestrator and that rule link here and never restate it.
-The main session drives registered work itself; the opt-in `orchestrator` drives it only on a
+The main session drives registered work itself; the opt-in `orchestrator` (flag `team_pack`) drives it only on a
 multi-domain mission the user asked it for, and "the driver" below is whichever of the two runs.
 
 ## The state machine (canonical - defined here, once)
@@ -38,7 +38,8 @@ Before creating any task:
    planning** - dispatch the decision seats (`strategist`, after `researcher` for evidence, where
    fielded) BEFORE implementation tasks, and record stack-affecting outcomes in an ADR first. A
    decision resting on an UNMEASURED assumption gets a timeboxed measurement spike first.
-4. Dispatch `spec-guardian` to verify scope and acceptance criteria before any implementation task.
+4. Run `/spec-lock` (with the team pack, dispatch `spec-guardian`) to verify scope and acceptance
+   criteria before any implementation task.
 5. Escalate to the owner - never decide silently - on an owner-only trigger: a spec or ADR
    amendment, a new data-egress path, a change to rules/agents/hooks/settings or an Accepted ADR, a
    release, or one requirement that can only be met by violating another (the owner makes that trade).
@@ -191,7 +192,8 @@ when in doubt, serialize.
 ## Merging and conflict resolution
 
 The dangerous merge is not one that errors but one that SUCCEEDS and silently **drops** commits.
-`merge-manager`, if fielded, carries these rules; otherwise the orchestrator applies them.
+`merge-manager`, if fielded, carries these rules; otherwise the user merges and the driver applies them
+to the queue it hands over.
 
 **One merger, serialized.** One actor merges to the mainline, one branch at a time, each merge
 recomputed against the CURRENT tip. The orchestrator SEQUENCES the queue so PRs touching the same

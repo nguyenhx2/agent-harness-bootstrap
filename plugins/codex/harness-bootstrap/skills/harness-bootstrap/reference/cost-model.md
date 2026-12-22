@@ -55,8 +55,8 @@ Always set it on a seat anyway: an unset `effort:` is whatever the session happe
 | `xhigh` | The hardest coding and agentic work: a cross-cutting refactor, a root-cause hunt | Do **not** reach for it reflexively |
 | `max` | Effectively never, in a generated roster | Prone to overthinking, diminishing returns. Reserve for a human deciding a specific hard case |
 
-**Dev seats run at `medium`.** A `<domain>-dev` seat works against a settled contract: in the
-Guarded flow `spec-guardian` has locked the criteria and the design names modules, interfaces and
+**Dev seats (team pack) run at `medium`.** A `<domain>-dev` seat works against a settled contract: in the
+Guarded flow the criteria are locked first and the design names modules, interfaces and
 edge cases; in Direct work the change is one reversible module. The brief supplies the judgment, and
 the anti-loop rule re-dispatches the third attempt one `effort:` tier higher (`task-control.md`).
 Raise a dev seat to `high` only when its attempts show it (repeated `scope` failures on clear

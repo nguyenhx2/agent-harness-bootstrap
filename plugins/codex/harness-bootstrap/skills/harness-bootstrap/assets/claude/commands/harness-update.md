@@ -53,7 +53,19 @@ Procedure:
 {{/IF_PLUGIN}}{{#IF_PLUGIN}}     (`/harness-bootstrap:board-audit`), then delete the seat file. To park a seat reversibly
      instead of deleting it, use `/harness-bootstrap:harness-toggle` - it quarantines the file
      under `.claude/disabled/agents/` and records why.
-{{/IF_PLUGIN}}4. **Respect the toggle state.** If `.claude/disabled.json` exists, run
+{{/IF_PLUGIN}}   - **Team pack or lean.** Since 2.0 {{^IF_PLUGIN}}{{#IF_PURPOSE_CODE}}a code harness installs only the reviewer by default{{/IF_PURPOSE_CODE}}{{^IF_PURPOSE_CODE}}the orchestrator is opt-in{{/IF_PURPOSE_CODE}}{{/IF_PLUGIN}}{{#IF_PLUGIN}}a code harness installs only the reviewer by default{{/IF_PLUGIN}}; the seats an
+     older harness got are the opt-in `team_pack` flag. When step 2 prints `Roster kept:`, no seat
+     was changed. Ask once which roster to record; keeping it is the default, and no answer means keep:
+     - **Keep**: add `team_pack` to the flags in `vars.json`. Nothing else changes.
+     - **Move to lean**: check that no Active task names a pack seat as owner, take `merge_gate`
+       out of `vars.json`, then run step 2's command with `--prune team_pack` (`team_pack,merge_gate`
+       if that was set), first with `--dry-run`, and show the list. Unedited seat files are removed
+       and their replacements added. An edited one is a `CONFLICT` and stays: move what the team
+       added into its new home, then delete the file. Seats the team wrote are never touched.
+     - **Opt in later**: add `team_pack` (and `solo_review` to keep one reviewer) and run step 2. The
+       files that name the roster come back as `CONFLICT`: take the new text where nobody edited them.
+{{^IF_PLUGIN}}{{#IF_PURPOSE_CODE}}{{/IF_PLUGIN}}     - **Two review seats, no pack**: add `split_review` and run with `--prune solo_review`.
+{{^IF_PLUGIN}}{{/IF_PURPOSE_CODE}}{{/IF_PLUGIN}}4. **Respect the toggle state.** If `.claude/disabled.json` exists, run
    `{{PY}} .claude/scripts/harness-toggle.py reapply` after resolving conflicts - a `--force`
    overwrite or a hand edit can resurrect a deliberately disabled control; `reapply` re-quarantines
    it and re-strips its `settings.json` registration.

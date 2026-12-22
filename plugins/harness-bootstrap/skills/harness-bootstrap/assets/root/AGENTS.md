@@ -80,13 +80,14 @@ here.
 Dispatch, then **wait for the report and check it** (`git diff --stat`, the task file) before your
 final answer. Never end a turn with a subagent still running: a background result nobody verified is
 lost work. A seat that can write (its `tools:` grants Edit or Write) is not dispatched by default:
-the user can name one, and the orchestrator uses them.
+the user can name one{{#IF_TEAM_PACK}}, and the orchestrator uses them{{/IF_TEAM_PACK}}.
 
-**The orchestrator is opt-in.** It runs only when the user asks for it, for a mission across several
+{{#IF_TEAM_PACK}}**The orchestrator is opt-in.** It runs only when the user asks for it, for a mission across several
 domains or repositories. No tier routes to it.
 
-{{#IF_PURPOSE_CODE}}The Guarded gate for code, none of it optional (`/implement-fr FR-NN` for a new FR): `spec-guardian`
-locks the scope, you implement against the locked criteria ({{#IF_TESTS}}{{#IF_TDD}}test-first{{/IF_TDD}}{{^IF_TDD}}tests in the same change{{/IF_TDD}}{{/IF_TESTS}}{{^IF_TESTS}}verified by hand against each criterion{{/IF_TESTS}}),
+{{/IF_TEAM_PACK}}{{#IF_PURPOSE_CODE}}The Guarded gate for code, none of it optional (`/implement-fr FR-NN` for a new FR): {{#IF_TEAM_PACK}}`spec-guardian`
+locks the scope{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}lock the scope
+with `/spec-lock`{{/IF_TEAM_PACK}}, you implement against the locked criteria ({{#IF_TESTS}}{{#IF_TDD}}test-first{{/IF_TDD}}{{^IF_TDD}}tests in the same change{{/IF_TDD}}{{/IF_TESTS}}{{^IF_TESTS}}verified by hand against each criterion{{/IF_TESTS}}),
 then the branch gate runs before the {{PR_OR_MR}} is opened. **The gate runs once, on the branch,
 not after each step:** `/review-changes` - {{#IF_TESTS}}the suites, {{/IF_TESTS}}{{#IF_SOLO_REVIEW}}`reviewer` (code quality and security in one pass){{/IF_SOLO_REVIEW}}{{^IF_SOLO_REVIEW}}`code-reviewer` and `security-reviewer`{{/IF_SOLO_REVIEW}}, and `/secret-scan`
 over the whole branch diff.

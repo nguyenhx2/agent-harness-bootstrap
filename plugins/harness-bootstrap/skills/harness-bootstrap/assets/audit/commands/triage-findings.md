@@ -14,7 +14,7 @@ of every repo in the workspace.
    `code-reviewer` according to the finding type{{/IF_SOLO_REVIEW}}. A rejected finding is set to
    `status: False-positive` and KEEPS the reasoning in its file. Nothing is deleted: the next scan
    will raise it again, and the recorded reasoning is what stops the team from re-triaging it.
-2. Confirmed findings get a severity on the project scale, then `spec-guardian` anchors each one:
+2. Confirmed findings get a severity on the project scale, then {{#IF_TEAM_PACK}}`spec-guardian` anchors{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}the seat of step 1 anchors{{/IF_TEAM_PACK}} each one:
    `standard`, `standard_version`, and `requirement_id`, all taken from the verified standards
    table.
 

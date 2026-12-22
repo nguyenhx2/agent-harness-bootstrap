@@ -130,14 +130,14 @@ the place to save money ([`cost-model.md`](cost-model.md)).
 
 | Agent | Role |
 |---|---|
-| `orchestrator` | Routes scan/triage/review missions; owns the task loop; never analyses code itself |
+| `orchestrator` (`team_pack`) | Routes scan/triage/review missions; owns the task loop; never analyses code itself. Without the pack the main session does this |
 | `<repo>-auditor` (one per repo) | Deep manual review: architecture, authz, data flows, stack risk. Scope = its repo dir, read-only. Findings under `docs/findings/<repo>/` |
 | `sast-runner` | Runs the pinned scanner containers, normalizes into `docs/findings/raw/`, dedupes. Never judges severity |
-| `security-reviewer` | Cross-repo security judgment: triage severity, confirm or reject scanner findings, map to requirement IDs |
+| `reviewer` (or `security-reviewer`) | Cross-repo security judgment: triage severity, confirm or reject scanner findings, map to requirement IDs. Anchors every finding to a verified `standard + version + requirement_id`; rejects bare or unverified IDs |
 | `perf-reviewer` | Performance findings |
-| `code-reviewer` | Maintainability and quality findings |
-| `spec-guardian` | RE-PURPOSED: anchors every finding to a verified `standard + version + requirement_id`; rejects bare or unverified IDs |
-| `debugger` | Reproduces suspected issues read-only - a PoC in scratch space, never in the repo |
+| `reviewer` (or `code-reviewer`) | Maintainability and quality findings |
+| `spec-guardian` (`team_pack`) | RE-PURPOSED: takes over the anchoring from the reviewer |
+| `debugger` (`team_pack`) | Reproduces suspected issues read-only - a PoC in scratch space, never in the repo. Without the pack: the `debug` skill, up to its proposed fix |
 | `history-tracker` | Curates the run archive; in an audit the audit trail is part of the deliverable |
 
 **Intentionally unfilled seats** (`roster.md`'s completeness check requires each to be named):
@@ -145,9 +145,9 @@ the place to save money ([`cost-model.md`](cost-model.md)).
 | Unfilled or idle seat | Covered by |
 |---|---|
 | Implementer (`<domain>-dev`) | THE USER applies all fixes, in the product repos |
-| `devops` (installed but idle) | The user or the product teams; agents never touch CI or infra state. The seat file ships (it is unconditional) but the routing table gives it no audit missions |
-| `qa-test` | The user's test suites verify fixes; agents only re-scan - verification, not testing (not installed unless `tests` is set) |
-| `ba-analyst`, `merge-manager` (installed but idle) | No requirements elicitation and no merges happen in a read-only audit; the routing table gives them no missions |
+| `devops` (idle with the pack) | The user or the product teams; agents never touch CI or infra state. The routing table gives it no audit missions |
+| `qa-test` | The user's test suites verify fixes; agents only re-scan - verification, not testing (not installed unless `team_pack` and `tests` are set) |
+| `ba-analyst`, `merge-manager` (idle with the pack) | No requirements elicitation and no merges happen in a read-only audit; the routing table gives them no missions |
 | DB trio | Nobody. No schema or data work exists in a read-only audit; schema RISKS are findings owned by the repo's auditor |
 
 The manifest installs `history-tracker` under `long` OR `audit`, so it is fielded here without `long`.
@@ -157,7 +157,7 @@ The manifest installs `history-tracker` under `long` OR `audit`, so it is fielde
 An agent never fixes a finding in place:
 
 ```
-finding (scanner or manual) -> severity (security-reviewer) -> requirement ID (spec-guardian)
+finding (scanner or manual) -> severity (reviewer) -> requirement ID (reviewer)
   -> task registration (/new-task + master-plan row, task status Planned)
   -> USER fixes in the product repo
   -> re-scan / re-review verifies (finding status Fixed -> Verified; its `verified:` date is set)
@@ -171,7 +171,7 @@ and registers new findings; `/triage-findings` walks unreviewed ones through sev
 anchoring and registration.
 
 **Convergence -> census.** When two independently dispatched agents hit the same defect CLASS, the
-orchestrator registers a census task: one focused enumeration of that pattern across every repo in
+driver (the main session, or the orchestrator) registers a census task: one focused enumeration of that pattern across every repo in
 scope, so the class closes with a known blast radius instead of "at least two".
 
 ## Reporting rules

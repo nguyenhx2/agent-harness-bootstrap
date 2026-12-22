@@ -8,8 +8,9 @@ Scaffold specification section **$1**.
 If $1 is empty, list which of the standard sections are missing from `docs/specs/` and ask which
 one to write.
 
-1. Dispatch the `ba-analyst` agent, following the spec-builder skill conventions and the existing
-   numbering in `docs/specs/`. Do not invent a parallel structure.
+1. {{#IF_TEAM_PACK}}Dispatch the `ba-analyst` agent, following the spec-builder skill conventions and the existing
+   numbering in `docs/specs/`.{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}Write it in this session, inside `docs/` only, following the spec-builder skill conventions, the
+   existing numbering in `docs/specs/` and `.claude/rules/docs-workflow.md`.{{/IF_TEAM_PACK}} Do not invent a parallel structure.
 2. Derive the content from the PRDs, the codebase, and the user's answers. Never hand-invent a
    requirement: an unanswered question is recorded as an open question, not filled with a plausible
    guess. A fabricated requirement is worse than a missing one, because it looks settled.

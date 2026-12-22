@@ -58,11 +58,19 @@ Procedure:
 
 How agents use it:
 
-- The **orchestrator** reads the target module's row before dispatch: its "Used by" list is the
+{{^IF_PLUGIN}}{{#IF_TEAM_PACK}}- The **orchestrator** reads the target module's row before dispatch: its "Used by" list is the
   blast radius the brief names and the review includes.
 - A **dev agent** does not need to read it: the hook speaks up when an edit crosses a line the map
   does not list, and the agent then stops and reports instead of shipping the edge.
-- `/board-audit` treats a failing `--check` as a finding.
+{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}- **Before a change to a module**, read its row: its "Used by" list is the blast radius the change
+  checks and the review brief names.
+- **While editing** there is no need to read it: the hook speaks up when an edit crosses a line the
+  map does not list. Stop there and settle the edge instead of shipping it.
+{{/IF_TEAM_PACK}}{{/IF_PLUGIN}}{{#IF_PLUGIN}}- **Before a change to a module**, read its row: its "Used by" list is the blast radius the change
+  checks and the review brief names.
+- **While editing** there is no need to read it: the hook speaks up when an edit crosses a line the
+  map does not list. Stop there and settle the edge instead of shipping it.
+{{/IF_PLUGIN}}- `/board-audit` treats a failing `--check` as a finding.
 
 Limits, stated honestly: edges are static imports resolved to repo paths - relative paths,
 workspace package names (`package.json`, `go.mod`, `Cargo.toml`), Rust `crate::`, `super::` and
