@@ -200,6 +200,11 @@ fn the_detail_says_what_only_each_side_has_and_waits_for_the_files_of_its_own_ro
 
     let d = t.give(Msg::Select(content.clone())).detail.unwrap();
     let (fa, fb) = d.files.expect("the files are asked for");
+    // A place outside the folder is not read, whatever names it.
+    std::fs::write(sb.dir.join("secret.md"), "x").unwrap();
+    let mut row = t.s.result.as_ref().unwrap().rows.iter().find(|r| key(r) == content).unwrap().clone();
+    row.place_b.as_mut().unwrap().file = Some("../secret.md".into());
+    assert_eq!(files(&row, &t.s), None);
     let read = |p: &Path| std::fs::read_to_string(p).unwrap();
     let texts = (read(&fa), read(&fb));
     let v = t.give(Msg::Texts { key: "another row".into(), texts: Ok(("x".into(), "y".into())) });

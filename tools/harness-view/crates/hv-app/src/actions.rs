@@ -232,7 +232,7 @@ pub fn run(ui: &AppWindow, e: &Entry) {
         }
         Act::Fit => {
             let g = ui.global::<Menus>();
-            g.set_fits(g.get_fits() + 1);
+            g.set_graph_fits(g.get_graph_fits() + 1);
         }
         Act::ArrangeAgain => harness.invoke_arrange(),
         Act::ExpandAll => harness.invoke_fold_all(false),

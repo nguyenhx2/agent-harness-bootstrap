@@ -707,7 +707,9 @@ fn files(r: &Row, state: &State) -> Option<(PathBuf, PathBuf)> {
         if r.domain == Domain::Hooks {
             rel.set_extension(if r.property == Some(Property::ContentPs1) { "ps1" } else { "sh" });
         }
-        Some(s.folder.as_ref()?.join(rel))
+        // A link that leads out of the folder is not followed.
+        let folder = s.folder.as_ref()?;
+        crate::contain::within_root(folder, &folder.join(rel)).ok()
     };
     Some((file(&state.a, &r.place_a)?, file(&state.b, &r.place_b)?))
 }

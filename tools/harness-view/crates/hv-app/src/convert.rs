@@ -30,3 +30,13 @@ pub fn texts(list: &[String]) -> Vec<SharedString> {
 pub fn int(v: i64) -> i32 {
     v.clamp(i32::MIN as i64, i32::MAX as i64) as i32
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_path_breaks_after_its_folders_and_not_after_the_drive() {
+        let p = super::path("C:\\work\\my-repo has no .claude/ folder");
+        assert_eq!(p.as_str(), "C:\u{2060}\\\u{200b}work\\\u{200b}my\u{2011}repo has no .claude/ folder");
+        assert_eq!(super::path("/home/user/work"), "/home/user/work");
+    }
+}
