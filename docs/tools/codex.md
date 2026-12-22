@@ -63,7 +63,9 @@ Until both are done the guards are present and inert. Check this before concludi
 
 The hooks are the same `.sh` (or `.ps1`) files; nothing is rewritten. Codex registers a bare command
 string, so the porter resolves the interpreter (`bash`, `pwsh` or `powershell`) on the machine it
-runs on.
+runs on. Codex runs it in the session's current directory and names no project folder, so each command
+first asks git for the way up to the repository root (`git rev-parse --show-cdup`). The harness must
+sit at the root of its git repository for that; outside git, start Codex in the project root.
 
 ## What enforces vs. what is advice-only
 

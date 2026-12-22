@@ -413,7 +413,7 @@ Evidence it recurs: 4 release-note rewrites in the session logs. Create it? [yes
    ハーネスは、その前に一度、変えずに実行)。誰も編集していない
    ファイルは新しい内容になり (`UPDATED`)、編集したファイルは `CONFLICT` になって上書きされません。見分ける
    根拠は、コミットしておく記録 `.claude/harness.json` です。唯一の追加的な例外が `settings.json` で、このバージョンが配布するのにファイルに
-   登録のないフックを登録し (`MERGED`)、あなたが書いたものは変えず、`.claude/disabled.json` にあるものは戻さず、
+   登録のないフックを登録し (`MERGED`)、相対パスで登録された同梱フックをプロジェクトのルートから始まる形に直し、あなたが書いたものは変えず、`.claude/disabled.json` にあるものは戻さず、
    2 回目は何も足しません。
 3. 無効にしたものがあれば `harness-toggle.py reapply` を実行します。
 4. 導入時に記録した移植先 (`target_cursor`、`target_codex`) に `port.py` で移植し直します。聞き直しはしません。

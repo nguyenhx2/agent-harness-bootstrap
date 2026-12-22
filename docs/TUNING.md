@@ -421,7 +421,8 @@ Presets per stack: [`gate-presets.md`](../harness-bootstrap/reference/gate-prese
    edited gets the new text (`UPDATED`); one you edited comes back as `CONFLICT` and is not
    overwritten. The scaffolder tells them apart by its record, `.claude/harness.json`, which you
    commit. `settings.json` is the one additive exception:
-   hooks this version ships but the file lacks are registered (`MERGED`), nothing you wrote changes,
+   hooks this version ships but the file lacks are registered (`MERGED`), a shipped hook registered
+   with a relative path is made to start from the project root, nothing you wrote changes,
    nothing in `.claude/disabled.json` comes back, and a second run adds nothing.
 3. Runs `harness-toggle.py reapply` if anything is disabled.
 4. Re-ports to the targets intake recorded (`target_cursor`, `target_codex`) with `port.py`, without
