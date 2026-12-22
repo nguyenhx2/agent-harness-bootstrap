@@ -1,6 +1,6 @@
 //! Settings, General: language (applied at once, without a restart), theme, renderer, data folder.
 
-use crate::convert::s;
+use crate::convert::{s, txt};
 use crate::pages::Ctx;
 use crate::state::UiState;
 use crate::worker::Cmd;
@@ -51,12 +51,12 @@ pub fn apply(ui: &AppWindow, st: &mut UiState, v: View) {
     st.settings.language_codes = v.languages.iter().map(|c| c.value.clone()).collect();
     st.settings.theme_codes = v.themes.iter().map(|c| c.value.clone()).collect();
     st.settings.renderer_codes = v.renderers.iter().map(|c| c.value.clone()).collect();
-    st.settings.languages.sync(v.languages.iter().map(|c| s(&c.label)).collect());
-    st.settings.themes.sync(v.themes.iter().map(|c| s(&c.label)).collect());
-    st.settings.renderers.sync(v.renderers.iter().map(|c| s(&c.label)).collect());
+    st.settings.languages.sync(v.languages.iter().map(|c| txt(&c.label)).collect());
+    st.settings.themes.sync(v.themes.iter().map(|c| txt(&c.label)).collect());
+    st.settings.renderers.sync(v.renderers.iter().map(|c| txt(&c.label)).collect());
     g.set_language(index(&v.languages, &v.language));
     g.set_theme(index(&v.themes, &v.theme));
     g.set_renderer(index(&v.renderers, &v.renderer));
-    g.set_data_dir(s(&v.data_dir));
-    g.set_problem(s(&v.problem));
+    g.set_data_dir(txt(&v.data_dir));
+    g.set_problem(txt(&v.problem));
 }

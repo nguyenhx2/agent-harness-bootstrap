@@ -32,6 +32,7 @@ pub fn close(ui: &AppWindow) {
     g.set_note_label(s(""));
     g.set_note(s(""));
     g.set_phrase(s(""));
+    g.set_phrase_shown(s(""));
     g.set_typed(s(""));
     g.set_problem(s(""));
     if ui.global::<Dialogs>().get_open() == "confirm" {

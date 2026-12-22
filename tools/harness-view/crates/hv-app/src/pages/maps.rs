@@ -3,7 +3,7 @@
 
 use super::Ctx;
 use super::harness::{SceneRows, send_viewport};
-use crate::convert::{int, s};
+use crate::convert::{int, s, txt};
 use crate::state::{Rows, UiState};
 use crate::worker::Cmd;
 use crate::{AppWindow, Dialogs, MapsSource, MapsState};
@@ -73,12 +73,13 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         Status::Normal => 2,
         Status::Error => 3,
     });
-    g.set_message(s(&v.message));
+    g.set_message(txt(&v.message));
     g.set_source(s(&v.source));
-    g.set_file(s(&v.file));
+    g.set_file(txt(&v.file));
     g.set_state(s(&v.state));
-    g.set_notice_title(s(&v.notice_title));
-    g.set_notice(s(&v.notice));
+    g.set_notice_title(txt(&v.notice_title));
+    g.set_notice(txt(&v.notice));
+    // Shown in a selectable field the user copies into a terminal: the hyphens stay ASCII.
     g.set_command(s(&v.command));
     g.set_content_width(v.scene.width);
     g.set_content_height(v.scene.height);
@@ -88,14 +89,14 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_clustered(v.clustered);
     g.set_arrangement(s(v.arrangement.as_str()));
     g.set_selected(s(&v.selected));
-    g.set_selected_label(s(&v.selected_label));
-    g.set_diagnostics(s(v.diagnostics.join(" ")));
+    g.set_selected_label(txt(&v.selected_label));
+    g.set_diagnostics(txt(v.diagnostics.join(" ")));
     ROWS.with(|r| {
         r.scene.sync(&v.scene);
         r.sources.sync(
             v.sources
                 .iter()
-                .map(|x| MapsSource { id: s(&x.id), label: s(&x.label), state: s(&x.state), selected: x.selected })
+                .map(|x| MapsSource { id: s(&x.id), label: txt(&x.label), state: s(&x.state), selected: x.selected })
                 .collect(),
         );
         r.expanded.sync(v.expanded.iter().map(s).collect());

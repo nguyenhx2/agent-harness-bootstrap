@@ -59,6 +59,8 @@ export global OperationsState {
     in property <string> plan-kind;
     in property <[OpArg]> plan-args;
     in property <string> plan-command;
+    // The phrase as drawn; `plan-phrase` is what the typed text is compared with.
+    in property <string> plan-phrase-shown;
     in property <[string]> plan-writes;
     in property <int> plan-hashed;
     in property <string> plan-confirm;

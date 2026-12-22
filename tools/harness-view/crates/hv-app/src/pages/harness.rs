@@ -4,7 +4,7 @@
 //! throttled).
 
 use super::Ctx;
-use crate::convert::{int, s};
+use crate::convert::{int, s, txt};
 use crate::state::{Rows, UiState};
 use crate::worker::Cmd;
 use crate::{
@@ -36,14 +36,14 @@ impl SceneRows {
                 .iter()
                 .map(|n| GraphNodeData {
                     id: s(&n.id),
-                    label: s(&n.label),
-                    full: s(&n.full),
+                    label: txt(&n.label),
+                    full: txt(&n.full),
                     kind: s(&n.kind),
                     x: n.x,
                     y: n.y,
                     w: n.w,
                     h: n.h,
-                    badge: s(&n.badge),
+                    badge: txt(&n.badge),
                     tone: s(&n.tone),
                     disabled: n.disabled,
                     selected: n.selected,
@@ -54,7 +54,7 @@ impl SceneRows {
                 .collect(),
         );
         self.edges.sync(sc.buckets.iter().map(|b| GraphEdgeData { style: s(&b.style), commands: s(&b.d) }).collect());
-        self.labels.sync(sc.labels.iter().map(|l| GraphLabelData { x: l.x, y: l.y, text: s(&l.text) }).collect());
+        self.labels.sync(sc.labels.iter().map(|l| GraphLabelData { x: l.x, y: l.y, text: txt(&l.text) }).collect());
         self.live.sync(
             sc.live
                 .iter()
@@ -186,10 +186,10 @@ pub fn list_rows(rows: &[ListRow]) -> Vec<GraphListRow> {
     rows.iter()
         .map(|r| GraphListRow {
             id: s(&r.id),
-            label: s(&r.label),
+            label: txt(&r.label),
             kind: s(&r.kind),
-            kind_label: s(&r.kind_label),
-            badge: s(&r.badge),
+            kind_label: txt(&r.kind_label),
+            badge: txt(&r.badge),
             tone: s(&r.tone),
             disabled: r.disabled,
             selected: r.selected,
@@ -205,7 +205,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         Status::Normal => 2,
         Status::Error => 3,
     });
-    g.set_message(s(&v.message));
+    g.set_message(txt(&v.message));
     g.set_content_width(v.scene.width);
     g.set_content_height(v.scene.height);
     g.set_total(int(v.scene.total as i64));
@@ -214,9 +214,9 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_search(s(&v.search));
     g.set_match_count(int(v.match_count as i64));
     g.set_selected(s(&v.selected));
-    g.set_selected_label(s(&v.selected_label));
+    g.set_selected_label(txt(&v.selected_label));
     g.set_hidden_nodes(int(v.hidden_nodes as i64));
-    g.set_diagnostics(s(v.diagnostics.join(" ")));
+    g.set_diagnostics(txt(v.diagnostics.join(" ")));
     // A step on the worker moved the selection: the detail pane follows it.
     let sel = ui.global::<Selection>();
     if !v.selected.is_empty() && sel.get_node() != v.selected.as_str() {
@@ -229,7 +229,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
                 .iter()
                 .map(|l| GraphLegendData {
                     kind: s(&l.kind),
-                    label: s(&l.label),
+                    label: txt(&l.label),
                     count: int(l.count as i64),
                     shown: l.shown,
                     present: l.present,

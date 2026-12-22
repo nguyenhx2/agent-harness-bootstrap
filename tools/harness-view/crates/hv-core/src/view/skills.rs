@@ -98,12 +98,6 @@ pub struct View {
     pub root: PathBuf,
 }
 
-/// A path or command for display: its hyphens become non-breaking ones (U+2011), so a line
-/// breaks between path parts and never inside a name like `harness-bootstrap`.
-pub fn unbroken(s: &str) -> String {
-    s.replace('-', "\u{2011}")
-}
-
 fn scope_text(s: Scope) -> String {
     match s {
         Scope::Project => tr("This repository"),
@@ -124,7 +118,7 @@ fn status_of(version: Option<&str>, app: &str) -> (Status, String) {
 fn install_row(n: usize, i: &Install, app: &str) -> Row {
     let (status, status_text) = status_of(i.version.as_deref(), app);
     let (action, note) = match (i.read_only, status) {
-        (Some(ReadOnly::Plugin), _) => (String::new(), trf("Update it in {}: {}", &[&i.tool.label(), &unbroken(&crate::skills::plugin_command(i.tool, &i.skill))])),
+        (Some(ReadOnly::Plugin), _) => (String::new(), trf("Update it in {}: {}", &[&i.tool.label(), &crate::skills::plugin_command(i.tool, &i.skill)])),
         (Some(ReadOnly::Linked), _) => (String::new(), tr("A linked folder; harness-view does not write through links.")),
         (None, Status::Newer | Status::Current) => (String::new(), String::new()),
         (None, Status::Older | Status::Unknown) => (trf("Update to {}", &[&app]), String::new()),
@@ -134,7 +128,7 @@ fn install_row(n: usize, i: &Install, app: &str) -> Row {
         skill: i.skill.clone(),
         tool: i.tool.label().to_string(),
         scope: scope_text(i.scope),
-        path: unbroken(&i.path.display().to_string()),
+        path: i.path.display().to_string(),
         version: i.version.clone().unwrap_or_else(|| tr("unknown")),
         status,
         status_text,
@@ -149,7 +143,7 @@ fn target_row(n: usize, t: &Target, app: &str) -> Row {
         skill: t.skill.clone(),
         tool: t.tool.label().to_string(),
         scope: scope_text(t.scope),
-        path: unbroken(&t.path.display().to_string()),
+        path: t.path.display().to_string(),
         version: String::new(),
         status: Status::Unknown,
         status_text: tr("Not installed"),
@@ -170,7 +164,7 @@ fn plan_view(p: &Plan) -> PlanView {
                 Change::LocalChange => (2, tr("Your change is kept")),
                 Change::Same => (3, tr("Already this version")),
             };
-            PlanFile { rel: unbroken(&f.rel), kind, change }
+            PlanFile { rel: f.rel.clone(), kind, change }
         })
         .collect();
     let writes = p.writes().count();
@@ -181,10 +175,10 @@ fn plan_view(p: &Plan) -> PlanView {
     };
     PlanView {
         title: trf("Install {} {}", &[&p.skill, &p.version]),
-        dir: unbroken(&p.dir.display().to_string()),
+        dir: p.dir.display().to_string(),
         summary,
         files,
-        kept: p.kept.iter().map(|k| unbroken(k)).collect(),
+        kept: p.kept.clone(),
         local_changes: p.local_changes(),
         replace_local: p.replace_local,
         writes,
@@ -351,7 +345,7 @@ mod tests {
     #[test]
     fn rows_offer_only_what_may_be_done() {
         let v = preset(Some(sample(true)), "", None, None);
-        let by_path = |s: &str| v.installs.iter().find(|r| r.path.contains(&unbroken(s))).unwrap().clone();
+        let by_path = |s: &str| v.installs.iter().find(|r| r.path.contains(s)).unwrap().clone();
         let older = by_path("example-repo/.claude");
         assert_eq!((older.status, older.action.is_empty()), (Status::Older, false));
         let current = by_path(".claude/skills/spec-builder");
@@ -359,7 +353,7 @@ mod tests {
         let linked = by_path(".agents");
         assert!(linked.action.is_empty() && !linked.note.is_empty());
         let plugin = by_path("plugins/cache");
-        assert!(plugin.action.is_empty() && plugin.note.contains(&unbroken("/plugin update harness-bootstrap@agent-harness-bootstrap")));
+        assert!(plugin.action.is_empty() && plugin.note.contains("/plugin update harness-bootstrap@agent-harness-bootstrap"));
         assert!(v.targets.iter().all(|t| !t.action.is_empty()));
         assert!(v.can_act);
     }

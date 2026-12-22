@@ -10,7 +10,7 @@
 //!
 //! A preset fills the page from fixture data and starts no worker, so it never reads the machine.
 
-use crate::convert::s;
+use crate::convert::{s, txt};
 use crate::state::UiState;
 use crate::{AppWindow, Dialogs, HarnessState, Nav, Repo, RepoDialogState, Selection};
 use hv_core::view::PageId;
@@ -55,8 +55,11 @@ pub fn read() -> Dev {
 pub fn apply_preset(ui: &AppWindow, st: &mut UiState, page: &str, state: &str) -> bool {
     if page == "dialog" {
         if state == "repo" {
-            st.recent.sync(vec![s("/home/user/work/example-repo"), s("/home/user/work/docs-site")]);
+            let recent = ["/home/user/work/example-repo", "/home/user/work/docs-site"];
+            st.recent.sync(recent.iter().map(s).collect());
             ui.global::<RepoDialogState>().set_recent(st.recent.model());
+            let shown: Vec<_> = recent.iter().map(txt).collect();
+            ui.global::<RepoDialogState>().set_recent_shown(slint::ModelRc::new(slint::VecModel::from(shown)));
         }
         ui.global::<Dialogs>().set_open(s(state));
         return true;
@@ -84,8 +87,8 @@ pub fn apply_preset(ui: &AppWindow, st: &mut UiState, page: &str, state: &str) -
     if open {
         let repo = ui.global::<Repo>();
         repo.set_open(true);
-        repo.set_name(s("example-repo"));
-        repo.set_root(s("/home/user/work/example-repo"));
+        repo.set_name(txt("example-repo"));
+        repo.set_root(txt("/home/user/work/example-repo"));
     }
     crate::pages::apply(ui, st, u64::MAX, views);
     if let Some(id) = selected {

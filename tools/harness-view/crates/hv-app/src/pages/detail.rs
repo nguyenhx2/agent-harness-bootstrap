@@ -2,13 +2,14 @@
 //! The Markdown block mapping here is shared with the Plan page.
 
 use super::Ctx;
-use crate::convert::s;
+use crate::convert::{s, txt};
 use crate::state::{Rows, UiState};
 use crate::worker::Cmd;
 use crate::{AppWindow, DetailFact, DetailLink, DetailState, MdBlock, MdRow, TreeLine};
 use hv_core::markdown::{Align, Block, Inline};
 use hv_core::preview::LineKind;
 use hv_core::view::detail::{Msg, Shown, Status, View};
+use hv_core::view::text::{unbroken, unbroken_md};
 use hv_core::view::Msg as PageMsg;
 use slint::{ComponentHandle, ModelRc, StyledText, VecModel};
 use std::cell::RefCell;
@@ -29,9 +30,10 @@ thread_local! {
 }
 
 /// Inline text for Slint: the Markdown hv-core wrote, or the plain text when the renderer refuses
-/// it (rule 7 of IMPLEMENTATION.md section 1).
+/// it (rule 7 of IMPLEMENTATION.md section 1). Either way a hyphenated token stays whole
+/// (`hv_core::view::text`); a link destination is left as it was.
 pub fn styled(i: &Inline) -> StyledText {
-    StyledText::from_markdown(&i.md).unwrap_or_else(|_| StyledText::from_plain_text(&i.plain))
+    StyledText::from_markdown(&unbroken_md(&i.md)).unwrap_or_else(|_| StyledText::from_plain_text(&unbroken(&i.plain)))
 }
 
 fn styled_list(list: &[Inline]) -> ModelRc<StyledText> {
@@ -77,7 +79,7 @@ pub fn md_blocks(blocks: &[Block]) -> Vec<MdBlock> {
                 }
                 Block::Code { text, .. } => {
                     m.kind = 4;
-                    m.code = s(text);
+                    m.code = txt(text);
                 }
                 Block::Table { align, header, rows } => {
                     m.kind = 5;
@@ -104,7 +106,7 @@ pub fn md_blocks(blocks: &[Block]) -> Vec<MdBlock> {
                 Block::Rule => m.kind = 7,
                 Block::Html(text) => {
                     m.kind = 8;
-                    m.code = s(text);
+                    m.code = txt(text);
                 }
             }
             m
@@ -155,12 +157,12 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         Status::Normal => 3,
         Status::Error => 4,
     });
-    g.set_message(s(&v.message));
+    g.set_message(txt(&v.message));
     g.set_id(s(&v.id));
     g.set_kind(s(&v.kind));
-    g.set_label(s(&v.label));
+    g.set_label(txt(&v.label));
     g.set_disabled(v.disabled);
-    g.set_file(s(&v.file));
+    g.set_file(txt(&v.file));
     g.set_followed(v.followed);
     g.set_raw(v.raw);
     g.set_can_raw(v.can_raw);
@@ -176,7 +178,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         Shown::Markdown { frontmatter, blocks: b } => {
             front = frontmatter
                 .iter()
-                .map(|(k, val)| DetailFact { label: s(k), value: s(val), mono: false })
+                .map(|(k, val)| DetailFact { label: txt(k), value: txt(val), mono: false })
                 .collect();
             blocks = md_blocks(b);
             1
@@ -184,7 +186,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         Shown::Tree(l) => {
             lines = l
                 .iter()
-                .map(|x| TreeLine { depth: x.depth as i32, key: s(&x.key), value: s(&x.value), kind: line_kind(x.kind) })
+                .map(|x| TreeLine { depth: x.depth as i32, key: txt(&x.key), value: txt(&x.value), kind: line_kind(x.kind) })
                 .collect();
             2
         }
@@ -198,15 +200,15 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         }
     };
     g.set_shown(shown);
-    g.set_text(s(&text));
-    g.set_note(s(&note));
+    g.set_text(txt(&text));
+    g.set_note(txt(&note));
     ROWS.with(|r| {
         let r = r.borrow();
-        r.facts.sync(v.facts.iter().map(|f| DetailFact { label: s(&f.label), value: s(&f.value), mono: f.mono }).collect());
+        r.facts.sync(v.facts.iter().map(|f| DetailFact { label: txt(&f.label), value: txt(&f.value), mono: f.mono }).collect());
         r.neighbours.sync(
             v.neighbours
                 .iter()
-                .map(|n| DetailLink { id: s(&n.id), label: s(&n.label), kind: s(&n.kind), edge: s(&n.edge), outgoing: n.outgoing })
+                .map(|n| DetailLink { id: s(&n.id), label: txt(&n.label), kind: s(&n.kind), edge: txt(&n.edge), outgoing: n.outgoing })
                 .collect(),
         );
         r.frontmatter.sync(front);

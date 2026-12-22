@@ -23,6 +23,7 @@ pub mod operations;
 pub mod plan;
 pub mod settings;
 pub mod skills;
+pub mod text;
 
 /// The four states every page can show, and the preset names a page must register for them
 /// (ADR 0009).

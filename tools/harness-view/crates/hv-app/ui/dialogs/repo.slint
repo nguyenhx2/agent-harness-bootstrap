@@ -11,6 +11,8 @@ import { Palette } from "std-widgets.slint";
 
 export global RepoDialogState {
     in property <[string]> recent;
+    // The same paths as drawn (a hyphenated name does not break); `recent` is what opens.
+    in property <[string]> recent-shown;
     in property <string> problem;
     in property <bool> busy;
     callback browse();
@@ -47,9 +49,11 @@ component RecentRow inherits Rectangle {
 
 export component RepoDialog inherits MetaDialog {
     title: @tr("Open a repository");
-    subtitle: @tr("Choose the root folder of a repository that ran harness-bootstrap: the folder that holds .claude/.");
+    subtitle: @tr("Choose the root folder of a repository that ran harness\u{2011}bootstrap: the folder that holds .claude/.");
     VerticalLayout {
         spacing: 12px;
+        // In a full-window dialog the recent list stays under the button, not at the bottom.
+        alignment: start;
         if RepoDialogState.problem != "": InfoBar {
             severity: "caution";
             title: @tr("Not a harness");
@@ -69,8 +73,8 @@ export component RepoDialog inherits MetaDialog {
             text: @tr("Recent");
             font-weight: 600;
         }
-        for r in RepoDialogState.recent: RecentRow {
-            path: r;
+        for r[i] in RepoDialogState.recent: RecentRow {
+            path: i < RepoDialogState.recent-shown.length ? RepoDialogState.recent-shown[i] : r;
             clicked => { RepoDialogState.open(r); }
         }
     }

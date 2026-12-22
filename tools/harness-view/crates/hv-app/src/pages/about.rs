@@ -5,7 +5,7 @@
 //! Settings, which is built with that page.
 
 use super::Ctx;
-use crate::convert::s;
+use crate::convert::{s, txt};
 use crate::jobs::update::{self as job, Job};
 use crate::state::{Rows, UiState};
 use crate::worker::Cmd;
@@ -148,36 +148,36 @@ fn kind(k: Kind) -> i32 {
 fn status_bar(ui: &AppWindow, v: &View) {
     let b = ui.global::<StatusBarState>();
     b.set_update_state(s(&v.status_bar));
-    b.set_update_version(s(&v.offer));
+    b.set_update_version(txt(&v.offer));
 }
 
 pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     let a = ui.global::<AboutState>();
     a.set_ready(true);
-    a.set_version(s(&v.version));
-    a.set_target(s(&v.target));
+    a.set_version(txt(&v.version));
+    a.set_target(txt(&v.target));
     a.set_kind(kind(v.kind));
-    a.set_headline(s(&v.headline));
-    a.set_detail(s(&v.detail));
-    a.set_offer(s(&v.offer));
+    a.set_headline(txt(&v.headline));
+    a.set_detail(txt(&v.detail));
+    a.set_offer(txt(&v.offer));
     a.set_progress(v.progress);
     a.set_withdrawn(v.withdrawn);
     a.set_skipped(v.skipped);
     a.set_can_install(v.can_install);
     a.set_can_check(v.can_check);
-    a.set_install_blocked(s(&v.install_blocked));
-    a.set_previous(s(&v.previous));
+    a.set_install_blocked(txt(&v.install_blocked));
+    a.set_previous(txt(&v.previous));
 
     let d = ui.global::<UpdateDialogState>();
-    d.set_version(s(&v.offer));
-    d.set_running(s(&v.version));
+    d.set_version(txt(&v.offer));
+    d.set_running(txt(&v.version));
     d.set_withdrawn(v.withdrawn);
 
     let u = ui.global::<SettingsUpdatesState>();
     u.set_ready(true);
     u.set_enabled(v.enabled);
-    u.set_note(s(&v.enabled_note));
-    u.set_headline(s(&v.headline));
+    u.set_note(txt(&v.enabled_note));
+    u.set_headline(txt(&v.headline));
     u.set_can_check(v.can_check);
     u.set_checking(v.kind == Kind::Checking);
 
@@ -185,13 +185,13 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     LOCAL.with(|l| {
         let mut l = l.borrow_mut();
         l.offer = v.offer.clone();
-        l.notes.sync(v.notes.iter().map(|n| UpdateNote { heading: s(&n.heading), text: s(&n.text) }).collect());
+        l.notes.sync(v.notes.iter().map(|n| UpdateNote { heading: txt(&n.heading), text: txt(&n.text) }).collect());
         l.credits.sync(
             v.credits
                 .iter()
-                .map(|c| AboutCredit { name: s(&c.name), licence: s(&c.licence), text: s(&c.text) })
+                .map(|c| AboutCredit { name: txt(&c.name), licence: txt(&c.licence), text: txt(&c.text) })
                 .collect(),
         );
-        l.replaces.sync(v.replaces.iter().map(s).collect());
+        l.replaces.sync(v.replaces.iter().map(txt).collect());
     });
 }

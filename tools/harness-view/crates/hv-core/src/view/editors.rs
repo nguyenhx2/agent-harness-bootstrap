@@ -437,7 +437,7 @@ impl State {
                         // A list the editor changed is renumbered on save; show it as it will be.
                         num: if g.dirty { (i + 1).to_string() } else { s.num.clone() },
                         text: s.text_body.clone(),
-                        shown: keep_hyphens(&soft_breaks(&s.text_body)),
+                        shown: soft_breaks(&s.text_body),
                         enabled: !s.disabled,
                         can_disable: steps::can_disable_step(s),
                     })
@@ -743,23 +743,6 @@ impl State {
             Err(e) => t.problem = e.msg,
         }
     }
-}
-
-/// A hyphen inside a word as a non-breaking hyphen (U+2011), for display only: a name such as
-/// `code-reviewer` wraps before or after itself, never at its hyphen.
-pub fn keep_hyphens(text: &str) -> String {
-    let c: Vec<char> = text.chars().collect();
-    c.iter()
-        .enumerate()
-        .map(|(i, &ch)| {
-            let word = |k: Option<&char>| k.is_some_and(|x| x.is_alphanumeric());
-            if ch == '-' && i > 0 && word(c.get(i - 1)) && word(c.get(i + 1)) {
-                '\u{2011}'
-            } else {
-                ch
-            }
-        })
-        .collect()
 }
 
 /// Join the lines of a paragraph, as Markdown reads them; a blank line, a list item, a table row,
@@ -1113,7 +1096,6 @@ mod tests {
         assert_eq!(soft_breaks("one\ntwo\n\n- a\n- b\n```\nx\ny\n```"), "one two\n\n- a\n- b\n```\nx\ny\n```");
         assert_eq!(soft_breaks("a\n   b"), "a b");
         assert_eq!(soft_breaks("a\n2. b"), "a\n2. b");
-        assert_eq!(keep_hyphens("`code-reviewer` - x-"), "`code\u{2011}reviewer` - x-");
     }
 
     #[test]

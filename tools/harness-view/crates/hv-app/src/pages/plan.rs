@@ -1,7 +1,7 @@
 //! The Plan page (slice B1): callbacks to `view::plan::Msg`, and the view into `PlanState`.
 
 use super::Ctx;
-use crate::convert::{int, s};
+use crate::convert::{int, s, txt};
 use crate::state::{Rows, UiState};
 use crate::worker::Cmd;
 use crate::{AppWindow, Dialogs, MdBlock, Nav, PlanCount, PlanFinding, PlanState, PlanTask, Selection};
@@ -72,12 +72,12 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         Status::Normal => 3,
         Status::Error => 4,
     });
-    g.set_message(s(&v.message));
-    g.set_file(s(&v.file));
-    g.set_title(s(&v.title));
+    g.set_message(txt(&v.message));
+    g.set_file(txt(&v.file));
+    g.set_title(txt(&v.title));
     g.set_total_tasks(int(v.total_tasks as i64));
     g.set_filter(s(&v.filter));
-    g.set_diagnostics(s(v.diagnostics.join(" ")));
+    g.set_diagnostics(txt(v.diagnostics.join(" ")));
     ROWS.with(|r| {
         let r = r.borrow();
         r.blocks.sync(super::detail::md_blocks(&v.blocks));
@@ -85,15 +85,15 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
             v.tasks
                 .iter()
                 .map(|t| PlanTask {
-                    id: s(&t.id),
-                    title: s(&t.title),
-                    owner: s(&t.owner),
-                    phase: s(&t.phase),
-                    priority: s(&t.priority),
+                    id: txt(&t.id),
+                    title: txt(&t.title),
+                    owner: txt(&t.owner),
+                    phase: txt(&t.phase),
+                    priority: txt(&t.priority),
                     status: s(&t.status),
-                    status_label: s(status_label(&t.status)),
+                    status_label: txt(status_label(&t.status)),
                     node: s(&t.node),
-                    file_status: s(status_label(&t.file_status)),
+                    file_status: txt(status_label(&t.file_status)),
                     drift: t.drift,
                 })
                 .collect(),
@@ -101,7 +101,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         r.counts.sync(
             v.counts
                 .iter()
-                .map(|c| PlanCount { status: s(&c.status), label: s(status_label(&c.status)), count: int(c.count as i64) })
+                .map(|c| PlanCount { status: s(&c.status), label: txt(status_label(&c.status)), count: int(c.count as i64) })
                 .collect(),
         );
         r.board.sync(
@@ -109,9 +109,9 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
                 .iter()
                 .map(|f| PlanFinding {
                     severity: s(&f.severity),
-                    rubric: s(&f.rubric),
-                    title: s(&f.title),
-                    evidence: s(&f.evidence),
+                    rubric: txt(&f.rubric),
+                    title: txt(&f.title),
+                    evidence: txt(&f.evidence),
                     node: s(&f.node),
                 })
                 .collect(),

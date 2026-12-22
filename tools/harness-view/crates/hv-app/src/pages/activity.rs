@@ -4,7 +4,7 @@
 //! the same one, built with the Settings page).
 
 use super::Ctx;
-use crate::convert::s;
+use crate::convert::{s, txt};
 use crate::jobs::activity as job;
 use crate::state::{Rows, UiState};
 use crate::worker::Cmd;
@@ -95,14 +95,14 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     let g = ui.global::<ActivityState>();
     g.set_ready(true);
     g.set_status(status(v.status));
-    g.set_message(s(&v.message));
-    g.set_session_title(s(&v.session_title));
-    g.set_session_summary(s(&v.session_summary));
-    g.set_verdict_summary(s(&v.verdict_summary));
+    g.set_message(txt(&v.message));
+    g.set_session_title(txt(&v.session_title));
+    g.set_session_summary(txt(&v.session_summary));
+    g.set_verdict_summary(txt(&v.verdict_summary));
     g.set_has_hook_log(v.has_hook_log);
     g.set_show_text(v.show_text);
-    g.set_task_title(s(&v.task_title));
-    g.set_task_text(s(&v.task_text));
+    g.set_task_title(txt(&v.task_title));
+    g.set_task_text(txt(&v.task_text));
 
     let u = ui.global::<SettingsActivityState>();
     u.set_ready(true);
@@ -121,14 +121,14 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
                 .iter()
                 .map(|x| ActSession {
                     id: s(&x.id),
-                    short: s(&x.short),
+                    short: txt(&x.short),
                     selected: x.selected,
                     live: x.live,
-                    model: s(&x.model),
-                    when: s(&x.when),
-                    agents: s(&x.agents),
-                    tokens: s(&x.tokens),
-                    cost: s(&x.cost),
+                    model: txt(&x.model),
+                    when: txt(&x.when),
+                    agents: txt(&x.agents),
+                    tokens: txt(&x.tokens),
+                    cost: txt(&x.cost),
                 })
                 .collect(),
         );
@@ -137,26 +137,26 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
                 .iter()
                 .map(|a| ActAgent {
                     index: a.index as i32,
-                    name: s(&a.name),
-                    seat: s(&a.seat),
-                    model: s(&a.model),
-                    effort: s(&a.effort),
+                    name: txt(&a.name),
+                    seat: txt(&a.seat),
+                    model: txt(&a.model),
+                    effort: txt(&a.effort),
                     status: s(&a.status),
-                    status_text: s(&a.status_text),
-                    tools: s(&a.tools),
-                    tokens: s(&a.tokens),
-                    context: s(&a.context),
-                    cost: s(&a.cost),
+                    status_text: txt(&a.status_text),
+                    tools: txt(&a.tools),
+                    tokens: txt(&a.tokens),
+                    context: txt(&a.context),
+                    cost: txt(&a.cost),
                     has_task: a.has_task,
                 })
                 .collect(),
         );
-        l.verdicts.sync(v.verdicts.iter().map(|x| ActVerdict { hook: s(&x.hook), event: s(&x.event), decision: s(&x.decision), when: s(&x.when) }).collect());
+        l.verdicts.sync(v.verdicts.iter().map(|x| ActVerdict { hook: txt(&x.hook), event: txt(&x.event), decision: s(&x.decision), when: txt(&x.when) }).collect());
         l.lanes.sync(
             v.lanes
                 .iter()
                 .map(|x| ActLane {
-                    label: s(&x.label),
+                    label: txt(&x.label),
                     kind: x.kind,
                     bars: ModelRc::from(Rc::new(VecModel::from(x.bars.iter().map(|b| ActBar { from: b.0, to: b.1, code: b.2 }).collect::<Vec<_>>()))),
                     marks: ModelRc::from(Rc::new(VecModel::from(x.marks.iter().map(|m| ActMark { at: m.0, code: m.1 }).collect::<Vec<_>>()))),
@@ -164,6 +164,6 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
                 .collect(),
         );
         l.notices.sync(v.notices.iter().map(s).collect());
-        l.repos.sync(v.enabled_repos.iter().map(|r| ActRepo { id: s(&r.id), path: s(&r.path), current: r.current }).collect());
+        l.repos.sync(v.enabled_repos.iter().map(|r| ActRepo { id: s(&r.id), path: txt(&r.path), current: r.current }).collect());
     });
 }

@@ -134,15 +134,10 @@ fn credits() -> Vec<Credit> {
     ]
 }
 
-/// Whether an operation is running, which blocks an install (ADR 0004 point 5).
-///
-/// `ops::Event` is still empty: the empty match makes this a compile error the day it gets
-/// variants, so slice B3 has to decide here which of them mean "running".
+/// Whether an operation is running, which blocks an install (ADR 0004 point 5). Only a run
+/// still in progress counts: a finished, cancelled or refused one has released the repository.
 fn operation_running(env: &Env) -> bool {
-    match &env.operation {
-        None => false,
-        Some(e) => match *e {},
-    }
+    env.operation.as_ref().is_some_and(|e| e.state == crate::ops::RunState::Running)
 }
 
 fn offer_view(v: &mut View, o: &Offer, config: &Config) {

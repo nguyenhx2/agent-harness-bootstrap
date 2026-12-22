@@ -29,6 +29,8 @@ export component RosterDialog inherits MetaDialog {
         min-height: 120px;
         vertical-stretch: 1;
         lay := VerticalLayout {
+            // A full-window dialog gives the content more height than it wants: keep it at the top.
+            alignment: start;
             spacing: 14px;
             padding-right: 12px;
             HorizontalLayout {

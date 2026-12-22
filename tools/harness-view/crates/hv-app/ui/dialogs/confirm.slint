@@ -27,6 +27,8 @@ export global ConfirmDialogState {
     in-out property <string> note;
     // Empty for a soft confirmation; else the exact text the user must type.
     in property <string> phrase;
+    // The phrase as drawn (its hyphens do not break the line); `phrase` when not set.
+    in property <string> phrase-shown;
     in-out property <string> typed;
     // Why the last attempt did not go through; the dialog stays open.
     in property <string> problem;
@@ -78,7 +80,7 @@ export component ConfirmDialog inherits MetaDialog {
             vertical-stretch: 0;
             spacing: 6px;
             Text {
-                text: @tr("Type {} to confirm.", ConfirmDialogState.phrase);
+                text: @tr("Type {} to confirm.", ConfirmDialogState.phrase-shown != "" ? ConfirmDialogState.phrase-shown : ConfirmDialogState.phrase);
                 wrap: word-wrap;
             }
             LineEdit {
