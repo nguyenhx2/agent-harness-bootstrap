@@ -55,6 +55,7 @@ flowchart TD
     A --> R --> B --> C
     C -->|"変更"| B
     C -->|"はい"| D
+    D -.->|"中断"| RC["--recover"] --> D
     D --> K --> E
     D --> X -->|"手で調整"| E
 
@@ -64,7 +65,7 @@ flowchart TD
     classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
     class A,B mod
     class C,E hum
-    class D det
+    class D,RC det
     class R,K,X art
 ```
 

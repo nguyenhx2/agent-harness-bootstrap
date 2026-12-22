@@ -39,11 +39,11 @@ flowchart TD
     RUN[/"ツール実行"/]
 
     RULES -.->|"助言のみ"| CALL
-    CALL --> DENY
+    CALL --> HOOK
     DENY -->|"一致"| STOP
-    DENY -->|"不一致"| HOOK
+    DENY -->|"不一致"| RUN
     HOOK -->|"exit 2 か失敗"| STOP
-    HOOK -->|"exit 0"| RUN
+    HOOK -->|"exit 0"| DENY
 
     classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
     classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08

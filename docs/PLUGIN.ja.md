@@ -11,8 +11,10 @@ GitHub Releases の zip は、オフラインで版を固定する代替手段�
 flowchart LR
     SK["harness-bootstrap/<br/>spec-builder/"] --> MK["marketplace.json"]
     SK --> BP["build_plugins.py"]
-    BP --> PC["plugins/codex/"]
-    BP --> PA["plugins/"]
+    E["shared/scaffold_engine.py"] --> BP
+    BP --> GEN["コマンドとエンジンの複製"]
+    GEN --> PC["plugins/codex/"]
+    GEN --> PA["plugins/"]
     MK --> CC(["Claude Code"])
     PC --> CX(["Codex"])
     PA --> CU(["Cursor ほか"])
@@ -20,7 +22,7 @@ flowchart LR
     classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
     classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
     classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
-    class SK,MK,PC,PA art
+    class SK,MK,PC,PA,E,GEN art
     class BP det
     class CC,CX,CU hum
 ```

@@ -43,6 +43,7 @@ flowchart LR
     C1 --> C2["2 回目"]
     C2 -.-> C3["3 回目"]
     C3 -.-> CH["chat"]
+    C2 -.->|"GitHub + pr_cli"| SY["12a · GitHub Projects"] --> CH
     C2 --> CH
     CH --> PL{"計画 OK?"}
     PL -->|"いいえ"| C1
@@ -52,9 +53,36 @@ flowchart LR
     classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
     classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
     class AN mod
-    class C1,C2,C3,CH,PL hum
+    class C1,C2,C3,SY,CH,PL hum
     class SC det
 ```
+
+#### GitHub Projects との同期
+
+[公開テンプレート](https://github.com/users/nguyenhx2/projects/7) からビュー、フィールド、ワークフローをコピーします。アイテムは含みません。フェーズは親 Issue、タスクは子 Issue になります。
+
+```mermaid
+flowchart TD
+    Q{"初期設定 12a または /harness-tune"}
+    Q -->|"既定は無効"| OFF["同期ファイルも読み込みもなし"]
+    Q -->|"gh_sync"| S["gh-sync.py setup"]
+    S --> T["nguyenhx2 のプロジェクト 7 をコピー"]
+    S --> E["既存のプロジェクトを使用"]
+    T --> PLAN["gh-sync.py plan"] --> P["初回 push を承認"]
+    E --> PLAN
+    P --> R[/"docs/tasks/"/]
+    R -->|"フェーズ、詳細、依存関係"| G[/"GitHub Issues + Projects"/]
+    R <-->|"タスク名とステータス"| G
+
+    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
+    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
+    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    class Q,P hum
+    class S,T,E,PLAN det
+    class OFF,R,G art
+```
+
+#### 質問のまとめ方
 
 選択式の質問は、**最大 2 回の `AskUserQuestion` 呼び出し**からなる一つの質問票にまとめ、3 回目は残った空白だけに
 使います。自由記述 (識別情報、コミットの識別情報、ガバナンス) は chat で尋ねます。
