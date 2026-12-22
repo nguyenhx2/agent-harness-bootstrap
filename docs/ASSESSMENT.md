@@ -23,7 +23,7 @@ when a file or a runnable script in this repo backs it. Anything else is marked 
 | Governance: model sovereignty | Enforced on data, advisory on routing | Gap 1. |
 | Many models, one system | Not delivered | Gap 2. One vendor; tier is swappable, vendor is not. |
 | Enterprise context | Partial | Specs, ADRs, glossary, business rules, the task board and a module-boundary map are wired into the agents. No integration with ticketing, SSO, a CMDB or an internal registry. |
-| Workflow integration | Partial | Slash commands, hooks, a board that survives compaction, and a maintenance layer (`/harness-update`, `/harness-tune`, `/board-audit`, `/harness-toggle`, `/agent-permissions`, `/skill-wire`, `/new-skill`). No CI templates, PR automation or ticket sync. |
+| Workflow integration | Partial | Slash commands, hooks, a board that survives compaction, and a maintenance layer (`/harness-update`, `/harness-tune`, `/board-audit`, `/harness-toggle`, `/agent-permissions`, `/skill-wire`, `/new-skill`). CI gate workflows for GitHub and GitLab and a sync with GitHub Projects ship as opt-ins, both off by default. No PR automation, and no sync with other trackers. |
 
 ## Enforced versus advised
 
@@ -209,7 +209,9 @@ and fails past a drift threshold. Not the bootstrap itself, which must not need 
 5. **Widen `protect-secrets`** to interpreter one-liners, or say everywhere that `env-read.py` is a
    default, not an enforced path (Gap 4).
 6. **A scheduled currency check** for `tech-presets.md` (Gap 5).
-7. **CI templates and a `devops` pipeline**, so workflow integration reaches past the maintenance
-   commands.
+7. **More CI gates.** The opt-in presets cover TypeScript, Python, Go and Rust plus a secret scan and
+   SAST. Java, Kotlin, .NET, PHP and Ruby gates, dependency audits, licence checks, container and
+   IaC scans and end-to-end tests ship none, because no fixture has made one fail yet
+   ([`gate-presets.md`](../harness-bootstrap/reference/gate-presets.md)).
 8. **Not actionable here:** a blocking module-scope hook waits on Claude Code exposing caller
    identity on `Edit`/`Write` payloads (Gap 4).

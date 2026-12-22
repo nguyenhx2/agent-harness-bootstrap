@@ -91,6 +91,11 @@ It also checks that a malformed payload does not crash a hook. A hook that crash
 which looks like protection and provides none; this eval caught that twice, once with `jq` absent
 and once under WSL. Since v1.20.1 the blocking hooks also register `onFailure: "block"`.
 
+The CI gates that intake question 12b installs are proven separately, not by this eval:
+`scripts/check_gates_prove.py` scaffolds a passing project per stack from `eval/fixtures/gates/`,
+plants a known defect and requires every installed gate to go red. A stack whose tools are not on the
+machine is reported as skipped.
+
 ## How the suite earns trust
 
 A case that has never failed proves nothing about the check behind it. Several were mutation-tested:
