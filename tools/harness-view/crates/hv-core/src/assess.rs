@@ -25,6 +25,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 pub use crate::rubric::Sev;
+use crate::compare::{self, Pair};
 use crate::rubric::{self, Applies};
 
 /// Rules that load in every session by design. SKILL.md names exactly these six;
@@ -1146,20 +1147,18 @@ pub fn diff(prev: &Value, cur: &Value) -> Value {
             .unwrap_or_default()
     };
     let (p, c) = (index(prev), index(cur));
-    let fixed: Vec<Value> = p.iter().filter(|(k, _)| !c.contains_key(*k)).map(|(_, v)| v.clone()).collect();
-    let new: Vec<Value> = c.iter().filter(|(k, _)| !p.contains_key(*k)).map(|(_, v)| v.clone()).collect();
-    let unchanged = c.keys().filter(|k| p.contains_key(*k)).count();
-    let score = |a: &Value, path: &[&str]| -> Value {
-        let mut v = a;
-        for s in path {
-            v = v.get(*s).unwrap_or(&Value::Null);
+    let (mut fixed, mut new, mut unchanged) = (Vec::new(), Vec::new(), 0usize);
+    for pair in compare::matched(&p, &c).into_values() {
+        match pair {
+            Pair::OnlyA(f) => fixed.push(f.clone()),
+            Pair::OnlyB(f) => new.push(f.clone()),
+            Pair::Both(..) => unchanged += 1,
         }
-        v.clone()
-    };
+    }
     let mut cats = Map::new();
     for (cat, _) in rubric::CATEGORIES {
-        let from = score(prev, &["scores", "categories", cat, "score"]);
-        let to = score(cur, &["scores", "categories", cat, "score"]);
+        let from = compare::score(prev, Some(cat));
+        let to = compare::score(cur, Some(cat));
         if from != to {
             cats.insert(cat.to_string(), json!({"from": from, "to": to}));
         }
@@ -1168,7 +1167,7 @@ pub fn diff(prev: &Value, cur: &Value) -> Value {
         "fixed": fixed,
         "new": new,
         "unchanged": unchanged,
-        "overall": {"from": score(prev, &["scores", "overall"]), "to": score(cur, &["scores", "overall"])},
+        "overall": {"from": compare::score(prev, None), "to": compare::score(cur, None)},
         "categories": cats,
     })
 }
