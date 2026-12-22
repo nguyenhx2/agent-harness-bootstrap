@@ -2889,7 +2889,24 @@ def _self_test(dead: list[str]) -> None:
         # I-11: scope and rate errors
         s.gh.fail["Discover"] = "error_scope"
         rc, out = s.run("plan")
-        ok(rc == 2 and "gh auth refresh -s project" in out and "Traceback" not in out, f"I-11 scope: {out}")
+        # The advice depends on where it runs (a CI runner gets the PROJECT_TOKEN advice), so the
+        # case asserts the advice for this environment, then both texts directly.
+        ci = os.environ.get("GITHUB_ACTIONS") == "true"
+        want = "PROJECT_TOKEN" if ci else "gh auth refresh -s project"
+        ok(rc == 2 and want in out and "Traceback" not in out, f"I-11 scope: {out}")
+        saved = os.environ.get("GITHUB_ACTIONS")
+        try:
+            os.environ["GITHUB_ACTIONS"] = "true"
+            in_ci = scope_message()
+            os.environ.pop("GITHUB_ACTIONS")
+            local = scope_message()
+        finally:
+            if saved is None:
+                os.environ.pop("GITHUB_ACTIONS", None)
+            else:
+                os.environ["GITHUB_ACTIONS"] = saved
+        ok("PROJECT_TOKEN" in in_ci and "gh auth refresh -s project" in local,
+           f"I-11 scope advice: CI {in_ci!r}, local {local!r}")
         s.task("move", "TASK-002", "Active")
         s.gh.fail["Read"] = "error_rate"
         rc, out = s.run("push")
