@@ -44,7 +44,7 @@
 ## 3. SAF-06（medium、安全性）: フック `<名前>` は存在するが、登録されていない
 重要な理由: どこからも呼ばれないフックは何もしません。統制に見えて、何も強制していません。
 完了の条件: すべてのフックファイルが settings.json かエージェントの frontmatter に登録されているか、他のフックが読み込むライブラリである。
-修正: `.claude/settings.json` に登録する（例: `"PreToolUse": [{"matcher": "Edit|Write", "hooks": [{"type": "command", "command": "bash .claude/hooks/<名前>.sh"}]}]`）か、ビューアーで無効化する。
+修正: `.claude/settings.json` に登録する（例: `"PreToolUse": [{"matcher": "Edit|Write", "hooks": [{"type": "command", "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/<名前>.sh\""}]}]`）か、ビューアーで無効化する。
 判断の目安: スクリプト先頭のコメントに、対象のイベントとツールが書かれている。`.claude/settings.json` にすでにある登録の形（シェル、パス、timeout）をまね、既存の一覧に追加する。いつ動くべきかがスクリプトからわからなければ、残して報告する。
 場所（3 か所）:
 ```data
