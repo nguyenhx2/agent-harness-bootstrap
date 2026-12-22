@@ -7,6 +7,28 @@ parts: [`harness-bootstrap`](harness-bootstrap/CHANGELOG.md), [`spec-builder`](s
 and [`harness-view`](tools/harness-view/CHANGELOG.md). How a release is made:
 [`docs/RELEASING.md`](docs/RELEASING.md).
 
+## v2.0.1
+
+The desktop app is easier to read, no longer loses unsaved edits, and has a proper name: Harness View.
+
+### Changed
+
+- The app and its shortcut are called Harness View. The command you type is still `harness-view`.
+- Editing an agent: search for a model or a tool, see the tools in groups, and keep the changes in view
+  while you decide.
+- Models and tools show each provider by name and icon, and say in words what a save will do.
+- Before a skill is installed you see its files as a table. You can search and filter it, and the files
+  you changed have a filter of their own.
+- A new intro video in English and Japanese, about what a harness is for.
+
+### Fixed
+
+- An unsaved agent is kept when you open Models and tools. Closing an edited window now asks first.
+- Choosing another provider no longer keeps the model of the one before.
+- The description and group you type for a tool are saved.
+- Windows inside the app no longer stretch across a wide screen, and text has one size.
+- Labels in the graph are readable in the light theme.
+
 ## v2.0.0
 
 harness-view is now a desktop app that can update itself, and a new coding project starts with one

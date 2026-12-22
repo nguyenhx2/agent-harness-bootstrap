@@ -7,7 +7,9 @@ This tool is versioned and released together with the two skills under one repo 
 [`docs/RELEASING.md`](../../docs/RELEASING.md). Its `Cargo.toml` version is gate-enforced against
 that number, so the binary can never report a version the release does not carry.
 
-## [Unreleased]
+## [2.0.1] - 2026-12-23
+
+The reported screens are rebuilt on one set of controls, and the app has a proper name.
 
 ### Fixed
 
