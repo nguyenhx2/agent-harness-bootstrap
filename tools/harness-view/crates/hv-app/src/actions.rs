@@ -6,7 +6,7 @@ use crate::convert::{s, txt};
 use crate::pages::Ctx;
 use crate::state;
 use crate::worker::Cmd;
-use crate::{ActionLook, Actions, AppWindow, DetailState, Dialogs, Echo, HarnessState, MapsState, MenuRow, Menus, Nav, Selection, SkillsState, TabsState};
+use crate::{ActionLook, Actions, AppWindow, Dialogs, Echo, HarnessState, MapsState, MenuRow, Menus, Nav, Selection, SkillsState, TabsState};
 use crate::{jobs, tabs};
 use hv_core::i18n::{tr, trf};
 use hv_core::view::actions::{Act, Entry, Target, shortcut};
@@ -221,7 +221,7 @@ pub fn run(ui: &AppWindow, e: &Entry) {
         }
         Act::Fit => {
             let g = ui.global::<Menus>();
-            g.set_fits(g.get_fits() + 1);
+            g.set_graph_fits(g.get_graph_fits() + 1);
         }
         Act::ArrangeAgain => harness.invoke_arrange(),
         Act::ExpandAll => harness.invoke_fold_all(false),
