@@ -1,0 +1,81 @@
+# The pipeline gates of this repository. Installed only when "Pipeline and gates" was chosen.
+# Every command lives in .claude/gates.json; each job below sets up one stack's toolchain and
+# runs that stack's gates through .claude/scripts/gates.py, so this file and the local runner
+# never disagree. Change a gate there, not here.
+#
+# A scheduled pipeline does not run the gates, it PROVES them: each gate must pass on the tree and
+# fail with its known-bad fixture planted. Add the schedule once, in Build > Pipeline schedules
+# (weekly is enough); a gate that a config change has quietly neutralised then turns red.
+#
+# No job names a CI/CD variable holding a secret, and deployment is not here. The images are
+# official ones by major tag; pin each to a digest (image@sha256:...) if your policy requires it.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "{{DEFAULT_BRANCH}}"
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "web"
+
+stages:
+  - gates
+
+.gates:
+  stage: gates
+  interruptible: true
+  timeout: 30m
+  script:
+    - if [ "$CI_PIPELINE_SOURCE" = "schedule" ]; then verb=prove; else verb=run; fi
+    - python3 .claude/scripts/gates.py "$verb" --require --stack "$GATES_STACK"
+
+gates-any:
+  extends: .gates
+  image: python:3
+  variables:
+    GATES_STACK: "any"
+    GITLEAKS_VERSION: "{{GITLEAKS_VERSION}}"
+    SEMGREP_VERSION: "{{SEMGREP_VERSION}}"
+  before_script:
+    - v="${GITLEAKS_VERSION#v}"
+    - base="https://github.com/gitleaks/gitleaks/releases/download/v$v"
+    - curl -fsSLo gitleaks.tar.gz "$base/gitleaks_${v}_linux_x64.tar.gz"
+    - curl -fsSLo checksums.txt "$base/gitleaks_${v}_checksums.txt"
+    - grep " gitleaks_${v}_linux_x64.tar.gz\$" checksums.txt | sed "s/gitleaks_${v}_linux_x64.tar.gz/gitleaks.tar.gz/" | sha256sum -c -
+    - tar -xzf gitleaks.tar.gz -C /usr/local/bin gitleaks
+    - rm gitleaks.tar.gz checksums.txt
+    - python3 -m pip install --disable-pip-version-check "semgrep==${SEMGREP_VERSION#v}"
+{{#IF_CI_TS}}
+gates-ts:
+  extends: .gates
+  image: node:lts
+  variables:
+    GATES_STACK: "ts"
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq python3 > /dev/null
+    - cd "{{CI_TS_DIR}}" && {{CI_TS_INSTALL}} && cd "$CI_PROJECT_DIR"
+{{/IF_CI_TS}}{{#IF_CI_PY}}
+gates-python:
+  extends: .gates
+  image: python:3
+  variables:
+    GATES_STACK: "python"
+  before_script:
+    - cd "{{CI_PY_DIR}}" && {{CI_PY_INSTALL}} && cd "$CI_PROJECT_DIR"
+{{/IF_CI_PY}}{{#IF_CI_GO}}
+gates-go:
+  extends: .gates
+  image: golang:1
+  variables:
+    GATES_STACK: "go"
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq python3 > /dev/null
+{{/IF_CI_GO}}{{#IF_CI_RUST}}
+gates-rust:
+  extends: .gates
+  image: rust:1
+  timeout: 45m
+  variables:
+    GATES_STACK: "rust"
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq python3 > /dev/null
+    - rustup component add clippy rustfmt
+{{/IF_CI_RUST}}

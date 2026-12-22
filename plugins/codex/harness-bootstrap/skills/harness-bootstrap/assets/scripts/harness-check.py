@@ -96,8 +96,8 @@ CATALOG_SEATS = (
 AUDIT_AUTHORED = ("sast-runner", "perf-reviewer")
 CATALOG_COMMANDS = (
     "agent-permissions", "board-audit", "board-sync", "brainstorm", "code-graph", "db-migration", "deploy",
-    "docs-graph", "harness-toggle", "harness-tune", "harness-update", "implement-fr", "new-adr",
-    "new-skill", "new-spec-section", "new-task", "review-changes", "scaffold-feature",
+    "docs-graph", "gates", "harness-toggle", "harness-tune", "harness-update", "implement-fr",
+    "new-adr", "new-skill", "new-spec-section", "new-task", "review-changes", "scaffold-feature",
     "secret-scan", "security-scan", "seed-db", "skill-wire", "sync-context", "task-resume",
     "test", "triage-findings",
 )
