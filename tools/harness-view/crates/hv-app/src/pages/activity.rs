@@ -7,9 +7,10 @@ use super::Ctx;
 use crate::convert::{s, txt};
 use crate::jobs::activity as job;
 use crate::state::{Rows, UiState};
+use crate::table::{self, Table};
 use crate::worker::Cmd;
-use crate::{ActAgent, ActBar, ActLane, ActMark, ActRepo, ActSession, ActSource, ActVerdict, ActivityState, AppWindow, Nav, SettingsActivityState};
-use hv_core::view::activity::{Msg, Status, View};
+use crate::{ActAgent, ActBar, ActLane, ActMark, ActRepo, ActSource, ActivityState, AppWindow, Fact, Nav, SettingsActivityState};
+use hv_core::view::activity::{Msg, Status, Tab, View};
 use hv_core::view::{Msg as PageMsg, PageId};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::cell::RefCell;
@@ -19,9 +20,10 @@ use std::rc::Rc;
 #[derive(Default)]
 struct Local {
     sources: Rows<ActSource>,
-    sessions: Rows<ActSession>,
+    sessions: Table,
+    facts: Rows<Fact>,
     agents: Rows<ActAgent>,
-    verdicts: Rows<ActVerdict>,
+    verdicts: Table,
     lanes: Rows<ActLane>,
     notices: Rows<slint::SharedString>,
     repos: Rows<ActRepo>,
@@ -40,9 +42,8 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     LOCAL.with(|l| {
         let l = l.borrow();
         g.set_sources(l.sources.model());
-        g.set_sessions(l.sessions.model());
+        g.set_session_facts(l.facts.model());
         g.set_agents(l.agents.model());
-        g.set_verdicts(l.verdicts.model());
         g.set_lanes(l.lanes.model());
         g.set_notices(l.notices.model());
         ui.global::<SettingsActivityState>().set_repos(l.repos.model());
@@ -54,6 +55,20 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     g.on_enable(page(|| Msg::Enable));
     g.on_disable(page(|| Msg::Disable));
     g.on_hide_task(page(|| Msg::HideTask));
+    let c = ctx.clone();
+    g.on_show_tab(move |i| c.send(Cmd::Page(PageMsg::Activity(Msg::Show(Tab::from_index(i))))));
+    let c = ctx.clone();
+    g.on_ask(move |what, value| {
+        if let Some(m) = table::asked(&what, &value) {
+            c.send(Cmd::Page(PageMsg::Activity(Msg::SessionTable(m))));
+        }
+    });
+    let c = ctx.clone();
+    g.on_ask_verdicts(move |what, value| {
+        if let Some(m) = table::asked(&what, &value) {
+            c.send(Cmd::Page(PageMsg::Activity(Msg::VerdictTable(m))));
+        }
+    });
     let c = ctx.clone();
     g.on_select(move |id| c.send(Cmd::Page(PageMsg::Activity(Msg::Select(id.to_string())))));
     let c = ctx.clone();
@@ -97,8 +112,13 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_status(status(v.status));
     g.set_message(txt(&v.message));
     g.set_session_title(txt(&v.session_title));
-    g.set_session_summary(txt(&v.session_summary));
-    g.set_verdict_summary(txt(&v.verdict_summary));
+    g.set_tab(v.tab.index());
+    g.set_nothing(v.nothing);
+    g.set_live(v.live as i32);
+    g.set_running(v.running as i32);
+    g.set_last_seen(txt(&v.last_seen));
+    g.set_session(s(&v.session));
+    g.set_chosen(v.chosen);
     g.set_has_hook_log(v.has_hook_log);
     g.set_show_text(v.show_text);
     g.set_task_title(txt(&v.task_title));
@@ -115,22 +135,9 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         l.root = v.root.clone();
         l.enabled = v.enabled;
         l.sources.sync(v.sources.iter().map(|x| ActSource { label: s(&x.label), path: s(&x.path) }).collect());
-        l.sessions.sync(
-            v.sessions
-                .iter()
-                .map(|x| ActSession {
-                    id: s(&x.id),
-                    short: txt(&x.short),
-                    selected: x.selected,
-                    live: x.live,
-                    model: txt(&x.model),
-                    when: txt(&x.when),
-                    agents: txt(&x.agents),
-                    tokens: txt(&x.tokens),
-                    cost: txt(&x.cost),
-                })
-                .collect(),
-        );
+        g.set_sessions(l.sessions.data(&v.sessions, &v.session_chips, 0));
+        g.set_verdicts(l.verdicts.data(&v.verdicts, &v.verdict_chips, 0));
+        l.facts.sync(table::facts(&v.session_facts));
         l.agents.sync(
             v.agents
                 .iter()
@@ -150,7 +157,6 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
                 })
                 .collect(),
         );
-        l.verdicts.sync(v.verdicts.iter().map(|x| ActVerdict { hook: txt(&x.hook), event: txt(&x.event), decision: s(&x.decision), when: txt(&x.when) }).collect());
         l.lanes.sync(
             v.lanes
                 .iter()
