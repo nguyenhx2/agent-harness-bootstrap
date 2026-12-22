@@ -54,7 +54,8 @@ impl SceneRows {
                 .collect(),
         );
         self.edges.sync(sc.buckets.iter().map(|b| GraphEdgeData { style: s(&b.style), commands: s(&b.d) }).collect());
-        self.labels.sync(sc.labels.iter().map(|l| GraphLabelData { x: l.x, y: l.y, text: txt(&l.text) }).collect());
+        // An edge label is the edge type, named in the UI language.
+        self.labels.sync(sc.labels.iter().map(|l| GraphLabelData { x: l.x, y: l.y, text: txt(hv_core::view::harness::edge_label(&l.text)) }).collect());
         self.live.sync(
             sc.live
                 .iter()

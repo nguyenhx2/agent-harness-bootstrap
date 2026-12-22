@@ -167,7 +167,8 @@ fn board(assessment: &Value) -> Vec<BoardFinding> {
                 .map(|f| BoardFinding {
                     severity: pick(f, "severity"),
                     rubric: pick(f, "rubric"),
-                    title: pick(f, "title"),
+                    // Shown as plain text: the rubric's code spans as quotes, not backticks.
+                    title: super::text::code_quoted(&pick(f, "title"), ja),
                     evidence: pick(f, "evidence"),
                     node: pick(f, "node"),
                 })

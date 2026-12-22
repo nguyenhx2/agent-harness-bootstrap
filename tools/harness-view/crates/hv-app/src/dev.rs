@@ -105,6 +105,7 @@ pub fn apply_preset(ui: &AppWindow, st: &mut UiState, page: &str, state: &str) -
     };
     // `harness:selected`: the graph with a node selected and the detail pane open beside it;
     // `harness:toggle`: the same with the disable confirmation open over it.
+    let mut detail_label: Option<String> = None;
     let mut selected = (page == "harness" && (state == "selected" || toggle.is_some())).then(|| "agent:app-dev".to_string());
     if selected.is_some() {
         views.extend(hv_core::view::preset("detail", "normal").unwrap_or_default());
@@ -112,10 +113,14 @@ pub fn apply_preset(ui: &AppWindow, st: &mut UiState, page: &str, state: &str) -
     if page == "detail" {
         // The detail view's node; a state without one (loading, error, unselected) is shown in
         // the pane beside the fixture's agent, as it would be while that node loads or fails.
-        let id = views.iter().find_map(|b| match b {
-            hv_core::view::Built::Detail(d) if !d.id.is_empty() => Some(d.id.clone()),
-            _ => None,
-        });
+        let (id, label) = views
+            .iter()
+            .find_map(|b| match b {
+                hv_core::view::Built::Detail(d) if !d.id.is_empty() => Some((d.id.clone(), d.label.clone())),
+                _ => None,
+            })
+            .unzip();
+        detail_label = Some(label.unwrap_or_else(|| "app-dev".to_string()));
         selected = Some(id.unwrap_or_else(|| "agent:app-dev".to_string()));
     }
     if let Some(t) = toggle {
@@ -139,8 +144,11 @@ pub fn apply_preset(ui: &AppWindow, st: &mut UiState, page: &str, state: &str) -
     crate::pages::apply(ui, st, u64::MAX, views);
     if let Some(id) = selected {
         ui.global::<Selection>().set_node(s(&id));
-        // The graph's own selection: the pane shows only beside a selected node.
+        // The graph's own selection: the pane shows only beside a selected node, under its label.
         ui.global::<HarnessState>().set_selected(s(&id));
+        if let Some(l) = &detail_label {
+            ui.global::<HarnessState>().set_selected_label(txt(l));
+        }
     }
     if selected_pane(page, state, toggle) {
         ui.global::<HarnessState>().set_pane_open(true);

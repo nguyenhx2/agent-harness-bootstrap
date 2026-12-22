@@ -4,6 +4,7 @@
 
 import { ScrollView, Spinner, Palette } from "std-widgets.slint";
 import { Theme } from "../common/theme.slint";
+import { WindowSize } from "../globals.slint";
 import { PageHeader } from "../common/card.slint";
 import { Btn, ActBtn } from "../common/button.slint";
 import { FilterChip } from "../common/chip.slint";
@@ -154,7 +155,7 @@ component CategoryBars inherits GridLayout {
             horizontal-stretch: 0;
         }
         Text {
-            text: c.applies ? @tr("{} findings", c.findings) : @tr("nothing to assess");
+            text: c.applies ? @tr("{n} finding" | "{n} findings" % c.findings) : @tr("nothing to assess");
             color: Theme.muted-text;
             vertical-alignment: center;
             horizontal-stretch: 0;
@@ -475,7 +476,35 @@ export component AssessPage inherits Rectangle {
                         clicked => { AssessState.toggle-rubric(!AssessState.show-rubric); }
                     }
                 }
-                if AssessState.show-rubric: GridLayout {
+                // Narrow: each rule's text under its id, severity and category, so a long category
+                // name or phrase never makes the page wider than the window.
+                if AssessState.show-rubric && WindowSize.width < Theme.narrow-below: VerticalLayout {
+                    spacing: 10px;
+                    for r in AssessState.rubric: VerticalLayout {
+                        spacing: 2px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            Text {
+                                text: r.id;
+                                font-family: Theme.mono-font;
+                                vertical-alignment: center;
+                            }
+                            Severity { severity: r.severity; }
+                            Text {
+                                text: r.category;
+                                color: Theme.muted-text;
+                                vertical-alignment: center;
+                                wrap: word-wrap;
+                            }
+                        }
+                        Text {
+                            text: r.text;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+                if AssessState.show-rubric && WindowSize.width >= Theme.narrow-below: GridLayout {
                     spacing-horizontal: 12px;
                     spacing-vertical: 6px;
                     for r in AssessState.rubric: Row {

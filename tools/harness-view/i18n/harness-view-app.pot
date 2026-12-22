@@ -10,7 +10,7 @@ msgstr ""
 msgid "A file could not be written: {}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:439
+#: crates/hv-app/ui/pages/assess.slint:440
 msgid "A file written by harness‑view assess ‑‑json"
 msgstr ""
 
@@ -70,7 +70,7 @@ msgstr ""
 msgid "Added: "
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:398
+#: crates/hv-app/ui/pages/assess.slint:399
 msgid "All"
 msgstr ""
 
@@ -102,7 +102,7 @@ msgstr ""
 msgid "Assess"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:245
+#: crates/hv-app/ui/pages/assess.slint:246
 msgid "Assessing the harness..."
 msgstr ""
 
@@ -154,11 +154,11 @@ msgstr ""
 msgid "Canceled"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:328
+#: crates/hv-app/ui/pages/assess.slint:329
 msgid "Capped at the Safety score while a high Safety finding is open."
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:335
+#: crates/hv-app/ui/pages/assess.slint:336
 msgid "Categories"
 msgstr ""
 
@@ -166,7 +166,7 @@ msgstr ""
 msgid "Change a task's state, with the note the state needs, and keep its board row in step."
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:360
+#: crates/hv-app/ui/pages/assess.slint:361
 msgid "Changes since {}"
 msgstr ""
 
@@ -262,11 +262,11 @@ msgstr ""
 msgid "Command"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:438
+#: crates/hv-app/ui/pages/assess.slint:439
 msgid "Compare with a saved report"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:438
+#: crates/hv-app/ui/pages/assess.slint:439
 msgid "Compare with another report"
 msgstr ""
 
@@ -474,7 +474,7 @@ msgstr ""
 msgid "Find a node by name"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:393
+#: crates/hv-app/ui/pages/assess.slint:394
 msgid "Findings"
 msgstr ""
 
@@ -486,11 +486,11 @@ msgstr ""
 msgid "Fit the whole graph (0)"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:339
+#: crates/hv-app/ui/pages/assess.slint:340
 msgid "Fix these first"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:202
+#: crates/hv-app/ui/pages/assess.slint:203
 msgid "Fix:"
 msgstr ""
 
@@ -562,7 +562,7 @@ msgstr ""
 msgid "Hide"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:474
+#: crates/hv-app/ui/pages/assess.slint:475
 msgid "Hide the rubric"
 msgstr ""
 
@@ -574,7 +574,7 @@ msgstr ""
 msgid "Hook verdicts written by this harness"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:454
+#: crates/hv-app/ui/pages/assess.slint:455
 msgid "How the score is computed"
 msgstr ""
 
@@ -694,7 +694,7 @@ msgstr ""
 msgid "Maps"
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:219
+#: crates/hv-core/src/view/plan.rs:220
 msgid "Master plan"
 msgstr ""
 
@@ -774,7 +774,7 @@ msgstr ""
 msgid "No change yet."
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:363
+#: crates/hv-app/ui/pages/assess.slint:364
 msgid "No comparison"
 msgstr ""
 
@@ -782,11 +782,11 @@ msgstr ""
 msgid "No editor is open."
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:445
+#: crates/hv-app/ui/pages/assess.slint:446
 msgid "No findings of this severity."
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:444
+#: crates/hv-app/ui/pages/assess.slint:445
 msgid "No findings. Every rule that applies passes."
 msgstr ""
 
@@ -842,7 +842,7 @@ msgstr ""
 msgid "Not installed yet"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:461
+#: crates/hv-app/ui/pages/assess.slint:462
 msgid "Not measured:"
 msgstr ""
 
@@ -914,7 +914,7 @@ msgstr ""
 msgid "Open a repository to see its harness as a graph."
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:254
+#: crates/hv-core/src/view/plan.rs:255
 msgid "Open a repository to see its master plan."
 msgstr ""
 
@@ -926,7 +926,7 @@ msgstr ""
 msgid "Open a terminal here"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:278
+#: crates/hv-app/ui/pages/assess.slint:279
 msgid "Open another repository"
 msgstr ""
 
@@ -954,11 +954,11 @@ msgstr ""
 msgid "Output"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:307
+#: crates/hv-app/ui/pages/assess.slint:308
 msgid "Overall score {} out of 100"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:371
+#: crates/hv-app/ui/pages/assess.slint:372
 msgid "Overall {0} before, {1} now"
 msgstr ""
 
@@ -1002,7 +1002,7 @@ msgstr ""
 msgid "Priority"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:291
+#: crates/hv-app/ui/pages/assess.slint:292
 msgid "Purposes: {}"
 msgstr ""
 
@@ -1202,7 +1202,7 @@ msgstr ""
 msgid "Show a task's words on request"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:224
+#: crates/hv-app/ui/pages/assess.slint:225
 msgid "Show in the harness"
 msgstr ""
 
@@ -1222,7 +1222,7 @@ msgstr ""
 msgid "Show the file's text as it is"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:474
+#: crates/hv-app/ui/pages/assess.slint:475
 msgid "Show the rubric"
 msgstr ""
 
@@ -1362,7 +1362,7 @@ msgstr ""
 msgid "The last hour"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:295
+#: crates/hv-app/ui/pages/assess.slint:296
 msgid "The last rebuild failed"
 msgstr ""
 
@@ -1418,7 +1418,7 @@ msgstr ""
 msgid "The release manifest is not signed by the release key."
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:266
+#: crates/hv-core/src/view/plan.rs:267
 msgid "The scan failed: the repository could not be read."
 msgstr ""
 
@@ -1538,7 +1538,7 @@ msgstr ""
 msgid "This repository"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:276
+#: crates/hv-app/ui/pages/assess.slint:277
 msgid "This repository cannot be assessed"
 msgstr ""
 
@@ -1558,7 +1558,7 @@ msgstr ""
 msgid "This repository has no {}"
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:186
+#: crates/hv-core/src/view/plan.rs:187
 msgid "This repository has no {}, so there is no plan to show."
 msgstr ""
 
@@ -1903,7 +1903,7 @@ msgstr ""
 msgid "failed"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:376
+#: crates/hv-app/ui/pages/assess.slint:377
 msgid "fixed"
 msgstr ""
 
@@ -1931,7 +1931,7 @@ msgstr ""
 msgid "harness‑view {}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:94
+#: crates/hv-app/ui/pages/assess.slint:95
 msgid "high"
 msgstr ""
 
@@ -1947,7 +1947,7 @@ msgstr ""
 msgid "imports"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:95
+#: crates/hv-app/ui/pages/assess.slint:96
 msgid "info"
 msgstr ""
 
@@ -1967,11 +1967,11 @@ msgstr ""
 msgid "live"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:95
+#: crates/hv-app/ui/pages/assess.slint:96
 msgid "low"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:94
+#: crates/hv-app/ui/pages/assess.slint:95
 msgid "medium"
 msgstr ""
 
@@ -1983,11 +1983,11 @@ msgstr ""
 msgid "move {} to {}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:150
+#: crates/hv-app/ui/pages/assess.slint:151
 msgid "n/a"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:376
+#: crates/hv-app/ui/pages/assess.slint:377
 msgid "new"
 msgstr ""
 
@@ -2003,7 +2003,7 @@ msgstr ""
 msgid "not built"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:157
+#: crates/hv-app/ui/pages/assess.slint:158
 msgid "nothing to assess"
 msgstr ""
 
@@ -2015,7 +2015,7 @@ msgstr ""
 msgid "out of date"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:310
+#: crates/hv-app/ui/pages/assess.slint:311
 msgid "overall, out of 100"
 msgstr ""
 
@@ -2179,7 +2179,7 @@ msgstr ""
 msgid "wrote {}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:353
+#: crates/hv-app/ui/pages/assess.slint:354
 msgid "{0} (x{1}, effort {2}, overall after {3})"
 msgstr ""
 
@@ -2210,6 +2210,11 @@ msgstr ""
 #: crates/hv-app/ui/pages/skills.slint:182
 msgid "{n} file changed here"
 msgid_plural "{n} files changed here"
+msgstr[0] ""
+
+#: crates/hv-app/ui/pages/assess.slint:158
+msgid "{n} finding"
+msgid_plural "{n} findings"
 msgstr[0] ""
 
 #: crates/hv-app/ui/dialogs/op-plan.slint:26
@@ -2252,7 +2257,7 @@ msgstr ""
 msgid "{} changed after this file was written, so the map below may be missing what changed. Build it again with the command below."
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:194
+#: crates/hv-core/src/view/plan.rs:195
 msgid "{} could not be read."
 msgstr ""
 
@@ -2274,10 +2279,6 @@ msgstr ""
 
 #: crates/hv-core/src/view/skills.rs:175
 msgid "{} files will be written. Nothing is deleted."
-msgstr ""
-
-#: crates/hv-app/ui/pages/assess.slint:157
-msgid "{} findings"
 msgstr ""
 
 #: crates/hv-core/src/view/activity.rs:161
@@ -2332,7 +2333,7 @@ msgstr ""
 msgid "{} is required."
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:193
+#: crates/hv-core/src/view/plan.rs:194
 msgid "{} is {} KB, over what the preview reads."
 msgstr ""
 
@@ -2388,7 +2389,7 @@ msgstr ""
 msgid "{}. Open About"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:150
+#: crates/hv-app/ui/pages/assess.slint:151
 msgid "{}/100"
 msgstr ""
 
