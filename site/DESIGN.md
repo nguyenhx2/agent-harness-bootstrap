@@ -94,18 +94,15 @@ boundaries. The measured pairs are recorded as comments beside the tokens.
 - **`--mono`**: the platform mono stack, used where there is a value or a designator: figures,
   listings, net labels, controls, the document register.
 - Japanese sets Andada Pro over a mincho stack (`Hiragino Mincho ProN`, `Yu Mincho`,
-  `Noto Serif JP`) at 1.9 leading and no Latin tracking, on the same rem measure as English.
+  `Noto Serif JP`) at 1.9 leading and no Latin tracking.
 
 Six fluid steps, `--t--2` through `--t-3`, all `clamp()` except the smallest, which is 12px: no
 text on the page, inline code included, sets below it. Display tracking is `-0.032em`; the floor is
 `-0.04em`.
 
-Every prose block - intro, note, caption, readout list, footer - shares one measure, `--measure:
-50rem`. It is counted in rem on purpose: a `ch` measure resolves against each element's own font
-size, so a 70ch intro and a 70ch note one step smaller ended 170px apart and the small text stopped
-at half the sheet. 50rem is about 70ch at body size and about 90ch at the small step, in both
-languages. Prose uses `text-wrap: pretty`; short statements (readout headlines, callouts, layer and
-command descriptions, provenance lines) use `balance` so none ends on a one- or two-word line.
+No text block caps its own width. An intro, note, caption or list takes its container, so a line
+breaks only where the room ends; a narrower column is made on the grid. Prose uses
+`text-wrap: pretty`.
 Japanese text breaks by phrase (`word-break: auto-phrase`, with `line-break: strict`), so a word
 never splits and a paragraph never ends on a stranded 「す。」. A source newline between two CJK
 characters renders as a space in Chromium, so Japanese sentences are kept on one source line.
