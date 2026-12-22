@@ -11,7 +11,7 @@
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue.svg" alt="ライセンス: AGPL-3.0"></a>
   <a href="https://github.com/nguyenhx2/agent-harness-bootstrap/actions/workflows/eval.yml"><img src="https://github.com/nguyenhx2/agent-harness-bootstrap/actions/workflows/eval.yml/badge.svg" alt="CI: eval ワークフロー"></a>
   <a href="https://github.com/nguyenhx2/agent-harness-bootstrap/actions/workflows/codeql.yml"><img src="https://github.com/nguyenhx2/agent-harness-bootstrap/actions/workflows/codeql.yml/badge.svg" alt="CI: CodeQL"></a>
-  <a href="#自分で確かめる"><img src="https://img.shields.io/badge/guardrail%20eval-314%2F314%20per%20hook%20flavour-brightgreen.svg" alt="ガードレール評価: strict 構成で、フックの系統ごとに 314/314 ケース"></a>
+  <a href="#自分で確かめる"><img src="https://img.shields.io/badge/guardrail%20eval-569%2F569%20per%20hook%20flavour-brightgreen.svg" alt="ガードレール評価: strict 構成で、フックの系統ごとに 569/569 ケース"></a>
   <a href="harness-bootstrap/reference/roster.md"><img src="https://img.shields.io/badge/agents-18%20%2B%20dev%20template-blue.svg" alt="エージェント 18 席と、モジュールごとの dev-agent テンプレート"></a>
   <a href="harness-bootstrap/assets/claude/hooks/README.md"><img src="https://img.shields.io/badge/hooks-27-blue.svg" alt="フック 27 本"></a>
   <a href="https://hub.xerj.org/contributors/nguyenhx2"><img src="https://hub.xerj.org/contributors/nguyenhx2/badge.svg" alt="XERJ Corpus Hub コントリビューター"></a>
@@ -47,7 +47,7 @@
 
 <p align="center">
   <a href="https://nguyenhx2.github.io/agent-harness-bootstrap/video/?lang=ja">
-    <img src="video/gif/ja/00-intro.gif" alt="イントロ動画: エージェントを実務に使うチームが尋ねる問い (合ったチーム、無駄のない安全、キー、ループ、仕様、制御、評価) と、それぞれに答える仕組み" width="860">
+    <img src="https://nguyenhx2.github.io/agent-harness-bootstrap/video/gif/ja/00-intro.gif" alt="イントロ動画: エージェントを実務に使うチームが尋ねる問い (合ったチーム、無駄のない安全、キー、ループ、仕様、制御、評価) と、それぞれに答える仕組み" width="860">
   </a>
 </p>
 <p align="center"><a href="https://nguyenhx2.github.io/agent-harness-bootstrap/video/?lang=ja">チャプター付きのイントロ動画</a> · <a href="https://nguyenhx2.github.io/agent-harness-bootstrap/presentation/?lang=ja">スライド</a></p>
@@ -176,6 +176,9 @@ Codex、Cursor、VS Code、Copilot、Kiro は [`docs/PLUGIN.ja.md`](docs/PLUGIN.
 
 `task.py` はタスクのファイル、フォルダ、ボードの行を一つのコマンドで動かし、`task.py checkpoint` は
 次の一手と最後に通ったコミットを書き残すので、新しいセッションは前回止まった場所から再開できます。
+任意の `gh_sync` フラグを選ぶと、`gh-sync.py` がボードを GitHub Project に写します。タスクの内容と状態の規則は
+リポジトリが持ち、担当者と議論は GitHub が持ちます。`/board-sync` は、何かを送る前に予定の変更をすべて示します。
+設定と失敗の形は [`github-projects-sync.md`](harness-bootstrap/reference/github-projects-sync.md) にあります。
 詳しくは [`agentic-loop.md`](spec-builder/reference/agentic-loop.md) と
 [`FLOWS.ja.md` 第 4 節](docs/FLOWS.ja.md#4-生成されたハーネスを通る-1-つの機能)。
 
@@ -247,8 +250,8 @@ python scripts/check_numbers.py     # 公開している数値がすべてスク
 ```
 
 ガードレール評価は、フックの系統 (`.sh` と `.ps1`) ごとに `hooks_strict`、`db`、`long` とテスト系の
-フラグを有効にした実際のハーネスを生成し、そこにペイロードを当てます。結果は系統ごとに 290/290
-(134 must-block、180 must-allow)。測っているのは、その構成のフックが止めるべきものを止め、通すべきものを
+フラグを有効にした実際のハーネスを生成し、そこにペイロードを当てます。結果は系統ごとに 569/569
+(326 must-block、243 must-allow)。測っているのは、その構成のフックが止めるべきものを止め、通すべきものを
 通すことです。エージェントの振る舞いや、既定の構成は測っていません。ケース一覧: [`eval/README.md`](eval/README.md)。
 ベンチマークの注意点: [`benchmark/RESULTS.md`](benchmark/RESULTS.md)。
 

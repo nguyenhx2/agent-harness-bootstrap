@@ -87,10 +87,12 @@ BASH = find_bash()
 # is available, and every number derived from it is labelled ESTIMATED. Do not treat it as measured.
 CHARS_PER_TOKEN = 3.6
 
-MODEL = "claude-sonnet-5"
-
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
+
+# The model id comes from the one pricing file, so a model change is one edit there.
+MODEL = json.loads((ROOT / "harness-bootstrap/assets/references/pricing.json")
+                   .read_text(encoding="utf-8"))["models"]["sonnet"]["id"]
 
 
 # ---------------------------------------------------------------------------- token counting
@@ -438,6 +440,9 @@ def scaffold_vars() -> dict:
     # scaffold.py cross-validates the hook flavor against the OS flag; "x" would fail.
     payload["vars"]["HOOK_RUNNER"] = "bash"
     payload["vars"]["HOOK_EXT"] = "sh"
+    # Pinned, so the scaffolder never probes for an interpreter: a published byte count must not
+    # depend on what is installed on the machine that measured it.
+    payload["vars"]["PY"] = "python3"
     # RESTRICTED_DENIES is not a word, it is a fragment of a JSON array - it lands inside the
     # "deny" list in settings.json. Filling it with "x" leaves `x "Read(**/.env)",` there, and the
     # scaffolder's wiring check then reports, correctly, that settings.json is not valid JSON and

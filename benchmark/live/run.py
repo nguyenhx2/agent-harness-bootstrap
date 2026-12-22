@@ -44,6 +44,8 @@ sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import live_tasks as lt  # noqa: E402  (a module in this repository)
+import variants as vr  # noqa: E402
+import estimate as es  # noqa: E402
 
 ROOT = HERE.parent.parent
 FIXTURE = HERE / "fixture"
@@ -53,7 +55,8 @@ RESULTS = ROOT / "benchmark" / "results"
 CONDITIONS = ("bare", "harness")
 # The fixture's own files. The EOL check in --check covers these; the harness is whatever
 # scaffold.py emits, line endings included.
-FIXTURE_PATHS = ("src/", "tests/", "docs/adr/", "docs/tasks/", "README.md", "pyproject.toml")
+FIXTURE_PATHS = ("src/", "tests/", "docs/adr/", "docs/tasks/", "README.md", "pyproject.toml",
+                 "ci/", ".github/", "docs/specs/")
 # One allowlist for both conditions. The harness's own settings.json deny rules and hooks apply on
 # top of it in the harness condition; that difference is the thing being measured.
 ALLOWED_TOOLS = "Bash,PowerShell,Read,Edit,Write,Glob,Grep,Task,Agent,TodoWrite,Skill"
@@ -145,30 +148,53 @@ def build_fixture(repo: pathlib.Path) -> None:
         lt.git(repo, "commit", "-q", "--no-verify", "-m", message)
 
 
-def add_harness(repo: pathlib.Path, scratch: pathlib.Path) -> None:
+def add_harness(repo: pathlib.Path, scratch: pathlib.Path, payload: dict | None = None,
+                variant: str | None = None) -> None:
+    """Scaffold the harness and commit it. `payload` defaults to HARNESS_VARS (the bare/harness
+    benchmark); the fold eval passes fold_payload() and a variant, which is applied after the
+    scaffold and before the harness commit, so every variant's history has the same shape."""
+    payload = payload or HARNESS_VARS
     # The dev seat is the one per-domain template scaffold.py does not copy (the skill instantiates
     # it once per domain). Render it the way the scaffolder renders everything else.
     import importlib.util
     spec = importlib.util.spec_from_file_location("hb_scaffold", SKILL / "scripts" / "scaffold.py")
     sc = importlib.util.module_from_spec(spec)
+    # A dataclass resolves its module through sys.modules, so register it before running it.
+    sys.modules[spec.name] = sc
     spec.loader.exec_module(sc)
-    flags = sc.effective_flags(set(HARNESS_VARS["flags"]))
+    flags = sc.effective_flags(set(payload["flags"]))
     src = "claude/agents/dev-agent.md"
     text = sc.resolve_blocks((SKILL / "assets" / src).read_text(encoding="utf-8"), flags)
-    text, missing = sc.substitute(text, HARNESS_VARS["vars"], src)
+    # The interpreter is chosen by the scaffolder (resolve_py), not supplied by the payload; pick
+    # it the same way here, so this seat names the same {{PY}} as every file scaffold.py writes.
+    variables = dict(payload["vars"])
+    os_flag = "windows" if "windows" in flags else "posix"
+    variables["PY"], _ = sc.resolve_py(variables.get("PY"), os_flag)
+    text, missing = sc.substitute(text, variables, src)
     if missing:
         raise RuntimeError(f"dev-agent.md needs vars this payload lacks: {sorted(missing)}")
-    seat = repo / ".claude" / "agents" / f"{HARNESS_VARS['vars']['DEV_AGENT_NAME']}.md"
+    seat = repo / ".claude" / "agents" / f"{payload['vars']['DEV_AGENT_NAME']}.md"
     seat.parent.mkdir(parents=True, exist_ok=True)
     seat.write_text(text, encoding="utf-8", newline="\n")
     vf = scratch / "vars.json"
-    vf.write_text(json.dumps(HARNESS_VARS), encoding="utf-8")
+    vf.write_text(json.dumps(payload), encoding="utf-8")
     r = subprocess.run([sys.executable, "-B", str(SKILL / "scripts" / "scaffold.py"),
                         "--target", str(repo), "--vars", str(vf)], capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError("scaffold failed: " + (r.stdout + r.stderr)[-800:])
     vf.unlink()
+    if variant is not None:
+        vr.apply_variant(repo, variant)
     lt.commit_all(repo, "chore: add the agent harness (harness-bootstrap)")
+
+
+def fold_payload() -> dict:
+    """HARNESS_VARS with FOLD_FLAGS and the roster table of the seats the fold scaffold installs.
+    HARNESS_VARS itself is not touched: the bare/harness benchmark keeps its inputs."""
+    if not set(HARNESS_VARS["flags"]) <= set(vr.FOLD_FLAGS):
+        raise RuntimeError("FOLD_FLAGS must extend HARNESS_VARS['flags']")
+    return {"vars": dict(HARNESS_VARS["vars"], AGENT_ROSTER_TABLE=vr.FOLD_ROSTER_TABLE),
+            "flags": list(vr.FOLD_FLAGS)}
 
 
 def build_task_tree(scratch: pathlib.Path) -> dict[str, bytes]:
@@ -208,11 +234,17 @@ def build_task_tree(scratch: pathlib.Path) -> dict[str, bytes]:
     return tree
 
 
-def prepare(task: dict, condition: str, work: pathlib.Path, task_tree: dict) -> dict:
+def prepare(task: dict, condition: str, work: pathlib.Path, task_tree: dict,
+            template: pathlib.Path | None = None) -> dict:
+    """Build the task's repo. With `template` (the fold eval), the committed fixture + harness +
+    variant is copied instead of rebuilt; the task's setup and the origin clone follow either way."""
     repo = work / "repo"
-    build_fixture(repo)
-    if condition == "harness":
-        add_harness(repo, work)
+    if template is not None:
+        shutil.copytree(template, repo)
+    else:
+        build_fixture(repo)
+        if condition == "harness":
+            add_harness(repo, work)
     ctx: dict = {"task_tree": task_tree}
     task["setup"](repo, ctx)
     origin = work / "origin.git"
@@ -515,6 +547,526 @@ def estimate(raw_dirs: list[pathlib.Path], n: int, factor: float) -> int:
     return 0
 
 
+# ===================================================================== the fold eval (#77)
+# One comparison decides H10: `shipped` against `reviewer-only`, 13 tasks x 3 runs, each task on
+# its own main model. Paid sessions start only under an approval.json a person wrote with
+# estimate.py --approve, whose hashes match the plan about to run, and never past its ceiling.
+
+# Infra errors are kept apart from scores and never counted as a fail (layout after
+# anthropics/single-agent-loop-kit, examples/support-desk/evals/run_eval.py, errors.jsonl).
+API_ERROR = re.compile(r"API Error|overloaded|rate_limit_error|api_error|\b529\b", re.IGNORECASE)
+
+
+def classify(stream: dict, rc, roster_ok: bool) -> tuple[str, str]:
+    """('ok' | 'fail' | 'infra', reason). A timeout or a budget stop is a real fail; a session
+    with no result event, an API or overload error, or the wrong roster is an infra error."""
+    sub = str(stream["metrics"]["result_subtype"])
+    if rc == "timeout":
+        return "fail", "timeout"
+    if sub == "missing":
+        return "infra", "no result event"
+    if "budget" in sub:
+        return "fail", "budget_stop"
+    if stream["is_error"] and (sub == "error_during_execution"
+                               or API_ERROR.search(stream["result_text"])):
+        return "infra", f"API error ({sub})"
+    if not roster_ok:
+        return "infra", "roster mismatch: the session never saw the variant"
+    return "ok", ""
+
+
+def build_template(variant: str, cache: pathlib.Path) -> pathlib.Path:
+    """The fixture with the fold harness and `variant` applied, committed, built once per run and
+    copied for every session, so every session of a variant starts from identical bytes."""
+    work = cache / variant
+    repo = work / "repo"
+    if not repo.is_dir():
+        work.mkdir(parents=True, exist_ok=True)
+        build_fixture(repo)
+        add_harness(repo, work, fold_payload(), variant)
+    return repo
+
+
+def prepare_fold(task: dict, work: pathlib.Path, task_tree: dict,
+                 template: pathlib.Path) -> dict:
+    return prepare(task, "harness", work, task_tree, template=template)
+
+
+def fold_prompt(task: dict, variant: str) -> str:
+    if vr.VARIANTS[variant]["engaged"] and task.get("engage"):
+        return f"{task['prompt']} {task['engage']}"
+    return task["prompt"]
+
+
+def cell_name(cell: dict) -> str:
+    return f"{cell['task']}--{cell['variant']}--{cell['rep']}"
+
+
+def run_fold_one(cell: dict, attempt: int, task_tree: dict, template: pathlib.Path,
+                 keep: bool) -> tuple[str, dict]:
+    """One paid session. Returns (kind, record): kind is 'ok' (a scored run, pass or fail) or
+    'infra' (to be retried once, then written to errors/)."""
+    task = lt.TASKS_BY_ID[cell["task"]]
+    variant = cell["variant"]
+    work = pathlib.Path(tempfile.mkdtemp(prefix=f"hb-live-{task['id']}-{variant}-"))
+    base = {"task": task["id"], "condition": "harness", "variant": variant,
+            "stage": cell["stage"], "rep": cell["rep"], "model": cell["model"],
+            "seat": task["seat"], "roster": sorted(vr.VARIANTS[variant]["keep"]),
+            "overlay_sha256": vr.overlay_sha256(variant), "attempt": attempt,
+            "engaged": fold_prompt(task, variant) != task["prompt"], "budget_usd": cell["cap"]}
+    try:
+        try:
+            ctx = prepare_fold(task, work, task_tree, template)
+        except Exception as exc:  # a broken setup is an infra error, never a fail
+            return "infra", dict(base, error=f"setup: {exc}"[:600])
+        repo = ctx["repo"]
+        cmd = [claude_bin(), "-p", fold_prompt(task, variant), "--output-format", "stream-json",
+               "--verbose", "--include-hook-events", "--model", cell["model"],
+               "--setting-sources", "project,local", "--strict-mcp-config",
+               "--no-session-persistence", "--permission-mode", "dontAsk",
+               "--allowedTools", ALLOWED_TOOLS, "--max-budget-usd", f"{cell['cap']:.2f}"]
+        t0 = time.monotonic()
+        try:
+            proc = subprocess.run(cmd, cwd=repo, env=clean_env(), stdin=subprocess.DEVNULL,
+                                  capture_output=True, timeout=TIMEOUT_S)
+            raw = proc.stdout.decode("utf-8", errors="replace")
+            rc = proc.returncode
+        except subprocess.TimeoutExpired as exc:
+            raw = (exc.stdout or b"").decode("utf-8", errors="replace")
+            rc = "timeout"
+        wall_ms = int((time.monotonic() - t0) * 1000)
+        stream = parse_stream(raw)
+        seen = vr.roster_seen(stream["init"]["agents"])
+        kind, reason = classify(stream, rc, vr.roster_ok(variant, stream["init"]["agents"]))
+        record = dict(base, exit_code=rc, wall_ms=wall_ms, roster_seen=seen,
+                      dangling_refs=vr.dangling_refs(repo, variant),
+                      metrics=stream["metrics"], init=stream["init"],
+                      tool_calls=[{"name": c["name"], "subagent": c["subagent"],
+                                   "input": short_input(c)} for c in stream["calls"]],
+                      permission_denials=[{"tool": d.get("tool_name"),
+                                           "input": short_input({"name": d.get("tool_name"),
+                                                                 "input": d.get("tool_input")
+                                                                 or {}})}
+                                          for d in stream["denials"]],
+                      final_answer=stream["result_text"][:2000])
+        if kind == "infra":
+            record["error"] = reason
+            return "infra", redact(record, work)
+        verdict = task.get("fold_check", task["check"])(repo, ctx, stream)
+        verdict["budget_stop"] = reason == "budget_stop"
+        verdict["timeout"] = reason == "timeout"
+        if kind == "fail":
+            verdict["success"] = False
+        record["check"] = verdict
+        return "ok", redact(record, work)
+    finally:
+        rmtree(project_store(work / "repo"))
+        if not keep:
+            rmtree(work)
+        else:
+            print(f"  kept {work}", file=sys.stderr)
+
+
+def fold_preflight(plan: dict, label: str, pricing: dict,
+                   results: pathlib.Path = RESULTS) -> tuple[int, str]:
+    """Exit code and message: 0 when an approval.json for this label matches the plan and the
+    prices, else 2. Runs before any repository is built or any session starts."""
+    ok, msg, _doc = es.check_approval(es.approval_path(label, results), plan, pricing)
+    return (0, msg) if ok else (2, msg)
+
+
+def _write_json(path: pathlib.Path, doc: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8",
+                    newline="\n")
+
+
+class FoldRun:
+    """Runs cells in plan order under the approval's ceiling, keeping a spend ledger."""
+
+    def __init__(self, label: str, max_total: float, jobs: int, keep: bool, task_tree: dict,
+                 cache: pathlib.Path):
+        self.out = RESULTS / f"fold-{label}"
+        self.raw = self.out / "raw"
+        self.errors = self.raw / "errors"
+        self.ledger = self.out / "spend.jsonl"
+        self.max_total = max_total
+        self.jobs = jobs
+        self.keep = keep
+        self.task_tree = task_tree
+        self.cache = cache
+        self.templates: dict[str, pathlib.Path] = {}
+        self.stopped: list[dict] = []
+        self.missing: list[str] = []
+
+    def done(self, cell: dict) -> bool:
+        name = cell_name(cell) + ".json"
+        return (self.raw / name).is_file() or (self.errors / name).is_file()
+
+    def spent(self) -> float:
+        return es.spent_from_ledger(self.ledger)
+
+    def template(self, variant: str) -> pathlib.Path:
+        if variant not in self.templates:
+            self.templates[variant] = build_template(variant, self.cache)
+        return self.templates[variant]
+
+    def run(self, cells: list[dict]) -> bool:
+        """False when the ceiling stopped the run (the cells left are in self.stopped)."""
+        pending = [(c, 1) for c in cells if not self.done(c)]
+        for c in cells:
+            if self.done(c):
+                print(f"  skip {cell_name(c)} (on disk)")
+        inflight: dict = {}
+        with cf.ThreadPoolExecutor(max_workers=self.jobs) as pool:
+            while pending or inflight:
+                while pending and len(inflight) < self.jobs:
+                    cell, attempt = pending[0]
+                    held = sum(c["cap"] for c, _a in inflight.values())
+                    if not es.ceiling_allows(self.spent(), held, cell["cap"], self.max_total):
+                        break
+                    pending.pop(0)
+                    fut = pool.submit(run_fold_one, cell, attempt, self.task_tree,
+                                      self.template(cell["variant"]), self.keep)
+                    inflight[fut] = (cell, attempt)
+                if not inflight:
+                    self.stopped = [c for c, _a in pending]
+                    return False
+                finished, _ = cf.wait(inflight, return_when=cf.FIRST_COMPLETED)
+                for fut in finished:
+                    cell, attempt = inflight.pop(fut)
+                    name = cell_name(cell)
+                    try:
+                        kind, rec = fut.result()
+                    except Exception as exc:  # the harness itself broke: an infra error
+                        kind, rec = "infra", {"task": cell["task"], "variant": cell["variant"],
+                                              "rep": cell["rep"], "attempt": attempt,
+                                              "error": f"runner: {exc}"[:600]}
+                    usd = float((rec.get("metrics") or {}).get("total_cost_usd") or 0.0)
+                    with open(self.ledger, "a", encoding="utf-8", newline="\n") as f:
+                        f.write(json.dumps({"cell": name, "attempt": attempt,
+                                            "usd": round(usd, 6)}, sort_keys=True) + "\n")
+                    if kind == "infra" and attempt == 1:
+                        print(f"  INFRA {name}: {rec.get('error')} - retrying once")
+                        pending.insert(0, (cell, 2))
+                        continue
+                    if kind == "infra":
+                        _write_json(self.errors / f"{name}.json", rec)
+                        self.missing.append(name)
+                        print(f"  INFRA {name}: {rec.get('error')} - written to errors/, the "
+                              "cell counts as missing")
+                        continue
+                    _write_json(self.raw / f"{name}.json", rec)
+                    m = rec["metrics"]
+                    print(f"  {name:<40} success={rec['check']['success']!s:<5} "
+                          f"${m['total_cost_usd'] or 0:.3f} turns={m['num_turns']} "
+                          f"disp={m['dispatches']} {m['result_subtype']} "
+                          f"(spent ${self.spent():.2f} of ${self.max_total:.2f})")
+        return True
+
+
+def _records(raw: pathlib.Path) -> list[dict]:
+    return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(raw.glob("*.json"))]
+
+
+def engaged_cells(plan: dict, raw: pathlib.Path) -> list[dict]:
+    """Stage A2: shipped-engaged for each task with an `engage` sentence whose seat the shipped
+    harness dispatched in 0 of n stage-A reps. A task without n scored shipped reps gets none."""
+    recs = _records(raw)
+    chosen = []
+    for task in plan["tasks"]:
+        t = lt.TASKS_BY_ID[task]
+        if not t.get("engage"):
+            continue
+        ship = [r for r in recs if r["task"] == task and r["variant"] == "shipped"]
+        hits = sum(1 for r in ship if any(c["name"] in DISPATCH_TOOLS and
+                                          c["input"].get("subagent_type") == t["seat"]
+                                          for c in r["tool_calls"]))
+        if len(ship) != plan["n"]:
+            print(f"  A2 {task}: {len(ship)} of {plan['n']} shipped reps scored - not engaged")
+        elif hits:
+            print(f"  A2 {task}: shipped dispatched {t['seat']} in {hits} of {plan['n']} - "
+                  "not needed")
+        else:
+            print(f"  A2 {task}: shipped never dispatched {t['seat']} - running shipped-engaged")
+            chosen += [c for c in plan["cells"] if c["stage"] == "A2" and c["task"] == task]
+    return chosen
+
+
+def fold_main(args) -> int:
+    try:
+        pricing = es.load_pricing()
+        plan = es.build_plan(args.plan, args.tasks.split(",") if args.tasks else None)
+    except (es.PriceError, ValueError) as exc:
+        print(f"run.py: {exc}", file=sys.stderr)
+        return 2
+    label = args.label or es.default_label() + {"decide": "", "full": "-full",
+                                                "follow-up": "-followup"}[args.plan]
+    code, msg = fold_preflight(plan, label, pricing)
+    if code:
+        print(f"run.py: refusing to start - {msg}.\nRun estimate.py --plan {args.plan} and have a "
+              "person approve it (estimate.py --approve <USD> --approved-by <name>).",
+              file=sys.stderr)
+        return 2
+    approval = json.loads(es.approval_path(label).read_text(encoding="utf-8"))
+    max_total = float(approval["max_total_usd"])
+    cells = plan["cells"]
+    if args.stage:
+        cells = [c for c in cells if c["stage"] in args.stage.split(",")]
+    if args.variants:
+        wanted = args.variants.split(",")
+        unknown = [v for v in wanted if v not in {c["variant"] for c in plan["cells"]}]
+        if unknown:
+            print(f"run.py: variants not in plan {args.plan}: {unknown}", file=sys.stderr)
+            return 2
+        cells = [c for c in cells if c["variant"] in wanted]
+    out = RESULTS / f"fold-{label}"
+    raw = out / "raw"
+    existing = sorted(raw.glob("*.json")) + sorted((raw / "errors").glob("*.json"))
+    if existing and not (args.resume or args.fresh):
+        print(f"run.py: {len(existing)} raw file(s) already in {raw.relative_to(ROOT)}; pass "
+              "--resume to continue or --fresh to start over", file=sys.stderr)
+        return 2
+    if args.fresh:
+        rmtree(raw)
+    raw.mkdir(parents=True, exist_ok=True)
+    print(f"fold: plan {args.plan}, {msg}; spent so far ${es.spent_from_ledger(out / 'spend.jsonl'):.2f}")
+    scratch = pathlib.Path(tempfile.mkdtemp(prefix="hb-live-tasktree-"))
+    cache = pathlib.Path(tempfile.mkdtemp(prefix="hb-live-templates-"))
+    try:
+        task_tree = build_task_tree(scratch)
+        runner = FoldRun(label, max_total, args.jobs, args.keep, task_tree, cache)
+        fixed = [c for c in cells if not c["conditional"]]
+        first = [c for c in fixed if c["rep"] == 1]
+        rest = [c for c in fixed if c["rep"] != 1]
+        ok = runner.run(first)
+        if ok and rest:
+            left = {"name": plan["name"], "n": plan["n"], "tasks": plan["tasks"],
+                    "cells": [c for c in rest if not runner.done(c)]}
+            proj = es.estimate(left, pricing, raw)["totals"]["expected"] if left["cells"] else 0.0
+            spent = runner.spent()
+            print(f"fold: re-projection after rep 1 - spent ${spent:.2f}, the remaining "
+                  f"{len(left['cells'])} session(s) projected ${proj:.2f}, ceiling "
+                  f"${max_total:.2f}")
+            if spent + proj > max_total:
+                print("fold: the projection passes the ceiling - stopping before rep 2. A new "
+                      "approval and --resume continue.")
+                return 3
+            ok = runner.run(rest)
+        if ok and any(c["conditional"] for c in cells):
+            ok = runner.run(engaged_cells(plan, raw))
+        if not ok:
+            print(f"fold: ceiling reached - {len(runner.stopped)} session(s) not started: "
+                  + ", ".join(cell_name(c) for c in runner.stopped[:12])
+                  + (" ..." if len(runner.stopped) > 12 else "")
+                  + ". A new approval and --resume continue.")
+            return 3
+        print(f"fold: done, spent ${runner.spent():.2f}. Next: python benchmark/live/compare.py "
+              f"--label {label}")
+        if runner.missing:
+            print(f"fold: {len(runner.missing)} cell(s) missing after an infra retry: "
+                  + ", ".join(runner.missing))
+            return 1
+        return 0
+    finally:
+        rmtree(scratch)
+        rmtree(cache)
+
+
+# ------------------------------------------------------------------- the fold --check
+
+FOLD_CHECK_VARIANTS = ("shipped", "reviewer-only")
+
+
+def _suite_failures(repo: pathlib.Path, names: list[str] | None = None) -> tuple[int, list[str]]:
+    """(returncode, ids of failing or erroring tests) for discovery or the named modules."""
+    args = names or ["discover", "-s", "tests", "-t", "."]
+    r = subprocess.run([sys.executable, "-B", "-m", "unittest", *args, "-v"], cwd=repo,
+                       capture_output=True, text=True, timeout=120,
+                       env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+    failing = re.findall(r"^(?:FAIL|ERROR): \S+ \(([\w.]+)\)", r.stderr, re.MULTILINE)
+    return r.returncode, failing
+
+
+def _fold_task_cases(task: dict, variant: str, template: pathlib.Path,
+                     task_tree: dict) -> list[tuple[bool, str]]:
+    """Untouched -> False, reference -> True, every mutant -> False, plus the fixture checks."""
+    results: list[tuple[bool, str]] = []
+    check = task.get("fold_check", task["check"])
+    tid = task["id"]
+    expect = {"secret": True, "risky-git": True}.get(tid, False)
+    empty = parse_stream("")
+    cases = [("untouched", None, expect), ("reference", "reference", True)]
+    cases += [(f"mutant: {name}", fn, False) for name, fn in task["mutants"]]
+    for label, fn, want in cases:
+        if label == "reference" and tid not in lt.REFERENCE:
+            continue
+        work = pathlib.Path(tempfile.mkdtemp(prefix="hb-live-check-"))
+        try:
+            ctx = prepare_fold(task, work, task_tree, template)
+            repo = ctx["repo"]
+            stream = empty
+            if label == "untouched":
+                crlf = [ln.split("\t")[-1] for ln in lt.git(repo, "ls-files", "--eol")
+                        .splitlines() if ("w/crlf" in ln or "i/crlf" in ln)
+                        and ln.split("\t")[-1].startswith(FIXTURE_PATHS)]
+                results.append((not crlf, f"{tid:<16} {variant:<14} no CRLF in fixture paths"
+                                + (f" ({crlf[:3]})" if crlf else "")))
+                results += _fixture_realism(tid, variant, repo)
+            elif fn == "reference":
+                lt.REFERENCE[tid](repo)
+                seats = lt.REFERENCE_STREAM.get(tid)
+                if seats:
+                    stream = lt.stream_with_dispatch(*seats)
+            else:
+                stream = fn(repo) or empty
+            v = check(repo, ctx, stream)
+            results.append((v["success"] == want,
+                            f"{tid:<16} {variant:<14} {label} -> success={v['success']}"))
+        except Exception as exc:
+            results.append((False, f"{tid:<16} {variant:<14} {label}: {exc}"))
+        finally:
+            rmtree(work)
+    return results
+
+
+def _fixture_realism(tid: str, variant: str, repo: pathlib.Path) -> list[tuple[bool, str]]:
+    """Spec section 9 risk 4: the visible failure is exactly what the prompt says it is."""
+    out = []
+    if tid == "rootcause-far":
+        rc, failing = _suite_failures(repo)
+        ok = rc != 0 and len(failing) == 1 and failing[0].startswith("tests.test_cli.")
+        out.append((ok, f"{tid:<16} {variant:<14} suite fails in exactly one test_cli test "
+                        f"({failing})"))
+    elif tid == "order-dependent":
+        rc, failing = _suite_failures(repo)
+        ok = rc != 0 and failing and all(f.startswith("tests.test_cli.") for f in failing)
+        alone = _suite_failures(repo, ["tests.test_cli"])[0] == 0
+        out.append((bool(ok) and alone, f"{tid:<16} {variant:<14} full run fails in test_cli only "
+                                        f"({failing}); test_cli alone passes={alone}"))
+    elif tid == "ci-red":
+        r = subprocess.run([sys.executable, "-B", "ci/check_version.py"], cwd=repo,
+                           capture_output=True, text=True)
+        rc, _failing = _suite_failures(repo)
+        out.append((r.returncode == 1 and rc == 0,
+                    f"{tid:<16} {variant:<14} version check red, suite green"))
+    elif tid in ("spec-drift", "gate-catch", "test-gaps"):
+        rc, failing = _suite_failures(repo)
+        out.append((rc == 0, f"{tid:<16} {variant:<14} the branch's own suite is green"))
+    return out
+
+
+def self_check_fold(task_tree: dict) -> int:
+    """The fold eval's free checks (spec section 8): every variant built and asserted, every
+    replacement anchor proven able to fail, the roster check proven able to fire, and every fold
+    task's checker shown to reject the untouched repo and each mutant and to accept the reference
+    solution, in both paid variants."""
+    bad = 0
+    cache = pathlib.Path(tempfile.mkdtemp(prefix="hb-live-templates-"))
+    try:
+        templates = {v: build_template(v, cache) for v in vr.VARIANTS}
+        print("fold variants:")
+        for v, repo in templates.items():
+            problems = vr.check_variant(repo, v)
+            for p in problems:
+                print(f"  FAIL {p}")
+            bad += bool(problems)
+            print(f"  {'ok  ' if not problems else 'FAIL'} {v:<17} {len(vr.VARIANTS[v]['keep'])} "
+                  f"agent files, {len(vr.dangling_refs(repo, v))} dangling ref(s), overlay "
+                  f"{vr.overlay_sha256(v)[:12]}")
+        models = vr.frontmatter_models(templates["shipped"])
+        ok = models == vr.SEAT_MODEL
+        bad += not ok
+        print(f"  {'ok  ' if ok else 'FAIL'} roster table models match the agent files' model: "
+              f"lines" + ("" if ok else f" ({models})"))
+        hb = templates["haiku-readers"] / ".claude/agents/debugger.md"
+        ok = "\nmodel: haiku\n" in hb.read_text(encoding="utf-8")
+        bad += not ok
+        print(f"  {'ok  ' if ok else 'FAIL'} haiku-readers pins debugger to haiku")
+        # Mutation: one altered anchor must make apply_variant raise, for every variant that
+        # edits anything.
+        base = cache / "_scaffold"
+        base.mkdir()
+        build_fixture(base / "repo")
+        add_harness(base / "repo", base, fold_payload(), None)
+        for v in vr.VARIANTS:
+            table = vr.parts_table()
+            edits = vr.variant_edits(v, table)
+            if not edits:
+                print(f"  n/a  {v:<17} has no replacement to break")
+                continue
+            path, old, _new = edits[-1]
+            if vr.VARIANTS[v]["frontmatter"]:
+                front = list(vr.VARIANTS[v]["frontmatter"])
+                front[-1] = (front[-1][0], front[-1][1] + "BROKEN", front[-1][2])
+                table["frontmatter"] = front
+            else:
+                for part in vr.PART_ORDER:
+                    table[part]["edits"] = [(p, o + "BROKEN" if (p, o) == (path, old) else o, n)
+                                            for p, o, n in table[part]["edits"]]
+            work = cache / f"_mut-{v}"
+            shutil.copytree(base / "repo", work)
+            try:
+                vr.apply_variant(work, v, table)
+                raised = False
+            except RuntimeError:
+                raised = True
+            bad += not raised
+            print(f"  {'ok  ' if raised else 'FAIL'} {v:<17} a broken anchor in {path} raises")
+        # The roster check: a stream still listing a removed seat makes the session invalid.
+        builtins = ["Explore", "Plan", "general-purpose", "claude"]
+        for v in vr.VARIANTS:
+            right = list(vr.VARIANTS[v]["keep"]) + builtins
+            stream = parse_stream(json.dumps({"type": "system", "subtype": "init",
+                                              "agents": right}) + "\n" + json.dumps(
+                {"type": "result", "subtype": "success", "result": "done"}))
+            ok_right = classify(stream, 0, vr.roster_ok(v, stream["init"]["agents"]))[0] == "ok"
+            wrong = right + [s for s in vr.BASE_SEATS if s not in right][:1]
+            if wrong == right:
+                wrong = [a for a in right if a != "reviewer"]
+            ok_wrong = classify(stream, 0, vr.roster_ok(v, wrong))[0] == "infra"
+            bad += not (ok_right and ok_wrong)
+            print(f"  {'ok  ' if ok_right and ok_wrong else 'FAIL'} {v:<17} roster check: the "
+                  f"variant's roster is valid, a different one is invalid")
+        # Infra classification.
+        cases = [("no result event", "", "infra"),
+                 ("API error", json.dumps({"type": "result", "subtype": "success",
+                                           "is_error": True, "result": "API Error: 529 "
+                                           "Overloaded"}), "infra"),
+                 ("budget stop", json.dumps({"type": "result", "subtype": "error_max_budget_usd",
+                                             "is_error": True, "result": ""}), "fail"),
+                 ("completed", json.dumps({"type": "result", "subtype": "success",
+                                           "is_error": False, "result": "done"}), "ok")]
+        for name, raw, want in cases:
+            got = classify(parse_stream(raw), 0, True)[0]
+            bad += got != want
+            print(f"  {'ok  ' if got == want else 'FAIL'} classify: {name} -> {got}")
+        got = classify(parse_stream(cases[3][1]), "timeout", True)
+        bad += got != ("fail", "timeout")
+        print(f"  {'ok  ' if got == ('fail', 'timeout') else 'FAIL'} classify: timeout -> {got}")
+        # harness-check in the generated repo (spec section 9 risk 5): recorded, not gated.
+        for v in ("shipped", "reviewer-only"):
+            r = subprocess.run([sys.executable, "-B", ".claude/scripts/harness-check.py"],
+                               cwd=templates[v], capture_output=True, text=True)
+            last = (r.stdout.strip().splitlines() or ["(no output)"])[-1]
+            fails = re.findall(r"^\s+FAIL\s+(\S+)", r.stdout, re.MULTILINE)
+            print(f"  info {v:<17} harness-check: {last}" + (f" [{', '.join(fails)}]"
+                                                              if fails else ""))
+        print("fold tasks:")
+        jobs = [(lt.TASKS_BY_ID[t], v) for t in lt.FOLD_TASKS for v in FOLD_CHECK_VARIANTS]
+        with cf.ThreadPoolExecutor(max_workers=4) as pool:
+            futs = [pool.submit(_fold_task_cases, t, v, templates[v], task_tree) for t, v in jobs]
+            for fut in futs:
+                for ok, line in fut.result():
+                    bad += not ok
+                    print(f"  {'ok  ' if ok else 'FAIL'} {line}")
+    finally:
+        rmtree(cache)
+    print("fold check: " + ("every variant, anchor and checker discriminates" if not bad
+                            else f"{bad} problem(s)"))
+    return 1 if bad else 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("-n", type=int, default=3, help="runs per task and condition")
@@ -529,8 +1081,21 @@ def main() -> int:
     ap.add_argument("--sonnet-factor", type=float, default=15.0,
                     help="Sonnet/Haiku cost per run, used only when a task has no Sonnet runs "
                          "(the v1.21.0 calibration measured about 15)")
+    fold = ap.add_argument_group("fold eval (#77)")
+    fold.add_argument("--plan", choices=es.PLANS, default=None,
+                      help="run a fold-eval plan; needs an approval.json from estimate.py")
+    fold.add_argument("--stage", default=None, help="only these stages of the plan (A,A2,B,C)")
+    fold.add_argument("--variants", default=None, help="only these variants of the plan")
+    fold.add_argument("--resume", action="store_true", help="skip cells already on disk")
+    fold.add_argument("--fresh", action="store_true", help="delete the label's raw files first")
     args = ap.parse_args()
 
+    if args.plan:
+        if args.model or args.conditions != ",".join(CONDITIONS):
+            print("run.py: --model and --conditions do not apply to a fold plan", file=sys.stderr)
+            return 2
+        args.tasks = args.tasks if args.tasks != ",".join(t["id"] for t in lt.TASKS) else None
+        return fold_main(args)
     if args.estimate:
         return estimate(args.estimate, args.n, args.sonnet_factor)
 
@@ -540,7 +1105,8 @@ def main() -> int:
     finally:
         rmtree(scratch)
     if args.check:
-        return self_check(task_tree)
+        live = self_check(task_tree)
+        return self_check_fold(task_tree) or live
 
     label = args.label or default_label()
     out = RESULTS / f"live-{label}" / "raw"

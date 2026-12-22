@@ -52,7 +52,7 @@ flowchart LR
     S5["A disabled item came back"]
     S4["A seat lacks a tool"]
     S6["Task status looks stale"]
-    S7["code-graph --check fails"]
+    S7["Boundary map is stale"]
     S8["An FR has no task"]
 
     TUNE["/harness-tune"]
@@ -110,6 +110,7 @@ flowchart LR
     W2 --> UPD
     W3 --> UPD
     W4 --> UPD
+    SY["Toggle Projects sync"] --> TUNE
     W5 --> TUNE
     W8 --> ING
     W9 --> RET
@@ -121,7 +122,7 @@ flowchart LR
     classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
     classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
 
-    class W1,W2,W3,W4,W5,W6,W7,W8,W9 hum
+    class SY,W1,W2,W3,W4,W5,W6,W7,W8,W9 hum
     class UPD,TUNE,WIRE,NEW,ING,RET mod
 ```
 

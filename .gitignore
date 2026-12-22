@@ -7,10 +7,15 @@ vars.json
 dist/
 notes.md
 
-# Video build workspace (Remotion project deps and render scratch)
+# Video build workspace (render scratch; the fframes crate ignores its own build in video/intro/).
+# node_modules: what an older Remotion checkout left behind.
 video/**/node_modules/
 video/**/out/
-video/.remotion/
+
+# The rendered clips are published (release assets + GitHub Pages), never committed; their
+# sha256 and size are pinned in video/RENDERED.json. See video/README.md.
+video/mp4/
+video/gif/
 
 # Motion-skills installed for building the intro videos (build tool, not a deliverable)
 .agents/*

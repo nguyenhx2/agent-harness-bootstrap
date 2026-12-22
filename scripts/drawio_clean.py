@@ -74,5 +74,14 @@ def main(argv: list[str]) -> int:
     return 0
 
 
+def cli(argv: list[str]) -> int:
+    """main() with one-line errors for a missing file, a non-UTF-8 export or broken XML."""
+    try:
+        return main(argv)
+    except (OSError, ValueError, ET.ParseError) as e:
+        print(f"error: {type(e).__name__}: {' '.join(str(e).split())}", file=sys.stderr)
+        return 2
+
+
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(cli(sys.argv[1:]))

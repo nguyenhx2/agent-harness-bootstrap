@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="1160" viewBox="0 0 880 1160" role="img" aria-labelledby="dlc-title dlc-desc" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
   <title id="dlc-title">AI-DLC in an agent IDE - spec-builder, harness-bootstrap, and the loop they hand off to</title>
-  <desc id="dlc-desc">The AI-driven development lifecycle inside an agent IDE, read top to bottom. Input from a human: an idea, a transcript, meeting notes, an old PRD, or an existing codebase. It flows into spec-builder, which runs on the model: it elicits and never invents a requirement, so anything unstated becomes a flagged open issue with a named owner. It flows on into harness-bootstrap, also on the model: it reads the code first on a brownfield repo or the specs on a greenfield one, and fits the roster to the flags rather than fielding a fixed cast. A dashed bypass lane above the strip shows the brownfield entry point, where an existing repo skips spec-builder. Both skills ship a scaffold.py that copies real files: deterministic, free, and it never overwrites what you wrote. The artifacts on disk are docs/specs sections 01 to 13, the requirements contract, and the .claude folder plus docs/tasks, the board: up to 18 seat files picked by purpose and flags, 17 rules, 23 commands, 27 hooks. Next comes optional skill discovery, where candidates are matched to the detected stack, every file is read before one is offered, nothing installs unticked, and nothing serves a seat until slash skill-wire binds it. Those feed the loop, which runs on the model: slash new-task, then the orchestrator routes, spec-guardian locks the contract, a dev agent implements, qa-test runs when testing was chosen, the reviewers act as read-only gates or one merged reviewer under the solo_review flag, slash secret-scan runs, the work merges, the board is updated, and the next task begins. Two things are always on inside the loop: the hooks, which are deterministic and exit 2 to block a commit to main, a bad commit message, an ADR edit, or a read of .env; and the board under docs/tasks, where every step appends a session-log row as it goes, so a crash resumes from disk. Below the loop, the harness becomes visible: the whole control plane is emitted as .claude/state/harness-graph.json, harness-view renders Flow, Graph, Assess and Master-plan views of it, and slash harness-toggle turns a single rule, command or hook off and back on through a committed ledger. The loop is the same on any model tier, because the gates are shell scripts, not judgment.</desc>
+  <desc id="dlc-desc">The AI-driven development lifecycle inside an agent IDE, read top to bottom. Input from a human: an idea, a transcript, meeting notes, an old PRD, or an existing codebase. It flows into spec-builder, which runs on the model: it elicits and never invents a requirement, so anything unstated becomes a flagged open issue with a named owner. It flows on into harness-bootstrap, also on the model: it reads the code first on a brownfield repo or the specs on a greenfield one, and fits the roster to the flags rather than fielding a fixed cast. A dashed bypass lane above the strip shows the brownfield entry point, where an existing repo skips spec-builder. Both skills ship a scaffold.py that copies real files: it stages writes and journals changes for recovery. The artifacts on disk are docs/specs sections 01 to 13, the requirements contract, and the .claude folder plus docs/tasks, the board: up to 18 seat files picked by purpose and flags, 17 rules, 24 commands, 27 hooks. Next comes optional skill discovery, where candidates are matched to the detected stack, every file is read before one is offered, nothing installs unticked, and nothing serves a seat until slash skill-wire binds it. Those feed the loop, which runs on the model: slash new-task, the main session picks the tier, spec-guardian locks the contract, the main session implements, Guarded requires tests and independent review, the reviewers act as read-only gates or one merged reviewer under the solo_review flag, slash secret-scan runs, the work merges, the board is updated, and the next task begins. Two things are always on inside the loop: the hooks, which are deterministic and exit 2 to block a commit to main, a bad commit message, an ADR edit, or a read of .env; and the board under docs/tasks, where every step appends a session-log row as it goes, so a crash resumes from disk. Below the loop, the harness becomes visible: the whole control plane is emitted as .claude/state/harness-graph.json, harness-view renders Flow, Graph, Assess and Master-plan views of it, and slash harness-toggle turns a single rule, command or hook off and back on through a committed ledger. The loop is the same on any model tier, because the gates are shell scripts, not judgment.</desc>
 
   <rect x="0" y="0" width="880" height="1160" rx="10" fill="#23272B"/>
 
@@ -63,7 +63,7 @@
   <!-- THE SCAFFOLDER - deterministic, free -->
   <rect x="314" y="272" width="540" height="48" rx="8" fill="#2D6A4F" stroke="#081C15" stroke-width="2"/>
   <text x="332" y="293" font-size="13" font-weight="700" fill="#D8F3DC">scaffold.py   -   both skills ship one</text>
-  <text x="332" y="311" font-size="13" fill="#D8F3DC">Copies real files, resolves the flag blocks. Deterministic, free, never overwrites.</text>
+  <text x="332" y="311" font-size="13" fill="#D8F3DC">Plan, validate, stage and apply. After an interruption, run --recover.</text>
 
   <line x1="439" y1="320" x2="439" y2="329" stroke="#ADB5BD" stroke-width="2" fill="none"/>
   <polygon points="433,329 445,329 439,340" fill="#ADB5BD"/>
@@ -78,7 +78,7 @@
 
   <rect x="604" y="340" width="250" height="84" rx="8" fill="#495057" stroke="#212529" stroke-width="2"/>
   <text x="622" y="362" font-size="13" font-weight="700" fill="#F8F9FA">.claude/   +   docs/tasks/</text>
-  <text x="622" y="382" font-size="13" fill="#F8F9FA">18 seats, 17 rules, 23 commands,</text>
+  <text x="622" y="382" font-size="13" fill="#F8F9FA">18 seats, 17 rules, 24 commands,</text>
   <text x="622" y="402" font-size="13" fill="#F8F9FA">27 hooks, and the board.</text>
 
   <line x1="439" y1="424" x2="439" y2="441" stroke="#ADB5BD" stroke-width="2" fill="none"/>
@@ -112,9 +112,9 @@
   <polygon points="239,640 250,646 239,652" fill="#ADB5BD"/>
 
   <rect x="250" y="610" width="170" height="72" rx="6" fill="#5A189A" stroke="#240046" stroke-width="2"/>
-  <text x="264" y="632" font-size="13" font-weight="700" fill="#E0AAFF">orchestrator</text>
-  <text x="264" y="652" font-size="13" fill="#E0AAFF">routes to one</text>
-  <text x="264" y="670" font-size="13" fill="#E0AAFF">owner agent</text>
+  <text x="264" y="632" font-size="13" font-weight="700" fill="#E0AAFF">main session</text>
+  <text x="264" y="652" font-size="13" fill="#E0AAFF">selects the</text>
+  <text x="264" y="670" font-size="13" fill="#E0AAFF">work tier</text>
 
   <line x1="424" y1="646" x2="447" y2="646" stroke="#ADB5BD" stroke-width="2" fill="none"/>
   <polygon points="447,640 458,646 447,652" fill="#ADB5BD"/>
@@ -128,7 +128,7 @@
   <polygon points="655,640 666,646 655,652" fill="#ADB5BD"/>
 
   <rect x="666" y="610" width="170" height="72" rx="6" fill="#5A189A" stroke="#240046" stroke-width="2"/>
-  <text x="680" y="632" font-size="13" font-weight="700" fill="#E0AAFF">dev agent</text>
+  <text x="680" y="632" font-size="13" font-weight="700" fill="#E0AAFF">main session</text>
   <text x="680" y="652" font-size="13" fill="#E0AAFF">implements, per the</text>
   <text x="680" y="670" font-size="13" fill="#E0AAFF">chosen methodology</text>
 
@@ -148,10 +148,10 @@
 
   <!-- loop, bottom row: right to left -->
   <rect x="666" y="826" width="170" height="84" rx="6" fill="#5A189A" stroke="#240046" stroke-width="2"/>
-  <text x="680" y="848" font-size="13" font-weight="700" fill="#E0AAFF">qa-test</text>
+  <text x="680" y="848" font-size="13" font-weight="700" fill="#E0AAFF">Tests</text>
   <text x="680" y="868" font-size="13" fill="#E0AAFF">tests green</text>
-  <text x="680" y="886" font-size="13" fill="#E0AAFF">only when testing</text>
-  <text x="680" y="904" font-size="13" fill="#E0AAFF">was chosen</text>
+  <text x="680" y="886" font-size="13" fill="#E0AAFF">required for</text>
+  <text x="680" y="904" font-size="13" fill="#E0AAFF">Guarded work</text>
 
   <line x1="662" y1="868" x2="639" y2="868" stroke="#ADB5BD" stroke-width="2" fill="none"/>
   <polygon points="639,862 628,868 639,874" fill="#ADB5BD"/>

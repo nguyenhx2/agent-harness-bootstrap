@@ -16,7 +16,7 @@ python benchmark/benchmark.py
 |---|---:|---:|
 | Known-bad actions blocked (88 hook payloads) | **0** | **88** |
 | Bytes of harness you author yourself | **667,658** | **0** |
-| Rule bytes loaded into every agent session | **0** | **21,016** |
+| Rule bytes loaded into every agent session | **0** | **16,268** |
 | Time to stand it up | - | under 2s |
 
 The third row is not in our favour. A bare agent carries no rules because there are none to
@@ -97,10 +97,10 @@ xychart-beta horizontal
 | | Rules | Bytes | Tokens (est.) |
 |---|---:|---:|---:|
 | Bare agent, no harness | 0 | 0 | 0 |
-| Unconditional, always loaded | 7 | 21,016 | ~5,838 |
-| Path-scoped, loaded on demand | 10 | 62,365 | ~17,324 |
+| Unconditional, always loaded | 7 | 16,268 | ~4,519 |
+| Path-scoped, loaded on demand | 10 | 63,014 | ~17,504 |
 
-75% of rule content stays out of the default session. The seven that stay are the ones no glob can
+79% of rule content stays out of the default session. The seven that stay are the ones no glob can
 match: `00-overview`, `agent-guardrails`, `task-tracking`, `conventional-commits` (it governs commit
 *messages*, not files), `output-style` (how the agent writes), and `model-policy` and
 `ai-governance`, which decide what may be sent where before any file is touched. The table counts
@@ -122,8 +122,8 @@ xychart-beta horizontal
     bar [17, 11]
 ```
 
-- **What every session carries** (`AGENTS.md`, `CLAUDE.md`, the unconditional rules): 26,169 bytes
-  in 8 files with `ui`, `db`, `ai`, `ddd` and `tests` on, 23,098 bytes in 7 files with `tests` only.
+- **What every session carries** (`AGENTS.md`, `CLAUDE.md`, the unconditional rules): 20,500 bytes
+  in 8 files with `ui`, `db`, `ai`, `ddd` and `tests` on, 17,629 bytes in 7 files with `tests` only.
 - **Who runs each tier:** the main session, at every tier. Standard adds a task file only when the
   work must survive a compaction; Guarded adds the required gate, the tests and the independent
   reviewer. The orchestrator is opt-in, for a mission across several domains or repositories.
@@ -162,8 +162,8 @@ either direction. A benchmark that only ever improves is a marketing document.
 - **Baseline A imports the eval's payload suite** rather than re-declaring it, so the safety figure
   cannot drift from the suite. It runs the `.sh` flavour and is skipped with a message if `bash` is
   unavailable.
-- **Baseline A counts only the 99 must-block payloads** of the eval's hook suite. The eval's full
-  314 cases per flavor include must-allow cases and the scaffold, ledger and toggle suites, which
+- **Baseline A counts only the 113 must-block payloads** of the eval's hook suite. The eval's full
+  569 cases per flavor include must-allow cases and the scaffold, ledger and toggle suites, which
   measure other properties and are not safety wins.
 - **The bare repo is built from the same fixtures** and then has `.claude/` removed. Without the
   `.env` or the ADR, "nothing was blocked" would be trivially true.

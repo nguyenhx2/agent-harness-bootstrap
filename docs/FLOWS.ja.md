@@ -154,11 +154,15 @@ flowchart TD
     GAP["判断が要るファイルを記述"]
     WIRE["ボードを種まき"]
 
-    ROSTER --> SK --> OS --> VARS --> DRY --> SC
+    ROSTER --> SK --> OS --> PY["Python を検出"] --> VARS --> DRY --> SC
     SC --> ADDED
     SC --> KEPT
     SC --> CONF
-    SC --> MISS
+    SC --> MERGED[/"MERGED"/] --> GAP
+    DRY --> MISS
+    SC -.->|"mixed_os"| LA["launcher.bash"]
+    LA -->|"Git Bash (Windows)"| PS["PowerShell 5.1"]
+    LA -->|"POSIX / WSL"| SH["Bash 3.2+"]
     MISS -->|"追加して再実行"| VARS
     CONF --> REC
     ADDED --> GAP
@@ -172,9 +176,9 @@ flowchart TD
     classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
 
     class ROSTER,SK,OS,REC,GAP,WIRE mod
-    class DRY,SC det
+    class DRY,SC,PY,LA,SH,PS det
     class MISS gate
-    class VARS,ADDED,KEPT,CONF art
+    class VARS,ADDED,KEPT,CONF,MERGED art
 ```
 
 | 手順 | 決めること |
@@ -267,7 +271,9 @@ flowchart TD
     CON[/"CONFLICT"/]
     MER[/"MERGED"/]
 
-    START --> VAL
+    START --> J{"未完了の処理あり?"}
+    J -->|"はい"| R["--recover"] --> START
+    J -->|"いいえ"| VAL
     VAL -->|"いいえ"| BAD
     VAL -->|"はい"| NEXT --> FIL
     FIL -->|"いいえ"| SKIP
@@ -276,14 +282,15 @@ flowchart TD
     EX -->|"ない"| ADD
     EX -->|"同一"| KEPT
     EX -->|"差分あり"| CON
-    CON -.->|"settings.json"| MER
+    EX -->|"settings.json"| MER
+    REN -.->|"graph-stale 初回"| PARK["disabled/hooks/"] --> LED["disabled.json"]
 
     classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
     classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
     classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
     classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
 
-    class VAL,NEXT,FIL,REN,EX det
+    class J,R,PARK,LED,VAL,NEXT,FIL,REN,EX det
     class START hum
     class BAD gate
     class SKIP,OFF,ADD,KEPT,CON,MER art
@@ -300,7 +307,7 @@ flowchart TD
 | `MERGED` | `settings.json` だけ: このバージョンが出荷するフック登録を追加し、何も削除しません。 |
 
 ループの前に、フラグから導かれるものを決めます。目的がなければ `purpose_code`、コード以外の目的があれば
-`checker` を追加、OS フラグがフックの実行コマンドと拡張子を決めます。
+`checker` を追加、検出した Python コマンドを `{{PY}}` に設定します。`mixed_os` ではランチャーが実行時にフックを選びます。
 
 ### 3b. 実行の終わり
 
@@ -310,21 +317,23 @@ flowchart TD
     MOD["モジュールの CLAUDE.md"]
     MISS{"未解決の変数?"}
     FAIL["終了 1、何も書かない"]
-    WR["待ちのファイルを書く"]
+    WR["一時保存"]
     COH{"ハーネスは整合?"}
     BAD["終了 1、ファイルと行"]
     OK(["終了 0"])
 
     DONE --> MOD --> MISS
     MISS -->|"はい"| FAIL
-    MISS -->|"いいえ"| WR --> COH
+    MISS -->|"いいえ"| WR --> AP["記録して適用"] -->|"成功"| COH
+    AP -->|"書き込み失敗"| RB["元に戻す"]
+    AP -->|"中断"| RE["--recover"] --> RB
     COH -->|"いいえ"| BAD
     COH -->|"はい"| OK
 
     classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
     classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
 
-    class DONE,MOD,MISS,WR,COH,OK det
+    class DONE,MOD,MISS,WR,AP,RE,RB,COH,OK det
     class FAIL,BAD gate
 ```
 
@@ -450,7 +459,7 @@ sequenceDiagram
 | `protect-adr`、`protect-secrets`、`guard-board` | PreToolUse、編集 | Accepted の ADR、秘密のファイル、ボードの行への編集をブロック |
 | `guard-main-commit` | PreToolUse、Bash | 既定ブランチへのコミットをブロック |
 | `check-commit-msg` | PreToolUse、Bash | Conventional Commits を強制 |
-| `specs-reminder`、`graph-stale` | PostToolUse | 仕様を思い出させる、境界マップにないモジュール間インポートを指摘 |
+| `specs-reminder`、`graph-stale` (任意) | PostToolUse | 仕様を思い出させる、境界マップにないモジュール間インポートを指摘 |
 
 ブロックしてくるフックは、破ろうとしていたルールです。シェルの同等コマンドで回り道をしてはいけません。ルーティング
 表がその領域の担当を示します。メインセッションはそのモジュールの `CLAUDE.md` とそのパスのルールを読み、設計を
@@ -550,6 +559,13 @@ sequenceDiagram
 
     SB->>Scaffold: vars.json とセクションフラグ
     Note over Scaffold: まずドライラン
+    Note over Scaffold: 計画、検証、一時保存
+    Note over Scaffold: 移動ごとに記録
+    opt 適用中に中断
+        SB->>Scaffold: --recover
+        Scaffold->>Specs: 元に戻す
+        SB->>Scaffold: 再実行
+    end
     Scaffold->>Specs: コアと選んだセクション
     Scaffold-->>SB: ADDED / KEPT / CONFLICT
     SB->>Specs: 各セクションを順に記入
@@ -614,7 +630,8 @@ flowchart LR
 
     CM --> W
     UR --> W
-    BODY --> W
+    DESC[/"公開される説明文"/] --> W
+    BODY -->|"起動時"| W
     SCH --> W
     T -->|"glob に一致"| PR --> W
     T -->|"モジュール内"| MC --> W
@@ -624,13 +641,12 @@ flowchart LR
     classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
     classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
 
-    class CM,UR,BODY,SCH,W mod
-    class PR,MC art
+    class CM,UR,DESC,SCH,W mod
+    class PR,MC,BODY art
     class AS,T det
 ```
 
-紫は毎リクエスト課金、灰色は一致したときだけ、緑は決して入りません。モデルが読むのは `SKILL.md` と参照文書で、
-フック、コマンド、テンプレート、エージェント本体は `scaffold.py` がコピーし、コンテキストウィンドウには入りません。
+`measure_context.py` は起動時の契約、無条件のルール、表示対象のエージェント、コマンド、スキルの説明文を集計します。ファイルの初回参照時に一致するルールと配下の指示は別に集計します。ツールのスキーマと起動したエージェント本体は集計対象外です。
 
 | ルール | 読み込み | 出荷の条件 |
 |---|---|---|
@@ -649,7 +665,7 @@ flowchart LR
 `conventional-commits` が無条件なのは、ファイルではなくコミットメッセージを律するからで、どの glob でも範囲を
 限れません。`model-policy` は、どのファイルに触れるより前に、何をどこへ送ってよいかを決めます。
 
-無条件のルールが 7 つ、パス範囲のルールが 10 個: **ルール本文の 75% が既定のセッションの外に出ます**。
+無条件のルールが 7 つ、パス範囲のルールが 10 個: **ルール本文の 79% が既定のセッションの外に出ます**。
 データベースのエージェントはもうフロントエンドのルールを抱えず、UI のエージェントはもうマイグレーションの
 ルールを抱えません。
 
@@ -914,7 +930,7 @@ JWT、秘密鍵のヘッダー、ハードコードされた `password=` など)
 - オーケストレーターのセッション開始時の走査 (`task.py resume`、`task.py check`) はフックではなく、エージェント
   本体の手順です。常に登録されるのは `PreToolUse` (protect-adr、guard-agent-scope、guard-task-scope、guard-board、
   protect-secrets、guard-main-commit、check-commit-msg、guard-destructive、guard-agent-spawn)、`PostToolUse`
-  (specs-reminder、graph-stale)、`SubagentStop` (agent-history) です。残りは、それを出荷するフラグのブロックの中で
+  (specs-reminder)、`SubagentStop` (agent-history) です。残りは、それを出荷するフラグのブロックの中で
   登録されます: `hooks_strict`、`db`、`long`、`purpose_research`、`purpose_docs`、`rtk`、`audit`。ブロックする
   ガードは `onFailure: block` で登録されるので、落ちたりタイムアウトしたりしたガードはツール呼び出しを通さずに
   止めます。全体の表は `assets/claude/hooks/README.md` です。

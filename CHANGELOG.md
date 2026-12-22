@@ -5,6 +5,105 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 Every release ships installable `.zip` artifacts with a `VERSION` file inside each skill. See
 [`docs/RELEASING.md`](docs/RELEASING.md).
 
+## v1.24.0
+
+A harness that fails closed, installs on the machine you actually have, and loads less. The
+guardrails now refuse input they cannot read instead of letting it through, the scaffolder either
+finishes or puts everything back, and the hooks are proven on the oldest shells they claim to
+support. A default install loads about a quarter less context at session start, and the cost model
+reads its prices and model ids from one file.
+
+### Added
+
+- **`--recover` for an interrupted scaffold.** Both scaffolders plan and validate every file, stage
+  them, apply through a journal and roll back on any failure. A run killed outright leaves its
+  journal; the next run refuses the target and names it, and
+  `scaffold.py --target <repo> --recover` restores every file. In `harness-bootstrap`,
+  `--prune <flag>` removes what an opt-in flag installed, including the runtime state its script wrote.
+- **Opt-in GitHub Projects sync.** The `gh_sync` flag installs `gh-sync.py` and `/board-sync`, and
+  `gh_sync_ci` adds a workflow. The repo owns task content and state, GitHub owns assignees and
+  discussion; `plan` shows every change before `sync` makes it, and the CI job proposes changes made
+  on GitHub as one pull request, never a push to the default branch. Off by default, and
+  `check_gh_sync_absent.py` proves a harness without the flag carries none of it.
+  [`github-projects-sync.md`](harness-bootstrap/reference/github-projects-sync.md).
+- **The interpreter it finds, and a launcher for mixed teams.** The scaffolder runs each candidate
+  (`python3`, `python`, `py -3`) and writes the one that starts Python 3.8 or newer into every file
+  as `{{PY}}`; `"PY"` in `vars.json` pins it. `mixed_os` ships both hook flavours behind
+  `.claude/hooks/launcher.bash`, which picks the one that fits the machine.
+- **Hooks proven on the oldest shells.** CI runs the guardrail eval on macOS `/bin/bash` 3.2, on
+  Windows PowerShell 5.1, through the mixed-OS launcher and from a path with non-ASCII characters.
+  The eval grows from 314 to 569 cases per hook flavour (326 must-block, 243 must-allow).
+- **`check_workflows.py` gate.** No `${{ }}` expression inside a `run:` block, only a tag push can
+  publish, and the release's version step is run against injection payloads. Against the previous
+  `release.yml` it reports 21 problems.
+- **`pricing.json` and current model ids.** One file holds every price, ratio and context figure
+  the cost model quotes, with Claude Fable 5.2, Opus 5.6 and Sonnet 5.6 ids; `check_numbers.py` flags any document that quotes a model id the file
+  does not list. `/board-sync` brings the commands to 24.
+- **`scripts/measure_context.py`.** Prints what a generated harness loads at session start and on
+  first source touch, per file, with a frozen v1.23.0 baseline. The figures below come from it.
+- **Fold eval.** `benchmark/` gains seven script-graded fold tasks, variants that fold seats into
+  the main session, a cost estimate that needs your approval before anything runs, and a
+  comparison with a stated flip rule.
+
+### Changed
+
+- **A smaller opening context.** A default scaffold went from ~8,421 tokens in v1.23.0 to
+  ~6,371 now (-24%), because each rule has one home, the hooks README is split from its
+  reference and command and agent descriptions are trimmed. A first source touch adds ~13,100
+  tokens of path-scoped rules, loaded only then. The read-path figures moved with it (-32%, 158,516 bytes).
+- **Generated twins, one engine.** `harness-bootstrap/commands/*.md` is rendered from the command
+  templates under `assets/`, and both `scaffold_engine.py` copies come from `shared/`, so the plugin
+  and the scaffolded commands can no longer disagree. `build_plugins.py --check` fails on a
+  hand edit.
+- **Video moved out of the tree.** The rendered clips are release assets and are served from GitHub
+  Pages. `video/RENDERED.json` pins each file's hash and the scene source it came from, and
+  `check_media.py` fails when a figure moves and the clip has not been re-rendered.
+- **The intro video renders with fframes.** The Remotion composition is ported scene for scene to a
+  Rust crate on [fframes](https://github.com/dmtrkovalenko/fframes) (MIT) in `video/intro/fframes/`,
+  and `package.json` is gone: node now runs only the timing build and the audio scripts, with no
+  dependencies. The scripts, the timing and the cached audio are unchanged, so no voice was
+  regenerated; the re-render brings the figures on screen up to this release.
+- **`graph-stale` is opt-in.** It ships parked, so a default install spawns nothing per edit;
+  `/code-graph` turns it on once a module map exists, and `code-graph.py --check` with no map is
+  not a failure. `graph-html.py` is removed; `harness-view` renders the graph.
+- **Fork subagents are allowed**, and `guard-config` refuses a `settings.json` env key that
+  re-prices every pinned seat at once.
+
+### Fixed
+
+- **Guards failed open on input they could not read.** An empty stdin, a payload that was not one
+  JSON object, a truncated payload and a top-level array all exited 0 before anything validated the
+  document. Every blocking guard now refuses them, in both flavours; under PowerShell 7 an array
+  holding a harmless field used to pass.
+- **`py -3` walked past two guards.** `protect-harness` and `guard-deps` recognised `python` but
+  not the Windows launcher, so `py -3 -c "open('.claude/settings.json','w')..."` was allowed.
+- **A killed scaffold left a half-built harness**, and a destination such as `../escaped.md`
+  was written outside the target. The same held for `spec-builder`, where a blank workbook or a
+  deck of picture-only slides replaced earlier evidence with an empty extraction.
+- **Agent spawn matched by path and wildcard.** `../commands/<cmd>` counted as a seat, `code-review*`
+  read as a wildcard under PowerShell, and `FORK` passed a case-sensitive check.
+- **`harness-view` wrote through symlinks.** A `settings.json`, agent or instruction file that was a
+  link was written through to its target, and a graph path linking out of the repository redirected
+  an unattended write. Both are refused. A request repeating a gate header (`Host`, `Origin`) was
+  judged by its first copy only; it is now refused.
+- **A toggle that died part-way could not be undone safely.** `harness-toggle.py` and
+  `harness-view` now take a lock, journal every move before making it, validate the whole journal
+  before touching disk, and never move a file onto an existing one.
+- **Release workflow could be driven from a tag ref.** A manual dispatch from a `v*` ref satisfied
+  the publish job and could overwrite a real release's assets; only a tag push publishes now, and
+  the version is validated before it reaches the environment.
+- **Smaller:** `ci_scope` dropped changed paths after a force push, a CI step did not run
+  `cargo test` for files the viewer embeds from outside its crate, `check_js` passed when `node`
+  was missing, a skills declaration with a non-ASCII label dropped its wire, and `serde_json` is
+  updated past RUSTSEC-2026-0649, -0650 and -0659.
+
+### Removed
+
+- **`graph-html.py`** and the standalone `harness-graph.html` page. `harness-graph.py` still
+  accepts `--html` and ignores it, so a hook written before keeps working.
+- **Committed video renders.** The files are published with each release; the repository keeps only
+  the pins.
+
 ## v1.23.0
 
 One agent loop by default. An external audit and benchmark of v1.22.1 (155 headless sessions over

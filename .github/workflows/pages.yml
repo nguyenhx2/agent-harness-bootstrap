@@ -1,7 +1,8 @@
 name: pages
 
 # Serves the repo as a static site so the intro clips play in the browser
-# (https://nguyenhx2.github.io/agent-harness-bootstrap/video/). This uploads the files as-is - no
+# (https://nguyenhx2.github.io/agent-harness-bootstrap/video/). The rendered clips are fetched from
+# the latest release first (they are not committed). This uploads the files as-is - no
 # Jekyll - because the legacy Jekyll builder chokes on the spec-builder templates (their {{#IF_X}}
 # blocks are Liquid-illegal, and a placeholder "<YYYY-MM-DD>" is not a valid Jekyll date). A .nojekyll
 # file at the repo root keeps it that way.
@@ -45,6 +46,14 @@ jobs:
           npm ci
           npm run build
           cp -r dist/. ..
+      # The intro clips are not in the repository: they are release assets, and every reference to
+      # them is the Pages URL (https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/...).
+      # Put them where Pages serves that path. Each is checked against the sha256 and size pinned
+      # in video/RENDERED.json, so a replaced or truncated asset fails the deploy instead of
+      # being published. --optional only forgives an asset that is absent altogether (the first
+      # deploy, before the renders were attached to any release); a wrong one never is forgiven.
+      - name: Fetch the rendered clips from the latest release
+        run: python3 scripts/check_media.py --fetch-tree --optional
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

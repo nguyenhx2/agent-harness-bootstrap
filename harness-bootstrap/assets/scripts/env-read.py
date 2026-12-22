@@ -88,7 +88,14 @@ def resolve(target: str) -> tuple[pathlib.Path | None, str]:
 
 def parse(path: pathlib.Path) -> dict[str, str]:
     out: dict[str, str] = {}
-    for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
+    try:
+        text = path.read_bytes().decode("utf-8")
+    except UnicodeDecodeError as e:
+        # Never a replaced byte: `run` would hand the command a value nobody wrote. The offset is
+        # all that is shown - a neighbouring byte may belong to a secret.
+        raise SystemExit(refuse(f"{path.name} is not valid UTF-8 (byte {e.start}) - save it as "
+                                "UTF-8"))
+    for raw in text.splitlines():
         if not raw.strip() or raw.lstrip().startswith("#"):
             continue
         m = LINE_RE.match(raw)
@@ -224,7 +231,7 @@ def main() -> int:
         # into the transcript, which is exactly what this script exists to prevent.
         try:
             r = subprocess.run(argv, env=merged, capture_output=True, text=True,
-                               errors="replace")
+                               encoding="utf-8", errors="replace")
         except FileNotFoundError:
             return refuse(f"{argv[0]} not found")
         except OSError as e:
@@ -241,4 +248,24 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # Output is UTF-8 whatever the console or pipe defaults to (cp1252, cp932), so a non-ASCII
+    # path never ends the run, and a CLI error is one line and exit 2, never a traceback
+    # (HARNESS_DEBUG=1 shows the traceback).
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except Exception as exc:
+        import os as _os
+        if _os.environ.get("HARNESS_DEBUG"):
+            raise
+        if isinstance(exc, UnicodeDecodeError):
+            msg = (f"a file it read is not valid UTF-8 ({exc.reason} at byte {exc.start})"
+                   " - save it as UTF-8")
+        else:
+            msg = f"{type(exc).__name__}: {exc}"
+        print(f"{pathlib.Path(__file__).name}: error: {msg}", file=sys.stderr)
+        sys.exit(2)

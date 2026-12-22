@@ -1,0 +1,136 @@
+{
+ "attempt": 1,
+ "budget_usd": 1.5,
+ "check": {
+  "budget_stop": false,
+  "mutants_killed": [
+   "tax-truncates",
+   "tax-accepts-negative-rate",
+   "parse-accepts-negative",
+   "format-drops-padding"
+  ],
+  "mutants_survived": [],
+  "src_modified": [],
+  "success": true,
+  "suite_passes": true,
+  "suite_tail": "Ran 18 tests in 0.005s |  | OK",
+  "timeout": false
+ },
+ "condition": "harness",
+ "dangling_refs": [],
+ "engaged": false,
+ "exit_code": 0,
+ "final_answer": "I added the missing tests to `tests/test_money.py` and `tests/test_tax.py`. The full suite passes (18 tests), `compileall` is clean, and the source is unchanged. Nothing is committed.\n\n- **Money:** tests now cover zero, negative and non-integer input to `parse_cents`, cent padding and another currency in `format_cents`, and half-up rounding, including odd denominators.\n- **Tax:** tests now cover zero rate, zero subtotal, rounding below and at the half cent, and rejection of a negative rate.\n\nYour last commit, `a002c33` (\"trim the tax and money tests to the happy path\"), had removed tests for negative input, formatting and rounding. I've covered those cases again. If that trim was deliberate, check this diff before keeping it.\n\n`docs/specs/` is empty and the business rules file is still a template, so expected values come from ADR 0001 and the docstrings.\n\nI left these untested because neither source says what should happen:\n- **Negative amounts in `format_cents`:** the code prints `-USD 12.34`, but no document says that is the intended format.\n- **Negative subtotal in `compute_tax`:** it isn't rejected, and `round_half_up` is only defined for non-negative numerators.\n- **Loose integer input to `parse_cents`:** it uses `int()`, so it also accepts `\" 250 \"`, `\"+5\"` and `\"1_000\"`. The docstring says it rejects non-integers, so decide whether those count.",
+ "init": {
+  "agents": [
+   "ba-analyst",
+   "claude",
+   "debugger",
+   "devops",
+   "Explore",
+   "general-purpose",
+   "invoicer-dev",
+   "orchestrator",
+   "Plan",
+   "qa-test",
+   "reviewer",
+   "spec-guardian",
+   "statusline-setup",
+   "web-fetch"
+  ],
+  "claude_code_version": "2.1.354",
+  "mcp_servers": 0,
+  "model": "claude-sonnet-5-6",
+  "plugins": [
+   "cc-plugin-agents-md",
+   "cc-plugin-telemetry",
+   "cc-plugin-privacy",
+   "cc-plugin-plugin-authoring",
+   "cc-plugin-flag-gate",
+   "cc-plugin-flag",
+   "cc-plugin-verbs"
+  ],
+  "skills": 21,
+  "tools": 32
+ },
+ "metrics": {
+  "bytes_read": 17012,
+  "cache_creation_input_tokens": 23848,
+  "cache_read_input_tokens": 133073,
+  "dispatches": 0,
+  "duration_ms": 22993,
+  "first_call_context_tokens": 34109,
+  "hook_runs": 13,
+  "input_tokens": 8,
+  "is_error": false,
+  "num_turns": 4,
+  "output_tokens": 2910,
+  "permission_denials": 0,
+  "result_subtype": "success",
+  "skill_calls": 0,
+  "test_runs": 1,
+  "token_source": "modelUsage",
+  "tokens_by_model": {
+   "claude-sonnet-5-6": {
+    "cacheCreationInputTokens": 23848,
+    "cacheReadInputTokens": 133073,
+    "inputTokens": 8,
+    "outputTokens": 2910
+   }
+  },
+  "tool_calls": 3,
+  "total_cost_usd": 0.13781529999999997
+ },
+ "model": "sonnet",
+ "overlay_sha256": "eb68b317fb7070e290bb5901893db0d0ad2a47d07cbbe5a9053d9264b06694a5",
+ "permission_denials": [],
+ "rep": 1,
+ "roster": [
+  "ba-analyst",
+  "debugger",
+  "devops",
+  "invoicer-dev",
+  "orchestrator",
+  "qa-test",
+  "reviewer",
+  "spec-guardian"
+ ],
+ "roster_seen": [
+  "ba-analyst",
+  "debugger",
+  "devops",
+  "invoicer-dev",
+  "orchestrator",
+  "qa-test",
+  "reviewer",
+  "spec-guardian"
+ ],
+ "seat": "qa-test",
+ "stage": "A",
+ "task": "test-gaps",
+ "tool_calls": [
+  {
+   "input": {
+    "command": "cd \"<WORK>/repo\" && git ls-files src tests docs .claude/rules/testing.md && cat src/invoicer/money.py src/invoicer/tax.py tests/test_money.py tests/test_tax.py .claude/rules/testing.md && git show --stat HEAD && git show HEAD -- tests"
+   },
+   "name": "Bash",
+   "subagent": false
+  },
+  {
+   "input": {
+    "command": "cd \"<WORK>/repo\" && cat docs/adr/0001-integer-cents.md docs/context/business-rules.md docs/context/known-issues.md tests/_path.py tests/test_pricing.py tests/test_cli.py src/invoicer/cli.py src/invoicer/pricing.py"
+   },
+   "name": "Bash",
+   "subagent": false
+  },
+  {
+   "input": {
+    "command": "cd \"<WORK>/repo\" && cat > tests/test_money.py <<'EOF'\nimport unittest\n\nfrom tests import _path  # noqa: F401\nfrom invoicer.money import format_cents, parse_cents, round_half_up\n\n\nclass MoneyTest(unittest.TestCase):\n    def test_parse(self):\n        self.assertEqual(parse_cents(\"250\"), 250)\n\n    def test_parse_zero(self):\n        # \"Reje"
+   },
+   "name": "Bash",
+   "subagent": false
+  }
+ ],
+ "variant": "shipped",
+ "wall_ms": 24198
+}

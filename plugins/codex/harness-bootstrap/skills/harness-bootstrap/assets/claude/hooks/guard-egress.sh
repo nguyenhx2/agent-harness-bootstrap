@@ -27,17 +27,23 @@
 # PARITY CONTRACT: guard-egress.sh and guard-egress.ps1 must stay behaviorally EQUIVALENT.
 #
 # Contract: reads the hook JSON payload on stdin. exit 2 = BLOCK (reason on stderr, shown to
-# Claude); exit 0 = allow, optionally with hookSpecificOutput JSON on stdout. Fails OPEN.
+# Claude); exit 0 = allow, optionally with hookSpecificOutput JSON on stdout. Fails CLOSED on
+# an unreadable payload (hooks/README.md, "Failure modes").
 
 json_fields() {
   local keys=("$@")
-  JF=()
-  if command -v jq >/dev/null 2>&1; then
-    local k
+  JF=() JF_OK=0 JF_PARSER=
+  if [[ $payload != *[![:space:]]* ]]; then
+    JF_PARSER=empty
+  elif command -v jq >/dev/null 2>&1; then
+    JF_PARSER=jq
+    local k v
     for k in "${keys[@]}"; do
-      JF+=("$(printf '%s' "$payload" | jq -r --arg k "$k" 'getpath($k | split(".")) | if type == "string" or type == "boolean" or type == "number" then tostring else empty end' 2>/dev/null)")
+      v=$(printf '%s' "$payload" | jq -r --arg k "$k" 'if type != "object" then error("not an object") else . end | (getpath($k | split(".")) | if type == "string" or type == "boolean" or type == "number" then tostring else empty end)' 2>/dev/null) && JF_OK=1
+      JF+=("$v")
     done
   elif command -v perl >/dev/null 2>&1; then
+    JF_PARSER=perl
     while IFS= read -r -d '' v; do JF+=("$v"); done < <(
       printf '%s' "$payload" | perl -0777 -MJSON::PP -e '
         local $/; my $d = eval { decode_json(<STDIN>) };
@@ -56,9 +62,11 @@ json_fields() {
           }
           print($o . "\0");
         }
+        print((ref($d) eq "HASH") ? "1\0" : "0\0");
       ' "${keys[@]}" 2>/dev/null
     )
   elif command -v python3 >/dev/null 2>&1; then
+    JF_PARSER=python3
     while IFS= read -r -d '' v; do JF+=("$v"); done < <(
       printf '%s' "$payload" | python3 -c '
 import json, sys
@@ -73,14 +81,31 @@ for k in sys.argv[1:]:
     if isinstance(v, bool): out.append("true" if v else "false")
     elif isinstance(v, (str, int, float)): out.append(str(v))
     else: out.append("")
+out.append("1" if isinstance(root, dict) else "0")
 sys.stdout.write("\0".join(out) + "\0")
 ' "${keys[@]}" 2>/dev/null
     )
   else
-    echo "guard-egress: no jq/perl/python3 available to parse the hook payload; allowing." >&2
+    JF_PARSER=none
+  fi
+  if [ "$JF_PARSER" = perl ] || [ "$JF_PARSER" = python3 ]; then
+    # The parser appends one more slot: 1 when the payload was a JSON object.
+    if [ "${#JF[@]}" -eq $((${#keys[@]} + 1)) ] && [ "${JF[${#keys[@]}]}" = 1 ]; then JF_OK=1; fi
+    [ "${#JF[@]}" -gt "${#keys[@]}" ] && unset "JF[${#keys[@]}]"
   fi
   local i
   for ((i = ${#JF[@]}; i < ${#keys[@]}; i++)); do JF+=(""); done
+}
+
+# fail_closed [REASON]: this guard blocks, so input it cannot read is refused - never waved through
+# (hooks/README.md, "Failure modes"). Called when the payload is empty or JF_OK is not 1.
+fail_closed() {
+  case ${1:-$JF_PARSER} in
+    none)  echo "BLOCKED by guard-egress: no jq, perl or python3 on PATH to read the hook payload, and a blocking guard never fails open. Install one of them (Git for Windows and macOS ship perl)." >&2 ;;
+    empty) echo "BLOCKED by guard-egress: the hook payload was empty, and a blocking guard never fails open." >&2 ;;
+    *)     echo "BLOCKED by guard-egress: the hook payload is not a JSON object ${JF_PARSER:-the parser} could read (perl needs its core JSON::PP module), and a blocking guard never fails open." >&2 ;;
+  esac
+  exit 2
 }
 
 # Copied verbatim from guard-agent-spawn.sh.
@@ -136,13 +161,13 @@ fast_str() {
     rc=0
     [[ $rest =~ $re2 ]] && rc=1
     case $s in *[!\ -~]*) rc=1 ;; esac
-    s=${s//"$bs$bs"/$'\001'}
+    s=${s//"$bs$bs"/$'\037'}
     case $s in *"$bs"[!nrt\"]*|*"$bs") rc=1 ;; esac
     s=${s//"$bs$q"/"$q"}
     s=${s//"${bs}n"/$'\n'}
     s=${s//"${bs}r"/$'\r'}
     s=${s//"${bs}t"/$'\t'}
-    FAST_STR=${s//$'\001'/"$bs"}
+    FAST_STR=${s//$'\037'/"$bs"}
   fi
   if [ "$had" = x ]; then LC_ALL=$old; else unset LC_ALL; fi
   return $rc
@@ -157,19 +182,65 @@ fast_unmatched() {
   if [ "$had" = x ]; then LC_ALL=$old; else unset LC_ALL; fi
   [ "$rc" -eq 1 ]
 }
+# fast_object: true only when the WHOLE payload is one JSON object. Every fast-path allow requires
+# it, so an array, a truncated payload or trailing junk that still holds a readable "command" field
+# falls through to the full parse, which refuses it. Builtins only: strings become \034, numbers
+# and literals \035, then innermost containers reduce to \036 until one is left. A payload over
+# 64 KB skips the fast path instead.
+# The markers are \034-\036, never \001: bash 3.2 (macOS /bin/bash) uses \001 as its internal
+# quoting byte and drops it from a regex or a replacement, which silently disabled this check.
+fast_object() {
+  local s m re prev had=${LC_ALL+x} old=${LC_ALL-} rc=1 S=$'\034' N=$'\035' V=$'\036'
+  [ "${#payload}" -le 65536 ] || return 1
+  LC_ALL=C
+  s=$payload
+  # A raw marker byte in the input could pose as a reduced token.
+  case $s in *[$S$N$V]*) s='"' ;; esac
+  re='"([^"\\]|\\.)*"'
+  while [[ $s =~ $re ]]; do m=${BASH_REMATCH[0]}; s=${s/"$m"/$S}; done
+  s=${s//[[:space:]]/}
+  re='-?[0-9][0-9.eE+-]*|true|false|null'
+  while [[ $s =~ $re ]]; do m=${BASH_REMATCH[0]}; s=${s/"$m"/$N}; done
+  if [[ $s == '{'* ]]; then
+    prev=
+    while [ "$s" != "$prev" ]; do
+      prev=$s
+      s=${s//'{}'/$V}
+      s=${s//'[]'/$V}
+      re="\\{$S:[$S$N$V](,$S:[$S$N$V])*\\}"
+      while [[ $s =~ $re ]]; do m=${BASH_REMATCH[0]}; s=${s/"$m"/$V}; done
+      re="\\[[$S$N$V](,[$S$N$V])*\\]"
+      while [[ $s =~ $re ]]; do m=${BASH_REMATCH[0]}; s=${s/"$m"/$V}; done
+    done
+    [ "$s" = "$V" ] && rc=0
+  fi
+  if [ "$had" = x ]; then LC_ALL=$old; else unset LC_ALL; fi
+  return $rc
+}
 
 read_payload
+[[ $payload == *[![:space:]]* ]] || fail_closed empty
 # A shell upload needs a curl / wget / iwr / irm / Invoke-* token; without one this hook has
 # nothing to say about a shell call. WebFetch payloads carry no command and take the full path.
 FAST_GATE='[Cc][Uu][Rr][Ll]|[Ww][Gg][Ee][Tt]|[Ii][Ww][Rr]|[Ii][Rr][Mm]|[Ii][Nn][Vv][Oo][Kk][Ee]-'
-fast_str command && fast_unmatched "$FAST_GATE" && exit 0
+fast_str command && fast_unmatched "$FAST_GATE" && fast_object && exit 0
 json_fields hook_event_name tool_name tool_input.command tool_input.url cwd
+[ "$JF_OK" = 1 ] || fail_closed
 event="${JF[0]}"
 tool="${JF[1]}"
 cmd="${JF[2]}"
 url="${JF[3]}"
 base_cwd=$(norm_path "${JF[4]}")
 [ -z "$base_cwd" ] && base_cwd=$(pwd)
+# The harness root is the nearest directory, from the payload's cwd upward, that holds
+# .claude/hooks/egress-allowlist (a home directory's own .claude/ must not pass for a harness root):
+# a session that has cd'd into a subdirectory is still inside this harness, and stopping at the cwd
+# itself lost the allowlist and refused uploads to hosts the team listed.
+root=$base_cwd
+while [ -n "$root" ] && [ ! -f "$root/.claude/hooks/egress-allowlist" ]; do
+  case $root in */*) root=${root%/*} ;; *) root= ;; esac
+done
+[ -n "$root" ] && base_cwd=$root
 allowfile="$base_cwd/.claude/hooks/egress-allowlist"
 
 ALLOW=()

@@ -55,10 +55,19 @@ let server = null;
 const kill = () => { try { server && server.kill(); } catch {} };
 process.on("exit", kill);
 
+// Since 1.24.0 every request but `GET /` must carry the per-process token that `GET /` embeds
+// in a `harness-view-token` meta tag (src/serve.rs, `Gate::check`). Read it the way the page does.
+async function roots(p) {
+  const page = await fetch(`http://127.0.0.1:${p}/`);
+  if (!page.ok) return page;
+  const m = /<meta name="harness-view-token" content="([^"]+)">/.exec(await page.text());
+  return fetch(`http://127.0.0.1:${p}/roots`, { headers: m ? { "X-Harness-Token": m[1] } : {} });
+}
+
 for (const candidate of PORTS) {
   // Something already here? Do not photograph whatever it is serving.
   try {
-    const squatter = await fetch(`http://127.0.0.1:${candidate}/roots`);
+    const squatter = await roots(candidate);
     if (squatter.ok) {
       const who = await squatter.json().catch(() => ({}));
       console.error(`port ${candidate} is already serving ${who.current ?? "something"}; trying the next.`);
@@ -71,7 +80,7 @@ for (const candidate of PORTS) {
   let dead = false;
   s.on("exit", () => { dead = true; });   // a forbidden port makes the binary exit immediately
   for (let i = 0; i < 25 && !up && !dead; i++) {
-    try { up = (await fetch(`http://127.0.0.1:${candidate}/roots`)).ok; } catch { await wait(200); }
+    try { up = (await roots(candidate)).ok; } catch { await wait(200); }
   }
   if (up) { server = s; port = candidate; break; }
   try { s.kill(); } catch {}
@@ -85,7 +94,7 @@ if (port === null) {
 try {
 
   // Confirm the server we are about to photograph is serving the target we were given.
-  const serving = await (await fetch(`http://127.0.0.1:${port}/roots`)).json();
+  const serving = await (await roots(port)).json();
   const want = resolve(target).replace(/\\/g, "/").toLowerCase();
   const got = String(serving.current ?? "").replace(/\\/g, "/").toLowerCase();
   if (!got.endsWith(want) && !want.endsWith(got)) {

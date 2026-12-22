@@ -193,7 +193,7 @@ flowchart LR
   F3["flag: ai"]:::deterministic
 
   R1["Dev-agent roster + routing table"]:::artifact
-  R2["data-modeler, db-engineer seats"]:::artifact
+  R2["data-modeler"]:::artifact
   R3["frontend-ui-dev seat"]:::artifact
   R4["Prompt-injection guardrails"]:::artifact
   R5["settings.json deny + security-privacy strictness"]:::artifact
@@ -204,6 +204,8 @@ flowchart LR
   J1 --> R1
   S08 --> F1
   F1 --> R2
+  F1 -.-> DE["flag: db_engineer"]:::deterministic --> ENG["db-engineer"]:::artifact
+  F1 -.-> DS["flag: db_seeder"]:::deterministic --> SEED["db-seeder"]:::artifact
   S10 --> F2
   F2 --> R3
   S05 --> F3

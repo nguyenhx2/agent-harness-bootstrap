@@ -36,8 +36,8 @@ A rule written as an instruction can be skipped. A hook that exits 2 cannot.
 
 ```mermaid
 flowchart TD
-    C["Tool call"] --> H["PreToolUse hook"]
-    H -->|"exit 2"| B["Blocked"]
+    C["Tool call"] --> H["Blocking PreToolUse hook"]
+    H -->|"exit 2 or failure"| B["Blocked"]
     H -->|"exit 0"| T["Tool runs"]
     R[/"Rule in context"/] -.->|"advice"| M["Model decides"]
     M --> C

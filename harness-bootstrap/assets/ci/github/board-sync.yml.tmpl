@@ -1,0 +1,118 @@
+# Mirrors the task board to the GitHub Project and brings changes made there back as one pull
+# request. Installed only when GitHub Projects sync and its CI half were chosen. It never pushes
+# to the default branch: board changes from GitHub arrive on the branch board-sync/update and are
+# reviewed like any other change. While that PR is open, later runs continue on its branch and add
+# to it, so a change it already carries is never pushed back to GitHub or replaced.
+#
+# Needs the repository secret that the "Token present" step reads; the default workflow token
+# cannot reach GitHub Projects. For a project owned by a user: a classic personal access token
+# with the `project` and `repo` scopes (`public_repo` is enough for a public repository). For a
+# project owned by an organization: a fine-grained token with organization permission Projects
+# read/write and repository permissions Issues read/write and Metadata read, or a GitHub App
+# installation token with the same.
+name: board-sync
+on:
+  push:
+    branches: ["{{DEFAULT_BRANCH}}"]
+    paths: ["docs/tasks/**"]
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+concurrency:
+  group: board-sync
+  cancel-in-progress: false
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  sync:
+    # Only in the repository that holds docs/tasks, never in a fork. The issues may live in another
+    # repository; .claude/gh-sync.json names it.
+    if: github.repository == '{{BOARD_REPO}}'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # This job pushes to board-sync/update, so that branch must never be the default branch.
+      # The name is read at run time: a default branch renamed after setup still counts.
+      - name: Refuse a branch collision
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$DEFAULT_BRANCH" ]; then
+            DEFAULT_BRANCH=$(gh api "repos/$REPO" --jq .default_branch)
+          fi
+          if [ -z "$DEFAULT_BRANCH" ] || [ "$DEFAULT_BRANCH" = "board-sync/update" ]; then
+            echo "::error::the default branch is '$DEFAULT_BRANCH'; this job pushes to board-sync/update and never to the default branch"
+            exit 1
+          fi
+          echo "DEFAULT_BRANCH=$DEFAULT_BRANCH" >> "$GITHUB_ENV"
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+      - name: Token present
+        env:
+          TOKEN: ${{ secrets.PROJECT_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::PROJECT_TOKEN is not set. GITHUB_TOKEN cannot reach GitHub Projects."
+            exit 1
+          fi
+      # An open board PR holds changes pulled from GitHub that the default branch does not have
+      # yet. The run continues on its branch with the default branch merged in, so it reconciles
+      # against those changes instead of undoing them.
+      - name: Continue the open board PR, if any
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          open=$(gh pr list --head board-sync/update --base "$DEFAULT_BRANCH" --state open --json number --jq length) \
+            || { echo "::error::could not tell whether a board PR is open; nothing was synced"; exit 1; }
+          if [ "$open" != "0" ]; then
+            git fetch origin board-sync/update
+            git switch -C board-sync/update FETCH_HEAD
+            if ! git merge --no-edit "origin/$DEFAULT_BRANCH"; then
+              git merge --abort
+              echo "::error::the open board PR conflicts with $DEFAULT_BRANCH; resolve it on board-sync/update, then run this again"
+              exit 1
+            fi
+            echo "PENDING=1" >> "$GITHUB_ENV"
+          fi
+      - name: Sync
+        id: sync
+        env:
+          GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+        run: |
+          set +e
+          python3 .claude/scripts/gh-sync.py sync | tee sync-report.txt
+          echo "code=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+      - name: Open or update the board PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SERVER: ${{ github.server_url }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$(git status --porcelain -- docs/tasks)" ]; then
+            echo "board unchanged"
+          elif [ "$PENDING" = "1" ]; then
+            git add docs/tasks
+            git commit -m "chore(board): apply changes made on GitHub Projects"
+            git push origin board-sync/update
+          else
+            git switch -C board-sync/update
+            git add docs/tasks
+            git commit -m "chore(board): apply changes made on GitHub Projects"
+            # No board PR is open, so whatever the branch held was merged or closed: replace it.
+            git push --force origin board-sync/update
+            gh pr create --base "$DEFAULT_BRANCH" --head board-sync/update \
+              --title "chore(board): apply changes made on GitHub Projects" --body-file sync-report.txt \
+              || echo "Could not open the PR (is 'Allow GitHub Actions to create and approve pull requests' off?). Open it here: $SERVER/$REPO/compare/$DEFAULT_BRANCH...board-sync/update"
+          fi
+      - name: Result
+        env:
+          CODE: ${{ steps.sync.outputs.code }}
+        run: |
+          cat sync-report.txt >> "$GITHUB_STEP_SUMMARY"
+          case "$CODE" in 0) ;; 1) echo "::warning::conflicts need a person"; exit 1;; *) exit 1;; esac

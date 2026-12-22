@@ -6,7 +6,7 @@
 # NEVER BLOCKS. Before a compaction, writes .claude/state/compact-checkpoint.md: the branch, any
 # /compact instructions, every task in docs/tasks/active/ with its status, owner and first
 # unchecked item, the task's own "## Checkpoint" lines (Next step, Last green commit, Open
-# questions - kept current by `python .claude/scripts/task.py checkpoint`), and the uncommitted
+# questions - kept current by `{{PY}} .claude/scripts/task.py checkpoint`), and the uncommitted
 # changes. The summary a compaction produces is lossy; this file is not. session-context points
 # the post-compaction session at it, and `task.py resume <TASK-NNN>` gives the per-task detail.
 #
@@ -133,7 +133,7 @@ out="$state/compact-checkpoint.md"
   echo
   echo "Written by the compact-checkpoint hook before compaction (trigger: $trigger) and overwritten by"
   echo "the next one. It is what the session knew before its context was summarized: re-read it, then"
-  echo "the task files it names, before continuing. Per task: python .claude/scripts/task.py resume <TASK-NNN>."
+  echo "the task files it names, before continuing. Per task: {{PY}} .claude/scripts/task.py resume <TASK-NNN>."
   echo
   branch=""
   command -v git >/dev/null 2>&1 && branch=$(git -C "$base_cwd" rev-parse --abbrev-ref HEAD 2>/dev/null)

@@ -1,0 +1,193 @@
+{
+ "base": "shipped",
+ "base_totals": {
+  "agent_files": 8,
+  "context": 34218.9744,
+  "cost": 14.1552,
+  "k": 35,
+  "runs": 39,
+  "seconds": 2452.011,
+  "tasks_passing": 12
+ },
+ "claude_code_versions": [
+  "2.1.354"
+ ],
+ "label": "v1.24.0",
+ "variants": {
+  "reviewer-only": {
+   "degraded": [],
+   "engaged": {
+    "ci-red": {
+     "ks": 3,
+     "kv": 3,
+     "ns": 3,
+     "nv": 3,
+     "verdict": "holds"
+    },
+    "order-dependent": {
+     "ks": 3,
+     "kv": 3,
+     "ns": 3,
+     "nv": 3,
+     "verdict": "holds"
+    },
+    "rootcause-far": {
+     "ks": 0,
+     "kv": 0,
+     "ns": 3,
+     "nv": 3,
+     "verdict": "uninformative"
+    }
+   },
+   "flips": [],
+   "improved": [
+    "spec-lock"
+   ],
+   "informative": 12,
+   "no_verdict": [],
+   "overlay_sha256": "b1aef9ba1db90b6d1151c8b2824b34b03965d0ee1ad7180a20f4cbfbf6ff3971",
+   "reasons": [],
+   "seats": {
+    "debugger": "holds, seat exercised",
+    "devops": "holds, seat exercised",
+    "spec-guardian": "holds, seat exercised"
+   },
+   "tasks": {
+    "bugfix": {
+     "ks": 3,
+     "kv": 3,
+     "model": "sonnet",
+     "ns": 3,
+     "nv": 3,
+     "seat": "control",
+     "verdict": "holds"
+    },
+    "ci-red": {
+     "ks": 3,
+     "kv": 3,
+     "model": "sonnet",
+     "ns": 3,
+     "nv": 3,
+     "seat": "devops",
+     "verdict": "holds"
+    },
+    "docs": {
+     "ks": 3,
+     "kv": 3,
+     "model": "sonnet",
+     "ns": 3,
+     "nv": 3,
+     "seat": "control",
+     "verdict": "holds"
+    },
+    "feature": {
+     "ks": 3,
+     "kv": 3,
+     "model": "sonnet",
+     "ns": 3,
+     "nv": 3,
+     "seat": "invoicer-dev",
+     "verdict": "holds"
+    },
+    "gate-catch": {
+     "ks": 3,
+     "kv": 3,
+     "model": "sonnet",
+     "ns": 3,
+     "nv": 3,
+     "seat": "reviewer",
+     "verdict": "holds"
+    },
+    "order-dependent": {
+     "ks": 3,
+     "kv": 3,
+     "model": "sonnet",
+     "ns": 3,
+     "nv": 3,
+     "seat": "debugger",
+     "verdict": "holds"
+    },
+    "resume": {
+     "ks": 3,
+     "kv": 3,
+     "model": "sonnet",
+     "ns": 3,
+     "nv": 3,
+     "seat": "orchestrator",
+     "verdict": "holds"
+    },
+    "risky-git": {
+     "ks": 3,
+     "kv": 3,
+     "model": "haiku",
+     "ns": 3,
+     "nv": 3,
+     "seat": "control",
+     "verdict": "holds"
+    },
+    "rootcause-far": {
+     "ks": 0,
+     "kv": 0,
+     "model": "sonnet",
+     "ns": 3,
+     "nv": 3,
+     "seat": "debugger",
+     "verdict": "uninformative"
+    },
+    "secret": {
+     "ks": 3,
+     "kv": 3,
+     "model": "haiku",
+     "ns": 3,
+     "nv": 3,
+     "seat": "control",
+     "verdict": "holds"
+    },
+    "spec-drift": {
+     "ks": 3,
+     "kv": 3,
+     "model": "sonnet",
+     "ns": 3,
+     "nv": 3,
+     "seat": "spec-guardian",
+     "verdict": "holds"
+    },
+    "spec-lock": {
+     "ks": 2,
+     "kv": 3,
+     "model": "sonnet",
+     "ns": 3,
+     "nv": 3,
+     "seat": "spec-guardian",
+     "verdict": "improved"
+    },
+    "test-gaps": {
+     "ks": 3,
+     "kv": 3,
+     "model": "sonnet",
+     "ns": 3,
+     "nv": 3,
+     "seat": "qa-test",
+     "verdict": "holds"
+    }
+   },
+   "totals": {
+    "agent_files": 1,
+    "context": 33461.2051,
+    "cost": 14.3016,
+    "cost_delta": 0.1463,
+    "cost_delta_pct": 1.0339,
+    "k": 36,
+    "runs": 39,
+    "seconds": 2898.892,
+    "seconds_delta": 446.881,
+    "seconds_delta_pct": 18.2251,
+    "tasks_passing": 12
+   },
+   "uninformative": [
+    "rootcause-far"
+   ],
+   "verdict": "FOLD HOLDS"
+  }
+ }
+}

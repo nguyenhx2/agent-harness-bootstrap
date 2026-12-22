@@ -16,13 +16,21 @@
 # in both (grep -Ei / -match).
 #
 # Contract: reads the PreToolUse JSON payload on stdin. exit 2 = BLOCK (reason on stderr, shown
-# to Claude); exit 0 = allow. Fails OPEN on an unreadable payload.
+# to Claude); exit 0 = allow. Fails CLOSED on an unreadable payload
+# (hooks/README.md, "Failure modes").
+
+# A blocking guard that cannot read its input refuses the call - it never waves it through
+# (hooks/README.md, "Failure modes").
+function Stop-Unreadable([string]$why) {
+    [Console]::Error.WriteLine("BLOCKED by guard-deps: $why, and a blocking guard never fails open.")
+    exit 2
+}
 
 try {
     $raw = [Console]::In.ReadToEnd()
-    if (-not $raw) { exit 0 }
+    if (-not $raw -or -not $raw.Trim()) { Stop-Unreadable 'the hook payload was empty' }
 } catch {
-    exit 0
+    Stop-Unreadable 'stdin could not be read'
 }
 
 # --- fast path: decide the common case without ConvertFrom-Json -------------------------------
@@ -34,6 +42,28 @@ try {
 # test that is a necessary condition of every block it raises; $null or an exception falls
 # through to the full parse, which is unchanged. Copied verbatim - see "Latency" in
 # hooks/README.md.
+# Test-FastObject: true only when the WHOLE payload is one JSON object. Every fast-path allow
+# requires it, so an array, a truncated payload or trailing junk that still holds a readable
+# "command" field falls through to the full parse, which refuses it. Strings become \x01, numbers
+# and literals \x02, then innermost containers reduce to \x03 until one is left. Over 64 KB the
+# fast path is skipped.
+function Test-FastObject([string]$raw) {
+    if ($raw.Length -gt 65536) { return $false }
+    if ($raw -cmatch '[\x01-\x03]') { return $false }
+    $s = [regex]::Replace($raw, '"(?:[^"\\]|\\.)*"', [string][char]1)
+    $s = [regex]::Replace($s, '\s', '')
+    $s = [regex]::Replace($s, '-?[0-9][0-9.eE+-]*|true|false|null', [string][char]2)
+    if (-not $s.StartsWith('{')) { return $false }
+    $v = [string][char]3
+    do {
+        $prev = $s
+        $s = $s.Replace('{}', $v).Replace('[]', $v)
+        $s = [regex]::Replace($s, '\{\x01:[\x01-\x03](?:,\x01:[\x01-\x03])*\}', $v)
+        $s = [regex]::Replace($s, '\[[\x01-\x03](?:,[\x01-\x03])*\]', $v)
+    } while ($s -cne $prev)
+    return ($s -ceq $v)
+}
+
 function Get-FastString([string]$raw, [string]$key) {
     if ([regex]::Matches($raw, '"' + $key + '"\s*:').Count -ne 1) { return $null }
     $m = [regex]::Match($raw, '"' + $key + '"\s*:\s*"((?:[^"\\]|\\.)*)"')
@@ -52,13 +82,18 @@ function Get-FastString([string]$raw, [string]$key) {
 try {
     $fc = $null
     if (-not $raw.Contains('"file_path"')) { $fc = Get-FastString $raw 'command' }
-    if ($null -ne $fc -and -not ($fc -match '(curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)' -or $fc -match '(iex|Invoke-Expression)' -or $fc -cmatch '(^|[\s/&|;])(pip3?|uv|poetry|pipx|npm|yarn|pnpm|bun|cargo|go|gem|composer)\s')) { exit 0 }
+    if ($null -ne $fc -and (Test-FastObject $raw) -and -not ($fc -match '(curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)' -or $fc -match '(iex|Invoke-Expression)' -or $fc -cmatch '(^|[\s/&|;])(pip3?|uv|poetry|pipx|npm|yarn|pnpm|bun|cargo|go|gem|composer)\s')) { exit 0 }
 } catch { }
 
 try {
     $payload = $raw | ConvertFrom-Json
 } catch {
-    exit 0
+    Stop-Unreadable 'the hook payload could not be parsed as JSON (or ConvertFrom-Json is unavailable)'
+}
+# The text must open an object too: pwsh 7 enumerates a top-level array, so `[{...}]` would
+# arrive here as its one element and pass for an object. Windows PowerShell 5.1 does not.
+if ($payload -isnot [System.Management.Automation.PSCustomObject] -or -not $raw.TrimStart().StartsWith('{')) {
+    Stop-Unreadable 'the hook payload is not a JSON object'
 }
 
 function Block([string]$why) {
@@ -84,7 +119,7 @@ if ($path) {
 if (-not $cmd) { exit 0 }
 
 # --- 2. download piped into an interpreter ----------------------------------------------------
-if ($cmd -match '(curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)[^|]*\|\s*(sudo\s+)?(sh|bash|zsh|dash|python3?|node|perl|ruby|iex|Invoke-Expression|pwsh|powershell)([^a-zA-Z0-9_-]|$)') {
+if ($cmd -match '(curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)[^|]*\|\s*(sudo\s+)?(sh|bash|zsh|dash|python(3(\.\d+)?)?|py(\s+-3(\.\d+)?)?|node|perl|ruby|iex|Invoke-Expression|pwsh|powershell)([^a-zA-Z0-9_-]|$)') {
     Block 'piping a download into an interpreter runs code nobody reviewed and nothing pins. Download the script to a file, read it, pin its version or checksum, then run it - or ask the user to.'
 }
 if ($cmd -match '(iex|Invoke-Expression)\s*\(?\s*\(?\s*(irm|iwr|Invoke-RestMethod|Invoke-WebRequest|New-Object)') {

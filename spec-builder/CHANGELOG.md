@@ -6,6 +6,26 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 This skill is released together with `harness-bootstrap` under one repo version - see
 [`docs/RELEASING.md`](../docs/RELEASING.md).
 
+## [1.24.0] - 2026-12-22
+
+### Added
+
+- **`scaffold.py --recover`** restores every file from the journal after a run that was killed
+  part-way.
+
+### Changed
+
+- **The scaffold engine is shared with `harness-bootstrap`**, generated from one source so the two
+  scaffolders cannot drift.
+
+### Fixed
+
+- **A failed or interrupted scaffold left a partly written spec set.** Every move is journaled and
+  rolled back on any error, Ctrl-C included; an original that cannot be restored is kept and named.
+- **A blank workbook, an empty table or a deck of picture-only slides counted as extracted text**
+  because the reader's own `=== sheet ===` headings passed the emptiness check, and replaced earlier
+  evidence. Such a source is refused now.
+
 ## [1.23.0] - 2026-10-29
 
 No functional change. The version moves with the repo release, which changes the default routing

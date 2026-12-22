@@ -10,8 +10,6 @@
 flowchart LR
     HG["harness-graph.py"] --> J[/"harness-graph.json"/]
     HV["harness-view scan"] --> J
-    J --> GH["graph-html.py"]
-    GH --> H[/"harness-graph.html"/]
     J --> V["harness-view"]
 
     classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
@@ -19,15 +17,16 @@ flowchart LR
     classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
     classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
     classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
-    class HG,HV,GH det
-    class J,H art
+    class HG,HV det
+    class J art
     class V hum
 ```
 
 - **書くもの**: `.claude/scripts/harness-graph.py` と `harness-view scan`。出力はバイト単位で同一で、
   `scripts/check_graph_parity.py` がそれを保証します。
-- **読むもの**: `graph-html.py` が `docs/context/harness-graph.html` (Flow ビューと Graph ビュー) を描画し、
-  `harness-view` ビューアが直接読み込みます。
+- **読むもの**: `harness-view` ビューアが直接読み込みます (Flow ビューと Graph ビュー)。単体の
+  `graph-html.py` ページ生成は 1.24.0 で削除されました。`harness-graph.py` は `--html` を受け付けて
+  無視するので、以前に書かれたフックはそのまま動きます。
 - **契約**: 読むものは未知の追加キーを許容し、書くものは下記の保証をすべて守ります。
 
 Flow ビューが描く、最も意味のあるエッジは次のとおりです。

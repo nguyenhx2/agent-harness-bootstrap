@@ -283,7 +283,8 @@ def log_line(rows: list[dict]) -> str:
 
 def git(root: pathlib.Path, *args: str) -> str | None:
     try:
-        r = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, timeout=30)
+        r = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, timeout=30,
+                           encoding="utf-8", errors="replace")
     except (OSError, subprocess.TimeoutExpired):
         return None
     return r.stdout if r.returncode == 0 else None
@@ -411,7 +412,7 @@ REVIEW_SEATS = {"code-reviewer", "security-reviewer", "reviewer", "checker"}
 REVIEW_ROUNDS = 2      # /review-changes: a third round goes to the user instead
 DEFAULT_BUDGET = 24    # dispatches per task; .claude/verify-map.json "dispatch_budget" overrides
 DUPLICATE_CAP = 2      # dispatches of one seat on one exact content with no result recorded
-# Human overrides, documented for people in .claude/hooks/README.md and never printed in a block
+# Human overrides, documented for people in .claude/hooks/REFERENCE.md and never printed in a block
 # message: a hook that teaches the token to the agent it blocks has no override, only a password
 # everyone knows. Each one is spent: one forced run per seat, gate and content.
 REVERIFY = re.compile(r"REVERIFY:[ \t]*\S")
@@ -557,7 +558,7 @@ def dispatch_check(root: pathlib.Path, payload: dict, vmap: dict) -> tuple[int, 
     ledger = read_ledger(root)
     forced = bool(REVERIFY.search(prompt))
     escalate = ("Stop and summarise for the user what has run and what it found, and let them "
-                "decide; a human can override this (see .claude/hooks/README.md).")
+                "decide; a human can override this (see .claude/hooks/REFERENCE.md).")
 
     if task and not BUDGET_OK.search(prompt):
         budget = int(vmap.get("dispatch_budget") or DEFAULT_BUDGET)
@@ -993,4 +994,24 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # Output is UTF-8 whatever the console or pipe defaults to (cp1252, cp932), so a non-ASCII
+    # path never ends the run, and a CLI error is one line and exit 2, never a traceback
+    # (HARNESS_DEBUG=1 shows the traceback).
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except Exception as exc:
+        import os as _os
+        if _os.environ.get("HARNESS_DEBUG"):
+            raise
+        if isinstance(exc, UnicodeDecodeError):
+            msg = (f"a file it read is not valid UTF-8 ({exc.reason} at byte {exc.start})"
+                   " - save it as UTF-8")
+        else:
+            msg = f"{type(exc).__name__}: {exc}"
+        print(f"{pathlib.Path(__file__).name}: error: {msg}", file=sys.stderr)
+        sys.exit(2)

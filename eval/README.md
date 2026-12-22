@@ -4,9 +4,9 @@
 
 ## Result
 
-`python eval/guardrail_eval.py` -> **314/314 correct (134 must-block, 180 must-allow).**
+`python eval/guardrail_eval.py` -> **569/569 correct (326 must-block, 243 must-allow).**
 
-With `--flavor ps1` the same payloads also run through the `.ps1` hooks, for **628/628** across both
+With `--flavor ps1` the same payloads also run through the `.ps1` hooks, for **1138/1138** across both
 flavours. CI runs both.
 
 The guardrails are hooks and `settings.json` deny rules: shell scripts, exit codes and glob matching.
@@ -53,7 +53,7 @@ strict-class guard it ships by default, and its own suite proves that on a harne
 without `hooks_strict`. The research and docs purposes get their own scaffolds inside the run,
 because adding them to `VARS` would change the roster the other suites rely on.
 
-Read "290/290" as "290/290 on this flag set", never as a property of every install.
+Read "569/569" as "569/569 on this flag set", never as a property of every install.
 
 ### Which interpreter runs the hooks
 

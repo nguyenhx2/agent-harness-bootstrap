@@ -8,7 +8,7 @@
 #   - a Write that replaces the board when it already exists
 #   - a MultiEdit of the board (its edits cannot be inspected cheaply, so it is refused whole)
 # A task's state lives in three places - the board row, the task file's `status:`, and the folder
-# it sits in - and `python .claude/scripts/task.py move` changes all three together and reads the
+# it sits in - and `{{PY}} .claude/scripts/task.py move` changes all three together and reads the
 # row back. A hand edit changes one of them, and the board then says one thing and the file
 # another.
 #
@@ -23,17 +23,23 @@
 # PARITY CONTRACT: guard-board.sh and guard-board.ps1 must stay behaviorally EQUIVALENT.
 #
 # Contract: reads the PreToolUse JSON payload on stdin. exit 2 = BLOCK (reason on stderr, shown
-# to Claude); exit 0 = allow. Fails OPEN on an unreadable payload.
+# to Claude); exit 0 = allow. Fails CLOSED on an unreadable payload
+# (hooks/README.md, "Failure modes").
 
 json_fields() {
   local keys=("$@")
-  JF=()
-  if command -v jq >/dev/null 2>&1; then
-    local k
+  JF=() JF_OK=0 JF_PARSER=
+  if [[ $payload != *[![:space:]]* ]]; then
+    JF_PARSER=empty
+  elif command -v jq >/dev/null 2>&1; then
+    JF_PARSER=jq
+    local k v
     for k in "${keys[@]}"; do
-      JF+=("$(printf '%s' "$payload" | jq -r --arg k "$k" 'getpath($k | split(".")) | if type == "string" or type == "boolean" or type == "number" then tostring else empty end' 2>/dev/null)")
+      v=$(printf '%s' "$payload" | jq -r --arg k "$k" 'if type != "object" then error("not an object") else . end | (getpath($k | split(".")) | if type == "string" or type == "boolean" or type == "number" then tostring else empty end)' 2>/dev/null) && JF_OK=1
+      JF+=("$v")
     done
   elif command -v perl >/dev/null 2>&1; then
+    JF_PARSER=perl
     while IFS= read -r -d '' v; do JF+=("$v"); done < <(
       printf '%s' "$payload" | perl -0777 -MJSON::PP -e '
         local $/; my $d = eval { decode_json(<STDIN>) };
@@ -52,9 +58,11 @@ json_fields() {
           }
           print($o . "\0");
         }
+        print((ref($d) eq "HASH") ? "1\0" : "0\0");
       ' "${keys[@]}" 2>/dev/null
     )
   elif command -v python3 >/dev/null 2>&1; then
+    JF_PARSER=python3
     while IFS= read -r -d '' v; do JF+=("$v"); done < <(
       printf '%s' "$payload" | python3 -c '
 import json, sys
@@ -69,14 +77,31 @@ for k in sys.argv[1:]:
     if isinstance(v, bool): out.append("true" if v else "false")
     elif isinstance(v, (str, int, float)): out.append(str(v))
     else: out.append("")
+out.append("1" if isinstance(root, dict) else "0")
 sys.stdout.write("\0".join(out) + "\0")
 ' "${keys[@]}" 2>/dev/null
     )
   else
-    echo "guard-board: no jq/perl/python3 available to parse the hook payload; allowing." >&2
+    JF_PARSER=none
+  fi
+  if [ "$JF_PARSER" = perl ] || [ "$JF_PARSER" = python3 ]; then
+    # The parser appends one more slot: 1 when the payload was a JSON object.
+    if [ "${#JF[@]}" -eq $((${#keys[@]} + 1)) ] && [ "${JF[${#keys[@]}]}" = 1 ]; then JF_OK=1; fi
+    [ "${#JF[@]}" -gt "${#keys[@]}" ] && unset "JF[${#keys[@]}]"
   fi
   local i
   for ((i = ${#JF[@]}; i < ${#keys[@]}; i++)); do JF+=(""); done
+}
+
+# fail_closed [REASON]: this guard blocks, so input it cannot read is refused - never waved through
+# (hooks/README.md, "Failure modes"). Called when the payload is empty or JF_OK is not 1.
+fail_closed() {
+  case ${1:-$JF_PARSER} in
+    none)  echo "BLOCKED by guard-board: no jq, perl or python3 on PATH to read the hook payload, and a blocking guard never fails open. Install one of them (Git for Windows and macOS ship perl)." >&2 ;;
+    empty) echo "BLOCKED by guard-board: the hook payload was empty, and a blocking guard never fails open." >&2 ;;
+    *)     echo "BLOCKED by guard-board: the hook payload is not a JSON object ${JF_PARSER:-the parser} could read (perl needs its core JSON::PP module), and a blocking guard never fails open." >&2 ;;
+  esac
+  exit 2
 }
 
 # Copied verbatim from guard-agent-spawn.sh.
@@ -101,10 +126,23 @@ norm_path() {
   fi
 }
 
-HINT='Use the task CLI, which updates the row, the task file status: and its folder together: python .claude/scripts/task.py move <TASK-NNN> <Planned|Active|Blocked|Pending|Done> --note "..." (task.py new "<title>" ... adds a task; task.py check reports drift).'
+HINT='Use the task CLI, which updates the row, the task file status: and its folder together: {{PY}} .claude/scripts/task.py move <TASK-NNN> <Planned|Active|Blocked|Pending|Done> --note "..." (task.py new "<title>" ... adds a task; task.py check reports drift).'
 
-payload=$(cat)
+# read_payload: stdin without a fork, so the payload is read even where no external tool can be
+# found. Copied verbatim from the fast-path hooks.
+read_payload() {
+  payload=
+  # bash reads a pipe one byte per syscall: fine for a shell call's few hundred bytes, slower than
+  # one `cat` past a few KB (an Edit or Write payload), so the rest of a long one goes to cat.
+  if IFS= read -r -d '' -n 4096 payload; then
+    payload+=$(cat)
+  fi
+}
+
+read_payload
+[[ $payload == *[![:space:]]* ]] || fail_closed empty
 json_fields tool_name tool_input.file_path tool_input.old_string tool_input.new_string cwd
+[ "$JF_OK" = 1 ] || fail_closed
 tool="${JF[0]}"
 path=$(printf '%s' "${JF[1]}" | tr '\\' '/')
 [ -z "$path" ] && exit 0

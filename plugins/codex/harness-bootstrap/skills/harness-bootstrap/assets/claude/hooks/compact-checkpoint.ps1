@@ -4,7 +4,7 @@
 # Enforces: .claude/rules/task-tracking.md (state lives on disk, not in the context window)
 # NEVER BLOCKS. Before a compaction, writes .claude/state/compact-checkpoint.md: the branch, any
 # /compact instructions, every task in docs/tasks/active/ with its status, owner, first unchecked
-# item and its own "## Checkpoint" lines (kept current by `python .claude/scripts/task.py
+# item and its own "## Checkpoint" lines (kept current by `{{PY}} .claude/scripts/task.py
 # checkpoint`), and the uncommitted changes.
 #
 # WHY NEVER BLOCK: see compact-checkpoint.sh - blocking an automatic compaction can fail the
@@ -66,7 +66,7 @@ try {
     $lines.Add('')
     $lines.Add("Written by the compact-checkpoint hook before compaction (trigger: $trigger) and overwritten by")
     $lines.Add('the next one. It is what the session knew before its context was summarized: re-read it, then')
-    $lines.Add('the task files it names, before continuing. Per task: python .claude/scripts/task.py resume <TASK-NNN>.')
+    $lines.Add('the task files it names, before continuing. Per task: {{PY}} .claude/scripts/task.py resume <TASK-NNN>.')
     $lines.Add('')
     $lines.Add("- Branch: $(Or-Dash $branch)")
     $lines.Add("- Compaction instructions: $(Or-Dash $instr)")

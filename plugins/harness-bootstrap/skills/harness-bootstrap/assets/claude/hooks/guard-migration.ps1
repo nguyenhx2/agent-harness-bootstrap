@@ -15,15 +15,28 @@
 # PARITY CONTRACT: guard-migration.sh and guard-migration.ps1 must stay behaviorally EQUIVALENT.
 #
 # Contract: reads the PreToolUse JSON payload on stdin. exit 2 = BLOCK (reason on stderr, shown
-# to Claude); exit 0 = allow. Fails OPEN on an unreadable payload, a missing git, or a repo with
-# no {{DEFAULT_BRANCH}} branch.
+# to Claude); exit 0 = allow. Fails CLOSED on an unreadable payload (hooks/README.md,
+# "Failure modes"); allows with a missing git or a repo with no {{DEFAULT_BRANCH}} branch, where no
+# migration can be on it.
+
+# A blocking guard that cannot read its input refuses the call - it never waves it through
+# (hooks/README.md, "Failure modes").
+function Stop-Unreadable([string]$why) {
+    [Console]::Error.WriteLine("BLOCKED by guard-migration: $why, and a blocking guard never fails open.")
+    exit 2
+}
 
 try {
     $raw = [Console]::In.ReadToEnd()
-    if (-not $raw) { exit 0 }
+    if (-not $raw -or -not $raw.Trim()) { Stop-Unreadable 'the hook payload was empty' }
     $payload = $raw | ConvertFrom-Json
 } catch {
-    exit 0
+    Stop-Unreadable 'the hook payload could not be parsed as JSON (or ConvertFrom-Json is unavailable)'
+}
+# The text must open an object too: pwsh 7 enumerates a top-level array, so `[{...}]` would
+# arrive here as its one element and pass for an object. Windows PowerShell 5.1 does not.
+if ($payload -isnot [System.Management.Automation.PSCustomObject] -or -not $raw.TrimStart().StartsWith('{')) {
+    Stop-Unreadable 'the hook payload is not a JSON object'
 }
 
 $path = ([string]$payload.tool_input.file_path) -replace '\\', '/'

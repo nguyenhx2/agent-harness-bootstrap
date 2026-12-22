@@ -1,12 +1,42 @@
 {
-  "comment": "sha256 of the scene source each shipped clip was last rendered from. Written by scripts/check_media.py --update, verified by the same script.",
-  "version": 1,
-  "rendered_from": {
-    "video/gif/00-intro-poster.png": "74c9a304d6d52f07790868ba805239a5ee4c0285ed1079e6cde5d77178370780",
-    "video/gif/00-intro.gif": "74c9a304d6d52f07790868ba805239a5ee4c0285ed1079e6cde5d77178370780",
-    "video/gif/ja/00-intro-poster.png": "d53bef9e39912a7848db631bb1bbd2631540f6f373ebbf459dc7b98d0ec0a9a0",
-    "video/gif/ja/00-intro.gif": "d53bef9e39912a7848db631bb1bbd2631540f6f373ebbf459dc7b98d0ec0a9a0",
-    "video/mp4/00-intro.mp4": "74c9a304d6d52f07790868ba805239a5ee4c0285ed1079e6cde5d77178370780",
-    "video/mp4/ja/00-intro.mp4": "d53bef9e39912a7848db631bb1bbd2631540f6f373ebbf459dc7b98d0ec0a9a0"
+  "comment": "Each shipped render: the sha256 of the scene source it was rendered from, and the sha256 and size of the file itself. The files are not in the tree; they are release assets and are served by GitHub Pages. Written by scripts/check_media.py --update, verified by the same script.",
+  "version": 2,
+  "files": {
+    "video/gif/00-intro-poster.png": {
+      "asset": "intro-en-poster.png",
+      "rendered_from": "18e8f7456325ccfd6ceb4e841171b8b3abbd89661830e7961792a56183b5ade2",
+      "sha256": "16afdc6ca01bc61aceefbcc9a0bef034b69e03091691c96de220439298944fab",
+      "size": 189574
+    },
+    "video/gif/00-intro.gif": {
+      "asset": "intro-en.gif",
+      "rendered_from": "18e8f7456325ccfd6ceb4e841171b8b3abbd89661830e7961792a56183b5ade2",
+      "sha256": "55de9627ab2d81a1121d0cd374be650d7763d53768019e0efb59f315546bed5f",
+      "size": 4213234
+    },
+    "video/gif/ja/00-intro-poster.png": {
+      "asset": "intro-ja-poster.png",
+      "rendered_from": "d735d4132feff1c7f094b1aa5566dbecd4f32937de0e89a05a1420c4cd1bf820",
+      "sha256": "881636ab24e7443be0f857e46d4655a540440947b3442c21bf6bcdf4a0f76f84",
+      "size": 183088
+    },
+    "video/gif/ja/00-intro.gif": {
+      "asset": "intro-ja.gif",
+      "rendered_from": "d735d4132feff1c7f094b1aa5566dbecd4f32937de0e89a05a1420c4cd1bf820",
+      "sha256": "b4237b7a7ad7477c37bf30f46be1778726163b8a3687cd4126908c502410280f",
+      "size": 4083681
+    },
+    "video/mp4/00-intro.mp4": {
+      "asset": "intro-en.mp4",
+      "rendered_from": "18e8f7456325ccfd6ceb4e841171b8b3abbd89661830e7961792a56183b5ade2",
+      "sha256": "bea15182f1fdeab65d15f515795ddfe705b7441952a6b4267b6b74abdd6b72f8",
+      "size": 9426199
+    },
+    "video/mp4/ja/00-intro.mp4": {
+      "asset": "intro-ja.mp4",
+      "rendered_from": "d735d4132feff1c7f094b1aa5566dbecd4f32937de0e89a05a1420c4cd1bf820",
+      "sha256": "3a81590724671f8e0d57436d0418133eee9837b4955733307b21d49600295ac6",
+      "size": 9953575
+    }
   }
 }

@@ -5,21 +5,38 @@ GitHub renders mermaid server-side and shows "Unable to render rich display" whe
 parse. That message says nothing about which line is wrong, so the only way to find out is to render
 the block yourself. This does that, with the same engine GitHub uses.
 
-Needs node (it shells out to `npx @mermaid-js/mermaid-cli`).
+Needs node (it runs `npx @mermaid-js/mermaid-cli`). npx is started through node itself, never
+through a shell: on Windows `npx` is a .cmd file, and running it used to need `shell=True`, which
+put cmd.exe's quoting rules between this script and its arguments. Locally a missing node SKIPS
+loudly; with --require, or under CI=true, it fails (scripts/gate_prereq.py).
 
-    python scripts/check_mermaid.py          # check every .md
+A clean exit means something was rendered: scanning the repository and finding no mermaid block at
+all is a failure, because that is what a broken fence detector looks like from the outside.
+
+    python scripts/check_mermaid.py              # check every .md
     python scripts/check_mermaid.py README.md docs/FLOWS.md
+    python scripts/check_mermaid.py --require    # a missing node is a failure
+    python scripts/check_mermaid.py --self-test  # prove the detectors and the renderer can fail
 """
 
 from __future__ import annotations
 
+import argparse
+import os
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 
+import gate_prereq
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+MERMAID_CLI = "@mermaid-js/mermaid-cli@11.17.0"
+# The first render downloads mermaid-cli and a browser driver; later ones take seconds. A hung
+# Chrome must still end the run with a message rather than holding the job until GitHub kills it.
+RENDER_TIMEOUT = 300
 
 
 def find_blocks(text: str) -> list[tuple[str, bool]]:
@@ -81,7 +98,30 @@ def lint(src: str) -> list[str]:
     return problems
 
 
-def render(src: str) -> tuple[bool, str]:
+def npx_command() -> list[str] | None:
+    """-> the argv prefix that runs npx without a shell, or None when node is not installed.
+
+    npm ships npx as a JavaScript entry point next to node: <node dir>/node_modules/npm/bin on
+    Windows, <prefix>/lib/node_modules/npm/bin elsewhere. Running that file with node is the same
+    program the npx wrapper runs, minus the wrapper. On POSIX the `npx` on PATH is itself an
+    executable script, so it is the fallback there; on Windows it is a .cmd, which needs cmd.exe,
+    so there is no fallback.
+    """
+    node = shutil.which("node")
+    if node is None:
+        return None
+    base = pathlib.Path(node).resolve().parent
+    for cli in (base / "node_modules/npm/bin/npx-cli.js",
+                base.parent / "lib/node_modules/npm/bin/npx-cli.js"):
+        if cli.is_file():
+            return [node, str(cli)]
+    npx = shutil.which("npx")
+    if npx and os.name != "nt":
+        return [npx]
+    return None
+
+
+def render(src: str, npx: list[str]) -> tuple[bool, str]:
     with tempfile.TemporaryDirectory() as td:
         t = pathlib.Path(td)
         mmd, out = t / "d.mmd", t / "d.svg"
@@ -94,11 +134,16 @@ def render(src: str) -> tuple[bool, str]:
         cfg = t / "puppeteer.json"
         cfg.write_text('{"args": ["--no-sandbox", "--disable-setuid-sandbox"]}', encoding="utf-8")
 
-        r = subprocess.run(
-            ["npx", "-y", "@mermaid-js/mermaid-cli@11.17.0",
-             "-i", str(mmd), "-o", str(out), "-q", "-p", str(cfg)],
-            capture_output=True, text=True, shell=(sys.platform == "win32"),
-        )
+        try:
+            r = subprocess.run(
+                [*npx, "-y", MERMAID_CLI, "-i", str(mmd), "-o", str(out), "-q", "-p", str(cfg)],
+                capture_output=True, text=True, encoding="utf-8", errors="replace",
+                timeout=RENDER_TIMEOUT,
+            )
+        except subprocess.TimeoutExpired:
+            return False, f"mermaid-cli did not finish within {RENDER_TIMEOUT}s"
+        except OSError as e:
+            return False, f"could not start mermaid-cli: {e}"
         if r.returncode == 0 and out.is_file() and out.stat().st_size > 0:
             return True, ""
         err = (r.stderr or r.stdout).strip().splitlines()
@@ -108,9 +153,66 @@ def render(src: str) -> tuple[bool, str]:
         return False, " | ".join(useful[:3]) or "render produced nothing"
 
 
+# The self-test's fixtures. GLUED closes its fence on the content line, TAG and SEMI each carry one
+# lint defect, BROKEN does not parse, and CLEAN is all of them fixed.
+CLEAN = "flowchart LR\n  A[start] --> B[end]"
+SELF_TEST_MD = (
+    "# t\n\n```mermaid\n" + CLEAN + "\n```\n\nprose\n\n"
+    "```mermaid\nflowchart LR\n  A --> B```\n\nmore prose\n"
+)
+TAG = "flowchart LR\n  A[read <name>] --> B"
+SEMI = "sequenceDiagram\n  A->>B: one; two"
+BROKEN = "flowchart LR\n  A --> --> B["
+
+
+def self_test(npx: list[str] | None) -> list[str]:
+    """Every detector must be able to go red, and the clean case must stay green."""
+    problems = gate_prereq.self_test()
+    blocks = find_blocks(SELF_TEST_MD)
+    if [ok for _, ok in blocks] != [True, False]:
+        problems.append(f"find_blocks: expected one closed and one glued block, got {blocks}")
+    if lint(CLEAN):
+        problems.append(f"lint flags a clean diagram: {lint(CLEAN)}")
+    if not lint(TAG):
+        problems.append("lint misses a tag-shaped label, which GitHub refuses to render")
+    if not lint(SEMI):
+        problems.append("lint misses a ';' inside a message, which truncates the statement")
+    if npx is not None:
+        ok, err = render(CLEAN, npx)
+        if not ok:
+            problems.append(f"render fails a valid diagram: {err}")
+        ok, _ = render(BROKEN, npx)
+        if ok:
+            problems.append("render accepts a diagram that does not parse")
+    return problems
+
+
 def main() -> int:
-    args = sys.argv[1:]
-    files = [ROOT / a for a in args] if args else sorted(ROOT.rglob("*.md"))
+    ap = argparse.ArgumentParser(description="Render every mermaid block in the repo.")
+    ap.add_argument("files", nargs="*", help="Markdown files (default: every .md in the repo)")
+    ap.add_argument("--require", action="store_true",
+                    help="a missing node fails instead of skipping (implied by CI=true)")
+    ap.add_argument("--self-test", action="store_true", help="run only the self-test")
+    a = ap.parse_args()
+
+    npx = npx_command()
+    problems = self_test(npx)
+    if problems:
+        print("FAIL: check_mermaid self-test - this gate cannot be trusted:")
+        for p in problems:
+            print(f"  {p}")
+        return 1
+    print("  self-test: fence, tag and ';' detectors fire"
+          + (", the renderer accepts a valid diagram and refuses a broken one" if npx else
+             " (renderer not exercised: node is not installed)"))
+    if npx is None:
+        return gate_prereq.absent(
+            "node", "no mermaid diagram was rendered",
+            "Install Node.js (it brings npm and npx).", gate_prereq.required(sys.argv))
+    if a.self_test:
+        return 0
+
+    files = [ROOT / f for f in a.files] if a.files else sorted(ROOT.rglob("*.md"))
     # baseline/ is the superseded skill, vendored only so its byte counts can be recomputed.
     # It is not maintained, so its diagrams are not this repo's problem.
     skip = {".git", "node_modules", ".eval-workdir", "dist", "baseline"}
@@ -118,10 +220,15 @@ def main() -> int:
 
     total = failed = 0
     for f in files:
-        blocks = find_blocks(f.read_text(encoding="utf-8"))
-        for i, (b, closing_ok) in enumerate(blocks, 1):
+        rel = f.relative_to(ROOT).as_posix() if f.is_relative_to(ROOT) else str(f)
+        try:
+            text = f.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as e:
+            failed += 1
+            print(f"  FAIL  {rel}: cannot be read as UTF-8 text ({type(e).__name__}: {e})")
+            continue
+        for i, (b, closing_ok) in enumerate(find_blocks(text), 1):
             total += 1
-            rel = f.relative_to(ROOT).as_posix()
 
             if not closing_ok:
                 failed += 1
@@ -137,7 +244,7 @@ def main() -> int:
                     print(f"          {p}")
                 continue
 
-            ok, err = render(b)
+            ok, err = render(b, npx)
             if ok:
                 print(f"  ok    {rel} block {i}")
             else:
@@ -145,6 +252,10 @@ def main() -> int:
                 print(f"  FAIL  {rel} block {i}: {err}")
 
     print(f"\n  {total - failed}/{total} mermaid blocks render.")
+    if total == 0 and not a.files:
+        print("  FAIL  the whole repository yielded no mermaid block. The docs carry dozens, so "
+              "the fence detector or the file walk is broken - nothing was checked.")
+        return 1
     return 1 if failed else 0
 
 

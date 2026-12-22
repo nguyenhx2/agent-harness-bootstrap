@@ -59,7 +59,7 @@ Procedure:
    those by hand exactly like step 2's queue - `--force` there discards work nobody asked you to discard.
 6. **Verify**: the scaffolder's spawn-boundary lint passed (exit 0), the `AGENTS.md` routing table covers every
    seat, and the hooks still fire (run one known-bad payload by hand). Regenerate the harness graph
-   (`python .claude/scripts/harness-graph.py --html`) - script-driven changes do not fire the
+   (`python .claude/scripts/harness-graph.py`) - script-driven changes do not fire the
    Edit/Write hooks that normally keep it current. Record what changed in
    `docs/context/tool-changelog.md`.
 7. **Final step:** `python .claude/scripts/harness-check.py` must exit 0; every finding names file:line and the fix.

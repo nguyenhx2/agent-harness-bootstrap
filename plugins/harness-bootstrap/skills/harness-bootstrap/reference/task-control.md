@@ -216,3 +216,12 @@ files kept their edits.
 **Post-merge board audit, after EVERY merge.** Re-pull and confirm each task file's `status:` equals
 its board row, and `Done` files and `Done` rows agree 1:1 - a one-sided conflict resolution reverts a
 status flip with no error.
+
+## Mirroring the board to GitHub (optional)
+
+When the repo turned GitHub Projects sync on (flag `gh_sync`), `/board-sync` compares the board with
+its project, and `.claude/scripts/gh-sync.py` applies status and title changes made on GitHub
+through `task.py` - every rule above holds for them too, and the board stays the source of task
+content. A merge conflict in `docs/tasks/.github-map.json` is resolved by keeping either side of each
+conflicting line; the marker on each issue repairs it on the next sync. Design, files and tokens:
+[`github-projects-sync.md`](github-projects-sync.md).

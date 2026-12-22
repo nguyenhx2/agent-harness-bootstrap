@@ -25,7 +25,7 @@ inline.
    the code-only passes (3, 4 and the stack half of 1) and say so in the report.
 1. **Stack** - manifests → language, framework, test runner, lint/format tools, pinned versions.
    Lockfile → package manager. The scripts block → the real test/lint/build/deploy commands.
-   Installed reality beats any preset ([`tech-presets.md`](tech-presets.md)).
+   Installed reality beats any preset; this pass never needs `tech-presets.md`.
 
    Glob for all of these - a project is often two at once. Add a row only with an answer in the
    third column.

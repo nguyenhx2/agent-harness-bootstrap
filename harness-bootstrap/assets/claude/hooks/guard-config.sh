@@ -16,6 +16,10 @@
 #     shape of a guard silenced by deleting its registration instead of through /harness-toggle
 #     (which moves the file out and drops the registration together, and so passes this check)
 #   - deleting .claude/settings.json outright
+#   - an `env` entry that re-prices every pinned seat at once: CLAUDE_CODE_SUBAGENT_MODEL,
+#     CLAUDE_CODE_SUBAGENT_MODEL_FORCE, CLAUDE_CODE_EFFORT_LEVEL, CLAUDE_CODE_SUBAGENT_EFFORT.
+#     guard-agent-spawn keeps a dispatch from overriding a seat's model; these do it for every
+#     dispatch without any of them changing, so that guard never sees it.
 # A blocked change is not applied to the RUNNING session. It is still on disk, so the next session
 # loads it: this guard stops an agent - or a prompt injection driving one - from switching off its
 # own guardrails mid-task, and a person who really means the change restarts the session.
@@ -28,17 +32,23 @@
 # PARITY CONTRACT: guard-config.sh and guard-config.ps1 must stay behaviorally EQUIVALENT.
 #
 # Contract: reads the ConfigChange JSON payload on stdin (source, file_path, cwd). exit 2 = block
-# the change; exit 0 = allow. Fails OPEN on an unreadable payload or an unparseable settings file.
+# the change; exit 0 = allow. Fails CLOSED on an unreadable payload or an unparseable settings file
+# (hooks/README.md, "Failure modes").
 
 json_fields() {
   local keys=("$@")
-  JF=()
-  if command -v jq >/dev/null 2>&1; then
-    local k
+  JF=() JF_OK=0 JF_PARSER=
+  if [[ $payload != *[![:space:]]* ]]; then
+    JF_PARSER=empty
+  elif command -v jq >/dev/null 2>&1; then
+    JF_PARSER=jq
+    local k v
     for k in "${keys[@]}"; do
-      JF+=("$(printf '%s' "$payload" | jq -r --arg k "$k" 'getpath($k | split(".")) | if type == "string" or type == "boolean" or type == "number" then tostring else empty end' 2>/dev/null)")
+      v=$(printf '%s' "$payload" | jq -r --arg k "$k" 'if type != "object" then error("not an object") else . end | (getpath($k | split(".")) | if type == "string" or type == "boolean" or type == "number" then tostring else empty end)' 2>/dev/null) && JF_OK=1
+      JF+=("$v")
     done
   elif command -v perl >/dev/null 2>&1; then
+    JF_PARSER=perl
     while IFS= read -r -d '' v; do JF+=("$v"); done < <(
       printf '%s' "$payload" | perl -0777 -MJSON::PP -e '
         local $/; my $d = eval { decode_json(<STDIN>) };
@@ -57,9 +67,11 @@ json_fields() {
           }
           print($o . "\0");
         }
+        print((ref($d) eq "HASH") ? "1\0" : "0\0");
       ' "${keys[@]}" 2>/dev/null
     )
   elif command -v python3 >/dev/null 2>&1; then
+    JF_PARSER=python3
     while IFS= read -r -d '' v; do JF+=("$v"); done < <(
       printf '%s' "$payload" | python3 -c '
 import json, sys
@@ -74,24 +86,50 @@ for k in sys.argv[1:]:
     if isinstance(v, bool): out.append("true" if v else "false")
     elif isinstance(v, (str, int, float)): out.append(str(v))
     else: out.append("")
+out.append("1" if isinstance(root, dict) else "0")
 sys.stdout.write("\0".join(out) + "\0")
 ' "${keys[@]}" 2>/dev/null
     )
   else
-    echo "guard-config: no jq/perl/python3 available to parse the hook payload; allowing. Deliberate: a missing tool degrades this guard to a warning, never to blocking every call." >&2
+    JF_PARSER=none
+  fi
+  if [ "$JF_PARSER" = perl ] || [ "$JF_PARSER" = python3 ]; then
+    # The parser appends one more slot: 1 when the payload was a JSON object.
+    if [ "${#JF[@]}" -eq $((${#keys[@]} + 1)) ] && [ "${JF[${#keys[@]}]}" = 1 ]; then JF_OK=1; fi
+    [ "${#JF[@]}" -gt "${#keys[@]}" ] && unset "JF[${#keys[@]}]"
   fi
   local i
   for ((i = ${#JF[@]}; i < ${#keys[@]}; i++)); do JF+=(""); done
 }
 
+# fail_closed [REASON]: this guard blocks, so input it cannot read is refused - never waved through
+# (hooks/README.md, "Failure modes"). Called when the payload is empty or JF_OK is not 1. Logged
+# like every other refusal, because Claude Code shows a blocked ConfigChange to nobody.
+fail_closed() {
+  local why log="$PWD/.claude/state/config-guard.log"
+  case ${1:-$JF_PARSER} in
+    none)  why="no jq, perl or python3 on PATH to read the hook payload. Install one of them (Git for Windows and macOS ship perl)." ;;
+    empty) why="the hook payload was empty." ;;
+    *)     why="the hook payload is not a JSON object ${JF_PARSER:-the parser} could read (perl needs its core JSON::PP module)." ;;
+  esac
+  if [ -d "$PWD/.claude" ]; then
+    mkdir -p "${log%/*}" 2>/dev/null
+    printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null)" "unknown" "$why" >> "$log" 2>/dev/null
+  fi
+  echo "BLOCKED by guard-config: $why A blocking guard never fails open." >&2
+  exit 2
+}
+
 # settings_facts FILE -> lines "disableAllHooks=<true|false>", "defaultMode=<mode>",
-# "allow=<entry>" and "deny=<entry>" (one per rule). Prints "unparseable" if the file is not JSON.
+# "allow=<entry>", "deny=<entry>" (one per rule) and "env=<name>" (one per env key). Prints
+# "unparseable" if the file is not JSON.
 settings_facts() {
   if command -v jq >/dev/null 2>&1; then
     jq -r '"disableAllHooks=" + ((.disableAllHooks // false) | tostring),
            "defaultMode=" + ((.permissions.defaultMode // "") | tostring),
            ((.permissions.allow // [])[] | "allow=" + tostring),
-           ((.permissions.deny // [])[] | "deny=" + tostring)' "$1" 2>/dev/null || echo unparseable
+           ((.permissions.deny // [])[] | "deny=" + tostring),
+           ((.env // {}) | if type == "object" then keys[] else empty end | "env=" + .)' "$1" 2>/dev/null || echo unparseable
   elif command -v perl >/dev/null 2>&1; then
     perl -0777 -MJSON::PP -e '
       local $/; open(my $fh, "<", $ARGV[0]) or do { print "unparseable\n"; exit 0 };
@@ -103,6 +141,7 @@ settings_facts() {
       print "defaultMode=" . (defined $p->{defaultMode} && !ref $p->{defaultMode} ? $p->{defaultMode} : "") . "\n";
       if (ref($p->{allow}) eq "ARRAY") { for (@{$p->{allow}}) { print "allow=$_\n" unless ref } }
       if (ref($p->{deny}) eq "ARRAY") { for (@{$p->{deny}}) { print "deny=$_\n" unless ref } }
+      if (ref($d->{env}) eq "HASH") { print "env=$_\n" for sort keys %{$d->{env}} }
     ' "$1" 2>/dev/null
   elif command -v python3 >/dev/null 2>&1; then
     python3 -c '
@@ -120,6 +159,8 @@ for a in p.get("allow") or []:
     if isinstance(a, str): print("allow=" + a)
 for a in p.get("deny") or []:
     if isinstance(a, str): print("deny=" + a)
+if isinstance(d.get("env"), dict):
+    for k in sorted(d["env"]): print("env=" + k)
 ' "$1" 2>/dev/null
   else
     echo unparseable
@@ -170,11 +211,33 @@ unrestricted_shell() {
   return 1
 }
 
-payload=$(cat)
+# read_payload: stdin without a fork, so the payload is read even where no external tool can be
+# found. Copied verbatim from the fast-path hooks.
+read_payload() {
+  payload=
+  # bash reads a pipe one byte per syscall: fine for a shell call's few hundred bytes, slower than
+  # one `cat` past a few KB (an Edit or Write payload), so the rest of a long one goes to cat.
+  if IFS= read -r -d '' -n 4096 payload; then
+    payload+=$(cat)
+  fi
+}
+
+read_payload
+[[ $payload == *[![:space:]]* ]] || fail_closed empty
 json_fields source file_path cwd
+[ "$JF_OK" = 1 ] || fail_closed
 src="${JF[0]}"
 base_cwd=$(norm_path "${JF[2]}")
 [ -z "$base_cwd" ] && base_cwd=$(pwd)
+# The harness root is the nearest directory, from the payload's cwd upward, that holds
+# .claude/hooks/guard-config.sh (a home directory's own .claude/ must not pass for a harness root):
+# a session that has cd'd into a subdirectory is still inside this harness, and stopping at the cwd
+# itself lost the snapshots, the HEAD baseline and the hook list, and allowed what it should refuse.
+root=$base_cwd
+while [ -n "$root" ] && [ ! -f "$root/.claude/hooks/guard-config.sh" ]; do
+  case $root in */*) root=${root%/*} ;; *) root= ;; esac
+done
+[ -n "$root" ] && base_cwd=$root
 
 case "$src" in
   user_settings|project_settings|local_settings) ;;
@@ -208,9 +271,16 @@ if [ ! -f "$file" ]; then
 fi
 
 facts=$(settings_facts "$file")
-printf '%s\n' "$facts" | grep -qx 'unparseable' && exit 0
+# A settings file that does not parse is refused, not waved through: what Claude Code makes of a
+# broken file is not this hook's to guess, and a fixed file arrives as a new change.
+printf '%s\n' "$facts" | grep -qx 'unparseable' && refuse "${file##*/} does not parse as a JSON object, so this guard cannot check it."
 printf '%s\n' "$facts" | grep -qx 'disableAllHooks=true' && refuse "disableAllHooks: true switches off every guardrail hook."
 printf '%s\n' "$facts" | grep -qx 'defaultMode=bypassPermissions' && refuse "defaultMode bypassPermissions removes every permission prompt."
+# Case-insensitive: Windows reads environment names that way, so `claude_code_subagent_model`
+# takes effect there, and one settings file serves every OS.
+for var in CLAUDE_CODE_SUBAGENT_MODEL CLAUDE_CODE_SUBAGENT_MODEL_FORCE CLAUDE_CODE_EFFORT_LEVEL CLAUDE_CODE_SUBAGENT_EFFORT; do
+  printf '%s\n' "$facts" | grep -qix "env=$var" && refuse "env $var overrides the model or effort every roster seat pins in its frontmatter, so the cost and capability decided in .claude/rules/model-tiers.md stop applying."
+done
 while IFS= read -r rule; do
   [ -n "$rule" ] || continue
   unrestricted_shell "$rule" && refuse "the allow rule '$rule' pre-approves every command (a bare wildcard, or a shell or wrapper launched by name)."

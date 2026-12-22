@@ -42,15 +42,22 @@ Checks (each reports file:line and the fix):
   skill-lint        delegated to skill-check.py for every skill under .claude/skills/.
   spec              delegated to spec-check.py (shipped by spec-builder) once docs/specs/ holds
                     a spec set: IDs, criteria, references, and the generated sheet and index.
+  model-override    WARNING, never a failure: settings.json or settings.local.json sets an `env`
+                    key that overrides every seat's pinned model or effort at once
+                    (CLAUDE_CODE_SUBAGENT_MODEL, CLAUDE_CODE_SUBAGENT_MODEL_FORCE,
+                    CLAUDE_CODE_EFFORT_LEVEL, CLAUDE_CODE_SUBAGENT_EFFORT). guard-agent-spawn stops
+                    one dispatch from overriding a seat's model; these do it for all of them and no
+                    dispatch changes. A team may want one deliberately, so it warns.
 
-Exit codes: 0 clean, 1 findings, 3 self-test failed.
+Exit codes: 0 clean (warnings may still print), 1 findings, 3 self-test failed.
 
 Usage:
     python .claude/scripts/harness-check.py [--target <repo>] [--json] [--stage full|scaffold]
     python .claude/scripts/harness-check.py --self-test
 
 --json prints {"version", "tool", "root", "stage", "ok", "checks": [...], "findings": [{"check",
-"file", "line", "message", "fix"}]} for harness-view and other readers.
+"file", "line", "message", "fix"}], "warnings": [same shape]} for harness-view and other readers.
+"ok" and "findings" ignore warnings.
 
 Optional CI step (GitHub Actions; any runner with Python 3 works the same way):
 
@@ -88,7 +95,7 @@ CATALOG_SEATS = (
 # Seats an audit harness authors per audited repo, so the tier table may name them before they exist.
 AUDIT_AUTHORED = ("sast-runner", "perf-reviewer")
 CATALOG_COMMANDS = (
-    "agent-permissions", "board-audit", "brainstorm", "code-graph", "db-migration", "deploy",
+    "agent-permissions", "board-audit", "board-sync", "brainstorm", "code-graph", "db-migration", "deploy",
     "docs-graph", "harness-toggle", "harness-tune", "harness-update", "implement-fr", "new-adr",
     "new-skill", "new-spec-section", "new-task", "review-changes", "scaffold-feature",
     "secret-scan", "security-scan", "seed-db", "skill-wire", "sync-context", "task-resume",
@@ -153,7 +160,16 @@ CHECKS = {
     "board": "task board is consistent (board-check.py)",
     "skill-lint": "project skills lint clean (skill-check.py)",
     "spec": "spec set is consistent (spec-check.py)",
+    "model-override": "no settings env override re-prices every pinned seat (warning)",
 }
+# Built-in subagent types: a dispatch of one is not a link to a missing seat. `fork` is the
+# session itself (spawn-allowlist ships it).
+BUILTIN_TYPES = ("Explore", "Plan", "general-purpose", "fork")
+# Checks that report but never fail the run.
+WARN_CHECKS = {"model-override"}
+# Settings `env` keys that override the model or effort every seat pins in its frontmatter.
+MODEL_OVERRIDE_ENV = ("CLAUDE_CODE_SUBAGENT_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL_FORCE",
+                      "CLAUDE_CODE_EFFORT_LEVEL", "CLAUDE_CODE_SUBAGENT_EFFORT")
 STAGE_SKIPS = {"scaffold": {"routing"}, "full": set()}
 
 
@@ -262,6 +278,26 @@ def spawn_list(tools: list[str]) -> list[str]:
 
 HOOK_PATH = re.compile(r"hooks/([A-Za-z0-9_-]+)\.(sh|ps1|py)\b")
 
+# The interpreter this harness names. The scaffolder renders it into settings.json's allow list as
+# `Bash(<py> .claude/scripts/:*)`, so a message here tells the agent the same command the rules
+# do. With none, or several (a mixed-OS team, or a harness older than the rendering), the usual
+# name on this platform: python on Windows, python3 elsewhere (macOS and Debian ship no `python`).
+_SCRIPT_RULE = re.compile(r"^Bash\((?P<py>python(?:3(?:\.\d+)?)?|py -3(?:\.\d+)?) "
+                          r"\.claude/scripts/:\*\)$")
+
+
+def harness_py(root: pathlib.Path) -> str:
+    try:
+        allow = json.loads((root / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        allow = allow["permissions"]["allow"]
+    except (OSError, ValueError, KeyError, TypeError):
+        allow = []
+    names = [m.group("py") for r in (allow if isinstance(allow, list) else [])
+             if isinstance(r, str) for m in [_SCRIPT_RULE.match(r)] if m]
+    if len(names) == 1:
+        return names[0]
+    return "python" if os.name == "nt" else "python3"
+
 
 class Harness:
     """Everything the checks read, loaded once."""
@@ -276,6 +312,7 @@ class Harness:
         self.parked = {k: {p.stem for p in (dis / k).glob("*")} for k in
                        ("agents", "commands", "rules", "hooks")}
         self.texts: dict[pathlib.Path, str] = {}
+        self.py = harness_py(root)
 
     def text(self, p: pathlib.Path) -> str:
         if p not in self.texts:
@@ -314,7 +351,7 @@ def check_hooks(h: Harness, out: list[Finding]) -> None:
             out.append(Finding("settings-json", h.rel(settings), getattr(e, "lineno", None),
                                f"settings.json is not valid JSON ({e.msg if hasattr(e, 'msg') else e})"
                                " - no hook, allow or deny entry is in force",
-                               "fix the JSON syntax at that line; `python -m json.tool` names it"))
+                               f"fix the JSON syntax at that line; `{h.py} -m json.tool` names it"))
             data = {}
         for event, groups in (data.get("hooks") or {}).items() if isinstance(data, dict) else []:
             for g in groups if isinstance(groups, list) else []:
@@ -341,7 +378,7 @@ def check_hooks(h: Harness, out: list[Finding]) -> None:
                 f"runs .claude/hooks/{stem}.{ext}, which is not on disk"
                 + (" (it is parked in .claude/disabled/hooks/ but still registered)" if parked else "")
                 + " - the guardrail never fires and nothing reports it",
-                "run `python .claude/scripts/harness-toggle.py reapply`" if parked else
+                f"run `{h.py} .claude/scripts/harness-toggle.py reapply`" if parked else
                 f"restore .claude/hooks/{stem}.{ext}, or remove the registration"))
         elif ext == "sh" and os.name == "posix" and not os.access(f, os.X_OK):
             out.append(Finding("hook-not-exec", h.rel(f), None,
@@ -357,7 +394,7 @@ def check_hooks(h: Harness, out: list[Finding]) -> None:
                     "hook-unregistered", h.rel(f), None,
                     f"hook {f.stem} is installed but nothing registers it - it looks like a "
                     "control and enforces nothing",
-                    f"register it in .claude/settings.json, or park it with `python "
+                    f"register it in .claude/settings.json, or park it with `{h.py} "
                     f".claude/scripts/harness-toggle.py disable hook/{f.stem} --yes`"))
 
 
@@ -418,7 +455,7 @@ def check_seats(h: Harness, out: list[Finding]) -> None:
                                        f"{seat} {key} names `{name}`, which is not a tool",
                                        "fix the spelling or remove it"))
         for target in spawn_list(tools):
-            if not h.seat_known(target) and target not in ("Explore", "Plan", "general-purpose"):
+            if not h.seat_known(target) and target not in BUILTIN_TYPES:
                 out.append(Finding("agent-ref", rel, ln("tools"),
                                    f"{seat} may spawn `{target}`, which is not a seat",
                                    f"create .claude/agents/{target}.md or drop it from Agent(...)"))
@@ -540,7 +577,7 @@ def check_refs(h: Harness, out: list[Finding]) -> None:
                                    f"remove or condition the reference, or field `{name}`"))
         for m in re.finditer(r"subagent_type[\"']?\s*[:=]\s*[\"']?([A-Za-z][A-Za-z0-9-]*)", text):
             name = m.group(1)
-            if not h.seat_known(name) and name not in ("Explore", "Plan", "general-purpose"):
+            if not h.seat_known(name) and name not in BUILTIN_TYPES:
                 out.append(Finding("agent-ref", rel, line_of(text, m.start()),
                                    f"dispatches `{name}`, which is not a seat",
                                    f"create .claude/agents/{name}.md or fix the name"))
@@ -755,6 +792,29 @@ def check_instruction_length(h: Harness, out: list[Finding]) -> None:
                            "guidance into a rule with `paths:` under .claude/rules/"))
 
 
+def check_model_override(h: Harness, out: list[Finding]) -> None:
+    for name in ("settings.json", "settings.local.json"):
+        p = h.claude / name
+        if not p.is_file():
+            continue
+        text = h.text(p)
+        try:
+            data = json.loads(text)
+        except ValueError:
+            continue  # settings-json reports the main file; a broken local file loads nothing
+        env = data.get("env") if isinstance(data, dict) else None
+        if not isinstance(env, dict):
+            continue
+        for key in MODEL_OVERRIDE_ENV:
+            if key in env:
+                out.append(Finding(
+                    "model-override", h.rel(p), find_line(text, f'"{key}"'),
+                    f"env {key} overrides the model or effort every roster seat pins, so the "
+                    "tiers in .claude/rules/model-tiers.md stop deciding cost and capability",
+                    f"remove {key} from {name} and change the seat's `model:`/`effort:` instead, "
+                    "or keep it as a deliberate team decision"))
+
+
 def load_module(path: pathlib.Path):
     """Import a checker script by path. It is registered in sys.modules first: a @dataclass in the
     loaded module looks its own module up there, and fails to load without it."""
@@ -793,7 +853,7 @@ def check_board(h: Harness, out: list[Finding]) -> None:
         if not msg:
             file, msg = None, f
         out.append(Finding("board", file, None, msg,
-                           "fix it with `python .claude/scripts/task.py move ...` - /board-audit "
+                           f"fix it with `{h.py} .claude/scripts/task.py move ...` - /board-audit "
                            "explains each"))
 
 
@@ -812,7 +872,7 @@ def check_skills(h: Harness, out: list[Finding]) -> None:
         findings, _warn, _info = mod.check_skill(d, h.root, False, False)
         for code, msg in findings:
             out.append(Finding("skill-lint", h.rel(d / "SKILL.md"), None, f"[{code}] {msg}",
-                               "see `python .claude/scripts/skill-check.py --skill "
+                               f"see `{h.py} .claude/scripts/skill-check.py --skill "
                                f"{h.rel(d)}`"))
 
 
@@ -846,7 +906,7 @@ def check_specs(h: Harness, out: list[Finding]) -> None:
         m = re.match(r"^((?:docs|\.claude)/[^\s:]+?)(?::(\d+))?(?::|\s)", msg)
         out.append(Finding("spec", m.group(1) if m else "docs/specs",
                            int(m.group(2)) if m and m.group(2) else None, f"[{code}] {msg}",
-                           "fix the spec, then `python .claude/scripts/spec-check.py --write`"))
+                           f"fix the spec, then `{h.py} .claude/scripts/spec-check.py --write`"))
 
 
 def walk(root: pathlib.Path):
@@ -857,15 +917,29 @@ def walk(root: pathlib.Path):
             yield pathlib.Path(dirpath) / f
 
 
+# Detectors that hand the work to another script; a crash there is reported, not raised.
+DELEGATED = {"check_board": "board", "check_skills": "skill-lint", "check_specs": "spec"}
 DETECTORS = (check_hooks, check_seats, check_tiers, check_refs, check_routing, check_purpose,
-             check_nested, check_structure, check_instruction_length, check_board, check_skills, check_specs)
+             check_nested, check_structure, check_instruction_length, check_board, check_skills, check_specs,
+             check_model_override)
 
 
 def run(root: pathlib.Path, stage: str = "full") -> list[Finding]:
     h = Harness(root.resolve())
     out: list[Finding] = []
     for det in DETECTORS:
-        det(h, out)
+        try:
+            det(h, out)
+        except Exception as e:
+            # A delegated checker that crashes on malformed input (a non-UTF-8 spec, say) is a
+            # finding for its check, not the end of every other check's report.
+            check = DELEGATED.get(det.__name__)
+            if check is None:
+                raise
+            why = (f"a file is not valid UTF-8 ({e.reason} at byte {e.start})"
+                   if isinstance(e, UnicodeDecodeError) else f"{type(e).__name__}: {e}")
+            out.append(Finding(check, None, None, f"the {check} checker stopped: {why}",
+                               "save the file as UTF-8, or run that checker alone to see where"))
     skip = STAGE_SKIPS.get(stage, set())
     return [f for f in out if f.check not in skip]
 
@@ -953,6 +1027,8 @@ MUTANTS: tuple[tuple[str, dict[str, str | None]], ...] = (
     ("structure", {"docs/architecture": None}),
     ("instruction-length", {"CLAUDE.md": "@AGENTS.md\n" + "line\n" * 192}),
     ("board", {"docs/tasks/pending": None}),
+    ("model-override", {".claude/settings.local.json": json.dumps(
+        {"env": {"CLAUDE_CODE_SUBAGENT_MODEL": "haiku"}})}),
 )
 # Mutants that need a working sibling script: the real board-check / skill-check.
 SIBLING_MUTANTS = (
@@ -1012,6 +1088,28 @@ def self_test() -> list[str]:
         _build(d, {"CLAUDE.md": "@AGENTS.md\n" + "line\n" * 191})
         if any(f.check == "instruction-length" for f in run(d)):
             dead.append("`instruction-length` fired on a pair one line under the budget")
+        # A delegated checker that crashes is a finding for its check, never a traceback.
+        global DETECTORS
+        def _crash(h, out):
+            raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
+        _crash.__name__ = "check_specs"
+        saved, DETECTORS = DETECTORS, (_crash,)
+        try:
+            got = run(clean)
+        except Exception as e:
+            got = []
+            dead.append(f"a crashing delegated checker escaped run(): {type(e).__name__}")
+        finally:
+            DETECTORS = saved
+        if got and not any(f.check == "spec" and "UTF-8" in f.message for f in got):
+            dead.append("a crashing delegated checker was not reported as a `spec` finding")
+        # A warning reports but never fails: the exit code reads errors() only.
+        d = base / "warn-only"
+        _build(d, FIXTURE)
+        _build(d, dict(MUTANTS)["model-override"])
+        got = run(d)
+        if errors(got) or not any(f.check == "model-override" for f in got):
+            dead.append("a model-override warning failed the run, or did not report")
         # The scaffold stage must drop the routing check and nothing else.
         d = base / f"m{len(cases)}"
         _build(d, FIXTURE)
@@ -1019,6 +1117,11 @@ def self_test() -> list[str]:
         if any(f.check == "routing" for f in run(d, "scaffold")):
             dead.append("--stage scaffold still reports routing")
     return dead
+
+
+def errors(findings: list[Finding]) -> list[Finding]:
+    """The findings that fail the run: everything but a warning."""
+    return [f for f in findings if f.check not in WARN_CHECKS]
 
 
 # ----------------------------------------------------------------------------------- main
@@ -1029,13 +1132,16 @@ def report(root: pathlib.Path, findings: list[Finding], stage: str) -> str:
         if cid in skip:
             continue
         mine = [f for f in findings if f.check == cid]
-        lines.append(f"  {'FAIL' if mine else 'pass'}  {cid:<18} {title}"
+        state = ("warn" if cid in WARN_CHECKS else "FAIL") if mine else "pass"
+        lines.append(f"  {state}  {cid:<18} {title}"
                      + (f" ({len(mine)})" if mine else ""))
         for f in mine:
             lines.append(f"        {f.where()}  {f.message}")
             lines.append(f"            fix: {f.fix}")
-    lines.append(f"harness-check: {len(findings)} finding(s)" if findings
-                 else "harness-check: clean - every link resolves")
+    bad, warn = errors(findings), len(findings) - len(errors(findings))
+    lines.append((f"harness-check: {len(bad)} finding(s)" if bad
+                  else "harness-check: clean - every link resolves")
+                 + (f", {warn} warning(s)" if warn else ""))
     return "\n".join(lines)
 
 
@@ -1060,17 +1166,39 @@ def main() -> int:
         skip = STAGE_SKIPS.get(args.stage, set())
         print(json.dumps({
             "version": 1, "tool": "harness-check", "root": root.as_posix(), "stage": args.stage,
-            "ok": not findings,
+            "ok": not errors(findings),
             "checks": [{"id": c, "title": t,
-                        "status": "fail" if any(f.check == c for f in findings) else "pass",
+                        "status": ("pass" if not any(f.check == c for f in findings)
+                                   else "warn" if c in WARN_CHECKS else "fail"),
                         "findings": sum(f.check == c for f in findings)}
                        for c, t in CHECKS.items() if c not in skip],
-            "findings": [f.to_json() for f in findings],
+            "findings": [f.to_json() for f in errors(findings)],
+            "warnings": [f.to_json() for f in findings if f.check in WARN_CHECKS],
         }, indent=2, sort_keys=True))
     else:
         print(report(root, findings, args.stage))
-    return 1 if findings else 0
+    return 1 if errors(findings) else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # Output is UTF-8 whatever the console or pipe defaults to (cp1252, cp932), so a non-ASCII
+    # path never ends the run, and a CLI error is one line and exit 2, never a traceback
+    # (HARNESS_DEBUG=1 shows the traceback).
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except Exception as exc:
+        import os as _os
+        if _os.environ.get("HARNESS_DEBUG"):
+            raise
+        if isinstance(exc, UnicodeDecodeError):
+            msg = (f"a file it read is not valid UTF-8 ({exc.reason} at byte {exc.start})"
+                   " - save it as UTF-8")
+        else:
+            msg = f"{type(exc).__name__}: {exc}"
+        print(f"{pathlib.Path(__file__).name}: error: {msg}", file=sys.stderr)
+        sys.exit(2)

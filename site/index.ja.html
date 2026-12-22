@@ -164,9 +164,9 @@
         </div>
 
         <dl class="record">
-          <div><dt>ガードレール評価</dt><dd><b>314/314</b> <span class="u-quiet">フック形式ごと、厳格フック有効</span></dd></div>
+          <div><dt>ガードレール評価</dt><dd><b>569/569</b> <span class="u-quiet">フック形式ごと、厳格フック有効</span></dd></div>
           <div><dt>ライセンス</dt><dd><b>AGPL-3.0</b> <span class="u-quiet">商用含め無償</span></dd></div>
-          <div><dt>最新版</dt><dd><b>v1.23.0</b> <span class="u-quiet">バイナリ同梱</span></dd></div>
+          <div><dt>最新版</dt><dd><b>v1.24.0</b> <span class="u-quiet">バイナリ同梱</span></dd></div>
           <div><dt>移植アダプタ</dt><dd><b>34/34</b> <span class="u-quiet">Cursor と Codex</span></dd></div>
         </dl>
       </div>
@@ -182,10 +182,10 @@
         <li class="clip clip--lead">
           <h3><svg aria-hidden="true"><use href="#i-play"/></svg>Agent Harness Bootstrap の概要 <span class="dur">~193秒</span></h3>
           <p>エージェントを実務に使うチームが繰り返し尋ねる問いと、それぞれに答える仕組み。日本語のナレーションと字幕付きです。</p>
-          <video src="video/mp4/ja/00-intro.mp4" poster="video/gif/ja/00-intro-poster.png" controls preload="metadata" playsinline width="1920" height="1080"></video>
+          <video src="https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/ja/00-intro.mp4" poster="https://nguyenhx2.github.io/agent-harness-bootstrap/video/gif/ja/00-intro-poster.png" controls preload="metadata" playsinline width="1920" height="1080"></video>
           <p class="clip__links">
-            <a href="video/mp4/ja/00-intro.mp4">MP4 を開く</a>
-            <a href="video/gif/ja/00-intro.gif">GIF を開く</a>
+            <a href="https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/ja/00-intro.mp4">MP4 を開く</a>
+            <a href="https://nguyenhx2.github.io/agent-harness-bootstrap/video/gif/ja/00-intro.gif">GIF を開く</a>
             <a href="video/">紹介動画を専用ページで開く</a>
           </p>
         </li>
@@ -402,7 +402,7 @@
           <ul>
             <li>18 のエージェントから目的と証拠で席を選び、それぞれに完全なフロントマター - model、effort、tools、disallowedTools、ターン上限、memory、isolation、事前読み込みのスキル、席固有のフック</li>
             <li>17 のルール、うち 10 は対象パスでのみ読み込み</li>
-            <li>27 のフックと 23 のコマンド。より厳格なフックは任意で有効化</li>
+            <li>27 のフックと 24 のコマンド。より厳格なフックは任意で有効化</li>
           </ul>
           <p class="rd__out"><span>書き出し</span> .claude/ - エージェント、ルール、フック、コマンド、スクリプト、設定</p>
         </div>
@@ -725,7 +725,7 @@
             </li>
             <li>
               <h3>実行が導入するのは 18 席のうち 3〜17 席</h3>
-              <p>ルールは実在するパスにスコープされるため、ルール本文の 75% が既定セッションの外に出ます。</p>
+              <p>ルールは実在するパスにスコープされるため、ルール本文の 79% が既定セッションの外に出ます。</p>
               <p class="src"><code>scripts/check_numbers.py</code> と <code>benchmark/benchmark.py --json</code> による算出</p>
             </li>
           </ul>
@@ -864,7 +864,7 @@
       </ul>
 
       <p class="note">モデルには一切問い合わせません。ガードレールはシェルスクリプトと終了コードなので、結果がモデルに左右されることはありません。安いモデルで変わるのは作業の質とレビューの深さ、すなわち上限であり、この評価はそれを測っていません。</p>
-      <p class="src">厳格・長期セッション・データベースのフックを有効にしたハーネスで、フック形式ごとに 314/314 - <code>py -3.13 eval/guardrail_eval.py</code> で自分で再実行できます</p>
+      <p class="src">厳格・長期セッション・データベースのフックを有効にしたハーネスで、フック形式ごとに 569/569 - <code>py -3.13 eval/guardrail_eval.py</code> で自分で再実行できます</p>
     </div>
   </section>
 

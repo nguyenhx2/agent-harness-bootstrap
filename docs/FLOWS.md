@@ -159,11 +159,15 @@ flowchart TD
     GAP["Author judgment files"]
     WIRE["Seed the board"]
 
-    ROSTER --> SK --> OS --> VARS --> DRY --> SC
+    ROSTER --> SK --> OS --> PY["Detect Python"] --> VARS --> DRY --> SC
     SC --> ADDED
     SC --> KEPT
     SC --> CONF
-    SC --> MISS
+    SC --> MERGED[/"MERGED"/] --> GAP
+    DRY --> MISS
+    SC -.->|"mixed_os"| LA["launcher.bash"]
+    LA -->|"Git Bash (Windows)"| PS["PowerShell 5.1"]
+    LA -->|"POSIX / WSL"| SH["Bash 3.2+"]
     MISS -->|"add it, re-run"| VARS
     CONF --> REC
     ADDED --> GAP
@@ -177,9 +181,9 @@ flowchart TD
     classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
 
     class ROSTER,SK,OS,REC,GAP,WIRE mod
-    class DRY,SC det
+    class DRY,SC,PY,LA,SH,PS det
     class MISS gate
-    class VARS,ADDED,KEPT,CONF art
+    class VARS,ADDED,KEPT,CONF,MERGED art
 ```
 
 | Step | What it decides |
@@ -274,7 +278,9 @@ flowchart TD
     CON[/"CONFLICT"/]
     MER[/"MERGED"/]
 
-    START --> VAL
+    START --> J{"Pending journal?"}
+    J -->|"yes"| R["--recover"] --> START
+    J -->|"no"| VAL
     VAL -->|"no"| BAD
     VAL -->|"yes"| NEXT --> FIL
     FIL -->|"no"| SKIP
@@ -283,14 +289,15 @@ flowchart TD
     EX -->|"no"| ADD
     EX -->|"identical"| KEPT
     EX -->|"differs"| CON
-    CON -.->|"settings.json"| MER
+    EX -->|"settings.json"| MER
+    REN -.->|"New graph-stale"| PARK["disabled/hooks/"] --> LED["disabled.json"]
 
     classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
     classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
     classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
     classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
 
-    class VAL,NEXT,FIL,REN,EX det
+    class J,R,PARK,LED,VAL,NEXT,FIL,REN,EX det
     class START hum
     class BAD gate
     class SKIP,OFF,ADD,KEPT,CON,MER art
@@ -307,7 +314,7 @@ flowchart TD
 | `MERGED` | `settings.json` only: hook registrations this version ships are added, nothing is removed. |
 
 Before the loop it derives what follows from the flags: no purpose means `purpose_code`, any non-code
-purpose adds `checker`, and the OS flag sets the hook runner and extension.
+purpose adds `checker`, and the detected interpreter fills `{{PY}}`. With `mixed_os`, the launcher selects the hook at runtime.
 
 ### 3b. End of the run
 
@@ -317,21 +324,23 @@ flowchart TD
     MOD["Render module CLAUDE.md"]
     MISS{"Unresolved variable?"}
     FAIL["exit 1, nothing written"]
-    WR["Write queued files"]
+    WR["Stage files"]
     COH{"Harness coherent?"}
     BAD["exit 1, file and line"]
     OK(["exit 0"])
 
     DONE --> MOD --> MISS
     MISS -->|"yes"| FAIL
-    MISS -->|"no"| WR --> COH
+    MISS -->|"no"| WR --> AP["Journal and apply"] -->|"success"| COH
+    AP -->|"write failure"| RB["Roll back"]
+    AP -->|"interrupted"| RE["--recover"] --> RB
     COH -->|"no"| BAD
     COH -->|"yes"| OK
 
     classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
     classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
 
-    class DONE,MOD,MISS,WR,COH,OK det
+    class DONE,MOD,MISS,WR,AP,RE,RB,COH,OK det
     class FAIL,BAD gate
 ```
 
@@ -461,7 +470,7 @@ sequenceDiagram
 | `protect-adr`, `protect-secrets`, `guard-board` | PreToolUse, edits | Block an edit to an Accepted ADR, a secret file, a board row |
 | `guard-main-commit` | PreToolUse, Bash | Blocks a commit on the default branch |
 | `check-commit-msg` | PreToolUse, Bash | Enforces Conventional Commits |
-| `specs-reminder`, `graph-stale` | PostToolUse | Remind about specs; name a cross-module import the boundary map does not list |
+| `specs-reminder`, `graph-stale` (opt-in) | PostToolUse | Remind about specs; name a cross-module import the boundary map does not list |
 
 A hook that blocks you is a rule you were about to break; never route around it with a shell
 equivalent. The routing table names the owner of the area: the main session reads that module's
@@ -566,6 +575,13 @@ sequenceDiagram
 
     SB->>Scaffold: vars.json and section flags
     Note over Scaffold: Dry run first
+    Note over Scaffold: Plan, validate, stage
+    Note over Scaffold: Journal each move
+    opt Interrupted apply
+        SB->>Scaffold: --recover
+        Scaffold->>Specs: Restore originals
+        SB->>Scaffold: Retry
+    end
     Scaffold->>Specs: Core plus selected sections
     Scaffold-->>SB: ADDED / KEPT / CONFLICT
     SB->>Specs: Fill each section in order
@@ -630,7 +646,8 @@ flowchart LR
 
     CM --> W
     UR --> W
-    BODY --> W
+    DESC[/"Visible descriptions"/] --> W
+    BODY -->|"on spawn"| W
     SCH --> W
     T -->|"glob matches"| PR --> W
     T -->|"inside a module"| MC --> W
@@ -640,14 +657,12 @@ flowchart LR
     classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
     classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
 
-    class CM,UR,BODY,SCH,W mod
-    class PR,MC art
+    class CM,UR,DESC,SCH,W mod
+    class PR,MC,BODY art
     class AS,T det
 ```
 
-Purple is paid on every request, grey only on a match, green never. The model reads `SKILL.md` and
-the reference docs; `scaffold.py` copies the hooks, commands, templates and agent bodies without them
-ever entering a context window.
+`measure_context.py` counts the contract, unscoped rules and visible agent, command and skill descriptions at startup. It measures matching rules and nested instructions separately on first touch. Tool schemas and spawned agent bodies fall outside those totals.
 
 | Rule | Loads | Ships with |
 |---|---|---|
@@ -666,7 +681,7 @@ ever entering a context window.
 `conventional-commits` stays unconditional because it governs commit messages, not files - no glob
 can scope it. `model-policy` decides what may be sent where before any file is touched.
 
-7 unconditional rules, ten path-scoped ones: **75% of the rule content is kept out of the default
+7 unconditional rules, ten path-scoped ones: **79% of the rule content is kept out of the default
 session**, so the database agent no longer carries the frontend rules and the UI agent no longer
 carries the migration rules.
 
@@ -952,7 +967,7 @@ row; closing on a claim of a fix - only a clean re-check sets `Verified`; applyi
 - The orchestrator's session-start scan (`task.py resume`, `task.py check`) is a procedure in its
   agent body, not a hook. Always registered: `PreToolUse` (protect-adr, guard-agent-scope,
   guard-task-scope, guard-board, protect-secrets, guard-main-commit, check-commit-msg,
-  guard-destructive, guard-agent-spawn), `PostToolUse` (specs-reminder, graph-stale) and
+  guard-destructive, guard-agent-spawn), `PostToolUse` (specs-reminder) and
   `SubagentStop` (agent-history). The rest register with the flag that ships them: `hooks_strict`,
   `db`, `long`, `purpose_research`, `purpose_docs`, `rtk` and `audit`. Blocking guards register with
   `onFailure: block`, so a guard that crashes or times out stops the tool call instead of letting it

@@ -430,5 +430,22 @@ def main() -> int:
     return 0
 
 
+def cli() -> int:
+    """main() with one-line errors: an agent reads stderr, and a traceback is noise to it."""
+    try:
+        return main()
+    except KeyboardInterrupt:
+        return 130
+    except (OSError, ValueError) as e:
+        sys.stderr.write(f"error: {type(e).__name__}: {' '.join(str(e).split())}\n")
+        return 2
+    except Exception as e:  # noqa: BLE001 - one line; the traceback is opt-in
+        if os.environ.get("SPEC_BUILDER_DEBUG"):
+            raise
+        sys.stderr.write(f"error: unexpected {type(e).__name__}: {' '.join(str(e).split())} "
+                         f"(set SPEC_BUILDER_DEBUG=1 for the traceback)\n")
+        return 2
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(cli())

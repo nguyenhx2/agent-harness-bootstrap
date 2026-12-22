@@ -167,9 +167,9 @@
         </div>
 
         <dl class="record">
-          <div><dt>Guardrail eval</dt><dd><b>314/314</b> <span class="u-quiet">per hook flavour, strict hooks on</span></dd></div>
+          <div><dt>Guardrail eval</dt><dd><b>569/569</b> <span class="u-quiet">per hook flavour, strict hooks on</span></dd></div>
           <div><dt>Licence</dt><dd><b>AGPL-3.0</b> <span class="u-quiet">free for any use</span></dd></div>
-          <div><dt>Latest</dt><dd><b>v1.23.0</b> <span class="u-quiet">binaries attached</span></dd></div>
+          <div><dt>Latest</dt><dd><b>v1.24.0</b> <span class="u-quiet">binaries attached</span></dd></div>
           <div><dt>Port adapter</dt><dd><b>34/34</b> <span class="u-quiet">Cursor and Codex</span></dd></div>
         </dl>
       </div>
@@ -186,10 +186,10 @@
           <h3><svg aria-hidden="true"><use href="#i-play"/></svg>Agent Harness Bootstrap in brief <span class="dur">~167s</span></h3>
           <p>The questions teams ask once agents do real work, and the mechanism that answers each
             one. Narrated and captioned.</p>
-          <video src="video/mp4/00-intro.mp4" poster="video/gif/00-intro-poster.png" controls preload="metadata" playsinline width="1920" height="1080"></video>
+          <video src="https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/00-intro.mp4" poster="https://nguyenhx2.github.io/agent-harness-bootstrap/video/gif/00-intro-poster.png" controls preload="metadata" playsinline width="1920" height="1080"></video>
           <p class="clip__links">
-            <a href="video/mp4/00-intro.mp4">Open the MP4</a>
-            <a href="video/gif/00-intro.gif">Open the GIF</a>
+            <a href="https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/00-intro.mp4">Open the MP4</a>
+            <a href="https://nguyenhx2.github.io/agent-harness-bootstrap/video/gif/00-intro.gif">Open the GIF</a>
             <a href="video/">Open the intro on its own page</a>
           </p>
         </li>
@@ -411,7 +411,7 @@
           <ul>
             <li>Seats chosen from 18 agents by purpose and evidence, each with complete frontmatter: model, effort, tools, disallowed tools, turns, memory, isolation, preloaded skills, its own hooks</li>
             <li>17 rules, 10 of them loaded only on the paths they govern</li>
-            <li>27 hooks and 23 commands, the stricter hooks opt-in</li>
+            <li>27 hooks and 24 commands, the stricter hooks opt-in</li>
           </ul>
           <p class="rd__out"><span>writes</span> .claude/ - agents, rules, hooks, commands, scripts, settings</p>
         </div>
@@ -746,7 +746,7 @@
             </li>
             <li>
               <h3>A run installs 3 to 17 of the 18 seats</h3>
-              <p>Rules are scoped to paths that exist, so 75% of rule content stays out of the default
+              <p>Rules are scoped to paths that exist, so 79% of rule content stays out of the default
                 session.</p>
               <p class="src">derived by <code>scripts/check_numbers.py</code> and <code>benchmark/benchmark.py --json</code></p>
             </li>
@@ -894,7 +894,7 @@
       <p class="note">No model is consulted: the guardrails are shell scripts and exit codes, so the result
         cannot depend on the model. What a cheaper model changes is the quality of the work and the depth
         of the review - the ceiling, which this eval does not measure.</p>
-      <p class="src">314/314 per hook flavour, on a harness scaffolded with the strict, long-session and database
+      <p class="src">569/569 per hook flavour, on a harness scaffolded with the strict, long-session and database
         hooks on - re-run it with <code>py -3.13 eval/guardrail_eval.py</code></p>
     </div>
   </section>

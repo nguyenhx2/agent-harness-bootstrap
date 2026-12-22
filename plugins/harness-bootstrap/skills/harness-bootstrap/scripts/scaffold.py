@@ -8,11 +8,26 @@ brownfield reconciliation needs. Entries listed in the target's
 .claude/disabled.json (written by harness-toggle.py) are reported as
 DISABLED and skipped, so a re-run never resurrects a toggled-off control.
 
+All or nothing. A run first PLANS every file (destination, bytes, mode) and
+VALIDATES the plan - unresolved variables in a path or a body, a destination
+outside the target, two entries writing one path, a destination that is a
+folder. Any problem refuses the run before a byte is written. A valid plan is
+STAGED in a temporary folder inside the target, then APPLIED by renaming each
+file into place. Every step is written to a journal in the staging folder
+BEFORE it happens, so a failure or a Ctrl-C part-way rolls back what was moved,
+and a run that was killed outright leaves the journal behind: the next run
+refuses to touch the target until `--recover` has put every file back as it
+was. A file that cannot be restored stays in the staging folder, never deleted,
+and the run says where.
+
 Stdlib only. No dependencies.
 
 Usage:
     python scaffold.py --target <repo> --vars vars.json [--dry-run] [--force]
     python scaffold.py --target <repo> --vars vars.json --only claude/rules
+    python scaffold.py --target <repo> --recover     # undo a run that was interrupted
+    python scaffold.py --target <repo> --vars vars.json --prune gh_sync,gh_sync_ci
+        # turn flags off in an existing harness (the flags already removed from vars.json)
 
 vars.json shape:
     {
@@ -45,41 +60,75 @@ Manifest (assets/manifest.json) entries:
   - "when_not" skips the entry if ANY listed flag is set (e.g. the split
     reviewers carry "when_not": ["solo_review"]).
   - "subst": false copies bytes verbatim (use for anything containing literal braces).
+  - "teardown": [args] - `--prune` runs `python <dest> <args> --target <repo>` before deleting an
+    unedited script, so the runtime state it wrote leaves with it (gh-sync.py: `forget`).
+  - "park": {"event", "matcher", "hook", "reason"} ships an OPT-IN hook parked: its file goes to
+    .claude/disabled/hooks/ and .claude/disabled.json gains the entry harness-toggle.py would
+    have written, so `harness-toggle.py enable hook/<name>` registers it exactly. A harness that
+    already runs the hook (its file is in .claude/hooks/) keeps it there, updated in place.
 
 Flag validation: flags are checked against the closed set below and the run
 fails (exit 1) on an unknown name, a missing or doubled OS flag, or a
 contradictory combination (light with tdd/ddd; tdd/unit/e2e without tests).
 HOOK_RUNNER and HOOK_EXT are DERIVED from the OS flag (windows -> powershell/
 ps1, posix -> bash/sh); a conflicting value in vars.json is an error, not an
-override - the hook flavor and its registration must never disagree.
+override - the hook flavor and its registration must never disagree. With
+`mixed_os` (a team on more than one OS) both hook flavors are installed and
+every hook is registered through .claude/hooks/launcher.bash, which runs the
+.ps1 twin under Git Bash on Windows and the .sh file everywhere else.
 
-Twin note: spec-builder/scripts/scaffold.py is a fork of this file with its own
-manifest. Behavior fixes should land in both.
+PY is the interpreter every generated command, rule and hook message names
+(`{{PY}} .claude/scripts/task.py ...`). vars.json may pin it (python3, python or
+py -3, optionally with a minor version); otherwise it is DETECTED here by
+running each candidate for the OS flag in turn, and the first that is Python 3
+wins. On another OS than the flag's (CI, a scaffold for someone else's
+machine) nothing can be probed and the flavor's default is used.
+
+Shared engine: the plan/validate/stage/apply/journal/recover code and the template syntax live in
+scaffold_engine.py beside this file. That file is GENERATED here from shared/scaffold_engine.py by
+scripts/build_plugins.py, and spec-builder/scripts/scaffold.py runs the same one. Edit the source
+under shared/, never the copy.
 """
 
 from __future__ import annotations
 
 import argparse
-import filecmp
 import json
 import os
 import re
 import shutil
 import stat
+import subprocess
 import sys
+import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 
-VAR_RE = re.compile(r"\{\{([A-Z0-9_]+)\}\}")
-BLOCK_RE = re.compile(
-    r"\{\{(?P<neg>[#^])IF_(?P<flag>[A-Z0-9_]+)\}\}"
-    r"(?P<body>.*?)"
-    r"\{\{/IF_(?P=flag)\}\}",
-    re.DOTALL,
+# The engine both skills share lives in scaffold_engine.py, generated into this folder from
+# shared/scaffold_engine.py by scripts/build_plugins.py. It is a sibling file, so the skill stays
+# self-contained when installed alone.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from scaffold_engine import (  # noqa: E402,F401  (re-exported: tests and tools reach them here)
+    BLOCK_RE, EXEC_BITS, JOURNAL, VAR_RE, Planned, ScaffoldError, resolve_blocks, rollback,
+    substitute, verbatim_payload, within,
 )
+import scaffold_engine as _engine  # noqa: E402
+
+STAGE_PREFIX = ".harness-bootstrap-stage-"
 
 
-class ScaffoldError(Exception):
-    pass
+def apply_plan(plan: list[Planned], target: Path) -> None:
+    """All or nothing: stage, journal, apply, roll back on failure (see scaffold_engine.py)."""
+    _engine.apply_plan(plan, target, STAGE_PREFIX)
+
+
+def leftover_stages(target: Path) -> list[Path]:
+    return _engine.leftover_stages(target, STAGE_PREFIX)
+
+
+def recover(target: Path) -> int:
+    """--recover: roll back every interrupted run found in `target`."""
+    return _engine.recover(target, STAGE_PREFIX)
 
 
 # The closed flag set. Keep in sync with assets/manifest.json's schema comment,
@@ -98,7 +147,7 @@ KNOWN_FLAGS = {
     "light", "unit", "e2e", "tests", "deploy_ask", "long", "solo_review",
     "windows", "posix", "terse", "rtk", "hooks_strict", "pr_cli", "target_cursor",
     "target_codex", "purpose_code", "purpose_research", "purpose_strategy", "purpose_docs",
-    "merge_gate",
+    "merge_gate", "gh_sync", "gh_sync_ci", "mixed_os",
 }
 
 # Purpose profiles. A profile is an ordinary flag, so it gates manifest entries and template blocks
@@ -118,28 +167,11 @@ CODE_ONLY = {"db", "db_engineer", "db_seeder", "ai", "tdd", "ddd", "light", "uni
 DERIVED_FLAGS = {"checker"}
 
 
-def verbatim_payload(src: Path) -> bytes:
-    """-> the bytes a `"subst": false` asset is written with: its own, but always LF.
-
-    The templated path reads text, which already turns CRLF into LF. This one copies bytes, so
-    without this it shipped whatever line endings the skill's checkout holds - on Windows, with
-    `core.autocrlf`, that is CRLF for every asset `.gitattributes` does not pin to LF - and a
-    harness scaffolded there differed from one scaffolded anywhere else. Binary assets (not
-    UTF-8, or holding a NUL) are copied untouched.
-    """
-    data = src.read_bytes()
-    if b"\0" in data:
-        return data
-    try:
-        data.decode("utf-8")
-    except UnicodeDecodeError:
-        return data
-    return data.replace(b"\r\n", b"\n")
-
-
 def effective_flags(flags: set[str]) -> set[str]:
     """-> the flag set the scaffolder acts on: the given flags plus the derived ones."""
     out = set(flags)
+    if "mixed_os" in out:
+        out |= {"windows", "posix"}          # both hook flavors ship; the launcher picks one
     if not out & set(PURPOSE_FLAGS):
         out.add("purpose_code")
     if out & {"purpose_research", "purpose_strategy", "purpose_docs"}:
@@ -193,7 +225,52 @@ OS_DERIVED = {
         "HOOK_EXT": "ps1",
     },
     "posix": {"HOOK_RUNNER": "bash", "HOOK_EXT": "sh"},
+    # Both flavors are installed and every registration names the .sh file through the launcher,
+    # so one settings.json serves the whole team. The launcher is `.bash`, not `.sh`: every
+    # scanner takes the first `hooks/<name>.sh` in a command as the hook's name.
+    "mixed_os": {"HOOK_RUNNER": "bash .claude/hooks/launcher.bash", "HOOK_EXT": "sh"},
 }
+
+# The interpreter the generated text names. Candidates in the order they are tried, per OS flag.
+# Windows: `python` when it really runs (the Microsoft Store alias does not, so it is skipped),
+# then the py launcher, which python.org installs even when "Add to PATH" was left unticked.
+# macOS and Debian ship no `python`, so posix tries `python3` first.
+PY_CANDIDATES = {"windows": ("python", "py -3", "python3"), "posix": ("python3", "python")}
+PY_DEFAULT = {"windows": "python", "posix": "python3"}
+PY_PATTERN = re.compile(r"^(?:python(?:3(?:\.\d+)?)?|py -3(?:\.\d+)?)$")
+PY_PROBE = "import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)"
+
+
+def py_runs(cmd: str) -> bool:
+    """True when `cmd` (one word, or `py -3`) starts a Python 3.8 or newer on this machine."""
+    argv = cmd.split()
+    exe = shutil.which(argv[0])
+    if exe is None:
+        return False
+    try:
+        r = subprocess.run([exe, *argv[1:], "-c", PY_PROBE], capture_output=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return r.returncode == 0
+
+
+def resolve_py(supplied: object, os_flag: str) -> tuple[str, str]:
+    """-> (interpreter, how it was chosen). Raises ScaffoldError on an unusable pinned value."""
+    if supplied is not None:
+        value = str(supplied).strip()
+        if not PY_PATTERN.match(value):
+            raise ScaffoldError(f"vars.json sets PY={supplied!r}; use python3, python or py -3 "
+                                "(a minor version may follow, e.g. python3.12 or py -3.12)")
+        return value, "pinned in vars.json"
+    here = "windows" if os.name == "nt" else "posix"
+    if here != os_flag:
+        return PY_DEFAULT[os_flag], (f"the {os_flag} default: this machine is not {os_flag}, so "
+                                     "nothing was probed")
+    for cand in PY_CANDIDATES[os_flag]:
+        if py_runs(cand):
+            return cand, "detected: the first candidate that runs Python 3 here"
+    return PY_DEFAULT[os_flag], (f"the {os_flag} default: none of "
+                                 f"{', '.join(PY_CANDIDATES[os_flag])} ran Python 3 here")
 
 
 def validate_flags(raw: set[str]) -> list[str]:
@@ -213,7 +290,7 @@ def validate_flags(raw: set[str]) -> list[str]:
         problems.append(
             f"unknown flag(s): {', '.join(unknown)}. "
             f"Valid flags: {', '.join(sorted(KNOWN_FLAGS))}")
-    os_flags = flags & {"windows", "posix"}
+    os_flags = raw & {"windows", "posix"}      # as written: mixed_os derives the second one
     if len(os_flags) != 1:
         problems.append(
             "exactly one of 'windows' or 'posix' is required "
@@ -233,6 +310,11 @@ def validate_flags(raw: set[str]) -> list[str]:
             problems.append(f"{', '.join(stray)} describe code, but the purpose set "
                             f"({', '.join(sorted(flags & set(PURPOSE_FLAGS)))}) has no "
                             "'purpose_code'. Add 'purpose_code' for a mixed repo, or drop them.")
+    if "gh_sync" in flags and "pr_cli" not in flags:
+        problems.append("'gh_sync' requires 'pr_cli': GitHub Projects sync is offered only on "
+                        "GitHub with gh installed and authenticated.")
+    if "gh_sync_ci" in flags and "gh_sync" not in flags:
+        problems.append("'gh_sync_ci' requires 'gh_sync'.")
     return problems
 
 
@@ -258,36 +340,6 @@ def same_content(existing: bytes, payload: bytes) -> bool:
                 == payload.decode("utf-8").replace("\r\n", "\n"))
     except UnicodeDecodeError:
         return False
-
-
-def resolve_blocks(text: str, flags: set[str]) -> str:
-    """Resolve {{#IF_X}}/{{^IF_X}} blocks. Innermost-first via repeated passes."""
-    prev = None
-    while prev != text:
-        prev = text
-
-        def repl(m: re.Match[str]) -> str:
-            flag = m.group("flag").lower()
-            present = flag in flags
-            want = m.group("neg") == "#"
-            return m.group("body") if present == want else ""
-
-        text = BLOCK_RE.sub(repl, text)
-    return text
-
-
-def substitute(text: str, variables: dict[str, str], src: str) -> tuple[str, set[str]]:
-    """Replace {{VAR}}. Returns (text, set of vars that were missing)."""
-    missing: set[str] = set()
-
-    def repl(m: re.Match[str]) -> str:
-        key = m.group(1)
-        if key in variables:
-            return str(variables[key])
-        missing.add(key)
-        return m.group(0)  # leave the placeholder visible rather than blanking it
-
-    return VAR_RE.sub(repl, text), missing
 
 
 # A command variable the intake left unset ("none", "none (manual)", "-", "n/a", or empty).
@@ -331,24 +383,138 @@ def wanted(entry: dict, flags: set[str]) -> bool:
     return True
 
 
+def render_payload(entry: dict, assets: Path, flags: set[str], variables: dict) -> bytes:
+    """-> the bytes the scaffolder writes for `entry` under `flags` (the plan loop's rendering)."""
+    src = assets / entry["src"]
+    if not entry.get("subst", True):
+        return verbatim_payload(src)
+    body = resolve_blocks(src.read_text(encoding="utf-8"), flags)
+    body, _ = substitute(body, variables, entry["src"])
+    if entry["dest"].replace("\\", "/") == ".claude/settings.json":
+        body = drop_unset_commands(body)
+    return body.encode("utf-8")
+
+
+def prune(args: argparse.Namespace, assets: Path, manifest: list[dict], variables: dict,
+          raw_flags: set[str], target: Path) -> int:
+    """Turn flags off in an existing harness: `--prune gh_sync,gh_sync_ci`, run after the flags
+    were removed from vars.json. A file only those flags installed is deleted when it is exactly
+    what the scaffolder wrote; a file whose gated blocks change is re-rendered when it is exactly
+    what the scaffolder wrote. Anything edited since is reported as CONFLICT and left alone.
+    Honours --dry-run and --only."""
+    listed = {f.strip().lower() for f in args.prune.split(",") if f.strip()}
+    unknown = sorted(listed - KNOWN_FLAGS)
+    if unknown:
+        print(f"FAIL: --prune names unknown flag(s): {', '.join(unknown)}", file=sys.stderr)
+        return 1
+    still = sorted(listed & raw_flags)
+    if still:
+        print(f"FAIL: {', '.join(still)} still set in vars.json; remove the flag(s) first, then "
+              "prune what they installed.", file=sys.stderr)
+        return 1
+    on, off = effective_flags(raw_flags | listed), effective_flags(raw_flags)
+    removed: list[str] = []
+    updated: list[str] = []
+    conflicts: list[str] = []
+    for entry in manifest:
+        if args.only and not entry["src"].startswith(args.only):
+            continue
+        if not wanted(entry, on):
+            continue
+        dest_rel, missing = substitute(entry["dest"], variables, entry["src"])
+        dest = target / dest_rel
+        if missing or not within(dest, target) or not dest.is_file():
+            continue
+        existing = dest.read_bytes()
+        before = render_payload(entry, assets, on, variables)
+        if not wanted(entry, off):
+            if same_content(existing, before):
+                if entry.get("teardown"):
+                    r = subprocess.run([sys.executable, str(dest), *entry["teardown"], "--target",
+                                        str(target)] + (["--dry-run"] if args.dry_run else []),
+                                       capture_output=True, text=True, encoding="utf-8",
+                                       errors="replace")
+                    for line in (r.stdout + r.stderr).splitlines():
+                        print(f"  {dest_rel}: {line.strip()}")
+                    if r.returncode != 0:
+                        conflicts.append(dest_rel)
+                        continue
+                removed.append(dest_rel)
+                if not args.dry_run:
+                    dest.unlink()
+            else:
+                conflicts.append(dest_rel)
+            continue
+        after = render_payload(entry, assets, off, variables)
+        if same_content(before, after) or same_content(existing, after):
+            continue
+        if same_content(existing, before):
+            updated.append(dest_rel)
+            if not args.dry_run:
+                fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=".prune-", suffix=".tmp")
+                with os.fdopen(fd, "wb") as f:
+                    f.write(after)
+                os.chmod(tmp, stat.S_IMODE(dest.stat().st_mode))
+                os.replace(tmp, dest)
+        else:
+            conflicts.append(dest_rel)
+    verb = "would be " if args.dry_run else ""
+    for label, items in (("REMOVED", removed), ("UPDATED", updated), ("CONFLICT", conflicts)):
+        for rel in items:
+            print(f"  {label:<8} {rel}")
+    print(f"prune {', '.join(sorted(listed))}: {len(removed)} {verb}removed, {len(updated)} "
+          f"{verb}re-rendered, {len(conflicts)} conflict(s) left for you"
+          + (" - each differs from what the scaffolder wrote" if conflicts else ""))
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Scaffold an agent harness into a repo.")
     ap.add_argument("--target", required=True, type=Path, help="repo root to write into")
-    ap.add_argument("--vars", required=True, type=Path, help="path to vars.json")
+    ap.add_argument("--vars", type=Path, help="path to vars.json (required unless --recover)")
     ap.add_argument("--assets", type=Path, default=None, help="assets dir (default: ../assets)")
     ap.add_argument("--only", default=None, help="only process entries whose src starts with this")
     ap.add_argument("--dry-run", action="store_true", help="report actions, write nothing")
     ap.add_argument("--force", action="store_true", help="overwrite CONFLICT files")
+    ap.add_argument("--recover", action="store_true",
+                    help="undo a run that was interrupted part-way, then exit")
+    ap.add_argument("--prune", default=None, metavar="FLAG[,FLAG]",
+                    help="remove what these flags installed (already removed from vars.json)")
     args = ap.parse_args()
+    if args.recover:
+        return recover(args.target.resolve())
+    if args.vars is None:
+        ap.error("--vars is required (unless --recover)")
+    interrupted = [p for p in leftover_stages(args.target.resolve()) if (p / JOURNAL).is_file()]
+    if interrupted:
+        print(f"FAIL: an earlier run was interrupted part-way and left {len(interrupted)} "
+              f"journal(s) in {args.target}: {', '.join(p.name for p in interrupted)}. Nothing "
+              f"was written. Run `scaffold.py --target {args.target} --recover` to put every "
+              f"file back as it was before that run, then run this again.", file=sys.stderr)
+        return 1
 
     assets = (args.assets or Path(__file__).resolve().parent.parent / "assets").resolve()
     manifest_path = assets / "manifest.json"
     if not manifest_path.is_file():
         raise ScaffoldError(f"manifest not found: {manifest_path}")
 
-    cfg = json.loads(args.vars.read_text(encoding="utf-8"))
-    variables: dict[str, str] = cfg.get("vars", {})
-    raw_flags: set[str] = {f.lower() for f in cfg.get("flags", [])}
+    try:
+        cfg = json.loads(args.vars.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise ScaffoldError(f"vars file not found: {args.vars}")
+    except UnicodeDecodeError as e:
+        raise ScaffoldError(f"{args.vars} is not UTF-8 text ({e.reason} at byte {e.start})")
+    except json.JSONDecodeError as e:
+        raise ScaffoldError(f"{args.vars} is not valid JSON: {e}")
+    if not isinstance(cfg, dict):
+        raise ScaffoldError(f"{args.vars} must be a JSON object with \"vars\" and \"flags\"")
+    variables = cfg.get("vars", {})
+    raw = cfg.get("flags", [])
+    if not isinstance(variables, dict):
+        raise ScaffoldError(f'{args.vars}: "vars" must be an object of NAME -> value')
+    if not isinstance(raw, list) or not all(isinstance(f, str) for f in raw):
+        raise ScaffoldError(f'{args.vars}: "flags" must be a list of strings')
+    raw_flags: set[str] = {f.lower() for f in raw}
 
     problems = validate_flags(raw_flags)
     if problems:
@@ -358,22 +524,35 @@ def main() -> int:
         return 1
     flags: set[str] = effective_flags(raw_flags)
 
-    # HOOK_RUNNER / HOOK_EXT are derived from the OS flag (see docstring).
-    os_flag = "windows" if "windows" in flags else "posix"
-    for key, derived in OS_DERIVED[os_flag].items():
+    # HOOK_RUNNER / HOOK_EXT are derived from the OS flag (see docstring). The flag as written:
+    # mixed_os adds the other one to `flags`, and the registration then goes through the launcher.
+    os_flag = "windows" if "windows" in raw_flags else "posix"
+    runner_flag = "mixed_os" if "mixed_os" in flags else os_flag
+    for key, derived in OS_DERIVED[runner_flag].items():
         supplied = variables.get(key)
         if supplied is not None and supplied != derived:
             print(f"FAIL: vars.json sets {key}={supplied!r} but flag "
-                  f"'{os_flag}' requires {derived!r}. Remove the var or fix "
+                  f"'{runner_flag}' requires {derived!r}. Remove the var or fix "
                   "the flag - a mismatched hook flavor never fires.",
                   file=sys.stderr)
             return 1
         variables[key] = derived
+    variables["PY"], py_how = resolve_py(variables.get("PY"), os_flag)
+    print(f"Interpreter: {variables['PY']} ({py_how}). Every generated command names it; pin it "
+          f"with \"PY\": \"{variables['PY']}\" in vars.json so an update renders the same.")
 
-    manifest: list[dict] = json.loads(manifest_path.read_text(encoding="utf-8"))["files"]
+    try:
+        manifest: list[dict] = json.loads(manifest_path.read_text(encoding="utf-8"))["files"]
+    except (ValueError, KeyError, TypeError) as e:
+        raise ScaffoldError(f"{manifest_path} is not a valid manifest: {type(e).__name__}: {e}")
 
     target = args.target.resolve()
-    target.mkdir(parents=True, exist_ok=True)
+    if "gh_sync" in flags and variables.get("GIT_PLATFORM", "GitHub") != "GitHub":
+        print(f"FAIL: 'gh_sync' mirrors the board to GitHub Projects, but GIT_PLATFORM is "
+              f"{variables.get('GIT_PLATFORM')!r}.", file=sys.stderr)
+        return 1
+    if args.prune:
+        return prune(args, assets, manifest, variables, raw_flags, target)
 
     # harness-toggle.py quarantines items and lists them here; a re-run must
     # not resurrect them. The `from` paths are dest-relative by contract.
@@ -412,7 +591,30 @@ def main() -> int:
                   "controls).", file=sys.stderr)
             return 1
 
-    pending: list[tuple[pathlib.Path, bytes, bool]] = []
+    # ---- plan: every file, its bytes and its destination, before anything is written ----
+    plan: list[Planned] = []
+    plan_problems: list[str] = []
+    claimed: dict[str, str] = {}
+
+    def claim(dest: Path, dest_rel: str, owner: str) -> bool:
+        """False (and a recorded problem) when `dest` escapes the target or is already taken."""
+        if not within(dest, target):
+            plan_problems.append(f"{owner}: destination `{dest_rel}` resolves outside the "
+                                 f"target {target}")
+            return False
+        key = os.path.normcase(str(dest.resolve()))
+        if key in claimed:
+            plan_problems.append(f"{owner} and {claimed[key]} both write `{dest_rel}`")
+            return False
+        claimed[key] = owner
+        if dest.is_dir():
+            plan_problems.append(f"`{dest_rel}` is a directory in the target, so {owner} cannot "
+                                 f"be written there")
+            return False
+        return True
+
+    parked: list[str] = []
+    park_entries: list[dict] = []
     added: list[str] = []
     kept: list[str] = []
     conflicts: list[str] = []
@@ -433,21 +635,42 @@ def main() -> int:
         if not src.is_file():
             raise ScaffoldError(f"manifest points at a missing asset: {src}")
 
-        dest_rel = entry["dest"]
-        dest_rel, _ = substitute(dest_rel, variables, src_rel)  # dest may be parameterised
+        # The destination may be parameterised, and a placeholder left in a PATH is the same
+        # failure as one left in a body: it used to be discarded here and written as a file
+        # literally named {{VAR}}.
+        dest_rel, dest_missing = substitute(entry["dest"], variables, src_rel)
+        if dest_missing:
+            all_missing.setdefault(src_rel, set()).update(dest_missing)
+        if entry.get("park"):
+            fname = dest_rel.replace("\\", "/").rsplit("/", 1)[-1]
+            active_rel = f".claude/hooks/{fname}"
+            if (target / active_rel).exists():
+                dest_rel = active_rel   # already enabled, or installed before it was opt-in
+            elif active_rel not in disabled_dests and not any(
+                    e["name"] == fname.rsplit(".", 1)[0] for e in park_entries):
+                # One ledger entry per hook, not per flavor: with mixed_os both files are parked
+                # and harness-toggle moves both back by name.
+                park_entries.append(park_entry(entry["park"], fname, variables, src_rel,
+                                               rendered_settings(assets, flags, variables)))
         if dest_rel.replace("\\", "/") in disabled_dests:
             disabled_skips.append(dest_rel)
             continue
         dest = target / dest_rel
+        if not claim(dest, dest_rel, src_rel):
+            continue
 
         do_subst = entry.get("subst", True)
 
         if do_subst:
-            raw = src.read_text(encoding="utf-8")
+            try:
+                raw = src.read_text(encoding="utf-8")
+            except UnicodeDecodeError as e:
+                raise ScaffoldError(f"asset {src_rel} is not UTF-8 text ({e.reason} at byte "
+                                    f"{e.start}); mark it \"subst\": false to copy it verbatim")
             body = resolve_blocks(raw, flags)
             body, missing = substitute(body, variables, src_rel)
             if missing:
-                all_missing[src_rel] = missing
+                all_missing.setdefault(src_rel, set()).update(missing)
             if dest_rel.replace("\\", "/") == ".claude/settings.json" and not missing:
                 body = drop_unset_commands(body)
             payload = body.encode("utf-8")
@@ -468,14 +691,29 @@ def main() -> int:
                 result = merge_hook_registrations(existing, payload, stems)
                 if result is not None:
                     new_bytes, added_regs = result
-                    pending.append((dest, new_bytes, False))
+                    plan.append(Planned(dest_rel, dest, new_bytes, False))
                     merged.append(f"{dest_rel}: registered {', '.join(added_regs)}")
             conflicts.append(dest_rel)
             if not args.force:
                 continue
 
-        pending.append((dest, payload, bool(entry.get("exec"))))
+        plan.append(Planned(dest_rel, dest, payload, bool(entry.get("exec"))))
         added.append(dest_rel)
+
+    # ---- opt-in hooks: the ledger entry harness-toggle.py enables them from ----
+    if park_entries:
+        ledger = json.loads(dj.read_text(encoding="utf-8")) if dj.is_file() else {}
+        entries = [e for e in ledger.get("disabled", []) if isinstance(e, dict)]
+        have = {(e.get("kind"), e.get("name")) for e in entries}
+        new = [e for e in park_entries if (e["kind"], e["name"]) not in have]
+        if new:
+            entries = sorted(entries + new, key=lambda e: (str(e.get("kind")), str(e.get("name"))))
+            body = json.dumps({"disabled": entries, "version": 1}, indent=2, sort_keys=True) + "\n"
+            # Planned like every other file: staged and applied in the same transaction, so a
+            # failed run never leaves a ledger entry for a hook file that was not written.
+            if claim(dj, ".claude/disabled.json", "parked hooks"):
+                plan.append(Planned(".claude/disabled.json", dj, body.encode("utf-8"), False))
+                parked += [f"hook/{e['name']}" for e in new]
 
     # ---- per-module CLAUDE.md ------------------------------------------------
     module_list = cfg.get("modules")
@@ -488,6 +726,8 @@ def main() -> int:
         for m in module_list:
             rel = str(m["path"]).replace("\\", "/").strip("/") + "/CLAUDE.md"
             dest = target / rel
+            if not claim(dest, rel, f"modules[{rel}]"):
+                continue
             if dest.exists():
                 module_kept.append(rel)  # never overwritten: it may be the team's own
                 continue
@@ -497,7 +737,7 @@ def main() -> int:
                 problems.append(f"{rel} renders to {n} lines, over the {MODULE_CLAUDE_MAX_LINES}-"
                                 "line budget - move detail into a path-scoped rule")
                 continue
-            pending.append((dest, body.encode("utf-8"), False))
+            plan.append(Planned(rel, dest, body.encode("utf-8"), False))
             module_written.append(rel)
             added.append(rel)
     if problems:
@@ -523,6 +763,8 @@ def main() -> int:
          else "OVERWRITTEN (--force)", conflicts)
     show("DISABLED (respected - listed in .claude/disabled.json, not re-added)",
          disabled_skips)
+    show("PARKED (opt-in, off until `harness-toggle.py enable` - recorded in .claude/disabled.json)",
+         parked)
     show("WOULD MERGE" if args.dry_run else "MERGED (hook registrations added, nothing removed)",
          merged)
     if skipped:
@@ -547,18 +789,25 @@ def main() -> int:
             "(keep-adapt-add-flag) - never clobber content the user wrote. Re-run with\n"
             "--force only for files you have decided to replace."
         )
+    if plan_problems:
+        print("\nFAIL: the plan is invalid, so nothing was written:", file=sys.stderr)
+        for line in plan_problems:
+            print(f"  {line}", file=sys.stderr)
+        return 1
     if all_missing:
         print("\nFAIL: unresolved variables. Add them to vars.json and re-run.")
         print("Nothing was written: the target is untouched, so a failed run cannot leave a "
               "half-built harness or a settings.json with a raw placeholder in it.")
         return 1
 
+    # ---- stage and apply: all of it, or (after a rollback) none of it ----
     if not args.dry_run:
-        for dest, payload, is_exec in pending:
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(payload)
-            if is_exec:
-                dest.chmod(dest.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+        try:
+            apply_plan(plan, target)
+        except OSError as e:
+            print(f"FAIL: could not write the harness ({type(e).__name__}: {e}). Every file "
+                  f"this run had moved into place was rolled back.", file=sys.stderr)
+            return 2
 
     # Spawn-boundary invariant: exactly one seat (the orchestrator) may hold the Agent tool.
     # A second Agent-holding seat is a second uncontrolled dispatch point - the exact escape the
@@ -566,7 +815,6 @@ def main() -> int:
     # edit to a roster file would otherwise ship silently.
     agents_dir = args.target / ".claude" / "agents"
     if agents_dir.is_dir():
-        import re as _re
         spawners = []
         for f in sorted(agents_dir.glob("*.md")):
             head = f.read_text(encoding="utf-8", errors="replace")[:4000]
@@ -609,8 +857,7 @@ def tools_value(head: str) -> str:
     `tools: Read, Agent` and a block list of `- Agent` are both valid frontmatter, and reading
     only the inline form let a second Agent-holding seat ship undetected.
     """
-    import re as _re
-    m = _re.search(r"^tools:[ \t]*(.*)$", head, _re.MULTILINE)
+    m = re.search(r"^tools:[ \t]*(.*)$", head, re.MULTILINE)
     if not m:
         return ""
     value = m.group(1).strip()
@@ -620,8 +867,8 @@ def tools_value(head: str) -> str:
     for line in head[m.end():].splitlines():
         if not line.strip():
             continue
-        if _re.match(r"^[ \t]+-[ \t]*(.+)$", line):
-            out.append(_re.match(r"^[ \t]+-[ \t]*(.+)$", line).group(1).strip())
+        if re.match(r"^[ \t]+-[ \t]*(.+)$", line):
+            out.append(re.match(r"^[ \t]+-[ \t]*(.+)$", line).group(1).strip())
             continue
         break
     return ", ".join(out)
@@ -629,12 +876,11 @@ def tools_value(head: str) -> str:
 
 def _hook_stems(groups: object) -> set[str]:
     """Hook script stems named anywhere in one event's list of matcher groups."""
-    import re as _re
     out: set[str] = set()
     for g in groups if isinstance(groups, list) else []:
         for h in (g.get("hooks") if isinstance(g, dict) else None) or []:
             cmd = h.get("command", "") if isinstance(h, dict) else ""
-            out.update(_re.findall(r"hooks/([A-Za-z0-9_-]+)\.(?:sh|ps1)", str(cmd)))
+            out.update(re.findall(r"hooks/([A-Za-z0-9_-]+)\.(?:sh|ps1)", str(cmd)))
     return out
 
 
@@ -694,13 +940,40 @@ def merge_hook_registrations(existing: bytes, payload: bytes,
     return text.replace("\n", nl).encode("utf-8"), added
 
 
+def rendered_settings(assets: Path, flags: set[str], variables: dict[str, str]) -> dict:
+    """-> the settings.json this scaffold renders, parsed ({} when it does not parse)."""
+    src = assets / "claude" / "settings.json"
+    try:
+        body, _ = substitute(resolve_blocks(src.read_text(encoding="utf-8"), flags), variables,
+                             "claude/settings.json")
+        data = json.loads(body)
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def park_entry(park: dict, fname: str, variables: dict[str, str], src_rel: str,
+               settings: dict) -> dict:
+    """-> the .claude/disabled.json entry harness-toggle.py would have written on disabling this
+    hook, so `enable` restores its registration exactly (harness-toggle.restore_registration):
+    appended to the group with its matcher, or a new group after the last."""
+    hook = json.loads(substitute(json.dumps(park["hook"]), variables, src_rel)[0])
+    groups = (settings.get("hooks") or {}).get(park["event"]) or []
+    gi = next((i for i, g in enumerate(groups) if isinstance(g, dict)
+               and g.get("matcher", "*") == park["matcher"]), len(groups))
+    hi = len(groups[gi].get("hooks") or []) if gi < len(groups) else 0
+    return {"kind": "hook", "name": fname.rsplit(".", 1)[0], "from": f".claude/hooks/{fname}",
+            "reason": park.get("reason", ""),
+            "registration": [{"event": park["event"], "matcher": park["matcher"],
+                              "group_index": gi, "hook_index": hi, "hook": hook}]}
+
+
 def holds_agent(tools: str) -> bool:
     """True when a tools value grants Agent, bare or in the `Agent(a, b)` allowlist form."""
-    import re as _re
-    return bool(_re.search(r"(^|[,\s\[\"\'])Agent([,\s\]\"\'(]|$)", tools))
+    return bool(re.search(r"(^|[,\s\[\"\'])Agent([,\s\]\"\'(]|$)", tools))
 
 
-def wiring_problems(target: pathlib.Path) -> list[str]:
+def wiring_problems(target: Path) -> list[str]:
     """-> human-readable problems where an installed control is not connected to anything."""
     import json as _json
     out: list[str] = []
@@ -738,7 +1011,7 @@ def wiring_problems(target: pathlib.Path) -> list[str]:
 SEAT_CHECKS = {"seat-frontmatter", "review-readonly", "tier-table", "cite-missing", "agent-ref"}
 
 
-def seat_problems(target: pathlib.Path) -> list[str]:
+def seat_problems(target: Path) -> list[str]:
     """-> the seat findings harness-check reports for `target`, one line each (file:line message)."""
     import importlib.util as _ilu
     checker = Path(__file__).resolve().parent.parent / "assets" / "scripts" / "harness-check.py"
@@ -751,9 +1024,25 @@ def seat_problems(target: pathlib.Path) -> list[str]:
             if f.check in SEAT_CHECKS]
 
 
-if __name__ == "__main__":
+def cli() -> int:
+    """main() with one-line errors: an agent reads stderr, and a traceback is noise to it."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     try:
-        sys.exit(main())
-    except ScaffoldError as e:
-        print(f"error: {e}", file=sys.stderr)
-        sys.exit(2)
+        return main()
+    except KeyboardInterrupt:
+        return 130
+    except (ScaffoldError, OSError, ValueError) as e:
+        print(f"error: {' '.join(str(e).split())}", file=sys.stderr)
+        return 2
+    except Exception as e:  # noqa: BLE001 - reported in one line; the traceback is opt-in
+        if os.environ.get("HARNESS_BOOTSTRAP_DEBUG"):
+            raise
+        print(f"error: unexpected {type(e).__name__}: {' '.join(str(e).split())} "
+              f"(set HARNESS_BOOTSTRAP_DEBUG=1 for the traceback)", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(cli())

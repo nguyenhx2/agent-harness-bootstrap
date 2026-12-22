@@ -11,7 +11,7 @@
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue.svg" alt="License: AGPL-3.0"></a>
   <a href="https://github.com/nguyenhx2/agent-harness-bootstrap/actions/workflows/eval.yml"><img src="https://github.com/nguyenhx2/agent-harness-bootstrap/actions/workflows/eval.yml/badge.svg" alt="CI: eval workflow"></a>
   <a href="https://github.com/nguyenhx2/agent-harness-bootstrap/actions/workflows/codeql.yml"><img src="https://github.com/nguyenhx2/agent-harness-bootstrap/actions/workflows/codeql.yml/badge.svg" alt="CI: CodeQL"></a>
-  <a href="#proof-you-can-run"><img src="https://img.shields.io/badge/guardrail%20eval-314%2F314%20per%20hook%20flavour-brightgreen.svg" alt="Guardrail eval: 314/314 cases per hook flavour, on a strict scaffold"></a>
+  <a href="#proof-you-can-run"><img src="https://img.shields.io/badge/guardrail%20eval-569%2F569%20per%20hook%20flavour-brightgreen.svg" alt="Guardrail eval: 569/569 cases per hook flavour, on a strict scaffold"></a>
   <a href="harness-bootstrap/reference/roster.md"><img src="https://img.shields.io/badge/agents-18%20%2B%20dev%20template-blue.svg" alt="18 agents, plus a per-module dev-agent template"></a>
   <a href="harness-bootstrap/assets/claude/hooks/README.md"><img src="https://img.shields.io/badge/hooks-27-blue.svg" alt="27 hooks"></a>
   <a href="https://hub.xerj.org/contributors/nguyenhx2"><img src="https://hub.xerj.org/contributors/nguyenhx2/badge.svg" alt="XERJ Corpus Hub contributor"></a>
@@ -49,12 +49,12 @@ and it comes in three parts that work in order:
 <p align="center">
   <a href="https://nguyenhx2.github.io/agent-harness-bootstrap/video/">
     <picture>
-      <source media="(prefers-reduced-motion: reduce)" srcset="video/gif/00-intro-poster.png">
-      <img src="video/gif/00-intro.gif" alt="Intro clip: the questions teams ask once agents do real work - a team that fits, safety without waste, keys, the loop, specs, control and assessment - each answered by the mechanism that handles it" width="860">
+      <source media="(prefers-reduced-motion: reduce)" srcset="https://nguyenhx2.github.io/agent-harness-bootstrap/video/gif/00-intro-poster.png">
+      <img src="https://nguyenhx2.github.io/agent-harness-bootstrap/video/gif/00-intro.gif" alt="Intro clip: the questions teams ask once agents do real work - a team that fits, safety without waste, keys, the loop, specs, control and assessment - each answered by the mechanism that handles it" width="860">
     </picture>
   </a>
 </p>
-<p align="center"><a href="video/mp4/00-intro.mp4">Watch the intro as MP4</a> · <a href="https://nguyenhx2.github.io/agent-harness-bootstrap/video/">The intro, with chapters</a> · <a href="https://nguyenhx2.github.io/agent-harness-bootstrap/presentation/">Slides</a></p>
+<p align="center"><a href="https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/00-intro.mp4">Watch the intro as MP4</a> · <a href="https://nguyenhx2.github.io/agent-harness-bootstrap/video/">The intro, with chapters</a> · <a href="https://nguyenhx2.github.io/agent-harness-bootstrap/presentation/">Slides</a></p>
 
 ## Install
 
@@ -184,6 +184,10 @@ ask for it, for a mission across several domains or repositories.
 
 `task.py` moves a task's file, folder and board row in one command, and `task.py checkpoint` writes
 the next step and last green commit so a fresh session resumes where the last one stopped.
+With the opt-in `gh_sync` flag, `gh-sync.py` mirrors the board to a GitHub Project: the repo owns
+task content and the state rules, GitHub owns assignees and discussion, and `/board-sync` shows
+every planned change before anything is sent. Setup and the failure modes:
+[`github-projects-sync.md`](harness-bootstrap/reference/github-projects-sync.md).
 Read [`agentic-loop.md`](spec-builder/reference/agentic-loop.md) and
 [`FLOWS.md` section 4](docs/FLOWS.md#4-one-feature-end-to-end-through-the-generated-harness).
 
@@ -260,8 +264,8 @@ python scripts/check_numbers.py     # every published figure matches its script
 ```
 
 The guardrail eval scaffolds a real harness per hook flavour (`.sh` and `.ps1`) with `hooks_strict`,
-`db`, `long` and the test flags on, then fires payloads at it: 314/314 per flavour (134 must-block,
-180 must-allow). It measures that the hooks of that scaffold block and allow what they should; it
+`db`, `long` and the test flags on, then fires payloads at it: 569/569 per flavour (326 must-block,
+243 must-allow). It measures that the hooks of that scaffold block and allow what they should; it
 does not measure agent behaviour or a default scaffold. Cases: [`eval/README.md`](eval/README.md).
 Benchmark caveats: [`benchmark/RESULTS.md`](benchmark/RESULTS.md).
 

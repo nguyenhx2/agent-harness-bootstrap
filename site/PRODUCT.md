@@ -73,12 +73,12 @@ and mean it. Every claim on the surface is answered by a script in the repositor
 
 Real, derived, and re-runnable by the visitor:
 
-- guardrail eval 314/314 per hook flavour, on both hook flavours, measured on a harness scaffolded with
+- guardrail eval 569/569 per hook flavour, on both hook flavours, measured on a harness scaffolded with
   the `hooks_strict`, `long` and `db` flags on (`VARS` in `eval/guardrail_eval.py` names the set)
 - the guardrail suite splits into 123 must-block and 167 must-allow cases
 - Cursor and Codex port adapter self-test 34/34
 - a bare repository blocks 0/67 benchmark payloads; the same repository, harnessed, blocks all 67
-- 75% of rule content stays out of the default session, because 10 of 17 rules are path-scoped
+- 79% of rule content stays out of the default session, because 10 of 17 rules are path-scoped
 - a run installs 3 to 17 of the 18 seats (docs-only repo at the low end)
 - `harness-view` scored 98/100 on a real harness, over 219 nodes and 655 edges, with two findings
   worth one point each (SAF-02 and COST-06) (the two shipped screenshots; provenance in `docs/assets/CAPTURED.json`)

@@ -34,14 +34,14 @@ flowchart TD
     R --> S --> G
     G --> V
     G --> A
-    V --> T --> D
+    V --> T --> L["Lock and recover"] --> J["toggle-journal.json"] --> D
 
     classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
     classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
     classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
-    class S,V,A det
+    class S,V,A,L det
     class T hum
-    class R,G,D art
+    class R,G,J,D art
 ```
 
 ```bash

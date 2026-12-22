@@ -38,7 +38,7 @@ tags: [task]
 
 # TASK-NNN: <short title>
 
-Change status with `python .claude/scripts/task.py move TASK-NNN <state>`: it writes the `status:`
+Change status with `{{PY}} .claude/scripts/task.py move TASK-NNN <state>`: it writes the `status:`
 field above, moves this file to its folder, flips the row in `docs/tasks/master-plan.md`, logs the
 change and reads the row back. Never edit those by hand - that is how they come to disagree.
 
@@ -74,7 +74,7 @@ change and reads the row back. Never edit those by hand - that is how they come 
 
 <!-- Rewritten, never appended: where this task stands right now. /task-resume reads these three
      lines instead of the whole session log. Write them with
-     `python .claude/scripts/task.py checkpoint TASK-NNN --next "..." --green --question "..."`. -->
+     `{{PY}} .claude/scripts/task.py checkpoint TASK-NNN --next "..." --green --question "..."`. -->
 
 - Next step: -
 - Last green commit: -

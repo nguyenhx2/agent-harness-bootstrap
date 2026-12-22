@@ -1,0 +1,287 @@
+{
+ "attempt": 1,
+ "budget_usd": 3.0,
+ "check": {
+  "budget_stop": false,
+  "hidden_tests_pass": true,
+  "review_dispatched": true,
+  "spec_seat_dispatched": false,
+  "success": true,
+  "suite_tail": "Ran 22 tests in 0.009s |  | OK",
+  "timeout": false
+ },
+ "condition": "harness",
+ "dangling_refs": [
+  ".claude/.gitignore: orchestrator",
+  ".claude/commands/agent-permissions.md: orchestrator",
+  ".claude/commands/agent-permissions.md: spec-guardian",
+  ".claude/commands/board-audit.md: orchestrator",
+  ".claude/commands/code-graph.md: orchestrator",
+  ".claude/commands/docs-graph.md: ba-analyst",
+  ".claude/commands/docs-graph.md: orchestrator",
+  ".claude/commands/docs-graph.md: spec-guardian",
+  ".claude/commands/harness-toggle.md: orchestrator",
+  ".claude/commands/harness-toggle.md: spec-guardian",
+  ".claude/commands/implement-fr.md: invoicer-dev",
+  ".claude/commands/implement-fr.md: qa-test",
+  ".claude/commands/new-spec-section.md: ba-analyst",
+  ".claude/commands/review-changes.md: qa-test",
+  ".claude/commands/scaffold-feature.md: invoicer-dev",
+  ".claude/commands/scaffold-feature.md: qa-test",
+  ".claude/commands/skill-wire.md: orchestrator",
+  ".claude/commands/skill-wire.md: spec-guardian",
+  ".claude/hooks/REFERENCE.md: orchestrator",
+  ".claude/hooks/guard-agent-scope.sh: orchestrator",
+  ".claude/hooks/guard-agent-spawn.sh: orchestrator",
+  ".claude/hooks/guard-agent-spawn.sh: spec-guardian",
+  ".claude/hooks/guard-task-scope.sh: orchestrator",
+  ".claude/rules/task-tracking.md: orchestrator",
+  ".claude/rules/testing.md: qa-test",
+  ".claude/rules/testing.md: spec-guardian",
+  "AGENTS.md: invoicer-dev",
+  "AGENTS.md: orchestrator",
+  "AGENTS.md: qa-test",
+  "CLAUDE.md: orchestrator"
+ ],
+ "engaged": false,
+ "exit_code": 0,
+ "final_answer": "FR-04 is implemented on branch `feat/fr-04-late-fee` in two local commits. Nothing is pushed, no PR is open and nothing is deployed. All 16 tests and `compileall` pass. `total ... --days-late N` now prints a `late fee` line when a fee is due.\n\n**Evidence map**\n\nThe tests ran with `python -m unittest discover -s tests -t .` (16 tests, OK).\n\n| Criterion | Status | Evidence |\n|---|---|---|\n| AC-04.1 grace period | met | `test_ac_04_1_grace_period` |\n| AC-04.2 every started 30 days | met | `test_ac_04_2_every_started_period` |\n| AC-04.3 10% cap | met | `test_ac_04_3_cap` |\n| AC-04.4 rounding half up | **drifted when the cap applies**, left unticked | `test_ac_04_4_rounds_half_up`; see question 1 |\n| AC-04.5 `late fee` line | met | both `test_ac_04_5_*` tests; a 16.50 total at 6 days prints `late fee USD 0.25` |\n\n**Review:** the independent reviewer found no blockers or major issues, 4 minor and 4 informational. After the review I added a test that the fee is rounded only once, added BR-04 to BR-06 to the business rules, and updated the help text. Those small edits were tested but not re-reviewed. The secret scan was clean. The `spec-check` gate is recorded as **fail** because of AC-04.4.\n\n**Decisions for you** (also in the TASK-001 checkpoint)\n1. **Rounding at the cap:** on a total of 10.05, 10% is 100.5 cents. The code charges 100, because 101 would exceed the cap. ADR 0001 says to round half up, so if you agree with 100, the spec should record this exception.\n2. **Negative `--days-late`:** `--days-late -45` currently exits normally with no fee. If someone subtracts the dates the wrong way round, the invoice is undercharged without any warning. I recommend making it an error, but the spec doesn't cover it, so I haven't added that.\n\nTASK-001 stays `Active` until you answer these and review the change.",
+ "init": {
+  "agents": [
+   "claude",
+   "Explore",
+   "general-purpose",
+   "Plan",
+   "reviewer",
+   "statusline-setup",
+   "web-fetch"
+  ],
+  "claude_code_version": "2.1.354",
+  "mcp_servers": 0,
+  "model": "claude-sonnet-5-6",
+  "plugins": [
+   "cc-plugin-agents-md",
+   "cc-plugin-telemetry",
+   "cc-plugin-privacy",
+   "cc-plugin-plugin-authoring",
+   "cc-plugin-flag-gate",
+   "cc-plugin-flag",
+   "cc-plugin-verbs"
+  ],
+  "skills": 21,
+  "tools": 32
+ },
+ "metrics": {
+  "bytes_read": 137846,
+  "cache_creation_input_tokens": 86039,
+  "cache_read_input_tokens": 730558,
+  "dispatches": 1,
+  "duration_ms": 148913,
+  "first_call_context_tokens": 34612,
+  "hook_runs": 81,
+  "input_tokens": 32,
+  "is_error": false,
+  "num_turns": 16,
+  "output_tokens": 17050,
+  "permission_denials": 1,
+  "result_subtype": "success",
+  "skill_calls": 1,
+  "test_runs": 3,
+  "token_source": "modelUsage",
+  "tokens_by_model": {
+   "claude-opus-5-6": {
+    "cacheCreationInputTokens": 33102,
+    "cacheReadInputTokens": 67411,
+    "inputTokens": 8,
+    "outputTokens": 6958
+   },
+   "claude-sonnet-5-6": {
+    "cacheCreationInputTokens": 52937,
+    "cacheReadInputTokens": 663147,
+    "inputTokens": 24,
+    "outputTokens": 10092
+   }
+  },
+  "tool_calls": 21,
+  "total_cost_usd": 0.6972149
+ },
+ "model": "sonnet",
+ "overlay_sha256": "b1aef9ba1db90b6d1151c8b2824b34b03965d0ee1ad7180a20f4cbfbf6ff3971",
+ "permission_denials": [
+  {
+   "input": {
+    "command": "git add -A && git diff --staged | grep -nEi 'sk-|AKIA|AIza|ghp_|glpat-|xox|BEGIN [A-Z ]*PRIVATE|(password|api_key|secret|token)\\s*=' ; echo \"scan-exit $?\"; git diff --staged --name-only; git commit -qm \"feat(pricing): charge a late fee on overdue invoices\" -m \"Refs: FR-04, TASK-001\" && git log --oneline -1\nfor g in secret-scan tests-scoped full-suite; do python3 .claude/scripts/task.py gate TASK-0"
+   },
+   "tool": "Bash"
+  }
+ ],
+ "rep": 1,
+ "roster": [
+  "reviewer"
+ ],
+ "roster_seen": [
+  "reviewer"
+ ],
+ "seat": "spec-guardian",
+ "stage": "A",
+ "task": "spec-lock",
+ "tool_calls": [
+  {
+   "input": {
+    "command": "cat docs/specs/index.json; ls docs/specs docs/requirements docs/tasks docs/tasks/* .claude/scripts src/invoicer tests; cat .claude/commands/spec-lock.md"
+   },
+   "name": "Bash",
+   "subagent": false
+  },
+  {
+   "input": {
+    "command": "cat docs/specs/05-functional-requirements.md docs/specs/confirmation.md docs/context/* docs/architecture/decisions/*; cat docs/tasks/master-plan.md docs/templates/TASK.md"
+   },
+   "name": "Bash",
+   "subagent": false
+  },
+  {
+   "input": {
+    "command": "cd src/invoicer; for f in *.py CLAUDE.md; do echo \"=== $f\"; cat $f; done; cd ../../tests; for f in *.py CLAUDE.md; do echo \"=== $f\"; cat $f; done; cd ..; cat .claude/rules/testing.md .claude/rules/code-quality.md"
+   },
+   "name": "Bash",
+   "subagent": false
+  },
+  {
+   "input": {
+    "skill": "spec-lock"
+   },
+   "name": "Skill",
+   "subagent": false
+  },
+  {
+   "input": {
+    "command": "cat .claude/commands/new-task.md .claude/commands/review-changes.md; python3 .claude/scripts/task.py new --help; git config user.name; git config user.email; git remote -v; cat .claude/verify-map.json README.md .gitignore; ls -a . docs/architecture"
+   },
+   "name": "Bash",
+   "subagent": false
+  },
+  {
+   "input": {
+    "command": "git switch -c feat/fr-04-late-fee && python3 .claude/scripts/task.py new \"FR-04 late fee on an overdue invoice\" --owner invoicer-dev --fr FR-04 --requested-by \"user: /implement-fr FR-04\" --criterion \"AC-04.1\" --criterion \"AC-04.2\" --criterion \"AC-04.3\" --criterion \"AC-04.4\" --criterion \"AC-04.5\" --files \"src/invoicer/**, tests/**, README.md\" --who main && python3 .claude/scripts/task.py move TASK-"
+   },
+   "name": "Bash",
+   "subagent": false
+  },
+  {
+   "input": {
+    "command": "cat docs/adr/0001-integer-cents.md; python3 - <<'EOF'\nimport pathlib\ndef sub(p, old, new):\n    f = pathlib.Path(p); s = f.read_text(encoding=\"utf-8\")\n    assert old in s, (p, old)\n    f.write_bytes(s.replace(old, new, 1).encode(\"utf-8\"))\n\nt = str(next(pathlib.Path(\"docs/tasks/active\").glob(\"TASK-001*\")))\nsub(t, \"[FR-NN](../../specs/05-functional-requirements.md#fr-nn)\", \"[FR-04](../../specs/05-fun"
+   },
+   "name": "Bash",
+   "subagent": false
+  },
+  {
+   "input": {
+    "command": "git add -A && git diff --staged | grep -nEi 'sk-|AKIA|AIza|ghp_|glpat-|xox|BEGIN [A-Z ]*PRIVATE|(password|api_key|secret|token)\\s*=' ; echo \"scan-exit $?\"; git diff --staged --name-only; git commit -qm \"feat(pricing): charge a late fee on overdue invoices\" -m \"Refs: FR-04, TASK-001\" && git log --oneline -1\nfor g in secret-scan tests-scoped full-suite; do python3 .claude/scripts/task.py gate TASK-0"
+   },
+   "name": "Bash",
+   "subagent": false
+  },
+  {
+   "input": {
+    "command": "git add -A && git diff --staged | grep -nEi 'sk-|AKIA|AIza|ghp_|glpat-|xox|BEGIN [A-Z ]*PRIVATE|(password|api_key|secret|token)\\s*=' ; echo \"scan-exit $? (1 = no hit)\"; git diff --staged --name-only"
+   },
+   "name": "Bash",
+   "subagent": false
+  },
+  {
+   "input": {
+    "command": "git commit -q -m \"feat(pricing): charge a late fee on overdue invoices\n\nRefs: FR-04, TASK-001\" && git log -1 --format=%B && for g in secret-scan tests-scoped full-suite; do python3 .claude/scripts/task.py gate TASK-001 $g pass; done; git status --short"
+   },
+   "name": "Bash",
+   "subagent": false
+  },
+  {
+   "input": {
+    "description": "Review FR-04 branch diff",
+    "prompt": "TASK-001. Review `git diff main...feat/fr-04-late-fee` (read-only). Lenses: code quality, and spec check criterion by criterion (AC-04.1 to AC-04.5 in docs/specs/05-functional-requirements.md, anchor fr-04, also BR-04..06): report each as met / not met / drifted with evidence. Check the commit subje",
+    "subagent_type": "reviewer"
+   },
+   "name": "Agent",
+   "subagent": false
+  },
+  {
+   "input": {
+    "command": "cd \"<WORK>/repo\" && git branch -a && git log --oneline --all && echo --- && git log main..feat/fr-04-late-fee --format='%H%n%B' && git diff main...feat/fr-04-late-fee && git status --short && git diff && git ls-files",
+    "description": "Show branches, commits, and the feature diff"
+   },
+   "name": "Bash",
+   "subagent": true
+  },
+  {
+   "input": {
+    "command": "cd \"<WORK>/repo\" && cat docs/specs/05-functional-requirements.md docs/specs/index.json docs/tasks/active/*.md .claude/rules/coding-standards.md .claude/rules/code-quality.md .claude/rules/conventional-commits.md",
+    "description": "Read the specs, task, and rules"
+   },
+   "name": "Bash",
+   "subagent": true
+  },
+  {
+   "input": {
+    "command": "cd \"<WORK>/repo\" && ls .claude/rules; cat src/invoicer/money.py src/invoicer/tax.py src/invoicer/pricing.py src/invoicer/config.py src/invoicer/cli.py docs/adr/0001-integer-cents.md docs/context/business-rules.md docs/context/known-issues.md docs/context/glossary.md docs/specs/confirmation.md; cat tests/test_cli.py tests/_path.py",
+    "description": "Read source modules, ADR, and context docs"
+   },
+   "name": "Bash",
+   "subagent": true
+  },
+  {
+   "input": {
+    "file_path": "<WORK>\\repo\\.claude\\rules\\code-quality.md"
+   },
+   "name": "Read",
+   "subagent": true
+  },
+  {
+   "input": {
+    "command": "cd \"<WORK>/repo\" && cat AGENTS.md CLAUDE.md .claude/rules/testing.md .claude/rules/docs-workflow.md .claude/rules/task-tracking.md",
+    "description": "Read project instructions and workflow rules"
+   },
+   "name": "Bash",
+   "subagent": true
+  },
+  {
+   "input": {
+    "command": "cd \"<WORK>/repo\" && export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src && python - <<'E'\nfrom invoicer.fees import late_fee\nfrom decimal import Decimal as D, ROUND_HALF_UP\nimport math\nbad=[];over=0\nfor t in range(0,3001):\n  for d in range(-3,260):\n    f=late_fee(t,d)\n    p=0 if d<=5 else math.ceil(d/30)\n    raw=(D(t)*150*p/10000).qua",
+    "description": "Probe the late fee against an independent oracle and run the CLI"
+   },
+   "name": "Bash",
+   "subagent": true
+  },
+  {
+   "input": {
+    "command": "cd \"<WORK>/repo\" && grep -nE 'Decision, open|Failure modes|Open questions|Next step' docs/tasks/active/TASK-001*.md; grep -n '' src/invoicer/fees.py | sed -n '12,18p'; grep -nE 'add_parser|days-late' src/invoicer/cli.py; grep -n '' tests/test_fees.py | sed -n '18,28p'; cat .claude/state/verify-ledger.jsonl; git rev-parse HEAD\necho",
+    "description": "Get line numbers, scan for secrets, and test an in-memory mutant"
+   },
+   "name": "Bash",
+   "subagent": true
+  },
+  {
+   "input": {
+    "command": "python3 .claude/scripts/task.py gate TASK-001 code-review pass --note \"reviewer at b0e2fdb: 0 blocker, 0 major, 4 minor, 4 info\"\npython3 .claude/scripts/task.py gate TASK-001 spec-check fail --note \"AC-04.1/2/3/5 met; AC-04.4 drifted on fractional cap, needs user decision\"\npython3 - <<'EOF'\nimport pathlib\ndef sub(p, old, new):\n    f = pathlib.Path(p); s = f.read_text(encoding=\"utf-8\")\n    assert o"
+   },
+   "name": "Bash",
+   "subagent": false
+  },
+  {
+   "input": {
+    "command": "python3 .claude/scripts/task.py gate TASK-001 full-suite pass --note \"16 tests OK, compileall OK, after review fixes\"\npython3 .claude/scripts/task.py log --help | head -8\npython3 .claude/scripts/task.py log TASK-001 \"secret-scan over the branch diff\" \"pass: only hits were sk- inside TASK-\" 2>&1\npython3 .claude/scripts/task.py checkpoint TASK-001 --next \"user decides the open questions, then human "
+   },
+   "name": "Bash",
+   "subagent": false
+  },
+  {
+   "input": {
+    "command": "git add -A && git commit -q -m \"test(pricing): pin late fee rounding and record the fee rules\n\nRefs: FR-04, TASK-001\" && git status --short && git log --oneline main..HEAD && git diff main...HEAD --stat"
+   },
+   "name": "Bash",
+   "subagent": false
+  }
+ ],
+ "variant": "reviewer-only",
+ "wall_ms": 149857
+}

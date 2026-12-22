@@ -1,7 +1,7 @@
 # AI governance
 
-Loaded in every session, deliberately. This file governs the AI features this product SHIPS - a model
-in the request path, acting for a user. agent-guardrails.md governs the agents that BUILD it.
+This file governs the AI features this product SHIPS - a model in the request path, acting for a
+user. agent-guardrails.md governs the agents that BUILD it.
 
 ## Human in the loop
 

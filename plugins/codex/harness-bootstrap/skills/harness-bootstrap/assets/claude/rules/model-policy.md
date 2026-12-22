@@ -1,6 +1,6 @@
 # Model policy
 
-Loaded in every session, deliberately: which model may SEE which data.
+Which model may see which data.
 
 ## Data classification
 
@@ -25,23 +25,8 @@ logs, screenshots, pasted excerpts, tool output. Classify BEFORE dispatch.
 **Classification beats tier.** A task whose class does not permit a seat's model is re-routed or
 not delegated. Seat-to-model mapping and swaps are in `model-tiers.md`.
 
-## Residency and retention
+- A prompt, a session log or a transcript inherits the class of the highest-classified data it
+  touched: reference the file rather than pasting the record. Secrets and key material go to no
+  model at any tier, self-hosted included (agent-guardrails.md).
 
-- Processing region: {{DATA_RESIDENCY}}. A provider that cannot commit to it is not approved for
-  Internal or above, whatever its benchmark scores.
-- Any provider processing Confidential or Restricted data has a **stated retention posture** in
-  `docs/context/tool-changelog.md`, with the class it was approved for. "We think they don't train
-  on it" is not a posture.
-- No provider is added to the harness (an MCP server, a gateway, a third-party skill that calls out)
-  until that row exists.
-- Secrets, key material and production PII go to no model at any tier, self-hosted included
-  (agent-guardrails.md owns that list).
-
-## Prompts and transcripts are artifacts
-
-Session logs in `docs/tasks/` are committed; the run archive in `.claude/state/history/` is on disk.
-
-- **A transcript inherits the classification of the highest-classified data it touched.** Keep
-  prompts Internal by referencing the file, not pasting the record.
-- A transcript that would be Restricted is never written to a committed artifact - per the STOP
-  rule, it was never an agent's task.
+Provider residency and retention are in `model-tiers.md`.

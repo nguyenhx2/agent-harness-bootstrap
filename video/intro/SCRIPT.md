@@ -1,7 +1,7 @@
 # 00 intro - script and captions
 
-The narration, the burned-in captions and the scene cuts of `video/mp4/00-intro.mp4` all come from
-this file. The Japanese clip, `video/mp4/ja/00-intro.mp4`, comes from `SCRIPT.ja.md` the same way,
+The narration, the burned-in captions and the scene cuts of the English intro clip (`00-intro.mp4`) all come from
+this file. The Japanese clip (`00-intro.mp4` in the `ja` folder) comes from `SCRIPT.ja.md` the same way,
 with the same scene ids. Each `##` heading is a scene; each `-` line under it is one caption cue,
 spoken in order. The narration sent to the voice is the cues joined with a space, so a caption can
 never say something the voice does not.
@@ -21,7 +21,7 @@ up; `scripts/build-timing.mjs` only shortens long pauses and opens a short gap b
 the music can come up.
 
 `scripts/build-timing.mjs` reads this file together with the character alignment the voice came
-back with and the silences in the cached audio, and writes `src/timing.en.json`: one start and end per cue, one start per scene. Edit a
+back with and the silences in the cached audio, and writes `data/timing.en.json`: one start and end per cue, one start per scene. Edit a
 cue and the cached narration no longer matches; the timing build refuses to run until the voice is
 regenerated (`bash render.sh --generate voice --force`).
 
@@ -114,7 +114,7 @@ hand: re-run the deriver, then re-render. Because this file is the scene source 
 
 [//]: # (figures:begin)
 - team scene: a run installs 3 to 17 of the 18 seats; purpose profiles code, research, strategy, docs
-- safe scene: 27 hooks; guardrail eval 314/314 per hook flavour, on a strict scaffold
+- safe scene: 27 hooks; guardrail eval 569/569 per hook flavour, on a strict scaffold
 - lean scene: review bounded at 2 rounds; spawn depth 2, at most 4 concurrent subagents
 - loop scene: tiers Inline (main session), Direct (main session), Standard (main session), Guarded (main session)
 - spec scene: 6 core sections, up to 8 optional

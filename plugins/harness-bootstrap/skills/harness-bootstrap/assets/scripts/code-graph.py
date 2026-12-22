@@ -23,6 +23,7 @@ index.ts files. What still escapes it: imports built at runtime, path aliases ot
 Usage:
   python .claude/scripts/code-graph.py                 # rebuild both outputs
   python .claude/scripts/code-graph.py --check         # exit 1 if the code has an edge the map lacks
+                                                       # (no map yet: nothing to check, exit 0)
   python .claude/scripts/code-graph.py --file PATH     # new edges introduced by one file
   python .claude/scripts/code-graph.py --file PATH --hook   # same, as PostToolUse JSON (graph-stale)
   python .claude/scripts/code-graph.py --self-test     # prove the detector can fire
@@ -402,6 +403,25 @@ def check_file(root: pathlib.Path, path: str, hook: bool) -> int:
     return 0
 
 
+def check(root: pathlib.Path) -> tuple[int, list[str]]:
+    """--check: (1, the new edges) when the code crosses a module line the map does not list.
+
+    No map is not a failure. The map is opt-in (/code-graph builds it), so a repo that never built
+    one has agreed to no boundaries, and there is nothing for an audit to hold it to."""
+    allowed = baseline(root)
+    if allowed is None:
+        return 0, [f"code-graph: no module-boundary map yet ({MAP_MD} missing) - nothing to "
+                   "check. /code-graph builds one if you want module boundaries enforced."]
+    fresh = new_edges(root, Repo(root), allowed)
+    lines = [f"code-graph: NEW edge {a} -> {b}  ({rel}: '{spec}')"
+             for (a, b), (rel, spec) in sorted(fresh.items())]
+    if fresh:
+        lines.append(f"code-graph: {len(fresh)} cross-module edge(s) not in {MAP_MD}. Accept "
+                     "with /code-graph after review, or remove the import.")
+        return 1, lines
+    return 0, ["code-graph: every cross-module import is in the map."]
+
+
 def self_test() -> list[str]:
     """Build a fixture monorepo and prove each detector fires. Returns the dead ones."""
     import contextlib
@@ -427,6 +447,8 @@ def self_test() -> list[str]:
         w("src/billing/invoice.py", "from src.auth import session\nimport os\nfrom . import tax\n")
         w("src/billing/tax.py", "RATE = 1\n")
         w("src/auth/session.py", "import json\n")
+        if check(root)[0] != 0:
+            dead.append("--check: a repo with no map yet failed (the map is opt-in)")
         g = build(root)
         got = {(e["from"], e["to"]) for e in g["edges"]}
         want = {("apps/web", "packages/ui"), ("packages/core", "packages/ui"),
@@ -441,7 +463,7 @@ def self_test() -> list[str]:
             dead.append("baseline: the committed map does not round-trip its own edges")
         w("packages/ui/src/bad.ts", "import { core } from '@x/core';\n")
         fresh = new_edges(root, Repo(root), baseline(root) or set())
-        if ("packages/ui", "packages/core") not in fresh:
+        if ("packages/ui", "packages/core") not in fresh or check(root)[0] != 1:
             dead.append("--check: a new cross-module edge was not reported")
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
@@ -486,26 +508,62 @@ def main() -> int:
             return 0
 
     if args.check:
-        allowed = baseline(root)
-        if allowed is None:
-            print(f"code-graph: never built ({MAP_MD} missing). Run /code-graph.")
-            return 1
-        fresh = new_edges(root, Repo(root), allowed)
-        for (a, b), (rel, spec) in sorted(fresh.items()):
-            print(f"code-graph: NEW edge {a} -> {b}  ({rel}: '{spec}')")
-        if fresh:
-            print(f"code-graph: {len(fresh)} cross-module edge(s) not in {MAP_MD}. Accept with "
-                  "/code-graph after review, or remove the import.")
-            return 1
-        print("code-graph: every cross-module import is in the map.")
-        return 0
+        rc, lines = check(root)
+        print("\n".join(lines))
+        return rc
 
     graph = build(root)
     write_outputs(root, graph)
     print(f"code-graph: {len(graph['modules'])} modules, {len(graph['edges'])} edges "
           f"-> {MAP_MD} + {STATE_JSON}")
+    if any((root / ".claude" / "disabled" / "hooks" / f"graph-stale.{x}").is_file()
+           for x in ("sh", "ps1")):
+        print("code-graph: the graph-stale hook is parked, so no edit is checked against this map "
+              f"as it happens. Turn it on: {harness_py(root)} .claude/scripts/harness-toggle.py "
+              "enable hook/graph-stale")
     return 0
 
 
+# The interpreter this harness names. The scaffolder renders it into settings.json's allow list as
+# `Bash(<py> .claude/scripts/:*)`, so a message here tells the agent the same command the rules
+# do. With none, or several (a mixed-OS team, or a harness older than the rendering), the usual
+# name on this platform: python on Windows, python3 elsewhere (macOS and Debian ship no `python`).
+_SCRIPT_RULE = re.compile(r"^Bash\((?P<py>python(?:3(?:\.\d+)?)?|py -3(?:\.\d+)?) "
+                          r"\.claude/scripts/:\*\)$")
+
+
+def harness_py(root: pathlib.Path) -> str:
+    try:
+        allow = json.loads((root / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        allow = allow["permissions"]["allow"]
+    except (OSError, ValueError, KeyError, TypeError):
+        allow = []
+    names = [m.group("py") for r in (allow if isinstance(allow, list) else [])
+             if isinstance(r, str) for m in [_SCRIPT_RULE.match(r)] if m]
+    if len(names) == 1:
+        return names[0]
+    return "python" if os.name == "nt" else "python3"
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    # Output is UTF-8 whatever the console or pipe defaults to (cp1252, cp932), so a non-ASCII
+    # path never ends the run, and a CLI error is one line and exit 2, never a traceback
+    # (HARNESS_DEBUG=1 shows the traceback).
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except Exception as exc:
+        import os as _os
+        if _os.environ.get("HARNESS_DEBUG"):
+            raise
+        if isinstance(exc, UnicodeDecodeError):
+            msg = (f"a file it read is not valid UTF-8 ({exc.reason} at byte {exc.start})"
+                   " - save it as UTF-8")
+        else:
+            msg = f"{type(exc).__name__}: {exc}"
+        print(f"{pathlib.Path(__file__).name}: error: {msg}", file=sys.stderr)
+        sys.exit(2)
