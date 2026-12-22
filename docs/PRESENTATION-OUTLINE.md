@@ -151,7 +151,7 @@ why; `harness-check.py` proves every cross-link points at something real.
 
 ### Q7. "Once built, it is too much to check, and the score is vague." - slide 16
 
-`harness-view assess` is a plain rules engine, the same one behind the browser tab and CI: a
+`harness-view assess` is a plain rules engine, the same one behind the app and CI: a
 worklist ordered by weight x count / effort, one-click fixes, what changed since the last check, and
 a published rubric (`tools/harness-view/RUBRIC.md`) across six categories: Safety, Cost control,
 Traceability, Board health, Docs quality, Contract. The screenshot is a real harness: 219 nodes,
@@ -225,7 +225,7 @@ drifts.
 
 | Metric | Before | After | Change |
 |---|---:|---:|---:|
-| Read path (bytes pulled into context) | 234,196 | 170,769 | -27% |
+| Read path (bytes pulled into context) | 234,196 | 170,735 | -27% |
 | Read path (files read) | 24 | 13 | -46% |
 | Write path (bytes the model must author) | 95,064 | 9,456 | -90% |
 
