@@ -172,7 +172,7 @@ pub struct ToggleView {
     pub tier: Tier,
     /// For HARD: the exact phrase to type.
     pub phrase: String,
-    /// What it protects, for a protected item; "".
+    /// One sentence: what is lost while the item is off, for a protected item; "".
     pub protects: String,
     /// The files the toggle moves or rewrites, repository-relative.
     pub files: Vec<String>,
@@ -219,23 +219,8 @@ pub struct Page;
 /// Largest file an editor opens: the caps of the writers it saves through.
 pub const EDIT_CAP: u64 = 512 * 1024;
 
-/// The items `toggle::toggle` refuses to disable without the typed phrase. A guess for the plan
-/// only; the gate decides, and a test proves this list and the gate agree.
-pub const HARD: &[(&str, &str)] = &[
-    ("hook", "protect-secrets"),
-    ("hook", "guard-agent-spawn"),
-    ("hook", "protect-harness"),
-    ("rule", "security-privacy"),
-    ("rule", "agent-guardrails"),
-    ("command", "review-changes"),
-    ("command", "spec-lock"),
-    ("agent", "orchestrator"),
-    ("agent", "code-reviewer"),
-    ("agent", "security-reviewer"),
-    ("agent", "reviewer"),
-    ("agent", "checker"),
-    ("agent", "spec-guardian"),
-];
+/// The items `toggle::toggle` refuses to disable without the typed phrase.
+pub use crate::toggle::HARD;
 
 /// The node's toggle kind and bare name, for a rule, command, hook or agent node.
 pub fn toggle_target(n: &Node) -> Option<(&'static str, String)> {
@@ -719,14 +704,16 @@ impl State {
         let n = node(snap, id)?;
         let (kind, name) = toggle_target(n).ok_or_else(|| trf("{} cannot be switched off or on.", &[&id]))?;
         let enable = n.disabled;
-        let hard = !enable && HARD.iter().any(|(k, x)| *k == kind && *x == name);
+        let hard = !enable && crate::toggle::is_hard(kind, &name);
+        // Shown before a control is switched off; switching one on needs no warning.
+        let protects = if enable { None } else { crate::toggle::soft_reason(kind, &name) };
         self.view.toggle = Some(ToggleView {
             node: n.id.clone(),
             kind: kind.into(),
             enable,
             tier: if hard { Tier::Hard } else { Tier::Soft },
             phrase: if hard { format!("disable {name}") } else { String::new() },
-            protects: String::new(),
+            protects: protects.map(tr).unwrap_or_default(),
             files: toggle_files(&snap.root, kind, &name, enable),
             name,
             reason: String::new(),
@@ -1071,7 +1058,7 @@ fn preset_toggle(kind: &str, name: &str, hard: bool) -> View {
             enable: false,
             tier: if hard { Tier::Hard } else { Tier::Soft },
             phrase: if hard { format!("disable {name}") } else { String::new() },
-            protects: String::new(),
+            protects: crate::toggle::soft_reason(kind, name).map(tr).unwrap_or_default(),
             files,
             reason: String::new(),
             problem: String::new(),

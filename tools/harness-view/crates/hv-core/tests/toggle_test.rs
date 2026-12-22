@@ -205,6 +205,28 @@ fn soft_protected_items_need_confirmation() {
     fs::remove_dir_all(&root).unwrap();
 }
 
+/// harness-toggle.py casefolds names. So does this: `Protect-Secrets` is the same hook on Windows
+/// and macOS, and spelling it so must not get round the phrase, nor leave its registration behind.
+#[test]
+fn a_name_in_another_case_meets_the_same_gate() {
+    let root = temp_copy("case");
+    for (kind, name) in [("hook", "Protect-Secrets"), ("agent", "ORCHESTRATOR")] {
+        let e = toggle::toggle(&root, kind, name, false, "", true, "").unwrap_err();
+        assert_eq!(e.code, 403, "{kind}/{name}: {}", e.msg);
+    }
+    let e = toggle::toggle(&root, "hook", "Check-Commit-Msg", false, "", false, "").unwrap_err();
+    assert_eq!(e.code, 409, "{}", e.msg);
+
+    let settings = root.join(".claude/settings.json");
+    let before = fs::read_to_string(&settings).unwrap();
+    assert!(before.contains("hooks/graph-stale."));
+    fs::rename(root.join(".claude/hooks/graph-stale.sh"), root.join(".claude/hooks/moved")).unwrap();
+    fs::rename(root.join(".claude/hooks/moved"), root.join(".claude/hooks/Graph-Stale.sh")).unwrap();
+    toggle::toggle(&root, "hook", "Graph-Stale", false, "", false, "").unwrap();
+    assert!(!fs::read_to_string(&settings).unwrap().contains("hooks/graph-stale."), "the parked hook is still registered");
+    fs::remove_dir_all(&root).unwrap();
+}
+
 #[test]
 fn error_paths() {
     let root = temp_copy("err");

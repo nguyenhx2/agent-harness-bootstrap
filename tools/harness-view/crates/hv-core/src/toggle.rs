@@ -23,6 +23,7 @@
 //! but every seat is at least SOFT, and the seats the harness structurally
 //! assumes - the sole spawner and the review gates - are HARD.
 
+use crate::i18n::n_;
 use crate::scan::sort_keys_deep;
 use serde_json::{json, Map, Value};
 use std::fs;
@@ -38,7 +39,8 @@ fn err(code: u16, msg: impl Into<String>) -> ToggleError {
     ToggleError { code, msg: msg.into() }
 }
 
-const HARD: &[(&str, &str)] = &[
+/// The items that need the typed phrase. Compare with `is_hard`, never `==`.
+pub const HARD: &[(&str, &str)] = &[
     ("hook", "protect-secrets"),
     ("hook", "guard-agent-spawn"),
     ("hook", "protect-harness"),
@@ -57,19 +59,25 @@ const HARD: &[(&str, &str)] = &[
     ("agent", "spec-guardian"),
 ];
 
+/// Whether `kind/name` is HARD-protected. Case does not count, as in harness-toggle.py: on Windows
+/// and macOS `Protect-Secrets` names the same file, so it must meet the same gate.
+pub fn is_hard(kind: &str, name: &str) -> bool {
+    HARD.iter().any(|(k, n)| *k == kind && n.eq_ignore_ascii_case(name))
+}
+
 /// The phrase a HARD-protected item needs before it will move. The CLI takes it
 /// as `--confirm "disable <name>"` typed by the user; the page prompts for it.
 fn hard_phrase(name: &str) -> String {
     format!("disable {name}")
 }
 
-/// SOFT-protected items and what each one protects, mirroring
-/// harness-toggle.py's SOFT set (which requires --yes).
+/// SOFT-protected items and what each one does, mirroring harness-toggle.py's SOFT set (which
+/// requires --yes). Each text is a sentence the app shows, translated, before it switches one off.
 const SOFT: &[(&str, &str, &str)] = &[
-    ("hook", "guard-main-commit", "blocks direct commits to the default branch"),
-    ("hook", "check-commit-msg", "enforces the conventional-commit contract"),
-    ("hook", "protect-adr", "protects accepted ADRs from silent edits"),
-    ("rule", "ai-governance", "carries the AI-governance ground rules"),
+    ("hook", "guard-main-commit", n_("It blocks direct commits to the default branch.")),
+    ("hook", "check-commit-msg", n_("It enforces the conventional-commit contract.")),
+    ("hook", "protect-adr", n_("It protects accepted ADRs from silent edits.")),
+    ("rule", "ai-governance", n_("It carries the AI-governance ground rules.")),
 ];
 
 /// What a SOFT-protected item protects, or None when the item is unprotected.
@@ -78,17 +86,12 @@ const SOFT: &[(&str, &str, &str)] = &[
 /// by name because the rule is categorical: parking ANY seat is a roster change,
 /// and a routing row pointing at a seat that is not there is a dispatch to
 /// nowhere. So every non-HARD agent is SOFT, whatever it is called.
-fn soft_reason(kind: &str, name: &str) -> Option<String> {
-    if let Some((_, _, protects)) = SOFT.iter().find(|(k, n, _)| *k == kind && *n == name) {
-        return Some((*protects).to_string());
+pub(crate) fn soft_reason(kind: &str, name: &str) -> Option<&'static str> {
+    if let Some((_, _, protects)) = SOFT.iter().find(|(k, n, _)| *k == kind && n.eq_ignore_ascii_case(name)) {
+        return Some(protects);
     }
     if kind == "agent" {
-        // Phrased to read after "it": the caller's sentence supplies the subject.
-        return Some(
-            "is a roster seat the orchestrator's routing table still lists, so parking it \
-             leaves a dispatch pointing at nothing"
-                .to_string(),
-        );
+        return Some(n_("It is a roster seat the orchestrator's routing table still lists, so parking it leaves a dispatch pointing at nothing."));
     }
     None
 }
@@ -264,7 +267,8 @@ fn item_files(root: &Path, kind: &str, name: &str, disabled: bool) -> Vec<PathBu
 /// hooks are dropped; event keys are kept even when their group list empties.
 fn strip_registration(settings: &mut Map<String, Value>, hook_name: &str) -> Vec<Value> {
     let mut removed = Vec::new();
-    let needle = format!("hooks/{hook_name}.");
+    // Case does not count here either: the registration may spell the file another way.
+    let needle = format!("hooks/{hook_name}.").to_lowercase();
     let Some(events) = settings.get_mut("hooks").and_then(|h| h.as_object_mut()) else {
         return removed;
     };
@@ -288,7 +292,8 @@ fn strip_registration(settings: &mut Map<String, Value>, hook_name: &str) -> Vec
                     .get("command")
                     .and_then(|c| c.as_str())
                     .unwrap_or("")
-                    .replace('\\', "/");
+                    .replace('\\', "/")
+                    .to_lowercase();
                 if cmd.contains(&needle) {
                     removed.push(json!({
                         "event": event, "matcher": matcher,
@@ -412,7 +417,7 @@ pub fn toggle(
         return Err(err(400, "invalid name"));
     }
     if !enable {
-        if HARD.iter().any(|(k, n)| *k == kind && *n == name) {
+        if is_hard(kind, name) {
             let want = hard_phrase(name);
             // Compared byte-for-byte and never trimmed or case-folded: the point
             // of the phrase is that someone typed exactly it, and a gate that
@@ -434,7 +439,7 @@ pub fn toggle(
                 return Err(err(
                     409,
                     format!(
-                        "{kind}/{name} is a protected control - it {protects}. \
+                        "{kind}/{name} is a protected control. {protects} \
                          Confirm the user asked for this (confirm_soft) to proceed."
                     ),
                 ));
