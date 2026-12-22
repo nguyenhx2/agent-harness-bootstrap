@@ -1,8 +1,7 @@
 """What a gate does when the external tool it shells out to is missing.
 
-Several gates here run a tool that is not Python: node for mermaid, cargo for the scanner parity
-check, shellcheck and PSScriptAnalyzer for the hook linters. A contributor without that tool should
-still be able to run the rest of the suite, so locally a missing tool is a SKIP - printed loudly,
+Several gates here run a tool that is not Python: node for mermaid, shellcheck and
+PSScriptAnalyzer for the hook linters. A contributor without that tool should still be able to run the rest of the suite, so locally a missing tool is a SKIP - printed loudly,
 never silent. In CI the same skip would be a green tick over a check that never ran, which is the
 failure .claude/rules/repo-invariants.md section 2 is about. So a run is REQUIRED when the workflow
 passes `--require`, or when the environment says it is CI (`CI=true`, which every GitHub Actions

@@ -415,6 +415,50 @@ def render_payload(entry: dict, assets: Path, flags: set[str], variables: dict) 
     return body.encode("utf-8")
 
 
+# Files an earlier version installed that this one no longer ships: path -> why. The scaffolder
+# never deletes them: the user may have edited the file, and commands or hooks they edited may
+# still call it. Each run reports what is left and who still names it.
+RETIRED = {
+    ".claude/scripts/harness-graph.py":
+        "`harness-view scan` is now the only writer of .claude/state/harness-graph.json, and no "
+        "shipped file reads that graph",
+}
+# Where a mention of a retired file can live: what the AI tools load as instructions or run.
+RETIRED_SEARCH = (".claude", ".cursor", ".codex", "AGENTS.md", "CLAUDE.md")
+
+
+def retired_report(target: Path) -> list[str]:
+    """-> the lines telling the user what a retired file left behind ([] when nothing did)."""
+    out: list[str] = []
+    for rel, why in RETIRED.items():
+        stem = rel.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+        users: list[str] = []
+        for top in RETIRED_SEARCH:
+            base = target / top
+            files = [base] if base.is_file() else sorted(base.rglob("*")) if base.is_dir() else []
+            for f in files:
+                name = f.relative_to(target).as_posix()
+                # state/ is run history and derived files, worktrees/ holds other checkouts, and
+                # references/ is data harness-view reads (its graph-write operation names the
+                # graph file it writes).
+                if name == rel or name.startswith((".claude/state/", ".claude/worktrees/",
+                                                   ".claude/references/")):
+                    continue
+                if f.is_file() and stem.encode() in f.read_bytes():
+                    users.append(name)
+        present = (target / rel).is_file()
+        if not present and not users:
+            continue
+        out.append(f"  {rel}: {'still here' if present else 'already deleted'} - {why}.")
+        if users:
+            out.append(f"    still named by: {', '.join(users)}")
+            out.append("    Merge the new version of each (see CONFLICT above), or drop the lines.")
+        if present:
+            out.append("    Nothing was deleted. Delete it, and any .claude/state/harness-graph.json "
+                       "you do not use with harness-view, once nothing names it.")
+    return out
+
+
 def prune(args: argparse.Namespace, assets: Path, manifest: list[dict], variables: dict,
           raw_flags: set[str], target: Path) -> int:
     """Turn flags off in an existing harness: `--prune gh_sync,gh_sync_ci`, run after the flags
@@ -837,6 +881,11 @@ def main() -> int:
             print(f"FAIL: could not write the harness ({type(e).__name__}: {e}). Every file "
                   f"this run had moved into place was rolled back.", file=sys.stderr)
             return 2
+
+    # After the apply, so a file this run replaced is not named for what it used to say.
+    retired = retired_report(target)
+    if retired:
+        print("\nRETIRED (no longer shipped):\n" + "\n".join(retired))
 
     # Spawn-boundary invariant: exactly one seat (the orchestrator) may hold the Agent tool.
     # A second Agent-holding seat is a second uncontrolled dispatch point - the exact escape the

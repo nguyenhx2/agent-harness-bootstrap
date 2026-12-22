@@ -119,7 +119,7 @@ pub(crate) fn rel(_root: &Path, tail: &str) -> String {
 }
 
 /// "<kind>/<name>" keys listed in .claude/disabled.json - OR-ed into the
-/// disabled flag for rules and hooks, like harness-graph.py.
+/// disabled flag for rules and hooks.
 fn disabled_entries(b: &Build) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     if let Some(txt) = b.fx.text(&b.claude.join("disabled.json")) {

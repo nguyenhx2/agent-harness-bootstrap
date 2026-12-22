@@ -476,8 +476,6 @@ def mutate(root: pathlib.Path, op: str, item: str, body) -> int:
                                        f"{JOURNAL} is kept for the next run") from e
             raise
         commit(root)
-        if rc == 0:
-            regen_graph(root)   # still under the lock: the next toggle reads what this one wrote
         return rc
 
 
@@ -601,27 +599,6 @@ def restore_registration(settings: dict, regs: list[dict]) -> None:
         if r["hook"] in arr:
             continue  # already registered (e.g. a hand re-add) - never duplicate
         arr.insert(min(r.get("hook_index", len(arr)), len(arr)), r["hook"])
-
-
-def regen_graph(root: pathlib.Path) -> None:
-    """Re-run harness-graph.py in-process; script-driven mutations do not fire
-    the Edit/Write graph-stale hook, so the graph is refreshed here."""
-    hg = root / ".claude" / "scripts" / "harness-graph.py"
-    if not hg.is_file():
-        return
-    import importlib.util
-    try:
-        spec = importlib.util.spec_from_file_location("harness_graph", hg)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        old = sys.argv
-        sys.argv = ["harness-graph.py", "--target", str(root), "--quiet"]
-        try:
-            mod.main()
-        finally:
-            sys.argv = old
-    except Exception:
-        pass  # the graph is a view; never fail a toggle over it
 
 
 def inventory(claude: pathlib.Path) -> dict[str, list[str]]:

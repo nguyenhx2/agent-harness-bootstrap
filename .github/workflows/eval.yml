@@ -43,7 +43,6 @@ jobs:
       guardrails: ${{ steps.scope.outputs.guardrails }}
       mermaid: ${{ steps.scope.outputs.mermaid }}
       rust: ${{ steps.scope.outputs.rust }}
-      parity: ${{ steps.scope.outputs.parity }}
       hooks: ${{ steps.scope.outputs.hooks }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -336,7 +335,7 @@ jobs:
   rust:
     name: harness-view (${{ matrix.os }})
     needs: scope
-    if: needs.scope.outputs.rust == 'true' || needs.scope.outputs.parity == 'true'
+    if: needs.scope.outputs.rust == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -422,16 +421,6 @@ jobs:
         run: |
           cargo install cargo-audit --locked --version 0.23.0
           cargo audit
-
-      # SCHEMA.md promises that harness-graph.py and `harness-view scan` write the SAME bytes
-      # for the same repo, so a project can use either. Nothing checked it, and it had drifted
-      # four ways at once: a files COUNT crashed the Python side, a [from, to] edge pair was
-      # silently dropped by it, a YAML block list of tools came out as one item with the dash
-      # still attached, and on Windows it wrote CRLF against the Rust side's LF. Two scanners
-      # that disagree are worse than one. It compares files, so it runs once, on Linux.
-      - name: Both graph scanners must agree byte for byte
-        if: needs.scope.outputs.parity == 'true' && runner.os == 'Linux'
-        run: python scripts/check_graph_parity.py --require
 
   # The eval proves each hook's verdict on known payloads; a linter reads the script itself, which
   # is where a mis-quoted variable or a lost pipeline stage hides until an input nobody wrote a case

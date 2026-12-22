@@ -141,9 +141,6 @@ jobs:
           cargo install cargo-audit --locked --version 0.23.0
           cargo audit
 
-      - name: Gate - both graph scanners agree byte for byte
-        run: python scripts/check_graph_parity.py --require
-
       # --- build ---
 
       - name: Build artifacts
