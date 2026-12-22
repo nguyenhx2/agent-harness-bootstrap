@@ -12,6 +12,17 @@ deterministically: does the code import across a module line that nobody agreed 
 repo was never bootstrapped (run the `harness-bootstrap` skill) or predates the script
 (`/harness-bootstrap:harness-update`).
 {{/IF_PLUGIN}}
+Built on request, and only where a map has something to say. A build writes nothing, says why, and
+exits 0 unless the repo declares at least 2 modules (a workspace manifest - `pnpm-workspace.yaml`,
+`package.json` `workspaces`, Cargo `[workspace]`, `go.work`, 2 or more `pyproject.toml` - or a
+`code-map.json` at the repo root) AND the first build finds at least 1 cross-module edge, or
+`code-map.json` declares a boundary policy. File count is no threshold. `--force` writes the map
+anyway. With no map, every mode exits 0: an absent graph is never an audit failure.
+
+`code-map.json` (all keys optional): `{"modules": {"api": "apps/api"}, "allow": [["api", "core"]],
+"forbid": [["core", "api"]]}`. `modules` names the module directories (a list of paths also works),
+`allow` is the closed set of permitted edges, `forbid` edges fail `--check` even if the map lists them.
+
 What exists:
 
 - `docs/context/code-graph.md` - COMMITTED. One row per module: owner, the modules it depends on,
@@ -31,7 +42,10 @@ Procedure:
 
 1. Check first: `{{PY}} .claude/scripts/code-graph.py --check`. Clean and the map exists: say so,
    stop. No map yet is not a failure (the map is opt-in, and `--check` exits 0); building one is
-   `{{PY}} .claude/scripts/code-graph.py`, then step 4.
+   `{{PY}} .claude/scripts/code-graph.py`, then step 4. If it answers "no module boundaries to map
+   here", report that and stop: the repo has no declared modules or no edge between them, and a
+   map would only be noise. A map that exists but has no module row is damaged: `--check` fails
+   until it is rebuilt.
 2. Each NEW edge it lists is a decision, not a refresh. Find the import it names, then either
    remove it (reach the module through its published interface) or accept it. Accepting is
    rebuilding: `{{PY}} .claude/scripts/code-graph.py`. Then refresh the wiring graph:
@@ -51,7 +65,9 @@ How agents use it:
 - `/board-audit` treats a failing `--check` as a finding.
 
 Limits, stated honestly: edges are static imports resolved to repo paths - relative paths,
-workspace package names (`package.json`, `go.mod`, `Cargo.toml`), Python modules that exist on
-disk, and the `@/` and `~/` aliases. Imports assembled at runtime, other path aliases and C#
+workspace package names (`package.json`, `go.mod`, `Cargo.toml`), Rust `crate::`, `super::` and
+workspace-crate `use` paths, Python modules that exist on disk (including multi-line `from ... import
+(...)`, `sys.path` directories a script adds, and quoted repo paths such as `ROOT / "eval" / "x.py"`),
+and the `@/` and `~/` aliases. Imports assembled at runtime, other path aliases and C#
 `using` are not seen. A missing edge is absence of evidence, not evidence of isolation; for "who
 uses this symbol", grep is still the tool.

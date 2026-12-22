@@ -329,10 +329,10 @@ class Harness:
         return name in self.agents or name in self.parked["agents"]
 
     def prose_files(self) -> list[pathlib.Path]:
-        """The files that tell a model what to do: seats, commands, rules, the hooks README and the
-        root contracts."""
+        """The files that tell a model what to do: seats, commands, rules, the review checklists the
+        reviewer seats read, the hooks README and the root contracts."""
         out: list[pathlib.Path] = []
-        for d in ("agents", "commands", "rules"):
+        for d in ("agents", "commands", "rules", "review"):
             out += sorted((self.claude / d).rglob("*.md"))
         out += [p for p in (self.claude / "hooks" / "README.md", self.root / "AGENTS.md",
                             self.root / "CLAUDE.md") if p.is_file()]
@@ -602,7 +602,7 @@ def check_refs(h: Harness, out: list[Finding]) -> None:
                                "told to obey a file that is not there obeys nothing",
                                f"install {name}, or remove the citation"))
         # cited harness paths
-        for m in re.finditer(r"\.claude/(agents|rules|commands|hooks|scripts|templates)/"
+        for m in re.finditer(r"\.claude/(agents|rules|review|commands|hooks|scripts|templates)/"
                              r"([A-Za-z0-9_][A-Za-z0-9_.-]*\.(?:md|py|sh|ps1|json))\b", text):
             kind, fname = m.group(1), m.group(2)
             if path_known(h, kind, fname) or fname in AUTHORED_LATER                     or fname in INSTALLED_BY_OTHER:
@@ -958,7 +958,10 @@ FIXTURE = {
         "effort: medium\nmaxTurns: 40\n---\nBuild it.\n"),
     ".claude/agents/code-reviewer.md": (
         "---\nname: code-reviewer\ndescription: d\ntools: Read, Grep\n"
-        "disallowedTools: Edit, Write\nmodel: opus\neffort: high\nmaxTurns: 25\n---\nReview.\n"),
+        "disallowedTools: Edit, Write\nmodel: opus\neffort: high\nmaxTurns: 25\n---\n"
+        "Read `.claude/review/code-quality-review.md` first.\n"),
+    # The reviewer's checklist: never loaded by an authoring session, read by the seat that cites it.
+    ".claude/review/code-quality-review.md": "# Code quality review\nSee agent-guardrails.md.\n",
     ".claude/agents/security-reviewer.md": (
         "---\nname: security-reviewer\ndescription: d\ntools: Read, Grep\nmodel: opus\n"
         "effort: high\nmaxTurns: 25\n---\nReview.\n"),
@@ -1017,6 +1020,10 @@ MUTANTS: tuple[tuple[str, dict[str, str | None]], ...] = (
                               "| code | `app-dev` |\n| review | `code-reviewer` |\n"}),
     ("command-ref", {".claude/rules/agent-guardrails.md": "# G\nRun /db-migration first.\n"}),
     ("cite-missing", {".claude/rules/agent-guardrails.md": "# G\nObey task-control.md.\n"}),
+    # A reviewer citing a checklist that is not installed reviews against nothing.
+    ("cite-missing", {".claude/review/code-quality-review.md": None}),
+    # The checklists are prose a model obeys, so their own citations are checked too.
+    ("cite-missing", {".claude/review/code-quality-review.md": "# R\nGrade with severity.md.\n"}),
     ("skill-missing", {".claude/agents/app-dev.md": (
         "---\nname: app-dev\ndescription: d\ntools: Read\nmodel: sonnet\neffort: medium\n"
         "maxTurns: 40\nskills:\n  - ghost-skill\n---\n")}),

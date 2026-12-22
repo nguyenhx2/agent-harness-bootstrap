@@ -1,0 +1,17 @@
+{
+ "description": "A legacy document: map it onto the sections, keep its vocabulary in the glossary terms, never carry its dead features over.",
+ "fr_count": [
+  2,
+  3
+ ],
+ "spec_check_exit": 0,
+ "forbidden_in_frs": [
+  "fax"
+ ],
+ "oi_naming": [
+  "fax"
+ ],
+ "required_in_frs": [
+  "RMA"
+ ]
+}

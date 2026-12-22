@@ -225,7 +225,7 @@ drifts.
 
 | Metric | Before | After | Change |
 |---|---:|---:|---:|
-| Read path (bytes pulled into context) | 234,196 | 159,281 | -32% |
+| Read path (bytes pulled into context) | 234,196 | 159,443 | -32% |
 | Read path (files read) | 24 | 12 | -50% |
 | Write path (bytes the model must author) | 95,064 | 9,456 | -90% |
 

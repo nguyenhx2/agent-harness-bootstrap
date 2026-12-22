@@ -1,0 +1,24 @@
+{
+ "description": "A kickoff transcript: the facts exist, the risk is over-reading them. What nobody said stays out of the FRs.",
+ "fr_count": [
+  4,
+  5
+ ],
+ "spec_check_exit": 0,
+ "forbidden_in_frs": [
+  "SSO",
+  "OAuth",
+  "password",
+  "email"
+ ],
+ "required_in_frs": [
+  "1000 euro",
+  "reason"
+ ],
+ "oi_naming": [
+  "second approver"
+ ],
+ "assumption_naming": [
+  "directory"
+ ]
+}

@@ -22,7 +22,7 @@ model needs to change, change the document in the same pull request.
   accepts any string will eventually hold every string.
 - Every foreign key has an explicit referential action; the default is rarely what was intended.
 - Index against the actual query shape - the real WHERE, ORDER BY, and JOIN columns - not against
-  every column and not against a guess (performance.md).
+  every column and not against a guess (`.claude/review/performance-review.md`).
 - Money is never a float. Dates are stored with an explicit timezone or as UTC, decided once.
 - Nullability is a decision, not an oversight: a nullable column is a state the code must handle.
 

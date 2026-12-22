@@ -1,0 +1,1 @@
+Also: customers can print the order confirmation.

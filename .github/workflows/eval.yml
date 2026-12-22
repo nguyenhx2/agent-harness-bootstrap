@@ -153,6 +153,24 @@ jobs:
       - name: spec-builder source routing policy must still route
         run: python spec-builder/scripts/route_sources.py --self-test
 
+      # The golden cases are what "spec-builder still produces a usable spec set" means in
+      # numbers: ten source shapes, each with the sections, IDs and warnings a correct run gives.
+      # CI scores the committed samples; a real model run is scored the same way with --produced.
+      - name: spec-builder golden cases still score
+        run: python spec-builder/evals/golden_eval.py
+
+      # The HTML confirmation sheet runs under node and --impact reads a real git history, so
+      # these tests need both; under CI=true a missing one fails instead of skipping.
+      - name: spec-check sheet, impact and recorded answers behave end to end
+        run: python spec-builder/evals/test_spec_check.py
+
+      # docs-graph writes nothing unless docs/ holds a requirement ID. Its self-test proves the
+      # gate refuses a tree without one, admits a traced spec, and still fails --check on an
+      # orphan ID. (code-graph's self-test runs inside the guardrail eval.)
+      - name: docs-graph gate and detectors must still fire
+        run: |
+          python harness-bootstrap/assets/scripts/docs-graph.py --self-test
+
       # check_numbers.py reads text, and every figure in a clip is burned into pixels at render
       # time, so it could never see them. The README's first moving image read "guardrail eval
       # 69/69" for three releases while its own scene source said 107/107 - the number moved

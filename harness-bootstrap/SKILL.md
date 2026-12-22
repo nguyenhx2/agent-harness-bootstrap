@@ -123,8 +123,10 @@ not passed.
   read `$LASTEXITCODE`, never `$?`).
 - One real task end to end: create, register, log a row, `/task-resume` it, then
   `python .claude/scripts/board-check.py` exits 0.
-- The maps: `code-graph.py` (code repos; writes the module-boundary map), `docs-graph.py --check`
-  (orphan IDs), then `harness-graph.py --html`.
+- The maps, only where they apply: `code-graph.py` (on request; it writes the module-boundary map only
+  when the repo declares 2+ modules and has at least 1 edge, else it says so and exits 0),
+  `docs-graph.py --check` (orphan IDs; only when the repo has a spec workflow), then
+  `harness-graph.py --html`.
 
 **8. Port** when intake selected Cursor or Codex: `python scripts/port.py --target <repo> --tool
 cursor|codex|all`. It prints its own limits; relay them.
