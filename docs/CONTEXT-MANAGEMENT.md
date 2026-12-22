@@ -88,6 +88,14 @@ session**. The database agent no longer carries the frontend rules, and the UI a
 carries the migration rules. It is Arena's test applied mechanically: *every time* is
 unconditional, *sometimes* gets a glob.
 
+What a session actually loads is measured, not estimated from rule counts: `scripts/measure_context.py`
+scaffolds a harness and adds up the bytes and tokens of what is read at session start. A default
+scaffold loads 22,935 bytes there, about 6,371 tokens, and v1.23.0 loaded ~8,421 tokens at session
+start. Session start fell by -24% against v1.23.0, because each rule now has one home, the hooks
+README is split from its reference, and command and agent descriptions are trimmed. First source touch
+adds ~13,100 tokens, because path-scoped rules load only when a file under their glob is read. The
+token counts are estimated from bytes; the byte counts are exact.
+
 ### Disk: where the mission state lives
 
 Registered work (Guarded changes, and anything the user asked to track) gets a task file. Inline,

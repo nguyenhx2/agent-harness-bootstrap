@@ -42,6 +42,18 @@ py -3.13 harness-bootstrap/scripts/port.py --self-test  # the Cursor/Codex adapt
 - **`port.py --self-test`** proves the Cursor/Codex hook adapter blocks the same payloads the native
   Claude Code hooks do, not just that it renders the files.
 
+CI runs more than these four, and each is stdlib Python you can run locally: `check_workflows.py
+--require` (no `${{ }}` expression inside a `run:` block, only a tag push may publish),
+`check_sections.py`, `check_media.py` (renders pinned in `video/RENDERED.json`),
+`check_gh_sync_absent.py` (a harness scaffolded without `gh_sync` carries none of the sync),
+`build_plugins.py --check` (the generated `plugins/` tree and the shared scaffold engine copies
+match their sources) and `validate_release.py`. `scripts/measure_context.py` prints what a generated
+harness loads at session start; its figures are gated by `check_numbers.py`.
+
+The hooks also run on the oldest shells they claim: CI proves them on bash 3.2, on Windows
+PowerShell 5.1, through the mixed-OS launcher and from a path with non-ASCII characters. A change
+to a `.sh` hook must not use bash 4 features, and a `.ps1` hook must not use PowerShell 7 syntax.
+
 ## No em-dashes
 
 Plain hyphens (`-`) only, everywhere in this repo - docs, commit messages, generated assets, release
@@ -68,6 +80,13 @@ renders into a target repo, so it follows stricter conventions than ordinary pro
 - **Assets stay byte-stable.** No timestamps, run IDs, or anything else that changes between two
   otherwise-identical scaffolds - these land in a system prompt and a run ID there cold-misses the
   prompt cache forever.
+- **Some files are generated, and a hand edit is drift.** `harness-bootstrap/commands/*.md` (the plugin
+  flavour of each slash command) is rendered from `harness-bootstrap/assets/claude/commands/*.md`, and
+  `harness-bootstrap/scripts/scaffold_engine.py` and `spec-builder/scripts/scaffold_engine.py` are
+  copies of `shared/scaffold_engine.py`. Edit the source, run `py -3.13 scripts/build_plugins.py`,
+  and commit the result; `build_plugins.py --check` fails on any difference.
+- Use `{{PY}}` for the Python command in a command or rule template, never a bare `python`: the
+  scaffolder fills it with the interpreter it found running.
 - The scaffolder never overwrites a file that differs from what it would generate; it reports
   `CONFLICT` instead. Do not add logic to your asset that depends on this behavior changing.
 
