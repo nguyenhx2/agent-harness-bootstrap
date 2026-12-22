@@ -283,7 +283,7 @@ def canonical() -> dict[str, int]:
         # wiki FAQ and two reference files; derived here from the constant so a retuned
         # threshold cannot leave four documents quoting the old number.
         # What the harness-view UI screenshots actually show, recorded at capture time by
-        # scripts/capture/capture-screens.mjs. The captions beside those screenshots quote
+        # the app's HV_DEV_SNAPSHOT retake. The captions beside those screenshots quote
         # these figures, and a caption that quotes a number the picture does not show is
         # the same lie as a stale badge - just harder to see.
         "cap_nodes": _cap()["nodes"],

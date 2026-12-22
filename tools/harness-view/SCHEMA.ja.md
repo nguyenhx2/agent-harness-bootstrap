@@ -195,7 +195,7 @@ type の列挙は閉じている。
 ファイル全体が正規形で書き出されるため、`hook` オブジェクトはキーをソートした状態で保存される。
 一方、`settings.json` 自体は常にキーの順序を保ったまま書き出される。
 
-## 評価 (`assess --json`、`GET /assess`)
+## 評価 (`assess --json`)
 
 `harness-view` のみが書き出す。タイムスタンプは含まない。すべてのテキストフィールドには `_ja` の対がある。
 
@@ -217,14 +217,15 @@ type の列挙は閉じている。
   effort が 1、2、3 のいずれでも整数になるようにするための値である。`overall_after` は、
   そのルールの検出結果がなくなった場合の総合スコアである。
 - `key` は 2 回の実行をまたいで検出結果を識別する (`check|node|name|extra`)。`since` は
-  これで照合する。`since.graph` (サーバーのみ) は `nodes_added`、
+  これで照合する。`since.graph` (アプリのみ) は `nodes_added`、
   `nodes_removed`、`edges_added`、`edges_removed` を列挙する。
-- `action` は `{"endpoint": "agent", "label", "label_ja", "body"}` で、そのまま
-  `POST /agent` に送れるリクエストである。エージェントエディターが `body` のすべての値を
+- `action` は `{"endpoint": "agent", "label", "label_ja", "body"}` で、行うべきロースター
+  編集を 1.x の `POST /agent` と同じ形で表す (出力をバイト単位で安定させるためフィールドは残してあり、
+  アプリは同じ書き込み経路でこれを適用する)。エージェントエディターが `body` のすべての値を
   受け付ける場合にのみ存在する。
 
-重み、effort、テキストは `src/rubric.rs` から生成される [RUBRIC.ja.md](RUBRIC.ja.md) にある。
-`GET /rubric` は同じ表を JSON で返す。
+重み、effort、テキストは `crates/hv-core/src/rubric.rs` から生成される [RUBRIC.ja.md](RUBRIC.ja.md) にある。
+`harness-view rubric` は同じ表を出力する。
 
 ## バージョン管理
 

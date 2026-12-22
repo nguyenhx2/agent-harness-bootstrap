@@ -88,7 +88,7 @@ Then see what was built: download `harness-view` for your platform from the
 [latest release](https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest) and run
 
 ```text
-harness-view serve .     # the live graph and the Assess tab, at http://127.0.0.1:7420/
+harness-view-app .       # the live graph and the Assess page, in a desktop window
 harness-view assess .    # the same score in the terminal: rule, file:line and fix per finding
 ```
 
@@ -215,7 +215,7 @@ Read [`spec-builder/SKILL.md`](spec-builder/SKILL.md) and
 
 ### 7. "Once built, the harness is too much to check and slow to fix. And the score is vague."
 
-`harness-view assess` is a plain rules engine, and the same engine backs the browser tab and CI.
+`harness-view assess` is a plain rules engine, and the same engine backs the app's Assess page and CI.
 
 - **A prioritised worklist.** Findings grouped by rule and ordered by weight x count / effort, each
   card saying what the score would be with that rule cleared.

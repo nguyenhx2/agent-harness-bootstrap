@@ -197,7 +197,7 @@ by `kind/name`. The file is committed; it must never contain a date. Note the
 canonically; `settings.json` itself is always written with its key order
 preserved.
 
-## Assessment (`assess --json`, `GET /assess`)
+## Assessment (`assess --json`)
 
 Written by `harness-view` only; no timestamp. Every text field has a `_ja` twin.
 
@@ -219,14 +219,15 @@ Written by `harness-view` only; no timestamp. Every text field has a `_ja` twin.
   keeps efforts 1, 2 and 3 integral. `overall_after` is the overall score with
   that rule's findings gone.
 - `key` identifies a finding across two runs (`check|node|name|extra`); `since`
-  matches on it. `since.graph` (server only) lists `nodes_added`,
+  matches on it. `since.graph` (the app only) lists `nodes_added`,
   `nodes_removed`, `edges_added` and `edges_removed`.
-- `action` is `{"endpoint": "agent", "label", "label_ja", "body"}`: a request for
-  `POST /agent` as it stands. It is present only when the agent editor accepts
-  every value in `body`.
+- `action` is `{"endpoint": "agent", "label", "label_ja", "body"}`: the roster edit
+  to make, in the form the 1.x `POST /agent` took (the field is kept so the
+  output stays byte-stable; the app applies it through the same write path). It
+  is present only when the agent editor accepts every value in `body`.
 
 The weights, efforts and texts are in [RUBRIC.md](RUBRIC.md), generated from
-`src/rubric.rs`. `GET /rubric` serves the same table as JSON.
+`crates/hv-core/src/rubric.rs`; `harness-view rubric` prints the same table.
 
 ## Versioning
 

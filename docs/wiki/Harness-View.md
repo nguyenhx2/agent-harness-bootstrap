@@ -5,7 +5,7 @@
 A harness you cannot inspect is one you trust on faith. `harness-view` reads what is on disk,
 renders it, scores it, and lets you switch parts of it off.
 
-**No model is involved.** A browser and a CI run therefore cannot disagree about the answer.
+**No model is involved.** The app and a CI run therefore cannot disagree about the answer.
 
 ## Install
 
@@ -17,7 +17,9 @@ source:
 cargo install --path tools/harness-view
 ```
 
-On Windows, double-clicking the binary starts `serve` on the current folder.
+Each release carries two programs: `harness-view-app`, the desktop window (double-click it, or run
+`harness-view-app <path>`), and `harness-view`, the command line for scripts and CI. 1.x's
+`harness-view serve` was removed in 2.0.0; it prints one line pointing to the app and exits 2.
 
 ## Commands
 
@@ -26,7 +28,7 @@ flowchart TD
     R[/".claude/, docs/"/]
     S["scan / watch"]
     G[/"harness-graph.json"/]
-    V["serve: browser UI"]
+    V["harness-view-app"]
     A["assess: score"]
     T["Toggle panel"]
     D[/"disabled.json"/]
@@ -46,21 +48,20 @@ flowchart TD
 
 ```bash
 harness-view scan   .    # write .claude/state/harness-graph.json and exit
-harness-view serve  .    # browse the harness at http://127.0.0.1:7420/
 harness-view watch  .    # rebuild the graph as files change
 harness-view assess .    # score it; exit 1 when a high finding is outstanding
 harness-view rubric      # print the rubric every score comes from
 ```
 
 `assess` exiting non-zero is what makes it usable in a pipeline: the check a reviewer runs in the
-browser is the one that can fail a build.
+app is the one that can fail a build.
 
 ## What the views show
 
 - **Flow** lays the control plane out left to right: rules, hooks and settings, agent seats, the
   merge gate, the human, commands. It answers "how is a change kept in check" in one screen.
 - **Graph** is the same data as a force layout, for clusters rather than order.
-- **Master plan** appears when the repo has `docs/tasks/master-plan.md`, with each task's board
+- **Plan** appears when the repo has `docs/tasks/master-plan.md`, with each task's board
   status, or `DRIFT` when the board disagrees with itself.
 
 Every node is a file. Click it for the real content, formatted or raw. Selecting an agent also lets
@@ -79,7 +80,7 @@ Each names its rule id, the evidence as `file:line`, why it matters and a concre
   `purpose_*` flags the bootstrap recorded. A research repo is not told to add a code review command.
 - **Worklist:** findings grouped by rule, ordered by weight times count over effort, with the
   overall score after each rule is cleared.
-- **`--since prev.json`:** findings fixed, findings new and every score that moved. The viewer
+- **`--since prev.json`:** findings fixed, findings new and every score that moved. The app
   remembers the last check and does the same.
 
 Typical findings:
@@ -107,7 +108,7 @@ at the foot of the overview figure.
 
 ## Turning things off
 
-The viewer's toggle panel and `/harness-toggle` write one contract. The control moves into
+The app's toggle controls and `/harness-toggle` write one contract. The control moves into
 `.claude/disabled/`, and the committed `.claude/disabled.json` records the change, including a
 hook's `settings.json` registration verbatim, so enabling restores it byte-exactly.
 

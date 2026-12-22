@@ -7,6 +7,38 @@ This tool is versioned and released together with the two skills under one repo 
 [`docs/RELEASING.md`](../../docs/RELEASING.md). Its `Cargo.toml` version is gate-enforced against
 that number, so the binary can never report a version the release does not carry.
 
+## [Unreleased] - 2.0.0
+
+### Removed: `harness-view serve` (migration)
+
+`serve`, the local web page and everything behind it are gone (ADR 0008). Read this first if you
+used the browser UI.
+
+- **What replaced it.** `harness-view-app`, a native desktop window shipped next to `harness-view`
+  in every release archive. The Harness page has Flow and Graph, with the file preview, the toggles
+  and the steps, roster and reference editors in its detail pane; Assess has the score, the
+  worklist, what changed since the last check and the rubric; Plan shows the master plan.
+- **How to open it.** Double-click `harness-view-app`: with no arguments it opens a folder picker.
+  `harness-view-app <path>` opens that repository directly. On Windows it is a GUI program, so no
+  console window opens.
+- **What the old commands do now.** `harness-view serve [path] [--port N]` and a bare
+  `harness-view` (what a double-click on 1.x's executable ran) start nothing. Each prints one line
+  to stderr - `harness-view: `serve` was removed in 2.0.0 - start harness-view-app instead` - and
+  exits 2, so a script that still calls `serve` fails loudly instead of hanging.
+- **What does not come back.** Using the viewer through a forwarded port (SSH, a devcontainer,
+  Codespaces) ends with the server. The command line covers the headless cases: `scan`, `watch`,
+  `assess [--json] [--since]` and `rubric`.
+- **Unchanged.** `scan`, `watch`, `assess` and `rubric` keep their arguments, exit codes and output
+  byte for byte (golden files in `crates/hv-cli/tests/golden/`). The graph and assessment schemas
+  are unchanged, including the `action` field of a finding.
+- **Dependencies and files.** The `tiny_http` dependency, `ui.html`, the four `ui*.js` files and
+  the vendored `marked` and DOMPurify are deleted; the repository no longer ships JavaScript for
+  this tool, so `scripts/check_js.py` no longer has a viewer target and the CodeQL JavaScript
+  run covers only the landing page and the standalone pages.
+- **Docs.** The README, SCHEMA and the Harness View wiki page describe the app; the endpoint
+  sections (`/toggle`, `/command`, `/agent`, `/file`, `/paths`, `/browse`) became descriptions of
+  the same checks as the app applies them.
+
 ## [1.23.0] - 2026-10-29
 
 ### Changed
