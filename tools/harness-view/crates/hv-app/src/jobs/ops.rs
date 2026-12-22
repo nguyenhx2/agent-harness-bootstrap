@@ -8,7 +8,6 @@ use hv_core::ops::{self, Cancel, Plan};
 use hv_core::view::Feed;
 use hv_core::view::tabs::TabId;
 use std::collections::BTreeMap;
-use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -65,45 +64,9 @@ pub fn cancel(tab: Option<TabId>) {
     }
 }
 
-fn quiet(mut c: Command) -> Command {
-    c.stdout(Stdio::null()).stderr(Stdio::null());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        c.creation_flags(0x0800_0000);
-    }
-    c
-}
-
-/// Put `text` on the clipboard through the system's own tool, the text on its standard input.
+/// Put `text` on the clipboard; a failure is in the log.
 pub fn copy(text: String) {
-    std::thread::spawn(move || {
-        let tools: &[(&str, &[&str])] = if cfg!(windows) {
-            &[("clip.exe", &[])]
-        } else if cfg!(target_os = "macos") {
-            &[("pbcopy", &[])]
-        } else {
-            &[("wl-copy", &[]), ("xclip", &["-selection", "clipboard"]), ("xsel", &["--clipboard", "--input"])]
-        };
-        for (prog, args) in tools {
-            let mut c = Command::new(prog);
-            c.args(*args).stdin(Stdio::piped());
-            let Ok(mut child) = quiet(c).spawn() else { continue };
-            if let Some(mut input) = child.stdin.take() {
-                // clip.exe reads the console code page unless it is given UTF-16 with a BOM.
-                let bytes: Vec<u8> = if cfg!(windows) {
-                    [0xFF, 0xFE].into_iter().chain(text.encode_utf16().flat_map(|u| u.to_le_bytes())).collect()
-                } else {
-                    text.clone().into_bytes()
-                };
-                let _ = input.write_all(&bytes);
-            }
-            if child.wait().is_ok_and(|s| s.success()) {
-                return;
-            }
-        }
-        hv_core::log::error("no clipboard tool was found to copy the command");
-    });
+    super::clipboard::put(text, |_| {});
 }
 
 /// Show the file or folder at `path`, which is there, in the system's file manager. Never opens the

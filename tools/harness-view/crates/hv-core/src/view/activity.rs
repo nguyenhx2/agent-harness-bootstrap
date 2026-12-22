@@ -1,21 +1,47 @@
 //! The Activity page and the Activity section of Settings (slice C3, ADR 0005).
 //!
 //! Off for the repository: the page shows what would be read, with the real paths, and one Enable
-//! button. On: live sessions, the agents of the selected session with their seat, model, effort,
-//! tools, tokens and estimated cost, hook verdicts, and a timeline. Built from `Env.activity` (the
+//! button. On: whether something runs now and a timeline of the last hour, the sessions as a table
+//! with the selected one beside it (its agents with their seat, model, effort, tools, tokens and
+//! estimated cost), and the hook verdicts as a table. Built from `Env.activity` (the
 //! app's tracker posts it) and the config; the only read here is a task's text, on request and only
 //! with the repository's text switch on.
 
+use super::assess::{chips, Chip};
 use super::{Env, PageView, Placeholder};
 use crate::activity::{self as act, hooklog, lines, AgentRun, Millis, RunStatus, SessionActivity, Snapshot as ActSnapshot};
 use crate::config::Config;
 use crate::i18n::{tr, trf};
 use crate::snapshot::Snapshot;
+use crate::table::{self, Query, Row};
 use crate::timeline::{self, LaneKind};
 use crate::usage::Tokens;
 use std::path::{Path, PathBuf};
 
+/// The parts of the page, in the order of their tabs.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Tab {
+    #[default]
+    Sessions,
+    Verdicts,
+}
+
+impl Tab {
+    pub fn index(self) -> i32 {
+        i32::from(self == Tab::Verdicts)
+    }
+
+    pub fn from_index(i: i32) -> Tab {
+        if i == 1 { Tab::Verdicts } else { Tab::Sessions }
+    }
+}
+
 pub enum Msg {
+    Show(Tab),
+    /// The table of sessions.
+    SessionTable(table::Msg),
+    /// The table of hook verdicts.
+    VerdictTable(table::Msg),
     Enable,
     Disable,
     /// Settings: turn activity off for a repository by its id.
@@ -29,6 +55,9 @@ pub enum Msg {
 
 #[derive(Debug, Default)]
 pub struct State {
+    pub tab: Tab,
+    pub sessions: Query,
+    pub verdicts: Query,
     /// The selected session id; the newest when empty.
     pub selected: String,
     /// A task's words on screen now. Never written anywhere.
@@ -55,19 +84,6 @@ pub struct Source {
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct SessionRow {
-    pub id: String,
-    pub short: String,
-    pub selected: bool,
-    pub live: bool,
-    pub model: String,
-    pub when: String,
-    pub agents: String,
-    pub tokens: String,
-    pub cost: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq)]
 pub struct AgentRow {
     pub index: usize,
     pub name: String,
@@ -83,14 +99,6 @@ pub struct AgentRow {
     pub context: String,
     pub cost: String,
     pub has_task: bool,
-}
-
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct VerdictRow {
-    pub hook: String,
-    pub event: String,
-    pub decision: String,
-    pub when: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -118,12 +126,25 @@ pub struct View {
     pub root: PathBuf,
     pub message: String,
     pub sources: Vec<Source>,
-    pub sessions: Vec<SessionRow>,
+    pub tab: Tab,
+    /// Nothing was recorded for this repository yet.
+    pub nothing: bool,
+    /// The sessions open now, and the agents at work in them.
+    pub live: usize,
+    pub running: usize,
+    /// When the last session was seen, for when none is open.
+    pub last_seen: String,
+    pub sessions: table::View,
+    pub session_chips: Vec<Chip>,
+    /// The session beside the table: the one chosen, else the newest.
+    pub session: String,
+    /// It was chosen: a narrow window shows it in place of the table.
+    pub chosen: bool,
     pub agents: Vec<AgentRow>,
     pub session_title: String,
-    pub session_summary: String,
-    pub verdicts: Vec<VerdictRow>,
-    pub verdict_summary: String,
+    pub session_facts: Vec<(String, String)>,
+    pub verdicts: table::View,
+    pub verdict_chips: Vec<Chip>,
     pub has_hook_log: bool,
     pub lanes: Vec<LaneRow>,
     pub notices: Vec<String>,
@@ -193,19 +214,83 @@ fn agent_row(i: usize, a: &AgentRun, graph: Option<&crate::model::Graph>) -> Age
     }
 }
 
-fn session_row(s: &SessionActivity, selected: bool, now: Millis) -> SessionRow {
-    let running = s.running_agents();
-    SessionRow {
-        id: s.session_id.clone(),
-        short: s.session_id.chars().take(8).collect(),
-        selected,
-        live: s.live,
-        model: s.model.clone().unwrap_or_else(|| tr("unknown")),
-        when: ago(s.last_seen, now),
-        agents: if running > 0 { trf("{} agents, {} running", &[&s.agents.len(), &running]) } else { trf("{} agents", &[&s.agents.len()]) },
-        tokens: tokens_of(&s.all_usage()),
-        cost: crate::costs::label(crate::costs::session(s)),
+fn short_id(id: &str) -> String {
+    id.chars().take(8).collect()
+}
+
+fn total(u: &crate::usage::Usage) -> i64 {
+    u.values().map(|t| t.total()).sum::<u64>().try_into().unwrap_or(i64::MAX)
+}
+
+/// Newest first: the time as a rank.
+fn since(t: Option<Millis>, now: Millis) -> i64 {
+    t.map_or(i64::MAX, |t| now.saturating_sub(t).try_into().unwrap_or(i64::MAX))
+}
+
+/// The rows of the session table: session, last seen, model, agents, tokens, estimated cost.
+fn session_rows(snap: &ActSnapshot) -> Vec<Row> {
+    let row = |s: &SessionActivity| {
+        let (running, usage) = (s.running_agents(), s.all_usage());
+        let cost = crate::costs::session(s);
+        let seen = since(s.last_seen, snap.now);
+        Row {
+            key: s.session_id.clone(),
+            cells: vec![
+                short_id(&s.session_id),
+                if s.live { format!("{} \u{b7} {}", tr("Live"), ago(s.last_seen, snap.now)) } else { ago(s.last_seen, snap.now) },
+                s.model.clone().unwrap_or_else(|| tr("unknown")),
+                if running > 0 { trf("{}, {} running", &[&s.agents.len(), &running]) } else { s.agents.len().to_string() },
+                tokens_of(&usage),
+                crate::costs::label(cost),
+            ],
+            // A live one first, then the one seen last.
+            ranked: Some(1),
+            rank: if s.live { -1 } else { seen },
+            order: vec![(3, s.agents.len() as i64), (4, total(&usage)), (5, cost.map_or(-1, |c| (c.usd * 1e6) as i64))],
+            filter: if s.live { "live" } else { "ended" }.into(),
+            tone: if s.live { "attention" } else { "neutral" }.into(),
+            ..Row::default()
+        }
+    };
+    snap.sessions.iter().map(row).collect()
+}
+
+/// "block", "ask" or "allow": what a hook decided, whatever word it wrote.
+fn decided(d: &str) -> &'static str {
+    match d {
+        "block" | "error" => "block",
+        "ask" | "warn" => "ask",
+        _ => "allow",
     }
+}
+
+fn decisions() -> [(&'static str, String); 3] {
+    [("block", tr("Blocked")), ("ask", tr("Asked")), ("allow", tr("Allowed"))]
+}
+
+/// The rows of the verdict table, newest first: hook, decision, event, when.
+fn verdict_rows(snap: &ActSnapshot) -> Vec<Row> {
+    let words = decisions();
+    let row = |(i, x): (usize, &hooklog::Verdict)| {
+        let d = decided(&x.decision);
+        let word = words.iter().find(|w| w.0 == d).map(|w| w.1.clone()).unwrap_or_default();
+        Row {
+            key: i.to_string(),
+            cells: vec![x.hook.clone(), word, x.event.clone(), ago(x.at, snap.now)],
+            ranked: Some(3),
+            rank: since(x.at, snap.now),
+            order: vec![(1, words.iter().position(|w| w.0 == d).unwrap_or(0) as i64)],
+            filter: d.into(),
+            tone: match d {
+                "block" => "critical",
+                "ask" => "caution",
+                _ => "success",
+            }
+            .into(),
+            ..Row::default()
+        }
+    };
+    snap.verdicts.iter().enumerate().map(row).collect()
 }
 
 pub fn sources(root: &Path) -> Vec<Source> {
@@ -243,6 +328,7 @@ fn build_inner(
     let prefs = config.repo(root);
     let mut v = View {
         root: root.to_path_buf(),
+        tab: state.tab,
         show_text: prefs.activity_text,
         enabled: prefs.activity,
         enabled_repos: enabled_repos(config, root),
@@ -260,33 +346,37 @@ fn build_inner(
     };
     v.status = Status::Normal;
     v.has_hook_log = snap.has_hook_log;
-    let selected = snap.sessions.iter().find(|s| s.session_id == state.selected).or(snap.sessions.first());
-    v.sessions = snap.sessions.iter().map(|s| session_row(s, selected.is_some_and(|x| x.session_id == s.session_id), snap.now)).collect();
-    if let Some(s) = selected {
-        v.session_title = trf("Session {}", &[&s.session_id.chars().take(8).collect::<String>()]);
-        let ctx = s.context.map(compact).unwrap_or_else(|| tr("unknown"));
-        let effort = s.effort.clone().unwrap_or_else(|| tr("unknown"));
-        v.session_summary = trf(
-            "{} · effort {} · context {} · compactions {} · estimated {}",
-            &[&s.model.clone().unwrap_or_else(|| tr("unknown")), &effort, &ctx, &s.compactions, &crate::costs::label(crate::costs::session(s))],
-        );
+    v.live = snap.sessions.iter().filter(|s| s.live).count();
+    v.running = snap.sessions.iter().filter(|s| s.live).map(SessionActivity::running_agents).sum();
+    v.nothing = snap.sessions.is_empty() && snap.verdicts.is_empty();
+    v.last_seen = snap.sessions.iter().filter_map(|s| s.last_seen).max().map(|t| ago(Some(t), snap.now)).unwrap_or_default();
+    let rows = session_rows(snap);
+    v.sessions = table::view(&rows, &state.sessions, table::PAGE_SIZE);
+    v.session_chips = chips(&rows, &state.sessions.filter, tr("All"), &[("live", tr("Live")), ("ended", tr("Ended"))]);
+    let chosen = snap.sessions.iter().find(|s| s.session_id == state.selected);
+    v.chosen = chosen.is_some();
+    if let Some(s) = chosen.or(snap.sessions.first()) {
+        let unknown = || tr("unknown");
+        v.session = s.session_id.clone();
+        v.session_title = trf("Session {}", &[&short_id(&s.session_id)]);
+        v.session_facts = vec![
+            (tr("Model"), s.model.clone().unwrap_or_else(unknown)),
+            (tr("Effort"), s.effort.clone().unwrap_or_else(unknown)),
+            (tr("Context"), s.context.map(compact).unwrap_or_else(unknown)),
+            (tr("Compactions"), s.compactions.to_string()),
+            (tr("Tokens"), tokens_of(&s.all_usage())),
+            (tr("Estimated cost"), crate::costs::label(crate::costs::session(s))),
+        ];
         v.agents = s.agents.iter().enumerate().map(|(i, a)| agent_row(i, a, graph)).collect();
     }
-    let (b, a, ok) = snap.verdicts.iter().fold((0, 0, 0), |(b, a, ok), x| match x.decision.as_str() {
-        "block" => (b + 1, a, ok),
-        "ask" => (b, a + 1, ok),
-        _ => (b, a, ok + 1),
-    });
-    v.verdict_summary = trf("{} blocked · {} asked · {} allowed", &[&b, &a, &ok]);
-    v.verdicts = snap
-        .verdicts
-        .iter()
-        .rev()
-        .take(20)
-        .map(|x| VerdictRow { hook: x.hook.clone(), event: x.event.clone(), decision: x.decision.clone(), when: ago(x.at, snap.now) })
-        .collect();
+    let rows = verdict_rows(snap);
+    v.verdicts = table::view(&rows, &state.verdicts, table::PAGE_SIZE);
+    v.verdict_chips = chips(&rows, &state.verdicts.filter, tr("All"), &decisions());
+    // The timeline is of the newest session: not beside another one.
+    let newest = snap.sessions.first().is_some_and(|s| s.session_id == v.session);
     v.lanes = timeline::lanes(snap, 60 * 60 * 1000)
         .into_iter()
+        .filter(|_| newest)
         .map(|l| LaneRow {
             label: l.label,
             kind: match l.kind {
@@ -342,6 +432,18 @@ impl PageView for Page {
     fn update(state: &mut State, msg: Msg, snap: &Snapshot, env: &Env) {
         let root = snap.root.as_path();
         let r = match msg {
+            Msg::Show(t) => {
+                state.tab = t;
+                Ok(())
+            }
+            Msg::SessionTable(m) => {
+                state.sessions.update(m);
+                Ok(())
+            }
+            Msg::VerdictTable(m) => {
+                state.verdicts.update(m);
+                Ok(())
+            }
             Msg::Enable => act::tracker::set_enabled(root, true),
             Msg::Disable => {
                 state.task = None;
@@ -417,6 +519,14 @@ impl PageView for Page {
             ("normal", || preset(true, Some(sample()))),
             ("error", || Page::placeholder(Placeholder::Failed(tr("This folder has no .claude/ folder, so there is no harness to watch.")))),
             ("waiting", || preset(true, None)),
+            ("nothing", || preset(true, Some(ActSnapshot { sessions: Vec::new(), verdicts: Vec::new(), has_hook_log: false, ..sample() }))),
+            ("idle", || {
+                let mut snap = sample();
+                snap.sessions.remove(0);
+                snap.verdicts.clear();
+                preset(true, Some(snap))
+            }),
+            ("verdicts", || View { tab: Tab::Verdicts, ..preset(true, Some(sample())) }),
             ("task", || {
                 let mut v = preset(true, Some(sample()));
                 v.show_text = true;
@@ -527,12 +637,46 @@ mod tests {
         assert_eq!(off.sources.len(), 4);
         let on = preset(true, Some(sample()));
         assert_eq!(on.status, Status::Normal);
-        assert_eq!(on.sessions.len(), 2);
-        assert_eq!(on.sessions[1].cost, tr("unknown"), "a model without a price costs unknown");
-        assert!(on.sessions[0].cost.starts_with('$'));
+        let sessions: Vec<_> = on.sessions.lines.iter().map(|l| l.cells.clone()).collect();
+        assert_eq!(sessions.len(), 2);
+        assert_eq!(sessions[1][5], tr("unknown"), "a model without a price costs unknown");
+        assert!(sessions[0][5].starts_with('$'));
         assert_eq!(on.agents.len(), 3);
-        assert_eq!(on.agents[0].tools, "Read 14 · Grep 6 · Bash 2");
-        assert_eq!(on.verdict_summary, trf("{} blocked · {} asked · {} allowed", &[&1, &1, &2]));
+        assert_eq!(on.agents[0].tools, "Read 14 \u{b7} Grep 6 \u{b7} Bash 2");
+        assert_eq!(on.verdict_chips.iter().map(|c| (c.key.as_str(), c.count)).collect::<Vec<_>>(), [("", 4), ("block", 1), ("ask", 1), ("allow", 2)]);
+        assert_eq!((on.live, on.running, on.nothing), (1, 1, false));
         assert!(!on.lanes.is_empty());
+    }
+
+    #[test]
+    fn nothing_yet_and_nothing_running_are_two_different_things() {
+        let named = |n: &str| Page::presets().iter().find(|p| p.0 == n).unwrap().1();
+        let none = named("nothing");
+        assert!(none.status == Status::Normal && none.nothing && none.live == 0 && none.last_seen.is_empty());
+        let idle = named("idle");
+        assert!(!idle.nothing && idle.live == 0 && !idle.last_seen.is_empty());
+        assert_eq!(named("waiting").status, Status::Waiting);
+    }
+
+    /// Forty sessions and 120 verdicts, all of them there: the newest first, amounts by value.
+    #[test]
+    fn a_long_history_is_paged_and_sorts_by_time_and_amount() {
+        let snap = crate::testkit::large::activity();
+        let mut c = Config::default();
+        c.repos.insert(crate::paths::root_id(&snap.root), crate::config::RepoPrefs { path: snap.root.clone(), activity: true, ..Default::default() });
+        let view = |st: &State| build_inner(&snap.root, None, Some(&snap), st, &c, &|_| Vec::new());
+        let mut st = State::default();
+        let v = view(&st);
+        assert_eq!((v.sessions.total, v.verdicts.total, v.verdicts.pages), (40, 120, 3));
+        assert_eq!(v.sessions.lines[0].key, snap.sessions[0].session_id, "the live one is not first");
+        assert_eq!(v.verdicts.lines[0].key, "119", "the newest verdict is not first");
+        assert!(v.session == snap.sessions[0].session_id && !v.chosen);
+        st.sessions.update(table::Msg::Sort(4));
+        let v = view(&st);
+        let of = |key: &str| total(&snap.sessions.iter().find(|s| s.session_id == key).unwrap().all_usage());
+        assert!(v.sessions.lines.iter().map(|l| of(&l.key)).is_sorted(), "tokens sort as text");
+        st.selected = snap.sessions[7].session_id.clone();
+        let v = view(&st);
+        assert!(v.chosen && v.agents.len() == snap.sessions[7].agents.len());
     }
 }

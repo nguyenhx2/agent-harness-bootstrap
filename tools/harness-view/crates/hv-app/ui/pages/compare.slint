@@ -2,17 +2,17 @@
 // folders, then what differs that matters, then every difference in the shared table, and the open
 // one with both sides next to each other. Filled from hv_core::view::compare. It only reads.
 
-import { Palette, LineEdit, CheckBox, Spinner } from "std-widgets.slint";
+import { Spinner } from "std-widgets.slint";
 import { ScrollView } from "../common/scroll.slint";
 import { Theme, Motion } from "../common/theme.slint";
 import { PageHeader } from "../common/page.slint";
-import { Btn, ActBtn, RowAction } from "../common/button.slint";
+import { Btn, ActBtn } from "../common/button.slint";
 import { InfoBar } from "../common/infobar.slint";
 import { Icon } from "../common/icon.slint";
 import { TipTrigger } from "../common/tip.slint";
-import { CountChip, StatusPill } from "../common/chip.slint";
+import { StatusPill } from "../common/chip.slint";
 import { Picker, ChoiceItem } from "../common/picker.slint";
-import { DataTable, TableLine } from "../common/table.slint";
+import { TablePane, TableData, DetailPane, Tick } from "../common/tablepane.slint";
 import { DiffView, DiffRow } from "../parts/editors.slint";
 import { WindowSize } from "../globals.slint";
 
@@ -41,14 +41,6 @@ export struct CompareHighlight {
     tone: string,
 }
 
-export struct CompareChip {
-    key: string,
-    label: string,
-    means: string,
-    count: int,
-    on: bool,
-}
-
 export struct ComparePart {
     label: string,
     text: string,
@@ -74,23 +66,13 @@ export global CompareState {
     in property <string> summary;
     in property <string> score-difference;
     in property <[CompareHighlight]> highlights;
-    in property <[CompareChip]> chips;
     // The chosen state in a sentence.
     in property <string> means;
     in property <[ChoiceItem]> domains;
     in property <string> domain;
     in property <bool> everything;
     in property <string> empty-text;
-    in-out property <string> search;
-    in property <[TableLine]> table-lines;
-    in property <[string]> table-widest;
-    in property <bool> table-grouped;
-    in property <int> table-sort: -1;
-    in property <bool> table-descending;
-    in property <int> table-page;
-    in property <int> table-pages: 1;
-    in property <int> table-total;
-    in property <int> table-matched;
+    in property <TableData> table;
     // The open row.
     in property <bool> has-detail;
     in property <string> detail-key;
@@ -117,13 +99,7 @@ export global CompareState {
     callback set-everything(bool);
     callback select(string);
     callback copy();
-    callback table-filter(string);
-    callback table-searched(string);
-    callback table-group(bool);
-    callback table-sort-by(int);
-    callback table-fold(string);
-    callback table-show-page(int);
-    callback table-clear();
+    callback ask(string, string);
 }
 
 component Card inherits Rectangle {
@@ -274,99 +250,48 @@ component Summary inherits Card {
     }
 }
 
-component Search inherits LineEdit {
-    text <=> CompareState.search;
-    placeholder-text: @tr("Search the differences");
-    accessible-label: @tr("Search the differences");
-    edited(t) => { CompareState.table-searched(t); }
-}
-
-component Identical inherits CheckBox {
-    property <bool> on: CompareState.everything;
-    horizontal-stretch: 0;
-    text: @tr("Show what is identical");
-    checked: on;
-    changed on => { self.checked = self.on; }
-    toggled => { CompareState.set-everything(self.checked); }
-}
-
-component Group inherits CheckBox {
-    property <bool> on: CompareState.table-grouped;
-    horizontal-stretch: 0;
-    text: @tr("Group by kind");
-    checked: on;
-    changed on => { self.checked = self.on; }
-    toggled => { CompareState.table-group(self.checked); }
-}
-
-component Filters inherits VerticalLayout {
-    in property <bool> stack;
-    vertical-stretch: 0;
-    spacing: Theme.space-3;
-    FlexboxLayout {
-        spacing: Theme.space-2;
-        for c in CompareState.chips: CountChip {
-            text: c.label;
-            count: c.count;
-            on: c.on;
-            tip: c.means;
-            clicked => { CompareState.table-filter(c.key); }
-        }
-    }
-    if CompareState.means != "": Text {
-        text: CompareState.means;
-        color: Theme.muted-text;
-        wrap: word-wrap;
-    }
-    if root.stack: Search { }
-    HorizontalLayout {
-        spacing: Theme.space-4;
-        alignment: root.stack ? start : stretch;
-        if !root.stack: Search { horizontal-stretch: 1; }
-        Picker {
-            horizontal-stretch: 0;
-            label: @tr("Kind");
-            choices: CompareState.domains;
-            value: CompareState.domain;
-            searchable: false;
-            chosen(v) => { CompareState.set-domain(v); }
-        }
-        if !root.stack: Identical { }
-        if !root.stack: Group { }
-    }
-    if root.stack: FlexboxLayout {
-        spacing: Theme.space-3;
-        Identical { }
-        Group { }
-    }
-}
-
-component Differences inherits DataTable {
+// The list: its counts, its search, and what else narrows it.
+component Differences inherits TablePane {
     label: @tr("Differences");
+    search-hint: @tr("Search the differences");
+    group-text: @tr("Group by kind");
+    empty-text: CompareState.empty-text;
+    data: CompareState.table;
     columns: [
         { title: @tr("Name"), gives: true },
-        { title: @tr("What is compared") },
+        { title: @tr("What is compared"), gives: WindowSize.width < Theme.narrow-below },
         { title: @tr("State"), mark: "state" },
         { title: "A · " + CompareState.a.name, gives: true, hide-below: 720px },
         { title: "B · " + CompareState.b.name, gives: true, hide-below: 720px },
     ];
-    widest: CompareState.table-widest;
-    lines: CompareState.table-lines;
-    grouped: CompareState.table-grouped;
-    sort: CompareState.table-sort;
-    descending: CompareState.table-descending;
-    page: CompareState.table-page;
-    pages: CompareState.table-pages;
-    total: CompareState.table-total;
-    matched: CompareState.table-matched;
-    empty-text: CompareState.empty-text;
     opens: true;
     open-key: CompareState.detail-key;
+    menu: "row";
+    ask(what, value) => { CompareState.ask(what, value); }
     open(k) => { CompareState.select(k); }
-    sort-by(i) => { CompareState.table-sort-by(i); }
-    fold(k) => { CompareState.table-fold(k); }
-    show-page(n) => { CompareState.table-show-page(n); }
-    clear => { CompareState.table-clear(); }
+    FlexboxLayout {
+        spacing-horizontal: Theme.space-4;
+        spacing-vertical: Theme.space-2;
+        cross-axis-alignment: center;
+        Picker {
+            label: @tr("Kind");
+            choices: CompareState.domains;
+            value: CompareState.domain;
+            searchable: false;
+            min-width: self.preferred-width;
+            chosen(v) => { CompareState.set-domain(v); }
+        }
+        Tick {
+            text: @tr("Show what is identical");
+            on: CompareState.everything;
+            toggled => { CompareState.set-everything(self.checked); }
+        }
+        if CompareState.means != "": Text {
+            text: CompareState.means;
+            color: Theme.muted-text;
+            wrap: word-wrap;
+        }
+    }
 }
 
 // One side of the open row.
@@ -447,53 +372,24 @@ component Sides inherits VerticalLayout {
 }
 
 // The open row in full: beside the list in a wide window, in its place otherwise.
-component Difference inherits VerticalLayout {
+component Difference inherits DetailPane {
     in property <bool> stack;
-    in property <bool> beside;
-    spacing: Theme.space-3;
-    alignment: start;
-    if !root.beside: HorizontalLayout {
-        alignment: start;
-        Btn {
-            icon: @image-url("../icons/chevron-left.svg");
-            text: @tr("Back to the list");
-            clicked => { CompareState.select(""); }
-        }
-    }
+    title: CompareState.detail-title;
+    close => { CompareState.select(""); }
     HorizontalLayout {
         spacing: Theme.space-3;
-        VerticalLayout {
+        Text {
+            text: CompareState.detail-about;
+            color: Theme.muted-text;
+            wrap: word-wrap;
+            vertical-alignment: center;
             horizontal-stretch: 1;
-            spacing: Theme.space-1;
-            Text {
-                text: CompareState.detail-title;
-                font-size: Theme.text-subtitle;
-                font-weight: Theme.weight-strong;
-                wrap: word-wrap;
-            }
-            Text {
-                text: CompareState.detail-about;
-                color: Theme.muted-text;
-                wrap: word-wrap;
-            }
         }
-        VerticalLayout {
-            alignment: start;
-            horizontal-stretch: 0;
-            RowAction {
-                icon: @image-url("../icons/clipboard-document.svg");
-                label: @tr("Copy this difference as text");
-                clicked => { CompareState.copy(); }
-            }
-        }
-        if root.beside: VerticalLayout {
-            alignment: start;
-            horizontal-stretch: 0;
-            RowAction {
-                icon: @image-url("../icons/x-mark.svg");
-                label: @tr("Close");
-                clicked => { CompareState.select(""); }
-            }
+        ActBtn {
+            icon: @image-url("../icons/clipboard-document.svg");
+            text: @tr("Copy");
+            tip: @tr("Copy this difference as text");
+            clicked => { CompareState.copy(); }
         }
     }
     FlexboxLayout {
@@ -520,32 +416,44 @@ component Difference inherits VerticalLayout {
     if CompareState.diff.length > 0: DiffView { rows: CompareState.diff; }
 }
 
+// What is wrong with what is shown: the same folder twice, a folder that changed or is gone.
+component Notices inherits VerticalLayout {
+    vertical-stretch: 0;
+    spacing: Theme.space-2;
+    for n in CompareState.notices: InfoBar {
+        severity: n.tone;
+        title: n.title;
+        message: n.message;
+        action-text: n.refresh ? @tr("Read both again") : "";
+        action => { CompareState.read-again(); }
+    }
+}
+
 export component ComparePage inherits Rectangle {
     property <bool> stack: WindowSize.width < 760px;
     property <bool> beside: WindowSize.width >= 1360px;
     property <bool> compared: CompareState.status == 2;
     // The open row takes the page where there is no room beside the list.
     property <bool> alone: compared && CompareState.has-detail && !beside;
-    changed alone => { view.content-y = 0px; }
-    view := ScrollView {
+    if root.alone: VerticalLayout {
+        padding: WindowSize.page-pad;
+        spacing: Theme.space-4;
+        if CompareState.notices.length > 0: Notices { }
+        Difference { back: true; stack: root.stack; }
+    }
+    if !root.alone: ScrollView {
         content-width: self.visible-width;
         VerticalLayout {
             padding: WindowSize.page-pad;
             spacing: Theme.space-4;
-            alignment: root.compared && !root.alone ? stretch : start;
-            if !root.alone: PageHeader {
+            alignment: root.compared ? stretch : start;
+            PageHeader {
                 vertical-stretch: 0;
                 title: @tr("Compare");
                 subtitle: @tr("What differs between the harnesses of two folders. Both are only read, and nothing is written.");
             }
-            if !root.alone: Sources { stack: root.stack; }
-            for n in CompareState.notices: InfoBar {
-                severity: n.tone;
-                title: n.title;
-                message: n.message;
-                action-text: n.refresh ? @tr("Read both again") : "";
-                action => { CompareState.read-again(); }
-            }
+            Sources { stack: root.stack; }
+            if CompareState.notices.length > 0: Notices { }
             if !root.compared: Card {
                 VerticalLayout {
                     padding: Theme.space-5;
@@ -564,27 +472,13 @@ export component ComparePage inherits Rectangle {
                     }
                 }
             }
-            if root.compared && !root.alone: Summary { }
-            if root.compared && !root.alone: Filters { stack: root.stack; }
-            if root.compared && !root.alone: HorizontalLayout {
+            if root.compared: Summary { }
+            if root.compared: HorizontalLayout {
                 vertical-stretch: 1;
                 spacing: Theme.space-4;
                 Differences { horizontal-stretch: 1; preferred-width: 0px; }
-                if CompareState.has-detail: Rectangle {
-                    preferred-width: 0px;
-                    horizontal-stretch: 1;
-                    side := ScrollView {
-                        content-width: self.visible-width;
-                        VerticalLayout {
-                            alignment: start;
-                            // Clear of the scroll bar.
-                            padding-right: Theme.space-3;
-                            Difference { beside: true; }
-                        }
-                    }
-                }
+                if CompareState.has-detail: Difference { horizontal-stretch: 1; preferred-width: 0px; }
             }
-            if root.alone: Difference { stack: root.stack; }
         }
     }
 }

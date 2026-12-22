@@ -2,6 +2,7 @@
 //! section 7). Stubs of the skeleton slice: `activity` (C3), `ops` (B3), `update` (C1); `skills` (C2).
 
 pub mod activity;
+pub mod clipboard;
 pub mod compare;
 pub mod ops;
 pub mod skills;

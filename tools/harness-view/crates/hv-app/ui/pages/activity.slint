@@ -1,14 +1,18 @@
 // The Activity page (slice C3, ADR 0005). Off for the repository: what would be read, with the
-// real paths, and one Enable button. On: sessions, the selected session's agents, hook verdicts
-// and a timeline. Filled from hv_core::view::activity; everything shown is plain text.
+// real paths, and one button that turns it on. On: whether anything runs now, the sessions as a
+// table with the selected one beside it, and the hook verdicts as a table. Filled from
+// hv_core::view::activity; everything shown is plain text.
 
-import { Palette } from "std-widgets.slint";
+import { Palette, Spinner } from "std-widgets.slint";
 import { ScrollView } from "../common/scroll.slint";
 import { Theme } from "../common/theme.slint";
 import { PageHeader, AboutCard } from "../common/card.slint";
-import { Btn } from "../common/button.slint";
+import { Btn, ActBtn } from "../common/button.slint";
 import { InfoBar } from "../common/infobar.slint";
-import { StatusPill, FilterChip } from "../common/chip.slint";
+import { StatusPill } from "../common/chip.slint";
+import { Icon } from "../common/icon.slint";
+import { PaneSplitter } from "../common/splitter.slint";
+import { TableData, TablePane, PageTabs, DetailPane, EmptyNote, Fact, Facts } from "../common/tablepane.slint";
 import { WindowSize } from "../globals.slint";
 import { ActLane, ActBar, ActMark, Timeline } from "../activity/timeline.slint";
 
@@ -17,18 +21,6 @@ export { ActLane, ActBar, ActMark }
 export struct ActSource {
     label: string,
     path: string,
-}
-
-export struct ActSession {
-    id: string,
-    short: string,
-    selected: bool,
-    live: bool,
-    model: string,
-    when: string,
-    agents: string,
-    tokens: string,
-    cost: string,
 }
 
 export struct ActAgent {
@@ -46,26 +38,30 @@ export struct ActAgent {
     has-task: bool,
 }
 
-export struct ActVerdict {
-    hook: string,
-    event: string,
-    decision: string,
-    when: string,
-}
-
 export global ActivityState {
     in property <bool> ready;
     // 0 loading, 1 no repository, 2 off, 3 waiting, 4 normal, 5 error.
     in property <int> status;
     in property <string> message;
     in property <[ActSource]> sources;
-    in property <[ActSession]> sessions;
+    // 0 sessions, 1 hook verdicts.
+    in property <int> tab;
+    // Nothing was recorded for this repository yet.
+    in property <bool> nothing;
+    // The sessions open now and the agents at work in them; when the last one was seen.
+    in property <int> live;
+    in property <int> running;
+    in property <string> last-seen;
+    in property <TableData> sessions;
+    // The session beside the table; `chosen`: by the user, so a narrow window shows it.
+    in property <string> session;
+    in property <bool> chosen;
     in property <string> session-title;
-    in property <string> session-summary;
+    in property <[Fact]> session-facts;
     in property <[ActAgent]> agents;
-    in property <string> verdict-summary;
-    in property <[ActVerdict]> verdicts;
+    in property <TableData> verdicts;
     in property <bool> has-hook-log;
+    in-out property <length> pane-w: 480px;
     in property <[ActLane]> lanes;
     in property <[string]> notices;
     in property <bool> show-text;
@@ -74,11 +70,14 @@ export global ActivityState {
     callback enable();
     callback disable();
     callback select(string);
+    callback show-tab(int);
+    callback ask(string, string);
+    callback ask-verdicts(string, string);
     callback show-task(int);
     callback hide-task();
 }
 
-component Fact inherits VerticalLayout {
+component AgentFact inherits VerticalLayout {
     in property <string> label;
     in property <string> value;
     spacing: 2px;
@@ -109,6 +108,7 @@ component AgentItem inherits Rectangle {
             Text {
                 text: root.item.name;
                 font-size: Theme.text-body;
+                wrap: word-wrap;
                 font-weight: 600;
                 vertical-alignment: center;
             }
@@ -129,11 +129,11 @@ component AgentItem inherits Rectangle {
         // Facts wrap between each other when the row runs out, never inside one.
         FlexboxLayout {
             spacing: 16px;
-            Fact { label: @tr("Model"); value: root.item.model; }
-            Fact { label: @tr("Effort"); value: root.item.effort; }
-            Fact { label: @tr("Tokens"); value: root.item.tokens; }
-            Fact { label: @tr("Context"); value: root.item.context; }
-            Fact { label: @tr("Estimated cost"); value: root.item.cost; }
+            AgentFact { label: @tr("Model"); value: root.item.model; }
+            AgentFact { label: @tr("Effort"); value: root.item.effort; }
+            AgentFact { label: @tr("Tokens"); value: root.item.tokens; }
+            AgentFact { label: @tr("Context"); value: root.item.context; }
+            AgentFact { label: @tr("Estimated cost"); value: root.item.cost; }
         }
         Text {
             text: root.item.tools;
@@ -153,7 +153,6 @@ component AgentItem inherits Rectangle {
 }
 
 component OptIn inherits VerticalLayout {
-    in property <bool> stack;
     spacing: 16px;
     AboutCard {
         title: @tr("Activity is off for this repository");
@@ -189,154 +188,194 @@ component OptIn inherits VerticalLayout {
     }
 }
 
-component ActivityHeader inherits PageHeader {
-    title: @tr("Activity");
-    subtitle: @tr("Sessions, agents, tools and hook verdicts of this repository, read from this machine only");
+// Whether anything runs now, in one line.
+component NowBar inherits Rectangle {
+    property <bool> on: ActivityState.live > 0;
+    vertical-stretch: 0;
+    border-radius: Theme.radius-card;
+    border-width: 1px;
+    border-color: Theme.stroke;
+    background: on ? Theme.info-success-bg : Theme.info-neutral-bg;
+    accessible-role: text;
+    accessible-label: words.text;
+    HorizontalLayout {
+        padding: Theme.space-3;
+        padding-left: Theme.space-4;
+        spacing: Theme.space-3;
+        Icon {
+            cross-axis-self-alignment: center;
+            tint: root.on ? Theme.success : Theme.muted-text;
+            source: root.on ? @image-url("../icons/bolt.svg") : @image-url("../icons/clock.svg");
+        }
+        words := Text {
+            text: !root.on ? @tr("Nothing is running. The last activity was {}.", ActivityState.last-seen)
+                : @tr("{n} session is running" | "{n} sessions are running" % ActivityState.live) + (ActivityState.running > 0 ? ", " + @tr("{n} agent at work" | "{n} agents at work" % ActivityState.running) : "") + ".";
+            vertical-alignment: center;
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+            accessible-role: none;
+        }
+    }
 }
 
-component TurnOffBtn inherits Btn {
-    icon: @image-url("../icons/no-symbol.svg");
-    text: @tr("Turn off");
-    tip: @tr("Stops reading and deletes what was kept for this repository");
-    clicked => { ActivityState.disable(); }
+component SessionDetail inherits DetailPane {
+    title: ActivityState.session-title;
+    Facts { facts: ActivityState.session-facts; }
+    if ActivityState.lanes.length > 0: Timeline {
+        lanes: ActivityState.lanes;
+    }
+    if ActivityState.agents.length == 0: Text {
+        text: @tr("This session started no agents.");
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+    if ActivityState.task-text != "": AboutCard {
+        title: @tr("Task of {}", ActivityState.task-title);
+        Text {
+            text: ActivityState.task-text;
+            wrap: word-wrap;
+        }
+        Text {
+            text: @tr("Read from the transcript just now; not kept anywhere.");
+            font-size: Theme.text-caption;
+            color: Theme.muted-text;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            alignment: start;
+            Btn {
+                text: @tr("Hide");
+                clicked => { ActivityState.hide-task(); }
+            }
+        }
+    }
+    for a in ActivityState.agents: AgentItem {
+        item: a;
+        show-text: ActivityState.show-text;
+    }
+}
+
+component Sessions inherits HorizontalLayout {
+    property <bool> beside: WindowSize.width >= Theme.wide-from;
+    property <bool> open: ActivityState.session != "" && (root.beside || ActivityState.chosen);
+    if !root.open || root.beside: TablePane {
+        horizontal-stretch: 1;
+        data: ActivityState.sessions;
+        label: @tr("Sessions");
+        search-hint: @tr("Search the sessions");
+        empty-text: @tr("No Claude Code session of this repository was found yet.");
+        columns: [
+            { title: @tr("Session") },
+            { title: @tr("Last seen"), mark: "state" },
+            { title: @tr("Model"), gives: true, hide-below: 460px },
+            { title: @tr("Agents"), hide-below: 560px },
+            { title: @tr("Tokens"), hide-below: 700px },
+            { title: @tr("Estimated cost"), hide-below: 700px },
+        ];
+        opens: true;
+        open-key: root.open ? ActivityState.session : "";
+        menu: "row";
+        ask(what, value) => { ActivityState.ask(what, value); }
+        open(k) => { ActivityState.select(k); }
+    }
+    if root.open && root.beside: PaneSplitter {
+        pane-w <=> ActivityState.pane-w;
+        min-w: 320px;
+        max-w: root.width * 0.6;
+        tip: @tr("Drag to resize the details");
+    }
+    if root.open: SessionDetail {
+        width: root.beside ? min(ActivityState.pane-w, root.width * 0.6) : root.width;
+        back: !root.beside;
+        can-close: !root.beside;
+        close => { ActivityState.select(""); }
+    }
+}
+
+component On inherits VerticalLayout {
+    spacing: Theme.space-3;
+    for n in ActivityState.notices: Text {
+        text: n;
+        font-size: Theme.text-caption;
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+    if ActivityState.nothing: EmptyNote {
+        vertical-stretch: 0;
+        title: @tr("Nothing yet");
+        text: @tr("Activity is on, and no Claude Code session of this repository was found. Start one in this folder: it shows here by itself, with its agents, tokens and hook verdicts.");
+    }
+    if ActivityState.nothing: Rectangle { vertical-stretch: 1; }
+    if !ActivityState.nothing && ActivityState.last-seen != "": NowBar { }
+    if !ActivityState.nothing: PageTabs {
+        tabs: [
+            { text: @tr("Sessions"), count: ActivityState.sessions.total },
+            { text: @tr("Hook verdicts"), count: ActivityState.verdicts.total },
+        ];
+        current: ActivityState.tab;
+        show(i) => { ActivityState.show-tab(i); }
+    }
+    if !ActivityState.nothing && ActivityState.tab == 0: Sessions { vertical-stretch: 1; }
+    if !ActivityState.nothing && ActivityState.tab == 1: TablePane {
+        vertical-stretch: 1;
+        data: ActivityState.verdicts;
+        label: @tr("Hook verdicts");
+        search-hint: @tr("Search the verdicts");
+        empty-text: ActivityState.has-hook-log ? @tr("No hook has decided anything yet.") : @tr("This repository keeps no log of its hook verdicts.");
+        columns: [
+            { title: @tr("Hook"), gives: true },
+            { title: @tr("Decision"), mark: "state" },
+            { title: @tr("Event"), hide-below: 480px },
+            { title: @tr("When") },
+        ];
+        menu: "row";
+        ask(what, value) => { ActivityState.ask-verdicts(what, value); }
+    }
 }
 
 export component ActivityPage inherits Rectangle {
-    property <bool> stack: WindowSize.width < 760px;
-    ScrollView {
-        VerticalLayout {
-            padding: root.stack ? 16px : 24px;
-            spacing: 16px;
-            alignment: start;
-            // Narrow: the button goes under the header, so the subtitle keeps the full width.
-            if !root.stack: HorizontalLayout {
-                spacing: 12px;
-                ActivityHeader { horizontal-stretch: 1; }
-                if ActivityState.status >= 3 && ActivityState.status <= 4: VerticalLayout {
-                    alignment: start;
-                    horizontal-stretch: 0;
-                    TurnOffBtn { }
-                }
-            }
-            if root.stack: ActivityHeader { }
-            if root.stack && ActivityState.status >= 3 && ActivityState.status <= 4: HorizontalLayout {
-                alignment: start;
-                TurnOffBtn { }
-            }
-            if ActivityState.status == 0: Text {
-                text: @tr("Opening the repository...");
-                color: Theme.muted-text;
-            }
-            if ActivityState.status == 1 || ActivityState.status == 5: InfoBar {
-                stacked: root.stack;
-                severity: ActivityState.status == 5 ? "critical" : "informational";
-                title: ActivityState.message;
-            }
-            if ActivityState.status == 2: OptIn {
-                stack: root.stack;
-            }
-            if ActivityState.status == 3: Text {
-                text: @tr("Reading this repository's activity...");
-                color: Theme.muted-text;
-            }
-            if ActivityState.status == 4: VerticalLayout {
-                spacing: 16px;
-                for n in ActivityState.notices: Text {
-                    text: n;
-                    font-size: Theme.text-caption;
-                    color: Theme.muted-text;
-                    wrap: word-wrap;
-                }
-                if ActivityState.sessions.length == 0: Text {
-                    text: @tr("No Claude Code session of this repository was found yet.");
-                    color: Theme.muted-text;
-                    wrap: word-wrap;
-                }
-                if ActivityState.sessions.length > 0: AboutCard {
-                    title: @tr("Sessions");
-                    FlexboxLayout {
-                        spacing: 8px;
-                        for s in ActivityState.sessions: FilterChip {
-                            text: s.short + " · " + s.when + (s.live ? " · " + @tr("live") : "");
-                            no-count: true;
-                            has-dot: s.live;
-                            dot: Theme.success;
-                            selected: s.selected;
-                            clicked => { ActivityState.select(s.id); }
-                        }
-                    }
-                }
-                if ActivityState.session-title != "": AboutCard {
-                    title: ActivityState.session-title;
-                    Text {
-                        text: ActivityState.session-summary;
-                        font-size: Theme.text-body;
-                        wrap: word-wrap;
-                    }
-                    if ActivityState.lanes.length > 0: Timeline {
-                        lanes: ActivityState.lanes;
-                    }
-                    if ActivityState.agents.length == 0: Text {
-                        text: @tr("This session started no agents.");
-                        color: Theme.muted-text;
-                    }
-                    for a in ActivityState.agents: AgentItem {
-                        item: a;
-                        show-text: ActivityState.show-text;
-                    }
-                }
-                if ActivityState.task-text != "": AboutCard {
-                    title: @tr("Task of {}", ActivityState.task-title);
-                    Text {
-                        text: ActivityState.task-text;
-                        wrap: word-wrap;
-                    }
-                    Text {
-                        text: @tr("Read from the transcript just now; not kept anywhere.");
-                        font-size: Theme.text-caption;
-                        color: Theme.muted-text;
-                        wrap: word-wrap;
-                    }
-                    HorizontalLayout {
-                        alignment: start;
-                        Btn {
-                            text: @tr("Hide");
-                            clicked => { ActivityState.hide-task(); }
-                        }
-                    }
-                }
-                if ActivityState.has-hook-log: AboutCard {
-                    title: @tr("Hook verdicts");
-                    Text {
-                        text: ActivityState.verdict-summary;
-                        font-size: Theme.text-body;
-                        wrap: word-wrap;
-                    }
-                    for v in ActivityState.verdicts: HorizontalLayout {
-                        spacing: 12px;
-                        StatusPill {
-                            status: v.decision == "block" || v.decision == "error" ? "critical" : v.decision == "ask" || v.decision == "warn" ? "caution" : "success";
-                            label: v.decision;
-                            min-width: self.preferred-width;
-                        }
-                        Text {
-                            text: v.hook;
-                            font-size: Theme.text-body;
-                            font-family: Theme.mono-font;
-                            vertical-alignment: center;
-                            horizontal-stretch: 1;
-                            wrap: word-wrap;
-                        }
-                        Text {
-                            text: v.when;
-                            font-size: Theme.text-caption;
-                            color: Theme.muted-text;
-                            vertical-alignment: center;
-                            min-width: self.preferred-width;
-                        }
-                    }
-                }
+    VerticalLayout {
+        padding: WindowSize.page-pad;
+        spacing: Theme.space-4;
+        PageHeader {
+            title: @tr("Activity");
+            subtitle: @tr("Sessions, agents, tools and hook verdicts of this repository, read from this machine only");
+            if ActivityState.status >= 3 && ActivityState.status <= 4: Btn {
+                icon: @image-url("../icons/no-symbol.svg");
+                text: @tr("Turn off");
+                tip: @tr("Stops reading and deletes what was kept for this repository");
+                clicked => { ActivityState.disable(); }
             }
         }
+        if ActivityState.status == 0 || ActivityState.status == 3: VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            spacing: Theme.space-3;
+            Spinner {
+                indeterminate: true;
+                width: 32px;
+                height: Theme.control-height;
+                x: (parent.width - self.width) / 2;
+            }
+            Text {
+                text: ActivityState.status == 0 ? @tr("Opening the repository...") : @tr("Reading this repository's activity...");
+                horizontal-alignment: center;
+            }
+        }
+        if ActivityState.status == 1 || ActivityState.status == 5: InfoBar {
+            severity: ActivityState.status == 5 ? "critical" : "informational";
+            title: ActivityState.message;
+        }
+        if ActivityState.status == 1 || ActivityState.status == 5: Rectangle { vertical-stretch: 1; }
+        if ActivityState.status == 2: ScrollView {
+            vertical-stretch: 1;
+            content-width: self.visible-width;
+            VerticalLayout {
+                alignment: start;
+                padding-right: Theme.space-3;
+                OptIn { }
+            }
+        }
+        if ActivityState.status == 4: On { vertical-stretch: 1; }
     }
 }

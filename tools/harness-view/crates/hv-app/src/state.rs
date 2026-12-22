@@ -1,7 +1,8 @@
 //! What the UI thread keeps between updates: the `VecModel`s each page's lists live in (set on
 //! the page's global once and then updated in place), and the generation each part last applied.
 
-use crate::{TabItem, AssessChange, AssessCategory, AssessFinding, AssessFix, AssessRule};
+use crate::{TabItem, AssessCategory, AssessFix, AssessRule};
+use crate::table::Table;
 use slint::{Model, VecModel};
 use hv_core::view::tabs::TabId;
 use std::cell::{Cell, RefCell};
@@ -45,8 +46,8 @@ impl<T: Clone + PartialEq + 'static> Rows<T> {
 pub struct AssessRows {
     pub categories: Rows<AssessCategory>,
     pub fix_first: Rows<AssessFix>,
-    pub findings: Rows<AssessFinding>,
-    pub changes: Rows<AssessChange>,
+    pub findings: Table,
+    pub changes: Table,
     pub rubric: Rows<AssessRule>,
     pub not_measured: Rows<slint::SharedString>,
 }

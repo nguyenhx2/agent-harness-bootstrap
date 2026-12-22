@@ -10,6 +10,8 @@ use crate::{ActionLook, Actions, AppWindow, Dialogs, Echo, HarnessState, MapsSta
 use crate::{jobs, tabs};
 use hv_core::i18n::{tr, trf};
 use hv_core::view::actions::{Act, Entry, Target, shortcut};
+use hv_core::prompt;
+use hv_core::view::assess::What;
 use hv_core::view::tabs::TabId;
 use hv_core::view::{Msg, PageId, editors};
 use slint::{ComponentHandle, Model};
@@ -246,7 +248,10 @@ pub fn run(ui: &AppWindow, e: &Entry) {
             hand(e.act, arg);
             said(ui, trf("Copied: {}", &[&arg]));
         }
-        Act::CopyFix | Act::CopyPrompt | Act::CopyRow => {
+        // Written by the worker, and said by a toast with how much is in it.
+        Act::CopyPrompt if prompt::known_rule(arg) => send(Cmd::CopyPrompt(What::Rule(arg.into()))),
+        Act::CopyPrompt => send(Cmd::CopyPrompt(What::One(arg.into()))),
+        Act::CopyFix | Act::CopyRow => {
             hand(e.act, arg);
             said(ui, tr("Copied"));
         }

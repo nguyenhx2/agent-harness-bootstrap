@@ -302,6 +302,8 @@ export component Picker inherits Rectangle {
                                 vertical-alignment: center;
                                 overflow: elide;
                                 horizontal-stretch: 1;
+                                // The detail gives way first.
+                                min-width: min(self.preferred-width, parent.width * 0.7);
                                 accessible-role: none;
                             }
                             if item.detail != "": Text {

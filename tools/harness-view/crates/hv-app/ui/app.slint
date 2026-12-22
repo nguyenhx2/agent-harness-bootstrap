@@ -42,6 +42,7 @@ import { UpdateDialog, UpdateDialogState } from "dialogs/update.slint";
 import { Pick } from "common/picker.slint";
 import { OpPlanDialog, OpPlanDialogState } from "dialogs/op-plan.slint";
 import { OpRunDialog, OpRunDialogState } from "dialogs/op-run.slint";
+import { PromptDialog, PromptDialogState } from "dialogs/prompt.slint";
 
 export { Theme, Motion, InputMode, Nav, Repo, Selection, Dialogs, Toasts, UpdateNews, DataFolder, TipHost }
 export { HarnessState, AssessState, PlanState, MapsState, ActivityState, OperationsState, SkillsState, SettingsState, AboutState, CompareState }
@@ -49,7 +50,7 @@ export { SettingsGeneralState, SettingsUpdatesState, SettingsActivityState, Sett
 export { GraphFit, GraphFrame }
 export { TabsState, Menus, Actions, Echo }
 export { RepoDialogState, ConfirmDialogState, Pick }
-export { UpdateDialogState, OpPlanDialogState, OpRunDialogState }
+export { UpdateDialogState, OpPlanDialogState, OpRunDialogState, PromptDialogState }
 
 export component AppWindow inherits Window {
     title: Repo.open ? @tr("{} - {}", Repo.name, Product.title) : Product.title;
@@ -196,6 +197,7 @@ export component AppWindow inherits Window {
     if Dialogs.open == "update": UpdateDialog { full: narrow; close => { Dialogs.open = ""; } }
     if Dialogs.open == "op-plan": OpPlanDialog { full: narrow; close => { Dialogs.open = ""; } }
     if Dialogs.open == "op-run": OpRunDialog { full: narrow; close => { Dialogs.open = ""; } }
+    if Dialogs.open == "prompt": PromptDialog { full: narrow; }
 
     // Toasts, newest at the bottom right.
     VerticalLayout {
@@ -207,6 +209,7 @@ export component AppWindow inherits Window {
             toast: t;
             narrow: narrow;
             dismiss => { Toasts.dismiss(i); }
+            action => { Toasts.act(i); }
         }
     }
 

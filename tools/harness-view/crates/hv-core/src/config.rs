@@ -38,6 +38,8 @@ pub struct Config {
     pub skills: SkillPrefs,
     /// How every graph draws its lines: "curved", "elbow", "rounded" or "straight".
     pub graph_lines: String,
+    /// The language of the prompts copied for an AI agent: "en" or "ja", whatever the window's is.
+    pub prompt_lang: String,
     /// Keyed by `paths::root_id`.
     pub repos: BTreeMap<String, RepoPrefs>,
 }
@@ -57,6 +59,7 @@ impl Default for Config {
             update: UpdatePrefs::default(),
             skills: SkillPrefs::default(),
             graph_lines: "curved".into(),
+            prompt_lang: "en".into(),
             repos: BTreeMap::new(),
         }
     }

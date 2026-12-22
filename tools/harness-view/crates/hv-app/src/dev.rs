@@ -12,6 +12,7 @@
 //! | `HV_DEV_OPEN=context:<x>,<y>:<kind>[:<key>]` | with a real folder: open the menu of that thing there |
 //! | `HV_DEV_OPEN=pages` | open the navigation of a narrow window |
 //! | `HV_DEV_TABS=<n>` or `marks` | with a preset: that many folders in the strip, or one of each mark |
+//! | `HV_DEV_OPEN=tab:<n>[:open]` | on Assess, Plan and Activity: that tab, and the first line of its table opened |
 //! | `HV_DEV_DATA_DIR=<text>` | show this as the data folder, so a picture names nobody's user folder |
 //!
 //! A preset fills the page from fixture data and starts no worker, so it never reads the machine.
@@ -25,7 +26,7 @@ use crate::state::UiState;
 use crate::{AppWindow, Dialogs, HarnessState, Nav, Repo, RepoDialogState, Selection, TabsState};
 use hv_core::view::PageId;
 use hv_core::view::tabs::{Tab, TabId};
-use slint::ComponentHandle;
+use slint::{ComponentHandle, Model};
 use std::path::PathBuf;
 
 #[derive(Debug, Default, Clone)]
@@ -212,6 +213,31 @@ pub fn snapshot_when_open(ui: &AppWindow, out: PathBuf) {
     });
 }
 
+/// `<n>` or `<n>:open` on the page on screen, asked for the way a click does.
+fn show_tab(ui: &AppWindow, tab: &str) {
+    let (n, open) = tab.split_once(':').map_or((tab, false), |(n, _)| (n, true));
+    let n: i32 = n.parse().unwrap_or(0);
+    let first = |t: crate::TableData| t.lines.iter().find(|l| open && !l.group).map(|l| l.key);
+    match PageId::from_index(ui.global::<Nav>().get_page()) {
+        Some(PageId::Assess) => {
+            let g = ui.global::<crate::AssessState>();
+            g.invoke_show_tab(n);
+            if let Some(k) = first(g.get_findings()) {
+                g.invoke_open(k);
+            }
+        }
+        Some(PageId::Plan) => {
+            let g = ui.global::<crate::PlanState>();
+            g.invoke_show_tab(n);
+            if let Some(k) = first(g.get_tasks()) {
+                g.invoke_open(k);
+            }
+        }
+        Some(PageId::Activity) => ui.global::<crate::ActivityState>().invoke_show_tab(n),
+        _ => {}
+    }
+}
+
 /// Write the window to `out` once it has been drawn, then quit.
 pub fn snapshot_later(ui: &AppWindow, out: PathBuf) {
     if let Some(open) = var("HV_DEV_OPEN") {
@@ -235,6 +261,9 @@ pub fn snapshot_later(ui: &AppWindow, out: PathBuf) {
             }
             if let Some(label) = open.strip_prefix("picker:") {
                 ui.global::<crate::Pick>().set_open_now(s(label));
+            }
+            if let Some(tab) = open.strip_prefix("tab:") {
+                show_tab(&ui, tab);
             }
         });
     }
