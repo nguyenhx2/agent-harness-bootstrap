@@ -161,15 +161,17 @@ def flag_sync() -> list[str]:
     intake = (ROOT / "harness-bootstrap/reference/intake.md").read_text(encoding="utf-8")
 
     def window(text: str, anchor: str, span: int) -> str:
+        # Asides in parentheses are dropped: "(needs ci)" beside another flag is not `ci` on the
+        # list, and it used to stand in for a flag that had gone missing from it.
         i = text.find(anchor)
-        return text[i:i + span] if i != -1 else ""
+        return re.sub(r"\([^()]*\)", "", text[i:i + span]) if i != -1 else ""
 
     # Each source states the set once, in its own shape. Search the enumeration rather than the
     # whole file: a flag mentioned in passing elsewhere is not the same as being on the list.
     sources = {
-        "manifest.json _comment": window(comment, "Flags:", 400),
-        "SKILL.md": window(skill, "Flags gate conditional assets", 500),
-        "intake.md": window(intake, "Flags are exactly:", 400),
+        "manifest.json _comment": window(comment, "Flags:", 800),
+        "SKILL.md": window(skill, "Flags gate conditional assets", 700),
+        "intake.md": window(intake, "Flags are exactly:", 520),
     }
 
     problems = []

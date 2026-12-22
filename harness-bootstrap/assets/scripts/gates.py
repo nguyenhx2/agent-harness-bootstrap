@@ -19,7 +19,8 @@ gate is not trusted until it has been seen to fail. `prove` runs each gate twice
   SKIP    its tool or project file is not here        install it; CI (`--require`) counts this
 
 Planted files are named `gates_prove*` / `gates-prove*` / `gatesprove/`, are never written over an
-existing file, and are removed afterwards. Each is recorded in .claude/state/gates-prove.json
+existing file, and are removed afterwards; Python tool caches go to a temporary folder (a compiler's
+own output, such as cargo's target/, stays where the project keeps it). Each plant is recorded in .claude/state/gates-prove.json
 before it is written, so a run killed half-way is cleaned up by the next run.
 
 Usage:
@@ -201,17 +202,24 @@ def tail(text: str, n: int = TAIL) -> str:
     return "\n".join(lines[-n:])
 
 
-def gate_env() -> dict[str, str]:
+def gate_env(scratch: str | None = None) -> dict[str, str]:
     env = dict(os.environ)
     # Non-interactive and plain: test runners leave watch mode, nothing waits on a prompt, and the
     # output a person reads is not full of colour codes.
     env.update({"CI": "true", "NO_COLOR": "1", "FORCE_COLOR": "0", "CARGO_TERM_COLOR": "never",
-                "PYTHONUTF8": "1",
-                "PYTHONIOENCODING": "utf-8"})
+                "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"})
+    if scratch:
+        # prove leaves the tree as it found it: Python tools keep their caches elsewhere, so no
+        # trace of a planted file stays in one.
+        env.update({"PYTHONDONTWRITEBYTECODE": "1",
+                    "RUFF_CACHE_DIR": str(Path(scratch) / "ruff"),
+                    "MYPY_CACHE_DIR": str(Path(scratch) / "mypy"),
+                    "PYTEST_ADDOPTS": (env.get("PYTEST_ADDOPTS", "")
+                                       + " -p no:cacheprovider").strip()})
     return env
 
 
-def execute(gate: Gate, root: Path) -> tuple[str, int, str]:
+def execute(gate: Gate, root: Path, scratch: str | None = None) -> tuple[str, int, str]:
     """-> ("ran" | "skip", exit code, output or the skip reason). A gate with `fail_on_output`
     fails when it prints anything to stdout: gofmt -l lists unformatted files and exits 0."""
     cwd = root / gate.cwd
@@ -224,7 +232,7 @@ def execute(gate: Gate, root: Path) -> tuple[str, int, str]:
     if exe is None:
         return "skip", 0, f"`{gate.cmd[0]}` was not found (not installed, or not on PATH)"
     try:
-        r = subprocess.run([exe, *gate.cmd[1:]], cwd=str(cwd), env=gate_env(),
+        r = subprocess.run([exe, *gate.cmd[1:]], cwd=str(cwd), env=gate_env(scratch),
                            stdin=subprocess.DEVNULL, capture_output=True, text=True,
                            encoding="utf-8", errors="replace", timeout=gate.timeout)
     except subprocess.TimeoutExpired:
@@ -270,8 +278,10 @@ def recover(root: Path) -> list[str]:
     except (OSError, ValueError):
         return [f"{JOURNAL_REL} is unreadable; check for leftover gates_prove files by hand"]
     for f in entry.get("files", []):
+        if not isinstance(f, dict) or not safe_rel(f.get("path")):
+            continue
         p = root / f["path"]
-        if not safe_rel(f.get("path")) or not p.is_file():
+        if not p.is_file():
             continue
         if sha(p.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")) == f["sha256"]:
             p.unlink()
@@ -280,7 +290,7 @@ def recover(root: Path) -> list[str]:
             notes.append(f"kept `{f['path']}`: it was planted by an interrupted prove but has been "
                          "edited since")
     for d in sorted(entry.get("dirs", []), key=len, reverse=True):
-        p = root / d
+        p = root / str(d)
         if safe_rel(d) and p.is_dir() and not any(p.iterdir()):
             p.rmdir()
     write_journal(root, None)
@@ -428,14 +438,19 @@ def indent(text: str) -> str:
 
 
 def prove_one(g: Gate, root: Path) -> Outcome:
-    how, code, out = execute(g, root)
+    with tempfile.TemporaryDirectory(prefix="gates-prove-", ignore_cleanup_errors=True) as td:
+        return _prove(g, root, td)
+
+
+def _prove(g: Gate, root: Path, scratch: str) -> Outcome:
+    how, code, out = execute(g, root, scratch)
     if how == "skip":
         return Outcome(g.id, "SKIP", out)
     if code != 0:
         return Outcome(g.id, "RED", f"exit {code} on the clean tree; prove needs a passing tree to "
                        "compare against", out)
     with Planted(g, root) as planted:
-        how, bad, out = execute(g, root)
+        how, bad, out = execute(g, root, scratch)
     names = ", ".join(planted)
     if how == "skip":
         return Outcome(g.id, "SKIP", out)
@@ -451,7 +466,7 @@ def prove_one(g: Gate, root: Path) -> Outcome:
 def cmd_prove(gates: list[Gate], root: Path, require: bool, fail_on: str, verbose: bool,
               as_json: bool) -> int:
     for note in recover(root):
-        print(f"  note: {note}")
+        print(f"  note: {note}", file=sys.stderr)  # stdout is JSON under --json
     results = []
     for g in gates:
         o = prove_one(g, root)

@@ -6,7 +6,7 @@ secret scan and SAST), this copies a small passing project from eval/fixtures/ga
 scaffolds a harness into it with the `ci` flag and that stack's flag, and runs the INSTALLED
 `.claude/scripts/gates.py prove` there. Every gate must come back PROVEN: green on the fixture as
 committed, red with its planted defect, and the red output must name the plant. DEAD or RED fails
-this check.
+this check, and so does a proof that leaves a file behind in the project it ran in.
 
 The gates call third-party tools (eslint, ruff, go, cargo, gitleaks, semgrep), and this
 repository installs nothing to run a check (repo-invariants.md section 1). So a stack whose tools
@@ -31,12 +31,14 @@ import argparse
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 
 import gate_prereq
+from check_integration import CI_VARS  # one set of `ci` scaffold vars for every gate
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCAFFOLD = ROOT / "harness-bootstrap" / "scripts" / "scaffold.py"
@@ -50,10 +52,6 @@ STACKS = {
     # secret scan and SAST belong to every harness with `ci`; the Python fixture carries them
     "any": ("python", None, "any"),
 }
-CI_VARS = {"CI_TS_DIR": ".", "CI_PY_DIR": ".", "CI_GO_DIR": ".", "CI_RUST_DIR": ".",
-           "CI_TS_INSTALL": "npm ci", "CI_PY_INSTALL": "python -m pip install -e .",
-           "GITLEAKS_VERSION": "8.30.1", "SEMGREP_VERSION": "1.190.0"}
-
 
 def base_vars() -> dict:
     sys.path.insert(0, str(ROOT / "eval"))
@@ -72,6 +70,13 @@ def scaffold(target: pathlib.Path, flags: list[str]) -> tuple[int, str]:
     r = subprocess.run([sys.executable, str(SCAFFOLD), "--target", str(target), "--vars", str(vf)],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     return r.returncode, r.stdout + r.stderr
+
+
+def files_of(target: pathlib.Path) -> set[str]:
+    """The project's files, less what its own compiler and package manager write there."""
+    own = {".git", "node_modules", "target"}
+    return {r.as_posix() for p in target.rglob("*") if p.is_file()
+            for r in [p.relative_to(target)] if not own & set(r.parts)} - {"Cargo.lock"}
 
 
 def prove(target: pathlib.Path, stack: str) -> tuple[int, dict]:
@@ -115,6 +120,11 @@ def run(stacks: list[str], work: pathlib.Path, install: bool, verbose: bool
             fails.append(f"[{stack}] {why}")
             continue
         _, out = prove(target, STACKS[stack][2])
+        # The scaffold proved the gates too, so this one look covers both runs.
+        left = sorted(f for f in files_of(target)
+                      if re.search(r"cache|gates[_-]?prove", f, re.I))
+        if left:
+            fails.append(f"[{stack}] prove left files behind: {left[:5]}")
         if not out["results"]:
             fails.append(f"[{stack}] gates.py prove gave no results: {out.get('error', '')}")
             continue

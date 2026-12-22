@@ -121,6 +121,8 @@ not passed.
   skills, board).
 - Each hook fires on this machine with a sample payload: block exits 2, pass exits 0 (in PowerShell
   read `$LASTEXITCODE`, never `$?`).
+- With `ci`: `python .claude/scripts/gates.py prove` reports no DEAD gate, and every SKIP is named to
+  the user ([`reference/gate-presets.md`](reference/gate-presets.md)).
 - One real task end to end: create, register, log a row, `/task-resume` it, then
   `python .claude/scripts/board-check.py` exits 0.
 - The maps, only where they apply: `code-graph.py` (on request; it writes the module-boundary map only
