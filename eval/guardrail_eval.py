@@ -3204,14 +3204,22 @@ def run_hook_log_suite(workdir: pathlib.Path, flavor: str,
         pr = subprocess.run(argv("protect-secrets"), input=fast, capture_output=True, text=True,
                             cwd=str(repo), env=dict(os.environ, PATH=str(repo / ".no-such-dir")))
         slow = bool(pr.stderr.strip())
+        # A bash before 4.2 (macOS's 3.2) cannot tell the time without `date`, so with an empty
+        # PATH its line is dropped and the decision stands. Any later one must write the line.
+        own_clock = subprocess.run([argv("protect-secrets")[0], "-c", "printf -v s '%(%s)T' -1"],
+                                   capture_output=True).returncode == 0
+        written = 1 if own_clock else 0
     else:
+        written = 1
         probe = ("& './.claude/hooks/protect-secrets.ps1'; $c = $LASTEXITCODE; "
                  "if (Get-Module Microsoft.PowerShell.Utility) { 'SLOW-PATH' }; exit $c")
         pr = subprocess.run([ps_bin, "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", probe],
                             input=fast, capture_output=True, text=True, cwd=str(repo))
         slow = "SLOW-PATH" in pr.stdout
     rec("on: the fast path still starts nothing", pr.returncode == 0 and not slow
-        and len(lines()) == len(before) + 1, [f"exit {pr.returncode}, slow {slow}, {pr.stderr[-200:]!r}"])
+        and len(lines()) == len(before) + written,
+        [f"exit {pr.returncode}, slow {slow}, {len(lines()) - len(before)} of {written} line(s), "
+         f"{pr.stderr[-200:]!r}"])
 
     # (c) A log that cannot be written changes nothing: the log path is a directory (any OS),
     # the state directory is read-only (POSIX; Windows has no read-only directories), the shared
