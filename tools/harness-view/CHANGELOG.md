@@ -7,7 +7,38 @@ This tool is versioned and released together with the two skills under one repo 
 [`docs/RELEASING.md`](../../docs/RELEASING.md). Its `Cargo.toml` version is gate-enforced against
 that number, so the binary can never report a version the release does not carry.
 
-## [Unreleased] - 2.0.0
+## [2.0.0] - 2026-12-22
+
+The browser viewer becomes a desktop app, and this tool becomes the only scanner of the harness
+graph. Read "Upgrading from 1.x" first.
+
+### Upgrading from 1.x
+
+- **`serve` is removed,** and a bare `harness-view` starts nothing: both print one line and exit 2.
+  Start `harness-view-app <path>`, and take `serve` out of scripts.
+- **No remote use through a forwarded port** (SSH, devcontainer, Codespaces). `scan`, `watch`,
+  `assess [--json]` and `rubric` cover a headless machine.
+- **Nothing else refreshes the graph.** The harness no longer ships `harness-graph.py`, so run
+  `harness-view scan` where something reads `harness-graph.json`.
+- **`/spec-lock` and the `checker` seat joined the HARD tier:** switching one off takes the typed
+  phrase.
+- **1.x has no updater.** Download 2.0.0 by hand once; later versions update themselves.
+
+### Added: the desktop app
+
+- **`harness-view-app`** (Rust and Slint), shipped beside `harness-view`. Pages: Harness (Flow and
+  Graph, file preview, toggles, the steps, roster, reference and instruction editors), Assess,
+  Plan, Maps (code, docs and harness graph files), Activity, Operations, Skills, Settings and About.
+  English and Japanese, light and dark.
+- **Operations** come from a closed list compiled into the app. It runs only the scripts it shipped
+  with, never a repository's copy, and shows the plan before anything is written.
+- **Activity** is off until you enable it for a repository. It keeps no prompt, reply or tool output,
+  and nothing leaves the machine.
+- **Skills** lists the copies of both skills per tool and scope, and installs or updates them from
+  the signed release, showing every file first.
+- **Signed self-update.** `harness-view update [--check | --apply | --rollback]` and the app accept
+  only a minisign-signed `manifest.json`, check size and SHA-256, and keep the previous version.
+  `HARNESS_VIEW_NO_UPDATE=1` turns it off.
 
 ### Added: installer and portable copy
 
@@ -26,6 +57,8 @@ that number, so the binary can never report a version the release does not carry
 - **The update dialog spread the release notes over blank gaps** when they were shorter than its
   scroll area, and kept the changelog's own line breaks inside a paragraph.
 - **The archives lacked `LICENSE` and `THIRD-PARTY.md`**, which the README said they hold.
+- **A fresh harness scored 97** because `assess` counted `spec-check.py`, named conditionally by
+  three commands, as a missing script (also in 1.25.0).
 
 ### Removed: `harness-view serve` (migration)
 

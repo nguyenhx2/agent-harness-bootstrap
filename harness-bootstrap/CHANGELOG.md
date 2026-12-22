@@ -6,6 +6,53 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 This skill is released together with `spec-builder` under one repo version - see
 [`docs/RELEASING.md`](../docs/RELEASING.md).
 
+## [2.0.0] - 2026-12-22
+
+One reviewer by default, the other seats opt-in, and `harness-view` as the only graph scanner.
+
+### Added
+
+- **`team_pack`** (intake, default No): `orchestrator`, `spec-guardian`, `debugger`, `devops`,
+  `ba-analyst`, `qa-test`, `data-modeler`, `merge-manager` and the dev agents. `split_review` gives
+  the two review seats without the pack.
+- **A `debug` skill and a `ci.md` rule,** which hold what `debugger` and `devops` did.
+- **`assets/operations.json`,** the closed list of operations the desktop app may run.
+- **An opt-in hook log.** Every hook appends its decision to `.claude/state/hook-log.jsonl` while
+  `.claude/state/hook-log.on` exists, and writes nothing otherwise.
+
+### Changed
+
+- **A code harness installs one seat, `reviewer`.** `spec-guardian`'s duty moved to `/spec-lock`
+  and the reviewer's brief. See "Where a folded seat's work went" in `reference/roster.md`. The fold
+  eval compared the two rosters: 36 of 39 passes against 35 of 39.
+- **`merge_gate` requires `team_pack`.**
+- **A `modules` entry needs no owner;** without a dev seat the main session is the owner.
+- **No agent, hook or command reads or rebuilds the harness graph.** Agents read the source files
+  and `harness-check.py`.
+- **`/spec-lock` and the `checker` seat are HARD protected:** switching one off takes the typed
+  phrase.
+
+### Fixed
+
+- **`harness-view assess` scored a new harness 97** because three commands name `spec-check.py`
+  for repositories that have a spec workflow. A fresh scaffold now scores 100.
+
+### Removed
+
+- **`scripts/harness-graph.py`.** An upgrade reports a leftover copy as RETIRED, names what still
+  mentions it, and deletes nothing.
+
+### Upgrading from 1.x
+
+- **An existing harness keeps every seat.** The scaffolder treats a harness built before 2.0 as
+  `team_pack`. To move to one reviewer, run `/harness-update` with `--prune team_pack`
+  (`team_pack,merge_gate` when the merge gate is on), dry run first.
+- **A new scaffold has one seat.** Set `team_pack` or `split_review` in `vars.json` for more.
+- **`merge_gate` alone is refused.** Add `team_pack` or drop it.
+- **A leftover `harness-graph.py` is RETIRED.** Move its callers to `harness-view scan`, then delete
+  it. Nothing refreshes the graph on a harness edit any more.
+- **Toggling off `/spec-lock` or `checker`** needs `--confirm "disable <name>"`.
+
 ## [1.25.0] - 2026-12-22
 
 Review knowledge moves to the reviewer, tests follow the diff, and pipeline gates are available to a
