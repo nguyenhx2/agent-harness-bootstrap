@@ -221,7 +221,7 @@ Codex は `apply_patch` で編集するので ADR ガードはベストエフォ
 
 | 指標 | 前 | 後 | 変化 |
 |---|---:|---:|---:|
-| Read path (bytes pulled into context) - コンテキストに読み込むバイト数 | 234,196 | 159,281 | -32% |
+| Read path (bytes pulled into context) - コンテキストに読み込むバイト数 | 234,196 | 159,443 | -32% |
 | Read path (files read) - 読むファイル数 | 24 | 12 | -50% |
 | Write path (bytes the model must author) - モデルが書くべきバイト数 | 95,064 | 9,456 | -90% |
 
