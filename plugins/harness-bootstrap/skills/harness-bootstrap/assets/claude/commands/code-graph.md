@@ -1,11 +1,17 @@
 ---
 description: Build or refresh the module-boundary map - which modules may import which - check the code against it, and accept a new cross-module import.
-allowed-tools: Read, Grep, Glob, Bash({{PY}}:*), Bash(git diff:*), Bash(git status)
+allowed-tools: {{^IF_PLUGIN}}Read, Grep, Glob, Bash({{PY}}:*), Bash(git diff:*), Bash(git status){{/IF_PLUGIN}}{{#IF_PLUGIN}}Read, Grep, Glob, Bash(python:*), Bash(python3:*), Bash(git diff:*), Bash(git status){{/IF_PLUGIN}}
 ---
 
-Maintain the repo's module-boundary map. It answers one question deterministically: does the code
+{{^IF_PLUGIN}}Maintain the repo's module-boundary map. It answers one question deterministically: does the code
 import across a module line that nobody agreed to?
+{{/IF_PLUGIN}}{{#IF_PLUGIN}}Maintain the module-boundary map of the repo you are currently in. It answers one question
+deterministically: does the code import across a module line that nobody agreed to?
 
+**Preflight.** Needs `.claude/scripts/code-graph.py`. If it is missing, stop and say whether the
+repo was never bootstrapped (run the `harness-bootstrap` skill) or predates the script
+(`/harness-bootstrap:harness-update`).
+{{/IF_PLUGIN}}
 What exists:
 
 - `docs/context/code-graph.md` - COMMITTED. One row per module: owner, the modules it depends on,

@@ -54,6 +54,7 @@ RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     # parity gate scans a fresh scaffold with both scanners.
     ("harness-bootstrap/assets/*", ("guardrails", "parity")),
     ("harness-bootstrap/scripts/*", ("guardrails", "parity")),
+    ("shared/*", ("guardrails", "parity")),         # the scaffold engine both skills are built with
     ("harness-bootstrap/*", ()),                    # SKILL.md, README, CHANGELOG: cheap gates
     ("eval/*", ("guardrails", "parity")),           # parity loads the eval's scaffold vars
     ("benchmark/*", ("guardrails",)),
@@ -224,6 +225,7 @@ SELF_TEST = (
     ("embedded model list", ["harness-bootstrap/assets/references/models-and-tools.json"],
      ("rust", "guardrails", "parity"), ("hooks",)),
     ("scaffolder", ["harness-bootstrap/scripts/scaffold.py"], ("guardrails", "parity"), ("rust",)),
+    ("shared engine", ["shared/scaffold_engine.py"], ("guardrails", "parity"), ("rust",)),
     ("eval", ["eval/guardrail_eval.py"], ("guardrails", "parity"), ("rust",)),
     ("spec-builder", ["spec-builder/scripts/scaffold.py"], (), JOBS),
     ("cheap gate", ["scripts/check_numbers.py"], (), JOBS),

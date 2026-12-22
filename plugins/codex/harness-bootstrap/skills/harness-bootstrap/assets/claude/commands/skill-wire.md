@@ -1,23 +1,33 @@
 ---
 description: Wire an installed or new skill to a roster seat after re-vetting its content, with a skills preload entry and a changelog record.
-allowed-tools: Read, Grep, Glob, Edit, AskUserQuestion, Bash(npx skills:*), Bash(git diff:*), Bash({{PY}}:*), WebFetch
+allowed-tools: {{^IF_PLUGIN}}Read, Grep, Glob, Edit, AskUserQuestion, Bash(npx skills:*), Bash(git diff:*), Bash({{PY}}:*), WebFetch{{/IF_PLUGIN}}{{#IF_PLUGIN}}Read, Grep, Glob, Edit, AskUserQuestion, Bash(npx skills:*), Bash(claude plugin details:*), Bash(git diff:*), Bash(python:*), Bash(python3:*), WebFetch{{/IF_PLUGIN}}
 ---
 
-Wire one installed skill to one roster seat. Usage: `/skill-wire <skill-slug> <agent>`.
-
+{{^IF_PLUGIN}}Wire one installed skill to one roster seat. Usage: `/skill-wire <skill-slug> <agent>`.
+{{/IF_PLUGIN}}{{#IF_PLUGIN}}Wire one installed skill to one roster seat in the repo you are currently in.
+Usage: `/harness-bootstrap:skill-wire <skill-slug> <agent>`.
+{{/IF_PLUGIN}}
 A skill in `.claude/skills/` is procedural text the model will follow. Wiring it to a seat is a
-capability decision, so it gets the same shape as `/agent-permissions`: read, check invariants,
+{{^IF_PLUGIN}}capability decision, so it gets the same shape as `/agent-permissions`: read, check invariants,
 diff, confirm, record. It is the last step of one flow: find a skill (`reference/skill-discovery.md`
 in the bootstrap skill) or create one (`/new-skill`), then wire it here.
+{{/IF_PLUGIN}}{{#IF_PLUGIN}}capability decision, so it gets the same shape as `/harness-bootstrap:agent-permissions`: read,
+check invariants, diff, confirm, record. It is the last step of one flow: find a skill
+(`${CLAUDE_PLUGIN_ROOT}/reference/skill-discovery.md`) or create one (`/new-skill`, installed by
+the bootstrap), then wire it here.
 
+**Preflight.** Needs `.claude/agents/` in this repo. If it is missing, stop: there is no roster to
+wire a skill to.
+{{/IF_PLUGIN}}
 Procedure:
 
 1. Locate the skill. Default: `.claude/skills/<skill-slug>/SKILL.md` (frontmatter AND body). If it
    came from a Claude Code plugin instead, it lives under that plugin's own directory, not
    `.claude/skills/` - find it via `claude plugin details <plugin-name>` or the plugin's cache path.
    Also read `.claude/agents/<agent>.md`. Nothing found: stop - install one first (see
-   `reference/skill-discovery.md` in the bootstrap skill for the vetting rubric across every source:
-   skills.sh, GitHub, and Anthropic's own repos and plugin marketplaces; short form: check the
+{{^IF_PLUGIN}}   `reference/skill-discovery.md` in the bootstrap skill for the vetting rubric across every source:
+{{/IF_PLUGIN}}{{#IF_PLUGIN}}   `${CLAUDE_PLUGIN_ROOT}/reference/skill-discovery.md` for the vetting rubric across every source:
+{{/IF_PLUGIN}}   skills.sh, GitHub, and Anthropic's own repos and plugin marketplaces; short form: check the
    popularity/publisher/audit signals that source exposes, then read every file before trusting),
    or create one with `/new-skill`.
 2. **Content review, at wire time.** Read every file for: secret or `.env` access, data sent to
@@ -28,10 +38,12 @@ Procedure:
    seat. Install-time review does not count - an update (`npx skills update`, or a marketplace
    auto-update for a plugin) can have changed the text since. A skill written here with `/new-skill`
    gets the same read: it is short, and the rule has no exceptions. Any hit: refuse, name the line.
-3. **Scope match.** The skill's stated purpose must serve this seat's role ({{#IF_PURPOSE_CODE}}a testing skill to
+{{^IF_PLUGIN}}3. **Scope match.** The skill's stated purpose must serve this seat's role ({{#IF_PURPOSE_CODE}}a testing skill to
    the test seat, a scaffolding skill to a dev seat{{/IF_PURPOSE_CODE}}{{^IF_PURPOSE_CODE}}a citation
    skill to `researcher`, a style guide to `writer`{{/IF_PURPOSE_CODE}}). Mismatch: refuse and name the seat it does fit.
-4. Show the diff: the skill's name added to the seat's `skills:` frontmatter list (create the list
+{{/IF_PLUGIN}}{{#IF_PLUGIN}}3. **Scope match.** The skill's stated purpose must serve this seat's role (a testing skill to
+   `qa-test`, a scaffolding skill to a dev seat). Mismatch: refuse and name the seat it does fit.
+{{/IF_PLUGIN}}4. Show the diff: the skill's name added to the seat's `skills:` frontmatter list (create the list
    if absent). A seat runs with an explicit `tools:` list that does not include `Skill`, so it
    cannot load a skill on demand; `skills:` preloads the skill's FULL content into the seat's
    context at every spawn, and that is how the seat gets it. Three consequences:
@@ -42,16 +54,19 @@ Procedure:
    This is a capability, not a `tools:` grant - if the skill's instructions need tools the seat
    does not hold, that is an `/agent-permissions` conversation, not a wire.
 5. On yes: apply, then run `{{PY}} .claude/scripts/skill-check.py --skill .claude/skills/<skill-slug>`
-   (a project skill only) - it must no longer report `orphan`. Record in
-   `docs/context/tool-changelog.md`: seat, skill, source (`local` for one made with `/new-skill`),
+{{^IF_PLUGIN}}   (a project skill only) - it must no longer report `orphan`. Record in
+{{/IF_PLUGIN}}{{#IF_PLUGIN}}   (a project skill only, and only if that script is installed - `/harness-bootstrap:harness-update`
+   adds it) - it must no longer report `orphan`. Record in
+{{/IF_PLUGIN}}   `docs/context/tool-changelog.md`: seat, skill, source (`local` for one made with `/new-skill`),
    installs-at-wire-time, audit status (`n/a` for a local skill), date, why.
 
 Invariants (refusals, not warnings):
 
 - **No skill that instructs config edits** (`.claude/`, `settings.json`, hooks) is wired to ANY
   seat. That is the config-edit-without-asking bypass, smuggled in as a skill.
-- **Reviewers get read-only skills only.** {{#IF_PURPOSE_CODE}}`code-reviewer`, `security-reviewer`, `reviewer`, `spec-guardian`{{/IF_PURPOSE_CODE}}{{#IF_CHECKER}}{{#IF_PURPOSE_CODE}}, {{/IF_PURPOSE_CODE}}`checker`{{/IF_CHECKER}}:
-  no skill whose instructions imply writing, even with `tools:` unchanged - write-shaped
+{{^IF_PLUGIN}}- **Reviewers get read-only skills only.** {{#IF_PURPOSE_CODE}}`code-reviewer`, `security-reviewer`, `reviewer`, `spec-guardian`{{/IF_PURPOSE_CODE}}{{#IF_CHECKER}}{{#IF_PURPOSE_CODE}}, {{/IF_PURPOSE_CODE}}`checker`{{/IF_CHECKER}}:
+{{/IF_PLUGIN}}{{#IF_PLUGIN}}- **Reviewers get read-only skills only.** `code-reviewer`, `security-reviewer`, `reviewer`, `spec-guardian`:
+{{/IF_PLUGIN}}  no skill whose instructions imply writing, even with `tools:` unchanged - write-shaped
   instructions get followed regardless of grants.
 - **Only the orchestrator may hold a skill that finds or installs other skills** (find-skills
   class). A second seat with install reach reopens the spawn-boundary problem.

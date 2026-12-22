@@ -1,7 +1,7 @@
 # 00 intro - script and captions
 
-The narration, the burned-in captions and the scene cuts of `video/mp4/00-intro.mp4` all come from
-this file. The Japanese clip, `video/mp4/ja/00-intro.mp4`, comes from `SCRIPT.ja.md` the same way,
+The narration, the burned-in captions and the scene cuts of the English intro clip (`00-intro.mp4`) all come from
+this file. The Japanese clip (`00-intro.mp4` in the `ja` folder) comes from `SCRIPT.ja.md` the same way,
 with the same scene ids. Each `##` heading is a scene; each `-` line under it is one caption cue,
 spoken in order. The narration sent to the voice is the cues joined with a space, so a caption can
 never say something the voice does not.

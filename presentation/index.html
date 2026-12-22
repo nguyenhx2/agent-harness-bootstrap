@@ -1307,11 +1307,11 @@ let lang = (function(){
   return localStorage.getItem('ahb-lang') || 'en';
 })();
 let cur = 0, vidIdx = 0;
-// Japanese renders of every clip ship under video/mp4/ja/. Without this the deck played
+// Japanese renders of every clip are published beside the English ones. Without this the deck played
 // the ENGLISH clip to a reader who had chosen Japanese, which is the same defect as the
 // Japanese README embedding the English GIF. There is no Vietnamese render, so vi falls
 // back to English deliberately rather than 404ing.
-const vdir = () => lang === 'ja' ? '../video/mp4/ja/' : '../video/mp4/';
+const vdir = () => lang === 'ja' ? 'https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/ja/' : 'https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/';
 // The video page has EN and JA only, so vi links to the English one rather than to a
 // ?lang=vi the page would ignore, leaving whatever the reader last chose.
 const vgal = () => lang === 'ja' ? '../video/?lang=ja' : '../video/';

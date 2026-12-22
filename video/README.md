@@ -18,7 +18,7 @@ whole clip from the burned-in captions alone.
 
 | Clip | MP4 (1080p) | Script |
 |---|---|---|
-| **00 intro** | [`mp4/00-intro.mp4`](mp4/00-intro.mp4), JA [`mp4/ja/00-intro.mp4`](mp4/ja/00-intro.mp4) | [`intro/SCRIPT.md`](intro/SCRIPT.md), [`intro/SCRIPT.ja.md`](intro/SCRIPT.ja.md) |
+| **00 intro** | [`00-intro.mp4`](https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/00-intro.mp4), JA [`00-intro.mp4`](https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/ja/00-intro.mp4) | [`intro/SCRIPT.md`](intro/SCRIPT.md), [`intro/SCRIPT.ja.md`](intro/SCRIPT.ja.md) |
 
 The soul line, then a framing beat - the questions teams putting agents on real work keep asking -
 and the seven questions from the README's "The problems it solves". Each is introduced by a short
@@ -43,11 +43,35 @@ stack, Skill Wire connects each one to the seat that needs it - now lives in the
 sources (`video/src/`), their self-contained HTML twins (`video/html/`) and `render-all.sh` went
 with it, so the intro is the only clip and Remotion the only renderer.
 
+## Where the renders live
+
+The rendered files (about 30 MB) are **not in the repository**. They are published twice, from the
+same bytes: as assets of every GitHub release (flat names such as `intro-en.mp4`, under
+`releases/latest/download/`) and on GitHub Pages, which serves them at
+`https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/00-intro.mp4` and the matching
+GIF, poster and Japanese paths beside it. Every reference to a render - the README, the site, the deck, this
+folder - uses that Pages URL and never a path in the tree, and `scripts/check_media.py` fails when
+one does not. `RENDERED.json` pins each file's sha256 and size, so a deploy refuses a file that is
+not the one that was rendered.
+
+After a re-render, in this order:
+
+```bash
+py -3.13 scripts/check_media.py --update <the six paths under video/>   # pin the new bytes
+py -3.13 scripts/check_media.py --stage out/media                       # flat release names
+gh release upload <latest tag> out/media/* --clobber                    # before merging the pin
+```
+
+The next release carries the assets forward by itself (its publish job downloads them from the
+latest release, verifies the pins and attaches them), and the Pages deploy downloads them the same
+way (`check_media.py --fetch-tree`) before it uploads the site. Nothing here needs the files to be
+committed.
+
 ## The README GIF
 
-`gif/00-intro.gif` (with `gif/00-intro-poster.png` as its still) is the intro as a looping GIF, and
-`gif/ja/00-intro.gif` (with `gif/ja/00-intro-poster.png`) is the Japanese one that `README.ja.md`
-embeds. It exists because **GitHub's markdown sanitiser strips `<video>` tags**: an animated GIF is
+`00-intro.gif` (with `00-intro-poster.png` as its still) is the intro as a looping GIF, and the
+`ja` one (`00-intro.gif` with its own `00-intro-poster.png`) is the Japanese one that `README.ja.md`
+embeds. Their published paths are listed in `RENDERED.json`. It exists because **GitHub's markdown sanitiser strips `<video>` tags**: an animated GIF is
 the only way to get a moving picture to play inline on the README page itself. Both are rendered by
 `intro/render.sh` at 640 wide and 8 fps, which keeps the captions legible and each file under 5 MB.
 
@@ -124,16 +148,16 @@ Dark background (`#12141a`). Clean, technical, calm. No emoji. No em-dashes.
 
 Figures inside a clip are burned into pixels, so `check_numbers.py` cannot see them in the MP4. It
 does read the scripts, generated block of on-screen figures included - but nothing connected a
-SOURCE that was right to an ARTIFACT that was stale. A retired clip, `gif/04-solution.gif`, read
+SOURCE that was right to an ARTIFACT that was stale. A retired clip (`04-solution`) read
 "guardrail eval 69/69" on the README for three releases while its own scene source said 107/107;
 the number had moved twice and the GIF was re-rendered for neither.
 
 `video/RENDERED.json` closes that gap: it stores the sha256 of the script each shipped artifact was
-last rendered from, and `scripts/check_media.py` fails CI when a script has moved on without its
+last rendered from (and, since the renders left the tree, the sha256 and size of the artifact itself), and `scripts/check_media.py` fails CI when a script has moved on without its
 artifact. `render.sh` records it as its last step; by hand it is:
 
 ```bash
-py -3.13 scripts/check_media.py --update video/mp4/00-intro.mp4 video/gif/00-intro.gif video/gif/00-intro-poster.png
+py -3.13 scripts/check_media.py --update <the six paths listed in RENDERED.json>
 py -3.13 scripts/check_media.py          # must print "ok"
 ```
 
@@ -141,9 +165,9 @@ py -3.13 scripts/check_media.py          # must print "ok"
 
 ```bash
 # MP4: sane duration + resolution
-ffprobe -v error -show_entries format=duration -show_entries stream=width,height video/mp4/00-intro.mp4
+ffprobe -v error -show_entries format=duration -show_entries stream=width,height out/en/00-intro.mp4   # in video/intro/, after a local render
 
-# The page: confirm nothing loads from another origin (the only hit is the repository link)
+# The page: the only origins are the repository and the Pages host the renders are served from
 grep -niE 'https?://|cdn' video/index.html
 
 # No em-dashes anywhere (should print nothing). U+2014 by escape, so this
