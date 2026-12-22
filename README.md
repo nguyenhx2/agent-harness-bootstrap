@@ -232,8 +232,8 @@ Read [`spec-builder/SKILL.md`](spec-builder/SKILL.md) and
 
 - **A prioritised worklist.** Findings grouped by rule and ordered by weight x count / effort, each
   card saying what the score would be with that rule cleared.
-- **One-click fixes** where safe (pin a model, set an effort, strip write tools from a reviewer),
-  offered only when the agent editor would accept the edit.
+- **From finding to fix.** Each finding names the fix and opens its node in the graph, where a seat's
+  model, effort and tools can be changed.
 - **What changed since the last check:** score before and after, findings fixed and new.
 - **A published rubric.** Each category starts at 100 and shows its own arithmetic
   (`100 - COST-01 1x12 = 88`); every finding carries a rule ID, `file:line` evidence and the fix.
