@@ -57,7 +57,7 @@ pub fn apply(ui: &AppWindow, st: &mut UiState, v: View) {
     g.set_language(index(&v.languages, &v.language));
     g.set_theme(index(&v.themes, &v.theme));
     g.set_renderer(index(&v.renderers, &v.renderer));
-    g.set_data_dir(txt(&v.data_dir));
+    g.set_data_dir(txt(crate::dev::shown_data_dir().unwrap_or(v.data_dir)));
     g.set_portable(txt(&v.portable));
     g.set_data_note(txt(&v.data_note));
     ui.global::<DataFolder>().set_problem(txt(&v.data_problem));

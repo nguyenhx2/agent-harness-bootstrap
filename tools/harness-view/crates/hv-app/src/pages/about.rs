@@ -60,8 +60,9 @@ pub fn open_url(url: &str) {
 
 /// Start the update job, unless this run must not reach the network.
 fn start_job(ui: &AppWindow, ctx: &Ctx) {
-    let preset = crate::dev::read().preset.is_some();
-    if preset || hv_core::update::disabled_by_env() {
+    // A dev picture shows the settings of a first run, before any check.
+    let dev = crate::dev::read();
+    if dev.preset.is_some() || dev.snapshot.is_some() || hv_core::update::disabled_by_env() {
         return;
     }
     let on_screen = Arc::new(AtomicBool::new(true));
