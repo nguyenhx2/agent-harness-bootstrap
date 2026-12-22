@@ -192,7 +192,7 @@ flowchart TD
 
 | Step | What it decides |
 |---|---|
-| Roster | The purpose sets the base. Code: the opt-in orchestrator, review gate, `spec-guardian`, dev agents (preset S/M/L). Research, strategy, docs: three to five seats with a `checker`. Every seat gets explicit `model`, `effort`, `tools` and `maxTurns`. |
+| Roster | The purpose sets the base. Code: one read-only `reviewer`; the orchestrator, `spec-guardian`, dev agents and other specialists are the opt-in team pack. Research, strategy, docs: two or three seats with a `checker`. Every seat gets explicit `model`, `effort`, `tools` and `maxTurns`. |
 | Skills | Runs only when the questionnaire asks. Each candidate's files are read; nothing installs without its own tick. `/skill-wire` maps a skill to a seat, `/new-skill` creates one when nothing fits. |
 | Dev OS | Windows gets `.ps1` hooks, macOS and Linux `.sh`. Exactly one of the `windows` / `posix` flags. |
 | `vars.json` | `vars` (names, commands, globs), `flags` and `modules` (one module `CLAUDE.md` each, 40 lines at most). Flags: the four `purpose_*`, then `ui`, `db`, `db_engineer`, `db_seeder`, `ai`, `audit`, `tdd`, `ddd`, `light`, `unit`, `e2e`, `tests`, `deploy_ask`, `long`, `solo_review`, `merge_gate`, `hooks_strict`, `terse`, `rtk`, `pr_cli`, `ci`, `ci_ts`, `ci_py`, `ci_go`, `ci_rust`, `ci_github`, `ci_gitlab`, `ci_deploy`, `target_cursor`, `target_codex`. |
@@ -439,12 +439,14 @@ still ships, but runs only when the user names it. `guard-agent-spawn` refuses s
 the prompt carries a `TASK-NNN` or `TIER: direct` / `TIER: standard`; the `orchestrator` is exempt,
 since it registers the tasks.
 
-The `orchestrator` is opt-in: it runs only when the user asks for it, for a mission across several
-domains or repositories. No tier routes to it.
+The `orchestrator` is opt-in (the `team_pack` flag): it runs only when the user asks for it, for a
+mission across several domains or repositories. No tier routes to it.
 
 The rest of this section is the **Guarded** gate for code, split into three sequences. The roster
-shown is the default (`tests` set, split reviewers). Without `tests`, `qa-test` and its gate do not
-exist. With `solo_review`, one `reviewer` seat replaces the two reviewers.
+shown is the team pack (`team_pack` and `tests` set, split reviewers). On the default roster the only
+seat is `reviewer`: it takes the place of the two reviewers and of `spec-guardian` after the code, the
+main session locks the criteria with `/spec-lock`, writes the tests, and finds a root cause with the
+`debug` skill.
 
 ### 4b. Register the task and lock the contract
 
@@ -743,7 +745,7 @@ flowchart LR
 `conventional-commits` stays unconditional because it governs commit messages, not files - no glob
 can scope it. `model-policy` decides what may be sent where before any file is touched.
 
-7 unconditional rules, ten path-scoped ones: **66% of the rule content is kept out of the default
+7 unconditional rules, eleven path-scoped ones: **67% of the rule content is kept out of the default
 session**, so the database agent no longer carries the frontend rules and the UI agent no longer
 carries the migration rules.
 

@@ -35,8 +35,8 @@ opens the deck, in either language, from any device.
 The mechanism a neighbouring product cannot truthfully copy: the guardrails are shell scripts and
 exit codes, not model instructions. No model is consulted, so the safety result cannot depend on the
 model, and `python eval/guardrail_eval.py` proves it. Second differentiator: the roster is
-sized to the repo's purpose (code, research, strategy, docs) and derived from the contract and the
-repo's real modules, so a run installs 3 to 17 of the 18 seats rather than a fixed cast. Third: `harness-view` reads the harness off disk with no model in the loop, so a
+sized to the repo's purpose (code, research, strategy, docs) with the reviewer as the only default seat
+for code, so a run installs 1 to 17 of the 18 seats rather than a fixed cast. Third: `harness-view` reads the harness off disk with no model in the loop, so a
 browser and a CI run cannot disagree about the score.
 
 ## Operating Context
@@ -78,8 +78,8 @@ Real, derived, and re-runnable by the visitor:
 - the guardrail suite splits into 123 must-block and 167 must-allow cases
 - Cursor and Codex port adapter self-test 34/34
 - a bare repository blocks 0/67 benchmark payloads; the same repository, harnessed, blocks all 67
-- 66% of rule content stays out of the default session, because 10 of 17 rules are path-scoped
-- a run installs 3 to 17 of the 18 seats (docs-only repo at the low end)
+- 67% of rule content stays out of the default session, because 11 of 18 rules are path-scoped
+- a run installs 1 to 17 of the 18 seats (a default code repo at the low end)
 - `harness-view` scored 98/100 on a real harness, over 219 nodes and 655 edges, with two findings
   worth one point each (SAF-02 and COST-06) (the two shipped screenshots; provenance in `docs/assets/CAPTURED.json`)
 - the delivery pipeline, the tailoring step and the five control layers, each of which the page

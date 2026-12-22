@@ -111,7 +111,7 @@ Go、Rust。各スタックのフォルダと、TypeScript と Python ではイ�
 
 | 呼び出し | 質問 |
 |---|---|
-| 1 - 形 | 目的、チームの形 (Lean / Standard / Long-running / High-throughput)、フックの厳しさ、検証の程度 |
+| 1 - 形 | 目的、チームの形 (Lean / Split review / Long-running / Team pack)、フックの厳しさ、検証の程度 |
 | 2 - 方針 | デプロイ権限、方法論 (DDD / TDD / 両方 / Lightweight)、配線するスキル、effort のプロファイル |
 | 3 - 必要なときだけ | 検出で決まらなかったもの: DB の席、データの機密度、任意のアドオン |
 

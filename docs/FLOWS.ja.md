@@ -187,7 +187,7 @@ flowchart TD
 
 | 手順 | 決めること |
 |---|---|
-| 編成 | 目的が土台を決めます。コード: オプトインのオーケストレーター、レビューゲート、`spec-guardian`、開発エージェント (プリセット S/M/L)。リサーチ、戦略、ドキュメント: `checker` を含む 3 から 5 席。すべての席に `model`、`effort`、`tools`、`maxTurns` を明示します。 |
+| 編成 | 目的が土台を決めます。コード: 読み取り専用の `reviewer` 1 席。オーケストレーター、`spec-guardian`、開発エージェントなどの専門席はオプトインのチームパック。リサーチ、戦略、ドキュメント: `checker` を含む 2 から 3 席。すべての席に `model`、`effort`、`tools`、`maxTurns` を明示します。 |
 | スキル | 質問票で希望したときだけ。候補ごとにファイルを読み、個別のチェックなしには何も入れません。`/skill-wire` がスキルを席に割り当て、合うものがなければ `/new-skill` で作ります。 |
 | 開発 OS | Windows は `.ps1` のフック、macOS と Linux は `.sh`。`windows` / `posix` のどちらか 1 つだけを立てます。 |
 | `vars.json` | `vars` (名前、コマンド、glob)、`flags`、`modules` (各モジュールに 40 行以内の `CLAUDE.md`)。フラグ: 4 つの `purpose_*`、続いて `ui`、`db`、`db_engineer`、`db_seeder`、`ai`、`audit`、`tdd`、`ddd`、`light`、`unit`、`e2e`、`tests`、`deploy_ask`、`long`、`solo_review`、`merge_gate`、`hooks_strict`、`terse`、`rtk`、`pr_cli`、`target_cursor`、`target_codex`。 |
@@ -428,12 +428,13 @@ flowchart TD
 `guard-agent-spawn` は、プロンプトに `TASK-NNN` か `TIER: direct` / `TIER: standard` がなければそうしたディスパッチを
 拒みます。`orchestrator` はタスクを登録する側なので対象外です。
 
-`orchestrator` はオプトインです。利用者が求めたときだけ、複数のドメインやリポジトリにまたがるミッションのために
+`orchestrator` はオプトイン (フラグ `team_pack`) です。利用者が求めたときだけ、複数のドメインやリポジトリにまたがるミッションのために
 動きます。どのティアもここへは振り分けません。
 
-このセクションの残りはコード向けの **Guarded** ゲートで、3 つのシーケンスに分けています。編成は既定 (`tests` あり、
-レビュアー分割) です。`tests` がなければ `qa-test` とそのゲートは存在しません。`solo_review` では 1 つの
-`reviewer` 席が 2 人のレビュアーの代わりになります。
+このセクションの残りはコード向けの **Guarded** ゲートで、3 つのシーケンスに分けています。編成はチームパック
+(`team_pack` と `tests` あり、レビュアー分割) です。既定の編成にある席は `reviewer` だけです。`reviewer` が
+2 人のレビュアーと、コードのあとの `spec-guardian` の代わりになります。基準の確定は `/spec-lock`、テスト、
+`debug` スキルによる原因調査は、メインセッションが行います。
 
 ### 4b. タスクを登録し、契約を固める
 
@@ -727,7 +728,7 @@ flowchart LR
 `conventional-commits` が無条件なのは、ファイルではなくコミットメッセージを律するからで、どの glob でも範囲を
 限れません。`model-policy` は、どのファイルに触れるより前に、何をどこへ送ってよいかを決めます。
 
-無条件のルールが 7 つ、パス範囲のルールが 10 個: **ルール本文の 66% が既定のセッションの外に出ます**。
+無条件のルールが 7 つ、パス範囲のルールが 11 個: **ルール本文の 67% が既定のセッションの外に出ます**。
 データベースのエージェントはもうフロントエンドのルールを抱えず、UI のエージェントはもうマイグレーションの
 ルールを抱えません。
 
