@@ -18,7 +18,9 @@ mod jobs;
 mod on_screen;
 mod pages;
 mod state;
+mod table;
 mod tabs;
+mod toasts;
 #[cfg(test)]
 mod ui_tests;
 mod worker;

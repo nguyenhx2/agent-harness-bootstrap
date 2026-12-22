@@ -6,12 +6,12 @@ import { Icon } from "icon.slint";
 import { TipTrigger } from "tip.slint";
 import { Btn } from "button.slint";
 
-// An error or warning the user should know about, one per kind: what happened in plain words,
-// how often, and the error as logged in the message's tooltip.
+// What the user should know about, one per kind: what happened in plain words, how often, and the
+// error as logged in the message's tooltip.
 export struct ToastView {
     // What raised it, so Rust can tell toasts apart ("scan", "update", ...).
     kind: string,
-    // "caution" | "critical".
+    // "success" | "caution" | "critical".
     severity: string,
     title: string,
     message: string,
@@ -19,6 +19,8 @@ export struct ToastView {
     details: string,
     // "3 times", or empty.
     count: string,
+    // What its first button does, or empty for no button.
+    action: string,
 }
 
 // A word that something was done (a path was copied): it goes by itself and asks for nothing.
@@ -75,7 +77,7 @@ export component Toast inherits Rectangle {
     // A narrow window: the message and buttons start under the icon, for room.
     in property <bool> narrow;
     // The first button (such as "Open the log"); empty: none.
-    in property <string> action-text: @tr("Open the log");
+    in property <string> action-text: toast.action;
     in property <image> action-icon: @image-url("../icons/document-text.svg");
     // Offer Snooze (for one hour, one day, until restart, never for this kind).
     in property <bool> can-snooze;
@@ -85,7 +87,7 @@ export component Toast inherits Rectangle {
     callback snooze(int);
     property <bool> choosing;
     property <length> indent: narrow ? 0px : 28px;
-    property <color> tint: toast.severity == "caution" ? Theme.caution : Theme.critical;
+    property <color> tint: toast.severity == "success" ? Theme.success : toast.severity == "caution" ? Theme.caution : Theme.critical;
 
     vertical-stretch: 0;
     border-radius: Theme.radius-card;
@@ -101,7 +103,7 @@ export component Toast inherits Rectangle {
         border-radius: Theme.radius-card;
         border-width: 1px;
         border-color: Theme.card-border;
-        background: toast.severity == "caution" ? Theme.info-caution-bg : Theme.info-critical-bg;
+        background: toast.severity == "success" ? Theme.info-success-bg : toast.severity == "caution" ? Theme.info-caution-bg : Theme.info-critical-bg;
     }
     // Measures only: the button labels, for the flexbox below (a Btn is its label, 12 px padding
     // each side, and 16 px icon and 8 px spacing when it has an icon). Text, not hidden buttons,
@@ -132,7 +134,7 @@ export component Toast inherits Rectangle {
             Icon {
                 cross-axis-self-alignment: center;
                 tint: root.tint;
-                source: toast.severity == "caution" ? @image-url("../icons/exclamation-triangle.svg") : @image-url("../icons/exclamation-circle.svg");
+                source: toast.severity == "success" ? @image-url("../icons/check-circle.svg") : toast.severity == "caution" ? @image-url("../icons/exclamation-triangle.svg") : @image-url("../icons/exclamation-circle.svg");
             }
             Text {
                 text: toast.title;

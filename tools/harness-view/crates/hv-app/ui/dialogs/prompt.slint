@@ -1,0 +1,56 @@
+// The prompt for an AI agent, to be read before it is copied, and to be copied by hand when no
+// clipboard program could take it. ui/app.slint shows it while `Dialogs.open == "prompt"`.
+
+import { TextEdit } from "std-widgets.slint";
+import { Theme } from "../common/theme.slint";
+import { MetaDialog, DialogPinned, DialogFoot } from "../common/dialog.slint";
+import { Btn } from "../common/button.slint";
+import { PromptLanguage } from "../pages/assess.slint";
+
+export global PromptDialogState {
+    in property <string> text;
+    in property <int> included;
+    in property <int> total;
+    in property <string> chars;
+    // Asked for on the Assess page, which writes it again in another language.
+    in property <bool> live;
+    callback copy();
+    callback close();
+}
+
+export component PromptDialog inherits MetaDialog {
+    title: @tr("Prompt for an AI agent");
+    subtitle: PromptDialogState.included < PromptDialogState.total ? @tr("{0} of {1} findings, {2} characters. The rest did not fit in one prompt: fix these, assess again, then copy again.", PromptDialogState.included, PromptDialogState.total, PromptDialogState.chars)
+        : @tr("{n} finding" | "{n} findings" % PromptDialogState.total) + ", " + @tr("{} characters", PromptDialogState.chars);
+    card-w: Theme.dialog-wide;
+    close => { PromptDialogState.close(); }
+    HorizontalLayout {
+        vertical-stretch: 1;
+        padding-left: Theme.space-5;
+        padding-right: Theme.space-5;
+        TextEdit {
+            vertical-stretch: 1;
+            preferred-height: 480px;
+            min-height: 160px;
+            read-only: true;
+            wrap: word-wrap;
+            text: PromptDialogState.text;
+            accessible-label: @tr("Prompt for an AI agent");
+        }
+    }
+    if PromptDialogState.live: DialogPinned {
+        PromptLanguage { }
+    }
+    DialogFoot {
+        Btn {
+            text: @tr("Close");
+            clicked => { PromptDialogState.close(); }
+        }
+        Btn {
+            primary: true;
+            icon: @image-url("../icons/clipboard-document.svg");
+            text: @tr("Copy prompt");
+            clicked => { PromptDialogState.copy(); }
+        }
+    }
+}
