@@ -29,7 +29,10 @@ fn the_self_test_refuses_what_it_must() {
 
 #[test]
 fn every_flag_an_operation_passes_is_declared_by_its_script() {
-    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..");
+    // Each folder is its own literal so scripts/ci_scope.py sees exactly what this test reads.
+    let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let hb_scripts = crate_dir.join("../../../../harness-bootstrap/assets/scripts");
+    let sb_scripts = crate_dir.join("../../../../spec-builder/assets/scripts");
     for op in Catalog::embedded().operations.iter().filter(|o| o.kind == Kind::Script) {
         let src = ops::bundle::FILES.iter().find(|(n, _)| *n == op.script).map(|(_, b)| String::from_utf8_lossy(b).into_owned()).unwrap();
         let parts: Vec<&String> = op.argv.iter().flatten().collect();
@@ -54,8 +57,8 @@ fn every_flag_an_operation_passes_is_declared_by_its_script() {
     }
     // The bundle is the skill's bytes, not a stale copy.
     for (name, bytes) in ops::bundle::FILES {
-        let a = repo.join("harness-bootstrap/assets/scripts").join(name);
-        let b = repo.join("spec-builder/assets/scripts").join(name);
+        let a = hb_scripts.join(name);
+        let b = sb_scripts.join(name);
         let on = std::fs::read(if a.is_file() { a } else { b }).unwrap();
         assert_eq!(&on[..], *bytes, "{name}");
     }
