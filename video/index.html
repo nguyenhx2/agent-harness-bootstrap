@@ -182,7 +182,7 @@
 <main>
   <div class="wrap">
     <h1 data-i18n="title">The idea, in one clip</h1>
-    <p class="lede" data-i18n="lede">Give an AI agent a repo it can actually understand, and a harness it can't escape. The questions teams ask once agents do real work, each answered by the mechanism that handles it.</p>
+    <p class="lede" data-i18n="lede">An agent force-pushes to main. The prompt doesn't stop it; a hook does. Where that hook comes from, who does the work around it, and how to start.</p>
 
     <div class="stage">
       <div>
@@ -225,7 +225,7 @@
   var T = {
     en: {
       title: 'The idea, in one clip',
-      lede: "Give an AI agent a repo it can actually understand, and a harness it can't escape. The questions teams ask once agents do real work, each answered by the mechanism that handles it.",
+      lede: "An agent force-pushes to main. The prompt doesn't stop it; a hook does. Where that hook comes from, who does the work around it, and how to start.",
       captions: 'Captions are burned in, so sound is optional.',
       chapters: 'Chapters',
       noChapters: 'Chapters load when the page is served over the web.',
@@ -235,12 +235,14 @@
       landing: 'Back to the site',
       footer: 'Narration, captions and scene cuts all come from one script per language, video/intro/SCRIPT.md and SCRIPT.ja.md. Every figure on screen is derived from the repository, never typed.',
       length: 'Length',
-      // Scenes that are not a question get a fixed name; a question scene is named by its question.
-      scene: {open: 'The idea', frame: 'The questions', lean: 'Without the waste', close: 'The idea, again'}
+      // A chapter per scene of SCRIPT.md, by its heading.
+      scene: {stop: 'The command that was stopped', build: 'What builds the harness', work: 'Who does the work',
+              graph: 'The harness on your desktop', score: 'Score it, fix it', update: 'Updates you can undo',
+              again: 'Stopped again', start: 'How to start'}
     },
     ja: {
       title: '1本のクリップで伝える考え方',
-      lede: '本当に理解できるリポジトリと、抜け出せないハーネスを AI エージェントに。エージェントに実務を任せたチームが抱く問いに、それを解決する仕組みで一つずつ答えます。',
+      lede: 'エージェントが main に強制プッシュ。止めたのはプロンプトではなく、フックでした。そのフックがどこから来て、誰が作業を担い、どう始めるのかを紹介します。',
       captions: '字幕は映像に焼き込まれているため、音声なしでも視聴できます。',
       chapters: 'チャプター',
       noChapters: 'チャプターは Web 経由で表示したときに読み込まれます。',
@@ -250,7 +252,9 @@
       landing: 'サイトに戻る',
       footer: 'ナレーション、字幕、場面の切り替えは、言語ごとに 1 本の台本 (video/intro/SCRIPT.md と SCRIPT.ja.md) から作られます。画面上の数値はすべてリポジトリから導出され、手入力はしていません。',
       length: '長さ',
-      scene: {open: 'コンセプト', frame: 'よくある問い', lean: '無駄なく', close: 'もう一度、コンセプト'}
+      scene: {stop: '止められたコマンド', build: 'ハーネスの組み込み', work: '作業の担当',
+              graph: 'デスクトップで見るハーネス', score: '採点して直す', update: '元に戻せる更新',
+              again: 'もう一度、ブロック', start: '始め方'}
     }
   };
   var SRC = {
@@ -276,24 +280,12 @@
     return m + ':' + (r < 10 ? '0' : '') + r;
   }
 
-  // A cue in quotes is the viewer's question (the same rule the composition uses).
-  function question(text) {
-    return /^["「]/.test(text) ? text.replace(/^["「]|["」]$/g, '') : null;
-  }
-
   // Chapters are derived from the committed timing file the clip was rendered with, so a
   // re-scripted or re-timed intro can never leave this page pointing at the wrong second.
   function chapters(tm) {
     var names = T[lang].scene;
     return tm.scenes.map(function (s) {
-      var title = names[s.id];
-      if (!title) {
-        var cues = tm.cues.filter(function (c) { return c.scene === s.id; });
-        var q = null;
-        for (var i = 0; i < cues.length && !q; i++) q = question(cues[i].text);
-        title = q || (cues[0] ? cues[0].text : s.id);
-      }
-      return {id: s.id, start: s.start, title: title};
+      return {id: s.id, start: s.start, title: names[s.id] || s.id};
     });
   }
 

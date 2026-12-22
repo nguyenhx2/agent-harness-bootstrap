@@ -1,10 +1,10 @@
 # The intro video
 
 The narrated introduction to **Agent Harness Bootstrap**, in English and Japanese. It is rendered
-with [fframes](https://github.com/dmtrkovalenko/fframes) (Rust, MIT), from two ElevenLabs voices, a
-music bed and sound effects. Core message:
+with [fframes](https://github.com/dmtrkovalenko/fframes) (Rust, MIT), from an ElevenLabs voice per
+language and a score, music and effects together, that a script synthesises. Core message:
 
-> Give an AI agent a repo it can actually understand, and a harness it cannot escape.
+> My agent does the work, the harness enforces the rules, and I decide what gets merged.
 
 Every claim is taken from `README.md` and the files it links to. Nothing is invented.
 
@@ -21,16 +21,24 @@ whole clip from the burned-in captions alone.
 |---|---|---|
 | **00 intro** | [`00-intro.mp4`](https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/00-intro.mp4), JA [`00-intro.mp4`](https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/ja/00-intro.mp4) | [`intro/SCRIPT.md`](intro/SCRIPT.md), [`intro/SCRIPT.ja.md`](intro/SCRIPT.ja.md) |
 
-The soul line, then a framing beat - the questions teams putting agents on real work keep asking -
-and the seven questions from the README's "The problems it solves". Each is introduced by a short
-lead-in, asked by the viewer in a speech bubble and in a second voice, and answered by the mechanism
-that handles it: a team that fits (purpose profiles, a roster sized from the real modules, skills
-found for the stack and wired to the seat that needs them); safe without waste (hooks that block in
-the shell, a force push to main refused by default, verify-plan, the verification ledger, bounded
-review rounds, effort and caps per seat); keys (protect-secrets, env-read redaction); the agentic
-loop with ceremony matched to the tier; spec-builder's confirmation sheet and index; harness-view's
-live graph, toggles and run history; and `harness-view assess` turning a vague score into a worklist.
-Its length is whatever the timing build measures; `ffprobe` below reads it.
+The story is one command. An agent's `git push origin main --force` flies at `main`, goes straight
+through the prompt that forbids it, and stops at a hook, `guard-destructive`. The rest answers where
+that hook came from: what builds it (a plan you approve before anything is written), who does the
+work around it (the main session, one read-only reviewer, and you), what it looks like in the
+harness-view desktop app, how the harness is scored and fixed, and how an update is checked and
+undone. Then the same command comes again and is stopped again, and the clip ends on how to start.
+
+The command has `--force` last on purpose: the deny rule in `settings.json` is a literal prefix and
+does not match that form, so this is exactly the push only the hook stops (the layers table in the
+root `README.md`).
+
+It is one 3D space with seven places in it, and the camera flies between them
+(`fframes/src/space.rs`, and `camera()` in `scenes.rs`). The app is drawn from its own Slint sources:
+`fframes/src/app.rs` takes the theme, the navigation and the pages from
+`tools/harness-view/crates/hv-app/ui/`, and its words from the app's strings in both languages, so a
+change to the app's look is a change to make there too. The graph it shows is part of what
+`harness-view scan` writes for a freshly scaffolded default harness; no link in it is invented.
+The clip's length is whatever the timing build measures; `ffprobe` below reads it.
 
 ### Retired clips
 
@@ -39,15 +47,15 @@ told the story the intro now tells, in less detail. 05 spec-builder and 06 harne
 with them because they had drifted: 06 showed three modes where there are four and had no purpose
 profiles, and 05 drew seven always-on spec sections while saying six. 07 skills and the viewer went
 in v1.21.1: it was the last Manim clip, its style no longer matched the intro, and its flow diagram
-had fallen behind the harness. The one point only 07 made - Skill Discovery finds skills for the
-stack, Skill Wire connects each one to the seat that needs it - now lives in the intro. The Manim
+had fallen behind the harness. The Manim
 sources (`video/src/`), their self-contained HTML twins (`video/html/`) and `render-all.sh` went
 with it, so the intro is the only clip. It was a Remotion composition until v1.24.0, when it was
-ported to fframes scene for scene; the timing, the audio and the scripts did not change.
+ported to fframes scene for scene. For 2.0.0 it was rewritten and redrawn: the earlier cut answered
+seven questions asked in a second voice.
 
 ## Where the renders live
 
-The rendered files (about 30 MB) are **not in the repository**. They are published twice, from the
+The rendered files (about 55 MB) are **not in the repository**. They are published twice, from the
 same bytes: as assets of one GitHub release, the one `RENDERED.json` names in `release` (flat names
 such as `intro-en.mp4`), and on GitHub Pages, which serves them at
 `https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/00-intro.mp4` and the matching
@@ -59,7 +67,7 @@ not the one that was rendered.
 After a re-render, in this order:
 
 ```bash
-py -3.13 scripts/check_media.py --update --release media-N <the six paths under video/>   # pin the new bytes
+MEDIA_RELEASE=media-N bash video/intro/render.sh                                         # render, and pin the new bytes
 py -3.13 scripts/check_media.py --stage out/media                                         # flat release names
 gh release create media-N --prerelease --latest=false --title "Intro clips" \
   --notes "The clips the README and the web site show. Nothing to install." out/media/*   # before merging the pin
@@ -67,23 +75,25 @@ gh release create media-N --prerelease --latest=false --title "Intro clips" \
 
 A new render gets a new release, so an older commit still finds its own. It is a pre-release and never
 the latest one: the app asks GitHub for the latest release to find its updates. Up to 1.25.0 every software
-release carried the clips; the current ones are still fetched from there. The Pages deploy downloads
+release carried the clips. The Pages deploy downloads
 them (`check_media.py --fetch-tree`) before it uploads the site, and the release workflow checks that it
 can. Nothing here needs the files to be committed.
 
 ## The README GIF
 
-`00-intro.gif` (with `00-intro-poster.png` as its still) is the intro as a looping GIF, and the
+`00-intro.gif` (with `00-intro-poster.png` as its still) loops the key moments of the intro, and the
 `ja` one (`00-intro.gif` with its own `00-intro-poster.png`) is the Japanese one that `README.ja.md`
-embeds. Their published paths are listed in `RENDERED.json`. It exists because **GitHub's markdown sanitiser strips `<video>` tags**: an animated GIF is
-the only way to get a moving picture to play inline on the README page itself. Both are rendered by
-`intro/render.sh` at 640 wide and 8 fps, which keeps the captions legible and each file under 5 MB.
+embeds. Their published paths are listed in `RENDERED.json`. It exists because **GitHub's markdown
+sanitiser strips `<video>` tags**: an animated GIF is the only way to get a moving picture to play
+inline on the README page itself. Both are cut by `intro/render.sh` at 640 wide and 8 fps from the
+beats in `intro/scripts/gif-cuts.mjs`. It is not the whole clip, because the picture never stops
+moving and the whole clip would be five times over the 5 MB limit; `render.sh` fails above it.
 
 ## The intro: fframes and ElevenLabs
 
 Rendering and audio generation are two separate steps. `video/intro/fframes/` is a Rust crate on
 fframes 1.5.0 (MIT) that draws every frame as SVG, lays the text out itself and mixes the cached
-audio; `render.sh` drives it. The audio is generated once, by `scripts/generate-audio.mjs`, and only
+audio; `render.sh` drives it. The voice is generated once, by `scripts/generate-audio.mjs`, and only
 when asked for (`--generate`, below); a render never calls an API. `out/` and the crate's `target/`,
 `target-tmp/` and `fonts/` are gitignored.
 
@@ -94,7 +104,7 @@ when asked for (`--generate`, below); a render never calls an API. `out/` and th
   `fframes/fonts.lock`. Nothing on screen is typed into the crate except the wording in
   `fframes/src/strings.rs`; every figure comes from `figures.json`.
 - **Rendering.** It needs Rust (rustup installs the toolchain `fframes/rust-toolchain.toml` pins),
-  ffmpeg on `PATH`, node 22, Python 3.13 and curl. On macOS and Linux fframes downloads its own
+  ffmpeg on `PATH`, node 22, Python 3.13 with numpy (only `score.py` uses it) and curl. On macOS and Linux fframes downloads its own
   libav on the first build (see its README for the system packages: x264, clang). On Windows it
   links a shared FFmpeg 9.0 build and needs LLVM for bindgen:
 
@@ -105,7 +115,7 @@ when asked for (`--generate`, below); a render never calls an API. `out/` and th
   $env:PATH = "$env:FFMPEG_DIR\bin;$env:PATH"   # the DLLs must be reachable to build and to run
   ```
 
-  Both languages render in well under a minute each once the crate is built. To look at one frame
+  Each language renders in a minute or two once the crate is built. To look at one frame
   rather than render the clip: `cargo run --release -- --lang ja frame 42s -o ../out/frames` from
   `video/intro/fframes/`.
 
@@ -114,48 +124,47 @@ when asked for (`--generate`, below); a render never calls an API. `out/` and th
   a scene and each `-` line is one caption cue. The narration sent to the voice is the cues joined
   with a space, so a caption can never say what the voice does not. The narration speaks no counts.
   It is written to be spoken: short sentences, contractions in English, plain spoken Japanese.
-- **Lead-in, question, answer.** After the soul line, the `frame` scene says what is coming. Each
-  question scene opens with a short lead-in line ("Next, safety and cost."), shown as a "question
-  n of 7" card; then the quoted question is drawn as a speech bubble from the viewer, which docks
-  to the top while the answer plays. The bubble's tail is anchored to the avatar and its text wraps
-  inside a capped width, in both languages. Icons are
-  [Heroicons](https://github.com/tailwindlabs/heroicons) v2.2.0 (MIT, Tailwind Labs), vendored as
-  path data in `intro/fframes/src/icons.rs` with the licence beside it.
+- **Every movement hangs off a spoken line.** `scripts/beats.json` names the moments the picture and
+  the sound share (the blow, the approval, the score reaching its next step) and ties each one to a
+  line of the script. `scripts/place.mjs` turns them into seconds in `timing.<lang>.json`, and both
+  `scenes.rs` and `score.py` read them there, so a sound cannot drift from what it belongs to and
+  each language runs at the pace of its own voice.
+- **Icons** are [Heroicons](https://github.com/tailwindlabs/heroicons) v2.2.0 (MIT, Tailwind Labs),
+  vendored as path data in `intro/fframes/src/icons.rs` with the licence beside it.
 - **Figures on screen are derived.** `derive_figures.py` reads them with the same helpers
-  `scripts/check_numbers.py` uses (plus the tier table, `PURPOSE_FLAGS` and `CAPTURED.json`) into
+  `scripts/check_numbers.py` uses (plus the tier table, `PURPOSE_FLAGS` and the rubric) into
   `data/figures.json` and a generated block at the foot of both scripts, which `check_numbers.py`
   polices like any other document. `derive_figures.py --check` fails when either is stale.
-- **The audio is generated once and cached** in `video/intro/audio/`: the English and Japanese
-  narration with their character alignment (`POST /v1/text-to-speech/{voice_id}/with-timestamps`),
-  one file per question in a second voice (`question.<lang>.<scene>.mp3`), the music bed
-  (`POST /v1/music`) and three sound effects (`POST /v1/sound-generation`). Two voices, so the clip
-  is heard as a conversation: the narrator is a woman who sounds like she knows the subject - Klara
-  ("Tech Executive & Scientist") for English, Konoha ("Professional JP Explainer", a native Japanese
-  speaker) for Japanese - and the viewer who asks each question is a young man, Mark for English
-  and Asahi for Japanese, both tagged conversational in the ElevenLabs voice library. The narration
-  still records each question too; the timing build cuts that reading out and plays the second
-  voice in its place. The generator tries `eleven_v3` first and falls back to
-  `eleven_multilingual_v2` (the key cannot list models, so it asks by trying). `audio/ASSETS.json`
-  records each voice, the model that answered, every setting and every prompt.
+- **The voice is recorded once and cached** in `video/intro/audio/`: one narration per language with
+  its character alignment (`POST /v1/text-to-speech/{voice_id}/with-timestamps`, `eleven_v3`).
+  Klara ("Tech Executive & Scientist") speaks English and Konoha ("Professional JP Explainer", a
+  native Japanese speaker) speaks Japanese. The recorder makes one call per language, never retries
+  and never falls back to another model, because each of those is a second charge; the raw reply is
+  on disk (`out/raw/`) before anything looks at it. `audio/ASSETS.json` records the voice, the model
+  and every setting.
 - **Pacing is edited, never sped up.** The voice plays at its own tempo. `scripts/build-timing.mjs`
-  finds the silences in the cached narration with ffmpeg, shortens any pause longer than 0.55 s,
-  and splits the narration at every scene boundary so the next scene starts a little later and the
-  music can come up in between. Every cut falls inside silence, and every caption goes through the
-  same time map as the audio it belongs to. Caption starts and ends are snapped to the detected
-  edges of the speech, not just the character alignment. The build refuses to run if a script no
-  longer matches the recorded narration, or if the music bed is shorter than the clip.
-- **The music sits a fixed distance under the voice.** The timing build measures the loudness of
-  the voice and of the bed, and sets the music 9 LU under the voice while it speaks and 3 LU under
-  it in the gaps, the open and the close; it is never silent. The bed's own build and fall is
-  flattened per second from its short-term loudness. The final mix is loudness-normalised to
-  -16 LUFS. `node scripts/measure-mix.mjs` renders the voice and the music as separate stems (the
-  crate's `--stem voice|music`) and prints both per scene, so the balance can be checked rather
-  than assumed.
+  finds the silences in the recording with ffmpeg, cuts it into its lines, always inside a silence,
+  and sets the lines out with the pauses the picture needs. The build refuses to run if a script no
+  longer matches the recorded narration. `scripts/draft-timing.mjs` estimates the timing without a
+  recording, to look at the picture first; a draft is never a release.
+- **One line is assembled.** The English recording ends on "harness dash boot..." and trails off. No
+  second take was made: `scripts/assemble-line.py` keeps the line up to "and run" and takes "Harness
+  Bootstrap" from line 4 of the same recording, matched in level, over the recording's own room tone.
+  It writes `audio/narration.en.start.flac` and a note under `assembled` in `audio/ASSETS.json`; the
+  recording itself is unchanged, and a new recording drops the note and the line with it.
+- **The score is code.** `scripts/score.py` synthesises the music and every effect from the timing,
+  the same way every time and at no cost, into `audio/score.<lang>.wav` (gitignored).
+- **The voice stays in front.** The crate lowers the score under each line, and `render.sh`
+  normalises the finished mix to -16 LUFS. `node scripts/measure-mix.mjs` renders the voice and the
+  score as separate stems (the crate's `--stem voice|music`) and prints the distance between them
+  for every line and for the closest 400 ms in it; it fails when an effect comes near a word.
 
 ```bash
-bash video/intro/render.sh                              # re-derive figures, re-time, re-render; no API call
-bash video/intro/render.sh --generate voice en --force  # after editing an English cue: new narration
-node video/intro/scripts/measure-mix.mjs                # music vs voice, per scene
+MEDIA_RELEASE=media-N bash video/intro/render.sh         # figures, timing, score, render; no API call
+node video/intro/scripts/generate-audio.mjs --plan       # what a recording would send; no API call
+node video/intro/scripts/generate-audio.mjs en --force   # record a changed script again (costs credit)
+node video/intro/scripts/draft-timing.mjs                # estimated timing, before a voice exists
+node video/intro/scripts/measure-mix.mjs                 # the score against the voice, line by line
 ```
 
 `--generate` is the only path that calls ElevenLabs. It reads `ELEVENLABS_API_KEY` from the

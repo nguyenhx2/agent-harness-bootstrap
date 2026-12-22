@@ -50,7 +50,7 @@ and it comes in three parts that work in order:
   <a href="https://nguyenhx2.github.io/agent-harness-bootstrap/video/">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="https://nguyenhx2.github.io/agent-harness-bootstrap/video/gif/00-intro-poster.png">
-      <img src="https://nguyenhx2.github.io/agent-harness-bootstrap/video/gif/00-intro.gif" alt="Intro clip: the questions teams ask once agents do real work - a team that fits, safety without waste, keys, the loop, specs, control and assessment - each answered by the mechanism that handles it" width="860">
+      <img src="https://nguyenhx2.github.io/agent-harness-bootstrap/video/gif/00-intro.gif" alt="Intro clip: an agent's force-push to main goes straight through the prompt and is blocked by a hook; then the same hook in the harness-view graph, a harness score climbing from 86 to 100, and the commands to install it" width="860">
     </picture>
   </a>
 </p>
