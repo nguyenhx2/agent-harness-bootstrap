@@ -1,14 +1,18 @@
 // Generate the intro's audio with ElevenLabs, once, into audio/. Costs API credit, so it only runs
 // behind an explicit flag (render.sh --generate) and skips any asset already cached.
 //
-//   node scripts/generate-audio.mjs [voice|questions|music|sfx|all] [en|ja] [--force]
+//   node scripts/generate-audio.mjs [voice|lines|questions|music|sfx|all] [en|ja] [--force]
+//   node scripts/generate-audio.mjs lines [en|ja] --plan   # what `lines` would send; no key, no call
+//
+// `voice` records a whole narration. `lines` records only the changed lines listed in retakes.json,
+// in the narrator's voice, one file per line.
 //
 // The key is read from ../../.env (ELEVENLABS_API_KEY) or the environment. It is held in memory,
 // sent only in the xi-api-key header, and never printed, logged or written anywhere.
 import {existsSync, readFileSync, writeFileSync, mkdirSync} from 'node:fs';
 import path from 'node:path';
 import {HERE, AUDIO, LANGS, LEAD_IN, TAIL, SCENE_GAP, readScript, narrationText, sha, narrationFile, alignmentFile,
-  isQuestion, questionFile, questionText} from './script.mjs';
+  isQuestion, questionFile, questionText, lineFile, readRetakes, needsRecording} from './script.mjs';
 
 const API = 'https://api.elevenlabs.io/v1';
 
@@ -146,6 +150,49 @@ async function voice(key, lang, force) {
   console.log(`  wrote   ${path.basename(out)} + ${path.basename(alignmentFile(lang))}`);
 }
 
+/** One file per changed line (retakes.json), in the narrator's voice. */
+async function lines(key, lang, force, plan) {
+  const v = VOICES[lang];
+  if (loadManifest().narration?.[lang]?.text_sha256 === sha(narrationText(readScript(lang)))) {
+    console.log(`  ${lang}: the narration already speaks the script; no line to record`);
+    return 0;
+  }
+  let chars = 0;
+  for (const t of readRetakes(lang).filter(needsRecording)) {
+    const out = lineFile(lang, t.scene);
+    if (existsSync(out) && !force && loadManifest().lines?.[lang]?.[t.scene]?.text_sha256 === sha(t.text)) {
+      console.log(`  cached  ${path.basename(out)}`);
+      continue;
+    }
+    chars += [...t.text].length;
+    if (plan) {
+      console.log(`  would record  ${path.basename(out)}  ${v.name}  ${[...t.text].length} characters: ${t.text}`);
+      continue;
+    }
+    let used = null;
+    for (const mod of MODELS) {
+      try {
+        const res = await post(`${API}/text-to-speech/${v.voice_id}?output_format=mp3_44100_128`,
+          {text: t.text, model_id: mod.model_id, voice_settings: mod.voice_settings}, key);
+        writeFileSync(out, audioBytes(await res.arrayBuffer(), `line ${t.scene}`));
+        used = mod;
+        break;
+      } catch (e) {
+        console.log(`  ${mod.model_id} unavailable for ${lang}/${t.scene}: ${String(e.message).slice(0, 160)}`);
+      }
+    }
+    if (!used) throw new Error(`no model produced the ${lang} line for ${t.scene}`);
+    const m = loadManifest();
+    m.lines = m.lines || {};
+    m.lines[lang] = m.lines[lang] || {};
+    m.lines[lang][t.scene] = {endpoint: 'POST /v1/text-to-speech/{voice_id}', voice_id: v.voice_id,
+      voice_name: v.name, model_id: used.model_id, voice_settings: used.voice_settings, text_sha256: sha(t.text)};
+    saveManifest(m);
+    console.log(`  wrote   ${path.basename(out)}`);
+  }
+  return chars;
+}
+
 /** One file per question, in the asker's voice. No alignment is needed: a question is one cue. */
 async function questions(key, lang, force) {
   const v = ASKERS[lang];
@@ -224,13 +271,21 @@ async function sfx(key, force) {
 
 const args = process.argv.slice(2);
 const words = args.filter((a) => !a.startsWith('--'));
-const what = words.find((w) => ['voice', 'questions', 'music', 'sfx', 'all'].includes(w)) || 'all';
+const what = words.find((w) => ['voice', 'lines', 'questions', 'music', 'sfx', 'all'].includes(w)) || 'all';
 const langs = words.filter((w) => LANGS.includes(w));
 const force = args.includes('--force');
+if (args.includes('--plan')) {
+  if (what !== 'lines') throw new Error('--plan only works with lines');
+  let n = 0;
+  for (const l of langs.length ? langs : LANGS) n += await lines(null, l, force, true);
+  console.log(`  ${n} characters in all; nothing was sent`);
+  process.exit(0);
+}
 mkdirSync(AUDIO, {recursive: true});
 const key = apiKey();
 try {
   if (what === 'voice' || what === 'all') for (const l of langs.length ? langs : LANGS) await voice(key, l, force);
+  if (what === 'lines' || what === 'all') for (const l of langs.length ? langs : LANGS) await lines(key, l, force, false);
   if (what === 'questions' || what === 'all') for (const l of langs.length ? langs : LANGS) await questions(key, l, force);
   if (what === 'music' || what === 'all') await music(key, force);
   if (what === 'sfx' || what === 'all') await sfx(key, force);

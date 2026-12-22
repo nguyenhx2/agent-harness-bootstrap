@@ -24,12 +24,17 @@ whole clip from the burned-in captions alone.
 The soul line, then a framing beat - the questions teams putting agents on real work keep asking -
 and the seven questions from the README's "The problems it solves". Each is introduced by a short
 lead-in, asked by the viewer in a speech bubble and in a second voice, and answered by the mechanism
-that handles it: a team that fits (purpose profiles, a roster sized from the real modules, skills
-found for the stack and wired to the seat that needs them); safe without waste (hooks that block in
+that handles it: a team that fits (purpose profiles, the main session doing the work with one
+read-only reviewer, the other seats opt-in, skills found for the stack and wired to the seat that
+needs them); safe without waste (hooks that block in
 the shell, a force push to main refused by default, verify-plan, the verification ledger, bounded
 review rounds, effort and caps per seat); keys (protect-secrets, env-read redaction); the agentic
-loop with ceremony matched to the tier; spec-builder's confirmation sheet and index; harness-view's
-live graph, toggles and run history; and `harness-view assess` turning a vague score into a worklist.
+loop with ceremony matched to the tier; spec-builder's confirmation sheet and index; the harness-view
+desktop app with its live graph and toggles, and the run history; and `harness-view assess` turning
+a vague score into a worklist. The app is drawn from its own Slint sources: `fframes/src/app.rs`
+takes the theme, the navigation and the pages from `tools/harness-view/crates/hv-app/ui/`, and its
+words from the app's strings in both languages, so a change to the app's look is a change to make
+there too.
 Its length is whatever the timing build measures; `ffprobe` below reads it.
 
 ### Retired clips
@@ -112,6 +117,14 @@ when asked for (`--generate`, below); a render never calls an API. `out/` and th
   a scene and each `-` line is one caption cue. The narration sent to the voice is the cues joined
   with a space, so a caption can never say what the voice does not. The narration speaks no counts.
   It is written to be spoken: short sentences, contractions in English, plain spoken Japanese.
+- **A changed line is recorded alone.** `intro/retakes.json` lists every cue whose words changed after
+  the narration was recorded: the recorded words, the new ones, and the leading part of the recording
+  that is still true. `--generate lines` records just those, in the narrator's voice, one file per
+  line (`audio/line.<lang>.<scene>.mp3`), and the timing build puts each in place of the old reading.
+  Until a line is recorded the clip leaves it out, voice and caption both, and holds the picture for
+  a moment, so a render never says something that stopped being true. `lines --plan` prints what would
+  be sent and how many characters, with no key and no call. Re-recording a whole voice
+  (`--generate voice <lang> --force`) covers every change at once; empty that language's list then.
 - **Lead-in, question, answer.** After the soul line, the `frame` scene says what is coming. Each
   question scene opens with a short lead-in line ("Next, safety and cost."), shown as a "question
   n of 7" card; then the quoted question is drawn as a speech bubble from the viewer, which docks
@@ -120,7 +133,7 @@ when asked for (`--generate`, below); a render never calls an API. `out/` and th
   [Heroicons](https://github.com/tailwindlabs/heroicons) v2.2.0 (MIT, Tailwind Labs), vendored as
   path data in `intro/fframes/src/icons.rs` with the licence beside it.
 - **Figures on screen are derived.** `derive_figures.py` reads them with the same helpers
-  `scripts/check_numbers.py` uses (plus the tier table, `PURPOSE_FLAGS` and `CAPTURED.json`) into
+  `scripts/check_numbers.py` uses (plus the tier table, `PURPOSE_FLAGS` and the rubric) into
   `data/figures.json` and a generated block at the foot of both scripts, which `check_numbers.py`
   polices like any other document. `derive_figures.py --check` fails when either is stale.
 - **The audio is generated once and cached** in `video/intro/audio/`: the English and Japanese
@@ -152,7 +165,9 @@ when asked for (`--generate`, below); a render never calls an API. `out/` and th
 
 ```bash
 bash video/intro/render.sh                              # re-derive figures, re-time, re-render; no API call
-bash video/intro/render.sh --generate voice en --force  # after editing an English cue: new narration
+node video/intro/scripts/generate-audio.mjs lines --plan # the changed lines and their length; no API call
+bash video/intro/render.sh --generate lines             # after editing a cue: record the lines in retakes.json
+bash video/intro/render.sh --generate voice en --force  # or the whole English narration again
 node video/intro/scripts/measure-mix.mjs                # music vs voice, per scene
 ```
 

@@ -80,26 +80,12 @@ fn chip(color: &str) -> El {
 
 /// An icon placed inline in a block of text: it sits on the baseline, so the line it is on is the
 /// icon plus the strut's descent below it.
-fn inline_icon(name: &str, size: f32, color: &str, font_size: f32, centred: bool) -> El {
+fn inline_icon(name: &str, size: f32, color: &str, font_size: f32) -> El {
     let (_, desc) = crate::fonts::fonts().ascent_descent(crate::fonts::Face3::Inter, font_size);
-    let r = row().h(size + desc).items(AlignItems::FLEX_START);
-    let r = if centred { r.justify(JustifyContent::CENTER) } else { r };
-    r.kid(icon(name, size, color))
-}
-
-/// Inline `code` spans inside a label: backticked runs render in the mono face.
-fn rich_code(text: &str, code: &str) -> Vec<Span> {
-    text.split('`')
-        .enumerate()
-        .filter(|(_, p)| !p.is_empty())
-        .map(|(i, p)| {
-            if i % 2 == 1 {
-                span(p).mono().color(code).em(0.9)
-            } else {
-                span(p)
-            }
-        })
-        .collect()
+    row()
+        .h(size + desc)
+        .items(AlignItems::FLEX_START)
+        .kid(icon(name, size, color))
 }
 
 /// The solution area: below the docked question, above the captions.
@@ -137,7 +123,7 @@ const TAIL_GAP: f32 = 30.0;
 const BORDER: f32 = 3.0;
 const LABEL_H: f32 = 30.0;
 const LABEL_GAP: f32 = 8.0;
-const BUBBLE_MAX: f32 = 1240.0; // outer width cap, padding and border included
+const BUBBLE_MAX: f32 = 1320.0; // outer width cap, padding and border included
 
 /// The pain point. It pops up centre-stage as a speech bubble from "you" while the question is
 /// spoken, then docks to the top left and stays there while the answer plays under it.
@@ -409,6 +395,20 @@ fn profile_icon(p: &str) -> &'static str {
     }
 }
 
+/// One line of the default roster: who, and what they do.
+fn seat(icon_: &str, color: &str, (name, what): (&str, &str), mono: bool) -> El {
+    let name = text(name).size(30.0).weight(700).color(TEXT);
+    row()
+        .items(AlignItems::CENTER)
+        .gap(18.0)
+        .kid(icon(icon_, 50.0, color))
+        .kid(
+            div()
+                .kid(if mono { name.mono() } else { name })
+                .kid(text(what).size(24.0).color(DIM).mt(2.0)),
+        )
+}
+
 fn team(cx: &Cx, t: f32) -> Vec<El> {
     let (s, f) = (cx.s, cx.f);
     let a = cx.cue("team", 1);
@@ -439,41 +439,57 @@ fn team(cx: &Cx, t: f32) -> Vec<El> {
                     .items(AlignItems::STRETCH)
                     .kid(
                         card(GREEN)
-                            .w(470.0)
+                            .w(450.0)
+                            .into_col(0.0)
+                            .justify(JustifyContent::CENTER)
                             .enter(t, a, 0.5, 18.0)
-                            .kid(inline_icon("magnifying-glass", 64.0, GREEN, 32.0, false))
+                            .kid(inline_icon("magnifying-glass", 64.0, GREEN, 32.0))
                             .kid(text(s.reads_code).size(36.0).weight(700).mt(16.0))
                             .kid(text(s.reads_code_sub).size(27.0).color(DIM).mt(10.0)),
                     )
                     .kid(
                         card(GREEN)
-                            .w(560.0)
+                            .w(540.0)
+                            .into_col(0.0)
+                            .justify(JustifyContent::CENTER)
                             .enter(t, cx.at("team", 1, 0.45), 0.5, 18.0)
                             .kid(text(s.purpose_q).size(32.0).weight(700).mb(18.0))
                             .kid(grid(vec![fr(1.0), fr(1.0)]).gap(16.0).kids(profiles)),
                     )
                     .kid(
                         card(PURPLE)
-                            .w(520.0)
-                            .center()
+                            .w(620.0)
+                            .into_col(14.0)
                             .enter(t, b, 0.5, 18.0)
-                            .kid(inline_icon("user-group", 64.0, PURPLE, 32.0, true))
-                            .kid(
-                                text(s.roster_big(f.roster_min, f.roster_max))
-                                    .size(80.0)
-                                    .weight(800)
-                                    .color(TEXT)
-                                    .lh(1.1)
-                                    .mt(6.0),
-                            )
-                            .kid(text(s.roster_of(f.seats)).size(30.0).color(TEXT))
-                            .kid(text(s.roster_sub).size(26.0).color(DIM).mt(14.0).preline())
-                            .kid(text(s.roster_never).size(26.0).color(GREEN).mt(6.0).enter(
+                            .kid(seat("command-line", GREEN, s.main_session, false))
+                            .kid(seat("shield-check", PURPLE, s.reviewer, true).enter(
                                 t,
-                                cx.at("team", 2, 0.7),
+                                cx.at("team", 2, 0.3),
                                 0.4,
-                                18.0,
-                            )),
+                                14.0,
+                            ))
+                            .kid(
+                                div()
+                                    .border(2.0, NEUTRAL)
+                                    .dashed()
+                                    .radius(14.0)
+                                    .pad(12.0, 18.0)
+                                    .enter(t, cx.at("team", 2, 0.62), 0.4, 14.0)
+                                    .kid(
+                                        row()
+                                            .items(AlignItems::BASELINE)
+                                            .gap(16.0)
+                                            .kid(text(s.pack.0).mono().size(27.0).weight(600))
+                                            .kid(text(s.pack.1).size(24.0).color(GREEN)),
+                                    )
+                                    .kid(text(s.pack_seats).size(22.0).color(DIM).mt(6.0)),
+                            )
+                            .kid(
+                                text(s.roster_range(f.roster_min, f.roster_max, f.seats))
+                                    .size(23.0)
+                                    .color(DIM)
+                                    .enter(t, cx.at("team", 2, 0.8), 0.4, 10.0),
+                            ),
                     ),
             )
             .kid(
@@ -756,11 +772,13 @@ fn loop_(cx: &Cx, t: f32) -> Vec<El> {
     let lit = |i: usize| ramp(t, cx.at("loop", 1, 0.42 + i as f32 * 0.1), 0.3);
     let inline = cx.at("loop", 2, 0.5);
     let guarded = cx.at("loop", 2, 0.78);
-    let mut steps = row().items(AlignItems::CENTER).gap(14.0);
+    let mut steps = row().items(AlignItems::FLEX_START).gap(14.0);
     for (i, st) in s.loop_steps.iter().enumerate() {
         let on = lit(i) > 0.5;
         let mut step = text(*st)
-            .pad(14.0, 24.0)
+            .h(70.0)
+            .lh_px(66.0)
+            .pad(0.0, 24.0)
             .radius(14.0)
             .border(2.0, if on { GREEN } else { LINE })
             .bg(&if on { alpha(GREEN_DEEP, "66") } else { PANEL.to_string() })
@@ -770,23 +788,40 @@ fn loop_(cx: &Cx, t: f32) -> Vec<El> {
         if i == 0 || *st == "verify-plan" {
             step = step.mono();
         }
-        steps = steps.kid(step);
+        let sub = text(s.loop_subs[i])
+            .size(22.0)
+            .lh_px(30.0)
+            .color(if on { GREEN } else { DIM })
+            .nowrap();
+        let sub = if s.loop_subs[i].is_ascii() && !s.loop_subs[i].contains(' ') {
+            sub.mono()
+        } else {
+            sub
+        };
+        steps = steps.kid(col().items(AlignItems::CENTER).gap(8.0).kid(step).kid(sub));
         if i < s.loop_steps.len() - 1 {
-            steps = steps.kid(text("->").mono().color(DIM).size(30.0));
+            steps = steps.kid(text("->").mono().color(DIM).size(30.0).pad(15.0, 0.0));
         }
     }
     let n = f.tiers.len();
+    // One column for who runs a tier, as wide as the longest of them.
+    let who_w = f
+        .tiers
+        .iter()
+        .map(|x| line_width(Fam::Sans, 25.0, 400, &s.who(&x.who)).ceil())
+        .fold(0.0, f32::max);
     let tiers = f.tiers.iter().enumerate().map(|(i, tier)| {
-        let orch = tier.who == "orchestrator";
+        // The tier whose work a second pair of eyes checks.
+        let reviewed = tier.who.contains("reviewer");
         let hot = if tier.name == "Inline" {
             ramp(t, inline, 0.3)
-        } else if orch {
+        } else if reviewed {
             ramp(t, guarded, 0.3)
         } else {
             0.0
         };
-        let color = if orch { PURPLE } else { GREEN };
-        let mut r = grid(vec![length(190.0), fr(1.0), length(330.0), length(150.0)])
+        let color = if reviewed { PURPLE } else { GREEN };
+        let mut r = grid(vec![length(190.0), fr(1.0), auto(), length(110.0)])
             .items(AlignItems::CENTER)
             .gap(20.0)
             .pad(9.0, 14.0)
@@ -803,7 +838,7 @@ fn loop_(cx: &Cx, t: f32) -> Vec<El> {
                 .color(if hot > 0.5 { color } else { TEXT }),
         )
         .kid(text(s.tier_when(&tier.name)).size(27.0))
-        .kid(text(s.who(&tier.who)).size(25.0).color(DIM))
+        .kid(text(s.who(&tier.who)).size(25.0).color(DIM).w(who_w).nowrap())
         .kid(row().gap(8.0).kids(dots))
     });
     let mut out = vec![kicker(cx, t, a - 0.4, "loop")];
@@ -973,164 +1008,41 @@ fn spec(cx: &Cx, t: f32) -> Vec<El> {
     out
 }
 
-// A small, fixed picture of a harness graph: what harness-view draws, not a figure of this repo.
-const NODES: [(f32, f32, u8); 14] = [
-    (300.0, 250.0, 0),
-    (140.0, 120.0, 0),
-    (470.0, 110.0, 0),
-    (120.0, 380.0, 0),
-    (480.0, 400.0, 0),
-    (300.0, 60.0, 1),
-    (40.0, 250.0, 1),
-    (580.0, 250.0, 1),
-    (230.0, 470.0, 2),
-    (380.0, 470.0, 2),
-    (600.0, 60.0, 2),
-    (30.0, 30.0, 3),
-    (620.0, 460.0, 3),
-    (30.0, 470.0, 3),
-];
-const EDGES: [(usize, usize); 18] = [
-    (0, 1),
-    (0, 2),
-    (0, 3),
-    (0, 4),
-    (1, 5),
-    (2, 5),
-    (1, 6),
-    (3, 6),
-    (2, 7),
-    (4, 7),
-    (0, 8),
-    (0, 9),
-    (2, 10),
-    (1, 11),
-    (4, 12),
-    (3, 13),
-    (4, 9),
-    (3, 8),
-];
-const KINDS: [&str; 4] = ["agent", "rule", "hook", "module"];
-const KIND_COLOR: [&str; 4] = [PURPLE, NEUTRAL, RED, GREEN];
-
 fn control(cx: &Cx, t: f32) -> Vec<El> {
     let s = cx.s;
     let a = cx.cue("control", 1);
     let b = cx.cue("control", 2);
-    let off = ramp(t, b + 0.3, 0.4); // the toggled-off hook
-    // The first two rows land on the words that name them; the last two, which the voice leaves to
-    // the picture, follow while the line is still being spoken.
+    // What the app is comes while the first line describes it; switching off and the archive land on
+    // the words that name them; the updates, which the voice leaves to the picture, come last.
     let beats = [
+        cx.at("control", 1, 0.3),
+        cx.at("control", 1, 0.7),
         b,
         cx.at("control", 2, 0.5),
-        cx.at("control", 1, 0.8),
         cx.at("control", 2, 0.85),
     ];
-    // viewBox 0 0 660 500 drawn at 650 x 480: scaled to fit, centred.
-    let k = (650.0f32 / 660.0).min(480.0 / 500.0);
-    let mut g = format!(
-        "<g transform=\"translate({} {}) scale({k})\">",
-        (650.0 - 660.0 * k) / 2.0,
-        (480.0 - 500.0 * k) / 2.0
-    );
-    for (i, (p, q)) in EDGES.iter().enumerate() {
-        let e = ramp(t, a + 0.3 + i as f32 * 0.12, 0.3);
-        if e <= 0.0 {
-            continue;
-        }
-        let dead = if *q == 10 { off } else { 0.0 };
-        let (x1, y1) = (NODES[*p].0, NODES[*p].1);
-        let (x2, y2) = (x1 + (NODES[*q].0 - x1) * e, y1 + (NODES[*q].1 - y1) * e);
-        g += &format!(
-            "<line x1=\"{x1}\" y1=\"{y1}\" x2=\"{x2}\" y2=\"{y2}\" stroke=\"{LINE}\" stroke-width=\"2.5\"{}/>",
-            if dead > 0.5 { " stroke-dasharray=\"6 6\"" } else { "" }
-        );
-    }
-    for (i, (x, y, kind)) in NODES.iter().enumerate() {
-        let e = ramp(t, a + 0.1 + i as f32 * 0.1, 0.3);
-        let r = if i == 0 { 26.0 } else { 18.0 } * e;
-        if r <= 0.01 {
-            continue;
-        }
-        let dead = if i == 10 { off } else { 0.0 } > 0.5;
-        let c = KIND_COLOR[*kind as usize];
-        g += &format!(
-            "<circle cx=\"{x}\" cy=\"{y}\" r=\"{r}\" fill=\"{}\" stroke=\"{}\" stroke-width=\"3\"{}/>",
-            if dead { PANEL.to_string() } else { alpha(c, "55") },
-            if dead { NEUTRAL } else { c },
-            if dead { " stroke-dasharray=\"5 5\"" } else { "" }
-        );
-    }
-    if off > 0.0 {
-        g += &format!(
-            "<g opacity=\"{off}\"><rect x=\"500\" y=\"8\" width=\"92\" height=\"34\" rx=\"8\" fill=\"{BG}\" stroke=\"{NEUTRAL}\" stroke-width=\"2\"/></g>"
-        );
-    }
-    g += "</g>";
-    // The "off" label is text: set it with the layout's fonts so it is measured like the rest.
-    let off_label = text(s.off)
-        .mono()
-        .size(20.0 * k)
-        .color(DIM)
-        .center()
-        .w(92.0 * k)
-        .abs(
-            Some((480.0 - 500.0 * k) / 2.0 + 8.0 * k),
-            None,
-            None,
-            Some((650.0 - 660.0 * k) / 2.0 + 500.0 * k),
-        )
-        .h(34.0 * k)
-        .lh_px(34.0 * k)
-        .op(off);
-    let legend = KINDS.iter().enumerate().map(|(i, kd)| {
-        row()
-            .items(AlignItems::CENTER)
-            .gap(8.0)
-            .kid(div().w(16.0).h(16.0).circle().border(3.0, KIND_COLOR[i]))
-            .kid(text(s.legend(kd)))
-    });
+    let app = crate::app::HarnessBeats {
+        draw: a + 0.4,
+        ask: b - 0.1,
+        off: b + 1.7,
+    };
     let ctl = s.ctl.iter().enumerate().map(|(i, r)| {
-        let title = if i == 2 {
-            rich(rich_code(
-                &r.text.replacen("harness-check", "`harness-check`", 1),
-                GREEN,
-            ))
+        let title = text(r.text).size(29.0);
+        let title = if r.text.starts_with("harness-view") {
+            title.mono().size(27.0)
         } else {
-            text(r.text)
+            title
         };
-        row_item(r.icon, if i < 3 { GREEN } else { DIM }, title, Some(text(r.sub))).enter(t, beats[i], 0.45, 14.0)
+        row_item(r.icon, GREEN, title, Some(text(r.sub).size(23.0))).enter(t, beats[i], 0.45, 14.0)
     });
     let mut out = vec![kicker(cx, t, a - 0.4, "control")];
     out.extend(question(cx, t, "control", None));
     out.push(stage(
         row()
-            .gap(50.0)
+            .gap(40.0)
             .items(AlignItems::CENTER)
-            .kid(
-                card(LINE)
-                    .w(720.0)
-                    .pad(22.0, 22.0)
-                    .enter(t, a, 0.5, 18.0)
-                    .kid(
-                        row()
-                            .justify(JustifyContent::CENTER)
-                            .kid(div().w(650.0).h(480.0).kid(svg(650.0, 480.0, g)).kid(off_label)),
-                    )
-                    .kid(
-                        row()
-                            .gap(22.0)
-                            .justify(JustifyContent::CENTER)
-                            .items(AlignItems::CENTER)
-                            .size(22.0)
-                            .color(DIM)
-                            .mt(6.0)
-                            .nowrap()
-                            .kids(legend),
-                    )
-                    .kid(text(s.read_off).center().size(22.0).color(GREEN).mt(6.0)),
-            )
-            .kid(col().gap(26.0).w(760.0).kids(ctl)),
+            .kid(crate::app::harness(&s.app, t, 1170.0, 650.0, &app).enter(t, a, 0.5, 18.0))
+            .kid(col().gap(26.0).kids(ctl)),
     ));
     out
 }
@@ -1139,150 +1051,19 @@ fn assess(cx: &Cx, t: f32) -> Vec<El> {
     let (s, f) = (cx.s, cx.f);
     let a = cx.cue("assess", 1);
     let b = cx.cue("assess", 2);
-    let r = &f.rubric;
-    let click_at = cx.at("assess", 1, 0.55);
-    let since_at = cx.at("assess", 1, 0.8);
-    let pressed = ramp(t, click_at + 0.5, 0.2) > 0.5;
-    let items = r.worklist.iter().enumerate().map(|(i, w)| {
-        let on = i == 0 && pressed;
-        let mut btn = row()
-            .items(AlignItems::CENTER)
-            .gap(8.0)
-            .size(21.0)
-            .pad(6.0, 12.0)
-            .radius(10.0)
-            .color(if on { BG } else { GREEN })
-            .border(2.0, GREEN)
-            .op(ramp(t, click_at, 0.3))
-            .kid(icon("cursor-arrow-rays", 24.0, if on { BG } else { GREEN }))
-            .kid(text(s.one_click));
-        if on {
-            btn = btn.bg(GREEN);
-        }
-        grid(vec![length(130.0), fr(1.0), auto()])
-            .gap(14.0)
-            .items(AlignItems::CENTER)
-            .pad(10.0, 0.0)
-            .border_top(1.0, LINE)
-            .enter(t, a + 0.5 + i as f32 * 0.4, 0.4, 18.0)
-            .kid(
-                chip(if w.severity == "high" { RED } else { DIM })
-                    .size(22.0)
-                    .justify(JustifyContent::CENTER)
-                    .kid(text(w.id.clone())),
-            )
-            .kid(
-                div().kid(text(w.slug.clone()).mono().size(24.0)).kid(
-                    text(format!("{} · {} {}", w.severity, s.effort, w.effort))
-                        .size(21.0)
-                        .color(DIM),
-                ),
-            )
-            .kid(btn)
-    });
+    let app = crate::app::AssessBeats {
+        open: a,
+        fix: cx.at("assess", 1, 0.35),
+        scroll: b - 0.7,
+        compare: b - 0.1,
+        finding: cx.at("assess", 2, 0.1),
+        fix_line: cx.at("assess", 2, 0.5),
+        method: cx.at("assess", 2, 0.7),
+    };
     let mut out = vec![kicker(cx, t, a - 0.4, "assess")];
     out.extend(question(cx, t, "assess", None));
     out.push(stage(
-        row()
-            .gap(36.0)
-            .items(AlignItems::STRETCH)
-            .kid(
-                card(GREEN)
-                    .w(800.0)
-                    .enter(t, a, 0.5, 18.0)
-                    .kid(
-                        row()
-                            .items(AlignItems::CENTER)
-                            .gap(14.0)
-                            .kid(icon("queue-list", 44.0, GREEN))
-                            .kid(text(s.fix_first).size(34.0).weight(700)),
-                    )
-                    .kid(text(s.ordered_by).mono().size(22.0).color(DIM).mt(8.0).mb(14.0))
-                    .kids(items)
-                    .kid(
-                        row()
-                            .items(AlignItems::CENTER)
-                            .gap(16.0)
-                            .mt(12.0)
-                            .pad4(14.0, 0.0, 0.0, 0.0)
-                            .border_top(1.0, LINE)
-                            .enter(t, since_at, 0.4, 18.0)
-                            .kid(icon("arrows-right-left", 40.0, BLUE))
-                            .kid(
-                                div()
-                                    .kid(text(s.since).size(26.0).weight(600))
-                                    .kid(text(s.since_rows.join(" · ")).size(22.0).color(DIM).mt(2.0)),
-                            ),
-                    ),
-            )
-            .kid(
-                col()
-                    .gap(22.0)
-                    .w(830.0)
-                    .kid(
-                        card(RED)
-                            .enter(t, b, 0.5, 18.0)
-                            .kid(
-                                row()
-                                    .items(AlignItems::CENTER)
-                                    .gap(12.0)
-                                    .size(27.0)
-                                    .kid(chip(RED).size(21.0).kid(text(format!("high {}", r.worklist[0].id))))
-                                    .kid(rich(rich_code(s.finding, RED))),
-                            )
-                            .kid(
-                                rich(vec![span(format!("{}: ", s.at)).color(DIM).sans(), span(s.file_line)])
-                                    .mono()
-                                    .size(22.0)
-                                    .mt(12.0)
-                                    .enter(t, cx.at("assess", 2, 0.35), 0.35, 18.0),
-                            )
-                            .kid(
-                                rich(
-                                    std::iter::once(span(format!("{}: ", s.fix)).color(GREEN).weight(600))
-                                        .chain(rich_code(s.fix_text, GREEN))
-                                        .collect(),
-                                )
-                                .size(23.0)
-                                .mt(8.0)
-                                .enter(t, cx.at("assess", 2, 0.6), 0.35, 18.0),
-                            ),
-                    )
-                    .kid(
-                        card(LINE)
-                            .enter(t, cx.at("assess", 2, 0.8), 0.5, 18.0)
-                            .kid(text(s.arithmetic(r.weight_high)).mono().size(25.0).color(GREEN))
-                            .kid(
-                                row()
-                                    .items(AlignItems::CENTER)
-                                    .gap(12.0)
-                                    .size(24.0)
-                                    .mt(10.0)
-                                    .kid(icon("clipboard-document-list", 30.0, TEXT))
-                                    .kid(text(s.rubric_line(r.rules, r.categories))),
-                            )
-                            .kid(
-                                row()
-                                    .items(AlignItems::CENTER)
-                                    .gap(12.0)
-                                    .size(22.0)
-                                    .color(DIM)
-                                    .mt(8.0)
-                                    .kid(icon("chart-bar", 28.0, DIM))
-                                    .kid(text(s.captured(f.cap_nodes, f.cap_edges, f.cap_score))),
-                            )
-                            .kid(
-                                row()
-                                    .items(AlignItems::CENTER)
-                                    .gap(12.0)
-                                    .size(24.0)
-                                    .color(GREEN)
-                                    .mt(8.0)
-                                    .kid(icon("cpu-chip", 28.0, GREEN))
-                                    .kid(text(s.no_model_loop)),
-                            ),
-                    ),
-            ),
+        crate::app::assess(&s.app, cx.lang, &f.rubric, t, 1700.0, 650.0, &app).enter(t, a, 0.5, 18.0),
     ));
     out
 }
@@ -1429,7 +1210,12 @@ pub fn wrap_ja(text_: &str, single: f32, max: f32) -> Vec<String> {
 }
 
 pub fn captions(cx: &Cx, t: f32) -> Option<El> {
-    let c = cx.tm.cues.iter().find(|c| t >= c.start && t < c.out)?;
+    // A line the voice does not speak yet holds its place with no words (scripts/build-timing.mjs).
+    let c = cx
+        .tm
+        .cues
+        .iter()
+        .find(|c| t >= c.start && t < c.out && !c.text.is_empty())?;
     let k = ramp(t, c.start, 0.15).min(lerp_clamped(t, c.out - 0.12, c.out, 1.0, 0.0));
     let lines = if cx.ja() {
         wrap_ja(&c.text, 31.0, 34.0)

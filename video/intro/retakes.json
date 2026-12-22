@@ -1,0 +1,31 @@
+{
+  "comment": "Lines whose words changed after the narration was recorded. `recorded` is what narration.<lang>.mp3 says there, `text` is the cue SCRIPT now has, `keep` is the leading part of the recording that is still true. A line is played from audio/line.<lang>.<scene>.mp3 once that is recorded (render.sh --generate lines); until then the clip plays only `keep`, so it never says something false. When `keep` is the whole `text`, nothing has to be recorded. Re-recording the whole narration makes this list redundant: empty it then.",
+  "en": [
+    {
+      "scene": "team",
+      "recorded": "One dev seat per real module. Never every seat by default.",
+      "text": "The main session does the work. A read-only reviewer checks the risky changes. The rest of the team is opt-in.",
+      "keep": ""
+    },
+    {
+      "scene": "assess",
+      "recorded": "harness-view assess turns that into a worklist, with one-click fixes and what changed since last time.",
+      "text": "harness-view assess turns that into a worklist, with what to fix first, and what changed since last time.",
+      "keep": "harness-view assess turns that into a worklist,"
+    }
+  ],
+  "ja": [
+    {
+      "scene": "team",
+      "recorded": "開発担当はモジュールごとに一人。全員は入れません。",
+      "text": "作業はメインセッション。リスクのある変更は、読み取り専用のレビュアーが確認します。ほかの担当は任意です。",
+      "keep": ""
+    },
+    {
+      "scene": "assess",
+      "recorded": "harness-view assess は、それを作業リストに変えます。ワンクリック修正つきです。",
+      "text": "harness-view assess は、それを作業リストに変えます。",
+      "keep": "harness-view assess は、それを作業リストに変えます。"
+    }
+  ]
+}

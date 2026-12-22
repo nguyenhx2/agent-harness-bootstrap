@@ -17,12 +17,14 @@ import {readFileSync, writeFileSync, existsSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import path from 'node:path';
 import {HERE, AUDIO, LANGS, LEAD_IN, TAIL, gapBefore, readScript, narrationText, sha, alignmentFile, narrationFile,
-  isQuestion, questionFile, questionText} from './script.mjs';
+  isQuestion, questionFile, questionText, lineFile, readRetakes, needsRecording, recordedScenes} from './script.mjs';
 
 const SCENE_LEAD = 0.35; // a scene's picture arrives just ahead of its first word
 const KEEP = 0.55; // the longest pause kept inside a scene, in seconds
 const SILENCE_DB = -40; // silencedetect threshold
 const SILENCE_MIN = 0.3; // shortest silence silencedetect reports
+const HOLD = 3.6; // picture time for a changed line that is not recorded yet and has nothing to play
+const HOLD_KEPT = 1.6; // the same, after the part of the line that still plays
 const TURN = 0.25; // extra pause after a question, when the speaker changes
 
 // Mix targets, in LU relative to the voice. Under speech the music sits UNDER_SPEECH below the
@@ -105,8 +107,12 @@ function duration(file) {
 
 function build(lang, music) {
   const scenes = readScript(lang);
-  const text = narrationText(scenes);
   const manifest = JSON.parse(readFileSync(path.join(AUDIO, 'ASSETS.json'), 'utf8'));
+  // The recording speaks the script, or the script with some lines changed since (retakes.json).
+  const whole = manifest.narration?.[lang]?.text_sha256 === sha(narrationText(scenes));
+  const takes = whole ? [] : readRetakes(lang);
+  const spoken = recordedScenes(scenes, takes);
+  const text = narrationText(spoken);
   if (manifest.narration?.[lang]?.text_sha256 !== sha(text)) {
     console.error(`  FAIL  ${lang}: the script no longer matches the cached narration. Regenerate the voice:`);
     console.error(`        bash render.sh --generate voice ${lang} --force`);
@@ -123,15 +129,18 @@ function build(lang, music) {
   // Locate every cue in the narration text (original timeline).
   let pos = 0;
   const raw = [];
-  for (const s of scenes) {
-    for (const c of s.cues) {
+  for (const [n, s] of spoken.entries()) {
+    for (const [k, c] of s.cues.entries()) {
       const i = text.indexOf(c, pos);
       if (i < 0) throw new Error(`cue not found in narration: ${c}`);
       const j = i + c.length - 1;
       // The alignment hands a sentence stop the whole pause that follows it. Spoken, the cue is
       // over when the stop begins, so a trailing stop counts for at most 0.3 s.
       const endT = /[。、.,!?」"]/.test(text[j]) ? Math.min(en[j], st[j] + 0.3) : en[j];
-      raw.push({scene: s.id, text: c, s: st[i], e: endT});
+      const cue = {scene: s.id, text: scenes[n].cues[k], s: st[i], e: endT};
+      cue.take = cue.text === c ? undefined : takes.find((t) => t.scene === s.id && t.text === cue.text);
+      if (cue.take?.keep) cue.keepEnd = st[i + cue.take.keep.length - 1];
+      raw.push(cue);
       pos = j + 1;
     }
   }
@@ -198,7 +207,38 @@ function build(lang, music) {
     for (let k = cuts.length - 1; k >= 0; k--) if (cuts[k][0] >= c.s && cuts[k][1] <= c.e) cuts.splice(k, 1);
     cuts.push([c.s, c.e]);
     inserts.push([c.s, to - from + TURN]); // a breath before the narrator answers
-    asks.push({cue: c, file, from, to, lufs: lufs(file)});
+    asks.push({cue: c, file, from, to, turn: TURN, lufs: lufs(file)});
+  }
+  // The changed lines. Recorded: the new reading takes the old one's place, as a question does. Not
+  // recorded: the old reading is cut from where it stops being true, and the picture holds a moment.
+  const dropped = []; // [from, to] of original time that is no longer spoken
+  for (const c of raw) {
+    if (!c.take) continue;
+    const t = c.take;
+    const file = lineFile(lang, c.scene);
+    const have = existsSync(file) && manifest.lines?.[lang]?.[c.scene]?.text_sha256 === sha(t.text);
+    const from = needsRecording(t) && have ? c.s : t.keep ? c.keepEnd + 0.15 : c.s; // past the last word, inside its pause
+    for (let k = cuts.length - 1; k >= 0; k--) if (cuts[k][0] >= from && cuts[k][1] <= c.e) cuts.splice(k, 1);
+    cuts.push([from, c.e]);
+    dropped.push([from, c.e]);
+    if (needsRecording(t) && have) {
+      const qs = silences(file);
+      const len = duration(file);
+      const lead = qs.find(([s0]) => s0 <= 0.02);
+      const tail = qs.find(([, e0]) => e0 >= len - 0.05);
+      const a0 = Math.max(0, (lead ? lead[1] : 0) - 0.03);
+      const a1 = Math.min(len, (tail ? tail[0] : len) + 0.03);
+      inserts.push([c.s, a1 - a0]);
+      asks.push({cue: c, file, from: a0, to: a1, turn: 0, lufs: lufs(file)});
+      continue;
+    }
+    // The caption says only what is heard.
+    c.text = t.keep.replace(/,$/, '.');
+    if (!needsRecording(t)) continue;
+    c.hold = t.keep ? HOLD_KEPT : HOLD;
+    inserts.push([t.keep ? c.e : c.s, c.hold]);
+    console.log(`  NOTE    ${lang}: the ${c.scene} line is not recorded; the clip ${t.keep ? 'plays its first part only' : 'leaves it out'}` +
+      ' (bash render.sh --generate lines)');
   }
   // A question cut can overlap a shortened pause next to it. map() subtracts every cut on its own, so
   // overlapping cuts would remove the same time twice: merge them first.
@@ -235,7 +275,7 @@ function build(lang, music) {
   // Each question plays where its insert opened, just before the narration resumes.
   for (const q of asks) {
     const D = q.to - q.from;
-    const at = LEAD_IN + map(q.cue.s) - D - TURN;
+    const at = LEAD_IN + map(q.cue.s) - D - q.turn;
     segments.push({file: path.basename(q.file), from: r(q.from), to: r(q.to), at: r(at), gain: q.lufs});
     q.cue.at = at;
     q.cue.D = D;
@@ -245,6 +285,8 @@ function build(lang, music) {
   const cues = raw.map((c) =>
     c.at !== undefined
       ? {scene: c.scene, text: c.text, start: r(c.at), end: r(c.at + c.D)}
+      : c.hold && !c.take.keep
+        ? {scene: c.scene, text: '', start: r(LEAD_IN + map(c.s) - c.hold), end: r(LEAD_IN + map(c.s))}
       : {scene: c.scene, text: c.text, start: r(LEAD_IN + map(c.s)), end: r(LEAD_IN + map(c.e))},
   );
 
@@ -253,6 +295,12 @@ function build(lang, music) {
   const speech = [];
   let cursor = firstWord;
   const pushRun = (s0, e0) => {
+    const gone = dropped.find(([a, b]) => s0 < b && e0 > a);
+    if (gone) {
+      if (s0 < gone[0]) pushRun(s0, gone[0]);
+      if (e0 > gone[1]) pushRun(gone[1], e0);
+      return;
+    }
     if (e0 - s0 < 0.05) return;
     const ms = LEAD_IN + map(s0);
     const me = LEAD_IN + map(e0);

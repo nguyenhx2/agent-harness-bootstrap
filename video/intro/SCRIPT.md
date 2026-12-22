@@ -22,8 +22,10 @@ the music can come up.
 
 `scripts/build-timing.mjs` reads this file together with the character alignment the voice came
 back with and the silences in the cached audio, and writes `data/timing.en.json`: one start and end per cue, one start per scene. Edit a
-cue and the cached narration no longer matches; the timing build refuses to run until the voice is
-regenerated (`bash render.sh --generate voice --force`).
+cue and the cached narration no longer matches; the timing build refuses to run until the change is
+listed in `retakes.json`, which records that one line (`bash render.sh --generate lines`), or the
+whole voice is regenerated (`bash render.sh --generate voice --force`). A listed line that is not
+recorded yet is left out of the clip, words and caption both.
 
 Every claim is taken from `README.md`, `harness-bootstrap/assets/claude/hooks/README.md`,
 `tools/harness-view/README.md`, `tools/harness-view/RUBRIC.md` and
@@ -32,8 +34,8 @@ with its flag on screen (`hooks_strict`, `long`) or left out of the narration. T
 deliberately speaks no count: counts move between releases, and a figure baked into a voice cannot
 be re-derived. The figures shown on screen are listed in the generated block at the bottom.
 
-Icons are Heroicons v2.2.0 (MIT, Tailwind Labs), vendored as path data in `src/icons.ts` with the
-licence beside it in `src/icons.LICENSE`.
+Icons are Heroicons v2.2.0 (MIT, Tailwind Labs), vendored as path data in
+`fframes/src/icons.rs` with the licence beside it in `fframes/src/icons.LICENSE`.
 
 ## open
 
@@ -50,7 +52,7 @@ licence beside it in `src/icons.LICENSE`.
 - First, the team.
 - "I want an agent team that fits my project."
 - harness-bootstrap reads your code first, then asks what the repo is for: code, research, strategy, or docs.
-- One dev seat per real module. Never every seat by default.
+- The main session does the work. A read-only reviewer checks the risky changes. The rest of the team is opt-in.
 - It finds skills that match your stack, and wires each one to the seat that needs it.
 
 ## safe
@@ -98,7 +100,7 @@ licence beside it in `src/icons.LICENSE`.
 
 - And last, the check.
 - "Once built, it's too much to check, slow to fix, and the score is vague."
-- harness-view assess turns that into a worklist, with one-click fixes and what changed since last time.
+- harness-view assess turns that into a worklist, with what to fix first, and what changed since last time.
 - Every finding has a rule ID, its file and line, and the fix, from a published rubric.
 
 ## close
@@ -113,10 +115,10 @@ hand: re-run the deriver, then re-render. Because this file is the scene source 
 `video/RENDERED.json`, a figure that moves here makes `scripts/check_media.py` flag the clip as stale.
 
 [//]: # (figures:begin)
-- team scene: a run installs 3 to 17 of the 18 seats; purpose profiles code, research, strategy, docs
+- team scene: a run installs 1 to 17 of the 18 seats; purpose profiles code, research, strategy, docs
 - safe scene: 27 hooks; guardrail eval 569/569 per hook flavour, on a strict scaffold
 - lean scene: review bounded at 2 rounds; spawn depth 2, at most 4 concurrent subagents
-- loop scene: tiers Inline (main session), Direct (main session), Standard (main session), Guarded (main session)
+- loop scene: tiers Inline (main session), Direct (main session), Standard (main session), Guarded (main session, then reviewer)
 - spec scene: 6 core sections, up to 8 optional
-- assess scene: 31 rubric rules in 6 categories, a high finding weighs 12; worklist shows SAF-01, COST-01, COST-02; a real harness, 219 nodes, 655 edges, scored 98/100
+- assess scene: 31 rubric rules in 6 categories, a high finding weighs 12; worklist shows SAF-01, COST-01, COST-02, scored 88/100
 [//]: # (figures:end)

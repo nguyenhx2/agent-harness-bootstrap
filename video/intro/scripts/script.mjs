@@ -62,6 +62,34 @@ export function narrationText(scenes) {
   return scenes.flatMap((s) => s.cues).join(' ');
 }
 
+// Lines re-recorded one at a time (retakes.json): the narration is one recording per language, and
+// changing a sentence in it should not cost, or change, all the others.
+export const lineFile = (lang, scene) => path.join(AUDIO, `line.${lang}.${scene}.mp3`);
+export function readRetakes(lang) {
+  const all = JSON.parse(readFileSync(path.join(HERE, 'retakes.json'), 'utf8'))[lang] ?? [];
+  const seen = new Set();
+  for (const t of all) {
+    if (seen.has(t.scene)) throw new Error(`retakes.json: two ${lang} retakes in ${t.scene}; one per scene`);
+    if (!t.recorded.startsWith(t.keep)) throw new Error(`retakes.json: ${lang}/${t.scene}: keep is not the start of recorded`);
+    seen.add(t.scene);
+  }
+  return all;
+}
+/** Whether a retake needs its own recording, or is only a shorter cut of the one there is. */
+export const needsRecording = (t) => t.keep !== t.text;
+
+/** The scenes as narration.<lang>.mp3 speaks them: every retaken cue back in its recorded words. */
+export function recordedScenes(scenes, takes) {
+  const back = scenes.map((s) => ({id: s.id, cues: [...s.cues]}));
+  for (const t of takes) {
+    const s = back.find((x) => x.id === t.scene);
+    const i = s ? s.cues.indexOf(t.text) : -1;
+    if (i < 0) throw new Error(`retakes.json: ${t.scene} has no cue that reads "${t.text}"`);
+    s.cues[i] = t.recorded;
+  }
+  return back;
+}
+
 export function sha(s) {
   return createHash('sha256').update(s).digest('hex');
 }

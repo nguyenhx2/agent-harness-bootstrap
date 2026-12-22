@@ -8,6 +8,7 @@
 //! from data/ (timing and figures, both generated) and audio/ (the cached ElevenLabs audio).
 
 mod anim;
+mod app;
 mod audio;
 mod data;
 mod fonts;

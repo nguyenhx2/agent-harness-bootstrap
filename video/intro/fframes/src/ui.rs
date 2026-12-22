@@ -169,8 +169,8 @@ pub struct El {
     pub pct_scale: Option<(f32, f32)>,
     /// The speech bubble's tail, drawn on its left edge.
     pub tail: Option<(String, String)>,
-    /// A border on the top edge only.
-    pub border_top: Option<(f32, String)>,
+    /// Children are cut off at the element's own (rounded) edge.
+    pub clip: bool,
     pub kind: Kind,
     pub children: Vec<El>,
 }
@@ -192,7 +192,7 @@ fn base(display: Display) -> El {
         ty: 0.0,
         pct_scale: None,
         tail: None,
-        border_top: None,
+        clip: false,
         kind: Kind::Box,
         children: Vec::new(),
     }
@@ -323,6 +323,11 @@ impl El {
         self.style.size.width = length(w);
         self
     }
+    /// A share of the parent's width, 0 to 1.
+    pub fn w_pct(mut self, k: f32) -> Self {
+        self.style.size.width = percent(k);
+        self
+    }
     pub fn h(mut self, h: f32) -> Self {
         self.style.size.height = length(h);
         self
@@ -345,6 +350,14 @@ impl El {
     }
     pub fn ml_auto(mut self) -> Self {
         self.style.margin.left = auto();
+        self
+    }
+    pub fn mt_auto(mut self) -> Self {
+        self.style.margin.top = auto();
+        self
+    }
+    pub fn ml(mut self, m: f32) -> Self {
+        self.style.margin.left = length(m);
         self
     }
     pub fn mx_auto(mut self) -> Self {
@@ -389,11 +402,6 @@ impl El {
         };
         self
     }
-    pub fn border_top(mut self, w: f32, c: &str) -> Self {
-        self.border_top = Some((w, c.to_string()));
-        self.style.border.top = length(w);
-        self
-    }
     /// Turn a block into a flex row (`display: flex` on a card).
     pub fn into_row(mut self, gap: f32) -> Self {
         self.style.display = Display::Flex;
@@ -405,6 +413,24 @@ impl El {
         self.style.display = Display::Flex;
         self.style.flex_direction = FlexDirection::Column;
         self.gap(gap)
+    }
+    pub fn clip(mut self) -> Self {
+        self.clip = true;
+        self
+    }
+    /// Take the room the siblings leave (`flex: 1`), without growing past it.
+    pub fn grow(mut self) -> Self {
+        self.style.flex_grow = 1.0;
+        self.style.flex_shrink = 1.0;
+        self.style.min_size.width = length(0.0);
+        self
+    }
+    /// The same in a column.
+    pub fn grow_v(mut self) -> Self {
+        self.style.flex_grow = 1.0;
+        self.style.flex_shrink = 1.0;
+        self.style.min_size.height = length(0.0);
+        self
     }
     pub fn dashed(mut self) -> Self {
         self.dashed = true;
@@ -1040,14 +1066,19 @@ fn emit(tree: &TaffyTree<usize>, texts: &[TextData], el: &El, b: &Built, px: f32
         }
         Kind::Box => {}
     }
+    if el.clip {
+        // The length of the document so far is unique to this element.
+        let id = out.len();
+        let _ = write!(
+            out,
+            "<clipPath id=\"c{id}\"><rect x=\"{x}\" y=\"{y}\" width=\"{w}\" height=\"{h}\" rx=\"{r}\"/></clipPath><g clip-path=\"url(#c{id})\">"
+        );
+    }
     for (c, cb) in el.children.iter().zip(b.children.iter()) {
         emit(tree, texts, c, cb, x, y, out);
     }
-    if let Some((bw, bc)) = &el.border_top {
-        let _ = write!(
-            out,
-            "<rect x=\"{x}\" y=\"{y}\" width=\"{w}\" height=\"{bw}\" fill=\"{bc}\"/>"
-        );
+    if el.clip {
+        out.push_str("</g>");
     }
     if let Some((fill, stroke)) = &el.tail {
         // The tail leaves the bubble's left edge; its fill reaches past the bubble's border so the

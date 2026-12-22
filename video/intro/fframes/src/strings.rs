@@ -2,6 +2,8 @@
 //! SCRIPT.md / SCRIPT.ja.md through data/timing.<lang>.json. Nothing here carries a figure; every
 //! number on screen is read from data/figures.json where it is drawn.
 
+use crate::data::CategoryScore;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Lang {
     En,
@@ -30,7 +32,79 @@ pub struct CtlRow {
     pub sub: &'static str,
 }
 
+/// The words of the harness-view window: the app's own strings (its English source texts and
+/// tools/harness-view/i18n/ja), so the picture says what the app says.
+pub struct App {
+    lang: Lang,
+    pub repo: &'static str,
+    pub nav: [&'static str; 9],
+    pub reload: &'static str,
+    pub flow: &'static str,
+    pub force: &'static str,
+    pub list: &'static str,
+    pub find: &'static str,
+    /// instruction, agent, rule, command, hook, module
+    pub kinds: [&'static str; 6],
+    pub off: &'static str,
+    pub ask_body: &'static str,
+    pub cancel: &'static str,
+    pub disable: &'static str,
+    pub purposes: &'static str,
+    pub overall: &'static str,
+    /// high, medium, low, info
+    pub severity: [&'static str; 4],
+    pub categories: &'static str,
+    pub fix_first: &'static str,
+    pub findings: &'static str,
+    pub all: &'static str,
+    pub compare: &'static str,
+    pub fix_label: &'static str,
+    pub show_in: &'static str,
+    pub how: &'static str,
+    pub no_model: &'static str,
+}
+
+impl App {
+    pub fn nodes(&self, n: usize) -> String {
+        match self.lang {
+            Lang::En => format!("{n} nodes"),
+            Lang::Ja => format!("{n}個のノード"),
+        }
+    }
+    pub fn ask(&self, name: &str) -> String {
+        match self.lang {
+            Lang::En => format!("Disable {name}?"),
+            Lang::Ja => format!("{name} を無効にしますか?"),
+        }
+    }
+    pub fn findings_n(&self, n: u32) -> String {
+        match self.lang {
+            Lang::En if n == 1 => format!("{n} finding"),
+            Lang::En => format!("{n} findings"),
+            Lang::Ja => format!("指摘 {n}件"),
+        }
+    }
+    /// What follows a "fix these first" line: one finding of the rule, its effort, the score after.
+    pub fn fix_note(&self, effort: u32, after: u32) -> String {
+        match self.lang {
+            Lang::En => format!(" (x1, effort {effort}, overall after {after})"),
+            Lang::Ja => format!(" (1件、effort {effort}、修正後の総合 {after})"),
+        }
+    }
+    pub fn rubric_line(&self, r: u32, c: u32) -> String {
+        match self.lang {
+            Lang::En => format!("published rubric: {r} rules, {c} categories"),
+            Lang::Ja => format!("公開された採点表: ルール {r} 件、カテゴリ {c} 個"),
+        }
+    }
+    pub fn arithmetic(&self, c: &CategoryScore, rule: &str, w: u32) -> String {
+        let name = if self.lang == Lang::Ja { &c.name_ja } else { &c.name };
+        format!("{name}: 100 - {rule} 1x{w} = {}", c.score)
+    }
+}
+
 pub struct Strings {
+    pub app: App,
     pub lang: Lang,
     pub title: &'static str,
     pub soul1: &'static str,
@@ -49,8 +123,11 @@ pub struct Strings {
     pub reads_code_sub: &'static str,
     pub purpose_q: &'static str,
     pub profile: [(&'static str, &'static str); 4],
-    pub roster_sub: &'static str,
-    pub roster_never: &'static str,
+    /// The default roster: who does the work, who checks it, and what is opt-in.
+    pub main_session: (&'static str, &'static str),
+    pub reviewer: (&'static str, &'static str),
+    pub pack: (&'static str, &'static str),
+    pub pack_seats: &'static str,
     pub skill_find: &'static str,
     pub skill_find_sub: &'static str,
     pub skill_wire_sub: &'static str,
@@ -77,10 +154,12 @@ pub struct Strings {
     pub strict_sub: &'static str,
 
     pub loop_steps: [&'static str; 6],
+    /// Who or what carries each step.
+    pub loop_subs: [&'static str; 6],
     pub loop_back: &'static str,
     pub oracle: &'static str,
     pub tier_when: [(&'static str, &'static str); 4],
-    pub who: [(&'static str, &'static str); 3],
+    pub who: [(&'static str, &'static str); 2],
 
     pub contract: &'static str,
     pub sheet: &'static str,
@@ -97,23 +176,7 @@ pub struct Strings {
     pub oi: &'static str,
     pub never_invented: &'static str,
 
-    pub legend: [(&'static str, &'static str); 4],
-    pub read_off: &'static str,
-    pub ctl: [CtlRow; 4],
-    pub off: &'static str,
-
-    pub fix_first: &'static str,
-    pub ordered_by: &'static str,
-    pub effort: &'static str,
-    pub one_click: &'static str,
-    pub since: &'static str,
-    pub since_rows: [&'static str; 3],
-    pub finding: &'static str,
-    pub at: &'static str,
-    pub file_line: &'static str,
-    pub fix: &'static str,
-    pub fix_text: &'static str,
-    pub no_model_loop: &'static str,
+    pub ctl: [CtlRow; 5],
 
     pub url: &'static str,
 }
@@ -138,9 +201,6 @@ impl Strings {
     pub fn who(&self, who: &str) -> String {
         find(&self.who, who).unwrap_or(who).to_string()
     }
-    pub fn legend(&self, k: &str) -> &'static str {
-        find(&self.legend, k).unwrap_or("")
-    }
 
     // The phrasings that carry a figure: the figure is an argument, never part of the string.
     pub fn question_of(&self, n: usize, of: usize) -> String {
@@ -149,16 +209,10 @@ impl Strings {
             Lang::Ja => format!("質問 {n} / {of}"),
         }
     }
-    pub fn roster_big(&self, lo: u32, hi: u32) -> String {
+    pub fn roster_range(&self, lo: u32, hi: u32, n: u32) -> String {
         match self.lang {
-            Lang::En => format!("{lo} to {hi}"),
-            Lang::Ja => format!("{lo}〜{hi} 席"),
-        }
-    }
-    pub fn roster_of(&self, n: u32) -> String {
-        match self.lang {
-            Lang::En => format!("of the {n} seats"),
-            Lang::Ja => format!("全 {n} 席のうち"),
+            Lang::En => format!("{lo} to {hi} of the {n} seats, as you choose"),
+            Lang::Ja => format!("全 {n} 席のうち {lo}〜{hi} 席、選び方しだい"),
         }
     }
     pub fn hooks_line(&self, n: u32) -> String {
@@ -203,24 +257,46 @@ impl Strings {
             Lang::Ja => format!("コア {core} セクション\n任意セクションは最大 {opt}"),
         }
     }
-    pub fn arithmetic(&self, w: u32) -> String {
-        format!("Safety  100 - SAF-01 1x{w} = {}", 100 - w as i64)
-    }
-    pub fn rubric_line(&self, r: u32, c: u32) -> String {
-        match self.lang {
-            Lang::En => format!("published rubric: {r} rules, {c} categories"),
-            Lang::Ja => format!("公開された採点表: ルール {r} 件、カテゴリ {c} 個"),
-        }
-    }
-    pub fn captured(&self, n: u32, e: u32, s: u32) -> String {
-        match self.lang {
-            Lang::En => format!("a real harness: {n} nodes, {e} edges, scored {s}/100"),
-            Lang::Ja => format!("実際のハーネス: ノード {n}、エッジ {e}、{s}/100"),
-        }
-    }
 }
 
 pub static EN: Strings = Strings {
+    app: App {
+        lang: Lang::En,
+        repo: "example-repo",
+        nav: [
+            "Harness",
+            "Assess",
+            "Plan",
+            "Maps",
+            "Activity",
+            "Operations",
+            "Skills",
+            "Settings",
+            "About",
+        ],
+        reload: "Reload",
+        flow: "Flow",
+        force: "Force",
+        list: "List",
+        find: "Find a node by name",
+        kinds: ["instruction", "agent", "rule", "command", "hook", "module"],
+        off: "OFF",
+        ask_body: "It is parked in .claude/disabled/ and recorded in disabled.json, so enabling it restores it exactly.",
+        cancel: "Cancel",
+        disable: "Disable",
+        purposes: "Purposes: code (read from the roster)",
+        overall: "overall, out of 100",
+        severity: ["high", "medium", "low", "info"],
+        categories: "Categories",
+        fix_first: "Fix these first",
+        findings: "Findings",
+        all: "All",
+        compare: "Compare with a saved report",
+        fix_label: "Fix:",
+        show_in: "Show in the harness",
+        how: "How the score is computed",
+        no_model: "no model in the loop",
+    },
     lang: Lang::En,
     title: "Agent Harness Bootstrap",
     soul1: "a repo it can actually understand",
@@ -260,8 +336,10 @@ pub static EN: Strings = Strings {
         ("strategy", "strategy"),
         ("docs", "docs"),
     ],
-    roster_sub: "one dev seat per real module",
-    roster_never: "never every seat by default",
+    main_session: ("main session", "does the work"),
+    reviewer: ("reviewer", "read-only, checks the risky changes"),
+    pack: ("team_pack", "opt-in"),
+    pack_seats: "orchestrator, debugger, qa-test, dev seats",
     skill_find: "skill discovery",
     skill_find_sub: "skills that match your stack",
     skill_wire_sub: "wired to the seat that needs it",
@@ -313,18 +391,25 @@ pub static EN: Strings = Strings {
     strict_sub: "with hooks_strict - keys in a prompt, uploads to unknown hosts",
 
     loop_steps: ["FR", "task", "implement", "verify-plan", "review", "done"],
+    loop_subs: [
+        "docs/specs/",
+        "/spec-lock",
+        "main session",
+        "picks the checks",
+        "reviewer",
+        "you merge",
+    ],
     loop_back: "a wrong criterion goes back to the spec, not around it",
     oracle: "the spec is the oracle at every step",
     tier_when: [
         ("Inline", "a question, a lookup, a small edit"),
         ("Direct", "one module, reversible"),
-        ("Standard", "several files, or an FR behind it"),
+        ("Standard", "one domain, several files, or an FR behind it"),
         ("Guarded", "schema, auth, money, migrations, deploys"),
     ],
     who: [
         ("main session", "main session"),
-        ("owning agent", "owning agent"),
-        ("orchestrator", "orchestrator"),
+        ("main session, then reviewer", "main session, then reviewer"),
     ],
 
     contract: "one contract",
@@ -346,54 +431,82 @@ pub static EN: Strings = Strings {
     oi: "open issue, with an owner",
     never_invented: "flagged, never invented",
 
-    legend: [
-        ("agent", "agent"),
-        ("rule", "rule"),
-        ("hook", "hook"),
-        ("module", "module"),
-    ],
-    read_off: "read off disk, live",
     ctl: [
         CtlRow {
+            icon: "computer-desktop",
+            text: "a native desktop app",
+            sub: "installer, archive or portable copy",
+        },
+        CtlRow {
+            icon: "command-line",
+            text: "harness-view scan",
+            sub: "the only writer of the graph",
+        },
+        CtlRow {
             icon: "power",
-            text: "toggle any part off, safely",
-            sub: "/harness-toggle, restored exactly",
+            text: "any part off, safely",
+            sub: "restored exactly as it was",
         },
         CtlRow {
             icon: "archive-box",
-            text: "every finished subagent run archived",
+            text: "every finished run archived",
             sub: "agent-history, always on",
         },
         CtlRow {
-            icon: "link",
-            text: "harness-check: every link is real",
-            sub: "hooks exist, named seats exist",
-        },
-        CtlRow {
-            icon: "eye",
-            text: "which rule loaded, and why",
-            sub: "agent-trace, with the long flag",
+            icon: "arrow-path",
+            text: "signed updates",
+            sub: "verified first, with rollback",
         },
     ],
-    off: "off",
-
-    fix_first: "fix these first",
-    ordered_by: "ordered by weight x count / effort",
-    effort: "effort",
-    one_click: "one-click fix",
-    since: "since the last check",
-    since_rows: ["score before and after", "findings fixed", "findings new"],
-    finding: "review seat `reviewer` holds `Edit`",
-    at: "at",
-    file_line: ".claude/agents/reviewer.md:<line>",
-    fix: "fix",
-    fix_text: "remove `Edit` from `tools:`, list it in `disallowedTools:`",
-    no_model_loop: "no model in the loop",
 
     url: "github.com/nguyenhx2/agent-harness-bootstrap",
 };
 
 pub static JA: Strings = Strings {
+    app: App {
+        lang: Lang::Ja,
+        repo: "example-repo",
+        nav: [
+            "ハーネス",
+            "評価",
+            "計画",
+            "マップ",
+            "アクティビティ",
+            "操作",
+            "スキル",
+            "設定",
+            "バージョン情報",
+        ],
+        reload: "再読み込み",
+        flow: "Flow",
+        force: "Force",
+        list: "一覧",
+        find: "名前でノードを検索",
+        kinds: [
+            "指示ファイル",
+            "エージェント",
+            "ルール",
+            "コマンド",
+            "フック",
+            "モジュール",
+        ],
+        off: "無効",
+        ask_body: ".claude/disabled/ に退避して disabled.json に記録するので、\n有効にすれば元どおりに戻ります。",
+        cancel: "キャンセル",
+        disable: "無効にする",
+        purposes: "目的: コード (席の構成から判定)",
+        overall: "総合 (100点満点)",
+        severity: ["高", "中", "低", "情報"],
+        categories: "カテゴリー",
+        fix_first: "まず直すもの",
+        findings: "指摘",
+        all: "すべて",
+        compare: "保存したレポートと比較",
+        fix_label: "直し方:",
+        show_in: "ハーネスで表示",
+        how: "スコアの計算方法",
+        no_model: "モデルは介在しない",
+    },
     lang: Lang::Ja,
     title: "Agent Harness Bootstrap",
     soul1: "本当に理解できるリポジトリ",
@@ -433,8 +546,10 @@ pub static JA: Strings = Strings {
         ("strategy", "戦略"),
         ("docs", "ドキュメント"),
     ],
-    roster_sub: "開発担当は\n実在するモジュールごとに一人",
-    roster_never: "既定で全員は入れない",
+    main_session: ("メインセッション", "作業を担当"),
+    reviewer: ("reviewer", "読み取り専用、リスクのある変更を確認"),
+    pack: ("team_pack", "任意で追加"),
+    pack_seats: "orchestrator、debugger、qa-test、開発担当",
     skill_find: "スキル探索",
     skill_find_sub: "スタックに合うスキル",
     skill_wire_sub: "必要な担当につなぐ",
@@ -486,18 +601,25 @@ pub static JA: Strings = Strings {
     strict_sub: "hooks_strict で有効 - プロンプト中のキー、未登録ホストへの送信",
 
     loop_steps: ["FR", "タスク", "実装", "verify-plan", "レビュー", "完了"],
+    loop_subs: [
+        "docs/specs/",
+        "/spec-lock",
+        "メインセッション",
+        "検証を選ぶ",
+        "reviewer",
+        "マージは人",
+    ],
     loop_back: "誤った基準は、回り道せず仕様に戻す",
     oracle: "どの段階でも仕様が判定基準",
     tier_when: [
         ("Inline", "質問、調べもの、小さな編集"),
         ("Direct", "一つのモジュール、元に戻せる変更"),
-        ("Standard", "複数ファイル、または FR に基づく変更"),
+        ("Standard", "一つの領域で複数ファイル、または FR に基づく変更"),
         ("Guarded", "スキーマ、認証、お金、移行、デプロイ"),
     ],
     who: [
         ("main session", "メインセッション"),
-        ("owning agent", "担当エージェント"),
-        ("orchestrator", "オーケストレーター"),
+        ("main session, then reviewer", "メインセッション、次に reviewer"),
     ],
 
     contract: "一つの契約",
@@ -519,49 +641,33 @@ pub static JA: Strings = Strings {
     oi: "未解決課題: 担当者付き",
     never_invented: "明示する。でっち上げない",
 
-    legend: [
-        ("agent", "エージェント"),
-        ("rule", "ルール"),
-        ("hook", "フック"),
-        ("module", "モジュール"),
-    ],
-    read_off: "ディスクから読む、ライブで",
     ctl: [
         CtlRow {
+            icon: "computer-desktop",
+            text: "ネイティブアプリ",
+            sub: "インストーラー、ポータブル版",
+        },
+        CtlRow {
+            icon: "command-line",
+            text: "harness-view scan",
+            sub: "グラフを書くのはこれだけ",
+        },
+        CtlRow {
             icon: "power",
-            text: "どの部品も安全に無効化",
-            sub: "/harness-toggle、元どおりに戻せる",
+            text: "どの部品も安全にオフ",
+            sub: "元どおりに戻せる",
         },
         CtlRow {
             icon: "archive-box",
-            text: "終わったサブエージェントの実行を記録",
+            text: "終わった実行はすべて記録",
             sub: "agent-history、常時有効",
         },
         CtlRow {
-            icon: "link",
-            text: "harness-check: すべての参照が実在する",
-            sub: "登録されたフックも、名前の出る席も",
-        },
-        CtlRow {
-            icon: "eye",
-            text: "どのルールが、なぜ読み込まれたか",
-            sub: "agent-trace、long フラグで",
+            icon: "arrow-path",
+            text: "署名付きの更新",
+            sub: "導入前に検証、元の版にも戻せる",
         },
     ],
-    off: "オフ",
-
-    fix_first: "まずこれを直す",
-    ordered_by: "重み x 件数 / 手間 の順",
-    effort: "手間",
-    one_click: "ワンクリック修正",
-    since: "前回からの変化",
-    since_rows: ["前後のスコア", "解消した指摘", "新しい指摘"],
-    finding: "レビュー担当 `reviewer` が `Edit` を持っている",
-    at: "根拠",
-    file_line: ".claude/agents/reviewer.md:<line>",
-    fix: "修正",
-    fix_text: "`tools:` から `Edit` を削除し、`disallowedTools:` に加える",
-    no_model_loop: "モデルは介在しない",
 
     url: "github.com/nguyenhx2/agent-harness-bootstrap",
 };

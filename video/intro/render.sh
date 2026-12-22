@@ -3,7 +3,7 @@
 # --generate is passed.
 #
 #   bash video/intro/render.sh                      # derive figures, time captions, render, encode
-#   bash video/intro/render.sh --generate [voice|music|sfx|all] [en|ja] [--force]
+#   bash video/intro/render.sh --generate [voice|lines|questions|music|sfx|all] [en|ja] [--force]
 #                                                   # call ElevenLabs first (costs credit; cached
 #                                                   # assets are skipped unless --force)
 #
@@ -49,7 +49,7 @@ while read -r SUM FILE URL; do
       exit 1
     fi
   fi
-done < fframes/fonts.lock
+done < <(tr -d '\r' < fframes/fonts.lock)   # a Windows checkout may hold CRLF
 
 # One build, then one run per language. cargo runs from the crate so its rust-toolchain.toml applies.
 (cd fframes && cargo build --release --quiet)

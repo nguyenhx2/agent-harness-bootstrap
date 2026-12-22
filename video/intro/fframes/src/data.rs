@@ -54,9 +54,27 @@ pub struct Timing {
 #[derive(Deserialize, Debug, Clone)]
 pub struct WorkItem {
     pub id: String,
-    pub slug: String,
     pub severity: String,
     pub effort: u32,
+    /// The overall score once this rule is clear.
+    pub after: u32,
+    /// The line of the finding's evidence; only the first item is shown with one.
+    #[serde(default)]
+    pub line: u32,
+    pub full: String,
+    pub full_ja: String,
+    pub finding: String,
+    pub finding_ja: String,
+    pub fix: String,
+    pub fix_ja: String,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+pub struct CategoryScore {
+    pub name: String,
+    pub name_ja: String,
+    pub score: u32,
+    pub findings: u32,
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -65,6 +83,8 @@ pub struct Rubric {
     pub categories: u32,
     pub weight_high: u32,
     pub worklist: Vec<WorkItem>,
+    pub overall: u32,
+    pub scores: Vec<CategoryScore>,
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -86,9 +106,6 @@ pub struct Figures {
     pub spec_core: u32,
     pub spec_optional: u32,
     pub rubric: Rubric,
-    pub cap_nodes: u32,
-    pub cap_edges: u32,
-    pub cap_score: u32,
     pub profiles: Vec<String>,
     pub tiers: Vec<Tier>,
 }
