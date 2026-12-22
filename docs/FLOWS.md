@@ -114,7 +114,11 @@ flowchart TD
     OK1 -->|"yes"| IN
     GF --> IN
     IN -.->|"no specs"| SBK -.-> IN
-    IN --> TT --> PLAN
+    IN -->|"code"| CI{"Q12b: stack gates?"}
+    CI -->|"No (default)"| TT
+    CI -->|"Local or CI"| STACK["Select stacks"] --> TT
+    IN -->|"non-code"| TT
+    TT --> PLAN
     PLAN -->|"changes"| IN
     PLAN -->|"yes"| NEXT
 
@@ -124,7 +128,7 @@ flowchart TD
     classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
 
     class AN,IN,SBK,TT mod
-    class START,MODE,OK1,PLAN,UP,AU,BF,GF,NEXT hum
+    class CI,STACK,START,MODE,OK1,PLAN,UP,AU,BF,GF,NEXT hum
     class INV art
 ```
 
@@ -191,7 +195,7 @@ flowchart TD
 | Roster | The purpose sets the base. Code: the opt-in orchestrator, review gate, `spec-guardian`, dev agents (preset S/M/L). Research, strategy, docs: three to five seats with a `checker`. Every seat gets explicit `model`, `effort`, `tools` and `maxTurns`. |
 | Skills | Runs only when the questionnaire asks. Each candidate's files are read; nothing installs without its own tick. `/skill-wire` maps a skill to a seat, `/new-skill` creates one when nothing fits. |
 | Dev OS | Windows gets `.ps1` hooks, macOS and Linux `.sh`. Exactly one of the `windows` / `posix` flags. |
-| `vars.json` | `vars` (names, commands, globs), `flags` and `modules` (one module `CLAUDE.md` each, 40 lines at most). Flags: the four `purpose_*`, then `ui`, `db`, `db_engineer`, `db_seeder`, `ai`, `audit`, `tdd`, `ddd`, `light`, `unit`, `e2e`, `tests`, `deploy_ask`, `long`, `solo_review`, `merge_gate`, `hooks_strict`, `terse`, `rtk`, `pr_cli`, `target_cursor`, `target_codex`. |
+| `vars.json` | `vars` (names, commands, globs), `flags` and `modules` (one module `CLAUDE.md` each, 40 lines at most). Flags: the four `purpose_*`, then `ui`, `db`, `db_engineer`, `db_seeder`, `ai`, `audit`, `tdd`, `ddd`, `light`, `unit`, `e2e`, `tests`, `deploy_ask`, `long`, `solo_review`, `merge_gate`, `hooks_strict`, `terse`, `rtk`, `pr_cli`, `ci`, `ci_ts`, `ci_py`, `ci_go`, `ci_rust`, `ci_github`, `ci_gitlab`, `ci_deploy`, `target_cursor`, `target_codex`. |
 | Judgment files | What no template can know: the roster and routing tables in `AGENTS.md`, each dev agent's scope, `tech-stack.md`, `coding-standards.md`, `git-workflow.md`, the real deny commands in `settings.json`, `.env.example`. |
 | Wiring | `master-plan.md` seeded (brownfield: Phase 1 from the analysis gap list), `AGENTS.md` as the entry point, `CLAUDE.md` as a thin `@AGENTS.md` import. |
 
@@ -209,12 +213,20 @@ flowchart TD
     HC["harness-check.py"]
     HK["Fire each hook"]
     SM["Smoke-test one task"]
-    MAPS["Build the maps"]
+    CI{"ci enabled?"}
+    CI -->|"yes"| PROVE["gates.py prove"] --> OK{"Any gate RED or DEAD?"}
+    OK -->|"yes"| RETRY["Report and fix"] --> PROVE
+    OK -->|"no: name each SKIP"| SM
+    CI -->|"no"| SM
+    SM -.->|"on request"| CODE["/code-graph"]
+    SM -.->|"spec workflow"| DOC["/docs-graph"]
+    MAPS["harness-graph.py"]
     PORT["Port to Cursor, Codex"]
     DONE(["Harness in place"])
 
     GATE -->|"a check fails"| FIX --> GATE
-    GATE -->|"all green"| HC --> HK --> SM --> MAPS --> PORT --> DONE
+    GATE -->|"all green"| HC --> HK --> CI
+    SM --> MAPS --> PORT --> DONE
 
     classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
     classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
@@ -223,7 +235,9 @@ flowchart TD
 
     class GATE gate
     class FIX mod
-    class HC,HK,SM,MAPS,PORT det
+    class OK gate
+    class RETRY mod
+    class CI,PROVE,CODE,DOC,HC,HK,SM,MAPS,PORT det
     class DONE hum
 ```
 
@@ -235,8 +249,17 @@ Every check is a real command with its output shown; a check that was not run is
 | `harness-check.py` | Every seat, tier, route, hook, citation and skill link resolves. |
 | Hooks | Each fires on this machine with a sample payload: a block exits 2, a pass exits 0. |
 | Smoke test | One real task is registered, logged and resumed with `/task-resume`, and `board-check.py` exits 0. |
-| Maps | `code-graph.py` (module-boundary map, code repos), `docs-graph.py --check` (orphan IDs), `harness-graph.py --html` (the wiring). |
+| Maps | Run `/code-graph` on demand for module boundaries and `/docs-graph` on demand for orphan IDs. Setup checks IDs with `docs-graph.py --check` only for a spec workflow. `harness-graph.py` writes the wiring graph that harness-view shows. |
 | Port | Only for the recorded targets: `port.py --tool cursor`, `codex` or `all`. It prints what does not port. |
+
+Q12b defaults to No, including express intake. With `ci`, choose TypeScript/JavaScript, Python,
+Go or Rust presets plus secret scanning and SAST. Run locally with `/gates`, optionally also in
+GitHub Actions or GitLab CI. Both use `.claude/gates.json`.
+
+`/gates prove` checks each gate separately. A clean failure is RED. A clean pass followed by a
+failure that identifies the planted defect is PROVEN. Missing the defect is DEAD. Fix a RED or DEAD
+gate and prove it again. A SKIP (missing tool or project file) does not stop setup, but it is named
+to the user as unproven. When you chose CI, its weekly run proves it there.
 
 ### Where each artifact comes from
 
@@ -452,6 +475,7 @@ sequenceDiagram
 sequenceDiagram
     autonumber
     participant Main as main session
+    participant Plan as verify-plan.py
     participant Hooks as hooks
     participant Board as task board
 
@@ -462,6 +486,9 @@ sequenceDiagram
     Hooks-->>Main: BLOCKED - exit 2
     Main->>Hooks: Branch, then commit
     Hooks-->>Main: Message valid - exit 0
+    Main->>Plan: /test on this diff
+    Plan-->>Main: Affected tests or full suite with reason
+    Note over Main: Guarded requires the full suite
     Main->>Board: task.py checkpoint
 ```
 
@@ -475,8 +502,8 @@ sequenceDiagram
 A hook that blocks you is a rule you were about to break; never route around it with a shell
 equivalent. The routing table names the owner of the area: the main session reads that module's
 `CLAUDE.md` and the rules for its paths, states the design in the task file, and ships the tests
-with the code. While building it runs only the tests that touch what it changed. The full suite runs
-once, at the gate.
+with the code. Use the stack command, then `test_map`, then the code map to select tests.
+Unmapped paths, more than three modules or Guarded work require the full suite.
 
 ### 4d. Gate once, then hand over
 
@@ -492,8 +519,9 @@ sequenceDiagram
     Main->>Plan: Gates for this diff?
     Plan-->>Main: Required or skipped
     Note over Main: /secret-scan, always
-    Note over Main: Full suite, once
-    Main->>Rev: Code + security, parallel, read-only
+    Note over Main: Cite green HEAD or run full suite
+    Main->>Rev: Required read-only reviewers
+    Note over Rev: Read .claude/review/ before the diff
     Rev-->>Main: Pass or findings
     Note over Main,Rev: Two rounds at most
     Main->>Board: task.py gate
@@ -549,17 +577,24 @@ sequenceDiagram
     User->>SB: Notes, PRD, transcript, code
     SB->>Route: Pick a reader per source
     Route-->>SB: Plan, or UNREADABLE
-    SB->>User: Questions, 4 per batch
+    SB->>User: Show the reading plan
+    SB->>SB: ingest.py reads available sources
+    SB->>Specs: Record unreadable sources in section 11
+    Specs-->>SB: Previous answers from .elicitation.json
+    SB->>User: Ask only unresolved questions
     User-->>SB: Answers
-    SB->>User: FR list, priorities, sections
-    User-->>SB: Confirmed or corrected
-    SB->>Specs: Selection in .sections.json
+    SB->>Specs: Update .elicitation.json
+    SB->>User: FRs, priorities, roles, issues and sections
+    User-->>SB: Confirm or correct
+    opt Full contract
+        SB->>Specs: .sections.json with reasons
+    end
 ```
 
 - The read plan is shown to the user first. An unreadable source becomes an `OI-nn` with the fix.
 - Questions cover what code cannot settle: priorities, permission scope, NFR targets, volumes,
   security posture, output language. Anything unanswered becomes `AS-nn` or `OI-nn`.
-- **One gate, before anything is written:** the FR list with proposed MoSCoW priorities, the roles,
+- **One gate, before scaffolding:** the FR list with proposed MoSCoW priorities, the roles,
   the open issues, and which optional sections the material justifies. Every later section derives
   from this list.
 
@@ -582,22 +617,26 @@ sequenceDiagram
         Scaffold->>Specs: Restore originals
         SB->>Scaffold: Retry
     end
-    Scaffold->>Specs: Core plus selected sections
+    alt Code project
+        Scaffold->>Specs: Core and selected sections
+    else Light contract
+        Scaffold->>Specs: README, 05, 11, 13
+    end
     Scaffold-->>SB: ADDED / KEPT / CONFLICT
-    SB->>Specs: Fill each section in order
+    SB->>Specs: Fill sections and check links
     SB->>Check: spec-check.py --write
-    Check->>Specs: confirmation.md, index.json
-    Check-->>SB: FAIL list to fix
+    Check->>Specs: confirmation.md and index.json with FR hashes
+    Check-->>SB: Fix failures and assess warnings
     Note over SB: Traceability check
 ```
 
 | Step | Detail |
 |---|---|
-| Scaffold | The core (README, 01, 03, 05, 07, 11, 13) always, plus up to 8 optional sections the gate selected. It refuses without `.sections.json` or when it contradicts the flags. Flat, or per module with `--module`. |
+| Scaffold | For a full contract, the core (README, 01, 03, 05, 07, 11, 13) always, plus up to 8 optional sections the gate selected. It refuses without `.sections.json` or when it contradicts the flags. Flat, or per module with `--module`. |
 | Light contract | A repo whose product is not code (research, strategy, docs) gets README, 05, 11 and 13 only, each item an `FR-nn` with `Done when` criteria. The same `purpose_*` flags as harness-bootstrap pick it. |
-| Fill | In order, because each section depends on the last. 05: observable FRs with a negative acceptance case. 07: security NFRs, never "TBD". 12: every FR gets Yes, Partial or No. |
+| Fill | Keep 05, 07 and 12 in the main session when present. For large sources, independent sections may run in parallel after 05 is confirmed. Check their IDs and links against 05. 05: observable FRs, each with a negative acceptance case. 07: security NFRs, never "TBD". 12: every FR gets Yes, Partial or No. |
 | `spec-check.py` | Unique IDs, checkable criteria on every live FR, owned open issues, derived files in step. Writes `confirmation.md` (for the product owner) and `index.json` (for agents). |
-| Traceability | Every FR in 05 appears in 12 (count both), every screen in 10 names an FR, every role and entity in 06 exists in 03 and 08. |
+| Traceability | Selected sections are checked against each other: every FR in 05 appears in 12, every screen in 10 names an FR, every component in 10 has a `DS-nn` row in 14, and every role and entity in 06 exists in 03 and 08. |
 
 ### 5c. Confirm and hand over
 
@@ -609,22 +648,44 @@ sequenceDiagram
     participant Specs as docs/specs/
     participant HB as harness-bootstrap
 
-    SB->>User: Confirmation sheet
-    User-->>SB: yes / no / change per FR
-    SB->>Specs: /spec-ingest - Confirmed
-    opt Docs workspace exists
-        SB->>HB: Seed PRDs and glossary
+    alt Markdown
+        SB->>User: confirmation.md
+        User-->>SB: yes / no / change per FR
+    else HTML
+        SB->>User: confirmation.html
+        User-->>SB: Reply block
+        SB->>Specs: --replies updates confirmation.md
     end
-    SB-->>HB: Hand off via the Skill tool
+    SB->>Specs: Rebuild with --write, keeping replies
+    opt Change requested
+        SB->>Specs: /spec-ingest then check impact
+    end
+    SB->>Specs: Mark only yes as Confirmed and log revisions
+    opt Full docs workspace with 03 and 05
+        SB->>Specs: Seed PRDs, glossary and business rules
+    end
+    SB-->>HB: Offer FR_LIST and GLOSSARY_SEED
 ```
 
-- The sheet lists every `OI`, every `AS`, every Partial or No, and every NFR target that was proposed
-  rather than received. A product owner cannot correct an assumption nobody told them was made.
-- `/spec-ingest` folds each answer in, sets `Status: Confirmed` on each yes and adds one revision
-  row. A change that keeps every promise on the sheet needs no spec work.
-- The handoff pre-fills `FR_LIST` and `GLOSSARY_SEED`, so harness-bootstrap clusters dev agents from
-  the FR list. The next step is `/implement-fr`.
-- `index.json` exists so a task touching one FR loads one block, not the whole section.
+Use `spec-check.py --write --html` for a standalone form and `--lang ja` for Japanese.
+Markdown remains the reply record. Review open issues and assumptions with the owner before handoff.
+
+### 5d. Maintain the contract
+
+```mermaid
+flowchart TD
+    A["New source"] --> B["/spec-ingest"] --> C["spec-check.py --impact REF"]
+    C --> D["Affected FRs, criteria, tasks and tests"]
+    E["Invalid source"] --> F["/spec-retract"] --> G["Flag gaps and block affected tasks"]
+    H["Done task for a confirmed FR"] --> I["spec-check.py --evidence"]
+    I --> J["Check each criterion against tests or task evidence"]
+    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
+    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
+    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    class A,D,E,H art
+    class B,F,G mod
+    class C,I,J det
+```
 
 ## 6. Context loading - why the harness is cheap
 
@@ -636,6 +697,7 @@ one-time cost. With `paths:`, it loads only when Claude touches a matching file.
 flowchart LR
     CM[/"CLAUDE.md, AGENTS.md"/]
     UR[/"Unconditional rules"/]
+    REV[/".claude/review/"/] -->|"reviewer reads"| W
     BODY[/"The agent's body"/]
     SCH[/"Tool schemas"/]
     T{"File touched"}
@@ -658,7 +720,7 @@ flowchart LR
     classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
 
     class CM,UR,DESC,SCH,W mod
-    class PR,MC,BODY art
+    class REV,PR,MC,BODY art
     class AS,T det
 ```
 
@@ -721,7 +783,7 @@ flowchart LR
 |---|---|
 | Plan | `/new-task`, `/new-adr`, `/new-spec-section`, `/scaffold-feature`, `/brainstorm` |
 | Build | `/implement-fr`, `/db-migration`, `/seed-db` |
-| Gate | `/secret-scan`, `/test`, `/review-changes` |
+| Gate | `/gates`, `/secret-scan`, `/test`, `/review-changes` |
 | Ship | `/deploy` - typed by a human only |
 | Keep memory | `/sync-context`, `/task-resume` |
 | Audit mode only | `/security-scan`, `/triage-findings` |
@@ -816,6 +878,11 @@ fixed seeds, upserts, row counts verified per table.
 production data. **Ships:** `db` and `db_seeder`.
 
 ### Quality gates
+
+#### `/gates`
+
+With `ci`, run the configured gates locally. `/gates changed <ref>` filters by changed paths.
+Use `/gates prove` after a configuration change (section 2c).
 
 #### `/test`
 
@@ -956,6 +1023,7 @@ row; closing on a claim of a fix - only a clean re-check sets `Verified`; applyi
 | `/implement-fr` | Log rows, checkpoint, code in the main session | `purpose_code` |
 | `/db-migration` | Migration, ERD and dictionary, seed script, tool-changelog | `db` |
 | `/seed-db` | Rows in the local database only | `db` + `db_seeder` |
+| `/gates` | Runs or proves configured gates | `ci` |
 | `/test` | Log row (pass/fail, coverage) | `tests` |
 | `/review-changes` | Ledger line and log row per gate | Always |
 | `/secret-scan` | Nothing - `file:line` and pattern type | Always |
