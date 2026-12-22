@@ -25,7 +25,7 @@ flowchart LR
   operation). The Python scanner a harness used to ship was removed in 2.0.0; the scaffolder reports
   a leftover copy and never deletes it. The expected graphs are committed under
   `tools/harness-view/tests/golden/` and `cargo test` compares them byte for byte.
-- **Readers**: the `harness-view` viewer (Flow and Graph views). No agent, hook or command of a
+- **Readers**: the `harness-view` viewer (Flow and Force views). No agent, hook or command of a
   generated harness reads the file, so a machine without harness-view loses nothing it needs: agents
   read the sources (`AGENTS.md`, seat frontmatter, `.claude/settings.json`) and `harness-check.py`
   reports links that do not resolve.

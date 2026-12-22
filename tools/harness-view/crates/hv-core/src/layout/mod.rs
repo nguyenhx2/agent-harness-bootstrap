@@ -54,12 +54,12 @@ pub struct Metrics {
 
 impl Default for Metrics {
     fn default() -> Self {
-        Metrics { cell: 7.0, upper: 7.0, wide: 12.0, node_height: 28.0 }
+        Metrics { cell: 7.0, upper: 7.0, wide: 12.0, node_height: 26.0 }
     }
 }
 
-/// Horizontal padding inside a node, both sides together.
-pub const NODE_PAD: f32 = 20.0;
+/// Horizontal padding inside a node, both sides together, and 2 px for rounding.
+pub const NODE_PAD: f32 = 22.0;
 /// Room a badge takes besides its text: its own padding and the gap before it.
 pub const BADGE_PAD: f32 = 14.0;
 /// A badge is drawn at a smaller size than the label.
@@ -70,7 +70,7 @@ pub const NODE_MIN_W: f32 = 60.0;
 /// goes in the tooltip.
 pub const LABEL_MAX_COLS: usize = 34;
 /// The empty border around a layout.
-pub const MARGIN: f32 = 40.0;
+pub const MARGIN: f32 = 20.0;
 
 /// A node as the layout sees it.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -178,6 +178,18 @@ pub struct Layout {
     pub height: f32,
 }
 
+/// The letters whose width is far from the measured average, as a share of it: a name full of `m`
+/// (`merge-manager`) must not be cut, one full of `i` must not carry an empty tail.
+fn letter_scale(c: char) -> f32 {
+    match c {
+        'm' => 1.6,
+        'w' => 1.35,
+        'i' | 'j' | 'l' | '.' => 0.6,
+        'f' | 'r' | 't' => 0.8,
+        _ => 1.0,
+    }
+}
+
 /// Width of `text` in display columns, wide characters counted by `m.wide`.
 pub fn text_width(text: &str, m: &Metrics) -> f32 {
     let mut w = 0.0;
@@ -185,7 +197,7 @@ pub fn text_width(text: &str, m: &Metrics) -> f32 {
         match c.width() {
             Some(2) => w += m.wide,
             Some(_) if c.is_ascii_uppercase() => w += m.upper,
-            Some(n) => w += m.cell * n as f32,
+            Some(n) => w += m.cell * letter_scale(c) * n as f32,
             None => {}
         }
     }
@@ -319,19 +331,71 @@ pub fn spread_for(l: &Layout, vp: &Viewport) -> f32 {
     }
 }
 
-/// `l` with its rows `r` times as far apart, measured from the top margin: boxes keep their size,
-/// edges are routed again. Dragged positions are part of `l`, so they spread with the rest.
-pub fn spread(input: &GraphInput, l: &Layout, arrangement: Arrangement, r: f32) -> Layout {
-    let nodes: Vec<NodeBox> = l.nodes.iter().map(|b| NodeBox { y: round1(MARGIN + (b.y - MARGIN) * r), ..*b }).collect();
+/// The most a gap between two columns grows (`widen_for`).
+pub const MAX_WIDEN: f32 = 140.0;
+
+/// The middle of every empty vertical strip between the boxes of `l`, left to right: where the
+/// picture can be cut without cutting a node.
+pub fn breaks(l: &Layout) -> Vec<f32> {
+    let mut spans: Vec<(f32, f32)> = l.nodes.iter().map(|b| (b.x, b.x + b.w)).collect();
+    spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut out = Vec::new();
+    let mut end = f32::NEG_INFINITY;
+    for (a, b) in spans {
+        if end.is_finite() && a - end > 1.0 {
+            out.push((a + end) / 2.0);
+        }
+        end = end.max(b);
+    }
+    out
+}
+
+/// How much wider the gaps between the columns of the Flow layout `l` become on the canvas of
+/// `vp`. A picture too wide for the canvas at a readable zoom starts at its left edge; the gaps
+/// grow just enough for the canvas to end between two columns, so it opens on whole columns
+/// instead of on halves of nodes. 0 when the picture fits or the canvas is not measured.
+pub fn widen_for(l: &Layout, vp: &Viewport) -> f32 {
+    let Some(f) = fit(l.width, l.height, vp.width, vp.height, true) else { return 0.0 };
+    let room = vp.width / f.zoom;
+    if l.width <= room + 1.0 {
+        return 0.0;
+    }
+    let shown: Vec<f32> = breaks(l).into_iter().filter(|b| *b <= room).collect();
+    match shown.last() {
+        Some(b) => ((room - b) / (shown.len() as f32 - 0.5)).floor().clamp(0.0, MAX_WIDEN),
+        None => 0.0,
+    }
+}
+
+/// `l` with its rows `r` times as far apart, measured from the top margin, and every gap between
+/// two columns `widen` wider: boxes keep their size, edges are routed again. Dragged positions are
+/// part of `l`, so they spread with the rest.
+pub fn spread(input: &GraphInput, l: &Layout, arrangement: Arrangement, r: f32, widen: f32) -> Layout {
+    let cuts = breaks(l);
+    let nodes: Vec<NodeBox> = l
+        .nodes
+        .iter()
+        .map(|b| NodeBox {
+            x: round1(b.x + widen * cuts.iter().filter(|c| **c < b.x).count() as f32),
+            y: round1(MARGIN + (b.y - MARGIN) * r),
+            ..*b
+        })
+        .collect();
     let edges = route::route(input, &nodes, arrangement);
     let height = nodes.iter().map(|b| b.y + b.h).fold(0.0, f32::max) + MARGIN;
-    Layout { nodes, edges, width: l.width, height: round1(height) }
+    Layout { nodes, edges, width: round1(l.width + widen * cuts.len() as f32), height: round1(height) }
 }
 
 /// The layout-space centre y of a box of height `h` whose centre is at `y` in a layout spread by
 /// `r`: where a node dropped on the spread picture belongs in the layout.
 pub fn unspread_y(y: f32, h: f32, r: f32) -> f32 {
     MARGIN + (y - h / 2.0 - MARGIN) / r + h / 2.0
+}
+
+/// The layout-space x of a point at `x` in `l` widened by `widen`: `unspread_y` for the columns.
+pub fn unspread_x(x: f32, l: &Layout, widen: f32) -> f32 {
+    let left = breaks(l).iter().enumerate().filter(|(i, c)| **c + widen * (*i as f32 + 0.5) < x).count();
+    x - widen * left as f32
 }
 
 /// The nodes whose box meets the viewport widened by `margin` screen pixels on every side, in
@@ -351,8 +415,8 @@ pub fn visible(l: &Layout, vp: &Viewport, margin: f32) -> Vec<usize> {
         .collect()
 }
 
-/// A traced selection: the node, its direct neighbours, and every edge between two of them, so
-/// the picture also says how the neighbours relate to each other (as 1.x did).
+/// A traced selection: the node, its direct neighbours, and the edges that touch the node. Edges
+/// between two neighbours stay faint: around a hub they are most of the graph.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Trace {
     pub nodes: BTreeSet<usize>,
@@ -380,7 +444,7 @@ pub fn trace(input: &GraphInput, id: &str) -> Trace {
         .edges
         .iter()
         .enumerate()
-        .filter(|(_, e)| nodes.contains(&e.from) && nodes.contains(&e.to))
+        .filter(|(_, e)| e.from == at || e.to == at)
         .map(|(i, _)| i)
         .collect();
     Trace { nodes, edges }

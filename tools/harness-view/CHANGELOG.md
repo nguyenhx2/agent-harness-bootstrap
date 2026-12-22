@@ -32,6 +32,11 @@ that number, so the binary can never report a version the release does not carry
 
 ### Fixed
 
+- **The harness graph opened as a tangle cut off at the right edge** (#96). Modules, scripts and
+  tasks start hidden again, as in 1.x; edges are faint until a node is pointed at or selected, and
+  then only that node's own light up; a graph too wide for the panel opens on whole columns with
+  "More to the right"; nodes are as wide as their names, and a badge is never a cut word; the zoom controls have a row of their own;
+  the legend lists only the kinds the repository has.
 - **The update dialog spread the release notes over blank gaps** when they were shorter than its
   scroll area, and kept the changelog's own line breaks inside a paragraph.
 - **The archives lacked `LICENSE` and `THIRD-PARTY.md`**, which the README said they hold.

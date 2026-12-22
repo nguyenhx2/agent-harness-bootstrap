@@ -133,18 +133,21 @@ component CategoryBars inherits GridLayout {
             vertical-alignment: center;
             horizontal-stretch: 0;
         }
+        // The cell takes the row's height, so the bar inside it is centred on the words.
         Rectangle {
             horizontal-stretch: 1;
             min-width: 48px;
-            height: 10px;
-            border-radius: 5px;
-            background: Theme.control-fill;
             Rectangle {
-                x: 0;
-                width: c.applies ? parent.width * clamp(c.score, 0, 100) / 100 : 0;
-                height: parent.height;
+                height: 10px;
                 border-radius: 5px;
-                background: c.score >= 90 ? Theme.success : c.score >= 70 ? Theme.caution : Theme.critical;
+                background: Theme.dark ? #ffffff14 : #00000014;
+                Rectangle {
+                    x: 0;
+                    width: c.applies ? parent.width * clamp(c.score, 0, 100) / 100 : 0;
+                    height: parent.height;
+                    border-radius: 5px;
+                    background: c.score >= 90 ? Theme.success : c.score >= 70 ? Theme.caution : Theme.critical;
+                }
             }
         }
         Text {
@@ -434,6 +437,7 @@ export component AssessPage inherits Rectangle {
                         clicked => { AssessState.set-filter("info"); }
                     }
                     ActBtn {
+                        cross-axis-self-alignment: center;
                         kind: "subtle";
                         icon: @image-url("../icons/document-text.svg");
                         text: AssessState.has-changes ? @tr("Compare with another report") : @tr("Compare with a saved report");

@@ -93,9 +93,10 @@ export global GraphLook {
 
     public pure function edge-color(style: string) -> color {
         if (style == "lit") { return Theme.dark ? #93c5fd : #1d4ed8; }
-        if (style == "off") { return Theme.dark ? #475569 : #cbd5e1; }
-        if (style == "dim") { return Theme.dark ? #33415580 : #94a3b833; }
-        return Theme.dark ? #64748b : #94a3b8;
+        if (style == "off") { return Theme.dark ? #47556966 : #cbd5e180; }
+        // Faint until a node is hovered or selected: hundreds of full-strength lines say nothing.
+        if (style == "dim") { return Theme.dark ? #33415566 : #94a3b826; }
+        return Theme.dark ? #64748b66 : #94a3b859;
     }
 }
 
@@ -126,6 +127,7 @@ export component GraphNode inherits Rectangle {
             text: node.label;
             color: Theme.on-kind;
             font-size: 12 * u;
+            horizontal-alignment: node.badge != "" ? left : center;
             vertical-alignment: center;
             overflow: elide;
             horizontal-stretch: 1;

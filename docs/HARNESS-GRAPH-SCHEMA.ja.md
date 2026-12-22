@@ -25,7 +25,7 @@ flowchart LR
   ハーネスが以前同梱していた Python のスキャナーは 2.0.0 で削除されました。残ったコピーはスキャフォルダが
   報告するだけで、削除はしません。期待されるグラフは `tools/harness-view/tests/golden/` にコミットされ、
   `cargo test` がバイト単位で比較します。
-- **読むもの**: `harness-view` ビューア (Flow ビューと Graph ビュー) です。生成されたハーネスのエージェント、
+- **読むもの**: `harness-view` ビューア (Flow ビューと Force ビュー) です。生成されたハーネスのエージェント、
   フック、コマンドはこのファイルを読みません。そのため harness-view がないマシンでも必要なものは失われません。
   エージェントは元のファイル (`AGENTS.md`、席のフロントマター、`.claude/settings.json`) を読み、
   解決しないリンクは `harness-check.py` が報告します。

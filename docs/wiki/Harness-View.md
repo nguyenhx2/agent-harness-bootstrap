@@ -60,7 +60,7 @@ app is the one that can fail a build.
 
 - **Flow** lays the control plane out left to right: rules, hooks and settings, agent seats, the
   merge gate, the human, commands. It answers "how is a change kept in check" in one screen.
-- **Graph** is the same data as a force layout, for clusters rather than order.
+- **Force** is the same data as a force layout, for clusters rather than order.
 - **Plan** appears when the repo has `docs/tasks/master-plan.md`, with each task's board
   status, or `DRIFT` when the board disagrees with itself.
 

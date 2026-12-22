@@ -8,11 +8,11 @@ use std::collections::BTreeMap;
 /// Rows in one lane before a column wraps.
 pub const MAX_ROWS: usize = 18;
 /// Vertical gap between two nodes of a lane.
-pub const ROW_GAP: f64 = 14.0;
+pub const ROW_GAP: f64 = 8.0;
 /// Space between the lanes of one column.
-pub const LANE_GAP: f64 = 26.0;
+pub const LANE_GAP: f64 = 18.0;
 /// Space between two columns: room for the edges to bend.
-pub const COLUMN_GAP: f64 = 90.0;
+pub const COLUMN_GAP: f64 = 56.0;
 /// Barycentre sweeps (each one left to right, then right to left).
 const SWEEPS: usize = 4;
 

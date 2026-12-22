@@ -90,7 +90,7 @@ fn flow_puts_each_kind_in_its_story_column() {
 }
 
 /// The trace of every fixture node is exactly the node, its neighbours by any edge, and the
-/// edges among them, computed here from the graph `Value` independently of `trace`.
+/// edges that touch it, computed here from the graph `Value` independently of `trace`.
 #[test]
 fn trace_equals_the_neighbour_set_computed_from_the_graph() {
     for json in [FIXTURE, KIT_FIXTURE] {
@@ -114,7 +114,7 @@ fn trace_equals_the_neighbour_set_computed_from_the_graph() {
             let got = trace(&i, &n.id);
             let got_ids: BTreeSet<String> = got.nodes.iter().map(|&k| i.nodes[k].id.clone()).collect();
             assert_eq!(got_ids, want, "trace of {}", n.id);
-            let want_edges = edges.iter().filter(|(f, t)| want.contains(f) && want.contains(t)).count();
+            let want_edges = edges.iter().filter(|(f, t)| *f == n.id || *t == n.id).count();
             assert_eq!(got.edges.len(), want_edges, "traced edges of {}", n.id);
         }
         assert!(trace(&i, "no:such-node").is_empty());
@@ -173,6 +173,8 @@ fn node_width_follows_the_measured_font_and_wide_characters() {
     let wide = InNode { label: "設計書類".into(), ..InNode::default() };
     let long = InNode { label: "a".repeat(30), ..InNode::default() };
     assert_eq!(node_width(&latin, &m), NODE_MIN_W);
+    // Wide and narrow letters are told apart: a name full of `m` is not cut.
+    assert!(text_width("mmmm", &m) > 1.5 * text_width("aaaa", &m) && text_width("iiii", &m) < text_width("aaaa", &m));
     assert_eq!(node_width(&wide, &m), round1(4.0 * m.wide + NODE_PAD));
     assert_eq!(node_width(&long, &m), round1(30.0 * m.cell + NODE_PAD));
     let bigger = Metrics { cell: 9.0, ..m };
@@ -253,12 +255,12 @@ fn a_large_graph_folds_into_clusters_and_an_expanded_one_opens() {
 fn the_scene_batches_edges_by_style_and_dims_outside_the_trace() {
     let (_, _, i) = input(FIXTURE);
     let l = layout(&i, Arrangement::Flow, &Metrics::default(), &BTreeMap::new());
-    let plain = scene(&i, &l, "", &BTreeSet::new(), &Viewport::default(), &[]);
+    let plain = scene(&i, &l, "", "", &BTreeSet::new(), &Viewport::default(), &[]);
     assert_eq!(plain.buckets.iter().map(|b| b.style.as_str()).collect::<Vec<_>>(), STYLES.to_vec());
     assert!(plain.nodes.iter().all(|n| !n.dim && !n.lit));
     assert_eq!(plain.nodes.len(), i.nodes.len());
     assert!(plain.labels.is_empty());
-    let t = scene(&i, &l, "agent:orchestrator", &BTreeSet::new(), &Viewport::default(), &[]);
+    let t = scene(&i, &l, "agent:orchestrator", "", &BTreeSet::new(), &Viewport::default(), &[]);
     let tr = trace(&i, "agent:orchestrator");
     assert_eq!(t.nodes.iter().filter(|n| n.lit).count(), tr.nodes.len());
     assert_eq!(t.nodes.iter().filter(|n| n.dim).count(), i.nodes.len() - tr.nodes.len());
@@ -285,7 +287,7 @@ fn a_fit_shows_the_whole_layout_with_readable_labels() {
             for (cw, ch) in canvases {
                 let vp = Viewport { x: 0.0, y: 0.0, width: cw, height: ch, zoom: 1.0 };
                 let r = if arr == Arrangement::Flow { spread_for(&base, &vp) } else { 1.0 };
-                let l = if r > 1.0 { spread(&i, &base, arr, r) } else { base.clone() };
+                let l = if r > 1.0 { spread(&i, &base, arr, r, 0.0) } else { base.clone() };
                 let flow = arr == Arrangement::Flow;
                 let f = fit(l.width, l.height, cw, ch, flow).expect("a fit");
                 let at = format!("{arr:?} {}x{} spread {r} on {cw}x{ch}: {f:?}", l.width, l.height);
@@ -322,4 +324,50 @@ fn a_fit_shows_the_whole_layout_with_readable_labels() {
     assert_eq!(spread_for(&base, &Viewport::default()), 1.0, "an unmeasured canvas spreads nothing");
     assert_eq!(fit(0.0, 10.0, 100.0, 100.0, false), None, "nothing to fit");
     assert_eq!(fit(10.0, 10.0, 0.0, 100.0, true), None, "a canvas not measured yet");
+}
+
+/// A Flow too wide for the canvas opens on whole columns: at the fitted view no box crosses the
+/// right edge, and a drop on the widened picture lands where it was let go.
+#[test]
+fn a_flow_too_wide_for_the_canvas_opens_on_whole_columns() {
+    let mut widened = 0;
+    for json in [FIXTURE, KIT_FIXTURE, &harness::badges_graph().to_string()] {
+        let (_, _, i) = input(json);
+        let base = layout(&i, Arrangement::Flow, &Metrics::default(), &BTreeMap::new());
+        for width in [560.0, 700.0, 820.0, 900.0, 1160.0] {
+            let vp = Viewport { x: 0.0, y: 0.0, width, height: 600.0, zoom: 1.0 };
+            let e = widen_for(&base, &vp);
+            let l = spread(&i, &base, Arrangement::Flow, 1.0, e);
+            let f = fit(l.width, l.height, width, 600.0, true).expect("a fit");
+            if l.width * f.zoom <= width + 1.0 {
+                assert_eq!(e, 0.0, "a picture that fits was widened");
+                continue;
+            }
+            widened += 1;
+            let edge = width / f.zoom;
+            let cut: Vec<_> = i.nodes.iter().zip(&l.nodes).filter(|(_, b)| b.x < edge && b.x + b.w > edge).map(|(n, _)| &n.id).collect();
+            assert!(cut.is_empty() || e >= MAX_WIDEN, "{width}: the edge cuts {cut:?} (widened {e})");
+            for (a, b) in base.nodes.iter().zip(&l.nodes) {
+                assert!((unspread_x(b.cx(), &base, e) - a.cx()).abs() < 0.2, "a drop lands elsewhere");
+            }
+        }
+    }
+    assert!(widened > 5, "no canvas was too narrow: {widened}");
+}
+
+/// The pointer lights the edges of the node under it and dims nothing; a selection wins over it.
+#[test]
+fn a_hovered_node_lights_only_its_own_edges() {
+    let (_, _, i) = input(FIXTURE);
+    let l = layout(&i, Arrangement::Flow, &Metrics::default(), &BTreeMap::new());
+    let id = "agent:app-dev";
+    let k = i.find(id).unwrap();
+    let own = i.edges.iter().filter(|e| e.from == k || e.to == k).count();
+    let s = scene(&i, &l, "", id, &BTreeSet::new(), &Viewport::default(), &[]);
+    let lit = |s: &Scene| s.buckets.iter().find(|b| b.style == "lit").unwrap().d.matches(" C ").count();
+    assert!(own > 0 && own < i.edges.len());
+    assert_eq!(lit(&s), own);
+    assert!(s.nodes.iter().all(|n| !n.dim) && s.labels.is_empty());
+    let sel = scene(&i, &l, "human", id, &BTreeSet::new(), &Viewport::default(), &[]);
+    assert_eq!(sel, scene(&i, &l, "human", "", &BTreeSet::new(), &Viewport::default(), &[]));
 }

@@ -69,7 +69,6 @@ impl SceneRows {
 struct HarnessRows {
     scene: SceneRows,
     legend: Rows<GraphLegendData>,
-    legend_present: Rows<GraphLegendData>,
     list: Rows<GraphListRow>,
     matches: Rows<GraphListRow>,
 }
@@ -81,6 +80,21 @@ thread_local! {
     static PENDING: Rc<RefCell<Option<Viewport>>> = Rc::new(RefCell::new(None));
 }
 
+/// Whether the worker's answer for `last` still holds for `want`. A new canvas size always asks
+/// again: the worker spreads the rows and columns of a Flow over exactly that size, and an answer
+/// for a canvas 50 px narrower cuts a node at the right edge.
+fn near(want: &Viewport, last: &Viewport) -> bool {
+    if want.width == 0.0 || last.width == 0.0 {
+        return want == last;
+    }
+    let slack = hv_core::layout::VISIBLE_MARGIN / 2.0 / want.zoom.max(0.01);
+    (want.x - last.x).abs() < slack
+        && (want.y - last.y).abs() < slack
+        && (want.zoom / last.zoom - 1.0).abs() < 0.1
+        && (want.width - last.width).abs() < 1.0
+        && (want.height - last.height).abs() < 1.0
+}
+
 /// Tell the worker what part of the graph is on screen, at most once a frame, and only when the
 /// visible set could change: a pan smaller than half the margin the scene keeps around the
 /// viewport, or a small zoom, cannot bring a new node in. The worker answers with the graph view
@@ -89,17 +103,7 @@ pub fn send_viewport(ctx: &Ctx, vp: Viewport) {
     let want = vp;
     let last = SENT.with(|s| *s.borrow());
     if let Some(l) = last {
-        let near = if want.width == 0.0 || l.width == 0.0 {
-            want == l
-        } else {
-            let slack = hv_core::layout::VISIBLE_MARGIN / 2.0 / want.zoom.max(0.01);
-            (want.x - l.x).abs() < slack
-                && (want.y - l.y).abs() < slack
-                && (want.zoom / l.zoom - 1.0).abs() < 0.1
-                && (want.width - l.width).abs() < hv_core::layout::VISIBLE_MARGIN / 2.0
-                && (want.height - l.height).abs() < hv_core::layout::VISIBLE_MARGIN / 2.0
-        };
-        if near {
+        if near(&want, &l) {
             return;
         }
     }
@@ -134,7 +138,6 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
         g.set_labels(r.scene.labels.model());
         g.set_live(r.scene.live.model());
         g.set_legend(r.legend.model());
-        g.set_legend_present(r.legend_present.model());
         g.set_list(r.list.model());
         g.set_matches(r.matches.model());
     });
@@ -160,6 +163,8 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
             c.send(msg(Msg::Step(d)));
         }
     });
+    let c = ctx.clone();
+    g.on_hover(move |id| c.send(Cmd::Hover(id.to_string())));
     let c = ctx.clone();
     g.on_set_search(move |q| c.send(msg(Msg::Search(q.to_string()))));
     let c = ctx.clone();
@@ -230,15 +235,15 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         let legend: Vec<GraphLegendData> = v
             .legend
             .iter()
+            // A kind this repository lacks has nothing to filter.
+            .filter(|l| l.present)
             .map(|l| GraphLegendData {
                 kind: s(&l.kind),
                 label: txt(&l.label),
                 count: int(l.count as i64),
                 shown: l.shown,
-                present: l.present,
             })
             .collect();
-        r.legend_present.sync(legend.iter().filter(|l| l.present).cloned().collect());
         r.legend.sync(legend);
         r.list.sync(list_rows(&v.list));
         r.matches.sync(list_rows(&v.matches));
@@ -248,4 +253,18 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_fit_key((v.fit_key as u32) as i32);
     // A dropped node has its new place in this view.
     g.set_drag_id(s(""));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_resize_asks_the_worker_again_and_a_small_pan_does_not() {
+        let last = Viewport { x: 0.0, y: 0.0, width: 1200.0, height: 600.0, zoom: 1.0 };
+        assert!(near(&Viewport { x: 30.0, ..last }, &last));
+        assert!(!near(&Viewport { x: 300.0, ..last }, &last));
+        assert!(!near(&Viewport { width: 1270.0, ..last }, &last));
+        assert!(!near(&Viewport { height: 570.0, ..last }, &last));
+    }
 }

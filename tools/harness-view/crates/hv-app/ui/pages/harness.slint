@@ -43,9 +43,6 @@ export global HarnessState {
     // Nodes in the layout (the canvas model holds only those near the viewport).
     in property <int> total;
     in property <[GraphLegendData]> legend;
-    // The kinds this repository has: the legend of a narrow window, which keeps its room for the
-    // graph (a hidden chip in a flex layout would still take its place).
-    in property <[GraphLegendData]> legend-present;
     // "flow" or "force".
     in property <string> arrangement: "flow";
     in property <bool> list-mode;
@@ -68,6 +65,8 @@ export global HarnessState {
     in-out property <length> pane-w: 380px;
 
     callback select(string);
+    // The node under the pointer, "" when it leaves.
+    callback hover(string);
     callback step(string);
     callback set-search(string);
     callback show-kind(string, bool);
@@ -386,7 +385,7 @@ export component HarnessPage inherits Rectangle {
         }
         FlexboxLayout {
             spacing: 6px;
-            for item in narrow ? HarnessState.legend-present : HarnessState.legend: LegendChip {
+            for item in HarnessState.legend: LegendChip {
                 item: item;
                 toggled(on) => {
                     HarnessState.show-kind(item.kind, on);
@@ -424,6 +423,9 @@ export component HarnessPage inherits Rectangle {
                     }
                     activate(id) => {
                         root.open(id);
+                    }
+                    hover(id) => {
+                        HarnessState.hover(id);
                     }
                     escape => {
                         if (HarnessState.pane-open) {
