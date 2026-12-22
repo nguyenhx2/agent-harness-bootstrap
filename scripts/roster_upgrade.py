@@ -11,6 +11,7 @@ Stdlib only; imported by check_roster.py, which runs it.
 from __future__ import annotations
 
 import concurrent.futures
+import hashlib
 import itertools
 import json
 import os
@@ -308,17 +309,22 @@ def case_trimmed(lab: Lab):
 
 
 def case_parked(lab: Lab):
-    """A parked seat stays parked: no run brings it back or deletes it."""
+    """No run brings a parked seat back. The move takes it along, so that nobody enables a seat the
+    roster no longer knows - unless the team edited it."""
     lab.bootstrap(*CODE)
-    yield from lab.expect(lab.toggle("disable", "agent/qa-test", "--yes", "--reason", "x") == 0,
-                          "1.25's own toggle")
-    keep = CORE | SPLIT | {"app-dev"}
+    lab.edit(".claude/agents/devops.md")
+    for seat in ("qa-test", "devops"):
+        yield from lab.expect(lab.toggle("disable", f"agent/{seat}", "--yes", "--reason", "x") == 0,
+                              "1.25's own toggle")
+    keep = CORE - {"devops"} | SPLIT | {"app-dev"}
     lab.run()
     yield from lab.expect_seats(keep, "the re-run")
     lab.run("--prune", "team_pack")
     yield from lab.expect_seats({"reviewer", "app-dev"}, "the prune")
-    yield from lab.expect((lab.root / ".claude/disabled/agents/qa-test.md").is_file(),
-                          "the prune deleted a parked seat")
+    parked = {p.stem for p in (lab.root / ".claude/disabled/agents").glob("*.md")}
+    listed = {e["name"] for e in json.loads(lab.read(".claude/disabled.json"))["disabled"]
+              if e["kind"] == "agent"}
+    yield from lab.expect(parked == listed == {"devops"}, f"parked {parked}, listed {listed}")
     yield from lab.expect_clean("the prune")
 
 
@@ -426,6 +432,13 @@ def case_broken_record(lab: Lab):
     before = lab.files()
     yield from lab.expect(lab.run() == 0 and "WARNING" in lab.log, "the run")
     yield from lab.expect_same(before, "the run")
+    for raw in (b"[" * 100_000, b"\xff\xfe{", b"", b"[]", b'{"version": true, "skills": {}}'):
+        (lab.root / RECORD).write_bytes(raw)
+        yield from lab.expect(lab.run() == 0 and "WARNING" in lab.log, f"a record of {raw[:20]!r}")
+    # An editor that adds a byte order mark breaks nothing.
+    (lab.root / RECORD).write_bytes(b"\xef\xbb\xbf" + bad.partition("\n")[2].encode())
+    yield from lab.expect(lab.run() == 0 and "WARNING" not in lab.log and "YOURS" in lab.log,
+                          "a record with a BOM")
     # A record that claims our hash for a file the team changed must not cost them the change.
     good = json.loads(bad.partition("\n")[2])
     good["skills"]["harness-bootstrap"]["files"][".claude/rules/testing.md"] = "0" * 64
@@ -476,6 +489,15 @@ def case_two_skills(lab: Lab):
     mine = lab.read(rel)
     spec()
     yield from lab.expect(lab.read(rel) == mine, f"spec-builder overwrote an edit in {rel}")
+    doc = json.loads(lab.read(RECORD))
+    doc["skills"]["spec-builder"]["version"] = "99.0.0"
+    lab.write(RECORD, json.dumps(doc))
+    before = lab.files()
+    yield from lab.expect(spec() == 1 and "newer version" in lab.log, "spec-builder ran over 99.0.0")
+    yield from lab.expect_same(before, "spec-builder over 99.0.0")
+    yield from lab.expect(lab.run() < 2 and "newer version" not in lab.log, "harness-bootstrap beside a newer spec-builder")
+    yield from lab.expect(json.loads(lab.read(RECORD))["skills"]["spec-builder"]
+                          == doc["skills"]["spec-builder"], "it touched the other section")
 
 
 def case_options(lab: Lab):
@@ -503,6 +525,165 @@ def case_options(lab: Lab):
                           and extra <= set(lab.files()), "a removed flag is not reported")
     lab.run("--prune", "terse")
     yield from lab.expect(not extra & set(lab.files()), "--prune left the file")
+
+
+def case_newer_record(lab: Lab):
+    """An older skill never runs over a newer one's harness, and carries what it does not know."""
+    lab.flags = ["posix", *CODE]
+    lab.run()
+    good = lab.read(RECORD)
+    name = "harness-bootstrap"
+    ours = json.loads(good)["skills"][name]["version"]
+    yield from lab.expect(sorted(lab.flags) == json.loads(good)["skills"][name]["flags"],
+                          "the record holds flags nobody chose")
+    lab.flags = [*lab.flags, "tdd"]
+    for label, change in (
+            ("a newer skill, smaller as text", lambda d: d["skills"][name].update(version=f"1{ours}")),
+            ("a newer format", lambda d: d.update(version=2))):
+        doc = json.loads(good)
+        change(doc)
+        lab.write(RECORD, json.dumps(doc))
+        before = lab.files()
+        for extra in ((), ("--force",), ("--only", "claude/rules/")):
+            rc = lab.run(*extra)
+            yield from lab.expect(rc == 1 and "update the skill" in lab.log
+                                  and "elete" not in lab.log, f"{label} {extra}: not refused")
+            yield from lab.expect_same(before, f"{label} {extra}")
+    doc = json.loads(good)
+    mine = doc["skills"][name]
+    mine.update(version="1.99.0", later="x")
+    mine["files"][".claude/rules/testing.md"] = {
+        "sha256": mine["files"][".claude/rules/testing.md"], "mode": "x"}
+    mine["files"][".claude/rules/not-ours.md"] = "0" * 64
+    doc["later"] = {"x": 1}
+    lab.write(RECORD, json.dumps(doc))
+    yield from lab.expect(lab.run() == 0, "an older record")
+    yield from lab.expect_no_conflict("an entry that is an object")
+    after = json.loads(lab.read(RECORD))
+    now = after["skills"][name]
+    entry = now["files"][".claude/rules/testing.md"]
+    yield from lab.expect(
+        after.get("later") == {"x": 1} and now.get("later") == "x" and now["version"] == ours
+        and ".claude/rules/not-ours.md" in now["files"] and entry.get("mode") == "x"
+        and entry["sha256"] != mine["files"][".claude/rules/testing.md"]["sha256"],
+        "the run lost or mangled what it does not know")
+
+
+def case_other_values(lab: Lab):
+    """vars.json changed before the first 2.0 run: say which value, and never call it an edit."""
+    lab.bootstrap(*CODE)
+    v = lab.vars["vars"]
+    old = {k: v[k] for k in ("PROJECT_NAME", "DEFAULT_BRANCH", "ROUTING_TABLE")}
+    new = {"PROJECT_NAME": "acme-renamed", "DEFAULT_BRANCH": "trunk",
+           "ROUTING_TABLE": old["ROUTING_TABLE"].replace("| Billing |", "| Invoices |")}
+    v.update(new)
+    lab.edit(".claude/rules/testing.md")
+    before = lab.files()
+    lab.run("--prune", "team_pack")
+    yield from lab.expect(all(f"{k}: " in lab.log for k in new)
+                          and f"`{old['PROJECT_NAME']}` in the files" in lab.log,
+                          "the values are not named")
+    yield from lab.expect("git rm" not in lab.log, "told to delete a seat nobody edited")
+    yield from lab.expect_same(before, "the refused prune")
+    yield from lab.expect(lab.run() == 0 and "OTHER VALUES" in lab.log, "the run")
+    yield from lab.expect("    in .claude/rules/testing.md" not in lab.log, "an edit is excused")
+    # The text cannot say who changed the value, so nothing is replaced on a guess.
+    yield from lab.expect(old["PROJECT_NAME"] in lab.read("AGENTS.md"), "AGENTS.md was replaced")
+    v.update(old)
+    lab.run()
+    yield from lab.expect("OTHER VALUES" not in lab.log and " 1 conflict" in lab.log,
+                          "with the old values back")
+    v.update(new)
+    lab.run()
+    yield from lab.expect(new["PROJECT_NAME"] in lab.read("AGENTS.md")
+                          and "OTHER VALUES" not in lab.log, "the change after it")
+
+
+def case_deleted(lab: Lab):
+    """A deleted file comes back with a word about it; a lost agents folder does not end in a
+    harness without a review gate."""
+    lab.flags = ["posix", *CODE]
+    lab.vars["vars"].update(AGENT_ROSTER_TABLE="| Agent |\n|---|\n| `reviewer` |",
+                            ROUTING_TABLE="| Work | Agent |\n|---|---|\n| Review | `reviewer` |")
+    lab.run()
+    (lab.root / ".claude/hooks/guard-agent-spawn.sh").unlink()
+    yield from lab.expect(lab.run() == 0 and "guard-agent-spawn.sh" in
+                          lab.log.partition("RESTORED")[2].partition("\n\n")[0], "not reported")
+    shutil.rmtree(lab.root / ".claude/agents")
+    yield from lab.expect(lab.run() == 0, "the run without an agents folder")
+    yield from lab.expect_seats({"reviewer"}, "the run without an agents folder")
+
+
+def _stage(lab: Lab, moves: list[dict], payloads: dict[str, str], created: tuple[str, ...] = ()):
+    """An interrupted run, as the engine leaves it."""
+    d = lab.root / ".harness-bootstrap-stage-test"
+    shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(parents=True)
+    for name, text in payloads.items():
+        (d / name).write_text(text, encoding="utf-8", newline="\n")
+    (d / "journal.json").write_text(json.dumps(
+        {"version": 2, "moves": moves, "created": list(created)}), encoding="utf-8")
+    return d
+
+
+def _sha(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def case_foreign_journal(lab: Lab):
+    """A staging folder that came with the repository moves nothing it should not."""
+    outside = lab.root.parent / "victim.txt"
+    outside.write_text("mine", encoding="utf-8")
+    lab.write("own.txt", "mine")
+    lab.write(".git/hooks/x", "mine")
+    mine = _sha("mine")
+
+    def move(dest, new="new-0000", backup="old-0000", **kw) -> dict:
+        return {"dest": dest, "new": new, "backup": backup, "sha256": mine, **kw}
+    bad = [move("../victim.txt"), move("../victim.txt", backup=None), move(str(outside)),
+           move(".git/hooks/x"), move("sub/../.GIT/hooks/x"), move("", backup=None), move(5),
+           move("own.txt", backup="../../victim.txt"), move("own.txt", new="../x", backup=None),
+           "x", {"dest": "own.txt", "new": "new-0000", "backup": None}]
+    try:
+        (lab.root / "link").symlink_to(lab.root.parent, target_is_directory=True)
+        bad.append(move("link/victim.txt"))
+    except OSError:
+        pass                                   # Windows without the right to make links
+    for m in bad:
+        # The good move after it must not happen either: the whole journal is refused first.
+        d = _stage(lab, [m, move("own.txt", new="new-0001", backup="old-0001")],
+                   {"old-0000": "evil", "old-0001": "evil"})
+        rc = lab.run("--recover")
+        yield from lab.expect(rc == 2 and "not followed" in lab.log and d.is_dir()
+                              and "Traceback" not in lab.log, f"{m}: exit {rc}")
+        yield from lab.expect(outside.read_text(encoding="utf-8") == lab.read("own.txt")
+                              == lab.read(".git/hooks/x") == "mine", f"{m}: a file was changed")
+    (lab.root.parent / "empty").mkdir()
+    _stage(lab, [], {}, ("../empty",))
+    lab.run("--recover")
+    yield from lab.expect((lab.root.parent / "empty").is_dir(), "`created` removed a folder outside")
+
+
+def case_recover_keeps_work(lab: Lab):
+    """What somebody wrote after the crash stays; the original goes beside it."""
+    lab.write("a.md", "new\nmy note\n")
+    lab.write("b.md", "new\n")
+    lab.write("c.md", "new, and mine\n")
+    lab.write("d.md", "made again\n")
+    sha = _sha("new\n")
+    d = _stage(lab, [{"dest": "a.md", "new": "new-0000", "backup": "old-0000", "sha256": sha},
+                     {"dest": "b.md", "new": "new-0001", "backup": "old-0001", "sha256": sha},
+                     {"dest": "c.md", "new": "new-0002", "backup": None, "sha256": sha},
+                     {"dest": "d.md", "new": "new-0003", "backup": "old-0003", "sha256": None}],
+               {"old-0000": "old a\n", "old-0001": "old b\n", "old-0003": "old d\n"})
+    os.chmod(lab.root / "b.md", 0o444)
+    os.chmod(d / "old-0001", 0o444)
+    yield from lab.expect(lab.run("--recover") == 0 and lab.log.count("  KEPT ") == 3, "--recover")
+    got = {p.name: p.read_text(encoding="utf-8") for p in lab.root.glob("*.md*")}
+    want = {"a.md": "new\nmy note\n", "a.md.orig": "old a\n", "b.md": "old b\n",
+            "c.md": "new, and mine\n", "d.md": "made again\n", "d.md.orig": "old d\n"}
+    yield from lab.expect(got == want, f"the tree is {got}")
+    yield from lab.expect(not d.exists(), "the staging folder is still there")
 
 
 def case_brownfield(lab: Lab):
@@ -539,9 +720,37 @@ MUTANTS = (
     ("everything counts as ours", "scaffold.py", "        wrote = record.wrote(rel, data)\n",
      "        wrote = True\n", "edited"),
     ("line endings count", "scaffold_engine.py", 'data = data.replace(b"\\r\\n", b"\\n")', "pass", "crlf"),
+    ("an older skill runs over a newer", "scaffold_engine.py",
+     'if newer(mine.get("version", ""), version):', "if False:", "newer_record"),
+    ("versions compared as text", "scaffold_engine.py",
+     "return ka is not None and kb is not None and ka > kb", "return str(a) > str(b)",
+     "newer_record"),
+    ("a newer format is called broken", "scaffold_engine.py",
+     'if doc["version"] > RECORD_VERSION:', "if False:", "newer_record"),
+    ("unknown keys dropped", "scaffold_engine.py", "mine = dict(self.section, files",
+     "mine = dict(files", "newer_record"),
+    ("a value is not named", "scaffold.py", "hint = values_hint(was, as_given, same)", "pass",
+     "other_values"),
+    ("a guess replaces files", "roster.py",
+     "            shas.add(digest(finish(rel, text).encode(\"utf-8\")))",
+     "            shas.add(digest((target / rel).read_bytes()) if (target / rel).is_file() else \"\")",
+     "other_values"),
+    ("a lost folder is a retired roster", "scaffold.py", "if have and wanted(e, flags)",
+     "if wanted(e, flags)", "deleted"),
+    ("a journal leads outside", "scaffold_engine.py",
+     "            and within(target / rel, target)\n        parts = (target / rel).resolve()"
+     ".relative_to(target.resolve()).parts if ok else ()", "\n        parts = Path(rel).parts",
+     "foreign_journal"),
+    ("a journal reaches .git", "scaffold_engine.py", 'if not parts or ".git" in', 'if not parts or "?" in',
+     "foreign_journal"),
+    ("a journal names its payload", "scaffold_engine.py", 'OLD_NAME.fullmatch(str(m["backup"]))',
+     "True", "foreign_journal"),
+    ("work after a crash is lost", "scaffold_engine.py",
+     'and digest(dest.read_bytes()) == m["sha256"])', ")", "recover_keeps_work"),
     ("one section for all", "scaffold_engine.py",
      'dict(self.doc["skills"], **{self.skill: mine})', "{self.skill: mine}", "two_skills"),
-    ("a broken record is rewritten", "scaffold_engine.py", "        if self.unreadable:\n", "        if False:\n",
+    ("a broken record is rewritten", "scaffold_engine.py", "        if self.unreadable or self.too_new:\n",
+     "        if self.too_new:\n",
      "broken_record"),
     ("the pack splits the review", "scaffold.py", 'if "purpose_code" in out and "split_review" not in out:',
      'if "purpose_code" in out and not out & {"split_review", "team_pack"}:', "merged_reviewer"),

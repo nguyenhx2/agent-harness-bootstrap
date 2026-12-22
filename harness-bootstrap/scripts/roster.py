@@ -7,7 +7,8 @@ Two questions the scaffolder has to answer before it may touch a harness that is
       optional then: `previous_roster` reads them off the folder, for that case only.
   Which files did its team edit?  Again the record. Without one, `baseline_digests` renders what
       the last 1.x release would have written from the same vars.json; a file equal to that is not
-      an edit. Any other difference counts as one.
+      an edit. Any other difference counts as one. `other_values` then says which of those
+      differ only in a value, so nobody is told to delete a seat they never touched.
 
 And two things a roster change needs: `roster_table` / `routing_table` keep the two seat tables of
 vars.json true to the seats installed, and `findings_after` tries the plan on a copy, so a move
@@ -26,7 +27,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from scaffold_engine import EXEC_BITS, Planned, digest, record_key, resolve_blocks, substitute
+from scaffold_engine import EXEC_BITS, VAR_RE, Planned, digest, record_key, resolve_blocks, substitute
 
 # The flags that decide which seats a harness has. Taking one out of vars.json changes nothing on
 # its own: seats leave with `--prune`, a step somebody asks for.
@@ -121,11 +122,9 @@ def routing_table(table: str, absent: set[str], gate: tuple[str, ...]) -> tuple[
 
 
 # ------------------------------------------------------------- what the last 1.x release wrote
-def baseline_digests(assets: Path, given: set[str], variables: dict, target: Path, wanted,
-                     finish) -> dict[str, set[str]]:
-    """-> path -> the digests of what each release in assets/baseline/ would have written for this
-    vars.json (scripts/freeze_baseline.py makes those files). `wanted` and `finish` are the
-    scaffolder's own manifest test and settings.json post-processing: neither changed since."""
+def _baselines(assets: Path, given: set[str], target: Path, wanted, variables: dict):
+    """-> (the entries of every frozen release for these flags as (entry, text with its blocks
+    resolved or None, sha256 or None), the variables once per interpreter the harness may name)."""
     flags = set(given) - {"team_pack", "split_review"}   # as that release derived them
     if "mixed_os" in flags:
         flags |= {"windows", "posix"}
@@ -139,23 +138,105 @@ def baseline_digests(assets: Path, given: set[str], variables: dict, target: Pat
                            (target / ".claude/settings.json").read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError):
         found = []
-    renders = [dict(variables, PY=py) for py in sorted(set(found) or {variables["PY"]})]
-    out: dict[str, set[str]] = {}
+    entries = []
     for f in sorted((assets / "baseline").glob("*.json.gz")):
         doc = json.loads(gzip.decompress(f.read_bytes()))
         for e in doc["files"]:
-            if not wanted(e, flags):
-                continue
-            rel, _ = substitute(e["dest"], variables, e["src"])
-            shas = out.setdefault(record_key(rel), set())
-            if e["src"] not in doc["text"]:
-                shas.add(doc["sha256"][e["src"]])
-                continue
-            body = resolve_blocks(doc["text"][e["src"]], flags)
-            for values in renders:
-                text, _ = substitute(body, values, e["src"])
-                shas.add(digest(finish(rel, text).encode("utf-8")))
+            if wanted(e, flags):
+                text = doc["text"].get(e["src"])
+                entries.append((e, None if text is None else resolve_blocks(text, flags),
+                                doc["sha256"].get(e["src"])))
+    return entries, [dict(variables, PY=py) for py in sorted(set(found) or {variables["PY"]})]
+
+
+def baseline_digests(assets: Path, given: set[str], variables: dict, target: Path, wanted,
+                     finish) -> dict[str, set[str]]:
+    """-> path -> the digests of what each release in assets/baseline/ would have written for this
+    vars.json (scripts/freeze_baseline.py makes those files). `wanted` and `finish` are the
+    scaffolder's own manifest test and settings.json post-processing: neither changed since."""
+    entries, renders = _baselines(assets, given, target, wanted, variables)
+    out: dict[str, set[str]] = {}
+    for e, body, sha in entries:
+        rel, _ = substitute(e["dest"], variables, e["src"])
+        shas = out.setdefault(record_key(rel), set())
+        if body is None:
+            shas.add(sha)
+            continue
+        for values in renders:
+            text, _ = substitute(body, values, e["src"])
+            shas.add(digest(finish(rel, text).encode("utf-8")))
     return out
+
+
+def _seen_values(body: str, values: dict, have: str) -> dict[str, set[str]]:
+    """-> variable -> the values `have` shows for it, where they are not the ones in `values`."""
+    out: dict[str, set[str]] = {}
+    lines, on_disk = body.split("\n"), have.split("\n")
+    present = set(on_disk)
+    rendered = [substitute(ln, values, "")[0] for ln in lines]
+    for i, (line, now) in enumerate(zip(lines, rendered)):
+        names = set(VAR_RE.findall(line))
+        if not names or now in present:
+            continue
+        for name in names:
+            # Every other variable as it is now, this one the same text wherever it occurs.
+            parts = [re.escape(substitute(p, values, "")[0])
+                     for p in line.split("{{" + name + "}}")]
+            if "\n" not in now and any(re.search(r"\w", p) for p in parts):
+                pat = re.compile(parts[0] + "(?P<v>.+?)" + "(?P=v)".join(parts[1:]))
+                hits = {m["v"] for m in map(pat.fullmatch, on_disk) if m}
+            elif len(parts) == 2 and 0 < i < len(lines) - 1:     # a table: what is between
+                m = re.search(r"(?:^|\n)" + re.escape(rendered[i - 1].split("\n")[-1] + "\n")
+                              + parts[0] + "(?P<v>.+?)" + parts[1]
+                              + re.escape("\n" + rendered[i + 1].split("\n")[0]), have, re.S)
+                hits = {m["v"]} if m else set()
+            else:
+                hits = set()
+            if len(hits) == 1:
+                out.setdefault(name, set()).update(hits)
+    return out
+
+
+def other_values(assets: Path, given: set[str], variables: dict, target: Path, wanted, finish,
+                 files: dict[str, bytes]) -> tuple[dict[str, str], set[str]]:
+    """Which of `files` are exactly what an earlier release wrote, only from other values than
+    vars.json holds now? -> (those values, those files).
+
+    This explains a CONFLICT and never lifts one. The text cannot say whether the value changed in
+    vars.json or somebody changed it in the files, and the second is an edit."""
+    entries, renders = _baselines(assets, given, target, wanted, variables)
+    bodies: dict[str, list[str]] = {}
+    for e, body, _ in entries:
+        if body is not None:
+            bodies.setdefault(substitute(e["dest"], variables, e["src"])[0], []).append(body)
+    texts = {rel: data.decode("utf-8", "replace").replace("\r\n", "\n")
+             for rel, data in files.items() if rel in bodies}
+
+    def matched(values: dict) -> set[str]:
+        return {rel for rel in texts for body in bodies[rel]
+                if finish(rel, substitute(body, values, rel)[0]) == texts[rel]}
+
+    best: tuple[dict[str, str], set[str]] = ({}, set())
+    for base in renders:
+        votes: dict[str, dict[str, int]] = {}
+        for rel, text in texts.items():
+            for body in bodies[rel]:
+                for name, seen in _seen_values(body, base, text).items():
+                    for v in seen:
+                        votes.setdefault(name, {}).setdefault(v, 0)
+                        votes[name][v] += 1
+        was = {n: max(sorted(c), key=c.__getitem__) for n, c in votes.items()}
+        got = matched({**base, **was})
+        for name in sorted(was):              # keep only the values the match needs
+            fewer = {k: v for k, v in was.items() if k != name}
+            again = matched({**base, **fewer})
+            if len(again) >= len(got):
+                was, got = fewer, again
+        if base["PY"] != variables["PY"] and got:
+            was = {"PY": base["PY"], **was}
+        if len(got) > len(best[1]):
+            best = was, got
+    return best
 
 
 # ------------------------------------------------------------------------ try it before writing
