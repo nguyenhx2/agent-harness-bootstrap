@@ -672,10 +672,20 @@ def main() -> int:
 
     shipped = {Path(e["src"]).stem: e for e in manifest if e["src"].startswith("claude/agents/")}
     have = roster.seat_files(target)
-    # A seat that was already on this roster and is not there was retired by the team. With no seat
-    # at all the folder was lost, and leaving everything out would leave no review gate.
-    retired_seats = {s for s, e in shipped.items() if have and wanted(e, flags) and wanted(e, old_flags)
-                     and s not in have and args.only != e["src"]}
+    active = roster.seat_files(target, parked=False)
+
+    def no_entry(seat: str) -> bool:
+        """Did an earlier run find this seat gone? (Only a full run's record can say.)"""
+        return record.flags is not None and record_key(shipped[seat]["dest"]) not in record.files
+
+    # A seat that was already on this roster and is not there was retired by the team. With no
+    # active seat at all the folder was lost: what was there last comes back, and a review seat in
+    # any case, because a harness must not lose its gate that way.
+    retired_seats = {s for s, e in shipped.items() if wanted(e, flags) and wanted(e, old_flags)
+                     and s not in have and args.only != e["src"] and (active or no_entry(s))}
+    if not active and not any(s in have or wanted(e, flags) and s not in retired_seats
+                              for s, e in shipped.items() if s in roster.REVIEW_SEATS):
+        retired_seats -= set(roster.REVIEW_SEATS)
     absent = {s for s, e in shipped.items()
               if s in retired_seats or not wanted(e, flags) and (s not in have or leaves(e))}
     gate = tuple(s for s in roster.REVIEW_SEATS if s not in absent)
@@ -823,6 +833,7 @@ def main() -> int:
             record.drop(rel)
             continue
         if src_rel.startswith("claude/agents/") and Path(src_rel).stem in retired_seats:
+            record.drop(entry["dest"])
             continue
 
         # The destination may be parameterised, and a placeholder left in a PATH is the same
@@ -947,6 +958,11 @@ def main() -> int:
         was, same = roster.other_values(assets, given | pruning | (before or set()), as_given,
                                         target, wanted, finish, unknown)
         hint = values_hint(was, as_given, same)
+    doubt = ""
+    if set(unknown) - same and before is not None and not args.force and not record.unreadable:
+        doubt = (f"{'Other' if same else 'These'} files with no record may differ only because "
+                 "a value in vars.json was changed. If so, run once with the old vars.json, then "
+                 "change it.")
 
     # ---- a change of roster: try the plan on a copy before touching the harness ----
     if moving and not all_missing and not plan_problems:
@@ -959,7 +975,7 @@ def main() -> int:
             refuse_move([f for f in found if f.file not in same], table_rows,
                         [r for r in leaving if r not in same | stays_parked],
                         {k: v for k, v in edited.items() if k not in same}, shown,
-                        record.flags is not None, hint)
+                        record.flags is not None, "\n".join(x for x in (hint, doubt and f"  {doubt}") if x))
             return 1
 
     # ---- report -------------------------------------------------------------
@@ -1022,6 +1038,8 @@ def main() -> int:
 
     if hint:
         print(f"\nOTHER VALUES ({len(same)} of the conflicts):\n{hint}")
+    if doubt and record.flags is None:
+        print(f"\n{doubt}")
     if conflicts and not args.force:
         print(
             "\nCONFLICTS are not an error. Brownfield rule: reconcile them by hand\n"

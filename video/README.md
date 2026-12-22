@@ -56,8 +56,8 @@ seven questions asked in a second voice.
 ## Where the renders live
 
 The rendered files (about 30 MB) are **not in the repository**. They are published twice, from the
-same bytes: as assets of every GitHub release (flat names such as `intro-en.mp4`, under
-`releases/latest/download/`) and on GitHub Pages, which serves them at
+same bytes: as assets of one GitHub release, the one `RENDERED.json` names in `release` (flat names
+such as `intro-en.mp4`), and on GitHub Pages, which serves them at
 `https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/00-intro.mp4` and the matching
 GIF, poster and Japanese paths beside it. Every reference to a render - the README, the site, the deck, this
 folder - uses that Pages URL and never a path in the tree, and `scripts/check_media.py` fails when
@@ -67,15 +67,17 @@ not the one that was rendered.
 After a re-render, in this order:
 
 ```bash
-py -3.13 scripts/check_media.py --update <the six paths under video/>   # pin the new bytes
-py -3.13 scripts/check_media.py --stage out/media                       # flat release names
-gh release upload <latest tag> out/media/* --clobber                    # before merging the pin
+py -3.13 scripts/check_media.py --update --release media-N <the six paths under video/>   # pin the new bytes
+py -3.13 scripts/check_media.py --stage out/media                                         # flat release names
+gh release create media-N --prerelease --latest=false --title "Intro clips" \
+  --notes "The clips the README and the web site show. Nothing to install." out/media/*   # before merging the pin
 ```
 
-The next release carries the assets forward by itself (its publish job downloads them from the
-latest release, verifies the pins and attaches them), and the Pages deploy downloads them the same
-way (`check_media.py --fetch-tree`) before it uploads the site. Nothing here needs the files to be
-committed.
+A new render gets a new release, so an older commit still finds its own. It is a pre-release and never
+the latest one: the app asks GitHub for the latest release to find its updates. Up to 1.25.0 every software
+release carried the clips; the current ones are still fetched from there. The Pages deploy downloads
+them (`check_media.py --fetch-tree`) before it uploads the site, and the release workflow checks that it
+can. Nothing here needs the files to be committed.
 
 ## The README GIF
 
@@ -189,7 +191,7 @@ last rendered from (and, since the renders left the tree, the sha256 and size of
 artifact. `render.sh` records it as its last step; by hand it is:
 
 ```bash
-py -3.13 scripts/check_media.py --update <the six paths listed in RENDERED.json>
+py -3.13 scripts/check_media.py --update --release media-N <the six paths listed in RENDERED.json>
 py -3.13 scripts/check_media.py          # must print "ok"
 ```
 

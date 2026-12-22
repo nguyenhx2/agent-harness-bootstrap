@@ -3,9 +3,9 @@
 //!
 //! An entry is accepted only when its name is `NAME` or `TOP/NAME`, where `NAME` is in
 //! `allowed_names()` and `TOP` is the archive's own name without its extension
-//! (`harness-view-<version>-<target>`, the folder the 1.x release step packs). Everything else is
+//! (such as `harness-view-windows-x64-portable`). Everything else is
 //! refused before a byte of it is written: another folder, `..`, an absolute or drive path, a
-//! backslash, a link, a device, a duplicate, the portable marker, an entry over `MAX_ENTRY_BYTES`
+//! backslash, a link, a device, a duplicate, an entry over `MAX_ENTRY_BYTES`
 //! or an archive over `MAX_TOTAL_BYTES` unpacked. Files are created with `create_new`, so nothing
 //! is written through a link that was already there. Both executables must be present.
 //!
@@ -13,6 +13,9 @@
 //! unknown plain file in the same place is skipped - read against the limits, never written, and
 //! named in the log. If it is a program or a library (`is_program`) the archive is refused with
 //! the advice to download by hand, because installing the rest would leave a broken copy.
+//!
+//! The portable marker is skipped the same way: the archive is also the portable download (ADR
+//! 0010 point 11), and an update must not change the mode of the copy it updates.
 //!
 //! These rules are frozen as of 2.0.0 for every later release: `scripts/client_2_0.py` holds a
 //! copy that release.yml runs on each app archive, and `tests/update-client-2.0.json` is the
@@ -76,8 +79,9 @@ fn classify(name: &str, top: &str, allowed: &[String]) -> Result<Entry, Refusal>
     if allowed.iter().any(|a| a == file) {
         return Ok(Entry::File(file.to_string()));
     }
-    // Another spelling of a known name, or the marker, is never "a new file".
-    let known = allowed.iter().map(String::as_str).chain([crate::paths::PORTABLE_MARKER]).any(|k| k.eq_ignore_ascii_case(file));
+    // Another spelling of a known name, or of the marker, is never "a new file".
+    let marker = crate::paths::PORTABLE_MARKER;
+    let known = file != marker && allowed.iter().map(String::as_str).chain([marker]).any(|k| k.eq_ignore_ascii_case(file));
     if super::manifest::is_plain_name(file) && !known {
         return Ok(Entry::Unknown(file.to_string()));
     }
@@ -221,7 +225,7 @@ pub fn unpack(file: std::fs::File, asset: &str, dir: &Path) -> Result<Vec<String
         copy_entry(r, &mut out, total)?;
         out.sync_all().map_err(io)
     })?;
-    for n in skipped {
+    for n in skipped.into_iter().filter(|n| n != crate::paths::PORTABLE_MARKER) {
         crate::log::log(format!("update: {asset} holds {n}, a file this version does not know; it was not unpacked"));
     }
     #[cfg(unix)]
@@ -239,9 +243,8 @@ pub fn inspect(file: std::fs::File, asset: &str, target: &str) -> Result<Vec<Str
     walk(file, asset, exe_suffix_for(target), false, &mut |_, r, total| copy_entry(r, &mut std::io::sink(), total)).map(|(names, _)| names)
 }
 
-/// The rules for a portable archive: those of `inspect`, and the marker must be in it. The
-/// updater never unpacks one (`unpack` refuses the marker), so an update cannot change the mode
-/// of the copy it updates.
+/// The rules of `inspect`, and the marker must be in it: what a release publishes. The client asks
+/// for no marker, so a later release may leave it out.
 pub fn inspect_portable(file: std::fs::File, asset: &str, target: &str) -> Result<Vec<String>, Refusal> {
     walk(file, asset, exe_suffix_for(target), true, &mut |_, r, total| copy_entry(r, &mut std::io::sink(), total)).map(|(names, _)| names)
 }
@@ -362,12 +365,19 @@ mod tests {
     }
 
     #[test]
-    fn the_portable_marker_is_refused_in_an_update_and_required_in_a_portable_archive() {
+    fn the_portable_marker_is_never_written_and_a_release_must_carry_it() {
         let sb = Sandbox::new();
         let target = if cfg!(windows) { "x86_64-pc-windows-msvc" } else { "x86_64-unknown-linux-gnu" };
         let marker = format!("{TOP}/{}", crate::paths::PORTABLE_MARKER);
-        let with = tgz_with((&marker, tar::EntryType::Regular, b"x", None));
-        assert!(refused(try_unpack(&sb, ASSET_TGZ, &with)), "an update could carry the marker into an installed copy");
+        let entry = |n: &str, mode| (format!("{TOP}/{n}"), "file".to_string(), mode);
+        let [cli, app] = exes();
+        let with = tgz_modes(&[entry(&cli, 0o755), entry(&app, 0o755), entry(crate::paths::PORTABLE_MARKER, 0o644)]);
+        let names = try_unpack(&sb, ASSET_TGZ, &with).expect("the portable download is what an update installs");
+        assert!(!names.iter().any(|n| n == crate::paths::PORTABLE_MARKER), "the swap would install the marker");
+        assert!(!sb.dir.join("out").join(crate::paths::PORTABLE_MARKER).exists(), "an update could carry the marker into an installed copy");
+        let bad = |kind| tgz_with((&marker, kind, b"", Some("harness-view")));
+        assert!(refused(try_unpack(&sb, ASSET_TGZ, &bad(tar::EntryType::Symlink))), "a link under the marker's name was accepted");
+        std::fs::write(sb.dir.join(ASSET_TGZ), &with).unwrap();
         let portable = || inspect_portable(std::fs::File::open(sb.dir.join(ASSET_TGZ)).unwrap(), ASSET_TGZ, target);
         assert!(portable().is_ok());
         assert!(try_unpack(&sb, ASSET_TGZ, &tgz_with((&format!("{TOP}/README.md"), tar::EntryType::Regular, b"r", None))).is_ok());

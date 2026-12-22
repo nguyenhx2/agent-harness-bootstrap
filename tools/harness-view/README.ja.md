@@ -30,15 +30,18 @@
 
 | プラットフォーム | アセット |
 |---|---|
-| Windows x86_64、インストーラー | `harness-view-<version>-x86_64-pc-windows-msvc-setup.exe` |
-| Windows x86_64 | `harness-view-<version>-x86_64-pc-windows-msvc.zip` |
-| macOS Apple Silicon | `harness-view-<version>-aarch64-apple-darwin.tar.gz` |
-| macOS Intel | `harness-view-<version>-x86_64-apple-darwin.tar.gz` |
-| Linux x86_64 | `harness-view-<version>-x86_64-unknown-linux-gnu.tar.gz` |
-| 各プラットフォームの[ポータブル版](#ポータブル版) | アーカイブ名の末尾が `-portable` のもの |
+| Windows、インストーラー | `harness-view-windows-x64-setup.exe` |
+| Windows、[ポータブル版](#ポータブル版) | `harness-view-windows-x64-portable.zip` |
+| macOS、Apple シリコン | `harness-view-macos-apple-silicon-portable.tar.gz` |
+| macOS、Intel | `harness-view-macos-intel-portable.tar.gz` |
+| Linux x86_64 | `harness-view-linux-x64-portable.tar.gz` |
+
+ファイル名はどのリリースでも同じで、版は中の `VERSION` で分かります。アーカイブは[ポータブル版](#ポータブル版)で、
+設定をプログラムと同じ場所に置きます。macOS と Linux にインストーラーはありません。設定をユーザーフォルダーに
+置きたい場合は、最初に起動する前に `harness-view.portable` を削除してください。
 
 各アーカイブには `harness-view`(コマンドライン)、`harness-view-app`(ウィンドウ)、この README、
-`SCHEMA.md`、`LICENSE`、`THIRD-PARTY.md`、`VERSION` が含まれます。ダウンロードできるファイルはすべて、
+`SCHEMA.md`、`LICENSE`、`THIRD-PARTY.md`、`VERSION`、目印の `harness-view.portable` が含まれます。ダウンロードできるファイルはすべて、
 リリースページの `SHA256SUMS` と、署名された `manifest.json` に載っています。
 
 **Windows のインストーラー**に管理者権限は要りません。両方のプログラムを
@@ -53,16 +56,16 @@
 Windows(PowerShell):
 
 ```powershell
-Expand-Archive harness-view-<version>-x86_64-pc-windows-msvc.zip -DestinationPath .
-cd harness-view-<version>-x86_64-pc-windows-msvc
+Expand-Archive harness-view-windows-x64-portable.zip -DestinationPath .
+cd harness-view-windows-x64-portable
 .\harness-view-app.exe D:\Projects\my-repo
 ```
 
 macOS と Linux:
 
 ```bash
-tar xzf harness-view-<version>-x86_64-unknown-linux-gnu.tar.gz
-cd harness-view-<version>-x86_64-unknown-linux-gnu
+tar xzf harness-view-linux-x64-portable.tar.gz
+cd harness-view-linux-x64-portable
 ./harness-view-app ~/projects/my-repo
 ```
 
@@ -94,7 +97,7 @@ minisign -Vm manifest.json -P RWSCdi5ohOiHzi32Z4WzXDLAPPyHrl5G3PIe/tma6lPoV7QWc0
 
 #### ポータブル版
 
-名前の末尾が `-portable` のダウンロードは、すべてをプログラムと同じ場所に保存します。設定、ログ、キャッシュ、
+アーカイブはすべてポータブル版で、名前にもそう書いてあります。すべてをプログラムと同じ場所に保存します。設定、ログ、キャッシュ、
 アクティビティのデータ、更新の状態は、隣の `harness-view-data` フォルダーに入り、ユーザーフォルダーには何も
 書き込みません。読み取るものは変わりません。開いたリポジトリと、アクティビティ表示を有効にしたときの
 Claude Code 自身のフォルダー(`~/.claude`)です。
@@ -109,7 +112,8 @@ Claude Code 自身のフォルダー(`~/.claude`)です。
   目印とデータはそのまま残り、通常のコピーやインストールしたものがポータブル版に変わることはありません。
 - **決めるもの**は、プログラムと同じ場所にある `harness-view.portable` というファイルです。展開したコピーにこの
   名前の空のファイルを置けばポータブル版になり、削除すればユーザーフォルダーを使う動作に戻ります。保存済みの
-  データは移動しません。`HV_HOME` を設定した場合は、どの形態でもそれがデータフォルダーになります。
+  データは移動しません。このファイルを消したコピーの上に新しいアーカイブを展開すると、ファイルが戻ります。
+  更新はアプリの中で行ってください。`HV_HOME` を設定した場合は、どの形態でもそれがデータフォルダーになります。
 - **フォルダーに書き込めないとき**は、アプリがウィンドウの上部でそのことを伝え、`harness-view update` も同じ
   メッセージを出して止まります。その間は何も保存されず、代わりにユーザーフォルダーへ書き込むこともありません。
 
@@ -190,9 +194,9 @@ harness-view --help
 同じ文字列を報告します。
 
 アイコンは、開いた部分がスイッチになっている目です。ハーネスを見て、その部品を
-オンとオフに切り替えるツールであることを表し、目はプロジェクトのマークから取りました。元データは `assets/icon.svg` で、`assets/icon-<N>.svg` は Windows の
+オンとオフに切り替えるツールであることを表し、プロジェクト全体のマークでもあります。元データは `assets/icon.svg` で、`assets/icon-<N>.svg` は Windows の
 小さいサイズのピクセルに合わせたものです。`scripts/make_icons.py` が標準ライブラリだけで、すべての PNG、
-`icon.ico`、`icon.icns` を描き出します。`--check` は、ファイルの欠落や元データとの不一致があれば失敗します。
+`icon.ico`、`icon.icns` を描き出し、サイト、スライド、README バナーの中のマークも書き込みます。`--check` は、ファイルの欠落や元データとの不一致があれば失敗します。
 バイナリではなく SVG を編集してください。
 
 ## コマンド

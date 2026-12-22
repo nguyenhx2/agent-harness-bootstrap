@@ -77,9 +77,9 @@ jobs:
 
       # --- gates: these must pass before anything is packaged ---
 
-      # Each of these runs ONCE. Their output is kept outside dist/ (package.py wipes dist/) and
-      # attached to the release after packaging, so the published evaluation and benchmark are
-      # the very runs that gated it, not a second run that could differ from the first.
+      # Each of these runs ONCE. Their output is uploaded to this workflow run, which the release
+      # page links to: the very runs that gated the release, for whoever wants to read them, and not
+      # files on a page people come to for a download.
       #
       # Both hook flavors, with the same assertion eval.yml makes: the eval skips the .ps1 half
       # cleanly when no PowerShell is found, and a release must not certify a single flavor.
@@ -107,11 +107,10 @@ jobs:
       - name: Gate - the plugin tree matches the skills it packages
         run: python scripts/build_plugins.py --check
 
-      # The intro clips are not in the repository (about 30 MB of mp4 and gif); they are release
-      # assets, pinned by sha256 and size in video/RENDERED.json. This downloads them from the
-      # latest release, refuses any file that is not the pinned one, and hands them to the publish
-      # job, which attaches them to this release so the next release can carry them forward. It
-      # fails when they are not there: a release page whose links 404 is a promise broken in public.
+      # The intro clips are not in the repository (about 30 MB of mp4 and gif) and not in this
+      # release: they are assets of the one release video/RENDERED.json names, pinned by sha256 and
+      # size. This downloads them and refuses any file that is not the pinned one, so a README whose
+      # clips would 404 at the next Pages deploy is noticed here.
       - name: Gate - the rendered clips are published and match their pins
         run: |
           python scripts/check_media.py
@@ -146,24 +145,15 @@ jobs:
       - name: Build artifacts
         run: python scripts/package.py --version "$V"
 
-      # Every release carries the eval and benchmark output for the exact commit it was cut from,
-      # so the eval result and the numbers are provable per version, not just at head. They ship as
-      # release assets, not installables.
-      - name: Attach the gating eval and benchmark output
-        run: |
-          {
-            echo "# Guardrail eval - v$V"
-            echo '```'
-            cat "$RUNNER_TEMP/eval.log"
-            echo '```'
-          } > "dist/eval-results.md"
-          {
-            echo "# Benchmark - v$V"
-            echo '```'
-            cat "$RUNNER_TEMP/benchmark.log"
-            echo '```'
-          } > "dist/benchmark-results.md"
-          echo "attached eval-results.md and benchmark-results.md"
+      - name: Keep the gating eval and benchmark output with this run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results
+          path: |
+            ${{ runner.temp }}/eval.log
+            ${{ runner.temp }}/benchmark.log
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Assert VERSION is inside every archive
         run: |
@@ -187,19 +177,14 @@ jobs:
           print("every archive carries a correct VERSION")
           PY
 
-      - name: Generate release notes from the skills' CHANGELOGs
+      # From the CHANGELOGs, never by hand, and always the concise style: it stops here when the
+      # section of the root CHANGELOG.md is missing or too long. When the owner asks for the
+      # detailed style, the release skill replaces the body after publishing.
+      - name: Generate the release notes from the CHANGELOGs
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          # CHANGELOG-driven: each skill's own CHANGELOG.md is the source of truth for its section
-          # of the release body, not a hand-written summary. See scripts/release_notes.py.
-          python3 scripts/release_notes.py "$V" -o notes.md
-          {
-            echo ""
-            echo "**Install**"
-            echo "- \`unzip harness-bootstrap-v$V.zip -d ~/.claude/skills/\`"
-            echo "- \`unzip spec-builder-v$V.zip -d ~/.claude/skills/\`"
-            echo "- Verify with \`sha256sum -c SHA256SUMS\`"
-          } >> notes.md
-          mv notes.md "$RUNNER_TEMP/notes.md"
+          python scripts/release_notes.py "$V" --run-url "$RUN_URL" -o "$RUNNER_TEMP/notes.md"
           cat "$RUNNER_TEMP/notes.md"
 
       - name: Hand the skill artifacts to the publish job
@@ -207,13 +192,6 @@ jobs:
         with:
           name: skills
           path: dist/
-          if-no-files-found: error
-
-      - name: Hand the rendered clips to the publish job
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: media
-          path: ${{ runner.temp }}/media
           if-no-files-found: error
 
       - name: Hand the release notes to the publish job
@@ -336,9 +314,9 @@ jobs:
             exit 1
           }
 
-      # Two archives: the plain copy, which the self-update installs too, and the portable one with
-      # the marker that keeps its data beside it (ADR 0010 point 11). stage/ keeps the plain files
-      # for the installer.
+      # One archive, which a person unpacks as the portable copy and the self-update installs from
+      # (ADR 0010 point 11). stage/ keeps the same files without the portable marker, for the
+      # installer.
       - name: Package
         shell: bash
         env:
@@ -348,11 +326,11 @@ jobs:
           python scripts/package_app.py --pack --bin "tools/harness-view/target/$TARGET/release" \
             --target "$TARGET" --version "$V" --out out --stage stage
 
-      # Unpack each archive that will be published, as the README says, and start both programs
+      # Unpack the archive that will be published, as the README says, and start both programs
       # FROM it, on this target's own OS and CPU: contents, executable bit, versions, a scan, an
       # open window, and the data in the right place. The staging folder and target/ prove nothing
       # about what was packed.
-      - name: Smoke-test the archives natively
+      - name: Smoke-test the archive natively
         shell: bash
         env:
           V: ${{ needs.gates.outputs.version }}
@@ -376,18 +354,7 @@ jobs:
         shell: bash
         env:
           V: ${{ needs.gates.outputs.version }}
-        run: python scripts/check_installer.py --require --version "$V" --cycle "out/harness-view-$V-x86_64-pc-windows-msvc-setup.exe"
-
-      - name: Checksum
-        shell: bash
-        run: |
-          cd out
-          for f in ./*; do
-            f=${f#./}
-            if command -v sha256sum >/dev/null; then sha256sum "$f" > "$f.sha256";
-            else shasum -a 256 "$f" > "$f.sha256"; fi
-          done
-          cat ./*.sha256
+        run: python scripts/check_installer.py --require --version "$V" --cycle out/harness-view-windows-x64-setup.exe
 
       - name: Hand the binary to the publish job
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -398,9 +365,9 @@ jobs:
 
   # The update manifest (ADR 0004): the one file of a release that harness-view's self-update
   # trusts. It is written from the real files of this run, with an entry for every download
-  # (archives, portable archives, installer, zips), refused when one is missing or unknown, when
-  # an archive breaks the client's own entry rules, or when the withdrawn list drops a version the
-  # last published manifest withdrew.
+  # (archives, installer, zips), refused when one is missing or unknown, when an archive breaks the
+  # client's own entry rules, or when the withdrawn list drops a version the last published manifest
+  # withdrew.
   #
   # Two jobs, so the release key is within reach of one step of one job on a tag push and nothing
   # else:
@@ -461,7 +428,6 @@ jobs:
           mkdir -p files unsigned
           cp collected/skills/*.zip files/
           cp collected/bin-*/harness-view-* files/
-          rm -f files/*.sha256
           ls -la files
           HVR=tools/harness-view/target/release/hv-release
           PREV=()
@@ -483,8 +449,9 @@ jobs:
           "$HVR" keygen --out "$T/key"
           MINISIGN_SECRET_KEY=$(cat "$T/key") "$HVR" sign "$T/manifest.json"
           "$HVR" verify "$T/manifest.json" --version "$V" --key "$(sed -n 2p "$T/key.pub")" --dir files
-          # The release folder, laid out as the publish job lays it out: every download is in the
-          # manifest and in SHA256SUMS, and nothing else is there.
+          # The release folder, laid out as the publish job lays it out: the files
+          # scripts/release_files.py names and no other, each download in the manifest and in
+          # SHA256SUMS.
           python scripts/check_release_assets.py --assemble collected --manifest-dir "$T" --dir "$T/release" --version "$V"
           rm -rf "$T"
 
@@ -511,7 +478,6 @@ jobs:
           mkdir -p files signed
           cp collected/skills/*.zip files/
           cp collected/bin-*/harness-view-* files/
-          rm -f files/*.sha256
           cp collected/manifest-unsigned/manifest.json signed/manifest.json
           chmod +x collected/manifest-unsigned/hv-release
 
@@ -558,10 +524,10 @@ jobs:
         with:
           path: collected
 
-      # The skills, the archives, the installer, the intro clips (pinned by video/RENDERED.json,
-      # not in the tree) and the signed manifest in one folder, with a SHA256SUMS over every
-      # download. Refused when a download is missing from the manifest, when the manifest names one
-      # that is not there, or when a file nobody listed is about to be published.
+      # The skills, the archives, the installer and the signed manifest in one folder, with a
+      # SHA256SUMS over every download. Refused when a file scripts/release_files.py names is
+      # missing, when it does not name one that is there, or when the manifest does not vouch for a
+      # download.
       - name: Gate - what is published is what the signed manifest lists
         env:
           V: ${{ needs.gates.outputs.version }}
@@ -573,18 +539,23 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # notes.md is assembled per-skill (release_notes.py), so there is no single
-          # hand-written theme line left to lift for the title - each skill's section says what
-          # changed in it. The tag is the title.
+          # The tag is the title; the summary is the first line of the notes (release_notes.py).
           # Idempotent: a maintainer may have published the release by hand before this job ran.
           # Creating over an existing release fails, so edit-and-clobber in that case instead.
+          # A release made by hand earlier may hold files this run did not make.
+          only_ours() {
+            gh release view "${GITHUB_REF_NAME}" --json assets -q '.assets[].name' | sort | tee "$RUNNER_TEMP/attached"
+            find release -maxdepth 1 -type f -printf '%f\n' | sort | diff - "$RUNNER_TEMP/attached" \
+              || { echo "::error::the release page holds other files than the ones checked above"; exit 1; }
+          }
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
             gh release edit "${GITHUB_REF_NAME}" \
               --title "${GITHUB_REF_NAME}" \
               --notes-file collected/notes/notes.md
             gh release upload "${GITHUB_REF_NAME}" release/* --clobber
             # After the files: a release left as a draft (by hand, or by a run that stopped during
-            # the upload) is published only once it holds everything.
+            # the upload) is published only once it holds everything, and nothing else.
+            only_ours
             gh release edit "${GITHUB_REF_NAME}" --draft=false
           else
             gh release create "${GITHUB_REF_NAME}" \
@@ -593,10 +564,7 @@ jobs:
               release/*
           fi
           echo "attached:"
-          gh release view "${GITHUB_REF_NAME}" --json assets -q '.assets[].name' | sort | tee "$RUNNER_TEMP/attached"
-          # A release published by hand earlier may hold files this run did not make.
-          find release -maxdepth 1 -type f -printf '%f\n' | sort | diff - "$RUNNER_TEMP/attached" \
-            || { echo "::error::the release page holds other files than the ones checked above"; exit 1; }
+          only_ours
           # A draft is visible to maintainers only, and the update check never sees it.
           DRAFT=$(gh release view "${GITHUB_REF_NAME}" --json isDraft -q .isDraft)
           if [ "$DRAFT" != "false" ]; then

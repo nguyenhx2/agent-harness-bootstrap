@@ -46,9 +46,9 @@ HARNESS_MARKERS = (".claude/rules/agent-guardrails.md", ".claude/hooks/guard-age
                    ".claude/hooks/guard-agent-spawn.ps1")
 
 
-def seat_files(target: Path) -> set[str]:
-    """-> every seat the harness has, active or parked by harness-toggle."""
-    return {p.stem for d in ("agents", "disabled/agents")
+def seat_files(target: Path, parked: bool = True) -> set[str]:
+    """-> every seat the harness has, active or (with `parked`) parked by harness-toggle."""
+    return {p.stem for d in ("agents", "disabled/agents")[:2 if parked else 1]
             for p in (target / ".claude" / d).glob("*.md")}
 
 

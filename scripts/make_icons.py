@@ -3,14 +3,14 @@
 
     py -3.13 scripts/make_icons.py                  # self-test, then write every output
     py -3.13 scripts/make_icons.py --check          # self-test, redraw, compare with the committed files
+    py -3.13 scripts/make_icons.py --banner         # redraw the README banner PNGs from their SVG
     py -3.13 scripts/make_icons.py --draw SVG N PNG  # one drawing at N px, for looking at a change
 
-Two marks, two sources:
+One mark for the app and the project, one source:
 
-    tools/harness-view/assets/icon.svg      the app icon, 1024 grid, one <g id> per layer
+    tools/harness-view/assets/icon.svg      the mark, 1024 grid, one <g id> per layer
     tools/harness-view/assets/icon-<N>.svg  the same icon fitted to N px, where the 1024 grid falls
                                             between pixels (FITTED)
-    docs/assets/logo-mark.svg               the project mark, for the two plugin icons
 
 Outputs:
 
@@ -18,6 +18,11 @@ Outputs:
     tools/harness-view/assets/icon.icns     macOS container (ICNS_CHUNKS)
     tools/harness-view/assets/icon-<N>.png  PNG set: the window icon, Linux, documents (PNG_SIZES)
     <skill>/.claude-plugin/icon.png         512x512, the Claude plugin directory listing
+    the files in MARKED                     the drawing itself, inline, between <!-- mark --> and
+                                            <!-- /mark -->; the rest of the file is written by hand
+    docs/assets/readme-banner*.png          only with --banner: text needs a browser, so a Chrome or
+                                            Edge on this machine draws it. The PNG carries the hash
+                                            of its SVG, and --check compares that
 
 Each size is drawn from the vector, never scaled down from a bigger picture, so an edge that lies
 on a pixel boundary stays sharp. --check compares pixels, not file bytes: another zlib may pack
@@ -29,10 +34,14 @@ with an error on anything else, so a shape is never dropped in silence.
 """
 from __future__ import annotations
 
+import hashlib
 import math
+import os
 import pathlib
 import re
+import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
@@ -41,7 +50,15 @@ import zlib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "tools" / "harness-view" / "assets"
 SRC = OUT / "icon.svg"
-MARK = ROOT / "docs" / "assets" / "logo-mark.svg"
+DOCS = ROOT / "docs" / "assets"
+BANNERS = [DOCS / "readme-banner.svg", DOCS / "readme-banner.ja.svg"]
+# Every file that draws the mark inline. The page of the intro clip shows docs/assets/logo.svg.
+MARKED = [DOCS / "logo-mark.svg", DOCS / "logo.svg", *BANNERS,
+          ROOT / "site" / "index.html", ROOT / "site" / "index.ja.html",
+          ROOT / "presentation" / "index.html"]
+# <!-- mark reversed -->: for a field of the lens's own blue or violet, where the lens would sink.
+REVERSED = {"#3B6FE0": "#EAF4FC"}
+MARK_BLOCK = re.compile(r"<!-- mark( reversed)? -->.*?<!-- /mark -->", re.S)
 # The Claude plugin directory looks for a square PNG at .claude-plugin/icon.png, 512 to 2048 px.
 # It takes the icon only the first time a plugin is saved in the portal, so it has to be in place
 # before the first submission, not added later.
@@ -436,8 +453,7 @@ def expected() -> dict[pathlib.Path, dict[int, bytes]]:
     out = {OUT / "icon.ico": {s: app[s] for s in ICO_SIZES},
            OUT / "icon.icns": {s: app[s] for _, s in ICNS_CHUNKS}}
     out.update({OUT / f"icon-{s}.png": {s: app[s]} for s in PNG_SIZES})
-    mark = render(MARK, PLUGIN_ICON_SIZE)
-    out.update({p: {PLUGIN_ICON_SIZE: mark} for p in PLUGIN_ICONS})
+    out.update({p: {PLUGIN_ICON_SIZE: app[PLUGIN_ICON_SIZE]} for p in PLUGIN_ICONS})
     return out
 
 
@@ -479,6 +495,83 @@ def problems_in(path: pathlib.Path, want: dict[int, bytes]) -> list[str]:
     return found
 
 
+def mark_shapes(reverse: bool) -> str:
+    """The shapes of icon.svg on one line, without its layer ids: a page may hold several copies."""
+    out = []
+    for el in ET.parse(SRC).getroot().iter():
+        if el.tag in (NS + "path", NS + "rect", NS + "circle"):
+            attrs = {k: " ".join(v.split()) for k, v in el.attrib.items()}
+            if reverse:
+                attrs["fill"] = REVERSED.get(attrs["fill"], attrs["fill"])
+            out.append(f"<{el.tag.replace(NS, '')} " + " ".join(f'{k}="{v}"' for k, v in attrs.items()) + "/>")
+    return "".join(out)
+
+
+def with_mark(text: str) -> str:
+    """`text` with every marked block redrawn. No block at all is an error: a copy went astray."""
+    done, n = MARK_BLOCK.subn(
+        lambda m: f"<!-- mark{m[1] or ''} -->{mark_shapes(bool(m[1]))}<!-- /mark -->", text)
+    if not n:
+        raise ValueError("has no <!-- mark --> block")
+    return done
+
+
+def text_problems(path: pathlib.Path) -> list[str]:
+    try:
+        text = path.read_bytes().decode("utf-8")
+        return [] if with_mark(text) == text else ["draws another mark than icon.svg"]
+    except (OSError, ValueError) as e:
+        return [str(e)]
+
+
+def svg_hash(svg: pathlib.Path) -> bytes:
+    return hashlib.sha256(svg.read_bytes().replace(b"\r\n", b"\n")).hexdigest().encode()
+
+
+def hash_chunk(svg: pathlib.Path) -> bytes:
+    body = b"tEXtsvg-sha256\0" + svg_hash(svg)
+    return struct.pack(">I", len(body) - 4) + body + struct.pack(">I", zlib.crc32(body))
+
+
+def banner_problems(svg: pathlib.Path) -> list[str]:
+    png = svg.with_suffix(".png")
+    if not png.is_file():
+        return ["is missing"]
+    return [] if hash_chunk(svg) in png.read_bytes() else [f"was not drawn from {svg.name} as it is now"]
+
+
+def browser() -> str | None:
+    found = [shutil.which(n) for n in ("google-chrome", "chromium", "chrome", "msedge")]
+    found += [str(pathlib.Path(os.environ.get(v, "")) / p) for v in ("ProgramFiles", "ProgramFiles(x86)")
+              for p in ("Google/Chrome/Application/chrome.exe", "Microsoft/Edge/Application/msedge.exe")]
+    found.append("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+    return next((f for f in found if f and pathlib.Path(f).is_file()), None)
+
+
+def draw_banners() -> int:
+    exe = browser()
+    if not exe:
+        print("error: --banner needs Chrome, Chromium or Edge", file=sys.stderr)
+        return 1
+    for svg in BANNERS:
+        _, _, w, h = ET.parse(svg).getroot().get("viewBox").split()
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            shot = pathlib.Path(tmp) / "banner.png"
+            subprocess.run([exe, "--headless", "--disable-gpu", "--hide-scrollbars",
+                            f"--user-data-dir={pathlib.Path(tmp) / 'profile'}",
+                            "--force-device-scale-factor=1", f"--window-size={w},{h}",
+                            f"--screenshot={shot}", svg.as_uri()],
+                           check=True, capture_output=True, timeout=120)
+            data = shot.read_bytes()
+        if struct.unpack(">II", data[16:24]) != (int(w), int(h)):
+            print(f"error: {svg.name} was drawn at the wrong size", file=sys.stderr)
+            return 1
+        at = 8 + 25  # after the signature and IHDR
+        svg.with_suffix(".png").write_bytes(data[:at] + hash_chunk(svg) + data[at:])
+        print(f"{svg.with_suffix('.png').relative_to(ROOT).as_posix()}  {w}x{h}")
+    return 0
+
+
 def self_test() -> list[str]:
     """Break an icon file each way the check must notice; return what it did not notice."""
     dead = []
@@ -514,6 +607,19 @@ def self_test() -> list[str]:
             path.write_bytes(encode(path, want))
             if got := problems_in(path, want):
                 dead.append(f"a correct {path.name} is reported: {got[0]}")
+        good = with_mark("<svg><!-- mark --><!-- /mark --></svg>")
+        for name, text, bad in (("a stale copy of the mark", good.replace("#101B33", "#101B34"), True),
+                                ("a copy that lost its block", "<svg></svg>", True),
+                                ("a correct copy of the mark", good, False)):
+            svg.write_text(text, encoding="utf-8")
+            if bool(text_problems(svg)) != bad:
+                dead.append(f"{name} is {'not noticed' if bad else 'reported'}")
+        svg.with_suffix(".png").write_bytes(hash_chunk(svg))
+        if banner_problems(svg):
+            dead.append("a banner drawn from its SVG is reported")
+        svg.write_text(good + "<!-- edited -->", encoding="utf-8")
+        if not banner_problems(svg):
+            dead.append("a banner older than its SVG is not noticed")
     return dead
 
 
@@ -523,8 +629,10 @@ def main() -> int:
         size = int(args[2])
         pathlib.Path(args[3]).write_bytes(png_encode(render(pathlib.Path(args[1]), size), size))
         return 0
+    if args == ["--banner"]:
+        return draw_banners()
     if args not in ([], ["--check"]):
-        print("usage: make_icons.py [--check | --draw SVG SIZE PNG]", file=sys.stderr)
+        print("usage: make_icons.py [--check | --banner | --draw SVG SIZE PNG]", file=sys.stderr)
         return 2
     if dead := self_test():
         for d in dead:
@@ -536,18 +644,24 @@ def main() -> int:
         print(f"  - a source cannot be drawn: {e}")
         return 1
     if args:
-        problems = [f"{p.relative_to(ROOT).as_posix()} {what}"
-                    for p, want in wanted.items() for what in problems_in(p, want)]
+        name = lambda p: p.relative_to(ROOT).as_posix()  # noqa: E731
+        problems = [f"{name(p)} {what}" for p, want in wanted.items() for what in problems_in(p, want)]
+        problems += [f"{name(p)} {what}" for p in MARKED for what in text_problems(p)]
+        problems += [f"{name(p.with_suffix('.png'))} {what}" for p in BANNERS for what in banner_problems(p)]
         if problems:
             print("\n".join(f"  - {p}" for p in problems))
-            print("run: py -3.13 scripts/make_icons.py")
+            print("run: py -3.13 scripts/make_icons.py, then with --banner when a banner is named")
             return 1
-        print(f"ok: {len(wanted)} icon files match their SVG source; icon.ico carries {ICO_SIZES}")
+        print(f"ok: {len(wanted)} icon files, {len(MARKED)} inline copies and {len(BANNERS)} banners "
+              f"match icon.svg; icon.ico carries {ICO_SIZES}")
         return 0
     for path, images in wanted.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(encode(path, images))
         print(f"{path.relative_to(ROOT).as_posix():<48}{', '.join(map(str, images))}")
+    for path in MARKED:
+        path.write_bytes(with_mark(path.read_bytes().decode("utf-8")).encode("utf-8"))
+        print(f"{path.relative_to(ROOT).as_posix():<48}inline mark")
     return 0
 
 

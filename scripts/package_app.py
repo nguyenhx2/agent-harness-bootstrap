@@ -1,20 +1,19 @@
 #!/usr/bin/env python3
 """Pack harness-view for one target, and prove that what was packed starts as documented.
 
-Two archives per target (ADR 0010), each with one top folder named like the archive:
-
-    harness-view-<version>-<target>            the plain copy; the self-update installs this one
-    harness-view-<version>-<target>-portable   the same files and `harness-view.portable`, which
-                                               keeps the app's data beside it (hv-core's paths.rs)
+One archive per target (ADR 0010 point 11), named in release_files.py, with one top folder named like
+it. It is the portable copy: `harness-view.portable` in it keeps the app's data beside the programs
+(hv-core's paths.rs). The self-update installs from the same archive and never writes that file, so
+an update keeps the mode of the copy it updates.
 
 `--pack` writes them from built executables: no timestamp, the executable bit set here rather than
 taken from the file system, and no `._*` entry, which macOS tar adds and the updater refuses.
 
-`--check` unpacks each archive the way the README says and, with every per-user folder pointed at an
+`--check` unpacks the archive the way the README says and, with every per-user folder pointed at an
 empty one, requires: the documented files and no other, VERSION, the executable bit and a valid
 ad-hoc signature where the system wants them, both executables starting, a scan of the fixture, a
-window that stays open, and the log in the right place - beside a portable copy with nothing in the
-per-user folders, in the per-user folder with nothing beside the program for the other one.
+window that stays open, and the log beside the programs with nothing in the per-user folders. Then it
+deletes the marker, as the README says to, and requires the opposite.
 
     python scripts/package_app.py --bin target/release --target T --version V --out out --pack --check
     python scripts/package_app.py --self-test
@@ -37,6 +36,7 @@ import tempfile
 import time
 import zipfile
 
+import release_files
 from check_installer import ARCHIVE_RS, PATHS_RS, ROOT, TOOL, portable_marker, updater_files
 
 DATA = "harness-view-data"
@@ -49,15 +49,14 @@ def suffix(target: str) -> str:
     return ".exe" if "windows" in target else ""
 
 
-def expected(target: str, portable: bool) -> set[str]:
-    """The files of an archive, from the updater's own list."""
+def expected(target: str) -> set[str]:
+    """The files of an archive: the updater's own list and the marker."""
     files = {n if n[:-4] not in EXES else n[:-4] + suffix(target)
              for n in updater_files(ARCHIVE_RS.read_text(encoding="utf-8"))}
-    return files | ({MARKER} if portable else set())
+    return files | {MARKER}
 
 
-def stage(folder: pathlib.Path, bins: pathlib.Path, target: str, version: str,
-          portable: bool) -> None:
+def stage(folder: pathlib.Path, bins: pathlib.Path, target: str, version: str) -> None:
     folder.mkdir(parents=True)
     for exe in EXES:
         shutil.copyfile(bins / (exe + suffix(target)), folder / (exe + suffix(target)))
@@ -65,8 +64,7 @@ def stage(folder: pathlib.Path, bins: pathlib.Path, target: str, version: str,
         shutil.copyfile(TOOL / doc, folder / doc)
     shutil.copyfile(ROOT / "LICENSE.md", folder / "LICENSE")
     (folder / "VERSION").write_text(f"{version}\n", encoding="utf-8", newline="\n")
-    if portable:
-        shutil.copyfile(TOOL / "packaging" / MARKER, folder / MARKER)
+    shutil.copyfile(TOOL / "packaging" / MARKER, folder / MARKER)
 
 
 def pack(folder: pathlib.Path, out: pathlib.Path, target: str) -> pathlib.Path:
@@ -102,12 +100,12 @@ def unpack(archive: pathlib.Path, into: pathlib.Path) -> None:
         subprocess.run(["tar", "xzf", str(archive.resolve())], cwd=into, check=True)
 
 
-def contents(top: pathlib.Path, target: str, version: str, portable: bool) -> list[str]:
+def contents(top: pathlib.Path, target: str, version: str) -> list[str]:
     """What is wrong with an unpacked archive before anything in it is started."""
     if not top.is_dir() or [p.name for p in top.parent.iterdir()] != [top.name]:
         return [f"the archive does not unpack into one folder {top.name}"]
     problems = []
-    names, want = {p.name for p in top.iterdir()}, expected(target, portable)
+    names, want = {p.name for p in top.iterdir()}, expected(target)
     if names != want:
         problems.append(f"missing {sorted(want - names)}, unexpected {sorted(names - want)}")
     stamp = top / "VERSION"
@@ -175,15 +173,21 @@ def start(top: pathlib.Path, target: str, version: str, portable: bool,
 
 
 def check(archive: pathlib.Path, target: str, version: str) -> list[str]:
-    name = archive.name.removesuffix(".zip").removesuffix(".tar.gz")
-    portable = name.endswith("-portable")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         scratch = pathlib.Path(td).resolve()
         (scratch / "unpacked").mkdir()
         unpack(archive, scratch / "unpacked")
-        top = scratch / "unpacked" / name
-        return contents(top, target, version, portable) or \
-            start(top, target, version, portable, scratch)
+        top = scratch / "unpacked" / release_files.stem(archive.name)
+        if problems := contents(top, target, version):
+            return problems
+        for portable in (True, False):
+            if not portable:
+                (top / MARKER).unlink()
+                shutil.rmtree(top / DATA, ignore_errors=True)
+            run = scratch / ("portable" if portable else "per-user")
+            run.mkdir()
+            problems += start(top, target, version, portable, run)
+        return problems
 
 
 def self_test() -> list[str]:
@@ -197,38 +201,39 @@ def self_test() -> list[str]:
             (d / "bin").mkdir()
             for exe in EXES:
                 (d / "bin" / (exe + suffix(target))).write_text("x", encoding="utf-8")
-            for portable in (False, True):
-                name = f"harness-view-2.0.0-{target}" + ("-portable" if portable else "")
-                stage(d / "s" / name, d / "bin", target, "2.0.0", portable)
-                made = pack(d / "s" / name, d, target)
-                first = made.read_bytes()
-                if pack(d / "s" / name, d, target).read_bytes() != first:
-                    problems.append(f"{made.name}: two packs of the same files differ")
-                if made.name.endswith(".tar.gz"):
-                    with tarfile.open(fileobj=io.BytesIO(first)) as t:
-                        modes = {m.name.rsplit("/", 1)[1]: m.mode for m in t}
-                    if any(modes[e] != 0o755 for e in EXES) or modes["VERSION"] != 0o644:
-                        problems.append(f"{made.name}: wrong modes {modes}")
-                into = d / f"u{portable}"
-                into.mkdir()
-                if suffix(target):
-                    with zipfile.ZipFile(made) as z:
-                        z.extractall(into)
-                else:
-                    with tarfile.open(made) as t:
-                        t.extractall(into, filter="data")
-                top = into / name
-                if found := contents(top, target, "2.0.0", portable):
-                    problems.append(f"{made.name}: a good archive was refused: {found}")
-                if not contents(top, target, "2.0.0", not portable):
-                    problems.append(f"{made.name}: a marker on the wrong side was not reported")
-                if not contents(top, target, "2.0.1", portable):
-                    problems.append(f"{made.name}: another VERSION was not reported")
-                (top / "THIRD-PARTY.md").unlink()
-                (top / "._harness-view").write_text("x", encoding="utf-8")
-                found = " ".join(contents(top, target, "2.0.0", portable))
-                if "THIRD-PARTY.md" not in found or "._harness-view" not in found:
-                    problems.append(f"{made.name}: a missing and an extra file: {found!r}")
+            archive = release_files.APPS[target]
+            name = release_files.stem(archive)
+            stage(d / "s" / name, d / "bin", target, "2.0.0")
+            made = pack(d / "s" / name, d, target)
+            first = made.read_bytes()
+            if made.name != archive:
+                problems.append(f"packed {made.name}, the release carries {archive}")
+            if pack(d / "s" / name, d, target).read_bytes() != first:
+                problems.append(f"{made.name}: two packs of the same files differ")
+            if made.name.endswith(".tar.gz"):
+                with tarfile.open(fileobj=io.BytesIO(first)) as t:
+                    modes = {m.name.rsplit("/", 1)[1]: m.mode for m in t}
+                if any(modes[e] != 0o755 for e in EXES) or {modes["VERSION"], modes[MARKER]} != {0o644}:
+                    problems.append(f"{made.name}: wrong modes {modes}")
+            into = d / "u"
+            into.mkdir()
+            if suffix(target):
+                with zipfile.ZipFile(made) as z:
+                    z.extractall(into)
+            else:
+                with tarfile.open(made) as t:
+                    t.extractall(into, filter="data")
+            top = into / name
+            if found := contents(top, target, "2.0.0"):
+                problems.append(f"{made.name}: a good archive was refused: {found}")
+            if not contents(top, target, "2.0.1"):
+                problems.append(f"{made.name}: another VERSION was not reported")
+            for gone in ("THIRD-PARTY.md", MARKER):
+                (top / gone).unlink()
+            (top / "._harness-view").write_text("x", encoding="utf-8")
+            found = " ".join(contents(top, target, "2.0.0"))
+            if any(n not in found for n in ("THIRD-PARTY.md", MARKER, "._harness-view")):
+                problems.append(f"{made.name}: missing and extra files: {found!r}")
     return problems
 
 
@@ -239,7 +244,7 @@ def main() -> int:
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--bin", type=pathlib.Path, help="folder with the built executables")
     ap.add_argument("--out", type=pathlib.Path)
-    ap.add_argument("--stage", type=pathlib.Path, help="keep the plain copy's files here "
+    ap.add_argument("--stage", type=pathlib.Path, help="keep the files without the marker here "
                     "(what check_installer.py --compile takes)")
     ap.add_argument("--target")
     ap.add_argument("--version")
@@ -254,27 +259,26 @@ def main() -> int:
         return 0
     if not (a.out and a.target and a.version and (a.bin or not a.pack)):
         ap.error("--out, --target and --version are required, and --bin with --pack")
-    names = [f"harness-view-{a.version}-{a.target}{p}" for p in ("", "-portable")]
-    ext = ".zip" if suffix(a.target) else ".tar.gz"
+    if a.target not in release_files.APPS:
+        ap.error(f"--target: a release has no archive for {a.target}")
+    archive = a.out / release_files.APPS[a.target]
     if a.pack:
         a.out.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory() as td:
-            for name in names:
-                folder = pathlib.Path(td) / name
-                stage(folder, a.bin, a.target, a.version, name.endswith("-portable"))
-                made = pack(folder, a.out, a.target)
-                print(f"  packed {made} ({made.stat().st_size} bytes)")
+            folder = pathlib.Path(td) / release_files.stem(archive.name)
+            stage(folder, a.bin, a.target, a.version)
+            made = pack(folder, a.out, a.target)
+            print(f"  packed {made} ({made.stat().st_size} bytes)")
             if a.stage:
-                shutil.copytree(pathlib.Path(td) / names[0], a.stage, dirs_exist_ok=True)
-    failed = 0
+                (folder / MARKER).unlink()
+                shutil.copytree(folder, a.stage, dirs_exist_ok=True)
     if a.check:
-        for name in names:
-            found = check(a.out / (name + ext), a.target, a.version)
-            failed += bool(found)
-            print("\n".join(f"  FAIL  {name}{ext}: {p}" for p in found) if found else
-                  f"  {name}{ext}: complete, starts, scans, opens a window, keeps its data "
-                  f"{'beside it' if name.endswith('-portable') else 'in the user folder'}")
-    return 1 if failed else 0
+        found = check(archive, a.target, a.version)
+        print("\n".join(f"  FAIL  {archive.name}: {p}" for p in found) if found else
+              f"  {archive.name}: complete, starts, scans, opens a window, keeps its data beside it, "
+              f"and in the user folder once {MARKER} is deleted")
+        return 1 if found else 0
+    return 0
 
 
 if __name__ == "__main__":

@@ -21,7 +21,7 @@ flowchart TD
         G["ゲート再実行"] --> X["バイナリをビルドして動作確認"]
         X --> Z["zip を作る"]
         Z --> N["本文を生成"]
-        N --> A["zip、バイナリ、動画を集める"] --> R(["公開"])
+        N --> A["zip とバイナリを集める"] --> R(["公開"])
     end
     LOCAL -->|"タグを push"| CI
     style LOCAL fill:transparent,stroke:#888
@@ -70,10 +70,11 @@ flowchart TD
    - 各スキルの `CHANGELOG.md` と `tools/harness-view/CHANGELOG.md` の先頭に `## [X.Y.Z] - YYYY-MM-DD` を追加
      します ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 形式、新しいものが先)。機能上の変更がない
      スキルにも、その旨の一行を書きます。
-   - リポジトリ直下の `CHANGELOG.md` には `## vX.Y.Z` の説明を追加します。
-   - リリースページを読む人に向けて、何が変わり、なぜその人にとって重要かを Added、Changed、Fixed、Removed に
-     分けて書きます。Fixed には修正内容ではなく、どう壊れていたかを書きます。em ダッシュは使わず、数値はすべて
-     スクリプトに辿れるものにします。
+     詳細 (ファイル、フラグ、理由) はここに、Added、Changed、Fixed、Removed に分けて書きます。Fixed には修正内容
+     ではなく、どう壊れていたかを、実際にリリースに入っていた不具合だけ書きます。
+   - リポジトリ直下の `CHANGELOG.md` には `## vX.Y.Z` の節を追加します。これがリリースページとアプリの更新
+     ダイアログになります。[リリースノート](#リリースノート)のとおり、利用者に向けて書きます。
+   - em ダッシュは使わず、数値はすべてスクリプトに辿れるものにします。
 3. **プラグインのツリーを再生成します**: `py -3.13 scripts/build_plugins.py`
 4. **ゲートを実行します。** すべて通る必要があります。
 
@@ -81,6 +82,8 @@ flowchart TD
    py -3.13 scripts/validate_release.py X.Y.Z
    py -3.13 scripts/build_plugins.py --check
    py -3.13 scripts/package.py --version X.Y.Z --check
+   py -3.13 scripts/release_notes.py --check
+   py -3.13 scripts/check_release_assets.py --self-test
    py -3.13 eval/guardrail_eval.py
    py -3.13 benchmark/benchmark.py
    py -3.13 scripts/check_numbers.py
@@ -95,13 +98,60 @@ flowchart TD
    ```
 
 6. **CI が公開します。** `release` ワークフローが eval、ベンチマーク、`package.py --check`、
-   `validate_release.py X.Y.Z` を再実行し、zip を作り、`release_notes.py X.Y.Z` で本文を生成して (各 CHANGELOG の
-   節がそれぞれのブロックになる) 用意します。`binaries` ジョブが `harness-view` のプログラムをビルドし、
-   ターゲットごとの通常版とポータブル版のアーカイブと Windows のインストーラーを作り、それぞれを起動して確認します。
+   `validate_release.py X.Y.Z` を再実行し、zip を作り、`release_notes.py X.Y.Z` で本文を書きます。eval と
+   ベンチマークの出力はワークフローの実行に残り、本文からリンクします。`binaries` ジョブが `harness-view` の
+   プログラムをビルドし、ターゲットごとに一つのアーカイブと Windows のインストーラーを作り、それぞれを起動して確認します。
    `manifest` ジョブが `manifest.json` を書き出して確認し、`sign` ジョブがリリース鍵で署名します([更新マニフェスト](#更新マニフェスト)を参照)。
    最後に、すべてを添付してリリースを公開します。
 7. **公開されたものを確認します**: `gh release view vX.Y.Z --json assets -q '.assets[].name'`。アセットのない
    リリースは、ただのタグです。
+
+## リリースノート
+
+スタイルは二つあり、どちらも `scripts/release_notes.py` が CHANGELOG から書きます。
+
+| スタイル | 内容 | 使うとき |
+|---|---|---|
+| `concise` (既定) | 直下の `CHANGELOG.md` の `## vX.Y.Z` の節 | すべてのリリース。CI はこれを公開する |
+| `detailed` | 二つのスキルとツールの `## [X.Y.Z]` の節を、それぞれ一つのブロックに | オーナーが求めたときだけ |
+
+簡潔な節は、このプロジェクトを使う人のためのもので、作る人のためのものではありません。一、二文の要約のあとに、**Before you update** (壊れる変更。最初に置く)、**Added**、**Changed**、**Fixed**、**Removed** のうち必要なものだけを並べます。各項目は、利用者が気付くことを書いた平易な一文と、何かをする必要があるときのもう一文です。利用者が入力するものを除き、ファイル名、フラグ、ルール ID、内部の名前は書きません。全体で一画面ほどです。
+
+変更前:
+
+> - **`split_review` alone decides between one reviewer and two.** `solo_review` is accepted and does
+>   nothing; `team_pack` no longer splits the review.
+
+変更後:
+
+> - The full agent team, and a second reviewer, are now choices you make during setup.
+
+長すぎる節や内部の名前を含む節は `release_notes.py` が拒否します (push ごとの `--check` と、本文を書く直前)。そのときは文を短くし、詳細は各部分の CHANGELOG に書きます。どちらのスタイルでも、`<!-- end of notes -->` の行より下に「Which file do I need?」の表と CHANGELOG へのリンクを一つ加えます。アプリの更新ダイアログは GitHub のリリース本文を読み、その行より上だけをプレーンテキストで表示するので、ノートに太字、リンク、表は使いません。`manifest.json` にノートは入りません。アプリが読む GitHub の応答は最大 1 MiB です。
+
+詳細なスタイルにするときは、いつもどおり公開してから本文を置き換えます。
+
+```bash
+py -3.13 scripts/release_notes.py X.Y.Z --style detailed --run-url <リリースの実行の URL> -o notes.md
+gh release edit vX.Y.Z --notes-file notes.md
+```
+
+## リリースに含まれるもの
+
+ページ上のどのファイルにも使う人がいて、名前は一つで変わりません。そのため `releases/latest/download/<name>` はいつでも使えます。一覧は `scripts/release_files.py` です。
+
+| ファイル | マニフェストの kind | 必要な人 |
+|---|---|---|
+| `harness-view-windows-x64-setup.exe` | `installer` | Windows の利用者 |
+| `harness-view-windows-x64-portable.zip` | `app` | インストールしたくない Windows の利用者、自己更新 |
+| `harness-view-macos-apple-silicon-portable.tar.gz` | `app` | Mac の利用者、自己更新 |
+| `harness-view-macos-intel-portable.tar.gz` | `app` | Mac の利用者、自己更新 |
+| `harness-view-linux-x64-portable.tar.gz` | `app` | Linux の利用者、自己更新 |
+| `agent-harness-bootstrap.zip` | `bundle` | 二つのスキルを手作業で入れる人 |
+| `harness-bootstrap.zip`、`spec-builder.zip` | `skill` | アプリの Skills ページ、スキルを一つだけ使う人 |
+| `SHA256SUMS` | - | ダウンロードを確認する人 |
+| `manifest.json`、`manifest.json.minisig` | - | 自己更新 |
+
+新しいファイルは `release_files.py`、`hv-release`、この表に加えます。加えなければリリースは失敗します。`check_release_assets.py` がアップロードの前にフォルダーと一覧を比べるためです。先に、誰がダウンロードするのかを考えてください。テストの出力はワークフローの実行にあります。紹介動画は、`video/RENDERED.json` が示す一つのリリースにあります (今は `v1.25.0` なので、そのリリースは削除しないでください)。移し方は `video/README.md` にあります。
 
 ## 何がこれを強制しているか
 
@@ -113,16 +163,18 @@ flowchart TD
 | プラグインのマニフェストが `LICENSE.md` のライセンスを示す | `validate_release.py` |
 | 生成された `plugins/` がスキルと一致する | `build_plugins.py --check` (`eval.yml`) |
 | リリース本文が CHANGELOG から作られる | `release.yml` から呼ばれる `release_notes.py`。エントリがなければ非ゼロで終了 |
+| 簡潔なノートが短く、内部の名前を含まない | `release_notes.py --check` (`eval.yml`)。本文を書くときにもう一度 |
+| 文書が挙げるのは、リリースに含まれるファイルだけである | `check_release_assets.py --self-test` (`eval.yml`) |
 | すべてのアーカイブに、タグと一致する `VERSION` ファイルがある | `release.yml` の "Assert VERSION is inside every archive" |
 | ビルドしたバイナリがリリースの版を名乗る | `binaries` ジョブが `harness-view --version` と exe のメタデータを確認 |
 | 再実行しても既存のリリースで失敗しない | `gh release edit` と `gh release upload --clobber` |
 | アプリケーションのアイコンがそろい、元の SVG と一致している | `make_icons.py --check` (`eval.yml`) |
 | 本文に em ダッシュがない | 慣習。レビューで確認 |
-| `manifest.json` がすべてのダウンロード (各ターゲットの通常版とポータブル版のアーカイブ、インストーラー、すべての zip) を、サイズと SHA-256 付きで列挙する | `manifest` ジョブの `hv-release manifest`。欠けたファイルや知らないファイルがあれば拒否 |
-| 公開するもの、署名されたマニフェストが挙げるもの、`SHA256SUMS` が挙げるものが同じ集合である | `check_release_assets.py`。`manifest` ジョブ (ドライランでも) と、`publish` のアップロード前にもう一度 |
-| すべてのアプリのアーカイブが展開した場所から起動し、ポータブル版だけがデータを同じ場所に置く | `binaries` ジョブと、`eval.yml` の三つのシステムでの `package_app.py --check` |
+| `manifest.json` がすべてのダウンロード (各ターゲットのアーカイブ、インストーラー、すべての zip) を、サイズと SHA-256 付きで列挙する | `manifest` ジョブの `hv-release manifest`。欠けたファイルや知らないファイルがあれば拒否 |
+| リリースに含まれるのは `release_files.py` のファイルだけで、署名されたマニフェストと `SHA256SUMS` がすべてのダウンロードを挙げる | `check_release_assets.py`。`manifest` ジョブ (ドライランでも) と、`publish` のアップロード前にもう一度 |
+| すべてのアプリのアーカイブが展開した場所から起動してデータを同じ場所に置き、目印を削除するとユーザーフォルダーに置く | `binaries` ジョブと、`eval.yml` の三つのシステムでの `package_app.py --check` |
 | Windows のインストーラーがユーザー単位で、自分のファイルだけを削除し、インストール、アップグレード、拒否されるダウングレード、アンインストールを通る | `check_installer.py`。スクリプトは push ごと (`eval.yml`)、コンパイルしたインストーラーは `binaries` ジョブと `eval.yml` の Windows で |
-| すべてのアプリのアーカイブが両方の実行ファイルを持ち、更新機能が拒否するものを含まない | `hv-release verify --dir` が、クライアント自身のアーカイブ規則を各アーカイブに適用 |
+| すべてのアプリのアーカイブが両方の実行ファイルとポータブル版の目印を持ち、更新機能が拒否するものを含まない | `hv-release verify --dir` が、クライアント自身のアーカイブ規則を各アーカイブに適用 |
 | 2.0.0 のコピーがこのリリースにも更新できる | `check_release_assets.py` が、そのクライアントの規則を凍結した写し `client_2_0.py` を、マニフェストとすべてのアプリのアーカイブに適用 |
 | 取り下げ一覧が、最後に公開したマニフェストの取り下げた版を落とさない | `hv-release manifest --previous` |
 | マニフェストが署名され、配布するアプリがそれを検証できる | `sign` ジョブの `hv-release sign` のあと、`hv-core` に組み込まれた鍵で `hv-release verify` |
@@ -144,7 +196,7 @@ flowchart TD
 
 ## 更新マニフェスト
 
-2.0.0 から `harness-view` は自分自身を更新します。リリースの中で信頼するファイルはただ一つ、minisign で署名された `manifest.json` です(`tools/harness-view/docs/adr/0004-update-trust-model.md`)。GitHub のアセットのダイジェスト、`.sha256` ファイル、リリースノートは一切参照しません。`release.yml` の二つのジョブがこれを作るので、リリース鍵に手が届くのはタグの push の一つのステップだけです。
+2.0.0 から `harness-view` は自分自身を更新します。リリースの中で信頼するファイルはただ一つ、minisign で署名された `manifest.json` です(`tools/harness-view/docs/adr/0004-update-trust-model.md`)。GitHub のアセットのダイジェスト、`SHA256SUMS`、リリースノートは一切参照しません。`release.yml` の二つのジョブがこれを作るので、リリース鍵に手が届くのはタグの push の一つのステップだけです。
 
 - **`manifest`** はすべての実行で動き、ジョブのどこにもシークレットはありません。`hv-release`(`tools/harness-view/crates/hv-release`、配布はしない)をビルドし、最後に公開された `manifest.json` があればダウンロードして、新しいものを書き出します。
 
@@ -161,13 +213,9 @@ flowchart TD
 
 2.0.0 のコピーは手元のコードで自分を更新し、そのコードはもう誰にも変えられません。以後のリリースは、マニフェストに新しい種類のダウンロードを、アプリのアーカイブの最上位フォルダーに普通のファイル(文書やデータ)を加えられます。2.0 のコピーは前者を無視し、後者は展開せずに飛ばすので、プログラムはそのファイルなしでも動く必要があります。アーカイブへのプログラムやライブラリの追加、フォルダーの追加、実行ファイルの改名、アーカイブ形式の変更、マニフェストの `schema` の変更はできません。すべての 2.0 のコピーが拒否するため、その前に `check_release_assets.py` がリリースを失敗させます。`scripts/client_2_0.py` とその表は凍結されています。リリースを通すために書き換えないでください。規則と、どうしても変える場合の手順は `tools/harness-view/docs/adr/0004-update-trust-model.md` の "Forward compatibility" にあります。
 
-### harness-view のリリースに含まれるもの
+### アーカイブとインストーラー
 
-| アセット | マニフェストの kind | インストールするもの |
-|---|---|---|
-| `harness-view-X.Y.Z-<target>.zip` または `.tar.gz`、四つのターゲット | `app` | アプリの自己更新、または人 |
-| 同じ名前で末尾が `-portable` のもの、四つのターゲット | `portable` | 人。自己更新が選ぶことはない |
-| `harness-view-X.Y.Z-x86_64-pc-windows-msvc-setup.exe` | `installer` | 人 |
+ターゲットごとのアーカイブは、ポータブル版のダウンロードであり、自己更新がインストールに使うものでもあります。目印の `harness-view.portable` が入っていますが、更新機能はそれを飛ばすので、更新によってデータの置き場所が変わることはありません (ADR 0010 の 11)。
 
 プログラムとインストーラーには、Windows 向けのコード署名も Apple の公証もありません。それぞれのシステムが何を表示するかは、ツールの README で利用者に説明しています。インストーラーは、`windows-2025` ランナーイメージに入っている Inno Setup でコンパイルします。ワークフローが何かをインストールすることはありません。新しいイメージから Inno Setup がなくなるか、バージョン 7 に変わった場合は、違うインストーラーができるのではなく、メッセージを出してビルドが失敗します。
 
@@ -221,3 +269,5 @@ MINISIGN_PASSWORD='<長いパスフレーズ>' cargo run -p hv-release -- keygen
 ```bash
 gh release delete vX.Y.Z --yes --cleanup-tag
 ```
+
+ただし `video/RENDERED.json` が示すリリースは削除しないでください。Web サイトの動画はそこから取得します。

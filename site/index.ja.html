@@ -73,7 +73,7 @@
 <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
   <symbol id="i-out" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h7v7"/><path d="M13 3L4 12"/></symbol>
   <symbol id="i-lang" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c1.7 1.7 1.7 9.3 0 11M8 2.5c-1.7 1.7-1.7 9.3 0 11"/></symbol>
-  <symbol id="i-mark" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 6h4.5l3 3H15"/><path d="M1.5 14h6.5l3-3"/><circle cx="17" cy="9" r="1.7" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-mark" viewBox="0 128 1024 768"><!-- mark --><path fill="#3B6FE0" d="M0 512 C0 504.704 13.824 477.939 30.72 450.56 C158.72 243.2 317.44 128 512 128 C706.56 128 865.28 243.2 993.28 450.56 C1010.18 477.939 1024 504.704 1024 512 C1024 519.296 1010.18 546.061 993.28 573.44 C865.28 780.8 706.56 896 512 896 C317.44 896 158.72 780.8 30.72 573.44 C13.824 546.061 0 519.296 0 512 Z"/><rect x="192" y="320" width="640" height="384" rx="192" fill="#101B33"/><circle cx="640" cy="512" r="128" fill="#EAF4FC"/><!-- /mark --></symbol>
 
   <symbol id="i-spread" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.4 8h3"/><circle cx="5.9" cy="8" r="1.4"/><path d="M7.5 8h1.6"/><path d="M9.1 8l4.6-4.6M9.1 8h4.9M9.1 8l4.6 4.6"/></symbol>
   <symbol id="i-break" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.2 4.3H4.5a3.5 3.5 0 000 7h1.7"/><path d="M9.8 11.3h1.7a3.5 3.5 0 000-7H9.8"/><path d="M6.7 7.8h.8M8.5 7.8h.8"/></symbol>
@@ -115,7 +115,7 @@
 <header class="masthead">
   <div class="wrap">
     <button class="menu" type="button" aria-expanded="false" aria-controls="toc" hidden><svg width="20" height="20" aria-hidden="true"><use href="#i-menu"/></svg><span class="u-hidden">目次</span></button>
-    <a class="brand" href="#main"><svg width="20" height="20" aria-hidden="true"><use href="#i-mark"/></svg><b>Agent Harness Bootstrap</b> <span>AGPL-3.0</span></a>
+    <a class="brand" href="#main"><svg width="28" height="21" aria-hidden="true"><use href="#i-mark"/></svg><b>Agent Harness Bootstrap</b> <span>AGPL-3.0</span></a>
     <a class="mast-link" href="index.html" hreflang="en" lang="en" aria-label="Read this page in English"><svg width="16" height="16" aria-hidden="true"><use href="#i-lang"/></svg>English</a>
     <a class="mast-link" href="https://github.com/nguyenhx2/agent-harness-bootstrap">GitHub <svg width="16" height="16" aria-hidden="true"><use href="#i-out"/></svg></a>
   </div>
@@ -1044,8 +1044,7 @@ unzip agent-harness-bootstrap.zip -d ~/.claude/skills/</code></pre></div>
         <p>各<a href="https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest">リリース</a>には、Windows・macOS・Linux 向けのデスクトップアプリとコマンドラインが添付されています。画面は日本語と英語に対応します。ハーネス側がこれを必要とすることはありません。</p>
         <dl class="states">
           <div><dt>インストーラー</dt><dd>Windows 用。ユーザー単位で、管理者権限は不要です: <code class="tok">...-setup.exe</code></dd></div>
-          <div><dt>アーカイブ</dt><dd>プラットフォームごとに一つ。展開して <code class="tok">harness-view-app</code> を起動します。</dd></div>
-          <div><dt>ポータブル版</dt><dd><code class="tok">-portable</code> のアーカイブは、設定とデータをプログラムの隣に置きます。</dd></div>
+          <div><dt>ポータブル版</dt><dd>プラットフォームごとに一つの <code class="tok">-portable</code> アーカイブ。展開して <code class="tok">harness-view-app</code> を起動します。設定とデータはプログラムの隣に置きます。</dd></div>
           <div><dt>更新</dt><dd>アプリ内、または <code class="tok">harness-view update --apply</code> で。署名されたマニフェストを検証してから適用し、<code class="tok">--rollback</code> で直前の版に戻せます。</dd></div>
         </dl>
         <p>プログラムはコード署名されていないため、初回起動時に Windows と macOS が警告します。ダウンロードの確認方法は

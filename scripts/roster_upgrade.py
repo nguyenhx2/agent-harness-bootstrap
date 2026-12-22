@@ -539,16 +539,23 @@ def case_newer_record(lab: Lab):
     lab.flags = [*lab.flags, "tdd"]
     for label, change in (
             ("a newer skill, smaller as text", lambda d: d["skills"][name].update(version=f"1{ours}")),
+            *((f"version {v!r}", lambda d, v=v: d["skills"][name].update(version=v))
+              for v in ("99.1", " 99.0.0", "9" * 5000)),
             ("a newer format", lambda d: d.update(version=2))):
         doc = json.loads(good)
         change(doc)
         lab.write(RECORD, json.dumps(doc))
         before = lab.files()
-        for extra in ((), ("--force",), ("--only", "claude/rules/")):
+        for extra in ((), ("--force",), ("--only", "claude/rules/"))[:1 if "version '" in label else 3]:
             rc = lab.run(*extra)
             yield from lab.expect(rc == 1 and "update the skill" in lab.log
                                   and "elete" not in lab.log, f"{label} {extra}: not refused")
             yield from lab.expect_same(before, f"{label} {extra}")
+    for v in ("unknown", None, ours.rpartition(".")[0]):
+        doc = json.loads(good)
+        doc["skills"][name]["version"] = v
+        lab.write(RECORD, json.dumps(doc))
+        yield from lab.expect(lab.run("--dry-run") == 0, f"version {v!r} is refused")
     doc = json.loads(good)
     mine = doc["skills"][name]
     mine.update(version="1.99.0", later="x")
@@ -597,6 +604,49 @@ def case_other_values(lab: Lab):
     lab.run()
     yield from lab.expect(new["PROJECT_NAME"] in lab.read("AGENTS.md")
                           and "OTHER VALUES" not in lab.log, "the change after it")
+
+
+def case_unexplained_values(lab: Lab):
+    """A table that changed shape cannot be read back from the files. Say what may be wrong."""
+    lab.bootstrap(*CODE)
+    old = lab.vars["vars"]["ROUTING_TABLE"]
+    lab.vars["vars"]["ROUTING_TABLE"] = old + "\n| Billing exports | `app-dev` |"
+    line = "a value in vars.json"
+    lab.run("--prune", "team_pack")
+    yield from lab.expect("NOTHING CHANGED" in lab.log and line in lab.log, "the refused prune")
+    yield from lab.expect(lab.run() == 0 and " 0 conflict" not in lab.log and line in lab.log,
+                          "the first run")
+    lab.vars["vars"]["ROUTING_TABLE"] = old
+    yield from lab.expect(lab.run() == 0 and " 0 conflict" in lab.log and line not in lab.log,
+                          "the advice does not work")
+
+
+def case_lost_folder(lab: Lab):
+    """A lost agents folder brings back what was there last, not what the team had removed, and
+    a parked seat does not count as a folder that is still there."""
+    lab.flags = ["posix", *CODE, "team_pack"]
+    lab.run()
+    agents = lab.root / ".claude/agents"
+    entries = lambda: {pathlib.PurePosixPath(k).stem for k in json.loads(lab.read(RECORD))[  # noqa: E731
+        "skills"]["harness-bootstrap"]["files"] if k.startswith(".claude/agents/")}
+    full = {p.stem for p in agents.glob("*.md")}
+    (agents / "devops.md").unlink()
+    lab.run()
+    yield from lab.expect(entries() == full - {"devops"}, f"the record names {entries()}")
+    lab.toggle("disable", "agent/debugger", "--yes", "--reason", "x")
+    shutil.rmtree(agents)
+    lab.run()
+    now = {p.stem for p in agents.glob("*.md")}
+    yield from lab.expect(now == full - {"devops", "debugger"}, f"restored {now}")
+    yield from lab.expect("devops" in lab.log.partition("SEATS LEFT OUT")[2], "devops: not said")
+    # The review seat comes back even without an entry: no gate is the worse outcome.
+    (agents / "reviewer.md").unlink()
+    lab.run()
+    yield from lab.expect("reviewer" not in entries(), "the reviewer still has an entry")
+    shutil.rmtree(agents)
+    lab.run()
+    now = {p.stem for p in agents.glob("*.md")}
+    yield from lab.expect(now == full - {"devops", "debugger"}, f"without a gate: {now}")
 
 
 def case_deleted(lab: Lab):
@@ -664,6 +714,14 @@ def case_foreign_journal(lab: Lab):
     yield from lab.expect((lab.root.parent / "empty").is_dir(), "`created` removed a folder outside")
 
 
+def case_old_journal(lab: Lab):
+    """A 1.x journal is not followed; the message says where the originals are."""
+    d = _stage(lab, [], {"old-0000": "x"})
+    (d / "journal.json").write_text('{"version": 1, "moves": [], "created": []}', encoding="utf-8")
+    yield from lab.expect(lab.run("--recover") == 2 and "old-NNNN" in lab.log
+                          and (d / "old-0000").is_file(), "--recover")
+
+
 def case_recover_keeps_work(lab: Lab):
     """What somebody wrote after the crash stays; the original goes beside it."""
     lab.write("a.md", "new\nmy note\n")
@@ -676,8 +734,8 @@ def case_recover_keeps_work(lab: Lab):
                      {"dest": "c.md", "new": "new-0002", "backup": None, "sha256": sha},
                      {"dest": "d.md", "new": "new-0003", "backup": "old-0003", "sha256": None}],
                {"old-0000": "old a\n", "old-0001": "old b\n", "old-0003": "old d\n"})
-    os.chmod(lab.root / "b.md", 0o444)
-    os.chmod(d / "old-0001", 0o444)
+    os.chmod(lab.root / "b.md", 0o400)
+    os.chmod(d / "old-0001", 0o400)
     yield from lab.expect(lab.run("--recover") == 0 and lab.log.count("  KEPT ") == 3, "--recover")
     got = {p.name: p.read_text(encoding="utf-8") for p in lab.root.glob("*.md*")}
     want = {"a.md": "new\nmy note\n", "a.md.orig": "old a\n", "b.md": "old b\n",
@@ -708,8 +766,8 @@ MUTANTS = (
      "edited"),
     ("unclear row passes", "scaffold.py", "            table_rows += unclear\n", "",
      "unclear_row"),
-    ("retired seats return", "scaffold.py", "in retired_seats:\n            continue",
-     "in retired_seats:\n            pass", "trimmed"),
+    ("retired seats return", "scaffold.py", "record.drop(entry[\"dest\"])\n            continue",
+     "pass", "trimmed"),
     ("parked seats return", "scaffold.py", ', "agent": ".claude/agents/"}', "}", "parked"),
     ("no lean marker", "roster.py", "and not (target / LEAN_MARKER).is_file()", "",
      "hand_made_seat"),
@@ -735,8 +793,18 @@ MUTANTS = (
      "            shas.add(digest(finish(rel, text).encode(\"utf-8\")))",
      "            shas.add(digest((target / rel).read_bytes()) if (target / rel).is_file() else \"\")",
      "other_values"),
-    ("a lost folder is a retired roster", "scaffold.py", "if have and wanted(e, flags)",
-     "if wanted(e, flags)", "deleted"),
+    ("a lost folder is a retired roster", "scaffold.py", "and (active or no_entry(s))", "",
+     "lost_folder"),
+    ("a parked seat is an agents folder", "scaffold.py", "active = roster.seat_files(target, parked=False)",
+     "active = have", "lost_folder"),
+    ("a removed seat keeps its entry", "scaffold.py", "            record.drop(entry[\"dest\"])\n", "",
+     "lost_folder"),
+    ("a lost gate stays lost", "scaffold.py", "retired_seats -= set(roster.REVIEW_SEATS)", "pass",
+     "lost_folder"),
+    ("an unexplained conflict is silent", "scaffold.py", "if set(unknown) - same and before is not None",
+     "if False", "unexplained_values"),
+    ("a short version is no version", "scaffold_engine.py", '(?:\\.[0-9]+)*)', '(?:\\.[0-9]+){2})',
+     "newer_record"),
     ("a journal leads outside", "scaffold_engine.py",
      "            and within(target / rel, target)\n        parts = (target / rel).resolve()"
      ".relative_to(target.resolve()).parts if ok else ()", "\n        parts = Path(rel).parts",

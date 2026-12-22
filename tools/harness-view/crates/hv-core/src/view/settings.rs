@@ -43,7 +43,7 @@ pub struct View {
 
 pub struct Page;
 
-const SAMPLE_PORTABLE: &str = "/media/usb/harness-view-2.1.0-x86_64-unknown-linux-gnu-portable/harness-view-data";
+const SAMPLE_PORTABLE: &str = "/media/usb/harness-view-linux-x64-portable/harness-view-data";
 
 fn choices(list: &[(&str, &str)]) -> Vec<Choice> {
     list.iter().map(|(v, l)| Choice { value: (*v).into(), label: tr(l) }).collect()

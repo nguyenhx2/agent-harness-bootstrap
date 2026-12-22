@@ -98,6 +98,10 @@ def _journal(stage: Path, target: Path) -> dict:
     have written. The folder sits in a repository, so somebody else may have made it: a path that
     leaves the target (or enters .git), or a payload with a name of its own, is never followed."""
     doc = json.loads((stage / JOURNAL).read_text(encoding="utf-8"))
+    if isinstance(doc, dict) and doc.get("version") == 1:
+        raise ValueError("a 1.x version of the skill wrote it: run --recover with that version, or "
+                         "put the originals back by hand (they are the old-NNNN files in that "
+                         "folder, and journal.json says where each belongs)")
     if not isinstance(doc, dict) or doc.get("version") != JOURNAL_VERSION:
         raise ValueError("another version of the skill wrote it: run --recover with that version")
     moves, created = doc.get("moves"), doc.get("created")
@@ -266,13 +270,21 @@ def record_key(rel: str) -> str:
 
 
 def newer(a: str, b: str) -> bool:
-    """Is version `a` newer than `b`? Semver order; False when either is not a version."""
+    """Is version `a` newer than `b`? Semver order, on the numbers there are ("2.1" is 2.1.0);
+    False when either does not start with a number."""
+    def num(x: str) -> tuple[int, str]:      # orders like the number, however long it is
+        return len(x.lstrip("0")), x.lstrip("0")
+
     def key(v: str):
-        m = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+.*)?", str(v))
+        m = re.match(r"[vV]?([0-9]+(?:\.[0-9]+)*)(?:-([0-9A-Za-z.-]+))?", str(v).strip())
         if not m:
             return None
-        pre = [(0, int(x), "") if x.isdigit() else (1, 0, x) for x in (m[4] or "").split(".") if x]
-        return tuple(int(x) for x in m.group(1, 2, 3)), not pre, pre      # a release is last
+        nums = [num(x) for x in m[1].split(".")]
+        while nums and not nums[-1][0]:
+            nums.pop()
+        pre = [(0, num(x), "") if x.isdigit() else (1, (0, ""), x)
+               for x in (m[2] or "").split(".") if x]
+        return nums, not pre, pre                                         # a release is last
     ka, kb = key(a), key(b)
     return ka is not None and kb is not None and ka > kb
 
