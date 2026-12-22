@@ -1245,7 +1245,19 @@ pub fn assess_cached(fx: &crate::scan::Files, graph: &Value, purpose_override: O
             x.node = None;
         }
     }
+    report(&c, purposes, source, f)
+}
 
+/// The report of findings made by a fixture instead of by the checks, scored the same way.
+#[cfg(any(test, feature = "testkit"))]
+pub(crate) fn report_of(root: &Path, graph: &Value, findings: Vec<Finding>) -> Value {
+    let fx = crate::scan::Files::new(root);
+    let list = |k: &str| graph.get(k).and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]);
+    let c = Ctx { root, fx: &fx, nodes: list("nodes").iter().collect(), edges: list("edges") };
+    report(&c, vec!["code".into()], "roster", findings)
+}
+
+fn report(c: &Ctx, purposes: Vec<String>, source: &str, mut f: Vec<Finding>) -> Value {
     f.sort_by(|a, b| {
         a.rule()
             .sev
@@ -1260,10 +1272,10 @@ pub fn assess_cached(fx: &crate::scan::Files, graph: &Value, purpose_override: O
         "high": count(Sev::High), "medium": count(Sev::Medium),
         "low": count(Sev::Low), "info": count(Sev::Info),
     });
-    let na = not_applicable(&c);
+    let na = not_applicable(c);
     let skipped: Vec<&str> = rubric::RULES.iter().filter(|r| !applies(r, &purposes)).map(|r| r.id).collect();
 
-    let root_text = crate::paths::shown(root).replace('\\', "/");
+    let root_text = crate::paths::shown(c.root).replace('\\', "/");
     json!({
         "version": 1,
         "root": root_text,
@@ -1271,7 +1283,7 @@ pub fn assess_cached(fx: &crate::scan::Files, graph: &Value, purpose_override: O
         "counts": counts,
         "scores": scores(&f, &na),
         "worklist": worklist(&f, &na),
-        "statistics": statistics(&c),
+        "statistics": statistics(c),
         "findings": f.iter().map(|x| x.to_json()).collect::<Vec<_>>(),
     })
 }

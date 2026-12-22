@@ -5,6 +5,8 @@
 //! lives. Sandboxes are serialised by a lock, because the environment is process-wide; outside a
 //! sandbox `paths::data_dir()` and `paths::claude_dir()` panic in a test build.
 
+pub mod large;
+
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
