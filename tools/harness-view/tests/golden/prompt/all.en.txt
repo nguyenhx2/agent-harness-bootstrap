@@ -44,7 +44,7 @@ Where (2 places):
 ## 3. SAF-06 (medium, Safety): hook `<name>` exists but is not registered
 Why it matters: A hook nothing invokes is inert; it looks like a control and enforces nothing.
 Done when: Every hook file is registered in settings.json or a seat's frontmatter, or is a library another hook sources.
-Fix: Register it in `.claude/settings.json`, e.g. `"PreToolUse": [{"matcher": "Edit|Write", "hooks": [{"type": "command", "command": "bash .claude/hooks/<name>.sh"}]}]`, or disable it in the viewer.
+Fix: Register it in `.claude/settings.json`, e.g. `"PreToolUse": [{"matcher": "Edit|Write", "hooks": [{"type": "command", "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/<name>.sh\""}]}]`, or disable it in the viewer.
 Guidance: Read the comments at the top of the script: they say which event and which tools it is for. Copy the form of a registration that is already in `.claude/settings.json` (shell, path, timeout) and add to the existing lists. If the script does not say when it should run, leave it and report that.
 Where (3 places):
 ```data

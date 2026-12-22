@@ -234,6 +234,8 @@ harness-view assess [path] [--json] [--lang ja] [--since prev.json]
                                           # score the harness; exit 1 on a high finding
 harness-view compare <folder A> <folder B> [--json]
                                           # show what differs between two harnesses
+harness-view tools [path] [--json] [--lang ja]
+                                          # show which AI tools the harness works with
 harness-view rubric [--lang ja]           # print the rubric every score comes from
 harness-view update [--check | --apply | --rollback]
                                           # check for, install or undo a verified update
@@ -285,6 +287,24 @@ harness-view: rebuilt (219 nodes, 655 edges)
   `.claude/state/harness-graph.json` on every change burst (500 ms debounce).
   Events under `.claude/state/` are ignored so the rebuild never re-triggers
   itself.
+
+## Which AI tools the harness works with
+
+`tools` reads the files of the repository and says, for each of eight AI tools, which parts of the
+harness reach it: Claude Code, Codex, Antigravity, OpenCode, Cursor, GitHub Copilot, Gemini CLI and
+Devin (Windsurf). It writes nothing.
+
+- A tool is *set up*, *partly set up* or *not set up*. *Set up* means that the tool reads the
+  instruction file whole, and that every part it has a place for is read as it is or is a current
+  copy. The number of limits stands beside every state, because a tool that is set up can still not
+  take over everything.
+- What the files cannot prove is said, not assumed: a setting on your machine is listed as a
+  condition, and a file of the tool's own is named but not checked.
+- Each fact comes from the vendor's documentation. `--json` carries the page, a quote from it and the
+  day it was read, and says when the page does not state something.
+
+The command exits 0 whatever it finds. It is a report, not a check. The fields are in
+[SCHEMA.md](SCHEMA.md).
 
 ## Compare two harnesses
 
