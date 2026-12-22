@@ -47,10 +47,10 @@ reads its prices and model ids from one file.
 
 ### Changed
 
-- **Leaner session start.** A default scaffold loaded ~8,421 tokens at session start in v1.23.0 and
-  loads ~6,371 now (-24%), because each rule has one home, the hooks README is split from its
+- **Leaner session start.** A default scaffold went from ~8,421 tokens in v1.23.0 to
+  ~6,371 now (-24%), because each rule has one home, the hooks README is split from its
   reference and command and agent descriptions are trimmed. A first source touch adds ~13,100
-  tokens of path-scoped rules. The read-path figures moved with it (-32%, 158,516 bytes).
+  tokens of path-scoped rules, loaded only then. The read-path figures moved with it (-32%, 158,516 bytes).
 - **Generated twins, one engine.** `harness-bootstrap/commands/*.md` is rendered from the command
   templates under `assets/`, and both `scaffold_engine.py` copies come from `shared/`, so the plugin
   and the scaffolded commands can no longer disagree. `build_plugins.py --check` fails on a
