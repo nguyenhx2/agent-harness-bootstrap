@@ -13,16 +13,16 @@ pub const SCHEMA: u32 = 1;
 
 /// What a release file is. The client installs only the first two; the others are listed so that
 /// every published download has a signed digest, and are never chosen by the updater:
-/// - `app`: one archive per target with both executables, what the self-update installs;
-/// - `skill`: a skill's versioned zip;
-/// - `portable`: the `app` files with the portable marker, for a first download;
+/// - `app`: one archive per target with both executables, what the self-update installs and what a
+///   person downloads as the portable copy;
+/// - `skill`: `<skill>.zip`, one skill;
 /// - `installer`: the Windows installer;
-/// - `bundle`: another zip of the skills (both in one, or under an unversioned name).
+/// - `bundle`: both skills in one zip.
 ///
 /// A later release may list more kinds. The client ignores an entry of a kind it does not know
 /// (ADR 0004, "Forward compatibility"); `hv-release` refuses one (`Manifest::unknown_kind`), so a
 /// typo is not published.
-pub const KINDS: [&str; 5] = ["app", "skill", "portable", "installer", "bundle"];
+pub const KINDS: [&str; 4] = ["app", "skill", "installer", "bundle"];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Manifest {
@@ -138,7 +138,7 @@ mod tests {
     fn good() -> Manifest {
         Manifest {
             artifacts: vec![Artifact {
-                asset: "harness-view-2.0.0-x86_64-pc-windows-msvc.zip".into(),
+                asset: "harness-view-windows-x64-portable.zip".into(),
                 kind: "app".into(),
                 sha256: "a".repeat(64),
                 size: 10,
@@ -159,16 +159,15 @@ mod tests {
         assert!(is_semver("10.0.1") && !is_semver("1.0") && !is_semver("01.0.0") && !is_semver("1.0.0-rc1"));
     }
 
-    /// The updater installs the `app` archive only: taking the portable one would turn an
-    /// installed copy portable, and the installer is not an archive at all.
+    /// The updater installs the `app` archive only: the installer is not an archive at all.
     #[test]
     fn only_the_app_archive_is_offered_to_the_updater() {
         let mut m = good();
-        for kind in ["portable", "installer", "bundle", "skill"] {
+        for kind in ["installer", "bundle", "skill"] {
             m.artifacts.insert(0, Artifact { asset: format!("a-{kind}.zip"), kind: kind.into(), ..good().artifacts[0].clone() });
         }
         let m = Manifest::parse(&m.to_bytes()).unwrap();
-        assert_eq!(m.app_for("x86_64-pc-windows-msvc").unwrap().asset, "harness-view-2.0.0-x86_64-pc-windows-msvc.zip");
+        assert_eq!(m.app_for("x86_64-pc-windows-msvc").unwrap().asset, "harness-view-windows-x64-portable.zip");
     }
 
     /// A release after this one may add a kind: the rest of its manifest still works. Its entry

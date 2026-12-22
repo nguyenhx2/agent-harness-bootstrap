@@ -63,6 +63,7 @@ RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("tools/harness-view/*", ("rust",)),
     ("scripts/package_app.py", ("rust",)),          # packs and starts the built programs there
     ("scripts/check_installer.py", ("rust",)),
+    ("scripts/release_files.py", ("rust",)),        # the names both of them write
     ("scripts/check_fresh_scan.py", ("rust",)),     # scans a fresh scaffold with the built program
     ("scripts/check_mermaid.py", ("mermaid",)),
     ("scripts/check_shell.py", ("hooks",)),

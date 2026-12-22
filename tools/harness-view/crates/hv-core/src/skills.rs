@@ -304,7 +304,7 @@ impl From<Problem> for SkillError {
 /// The verified skill zip of the app's own version, downloaded into `work`.
 pub fn fetch_skill(up: &Updater, skill: &str, work: &Path) -> Result<PathBuf, SkillError> {
     let m = up.manifest(&up.current)?;
-    let asset = format!("{skill}-v{}.zip", up.current);
+    let asset = format!("{skill}.zip");
     let art = m
         .artifacts
         .iter()

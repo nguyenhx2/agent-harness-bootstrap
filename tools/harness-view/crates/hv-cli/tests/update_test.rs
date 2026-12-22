@@ -436,7 +436,7 @@ fn a_skill_comes_only_from_the_signed_manifest() {
     use hv_core::skills::{fetch_skill, SkillError};
     let w = World::new();
     let skill = archive(Format::Zip, Some("harness-bootstrap"), &[("SKILL.md", b"---\nversion: 1\n---\n".to_vec())]);
-    let asset = format!("harness-bootstrap-v{NEW}.zip");
+    let asset = "harness-bootstrap.zip".to_string();
     let sha256: String = Sha256::digest(&skill).iter().map(|b| format!("{b:02x}")).collect();
     let publish = |signer: &Key| {
         let art = Artifact { asset: asset.clone(), kind: "skill".into(), sha256: sha256.clone(), size: skill.len() as u64, target: "any".into() };
@@ -659,13 +659,14 @@ fn an_update_keeps_the_mode_and_the_data_of_the_copy() {
         assert_eq!(up_new.rollback(&w.layout, OLD), Ok(OLD.to_string()));
         kept("the rollback");
 
-        // An archive that carries the marker is refused whole, so no release can change the mode.
+        // The archive a release publishes carries the marker: it installs, and the mode stays.
         let top = w.asset(NEW, Format::Zip).trim_end_matches(".zip").to_string();
         let mut files = good_files();
         files.push((PORTABLE_MARKER, b"x".to_vec()));
         w.publish(NEW, Format::Zip, &archive(Format::Zip, Some(&top), &files), |_| {}, |_| {}, &w.key);
-        assert_eq!(w.install(OLD), Err(Problem::Refused(Refusal::UnexpectedEntry(format!("{top}/{PORTABLE_MARKER}")))));
-        kept("a refused update");
+        assert_eq!(updater(&w, &fetch, OLD).install(&w.layout, &mut State::default(), &mut |_, _| {}), Ok(NEW.to_string()));
+        assert_eq!(version_of(&dir), format!("harness-view {NEW}"));
+        kept("an update from the portable download");
     }
 }
 

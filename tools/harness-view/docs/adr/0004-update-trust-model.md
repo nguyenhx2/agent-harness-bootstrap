@@ -20,7 +20,7 @@ now, with Windows code signing and Apple notarisation later.
    ```json
    {
      "artifacts": [
-       {"asset": "harness-view-<version>-<target>.zip", "kind": "app",
+       {"asset": "harness-view-<system>-portable.zip", "kind": "app",
         "sha256": "<hex digest>", "size": "<bytes, as a number>", "target": "<target triple>"}
      ],
      "schema": 1,
@@ -48,7 +48,7 @@ now, with Windows code signing and Apple notarisation later.
       SHA-256 equals the manifest's.
    8. The archive holds only the expected file names, with no path component (what is done with a
       name this version does not know is under "Forward compatibility").
-4. GitHub's own asset digest, `.sha256` side files and markers in release notes are not consulted.
+4. GitHub's own asset digest, `SHA256SUMS` and markers in release notes are not consulted.
 5. **Apply:** unpack to a staging folder; run the staged `harness-view --version` and require the
    exact expected line; rename each installed executable aside into `update/previous/<version>/`
    and move the new one in; on any failure put the old ones back. The previous version is kept for
@@ -86,12 +86,13 @@ as 2.0 copies should still update themselves. The rules of that client:
   not know; every entry, known or not, still needs a plain file name, a lower-case SHA-256, a size
   and a target of letters, digits, `_` and `-`. Nothing may be removed or renamed. The release side
   is stricter: `hv-release` refuses a kind its own version does not know, so a typo cannot ship.
-- **App archive.** `harness-view-<version>-<target>`, `.zip` (stored or deflated) or `.tar.gz`, with
-  both executables under their 2.0.0 names, flat in one top folder. An unknown plain file in that
+- **App archive.** Any plain name, found by its kind and target, `.zip` (stored or deflated) or `.tar.gz`, with
+  both executables under their 2.0.0 names, flat in one top folder named like the archive. An unknown plain file in that
   folder is skipped: never written, and named in the log. The copy after that update lacks the file
   until its next update, so the new version must run without it.
+- **The portable marker** `harness-view.portable` is skipped the same way, and is optional.
 - **What still refuses.** An absolute path, `..`, a folder, a link, a device, a duplicate, a hidden
-  name, the portable marker, another spelling of a known name, and the size limits. An unknown
+  name, another spelling of a known name or of the marker, and the size limits. An unknown
   program or library (`.exe`, `.dll`, `.so*`, `.dylib`, `.sys`, `.bat`, `.cmd`, `.ps1`, `.sh`, or a
   Unix execute bit) refuses too, and tells the user to download the new version by hand: skipping
   it would install a program that does not start.
@@ -143,10 +144,10 @@ copies are updated by hand.
 
 ## Note (slice F1, 2026-12-22): more kinds in the manifest
 
-Point 1 names two kinds. There are five: `app` and `skill`, which the client installs, and
-`portable`, `installer` and `bundle`, which it never does; they are listed so that every published
-download has a signed digest to check by hand. The app archive for a target is still the only thing
-an update installs, and check 8 refuses the portable marker in it (ADR 0010 point 11). In a portable
+Point 1 names two kinds. There are four: `app` and `skill`, which the client installs, and
+`installer` and `bundle`, which it never does; they are listed so that every published download has a
+signed digest to check by hand. The app archive for a target is still the only thing an update
+installs. It carries the portable marker, which check 8 skips (ADR 0010 point 11). In a portable
 copy the updater's work folder (`state.json`) is in `harness-view-data/update/`.
 
 ## Note (slice C2, 2026-12-22): skills
@@ -245,3 +246,19 @@ A review of the C1 implementation found seven problems. What was done about each
   exists only as `.<name>.hv-old`. A test stops the swap, the keeping and the repair at every step.
 - **One rollback copy.** Once the replaced version is recorded, every other version under
   `.hv-previous` is deleted.
+
+## Note (release page, 2026-12-22, H39): names, and the notes in the dialog
+
+Decided before 2.0.0 was published, so no copy exists that follows the older rule.
+
+- **Names are for people and carry no version** (`scripts/release_files.py`). The client never reads
+  meaning from one: it finds the app archive by kind and target, and a skill of its own version as
+  `<skill>.zip`. A later release may rename an app archive; 2.0 copies still find it.
+- **The marker is skipped, not refused.** The archive is also the portable download. Refusing the marker
+  kept an update from turning an installed copy portable; never writing it keeps the same promise. It
+  is not among the names the swap installs, and a link, a folder, a duplicate, another spelling or an
+  executable of that name still refuses. `update_test.rs` updates both kinds of copy from an archive with
+  the marker.
+- **The notes in the dialog** are the release body from GitHub's API, unsigned text shown as plain text;
+  the manifest carries none. The dialog shows what is above the line `<!-- end of notes -->`, and the
+  whole body when there is no such line. Nothing is decided from it.

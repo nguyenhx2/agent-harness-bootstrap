@@ -273,7 +273,7 @@ to the user as unproven. When you chose CI, its weekly run proves it there.
 flowchart TD
     GET{"Choose a download"}
     GET -->|"Windows"| WIN["Run the<br/>per-user installer"]
-    GET -->|"All platforms"| ZIP["Extract the plain<br/>or portable archive"]
+    GET -->|"All platforms"| ZIP["Extract the<br/>portable archive"]
     WIN --> RUN["Desktop app:<br/>harness-view-app<br/>CLI:<br/>harness-view"]
     ZIP --> RUN
     RUN --> CHECK["harness-view<br/>update --check"]

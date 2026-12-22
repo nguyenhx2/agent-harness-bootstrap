@@ -3,7 +3,7 @@
 ;
 ;   py -3.13 scripts/check_installer.py --compile --stage DIR --version X.Y.Z --out DIR
 ;
-; It lays down exactly the files of the release archive, in a folder the user can write, so the
+; It lays down the files of the release archive except the portable marker, in a folder the user can write, so the
 ; self-update (ADR 0004) replaces them in place whether the folder came from here or from the zip.
 ; scripts/check_installer.py reads this file on every push and runs the result in CI.
 
@@ -42,7 +42,7 @@ ChangesEnvironment=yes
 SetupIconFile=..\..\assets\icon.ico
 UninstallDisplayIcon={app}\harness-view-app.exe
 UninstallDisplayName=harness-view
-OutputBaseFilename=harness-view-{#AppVersion}-x86_64-pc-windows-msvc-setup
+OutputBaseFilename=harness-view-windows-x64-setup
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0

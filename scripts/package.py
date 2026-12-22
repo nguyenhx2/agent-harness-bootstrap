@@ -3,13 +3,13 @@
 
 Produces, under dist/:
 
-    harness-bootstrap-v<X.Y.Z>.zip          one skill
-    spec-builder-v<X.Y.Z>.zip               one skill
-    agent-harness-bootstrap-v<X.Y.Z>.zip   both skills
+    harness-bootstrap.zip          one skill
+    spec-builder.zip               one skill
+    agent-harness-bootstrap.zip    both skills
     SHA256SUMS
 
-Plus an unversioned alias of each, because GitHub's permanent download URL
-(/releases/latest/download/<NAME>) needs an exact filename and cannot carry a version.
+The names carry no version, because GitHub's permanent download URL
+(/releases/latest/download/<NAME>) needs an exact filename.
 
 A skill is a directory under ~/.claude/skills/, so installing one is an unzip. Every archive carries
 a VERSION file at the root of each skill directory, so a skill on disk can be traced back to the
@@ -105,24 +105,16 @@ def build(version: str) -> list[pathlib.Path]:
     written: list[pathlib.Path] = []
 
     for skill in SKILLS:
-        out = DIST / f"{skill}-v{version}.zip"
+        out = DIST / f"{skill}.zip"
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
             add_skill(zf, skill, version)
         written.append(out)
 
-    bundle = DIST / f"{BUNDLE}-v{version}.zip"
+    bundle = DIST / f"{BUNDLE}.zip"
     with zipfile.ZipFile(bundle, "w", zipfile.ZIP_DEFLATED) as zf:
         for skill in SKILLS:
             add_skill(zf, skill, version)
     written.append(bundle)
-
-    # Unversioned aliases: /releases/latest/download/<NAME> needs an exact filename, so a versioned
-    # name can never be a permanent URL. The VERSION file inside still identifies the build.
-    for p in list(written):
-        alias = DIST / re.sub(r"-v\d+\.\d+\.\d+\.zip$", ".zip", p.name)
-        if alias != p:
-            shutil.copyfile(p, alias)
-            written.append(alias)
 
     sums = DIST / "SHA256SUMS"
     sums.write_text(
