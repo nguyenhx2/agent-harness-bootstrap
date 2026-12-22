@@ -207,7 +207,7 @@ impl<P: Fn(Out)> Loop<P> {
                 }) {
                     Ok(w) => Some(w),
                     Err(e) => {
-                        hv_core::log::warn(format!("watch {}: {e}", root.display()));
+                        hv_core::log::warn(format!("watch {}: {e}", hv_core::paths::shown(&root)));
                         None
                     }
                 };
@@ -226,12 +226,12 @@ impl<P: Fn(Out)> Loop<P> {
                 let message = match &e {
                     CoreError::NoHarness(p) => trf(
                         "{} has no .claude/ folder. Choose the root of a repository that ran harness-bootstrap.",
-                        &[&p.display()],
+                        &[&hv_core::paths::shown(p)],
                     ),
-                    CoreError::NotFound(p) => trf("{} does not exist or cannot be read.", &[&p.display()]),
+                    CoreError::NotFound(p) => trf("{} does not exist or cannot be read.", &[&hv_core::paths::shown(p)]),
                     CoreError::Failed(why) => trf("The scan failed: {}", &[why]),
                 };
-                hv_core::log::warn(format!("open {}: {e}", root.display()));
+                hv_core::log::warn(format!("open {}: {e}", hv_core::paths::shown(&root)));
                 if self.service.is_none() {
                     self.none = Placeholder::Failed(message.clone());
                     self.build();
