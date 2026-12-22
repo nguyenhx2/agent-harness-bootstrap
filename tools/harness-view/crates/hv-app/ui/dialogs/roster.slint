@@ -56,8 +56,8 @@ export component RosterDialog inherits MetaDialog {
                     clicked => { EditorState.model(c.value); }
                 }
             }
-            Label { text: @tr("Effort"); }
-            FlexboxLayout {
+            if EditorState.efforts.length > 0: Label { text: @tr("Effort"); }
+            if EditorState.efforts.length > 0: FlexboxLayout {
                 spacing: 6px;
                 for c in EditorState.efforts: FilterChip {
                     text: c.label;

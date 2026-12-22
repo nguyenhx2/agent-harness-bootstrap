@@ -24,8 +24,9 @@
 //! original contents back (or is removed, if it did not exist). Rolling back is
 //! always possible from the journal alone, whereas rolling forward would need the
 //! intent re-derived. The result is the old valid state, and the user can simply
-//! repeat the toggle. `harness-view serve` recovers on start, and every mutation
-//! recovers before it begins.
+//! repeat the toggle. Every mutation recovers before it begins (`lock`), so a
+//! leftover journal is rolled back by the next toggle or edit in that
+//! repository; `recover` does the same on its own.
 //!
 //! The journal is a shared contract with harness-toggle.py, which must read and
 //! write the same file the same way:

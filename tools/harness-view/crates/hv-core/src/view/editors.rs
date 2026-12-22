@@ -577,11 +577,18 @@ impl State {
         if !model.is_empty() && !models.iter().any(|c| c.on) {
             models.push(Choice { value: model.clone(), label: model.clone(), on: true });
         }
+        // The vendor's own effort levels; one with none (Codex, Gemini, Z.AI) offers no effort.
         let effort = s("effort");
-        let efforts = ["low", "medium", "high", "xhigh", "max"]
-            .iter()
-            .map(|e| Choice { value: e.to_string(), label: e.to_string(), on: *e == effort })
-            .collect();
+        let efforts = vref
+            .get("efforts")
+            .and_then(Value::as_array)
+            .map(|l| {
+                l.iter()
+                    .filter_map(Value::as_str)
+                    .map(|e| Choice { value: e.to_string(), label: e.to_string(), on: e == effort })
+                    .collect()
+            })
+            .unwrap_or_default();
         let had: Vec<String> = match front.get("tools") {
             Some(Value::Array(a)) => a.iter().filter_map(Value::as_str).map(str::to_string).collect(),
             Some(Value::String(t)) => t.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect(),
