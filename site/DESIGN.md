@@ -171,6 +171,11 @@ link and the copy controls are never cut off.
 Icons are authored inline SVG symbols, 1.5 stroke, `currentColor`, round joins. No icon font, no
 emoji, no external request of any kind.
 
+The project mark in the masthead (`#i-mark`, 28 by 21) is the one symbol with colours of its own: a
+blue lens (`#3B6FE0`), a navy track and a pale knob, the same in light and dark. The lens clears 3:1
+on both papers. `scripts/make_icons.py` writes the symbol from the app icon and its `--check` fails
+when it differs, so it is never redrawn here.
+
 ## The nets
 
 Five authored SVG diagrams, inline in the markup so CSS can reach their internals.

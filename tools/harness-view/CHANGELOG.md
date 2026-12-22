@@ -46,7 +46,8 @@ graph. Read "Upgrading from 1.x" first.
 
 - **The app icon is an eye whose opening is a switch** (#104), in place of the project's shield. It
   is drawn for each size Windows asks for, so the title bar and the taskbar at 100, 125, 150 and
-  200 percent show whole pixels instead of a shrunk picture. The project mark is unchanged.
+  200 percent show whole pixels instead of a shrunk picture. It is now the mark of the
+  whole project too.
 
 ### Added: installer and portable copy
 
