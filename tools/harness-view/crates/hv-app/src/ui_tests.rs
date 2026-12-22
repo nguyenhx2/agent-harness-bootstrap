@@ -5,6 +5,7 @@
 use crate::pages::{self, editors, Ctx};
 use crate::worker::{Activated, Cmd, Mail, Out};
 use crate::{AppWindow, ChoiceItem, ConfirmDialogState, Dialogs, EditorState, Pick};
+use hv_core::view::actions::{Act, Target};
 use hv_core::view::editors::{Msg, Open, View};
 use hv_core::view::text::unbroken;
 use hv_core::view::tabs::{Tab, TabId};
@@ -29,8 +30,9 @@ fn window() -> (hv_core::testkit::Sandbox, AppWindow, Receiver<Mail>) {
     }
     let ui = AppWindow::new().unwrap();
     let (tx, rx) = channel();
-    pages::wire(&ui, &Ctx { tx });
-    crate::confirm::wire(&ui);
+    let ctx = Ctx { tx };
+    pages::wire(&ui, &ctx);
+    crate::app::wire_shell(&ui, &ctx, true);
     ui.show().unwrap();
     (sb, ui, rx)
 }
@@ -40,12 +42,7 @@ fn tab(id: u64, name: &str) -> Tab {
         id: TabId(id),
         name: name.into(),
         path: format!("/work/{name}"),
-        changed: false,
-        busy: false,
-        running: false,
-        draft: false,
-        failed: String::new(),
-        has_plan: false,
+        ..Tab::default()
     }
 }
 
@@ -667,7 +664,7 @@ fn the_folder_stays_under_an_open_dialog_and_closing_a_running_one_asks() {
     activate(&ui, 1, HarnessLook::default(), 11);
     let running = Tab { running: true, ..tab(1, "example") };
     crate::app::handle(&ui, Out::Tabs { tabs: vec![running, tab(2, "other")], active: Some(TabId(1)) });
-    assert!(shown(&ui, AccessibleRole::Button, "example (running)"), "the strip does not name its tabs");
+    assert!(shown(&ui, AccessibleRole::Tab, "example (running)"), "the strip does not name its tabs");
     rx.try_iter().count();
     ui.global::<Dialogs>().set_open("steps".into());
     ui.global::<crate::TabsState>().invoke_activate("2".into());
@@ -708,7 +705,7 @@ fn the_window_stays_open_over_a_draft_in_any_folder() {
     let close = |m: &Mail| matches!(m.cmd, Cmd::Page(PageMsg::Editors(Msg::Close)));
     // In the background: that folder comes on screen, and its editor is asked to close.
     crate::app::handle(&ui, strip(false, true));
-    assert!(shown(&ui, AccessibleRole::Button, "other (not saved)"));
+    assert!(shown(&ui, AccessibleRole::Tab, "other (not saved)"));
     rx.try_iter().count();
     ui.window().dispatch_event(WindowEvent::CloseRequested);
     assert!(ui.window().is_visible(), "the window closed over a draft in the background");
@@ -811,4 +808,369 @@ fn a_skill_is_asked_for_by_its_folder_and_not_by_the_path_shown() {
     ui.global::<crate::SkillsState>().invoke_act(row.key.as_str().into());
     let Some(Job::Plan { copies, .. }) = jobs.try_iter().find(|j| matches!(j, Job::Plan { .. })) else { panic!("no plan was asked for") };
     assert_eq!(copies, [(row.place, row.skill_id)]);
+}
+
+/// Press and release a mouse button in the middle of `e`.
+fn click(ui: &AppWindow, e: &ElementHandle, button: slint::platform::PointerEventButton) {
+    let (p, s) = (e.absolute_position(), e.size());
+    let position = slint::LogicalPosition::new(p.x + s.width / 2.0, p.y + s.height / 2.0);
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position });
+    ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
+    ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+}
+
+/// A key with Ctrl, and Shift.
+fn chord(ui: &AppWindow, key: &str, shift: bool) {
+    let held = |k: Key, down: bool| {
+        let text = k.into();
+        ui.window().dispatch_event(if down { WindowEvent::KeyPressed { text } } else { WindowEvent::KeyReleased { text } });
+    };
+    held(Key::Control, true);
+    if shift {
+        held(Key::Shift, true);
+    }
+    ui.window().dispatch_event(WindowEvent::KeyPressed { text: key.into() });
+    ui.window().dispatch_event(WindowEvent::KeyReleased { text: key.into() });
+    if shift {
+        held(Key::Shift, false);
+    }
+    held(Key::Control, false);
+}
+
+fn wait() {
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(50));
+}
+
+fn strip(ui: &AppWindow, tabs: Vec<Tab>, active: u64) {
+    crate::app::handle(ui, Out::Tabs { tabs, active: Some(TabId(active)) });
+    wait();
+}
+
+/// What was asked of the worker for a thing: (target, true for a menu).
+fn asked(rx: &Receiver<Mail>) -> Vec<(Target, Option<Act>)> {
+    rx.try_iter()
+        .filter_map(|m| match m.cmd {
+            Cmd::Menu { target, .. } => Some((target, None)),
+            Cmd::Act { target, act } => Some((target, Some(act))),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn many_folders_keep_their_mark_and_their_close_button_and_the_active_one_in_sight() {
+    let (_sb, ui, _rx) = window();
+    let name = |i: u64| format!("service-with-a-long-name-{i}");
+    let many = || (1..=30).map(|i| Tab { changed: i == 2, ..tab(i, &name(i)) }).collect::<Vec<_>>();
+    for w in [640.0, 1024.0, 1440.0] {
+        ui.window().set_size(slint::LogicalSize::new(w, 800.0));
+        for on in [1, 17, 30] {
+            strip(&ui, many(), on);
+            let label = if on == 2 { format!("{} (changed)", name(on)) } else { name(on) };
+            let e = labelled(&ui, AccessibleRole::Tab, &unbroken(&label));
+            let (x, width) = (e.absolute_position().x, e.size().width);
+            let list = labelled(&ui, AccessibleRole::Button, "All open folders");
+            assert!(x >= 0.0 && x + width <= list.absolute_position().x, "tab {on} is at {x} with {width} px in a {w} px window");
+            assert!(list.absolute_position().x + list.size().width <= w, "the list of folders is out of the window");
+            // Wide enough for some of the name, and the button that closes it.
+            assert!(width >= 72.0 + 28.0, "tab {on} is {width} px wide");
+            assert_eq!(e.size().height, 32.0);
+        }
+    }
+    // With room for all of them, nothing is squeezed and nothing is stretched.
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 800.0));
+    strip(&ui, vec![tab(1, "a"), tab(2, &name(2))], 1);
+    let of = |n: &str| labelled(&ui, AccessibleRole::Tab, &unbroken(n)).size().width;
+    assert!(of("a") < 80.0 && of(&name(2)) > 200.0, "{} {}", of("a"), of(&name(2)));
+}
+
+#[test]
+fn a_folder_tab_works_with_the_mouse_and_with_the_keyboard() {
+    use slint::platform::PointerEventButton as Button;
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1024.0, 768.0));
+    activate(&ui, 1, HarnessLook::default(), 11);
+    let all = || vec![tab(1, "one"), Tab { missing: true, failed: "gone".into(), ..tab(2, "two") }, tab(3, "three")];
+    strip(&ui, all(), 1);
+    let at = |n: &str| labelled(&ui, AccessibleRole::Tab, n);
+    rx.try_iter().count();
+    click(&ui, &at("three"), Button::Left);
+    assert!(rx.try_iter().any(|m| matches!(m.cmd, Cmd::Activate(TabId(3)))));
+    // The mark is in words.
+    click(&ui, &at("two (missing)"), Button::Middle);
+    assert!(rx.try_iter().any(|m| matches!(m.cmd, Cmd::Close { tab: TabId(2), sure: false })));
+    click(&ui, &at("three"), Button::Right);
+    assert_eq!(asked(&rx), [(Target::Tab(TabId(3)), None)]);
+    labelled(&ui, AccessibleRole::Button, "Close one").invoke_accessible_default_action();
+    assert!(rx.try_iter().any(|m| matches!(m.cmd, Cmd::Close { tab: TabId(1), .. })));
+
+    // The strip is the first stop for Tab, and one stop.
+    ui.global::<crate::Nav>().invoke_navigate(8);
+    wait();
+    rx.try_iter().count();
+    press(&ui, Key::Tab);
+    press(&ui, Key::RightArrow);
+    press(&ui, Key::Menu);
+    assert_eq!(asked(&rx), [(Target::Tab(TabId(2)), None)]);
+    press(&ui, Key::End);
+    press(&ui, Key::Return);
+    assert!(rx.try_iter().any(|m| matches!(m.cmd, Cmd::Activate(TabId(3)))));
+    press(&ui, Key::Delete);
+    assert!(rx.try_iter().any(|m| matches!(m.cmd, Cmd::Close { tab: TabId(3), .. })));
+}
+
+#[test]
+fn shortcuts_reach_the_folders_from_every_page_and_not_from_under_a_dialog() {
+    let (_sb, ui, rx) = window();
+    activate(&ui, 1, HarnessLook::default(), 11);
+    strip(&ui, vec![tab(1, "one"), tab(2, "two"), tab(3, "three")], 1);
+    for page in 0..9 {
+        ui.global::<crate::Nav>().invoke_navigate(page);
+        wait();
+        rx.try_iter().count();
+        chord(&ui, "w", false);
+        assert_eq!(asked(&rx), [(Target::Tab(TabId(1)), Some(Act::CloseFolder))], "Ctrl+W on page {page}");
+        chord(&ui, "3", false);
+        assert!(rx.try_iter().any(|m| matches!(m.cmd, Cmd::Activate(TabId(3)))), "Ctrl+3 on page {page}");
+        chord(&ui, "T", true);
+        assert_eq!(asked(&rx), [(Target::Folders, Some(Act::ReopenFolder))]);
+        press(&ui, Key::F5);
+        assert_eq!(asked(&rx), [(Target::Tab(TabId(1)), Some(Act::Reload))], "F5 on page {page}");
+    }
+    if !cfg!(target_os = "macos") {
+        // Round the corner, both ways.
+        chord(&ui, "\u{19}", true);
+        assert!(rx.try_iter().any(|m| matches!(m.cmd, Cmd::Activate(TabId(3)))));
+        chord(&ui, "\t", false);
+        assert!(rx.try_iter().any(|m| matches!(m.cmd, Cmd::Activate(TabId(2)))));
+    }
+    let d = ui.global::<Dialogs>();
+    chord(&ui, "o", false);
+    assert_eq!(d.get_open(), "repo");
+    for open in ["repo", "confirm", "steps"] {
+        d.set_open(open.into());
+        wait();
+        rx.try_iter().count();
+        chord(&ui, "w", false);
+        chord(&ui, "2", false);
+        assert_eq!(rx.try_iter().filter(|m| !matches!(m.cmd, Cmd::Page(_))).count(), 0, "a shortcut worked under the dialog {open}");
+        d.set_open("".into());
+        wait();
+    }
+    chord(&ui, ",", false);
+    assert_eq!(ui.global::<crate::Nav>().get_page(), 7, "the keys did not come back after a dialog");
+}
+
+fn entries(kind: &str, key: &str, ui: &AppWindow) -> Vec<hv_core::view::actions::Entry> {
+    use hv_core::view::actions::{Facts, menu};
+    let snap = hv_core::snapshot::Snapshot::empty();
+    let env = hv_core::view::Env::new(std::sync::Arc::new(hv_core::config::Config::default()));
+    let tabs: Vec<Tab> = ui.global::<crate::TabsState>().get_tabs().iter().map(|t| tab(t.id.parse().unwrap(), &t.name)).collect();
+    let (states, skills) = Default::default();
+    let f = Facts { tabs: &tabs, active: Some(TabId(1)), can_reopen: false, page: PageId::Harness, snap: &snap, states: &states, skills: &skills, env: &env };
+    menu(&Target::parse(kind, key).unwrap(), &f)
+}
+
+#[test]
+fn a_menu_opens_inside_the_window_says_why_not_and_does_what_is_chosen() {
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(800.0, 600.0));
+    activate(&ui, 1, HarnessLook::default(), 11);
+    strip(&ui, vec![tab(1, "one"), tab(2, "two")], 1);
+    let line = |label: &str| ElementHandle::find_by_accessible_label(&ui, label).find(|e| e.accessible_role() == Some(AccessibleRole::ListItem));
+    let open = |at| {
+        let entries = entries("tab", "1", &ui);
+        crate::app::handle(&ui, Out::Menu { tab: Some(TabId(1)), entries, at });
+        wait();
+    };
+    // For a folder that left the screen since: nothing opens.
+    crate::app::handle(&ui, Out::Menu { tab: Some(TabId(2)), entries: entries("tab", "1", &ui), at: (0.0, 0.0) });
+    wait();
+    assert!(line("Close the others").is_none(), "a menu of another folder opened");
+
+    open((790.0, 590.0));
+    let last = line("Reopen the folder closed last, Ctrl+Shift+T").expect("the menu is not shown, or without the shortcut");
+    assert_eq!(last.accessible_enabled(), Some(false));
+    assert_eq!(last.accessible_description().as_deref(), Some("No folder was closed since the app started."));
+    for e in [line("Reload, F5").unwrap(), last] {
+        let (p, s) = (e.absolute_position(), e.size());
+        assert!(p.x >= 0.0 && p.y >= 0.0 && p.x + s.width <= 800.0 && p.y + s.height <= 600.0, "a line is at {p:?}, {s:?}");
+    }
+    rx.try_iter().count();
+    // An entry that is not possible does nothing and stays; one that is does it and goes.
+    line("Reopen the folder closed last, Ctrl+Shift+T").unwrap().invoke_accessible_default_action();
+    assert!(line("Reload, F5").is_some());
+    line("Close the others").unwrap().invoke_accessible_default_action();
+    wait();
+    assert!(rx.try_iter().any(|m| matches!(m.cmd, Cmd::CloseOthers { keep: TabId(1), right: false })));
+    assert!(line("Reload, F5").is_none(), "the menu stayed open");
+
+    // With the keyboard: the first line is chosen already, and Esc only closes.
+    ui.global::<crate::InputMode>().set_keyboard(true);
+    open((10.0, 40.0));
+    press(&ui, Key::DownArrow);
+    press(&ui, Key::Return);
+    let copied = |act| crate::actions::HANDED.with(|h| h.borrow().iter().filter(|(a, _)| *a == act).map(|(_, t)| t.clone()).collect::<Vec<_>>());
+    assert_eq!(copied(Act::CopyPath), ["/work/one"]);
+    open((10.0, 40.0));
+    rx.try_iter().count();
+    press(&ui, Key::Escape);
+    wait();
+    assert!(line("Reload, F5").is_none() && rx.try_iter().count() == 0);
+    // The keys are back where they were.
+    chord(&ui, "w", false);
+    assert_eq!(asked(&rx), [(Target::Tab(TabId(1)), Some(Act::CloseFolder))]);
+}
+
+#[test]
+fn every_page_can_be_reached_at_every_size() {
+    let (_sb, ui, _rx) = window();
+    activate(&ui, 1, HarnessLook::default(), 11);
+    strip(&ui, vec![Tab { has_plan: true, ..tab(1, "one") }], 1);
+    let nav = ui.global::<crate::Nav>();
+    let pages = ["Harness", "Assess", "Plan", "Maps", "Activity", "Operations", "Skills", "Settings", "About"];
+    for (w, h) in [(360.0, 480.0), (480.0, 600.0), (640.0, 480.0), (1008.0, 480.0), (1440.0, 900.0)] {
+        ui.window().set_size(slint::LogicalSize::new(w, h));
+        for (i, name) in pages.iter().enumerate() {
+            nav.invoke_navigate(if i == 0 { 8 } else { 0 });
+            wait();
+            if w < 640.0 {
+                assert!(!shown(&ui, AccessibleRole::Tab, name));
+                labelled(&ui, AccessibleRole::Button, "Menu").invoke_accessible_default_action();
+                wait();
+            }
+            let e = labelled(&ui, AccessibleRole::Tab, name);
+            assert!(e.absolute_position().y + e.size().height <= h, "{name} is below a {w} x {h} window");
+            click(&ui, &e, slint::platform::PointerEventButton::Left);
+            wait();
+            assert_eq!(nav.get_page(), i as i32, "{name} at {w} x {h}");
+        }
+    }
+    // A newer version shows on the way to it, also in the narrow window.
+    ui.global::<crate::UpdateNews>().set_state("available".into());
+    assert!(shown(&ui, AccessibleRole::Tab, "About Update"));
+    ui.window().set_size(slint::LogicalSize::new(480.0, 600.0));
+    wait();
+    assert!(shown(&ui, AccessibleRole::Button, "Menu (Update)"));
+}
+
+#[test]
+fn a_page_title_stands_at_the_same_place_on_every_page() {
+    let (_sb, ui, _rx) = window();
+    for w in [480.0, 1024.0, 1700.0] {
+        ui.window().set_size(slint::LogicalSize::new(w, 900.0));
+        let mut at = Vec::new();
+        for (page, title) in [("maps", "Maps"), ("operations", "Operations"), ("skills", "Skills"), ("settings", "Settings"), ("about", "About")] {
+            crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, page, "normal")));
+            wait();
+            let e = labelled(&ui, AccessibleRole::Text, title);
+            at.push((page, e.absolute_position().x, e.absolute_position().y, e.size().height));
+        }
+        assert!(at.iter().all(|a| (a.1, a.2, a.3) == (at[0].1, at[0].2, at[0].3)), "{at:?}");
+        // Two columns from 1600 px, and of the same width.
+        let of = |label: &str| {
+            crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "settings", "normal")));
+            wait();
+            let e = labelled(&ui, AccessibleRole::Groupbox, label);
+            (e.absolute_position().x, e.size().width)
+        };
+        let (left, right) = (of("Language"), of("Check for updates"));
+        assert!((left.1 - right.1).abs() < 1.0, "{left:?} {right:?}");
+        assert_eq!(right.0 > left.0 + left.1, w >= 1600.0, "{left:?} {right:?} at {w}");
+    }
+}
+
+#[test]
+fn an_action_does_what_its_button_does() {
+    use hv_core::view::actions::Entry;
+    use hv_core::view::harness::Msg as Graph;
+    let (_sb, ui, rx) = window();
+    activate(&ui, 1, HarnessLook::default(), 11);
+    strip(&ui, vec![tab(1, "one"), tab(2, "two")], 1);
+    let entry = |act: Act, arg: &str| {
+        let of = entries("row", "x", &ui).remove(0);
+        Entry { act, arg: arg.into(), ..of }
+    };
+    let run = |act: Act, arg: &str| {
+        rx.try_iter().count();
+        crate::actions::run(&ui, &entry(act, arg));
+        wait();
+        rx.try_iter().map(|m| m.cmd).collect::<Vec<_>>()
+    };
+    let graph = |sent: Vec<Cmd>| sent.into_iter().find_map(|c| if let Cmd::Page(PageMsg::Harness(m)) = c { Some(m) } else { None });
+    let edit = |sent: Vec<Cmd>| sent.into_iter().find_map(|c| if let Cmd::Page(PageMsg::Editors(m)) = c { Some(m) } else { None });
+    assert!(matches!(edit(run(Act::EditSeat, "agent:a")), Some(Msg::OpenRoster(id)) if id == "agent:a"));
+    assert!(matches!(edit(run(Act::SwitchOff, "agent:a")), Some(Msg::Toggle(id)) if id == "agent:a"));
+    assert!(matches!(graph(run(Act::HideKind, "rule")), Some(Graph::ShowKind(k, false)) if k == "rule"));
+    assert!(matches!(graph(run(Act::CollapseAll, "")), Some(Graph::FoldAll(true))));
+    assert!(matches!(graph(run(Act::ArrangeAgain, "")), Some(Graph::Arrange)));
+    assert!(matches!(run(Act::MoveRight, "1")[..], [Cmd::Move { tab: TabId(1), to: 1 }]));
+    let h = ui.global::<crate::HarnessState>();
+    h.set_touched(true);
+    run(Act::Fit, "");
+    assert!(!h.get_touched(), "the graph was not fitted");
+    ui.global::<crate::Nav>().invoke_navigate(1);
+    run(Act::ShowInHarness, "agent:app-dev");
+    assert_eq!((ui.global::<crate::Nav>().get_page(), ui.global::<crate::Selection>().get_node().as_str()), (0, "agent:app-dev"));
+    // Not possible: nothing is done, and it says why.
+    rx.try_iter().count();
+    crate::app::handle(&ui, Out::Act { tab: Some(TabId(1)), entry: Entry { why: "Not now.".into(), ..entry(Act::SwitchOff, "agent:a") } });
+    assert_eq!((rx.try_iter().count(), ui.global::<crate::TabsState>().get_notice().as_str()), (0, "Not now."));
+    // A file is shown where it is, never opened: the path goes to the file manager as it is.
+    run(Act::Reveal, "/work/one/a b.sh");
+    crate::actions::HANDED.with(|h| assert_eq!(h.borrow().last(), Some(&(Act::Reveal, "/work/one/a b.sh".to_string()))));
+}
+
+#[test]
+fn a_right_click_on_the_graph_asks_for_a_menu_and_leaves_the_graph_as_it_is() {
+    use slint::platform::PointerEventButton as Button;
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    activate(&ui, 1, HarnessLook::default(), 11);
+    let h = ui.global::<crate::HarnessState>();
+    let was = (h.get_pan_x(), h.get_pan_y(), h.get_zoom(), h.get_selected());
+    rx.try_iter().count();
+    let (mut nodes, mut ground, mut others) = (0, 0, 0);
+    // All over the graph, with the button moved a little while it is down.
+    for x in (180..1400).step_by(40) {
+        for y in (260..800).step_by(20) {
+            let position = slint::LogicalPosition::new(x as f32, y as f32);
+            let moved = slint::LogicalPosition::new(x as f32 + 9.0, y as f32 + 9.0);
+            ui.window().dispatch_event(WindowEvent::PointerMoved { position });
+            ui.window().dispatch_event(WindowEvent::PointerPressed { position, button: Button::Right });
+            ui.window().dispatch_event(WindowEvent::PointerMoved { position: moved });
+            ui.window().dispatch_event(WindowEvent::PointerReleased { position: moved, button: Button::Right });
+        }
+    }
+    for m in rx.try_iter() {
+        match m.cmd {
+            Cmd::Menu { target: Target::Node(id), .. } if !id.is_empty() => nodes += 1,
+            Cmd::Menu { target: Target::Canvas, .. } => ground += 1,
+            Cmd::Page(PageMsg::Harness(_)) => others += 1,
+            _ => {}
+        }
+    }
+    assert!(nodes > 0 && ground > 0, "{nodes} menus of a node, {ground} of the canvas");
+    assert_eq!(others, 0, "a right click did something to the graph");
+    assert!((h.get_pan_x(), h.get_pan_y(), h.get_zoom(), h.get_selected()) == was, "the graph moved, or a node was selected");
+}
+
+#[test]
+fn a_skill_copy_and_the_node_in_the_pane_have_their_menu_without_a_mouse() {
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 2400.0));
+    let menus = |page: &str, state: &str| {
+        crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, page, state)));
+        wait();
+        rx.try_iter().count();
+        let all: Vec<_> = ElementHandle::find_by_element_type_name(&ui, "MenuArea").collect();
+        for e in &all {
+            assert!(e.accessible_label().unwrap().len() > "Menu of ".len());
+            e.invoke_accessible_default_action();
+        }
+        asked(&rx).into_iter().map(|(t, _)| t).collect::<Vec<_>>()
+    };
+    let copies = menus("skills", "normal");
+    assert!(copies.len() > 1 && copies.iter().all(|t| matches!(t, Target::Copy(k) if !k.is_empty())), "{copies:?}");
+    assert!(matches!(&menus("detail", "normal")[..], [Target::Node(id)] if !id.is_empty()));
 }

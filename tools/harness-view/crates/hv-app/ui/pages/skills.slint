@@ -7,6 +7,7 @@ import { Theme } from "../common/theme.slint";
 import { PageHeader, AboutCard } from "../common/card.slint";
 import { Btn } from "../common/button.slint";
 import { InfoBar } from "../common/infobar.slint";
+import { Menus, MenuArea } from "../common/menu.slint";
 import { CountChip, StatusPill } from "../common/chip.slint";
 import { Switch, LineEdit, CheckBox } from "std-widgets.slint";
 import { DataTable, TableLine } from "../common/table.slint";
@@ -134,6 +135,11 @@ component SkillItem inherits Rectangle {
     background: Theme.card;
     border-width: 1px;
     border-color: Theme.card-border;
+    MenuArea {
+        kind: "skill";
+        key: root.item.key;
+        label: root.item.skill + " · " + root.item.tool + " · " + root.item.scope;
+    }
     VerticalLayout {
         padding: 12px;
         spacing: 8px;
@@ -444,14 +450,10 @@ component PlanPanel inherits Rectangle {
             fold(k) => { SkillsState.table-fold(k); }
             show-page(n) => { SkillsState.table-show-page(n); }
             clear => { SkillsState.table-clear(); }
+            menu(key, x, y) => { Menus.open("row", key, x, y); }
         }
         if !root.several || root.stack: PlanActions { }
     }
-}
-
-component SkillsHeader inherits PageHeader {
-    title: @tr("Skills");
-    subtitle: @tr("The copies of both skills in each tool, against this app's version {}", SkillsState.app-version);
 }
 
 component LookAgainBtn inherits Btn {
@@ -463,26 +465,16 @@ component LookAgainBtn inherits Btn {
 }
 
 export component SkillsPage inherits Rectangle {
-    property <bool> stack: WindowSize.width < 760px;
+    property <bool> stack: WindowSize.stacked;
     view := ScrollView {
         content-width: self.visible-width;
         page := VerticalLayout {
-            padding: root.stack ? 16px : 24px;
+            padding: WindowSize.page-pad;
             spacing: 16px;
             alignment: SkillsState.has-plan ? stretch : start;
-            // Narrow: the button goes under the header, so the subtitle keeps the full width.
-            if !root.stack: HorizontalLayout {
-                spacing: 12px;
-                SkillsHeader { horizontal-stretch: 1; }
-                VerticalLayout {
-                    alignment: start;
-                    horizontal-stretch: 0;
-                    LookAgainBtn { }
-                }
-            }
-            if root.stack: SkillsHeader { }
-            if root.stack: HorizontalLayout {
-                alignment: start;
+            PageHeader {
+                title: @tr("Skills");
+                subtitle: @tr("The copies of both skills in each tool, against this app's version {}", SkillsState.app-version);
                 LookAgainBtn { }
             }
             if SkillsState.busy != "": InfoBar {

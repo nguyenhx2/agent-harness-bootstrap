@@ -66,6 +66,8 @@ pub struct Workspace {
     pub fresh: bool,
     /// Why the last scan failed, in the UI language.
     pub failed: String,
+    /// It failed because the folder is not there.
+    pub missing: bool,
     pub has_plan: bool,
     /// The skills found for this folder (the Skills page itself belongs to the app).
     pub inventory: Option<hv_core::skills::Inventory>,
@@ -89,6 +91,7 @@ impl Workspace {
             scanning: false,
             fresh: false,
             failed: String::new(),
+            missing: false,
             has_plan: false,
             inventory: None,
             last_used: 0,
@@ -145,11 +148,17 @@ impl Workspace {
         Some(Scan { root: self.root.clone(), service: self.service.take(), stale })
     }
 
+    /// Say why the folder cannot be read, or that it can.
+    pub fn fails(&mut self, e: Option<&CoreError>) {
+        self.failed = e.map(problem).unwrap_or_default();
+        self.missing = matches!(e, Some(CoreError::NotFound(_)));
+    }
+
     /// A scan of this folder came back.
     pub fn scanned(&mut self, done: Scanned) {
         self.scanning = false;
         self.fresh = false;
-        self.failed = done.error.as_ref().map(problem).unwrap_or_default();
+        self.fails(done.error.as_ref());
         self.has_plan = done.has_plan;
         if done.opened {
             // A new service counts its generations from one again, and caches are kept by them.

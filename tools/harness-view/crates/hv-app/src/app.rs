@@ -7,7 +7,7 @@ use crate::dev::{self, Dev};
 use crate::on_screen::OnScreen;
 use crate::pages::{self, Ctx};
 use crate::worker::{Cmd, Out, Worker};
-use crate::{AppWindow, DataFolder, Dialogs, Nav, Repo, RepoDialogState, StatusBarState, TipHost, tabs};
+use crate::{AppWindow, DataFolder, Dialogs, Nav, RepoDialogState, TipHost, actions, tabs};
 use hv_core::config::Config;
 use hv_core::i18n;
 use hv_core::view::PageId;
@@ -81,6 +81,9 @@ fn apply_language(ui: &AppWindow, used: &str) {
         hv_core::log::warn(format!("translation {used}: {e}"));
     }
     ui.set_ui_font(s(i18n::ui_font(used)));
+    // Its words are asked for again.
+    let g = ui.global::<crate::Actions>();
+    g.set_version(g.get_version() + 1);
     crate::pages::harness::set_key(ui);
 }
 
@@ -95,7 +98,6 @@ pub fn run(path: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     sharp_window_icon(&ui);
     apply_language(&ui, used);
     ui.set_theme(s(dev.theme.as_deref().unwrap_or(&config.theme)));
-    ui.global::<StatusBarState>().set_version(s(hv_core::VERSION));
     // A portable copy that cannot save says so on every page, from the first frame (ADR 0010).
     ui.global::<DataFolder>().set_problem(txt(hv_core::paths::data_problem().unwrap_or_default()));
     let (w, h) = dev.size.or(config.window.map(|g| (g.w, g.h))).unwrap_or((1280, 800));
@@ -149,8 +151,8 @@ pub fn run(path: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     ui.run()
 }
 
-/// The callbacks of the shell: navigation, the title row, the repository dialog, confirmations.
-fn wire_shell(ui: &AppWindow, ctx: &Ctx, live: bool) {
+/// The callbacks of the shell: navigation, the repository dialog, confirmations.
+pub(crate) fn wire_shell(ui: &AppWindow, ctx: &Ctx, live: bool) {
     let weak = ui.as_weak();
     let c = ctx.clone();
     ui.global::<Nav>().on_navigate(move |i| {
@@ -161,8 +163,6 @@ fn wire_shell(ui: &AppWindow, ctx: &Ctx, live: bool) {
             c.send(Cmd::SetPage(p));
         }
     });
-    let c = ctx.clone();
-    ui.global::<Repo>().on_reload(move || c.send(Cmd::Reload));
     let (c, w) = (ctx.clone(), ui.as_weak());
     ui.global::<RepoDialogState>().on_browse(move || {
         let picked = rfd::FileDialog::new().set_title(i18n::tr("Open a repository")).pick_folder();
@@ -189,6 +189,10 @@ pub(crate) fn handle(ui: &AppWindow, out: Out) {
         Out::Activated(a) => crate::state::with(|st| tabs::activated(ui, st, *a)),
         Out::Tabs { tabs, active } => crate::state::with(|st| tabs::list(ui, st, &tabs, active)),
         Out::AskClose { tab, name, running, draft } => tabs::ask_close(ui, tab, &name, running.as_deref(), draft),
+        // For a folder that left the screen since: nothing.
+        Out::Menu { tab, .. } | Out::Act { tab, .. } if tab != crate::state::shown() => {}
+        Out::Menu { entries, at, .. } => actions::show(ui, entries, at),
+        Out::Act { entry, .. } => actions::answered(ui, &entry),
         Out::Refused(why) => tabs::refused(ui, &why),
         Out::Opening => ui.global::<RepoDialogState>().set_busy(true),
         Out::Opened => {

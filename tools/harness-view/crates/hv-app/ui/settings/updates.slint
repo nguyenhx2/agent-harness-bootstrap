@@ -2,8 +2,7 @@
 // update itself is on the About page. Filled from hv_core::view::about.
 
 import { Switch } from "std-widgets.slint";
-import { Theme } from "../common/theme.slint";
-import { SettingsCard } from "../common/card.slint";
+import { SettingsCard, SectionTitle } from "../common/card.slint";
 import { Btn } from "../common/button.slint";
 import { WindowSize } from "../globals.slint";
 
@@ -20,13 +19,9 @@ export global SettingsUpdatesState {
 }
 
 export component SettingsUpdatesSection inherits VerticalLayout {
-    property <bool> stack: WindowSize.width < 760px;
+    property <bool> stack: WindowSize.stacked;
     spacing: 8px;
-    Text {
-        text: @tr("Updates");
-        font-size: 16px;
-        font-weight: 600;
-    }
+    SectionTitle { text: @tr("Updates"); }
     SettingsCard {
         stacked: root.stack;
         icon: @image-url("../icons/arrow-down-tray.svg");

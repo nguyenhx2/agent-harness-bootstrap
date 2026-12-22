@@ -12,6 +12,7 @@ import { Theme, InputMode, Motion } from "theme.slint";
 import { Icon } from "icon.slint";
 import { Btn, RowAction } from "button.slint";
 import { ScrollView } from "scroll.slint";
+import { Menus } from "menu.slint";
 import { TipHost, TipTrigger } from "tip.slint";
 
 export struct TableColumn {
@@ -124,6 +125,8 @@ export component DataTable inherits Rectangle {
     callback show-page(int);
     // Show every row again.
     callback clear();
+    // The menu of the line with this key was asked for, at a place in the window (Menus.open).
+    callback menu(string, length, length);
 
     property <length> icon-w: 14px + Theme.space-2;
     property <length> indent: grouped ? 12px + Theme.space-2 : 0px;
@@ -232,6 +235,10 @@ export component DataTable inherits Rectangle {
         enabled: root.lines.length > 0;
         key-pressed(e) => {
             InputMode.keyboard = true;
+            if (Menus.is-key(e) && root.selected >= 0 && root.selected < root.lines.length) {
+                root.menu(root.lines[root.selected].key, self.absolute-position.x + Theme.space-5, self.absolute-position.y + view.content-y + (root.selected + 1) * Theme.row-height);
+                return accept;
+            }
             if (e.text == Key.UpArrow) { root.select(root.selected - 1); return accept; }
             if (e.text == Key.DownArrow) { root.select(root.selected + 1); return accept; }
             if (e.text == Key.Home) { root.select(0); return accept; }
@@ -284,6 +291,14 @@ export component DataTable inherits Rectangle {
                 }
                 touch := TouchArea {
                     mouse-cursor: l.group ? pointer : default;
+                    pointer-event(e) => {
+                        if (e.button == PointerEventButton.right && e.kind == PointerEventKind.up) {
+                            InputMode.keyboard = false;
+                            keys.focus();
+                            root.select(i);
+                            root.menu(l.key, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                        }
+                    }
                     clicked => {
                         InputMode.keyboard = false;
                         keys.focus();

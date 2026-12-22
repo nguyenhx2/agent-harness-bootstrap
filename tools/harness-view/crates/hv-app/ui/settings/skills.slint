@@ -2,7 +2,7 @@
 // (ADR 0004 point 8). Filled from hv_core::view::skills.
 
 import { Switch } from "std-widgets.slint";
-import { SettingsCard } from "../common/card.slint";
+import { SettingsCard, SectionTitle } from "../common/card.slint";
 import { WindowSize } from "../globals.slint";
 
 export global SettingsSkillsState {
@@ -12,13 +12,9 @@ export global SettingsSkillsState {
 }
 
 export component SettingsSkillsSection inherits VerticalLayout {
-    property <bool> stack: WindowSize.width < 760px;
+    property <bool> stack: WindowSize.stacked;
     spacing: 8px;
-    Text {
-        text: @tr("Skills");
-        font-size: 16px;
-        font-weight: 600;
-    }
+    SectionTitle { text: @tr("Skills"); }
     SettingsCard {
         stacked: root.stack;
         icon: @image-url("../icons/puzzle-piece.svg");

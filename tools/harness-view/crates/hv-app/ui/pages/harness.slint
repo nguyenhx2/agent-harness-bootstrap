@@ -11,6 +11,7 @@ import { PageHeader } from "../common/card.slint";
 import { Btn, ActBtn } from "../common/button.slint";
 import { FilterChip } from "../common/chip.slint";
 import { InfoBar } from "../common/infobar.slint";
+import { Menus } from "../common/menu.slint";
 import { TipTrigger } from "../common/tip.slint";
 import { PaneSplitter } from "../common/splitter.slint";
 import { Selection, WindowSize } from "../globals.slint";
@@ -435,6 +436,8 @@ export component HarnessPage inherits Rectangle {
                     select(id) => {
                         root.open(id);
                     }
+                    menu(id, x, y) => { Menus.open(id == "" ? "canvas" : "node", id, x, y); }
+                    menu-key(x, y) => { Menus.open(HarnessState.selected == "" ? "canvas" : "node", HarnessState.selected, x, y); }
                     activate(id) => {
                         root.open(id);
                     }

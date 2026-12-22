@@ -73,6 +73,7 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     settings::wire(ui, ctx);
     about::wire(ui, ctx);
     crate::tabs::wire(ui, ctx);
+    crate::actions::wire(ui, ctx);
 }
 
 /// Apply views built at `generation`; a view older than what its part last showed is dropped.
