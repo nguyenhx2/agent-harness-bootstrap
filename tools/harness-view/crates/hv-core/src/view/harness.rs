@@ -19,7 +19,7 @@ use crate::layout::{
     self, Arrangement, CLUSTER_PREFIX, Dir, GraphInput, How, InEdge, InNode, LABEL_MAX_COLS, Layout, LineStyle, LiveMark, Metrics,
     Scene,
 };
-use crate::model::{Graph, NodeKind};
+use crate::model::{EdgeType, Graph, NodeKind};
 use crate::snapshot::Snapshot;
 use crate::{paths, store};
 use serde_json::Value;
@@ -88,6 +88,8 @@ type Pins = BTreeMap<String, (f32, f32)>;
 #[derive(Debug, Clone, PartialEq)]
 struct Key {
     generation: u64,
+    /// The layout holds words of the UI language.
+    lang: &'static str,
     root: PathBuf,
     arrangement: Arrangement,
     lines: LineStyle,
@@ -266,6 +268,43 @@ pub fn edge_label(edge: &str) -> String {
     }
 }
 
+/// What an edge says about its two ends. The scanner finds that a file names another item and gives
+/// the edge the verb that fits the two kinds, whether or not the one starts the other. So the verb is
+/// kept only where something else backs it, and the rest say what is known: `from` names `to`.
+///
+/// `backed`: the source may start the target (a `spawns` edge between the two), or the target is a
+/// helper that hooks load (`Backing`).
+pub fn edge_phrase(edge: &str, from_kind: &str, backed: bool) -> String {
+    let known = match edge {
+        "invokes" => from_kind == "human",
+        "delegates" => backed || from_kind == "command",
+        "sources" => backed,
+        _ => true,
+    };
+    if known { edge_label(edge) } else { tr("names") }
+}
+
+/// What backs the verb of an edge (`edge_phrase`), read from the whole graph once.
+pub struct Backing<'a> {
+    spawns: BTreeSet<(&'a str, &'a str)>,
+    helpers: BTreeSet<&'a str>,
+}
+
+impl<'a> Backing<'a> {
+    pub fn of(model: &'a Graph) -> Backing<'a> {
+        Backing {
+            spawns: model.edges.iter().filter(|e| e.ty == EdgeType::Spawns).map(|e| (e.from.as_str(), e.to.as_str())).collect(),
+            helpers: model.nodes.iter().filter(|n| meta_bool(&n.meta, "library")).map(|n| n.id.as_str()).collect(),
+        }
+    }
+
+    /// The word of the edge of type `edge` from `from`, a node of `from_kind`, to `to`.
+    pub fn word(&self, edge: &str, from: &str, from_kind: &str, to: &str) -> String {
+        let backed = if edge == "sources" { self.helpers.contains(to) } else { self.spawns.contains(&(from, to)) };
+        edge_phrase(edge, from_kind, backed)
+    }
+}
+
 /// The hook events with a short badge of their own (after 1.x `EVENT_BADGE`). The Key lists them.
 pub const EVENT_BADGES: [(&str, &str); 13] = [
     ("PreToolUse", "PRE"),
@@ -427,12 +466,20 @@ pub fn input_from(v: &Value, model: &Graph, hidden: &BTreeSet<String>) -> GraphI
             disabled: n.disabled,
         });
     }
+    let backing = Backing::of(model);
     let mut edges = Vec::new();
     for e in v.get("edges").and_then(Value::as_array).into_iter().flatten() {
         let s = |k: &str| e.get(k).and_then(Value::as_str);
         let (Some(from), Some(to)) = (s("from"), s("to")) else { continue };
         let (Some(&a), Some(&b)) = (at.get(from), at.get(to)) else { continue };
-        edges.push(InEdge { from: a, to: b, kind: s("type").unwrap_or("").to_string(), off: nodes[a].disabled || nodes[b].disabled });
+        let kind = s("type").unwrap_or("");
+        edges.push(InEdge {
+            from: a,
+            to: b,
+            kind: kind.to_string(),
+            word: backing.word(kind, from, &nodes[a].kind, to),
+            off: nodes[a].disabled || nodes[b].disabled,
+        });
     }
     GraphInput { nodes, edges }
 }
@@ -695,6 +742,7 @@ impl State {
         c.load_pinned(&snap.root);
         let key = |c: &Cache| Key {
             generation: snap.generation,
+            lang: crate::i18n::current(),
             root: snap.root.clone(),
             arrangement: how.arrangement,
             lines: how.lines,
@@ -1097,6 +1145,29 @@ mod tests {
         e.viewport = layout::Viewport { x: 0.0, y: 0.0, width: 200.0, height: 150.0, zoom: 1.0 };
         let v = Page::build(&snap, &st, &e);
         assert!(v.scene.nodes.len() < v.scene.total, "{} of {}", v.scene.nodes.len(), v.scene.total);
+    }
+
+    /// The verb stays only where something backs it; a mention is called a mention.
+    #[test]
+    fn an_edge_says_no_more_than_is_known() {
+        for from in ["instruction", "rule", "agent", "command", "skill", "hook"] {
+            assert_eq!(edge_phrase("invokes", from, false), "names", "{from} starts no command");
+        }
+        assert_eq!(edge_phrase("invokes", "human", false), "invokes");
+        assert_eq!(edge_phrase("delegates", "agent", false), "names");
+        assert_eq!(edge_phrase("delegates", "agent", true), "delegates");
+        assert_eq!(edge_phrase("delegates", "command", false), "delegates");
+        assert_eq!((edge_phrase("sources", "hook", false), edge_phrase("sources", "hook", true)), ("names".into(), "sources".into()));
+        assert_eq!(edge_phrase("gates", "rule", false), "gates");
+        // Read from a graph: a spawns edge backs the delegates edge beside it, a helper its loaders.
+        let v = serde_json::json!({"nodes": [
+            {"id": "agent:lead", "type": "agent", "label": "lead"}, {"id": "agent:dev", "type": "agent", "label": "dev"},
+            {"id": "hook:a", "type": "hook", "label": "a"}, {"id": "hook:_lib", "type": "hook", "label": "_lib", "meta": {"library": true}}],
+            "edges": [{"from": "agent:lead", "to": "agent:dev", "type": "spawns"}, {"from": "agent:lead", "to": "agent:dev", "type": "delegates"},
+            {"from": "agent:dev", "to": "agent:lead", "type": "delegates"}, {"from": "hook:a", "to": "hook:_lib", "type": "sources"},
+            {"from": "hook:_lib", "to": "hook:a", "type": "sources"}]});
+        let words: Vec<String> = input_from(&v, &Graph::from_value(&v), &BTreeSet::new()).edges.into_iter().map(|e| e.word).collect();
+        assert_eq!(words, ["spawns", "delegates", "names", "sources", "names"]);
     }
 
     #[test]

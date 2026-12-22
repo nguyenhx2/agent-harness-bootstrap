@@ -113,6 +113,8 @@ pub struct InEdge {
     pub from: usize,
     pub to: usize,
     pub kind: String,
+    /// What the line says when it is traced, in the UI language; "" says nothing.
+    pub word: String,
     /// An end is disabled: drawn in the muted style.
     pub off: bool,
 }

@@ -213,7 +213,7 @@ fn step_moves_along_edges_in_the_asked_direction() {
 #[test]
 fn layered_columns_are_derived_when_no_node_has_one() {
     let n = |id: &str| InNode { id: id.into(), label: id.into(), ..InNode::default() };
-    let e = |from, to| InEdge { from, to, kind: "x".into(), off: false };
+    let e = |from, to| InEdge { from, to, kind: "x".into(), off: false, ..InEdge::default() };
     // a -> b -> c, a -> c, and a cycle c -> a that must not loop forever.
     let i = GraphInput { nodes: vec![n("a"), n("b"), n("c")], edges: vec![e(0, 1), e(1, 2), e(0, 2), e(2, 0)] };
     let l = layout(&i, Arrangement::Organized, &Metrics::default(), &BTreeMap::new());
@@ -230,9 +230,9 @@ fn a_large_graph_folds_into_clusters_and_an_expanded_one_opens() {
     }
     for g in 0..11 {
         // inside one group, and from group g to group g+1 twice
-        i.edges.push(InEdge { from: g * 20, to: g * 20 + 1, kind: "imports".into(), off: false });
-        i.edges.push(InEdge { from: g * 20 + 2, to: (g + 1) * 20, kind: "imports".into(), off: false });
-        i.edges.push(InEdge { from: g * 20 + 3, to: (g + 1) * 20 + 4, kind: "imports".into(), off: false });
+        i.edges.push(InEdge { from: g * 20, to: g * 20 + 1, kind: "imports".into(), off: false, ..InEdge::default() });
+        i.edges.push(InEdge { from: g * 20 + 2, to: (g + 1) * 20, kind: "imports".into(), off: false, ..InEdge::default() });
+        i.edges.push(InEdge { from: g * 20 + 3, to: (g + 1) * 20 + 4, kind: "imports".into(), off: false, ..InEdge::default() });
     }
     assert!(i.nodes.len() > CLUSTER_ABOVE);
     let c = cluster(&i, &BTreeSet::new());
@@ -434,7 +434,7 @@ fn every_line_style_joins_the_two_borders_in_every_arrangement() {
 #[test]
 fn a_hierarchy_puts_every_node_above_those_it_leads_to() {
     let n = |id: &str| InNode { id: id.into(), label: id.into(), column: Some(3), ..InNode::default() };
-    let e = |from, to| InEdge { from, to, kind: "x".into(), off: false };
+    let e = |from, to| InEdge { from, to, kind: "x".into(), off: false, ..InEdge::default() };
     // a -> b -> d, a -> c -> d, s -> d (a source right above d), alone.
     let i = GraphInput { nodes: ["a", "b", "c", "d", "s", "alone"].map(n).to_vec(), edges: vec![e(0, 1), e(0, 2), e(1, 3), e(2, 3), e(4, 3)] };
     let l = layout(&i, Arrangement::Hierarchical, &Metrics::default(), &BTreeMap::new());
@@ -506,7 +506,7 @@ fn a_harness_of_220_nodes_is_laid_out_at_once() {
     let nodes: Vec<InNode> = (0..220)
         .map(|k| InNode { id: format!("n{k:03}"), label: format!("a-node-{k}"), column: Some(harness::flow_column(kinds[k % 8])), ..InNode::default() })
         .collect();
-    let edges = (0..650).map(|k| InEdge { from: (k * 7) % 220, to: (k * k + 13) % 220, kind: "uses".into(), off: false }).collect();
+    let edges = (0..650).map(|k| InEdge { from: (k * 7) % 220, to: (k * k + 13) % 220, kind: "uses".into(), off: false, ..InEdge::default() }).collect();
     let i = GraphInput { nodes, edges };
     for arr in Arrangement::ALL {
         let t = std::time::Instant::now();

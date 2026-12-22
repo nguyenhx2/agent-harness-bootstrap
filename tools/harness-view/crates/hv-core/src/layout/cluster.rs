@@ -82,10 +82,13 @@ pub fn cluster(input: &GraphInput, expanded: &BTreeSet<String>) -> Clustered {
                 if out.input.edges[k].kind != e.kind {
                     out.input.edges[k].kind.clear();
                 }
+                if out.input.edges[k].word != e.word {
+                    out.input.edges[k].word.clear();
+                }
             }
             None => {
                 seen.insert((from, to), out.input.edges.len());
-                out.input.edges.push(InEdge { from, to, kind: e.kind.clone(), off: e.off });
+                out.input.edges.push(InEdge { from, to, kind: e.kind.clone(), word: e.word.clone(), off: e.off });
             }
         }
     }

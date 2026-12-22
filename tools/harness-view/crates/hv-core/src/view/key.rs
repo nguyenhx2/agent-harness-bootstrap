@@ -125,12 +125,12 @@ fn edge_note(edge: &str) -> Option<String> {
     Some(match edge {
         "briefs" => tr("The instruction file names the agent"),
         "cites" => tr("Points to a rule or a checklist to read"),
-        "delegates" => tr("Hands work to an agent"),
+        "delegates" => tr("A command, or a seat that may start the agent, hands it work"),
         "enforces" => tr("The hook checks that the rule is followed"),
         "escalates" => tr("The merge request waits for your approval"),
         "gates" => tr("The rule limits what the agent may do"),
         "imports" => tr("One instruction file loads the other"),
-        "invokes" => tr("Starts the command"),
+        "invokes" => tr("You start the command"),
         "owns" => tr("The agent is responsible for the task or the module"),
         "references" => tr("The task or the module uses the module"),
         "refers" => tr("Mentions the other one"),
@@ -200,7 +200,11 @@ pub fn groups() -> Vec<Group> {
         },
         Group {
             title: tr("Words on the lines of the selected node"),
-            rows: EDGE_TYPES.iter().map(|e| row("word", "", edge_label(e), edge_note(e))).collect(),
+            rows: EDGE_TYPES
+                .iter()
+                .map(|e| row("word", "", edge_label(e), edge_note(e)))
+                .chain([row("word", "", tr("names"), Some(tr("The text names the command, the agent or the hook. That alone does not say that it starts it")))])
+                .collect(),
         },
         Group {
             title: tr("Moving around"),
@@ -257,7 +261,7 @@ mod tests {
                 }
             }
             for e in &i.edges {
-                assert!(words.contains(edge_label(&e.kind).as_str()), "no word for the edge type {}", e.kind);
+                assert!(words.contains(e.word.as_str()), "no row for {} ({})", e.word, e.kind);
             }
         }
         for k in LEGEND_ORDER {
