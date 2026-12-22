@@ -45,7 +45,7 @@ pub enum Job {
 }
 
 /// Start the job. `on_screen` is kept current by the UI thread; `notify` hands each status to the
-/// status bar (it schedules the change on the UI thread itself).
+/// mark on the navigation's About (it schedules the change on the UI thread itself).
 pub fn start(worker: Post, on_screen: Arc<AtomicBool>, notify: impl Fn(&Status) + Send + 'static) -> Option<Sender<Job>> {
     let (tx, rx) = mpsc::channel();
     let spawned = std::thread::Builder::new().name("hv-update".into()).spawn(move || run(rx, worker, on_screen, notify));

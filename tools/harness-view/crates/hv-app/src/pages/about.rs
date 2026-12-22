@@ -1,6 +1,6 @@
-//! The About page, the update dialog and the status bar's update item (slice C1). `wire` starts
-//! the update job (not in a preset, a test sandbox or with `HARNESS_VIEW_NO_UPDATE`) and keeps it
-//! told whether the window is on screen; `apply` maps `view::about::View` to `AboutState`,
+//! The About page, the update dialog and the mark of a newer version in the navigation (slice C1).
+//! `wire` starts the update job (not in a preset, a test sandbox or with `HARNESS_VIEW_NO_UPDATE`)
+//! and keeps it told whether the window is on screen; `apply` maps `view::about::View` to `AboutState`,
 //! `SettingsUpdatesState` and `UpdateDialogState`. The view also drives the Updates section of
 //! Settings, which is built with that page.
 
@@ -9,7 +9,7 @@ use crate::convert::{s, txt};
 use crate::jobs::update::{self as job, Job};
 use crate::state::{Rows, UiState};
 use crate::worker::Cmd;
-use crate::{AboutCredit, AboutState, AppWindow, Dialogs, SettingsUpdatesState, StatusBarState, UpdateDialogState, UpdateNote};
+use crate::{AboutCredit, AboutState, AppWindow, Dialogs, SettingsUpdatesState, UpdateDialogState, UpdateNews, UpdateNote};
 use hv_core::view::about::{Kind, Msg, View};
 use hv_core::view::Msg as PageMsg;
 use slint::ComponentHandle;
@@ -147,9 +147,9 @@ fn kind(k: Kind) -> i32 {
 }
 
 fn status_bar(ui: &AppWindow, v: &View) {
-    let b = ui.global::<StatusBarState>();
-    b.set_update_state(s(&v.status_bar));
-    b.set_update_version(txt(&v.offer));
+    let b = ui.global::<UpdateNews>();
+    b.set_state(s(&v.status_bar));
+    b.set_version(txt(&v.offer));
 }
 
 pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
