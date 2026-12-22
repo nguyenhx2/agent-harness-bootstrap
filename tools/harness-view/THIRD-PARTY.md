@@ -1,11 +1,11 @@
 # Third-party notices
 
-harness-view is licensed under AGPL-3.0-only (see `LICENSE.md` at the repository root). It
+Harness View is licensed under AGPL-3.0-only (see `LICENSE.md` at the repository root). It
 contains or links the following work by others. Each archive of a release carries this file.
 
 ## ccsk (Claude Session Keeper) - MIT
 
-Parts of harness-view 2.0 are adapted from ccsk, a desktop app by the same owner. Every adapted
+Parts of Harness View 2.0 are adapted from ccsk, a desktop app by the same owner. Every adapted
 file starts with a line `// Adapted from ccsk (MIT), <original path>.` (or `#` in Python): the
 paths, store, log and i18n modules of `hv-core`, parts of its update module (`hv-core/src/update/`), the line styles and the toolbar of its graph (`hv-core/src/layout/line.rs`, `hv-app/ui/graph/toolbar.slint`, `key.slint`), its activity reader and estimates (`hv-core/src/activity/`, `usage.rs`, `costs.rs`, `timeline.rs`, `hv-app/ui/activity/`), the shared Slint components in
 `crates/hv-app/ui/common/`, the renderer choice in `crates/hv-app/src/app.rs`, the catalogue extractor `i18n/extract.py` and the gate

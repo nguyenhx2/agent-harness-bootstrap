@@ -32,7 +32,7 @@ the claim, mechanism first, and only then asks the visitor to install:
    the diff, capped spawns, and task state as one command.
 5. **The roster is sized to the purpose** - N2, the tailor, over five purpose presets.
 6. **Watch a request get stopped** - N3, the control route.
-7. **harness-view reads it back** - N5, what the scanner reads, what the app and the command line
+7. **Harness View reads it back** - N5, what the scanner reads, what the app and the command line
    do with it, the two shipped screenshots.
 8. **Install it** - plugin route first, zip second, the viewer last.
 9. **Run it** - the first run, day to day, and moving to a new version.
@@ -40,7 +40,7 @@ the claim, mechanism first, and only then asks the visitor to install:
 
 v1.20.0 cut, rather than carried: the long per-command essays in the tuning section (one line each
 now; the detail lives in each command file), the "what you will be asked" walk-through, the
-harness-view "what is new" list from v1.18 (six features no longer new), the scanned-PDF symptom
+Harness View "what is new" list from v1.18 (six features no longer new), the scanned-PDF symptom
 (a spec-builder detail, still in the deck), and the separate "Move to a new version" section,
 which became a step of "Run it".
 
@@ -194,7 +194,7 @@ when it differs, so it is never redrawn here.
 
 Five authored SVG diagrams, inline in the markup so CSS can reach their internals.
 
-- **N1, the delivery net** - five stages from raw input to `harness-view`, wide above 56rem and
+- **N1, the delivery net** - five stages from raw input to Harness View, wide above 56rem and
   vertical below. Each node carries a designator, a name, a sub-line and a tap naming what the
   stage writes to disk.
 - **N2, the tailor** - contract and codebase feeding one junction that emits roster, skills and

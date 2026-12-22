@@ -108,7 +108,7 @@ rule everywhere else.**
 The memory hierarchy (`docs/CONTEXT-MANAGEMENT.md`, section 1) and this ranking are two views of one
 stack.
 
-<img src="../../docs/assets/harness-architecture.svg" alt="Harness reference architecture read bottom-up: the work, the enforcement plane, the state plane, the context plane, the policy plane, the model slot, and orchestration, with every layer below the model slot deterministic and model-agnostic. A band across the bottom shows the observability path: harness-graph.json feeding harness-view with its Flow, Graph, Assess and Master-plan views, no model in the loop">
+<img src="../../docs/assets/harness-architecture.svg" alt="Harness reference architecture read bottom-up: the work, the enforcement plane, the state plane, the context plane, the policy plane, the model slot, and orchestration, with every layer below the model slot deterministic and model-agnostic. A band across the bottom shows the observability path: harness-graph.json feeding Harness View with its Flow, Graph, Assess and Master-plan views, no model in the loop">
 
 Bottom-up: the work, then the enforcement plane (thickest - shell scripts and glob matching, no
 model), the state plane (markdown in git), the context plane (the volatile window), the policy plane

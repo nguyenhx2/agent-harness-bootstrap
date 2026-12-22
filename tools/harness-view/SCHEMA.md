@@ -197,7 +197,7 @@ preserved.
 
 ## Assessment (`assess --json`)
 
-Written by `harness-view` only; no timestamp. Every text field has a `_ja` twin.
+Written by Harness View only; no timestamp. Every text field has a `_ja` twin.
 
 | key | shape |
 |---|---|

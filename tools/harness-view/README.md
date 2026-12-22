@@ -1,4 +1,4 @@
-# harness-view
+# Harness View
 
 **English** · [日本語](README.ja.md)
 
@@ -152,7 +152,7 @@ as an empty graph.
 | Maps | The code graph, the docs graph and the written harness graph file |
 | Activity | What the harness and Claude Code did. Off until you enable it for a repository; it keeps no prompt, reply or tool output, and nothing leaves the machine |
 | Operations | Checks and maintenance from a closed list. The app runs only the scripts it shipped with, never the repository's copy, and shows the plan first |
-| Skills | The installed copies of both skills, with install and update from the signed release |
+| Skills | The installed copies of both skills, with install and update from the signed release. The plan is a table of files: your changed ones first, filtered by the counts, grouped by folder |
 | Settings, About | Language, theme, renderer, data folder, updates and licences |
 
 <p align="center">
@@ -298,8 +298,8 @@ Every finding is action-oriented. It names:
   missing key belongs
 - **why** it matters, and the concrete **fix**: a command or an exact edit
 - the **place**: "Show in the harness" opens the node in the graph. A seat's model,
-  effort and tools can be changed there in the roster editor, which asks before it
-  writes. With `--json`, a fix that editor would accept is also in the finding's `action`.
+  effort and tools can be changed there in the seat editor, which shows the change
+  before you save it. With `--json`, a fix that editor would accept is also in the finding's `action`.
 
 ```
 $ harness-view assess tools/harness-view/tests/fixture
@@ -443,22 +443,27 @@ deliberately narrow:
 
 ## Editing command steps
 
-Selecting a command reads its file and renders the numbered steps as a chain of
-cards. The chain is editable:
+Select a command and choose **Edit steps**. The dialog lists its numbered steps, one row each:
 
-- **Reorder** - drag a step's number. A step only moves inside its own group, so
-  a precondition can never be dropped into the procedure as an action.
-- **Switch off** - `Off` comments a step out in place, wrapped in
-  `<!-- harness-view:disabled-step ... -->`. `On` puts it back exactly where it
-  was. The steps still standing renumber around the gap.
-- **Retitle** - `Edit` opens the step's own text. `Apply` is local.
-- **Save** - one write for everything unsaved. `Revert` discards it all. The bar
-  only exists while something is unsaved, so its presence is the dirty flag.
+- **Reorder** - **Move up** and **Move down** on the row. A step only moves inside its own group, so
+  a precondition can never be moved into the procedure as an action.
+- **Switch off** - clear the step's checkbox. The save comments it out in place, wrapped in
+  `<!-- harness-view:disabled-step ... -->`; ticking it puts it back exactly where it was. The steps
+  still standing renumber around the gap.
+- **Retitle** - **Edit the step's text** opens the step's own text. **Apply** keeps it in the dialog,
+  **Cancel** drops it.
+- **Add** - write it under **New step**, then use **Add the new step here** under the group it
+  belongs to; it goes to the end of that group.
+- **Suggestions** - in the **New step** field, `@`, a backtick, a slash, `.claude/` or `docs/` offers
+  the names and files the graph knows: seats, rules, hooks, commands and their paths. A click takes
+  one.
+- **Save** - one write for everything changed. Above the buttons, the number of lines added and
+  removed stays in sight and opens into the diff.
 
-Nothing reaches disk until Save, so a mis-drop costs a Revert rather than a file.
+Nothing reaches disk until Save.
 
 **What a save rewrites.** Only the line spans the steps occupy. Frontmatter,
-headings, the prose between groups, the trailing text and every byte the panel
+headings, the prose between groups, the trailing text and every byte the dialog
 never showed are passed through untouched, because serialization replaces spans
 rather than regenerating the document from the parse tree. An unedited step is
 written back as the bytes it arrived as, which is what makes the guarantee
@@ -473,8 +478,8 @@ procedure and records the intent. It does not stop a model that reads the raw
 file from seeing the text. It is a reversible edit, not an enforcement boundary -
 the enforcement boundary is still the toggle, which quarantines whole files
 out of the tree. A step whose own text contains `-->` cannot be wrapped at all;
-the control is disabled up front with that as its tooltip rather than writing a
-file whose comment block ends early.
+its checkbox is disabled up front, with a line under the step saying why, rather
+than writing a file whose comment block ends early.
 
 ### The write path
 
@@ -485,55 +490,34 @@ is not editable - enable it first. Content is capped at 512 KB, and an empty
 body is refused: emptying a command is not an edit anyone meant, and removing
 one is a toggle's job. Refusals come back as plain text the app shows verbatim.
 
-### Writing a step, not just moving one
-
-- **Insert** - `+ step here` adds a step at any position in a group. The steps
-  after it renumber.
-- **Autocomplete** - typing in a step suggests the names it is likely to be
-  reaching for: agent seats, rule files, hook names, and relative paths in the
-  repository. Names come from the graph; paths come from a walk of the repository,
-  which exists because the graph does not carry them. That was measured rather than
-  assumed - of the 21 paths quoted by one real project's commands, zero appeared
-  as the `file` of any graph node, so a step naming
-  `docs/templates/ADR.md.template` had nothing to complete against. Arrow keys
-  and Enter, or a click; Escape dismisses.
-- **Rendered markdown** - a step whose text is a table, a list or a fenced block
-  renders as one, so a routing table in step 4 reads as a table. Opening the step
-  to edit shows its markdown source again. Repository text reaches the window
-  as a plain string or through Slint's Markdown styling only, links are limited
-  to `http(s)` and files inside the root, and anything that does not parse falls
-  back to the raw text.
-
-The path walk covers only `.claude/` and `docs/`, starting inside them, so there is
-nothing above to traverse to. Every entry is canonicalised and prefix-checked,
-directory symlinks are not followed, dot-directories and `node_modules`/`target`
-are skipped, and the walk is capped at 4000 entries and 12 levels.
-
 ## Editing the roster
 
-Selecting an agent adds **Edit roster** and **Reference** to its panel.
+Select an agent and choose **Edit seat**. The dialog is one column of labelled fields: a **Model**
+list with a search, **Effort** as a row of choices (only for a vendor that has effort levels),
+**Description**, and **Tools** as a list with a search, groups, a count and **Selected only**.
 
-**Edit roster** changes a seat's `model`, `effort`, `tools` and `description`
-from pickers rather than by hand-editing frontmatter. The write touches only the
-keys that changed: the body below the frontmatter is copied through byte for
-byte, and inside the frontmatter an untouched key keeps its position, its
-comments and its blank lines. CRLF stays CRLF. `name` is refused rather than
-ignored - renaming a seat is a routing-table change, not a field edit. A
-disabled agent is not editable; enable it first.
+The write touches only the keys that changed: the body below the frontmatter is copied through byte
+for byte, and inside the frontmatter an untouched key keeps its position, its comments and its blank
+lines. CRLF stays CRLF. An empty description keeps the one the file has. `name` is refused rather
+than ignored - renaming a seat is a routing-table change, not a field edit. A disabled agent is not
+editable; enable it first. The change is shown above the buttons before you save it.
 
 The roster write takes a bare seat name, never a path, so `..`, a separator, a
 drive letter and a URL all fail a character check before a path exists.
 
-**Reference** is the catalogue behind those pickers: four vendors (Claude Code,
-OpenAI Codex, Gemini CLI, Z.AI GLM) with their models and tools, each carrying a
-`verified` flag and a note on what it does. Entries that could not be confirmed
-against a first-party source are marked `unverified` wherever they appear,
-including inside the picker - a roster decision made against a model that may not
-exist is worse than one made against a shorter list.
+### Models and tools
 
-The catalogue is yours to change. Add, edit or remove a vendor, a model or a
-tool, and the change is stored **per repository** in
-`.claude/state/references.json` and merged over the shipped seed at read time:
+**Edit models and tools**, in the seat editor, opens the catalogue behind those lists: four vendors
+(Claude Code, OpenAI Codex, Gemini CLI, Z.AI GLM) with their models and tools. The seat's unsaved
+draft is kept, and **Back to the seat** returns to it with the changed list to choose from.
+
+Choose **Add or change** or **Remove**, **Model** or **Tool**, a vendor, and an entry of the searchable
+list, which fills in all of its fields; leave the list empty to add a new one. Another vendor or kind
+starts an empty entry, so an id never moves to a vendor it was not typed for. **What the save does**
+says it in words, and **Show the JSON** shows the record.
+
+The change is stored **per repository** in `.claude/state/references.json` and merged over the shipped
+seed at read time:
 
 - the shipped asset is never written, so upgrading the skill keeps your edits
 - a seed entry you delete leaves a tombstone, so that decision survives an
@@ -545,6 +529,18 @@ tool, and the change is stored **per repository** in
   correct a label or a note; it cannot promote an unverified model to verified,
   and it cannot demote a verified one. An entry you add carries your own claim
   plus `custom: true`, so its provenance stays visible.
+
+## Editing instruction files
+
+**Edit file** on an instruction file (`AGENTS.md`, `CLAUDE.md`, a tool's rule file or
+`settings.json`) gives the whole dialog to the text, with the changes as its second view
+(**Text** and **Changes**). The file keeps its own line endings.
+
+## Unsaved changes
+
+Esc, a click outside the dialog, **Close** and closing the window all ask "Discard changes?" when an
+editor holds something unsaved, and **Keep editing** is the default. An unchanged editor closes at
+once. A save is refused when the file changed on disk since the editor opened it.
 
 ## Markdown rendering
 

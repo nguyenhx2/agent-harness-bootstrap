@@ -111,7 +111,7 @@ until then the ported hooks are on disk and inert. See
 
 ## The graph or the viewer shows stale data
 
-Only `harness-view` writes `.claude/state/harness-graph.json`, so it is as fresh as the last scan.
+Only Harness View writes `.claude/state/harness-graph.json`, so it is as fresh as the last scan.
 To rebuild it:
 
 ```bash

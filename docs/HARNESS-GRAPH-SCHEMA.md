@@ -9,7 +9,7 @@ typed edges between them.
 ```mermaid
 flowchart LR
     HV["harness-view scan"] --> J[/"harness-graph.json"/]
-    J --> V["harness-view"]
+    J --> V["Harness View"]
 
     classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
     classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
@@ -21,12 +21,12 @@ flowchart LR
     class V hum
 ```
 
-- **Writer**: `harness-view` only (`scan`, `watch` and the app's "Write the harness graph"
+- **Writer**: Harness View only (`scan`, `watch` and the app's "Write the harness graph"
   operation). The Python scanner a harness used to ship was removed in 2.0.0; the scaffolder reports
   a leftover copy and never deletes it. The expected graphs are committed under
   `tools/harness-view/tests/golden/` and `cargo test` compares them byte for byte.
-- **Readers**: the `harness-view` viewer (the graph on its Harness page). No agent, hook or command of a
-  generated harness reads the file, so a machine without harness-view loses nothing it needs: agents
+- **Readers**: the Harness View viewer (the graph on its Harness page). No agent, hook or command of a
+  generated harness reads the file, so a machine without Harness View loses nothing it needs: agents
   read the sources (`AGENTS.md`, seat frontmatter, `.claude/settings.json`) and `harness-check.py`
   reports links that do not resolve.
 - **Contract**: a reader tolerates unknown extra keys; a writer keeps every guarantee below.
