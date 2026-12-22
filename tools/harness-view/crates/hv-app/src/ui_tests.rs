@@ -339,18 +339,30 @@ fn the_graph_toolbar_works_and_leaves_the_graph_free() {
         let bar = labelled(&ui, AccessibleRole::Groupbox, "Graph tools");
         let (x, y) = (bar.absolute_position().x, bar.absolute_position().y);
         assert!(x >= 0.0 && x + bar.size().width <= w, "{w}: the toolbar runs from {x} to {}", x + bar.size().width);
-        for e in ElementHandle::find_by_element_type_name(&ui, "GraphNode") {
-            let (pos, size) = (e.absolute_position(), e.size());
-            // A node may run under the strip, where it is not seen; the opening view has none there.
-            assert!(pos.y + size.height <= y || w < 1000.0, "{w}: the toolbar covers {:?}", e.accessible_label());
+        // A tall graph, paged to its end: the lowest node ends above the toolbar.
+        let g = ui.global::<crate::HarnessState>();
+        g.set_frame(crate::GraphFrame { w: 900.0, h: 1500.0, ..Default::default() });
+        g.set_fit_key(g.get_fit_key().wrapping_add(1));
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+        for _ in 0..9 {
+            if shown(&ui, AccessibleRole::Button, "More below") {
+                labelled(&ui, AccessibleRole::Button, "More below").invoke_accessible_default_action();
+            }
         }
+        assert!(!shown(&ui, AccessibleRole::Button, "More below") && g.get_pan_y() < 0.0, "{w}: the end was not reached");
+        let top = ElementHandle::find_by_element_type_name(&ui, "GraphCanvas").next().expect("the canvas").absolute_position().y;
+        let end = top + g.get_pan_y() + 1500.0 * g.get_zoom();
+        assert!(end <= y, "{w}: the graph ends at {end}, under the toolbar at {y}");
     }
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "normal")));
     ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
     let g = ui.global::<crate::HarnessState>();
     let act = |label: &str| {
         ElementHandle::find_by_accessible_label(&ui, label).next().unwrap_or_else(|| panic!("no {label}")).invoke_accessible_default_action();
         i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
     };
+    // From a fitted view: the panel above was paged and resized.
+    act("Fit the graph to the panel, with labels you can read (0)");
     let zoom = g.get_zoom();
     act("Zoom in (+)");
     assert!(g.get_zoom() > zoom);
