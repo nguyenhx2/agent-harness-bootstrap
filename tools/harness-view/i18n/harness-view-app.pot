@@ -47,7 +47,7 @@ msgid "A link: the arrow goes from the one that names, runs or starts something 
 msgstr ""
 
 #: crates/hv-core/src/view/skills.rs:122
-msgid "A linked folder; harness-view does not write through links."
+msgid "A linked folder; Harness View does not write through links."
 msgstr ""
 
 #: crates/hv-core/src/view/key.rs:68
@@ -179,7 +179,7 @@ msgid "An operation is running. Install when it has finished."
 msgstr ""
 
 #: crates/hv-core/src/update/mod.rs:158
-msgid "Another harness-view is updating this copy right now."
+msgid "Another Harness View is updating this copy right now."
 msgstr ""
 
 #: crates/hv-core/src/ops/mod.rs:490
@@ -351,7 +351,7 @@ msgid "Choose the repository to look at"
 msgstr ""
 
 #: crates/hv-app/ui/dialogs/repo.slint:52
-msgid "Choose the root folder of a repository that ran harness‑bootstrap: the folder that holds .claude/."
+msgid "Choose the root folder of a repository that ran Harness Bootstrap: the folder that holds .claude/."
 msgstr ""
 
 #: crates/hv-core/src/view/activity.rs:216
@@ -519,7 +519,7 @@ msgid "Download progress"
 msgstr ""
 
 #: crates/hv-core/src/view/skills.rs:275
-msgid "Downloading and verifying harness-bootstrap..."
+msgid "Downloading and verifying Harness Bootstrap..."
 msgstr ""
 
 #: crates/hv-app/src/jobs/skills.rs:83
@@ -762,12 +762,20 @@ msgstr ""
 msgid "Harness"
 msgstr ""
 
+#: crates/hv-core/src/view/about.rs:232
+msgid "Harness View is up to date."
+msgstr ""
+
 #: crates/hv-core/src/view/maps.rs:135
 msgid "Harness graph file"
 msgstr ""
 
 #: crates/hv-core/src/view/activity.rs:215
 msgid "Harness state: the verification ledger"
+msgstr ""
+
+#: crates/hv-app/ui/pages/about.slint:56
+msgid "Harness View {}"
 msgstr ""
 
 #: crates/hv-app/ui/pages/activity.slint:303
@@ -879,11 +887,11 @@ msgid "It protects accepted ADRs from silent edits."
 msgstr ""
 
 #: crates/hv-core/src/view/about.rs:272
-msgid "It starts the next time you open harness-view."
+msgid "It starts the next time you open Harness View."
 msgstr ""
 
 #: crates/hv-core/src/view/about.rs:274
-msgid "It starts the next time you open harness-view. The version it replaced is kept for a rollback."
+msgid "It starts the next time you open Harness View. The version it replaced is kept for a rollback."
 msgstr ""
 
 #: crates/hv-app/ui/pages/skills.slint:220
@@ -1043,7 +1051,7 @@ msgid "Needs a person"
 msgstr ""
 
 #: crates/hv-app/ui/pages/skills.slint:306
-msgid "Neither skill is installed in any tool harness‑view knows."
+msgid "Neither skill is installed in any tool Harness View knows."
 msgstr ""
 
 #: crates/hv-app/ui/common/toast.slint:199
@@ -1351,7 +1359,7 @@ msgid "Put it somewhere else. Arrange again puts it back"
 msgstr ""
 
 #: crates/hv-app/ui/pages/about.slint:123
-msgid "Put the previous version back; it starts the next time you open harness‑view"
+msgid "Put the previous version back; it starts the next time you open Harness View"
 msgstr ""
 
 #: crates/hv-core/src/ops/mod.rs:218
@@ -1819,7 +1827,7 @@ msgid "The merge request, where reviews happen"
 msgstr ""
 
 #: crates/hv-core/src/update/mod.rs:155
-msgid "The new harness-view did not report the expected version ({})."
+msgid "The new Harness View did not report the expected version ({})."
 msgstr ""
 
 #: crates/hv-core/src/update/mod.rs:152
@@ -1827,7 +1835,7 @@ msgid "The new version needs {}, which this version cannot install. Download the
 msgstr ""
 
 #: crates/hv-app/ui/dialogs/update.slint:55
-msgid "The new version starts the next time you open harness‑view."
+msgid "The new version starts the next time you open Harness View."
 msgstr ""
 
 #: crates/hv-app/ui/pages/plan.slint:342
@@ -1895,7 +1903,7 @@ msgid "The settings file that registers the hooks"
 msgstr ""
 
 #: crates/hv-core/src/skills.rs:291
-msgid "The skill archive holds an entry harness-view does not accept: {}"
+msgid "The skill archive holds an entry Harness View does not accept: {}"
 msgstr ""
 
 #: ../../harness-bootstrap/assets/operations.json:spec-check
@@ -1943,7 +1951,7 @@ msgid "There is no docs graph yet"
 msgstr ""
 
 #: crates/hv-app/ui/pages/skills.slint:184
-msgid "They differ from this version and from what harness‑view installed, so they may hold your own edits. They are kept unless you choose otherwise."
+msgid "They differ from this version and from what Harness View installed, so they may hold your own edits. They are kept unless you choose otherwise."
 msgstr ""
 
 #: crates/hv-core/src/update/mod.rs:132
@@ -1967,7 +1975,7 @@ msgid "This copy cannot replace its own files (a read-only folder, a package or 
 msgstr ""
 
 #: crates/hv-core/src/skills.rs:286
-msgid "This copy is a link or belongs to a plugin, so harness-view does not write it."
+msgid "This copy is a link or belongs to a plugin, so Harness View does not write it."
 msgstr ""
 
 #: crates/hv-core/src/view/key.rs:100
@@ -2039,7 +2047,7 @@ msgid "This repository cannot be mapped"
 msgstr ""
 
 #: crates/hv-core/src/view/maps.rs:152
-msgid "This repository has neither {0} nor {1}, the script that builds it. Update the harness with harness-bootstrap, then run the command below from the repository root."
+msgid "This repository has neither {0} nor {1}, the script that builds it. Update the harness with Harness Bootstrap, then run the command below from the repository root."
 msgstr ""
 
 #: crates/hv-core/src/view/plan.rs:187
@@ -2491,20 +2499,12 @@ msgstr ""
 msgid "gates"
 msgstr ""
 
-#: crates/hv-core/src/view/about.rs:232
-msgid "harness-view is up to date."
-msgstr ""
-
 #: crates/hv-app/src/main.rs:47
 msgid "harness-view scan and harness-view assess work without a window."
 msgstr ""
 
 #: crates/hv-core/src/ops/mod.rs:256
 msgid "harness-view {} (in process)"
-msgstr ""
-
-#: crates/hv-app/ui/pages/about.slint:56
-msgid "harness‑view {}"
 msgstr ""
 
 #: crates/hv-app/ui/pages/assess.slint:96
@@ -2802,7 +2802,7 @@ msgid "{} ({})"
 msgstr ""
 
 #: crates/hv-app/ui/app.slint:52
-msgid "{} - harness‑view"
+msgid "{} - Harness View"
 msgstr ""
 
 #: crates/hv-core/src/view/activity.rs:205
@@ -2862,7 +2862,7 @@ msgid "{} h ago"
 msgstr ""
 
 #: crates/hv-app/src/worker.rs:227
-msgid "{} has no .claude/ folder. Choose the root of a repository that ran harness-bootstrap."
+msgid "{} has no .claude/ folder. Choose the root of a repository that ran Harness Bootstrap."
 msgstr ""
 
 #: crates/hv-core/src/view/editors.rs:635

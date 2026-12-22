@@ -69,7 +69,7 @@ fn main() {
         } else {
             // Double-clicked: there is nowhere to print, and exiting without a word looks broken.
             #[cfg(windows)]
-            rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title("harness-view").set_description(said).show();
+            rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title("Harness View").set_description(said).show();
         }
         std::process::exit(1);
     }

@@ -49,7 +49,7 @@ export { RepoDialogState, ConfirmDialogState, RosterDialogState, ReferenceDialog
 export { InstructionDialogState, UpdateDialogState, OpPlanDialogState, OpRunDialogState }
 
 export component AppWindow inherits Window {
-    title: Repo.open ? @tr("{} - harness\u{2011}view", Repo.name) : "harness-view";
+    title: Repo.open ? @tr("{} - Harness View", Repo.name) : "Harness View";
     icon: @image-url("../../../assets/icon-64.png");
     preferred-width: 1280px;
     preferred-height: 800px;

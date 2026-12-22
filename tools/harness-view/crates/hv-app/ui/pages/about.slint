@@ -53,7 +53,7 @@ export component AboutPage inherits Rectangle {
             alignment: start;
             PageHeader {
                 title: @tr("About");
-                subtitle: @tr("harness\u{2011}view {}", AboutState.version);
+                subtitle: @tr("Harness\u{a0}View {}", AboutState.version);
             }
             if AboutState.withdrawn: InfoBar {
                 stacked: root.stack;
@@ -120,7 +120,7 @@ export component AboutPage inherits Rectangle {
                     if AboutState.previous != "" && AboutState.kind != 5 && AboutState.kind != 6: Btn {
                         icon: @image-url("../icons/chevron-left.svg");
                         text: @tr("Go back to {}", AboutState.previous);
-                        tip: @tr("Put the previous version back; it starts the next time you open harness\u{2011}view");
+                        tip: @tr("Put the previous version back; it starts the next time you open Harness\u{a0}View");
                         clicked => { AboutState.rollback(); }
                     }
                     if AboutState.install-blocked != "" || AboutState.kind == 9: Btn {

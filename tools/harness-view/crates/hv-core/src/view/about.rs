@@ -229,7 +229,7 @@ pub fn build_view(status: Option<&Status>, config: &Config, operation_running: b
         }
         Phase::UpToDate { latest } => {
             v.kind = Kind::UpToDate;
-            v.headline = tr("harness-view is up to date.");
+            v.headline = tr("Harness View is up to date.");
             if latest != &v.version {
                 v.detail = trf("The latest release is {}.", &[latest]);
             }
@@ -269,15 +269,15 @@ pub fn build_view(status: Option<&Status>, config: &Config, operation_running: b
             v.offer = version.clone();
             v.headline = trf("Version {} is installed.", &[version]);
             v.detail = if v.previous.is_empty() {
-                tr("It starts the next time you open harness-view.")
+                tr("It starts the next time you open Harness View.")
             } else {
-                tr("It starts the next time you open harness-view. The version it replaced is kept for a rollback.")
+                tr("It starts the next time you open Harness View. The version it replaced is kept for a rollback.")
             };
         }
         Phase::RolledBack { version } => {
             v.kind = Kind::RolledBack;
             v.headline = trf("Version {} is back in place.", &[version]);
-            v.detail = tr("It starts the next time you open harness-view.");
+            v.detail = tr("It starts the next time you open Harness View.");
         }
         Phase::Failed(p) => {
             v.kind = Kind::Failed;

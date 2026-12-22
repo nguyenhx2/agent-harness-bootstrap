@@ -8,7 +8,7 @@
 use super::{Env, PageView, Placeholder};
 use crate::config::Config;
 use crate::i18n::{tr, trf};
-use crate::skills::{Change, Install, Inventory, Plan, ReadOnly, Scope, SkillError, Target, Tool};
+use crate::skills::{display_name, Change, Install, Inventory, Plan, ReadOnly, Scope, SkillError, Target, Tool};
 use crate::snapshot::Snapshot;
 use crate::update::manifest::is_newer;
 use std::path::PathBuf;
@@ -119,13 +119,13 @@ fn install_row(n: usize, i: &Install, app: &str) -> Row {
     let (status, status_text) = status_of(i.version.as_deref(), app);
     let (action, note) = match (i.read_only, status) {
         (Some(ReadOnly::Plugin), _) => (String::new(), trf("Update it in {}: {}", &[&i.tool.label(), &crate::skills::plugin_command(i.tool, &i.skill)])),
-        (Some(ReadOnly::Linked), _) => (String::new(), tr("A linked folder; harness-view does not write through links.")),
+        (Some(ReadOnly::Linked), _) => (String::new(), tr("A linked folder; Harness View does not write through links.")),
         (None, Status::Newer | Status::Current) => (String::new(), String::new()),
         (None, Status::Older | Status::Unknown) => (trf("Update to {}", &[&app]), String::new()),
     };
     Row {
         key: format!("i{n}"),
-        skill: i.skill.clone(),
+        skill: display_name(&i.skill).to_string(),
         tool: i.tool.label().to_string(),
         scope: scope_text(i.scope),
         path: i.path.display().to_string(),
@@ -141,7 +141,7 @@ fn install_row(n: usize, i: &Install, app: &str) -> Row {
 fn target_row(n: usize, t: &Target, app: &str) -> Row {
     Row {
         key: format!("t{n}"),
-        skill: t.skill.clone(),
+        skill: display_name(&t.skill).to_string(),
         tool: t.tool.label().to_string(),
         scope: scope_text(t.scope),
         path: t.path.display().to_string(),
@@ -175,7 +175,7 @@ fn plan_view(p: &Plan) -> PlanView {
         trf("{} files will be written. Nothing is deleted.", &[&writes])
     };
     PlanView {
-        title: trf("Install {} {}", &[&p.skill, &p.version]),
+        title: trf("Install {} {}", &[&display_name(&p.skill), &p.version]),
         dir: p.dir.display().to_string(),
         summary,
         files,
@@ -243,7 +243,7 @@ impl PageView for Page {
             }
             Msg::CancelPlan => state.plan = None,
             Msg::Done(Ok(n)) => {
-                let what = state.plan.take().map(|p| format!("{} {}", p.skill, p.version)).unwrap_or_default();
+                let what = state.plan.take().map(|p| format!("{} {}", display_name(&p.skill), p.version)).unwrap_or_default();
                 state.busy.clear();
                 state.message = Some((trf("Installed {}: {} files written.", &[&what, &n]), false));
             }
@@ -272,7 +272,7 @@ impl PageView for Page {
                 let e = SkillError::Fetch(crate::update::Problem::Offline("dns error: no such host".into()));
                 preset(Some(sample(true)), "", None, Some((e.describe(), true)))
             }),
-            ("busy", || preset(Some(sample(true)), &tr("Downloading and verifying harness-bootstrap..."), None, None)),
+            ("busy", || preset(Some(sample(true)), &tr("Downloading and verifying Harness Bootstrap..."), None, None)),
             ("plan", || preset(Some(sample(true)), "", Some(sample_plan()), None)),
         ]
     }

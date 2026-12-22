@@ -80,7 +80,7 @@ impl Runner {
 
     fn plan(&mut self, key: &str) {
         let Some((dir, skill)) = self.place(key) else { return };
-        self.post(Msg::Busy(hv_core::i18n::trf("Downloading and verifying {}...", &[&skill])));
+        self.post(Msg::Busy(hv_core::i18n::trf("Downloading and verifying {}...", &[&skills::display_name(&skill)])));
         match self.make_plan(&dir, &skill) {
             Ok(p) => {
                 self.post(Msg::Planned(Ok(p.plan.clone())));

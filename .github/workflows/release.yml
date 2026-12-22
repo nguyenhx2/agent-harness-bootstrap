@@ -297,8 +297,8 @@ jobs:
             Write-Error "VERSIONINFO says FileVersion=$($i.FileVersion) ProductVersion=$($i.ProductVersion), the release is $v - the Properties tab would lie about what this file is"
             exit 1
           }
-          if ($i.ProductName -ne "harness-view") {
-            Write-Error "ProductName=$($i.ProductName), expected harness-view"
+          if ($i.ProductName -ne "Harness View") {
+            Write-Error "ProductName=$($i.ProductName), expected Harness View"
             exit 1
           }
           $m = Select-String -Path tools/harness-view/Cargo.toml -Pattern '^license\s*=\s*"([^"]+)"' | Select-Object -First 1

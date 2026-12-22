@@ -49,8 +49,8 @@ msgid "A link: the arrow goes from the one that names, runs or starts something 
 msgstr "リンク。矢印は、参照・実行・開始する側から、される側へ向かいます"
 
 #: crates/hv-core/src/view/skills.rs:122
-msgid "A linked folder; harness-view does not write through links."
-msgstr "リンクされたフォルダーです。harness-view はリンク先には書き込みません。"
+msgid "A linked folder; Harness View does not write through links."
+msgstr "リンクされたフォルダーです。Harness View はリンク先には書き込みません。"
 
 #: crates/hv-core/src/view/key.rs:68
 msgid "A part of the source code, from the code graph"
@@ -181,8 +181,8 @@ msgid "An operation is running. Install when it has finished."
 msgstr "操作の実行中です。終わってからインストールしてください。"
 
 #: crates/hv-core/src/update/mod.rs:158
-msgid "Another harness-view is updating this copy right now."
-msgstr "別の harness-view がこのコピーを更新中です。"
+msgid "Another Harness View is updating this copy right now."
+msgstr "別の Harness View がこのコピーを更新中です。"
 
 #: crates/hv-core/src/ops/mod.rs:490
 msgid "Another operation is still running on this repository."
@@ -353,8 +353,8 @@ msgid "Choose the repository to look at"
 msgstr "表示するリポジトリを選択"
 
 #: crates/hv-app/ui/dialogs/repo.slint:52
-msgid "Choose the root folder of a repository that ran harness‑bootstrap: the folder that holds .claude/."
-msgstr "harness‑bootstrap を実行したリポジトリのルートフォルダー (.claude/ があるフォルダー) を選んでください。"
+msgid "Choose the root folder of a repository that ran Harness Bootstrap: the folder that holds .claude/."
+msgstr "Harness Bootstrap を実行したリポジトリのルートフォルダー (.claude/ があるフォルダー) を選んでください。"
 
 #: crates/hv-core/src/view/activity.rs:216
 msgid "Claude Code transcripts of this repository, and their agents' transcripts"
@@ -521,8 +521,8 @@ msgid "Download progress"
 msgstr "ダウンロードの進行状況"
 
 #: crates/hv-core/src/view/skills.rs:275
-msgid "Downloading and verifying harness-bootstrap..."
-msgstr "harness-bootstrap をダウンロードして検証しています..."
+msgid "Downloading and verifying Harness Bootstrap..."
+msgstr "Harness Bootstrap をダウンロードして検証しています..."
 
 #: crates/hv-app/src/jobs/skills.rs:83
 msgid "Downloading and verifying {}..."
@@ -764,6 +764,10 @@ msgstr "エージェントに作業を渡す"
 msgid "Harness"
 msgstr "ハーネス"
 
+#: crates/hv-core/src/view/about.rs:232
+msgid "Harness View is up to date."
+msgstr "Harness View は最新です。"
+
 #: crates/hv-core/src/view/maps.rs:135
 msgid "Harness graph file"
 msgstr "ハーネスグラフ"
@@ -771,6 +775,10 @@ msgstr "ハーネスグラフ"
 #: crates/hv-core/src/view/activity.rs:215
 msgid "Harness state: the verification ledger"
 msgstr "ハーネスの状態: 検証台帳"
+
+#: crates/hv-app/ui/pages/about.slint:56
+msgid "Harness View {}"
+msgstr "Harness View {}"
 
 #: crates/hv-app/ui/pages/activity.slint:303
 msgid "Hide"
@@ -881,12 +889,12 @@ msgid "It protects accepted ADRs from silent edits."
 msgstr "承認済みの ADR が気付かないうちに書き換えられるのを防いでいます。"
 
 #: crates/hv-core/src/view/about.rs:272
-msgid "It starts the next time you open harness-view."
-msgstr "次に harness-view を開いたときに有効になります。"
+msgid "It starts the next time you open Harness View."
+msgstr "次に Harness View を開いたときに有効になります。"
 
 #: crates/hv-core/src/view/about.rs:274
-msgid "It starts the next time you open harness-view. The version it replaced is kept for a rollback."
-msgstr "次に harness-view を開いたときに有効になります。置き換えたバージョンはロールバック用に残してあります。"
+msgid "It starts the next time you open Harness View. The version it replaced is kept for a rollback."
+msgstr "次に Harness View を開いたときに有効になります。置き換えたバージョンはロールバック用に残してあります。"
 
 #: crates/hv-app/ui/pages/skills.slint:220
 msgid "Kept: these files are not part of this version and are left where they are"
@@ -1045,8 +1053,8 @@ msgid "Needs a person"
 msgstr "人の手が必要"
 
 #: crates/hv-app/ui/pages/skills.slint:306
-msgid "Neither skill is installed in any tool harness‑view knows."
-msgstr "harness‑view が把握しているどのツールにも、どちらのスキルもインストールされていません。"
+msgid "Neither skill is installed in any tool Harness View knows."
+msgstr "Harness View が把握しているどのツールにも、どちらのスキルもインストールされていません。"
 
 #: crates/hv-app/ui/common/toast.slint:199
 msgid "Never for this kind"
@@ -1353,8 +1361,8 @@ msgid "Put it somewhere else. Arrange again puts it back"
 msgstr "別の場所に移動。「もう一度配置」で元に戻ります"
 
 #: crates/hv-app/ui/pages/about.slint:123
-msgid "Put the previous version back; it starts the next time you open harness‑view"
-msgstr "以前のバージョンに戻します。次に harness‑view を開いたときに有効になります"
+msgid "Put the previous version back; it starts the next time you open Harness View"
+msgstr "以前のバージョンに戻します。次に Harness View を開いたときに有効になります"
 
 #: crates/hv-core/src/ops/mod.rs:218
 msgid "Python 3 was not found (python3, python or py -3). Script operations need it; everything else works without."
@@ -1821,16 +1829,16 @@ msgid "The merge request, where reviews happen"
 msgstr "レビューが行われるマージリクエスト"
 
 #: crates/hv-core/src/update/mod.rs:155
-msgid "The new harness-view did not report the expected version ({})."
-msgstr "新しい harness-view が想定したバージョン ({}) を報告しませんでした。"
+msgid "The new Harness View did not report the expected version ({})."
+msgstr "新しい Harness View が想定したバージョン ({}) を報告しませんでした。"
 
 #: crates/hv-core/src/update/mod.rs:152
 msgid "The new version needs {}, which this version cannot install. Download the new version by hand from {}"
 msgstr "新しいバージョンに必要な {} を、このバージョンはインストールできません。新しいバージョンを手動でダウンロードしてください: {}"
 
 #: crates/hv-app/ui/dialogs/update.slint:55
-msgid "The new version starts the next time you open harness‑view."
-msgstr "新しいバージョンは、次に harness‑view を開いたときに有効になります。"
+msgid "The new version starts the next time you open Harness View."
+msgstr "新しいバージョンは、次に Harness View を開いたときに有効になります。"
 
 #: crates/hv-app/ui/pages/plan.slint:342
 msgid "The plan as written"
@@ -1897,8 +1905,8 @@ msgid "The settings file that registers the hooks"
 msgstr "フックを登録する設定ファイル"
 
 #: crates/hv-core/src/skills.rs:291
-msgid "The skill archive holds an entry harness-view does not accept: {}"
-msgstr "スキルのアーカイブに、harness-view が受け付けないエントリがあります: {}"
+msgid "The skill archive holds an entry Harness View does not accept: {}"
+msgstr "スキルのアーカイブに、Harness View が受け付けないエントリがあります: {}"
 
 #: ../../harness-bootstrap/assets/operations.json:spec-check
 msgid "The spec's IDs, criteria and generated files agree."
@@ -1945,8 +1953,8 @@ msgid "There is no docs graph yet"
 msgstr "ドキュメントグラフはまだありません"
 
 #: crates/hv-app/ui/pages/skills.slint:184
-msgid "They differ from this version and from what harness‑view installed, so they may hold your own edits. They are kept unless you choose otherwise."
-msgstr "このバージョンとも harness‑view がインストールした内容とも異なるため、手作業で編集された可能性があります。置き換えを指定しない限り保持します。"
+msgid "They differ from this version and from what Harness View installed, so they may hold your own edits. They are kept unless you choose otherwise."
+msgstr "このバージョンとも Harness View がインストールした内容とも異なるため、手作業で編集された可能性があります。置き換えを指定しない限り保持します。"
 
 #: crates/hv-core/src/update/mod.rs:132
 msgid "This build has no release key, so it cannot verify an update."
@@ -1969,8 +1977,8 @@ msgid "This copy cannot replace its own files (a read-only folder, a package or 
 msgstr "このインストールは自身を置き換えられません (読み取り専用フォルダー、パッケージ、アプリバンドル)。新しいバージョンをダウンロードしてください。"
 
 #: crates/hv-core/src/skills.rs:286
-msgid "This copy is a link or belongs to a plugin, so harness-view does not write it."
-msgstr "このコピーはリンクかプラグインの一部なので、harness-view は書き込みません。"
+msgid "This copy is a link or belongs to a plugin, so Harness View does not write it."
+msgstr "このコピーはリンクかプラグインの一部なので、Harness View は書き込みません。"
 
 #: crates/hv-core/src/view/key.rs:100
 msgid "This file holds the table that sends work to a tier"
@@ -2041,8 +2049,8 @@ msgid "This repository cannot be mapped"
 msgstr "このリポジトリのマップを作成できません"
 
 #: crates/hv-core/src/view/maps.rs:152
-msgid "This repository has neither {0} nor {1}, the script that builds it. Update the harness with harness-bootstrap, then run the command below from the repository root."
-msgstr "このリポジトリには {0} も、それを作るスクリプト {1} もありません。harness-bootstrap でハーネスを更新してから、リポジトリのルートで下のコマンドを実行してください。"
+msgid "This repository has neither {0} nor {1}, the script that builds it. Update the harness with Harness Bootstrap, then run the command below from the repository root."
+msgstr "このリポジトリには {0} も、それを作るスクリプト {1} もありません。Harness Bootstrap でハーネスを更新してから、リポジトリのルートで下のコマンドを実行してください。"
 
 #: crates/hv-core/src/view/plan.rs:187
 msgid "This repository has no {}, so there is no plan to show."
@@ -2493,10 +2501,6 @@ msgstr "ゲート"
 msgid "gates"
 msgstr "ゲートする"
 
-#: crates/hv-core/src/view/about.rs:232
-msgid "harness-view is up to date."
-msgstr "harness-view は最新です。"
-
 #: crates/hv-app/src/main.rs:47
 msgid "harness-view scan and harness-view assess work without a window."
 msgstr "harness-view scan と harness-view assess はウィンドウなしで使えます。"
@@ -2504,10 +2508,6 @@ msgstr "harness-view scan と harness-view assess はウィンドウなしで使
 #: crates/hv-core/src/ops/mod.rs:256
 msgid "harness-view {} (in process)"
 msgstr "harness-view {} (プロセス内)"
-
-#: crates/hv-app/ui/pages/about.slint:56
-msgid "harness‑view {}"
-msgstr "harness‑view {}"
 
 #: crates/hv-app/ui/pages/assess.slint:96
 msgid "high"
@@ -2804,8 +2804,8 @@ msgid "{} ({})"
 msgstr "{} ({})"
 
 #: crates/hv-app/ui/app.slint:52
-msgid "{} - harness‑view"
-msgstr "{} - harness‑view"
+msgid "{} - Harness View"
+msgstr "{} - Harness View"
 
 #: crates/hv-core/src/view/activity.rs:205
 msgid "{} agents"
@@ -2864,8 +2864,8 @@ msgid "{} h ago"
 msgstr "{}時間前"
 
 #: crates/hv-app/src/worker.rs:227
-msgid "{} has no .claude/ folder. Choose the root of a repository that ran harness-bootstrap."
-msgstr "{} には .claude/ フォルダーがありません。harness-bootstrap を実行したリポジトリのルートを選んでください。"
+msgid "{} has no .claude/ folder. Choose the root of a repository that ran Harness Bootstrap."
+msgstr "{} には .claude/ フォルダーがありません。Harness Bootstrap を実行したリポジトリのルートを選んでください。"
 
 #: crates/hv-core/src/view/editors.rs:635
 msgid "{} has no file."

@@ -17,8 +17,8 @@ fn main() {
     {
         let mut res = winresource::WindowsResource::new();
         res.set_icon("../../assets/icon.ico");
-        res.set("ProductName", "harness-view");
-        res.set("FileDescription", "Agent harness analyzer and viewer");
+        res.set("ProductName", "Harness View");
+        res.set("FileDescription", "Harness View command line");
         res.set("CompanyName", "nguyenhx2");
         // Derived, never typed: this said "MIT licensed" in an AGPL-3.0 binary
         // for several releases. Cargo.toml's `license` is the one source.

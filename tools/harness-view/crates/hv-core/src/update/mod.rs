@@ -152,10 +152,10 @@ impl Refusal {
                 trf("The new version needs {}, which this version cannot install. Download the new version by hand from {}", &[n, &releases_page()])
             }
             Refusal::MissingFile(n) => trf("The archive has no {}.", &[n]),
-            Refusal::StagedVersion(got) => trf("The new harness-view did not report the expected version ({}).", &[got]),
+            Refusal::StagedVersion(got) => trf("The new Harness View did not report the expected version ({}).", &[got]),
             Refusal::SwapFailed(why) => trf("The files could not be replaced, so nothing was changed: {}", &[why]),
             Refusal::NoPrevious => tr("No previous version is kept."),
-            Refusal::Busy => tr("Another harness-view is updating this copy right now."),
+            Refusal::Busy => tr("Another Harness View is updating this copy right now."),
             Refusal::Io(why) => trf("A file could not be written: {}", &[why]),
         }
     }
