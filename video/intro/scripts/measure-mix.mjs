@@ -1,6 +1,6 @@
 // Measure the mix the way a listener hears it: render the voice alone and the music alone through the
-// same composition (the `stem` prop), then read the loudness of each, per scene, under speech and in
-// the gaps between scenes. No API call. Run after render.sh, or on its own:
+// same fframes video (its `--stem` flag), then read the loudness of each, per scene, under speech and
+// in the gaps between scenes. No API call. Run after render.sh, or on its own:
 //
 //   node scripts/measure-mix.mjs [en|ja]
 //
@@ -11,10 +11,8 @@ import {mkdirSync, readFileSync} from 'node:fs';
 import path from 'node:path';
 import {HERE, LANGS} from './script.mjs';
 
-const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-
-function run(cmd, args) {
-  const res = spawnSync(cmd, args, {cwd: HERE, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, shell: process.platform === 'win32'});
+function run(cmd, args, cwd = HERE) {
+  const res = spawnSync(cmd, args, {cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024});
   if (res.status !== 0) throw new Error(`${cmd} ${args.slice(0, 3).join(' ')} failed: ${String(res.stderr).slice(-600)}`);
   return res.stderr;
 }
@@ -33,14 +31,16 @@ const fmt = (x) => (x === null ? '   -  ' : x.toFixed(1).padStart(6));
 for (const lang of process.argv.slice(2).filter((a) => LANGS.includes(a)).length
   ? process.argv.slice(2).filter((a) => LANGS.includes(a))
   : LANGS) {
-  const tm = JSON.parse(readFileSync(path.join(HERE, 'src', `timing.${lang}.json`), 'utf8'));
-  const comp = lang === 'en' ? 'Intro' : 'IntroJa';
+  const tm = JSON.parse(readFileSync(path.join(HERE, 'data', `timing.${lang}.json`), 'utf8'));
   const dir = path.join(HERE, 'out', lang);
   mkdirSync(dir, {recursive: true});
   const stems = {};
   for (const stem of ['voice', 'music']) {
     stems[stem] = path.join(dir, `stem-${stem}.wav`);
-    run(npx, ['remotion', 'render', 'src/index.ts', comp, stems[stem], '--codec=wav', `--props=${JSON.stringify(JSON.stringify({lang, stem}))}`, '--log=error']);
+    // The voice stays in the music stem as a silent sidechain, so the music ducks exactly as it
+    // does in the finished mix. Run from the crate, so its pinned toolchain applies.
+    run('cargo', ['run', '--quiet', '--release', '--', '--lang', lang, '--stem', stem, 'audio', 'render', '-o', stems[stem]],
+      path.join(HERE, 'fframes'));
   }
   console.log(`\n  ${lang}: music vs voice, LUFS (target: under speech about -${tm.mix.underSpeechLU} LU, gaps about -${tm.mix.inGapsLU} LU)`);
   console.log('  scene      voice  music  under |  gap music  vs voice');

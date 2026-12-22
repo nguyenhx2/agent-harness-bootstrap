@@ -11,43 +11,70 @@
 #   en: video/mp4/00-intro.mp4     video/gif/00-intro.gif     video/gif/00-intro-poster.png
 #   ja: video/mp4/ja/00-intro.mp4  video/gif/ja/00-intro.gif  video/gif/ja/00-intro-poster.png
 # then records their provenance and sha256 in video/RENDERED.json. The files stay out of git (they
-# are release assets and are served by Pages); see video/README.md. Needs node 22, ffmpeg, Python 3.13.
+# are release assets and are served by Pages); see video/README.md.
+#
+# The picture and the mix are rendered by the fframes crate in fframes/ (Rust, pinned toolchain).
+# Needs: Rust (rustup), ffmpeg on PATH, node 22 (timing and audio scripts), Python 3.13, curl.
+# On Windows the crate links a shared FFmpeg build: set FFMPEG_DIR and LIBCLANG_PATH and put
+# "$FFMPEG_DIR/bin" on PATH first (video/README.md, "Rendering").
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 cd "$HERE"
 
 if command -v py >/dev/null 2>&1; then PY=(py -3.13); else PY=(python3); fi
+if command -v sha256sum >/dev/null 2>&1; then SHA=(sha256sum); else SHA=(shasum -a 256); fi
 
 if [ "${1:-}" = "--generate" ]; then
   shift
   node scripts/generate-audio.mjs "$@"
 fi
 
-[ -d node_modules ] || npm ci --no-audit --no-fund
-
 # Figures first: they may have moved in the repo since the last render. Then the timing, which also
 # measures the cached voice and music to set the mix. Neither calls an API.
 "${PY[@]}" derive_figures.py >/dev/null
 node scripts/build-timing.mjs
-mkdir -p out
 
+# The typefaces: fetched once into fframes/fonts/, each checked against the sha256 in fonts.lock.
+mkdir -p fframes/fonts
+while read -r SUM FILE URL; do
+  case "$SUM" in ''|\#*) continue ;; esac
+  F="fframes/fonts/$FILE"
+  if [ ! -f "$F" ] || [ "$("${SHA[@]}" "$F" | cut -d' ' -f1)" != "$SUM" ]; then
+    curl -fsSL -o "$F" "$URL"
+    GOT="$("${SHA[@]}" "$F" | cut -d' ' -f1)"
+    if [ "$GOT" != "$SUM" ]; then
+      rm -f "$F"
+      echo "font $FILE: sha256 $GOT, fonts.lock pins $SUM" >&2
+      exit 1
+    fi
+  fi
+done < fframes/fonts.lock
+
+# One build, then one run per language. cargo runs from the crate so its rust-toolchain.toml applies.
+(cd fframes && cargo build --release --quiet)
+intro() { (cd "$HERE/fframes" && cargo run --release --quiet -- "$@"); }
+
+mkdir -p out
 LN="I=-16:TP=-1.5:LRA=11"
 ARTIFACTS=()
 for LANG_ in en ja; do
-  if [ "$LANG_" = en ]; then COMP=Intro; SUB=""; else COMP=IntroJa; SUB="ja/"; fi
-  O="out/$LANG_"
+  if [ "$LANG_" = en ]; then SUB=""; else SUB="ja/"; fi
+  O="out/$LANG_"     # relative: node reads it below, and node on Windows cannot open a /c/ path
+  A="$HERE/$O"       # absolute: for the crate, which runs from fframes/
   mkdir -p "$O"
 
   # Poster: the end of the opening, where the whole idea is on screen at once.
-  POSTER_FRAME=$(node -e "const t=require('./src/timing.$LANG_.json');const s=t.scenes.find(x=>x.id==='open');console.log(Math.round((s.end-0.4)*30))")
-  npx remotion still src/index.ts "$COMP" "$O/poster.png" --frame="$POSTER_FRAME" --log=error
-  npx remotion render src/index.ts "$COMP" "$O/raw.mp4" \
-    --codec=h264 --crf=22 --x264-preset=slow --audio-bitrate=160k --log=error
+  POSTER_FRAME=$(node -e "const t=require('./data/timing.$LANG_.json');const s=t.scenes.find(x=>x.id==='open');console.log(Math.round((s.end-0.4)*30))")
+  rm -rf "$O/still"
+  intro --lang "$LANG_" frame "$POSTER_FRAME" -o "$A/still"
+  mv "$O/still/$POSTER_FRAME.png" "$O/poster.png"
+  rm -rf "$O/still"
+  intro --lang "$LANG_" render -o "$A/raw.mp4"
 
-  # Loudness: Remotion mixes at unity, which lands well under -16 LUFS. Two-pass linear loudnorm
-  # lifts the whole mix by one constant gain, so the ducking shape is untouched; the picture is
-  # copied, not re-encoded.
+  # Loudness: the mix is rendered at its designed levels, which land near but not on -16 LUFS.
+  # Two-pass linear loudnorm lifts the whole mix by one constant gain, so the ducking shape is
+  # untouched; the picture is copied, not re-encoded.
   ffmpeg -hide_banner -nostats -i "$O/raw.mp4" -af "loudnorm=$LN:print_format=json" -f null - \
     2> "$O/loudnorm.txt"
   MEASURED=$(node -e "

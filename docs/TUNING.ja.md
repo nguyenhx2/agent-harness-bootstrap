@@ -52,7 +52,7 @@ flowchart LR
     S5["無効化したものが戻った"]
     S4["席にツールが足りない"]
     S6["タスクの状態が古い"]
-    S7["code-graph --check が失敗"]
+    S7["境界マップが古い"]
     S8["タスクのない FR がある"]
 
     TUNE["/harness-tune"]
@@ -110,6 +110,7 @@ flowchart LR
     W2 --> UPD
     W3 --> UPD
     W4 --> UPD
+    SY["Projects 同期の切り替え"] --> TUNE
     W5 --> TUNE
     W8 --> ING
     W9 --> RET
@@ -121,7 +122,7 @@ flowchart LR
     classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
     classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
 
-    class W1,W2,W3,W4,W5,W6,W7,W8,W9 hum
+    class SY,W1,W2,W3,W4,W5,W6,W7,W8,W9 hum
     class UPD,TUNE,WIRE,NEW,ING,RET mod
 ```
 

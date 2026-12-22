@@ -5,6 +5,27 @@ when a scaffolded repo's `gh-sync.py` reports something you need to explain. It 
 scaffolded `.claude/scripts/gh-sync.py` does; the script's `--help` and its exit codes are the
 contract.
 
+```mermaid
+flowchart TD
+    Q{"Setup 12a or /harness-tune"}
+    Q -->|"Off by default"| OFF["No sync files or context"]
+    Q -->|"gh_sync"| S["gh-sync.py setup"]
+    S --> T["Copy nguyenhx2 project 7"]
+    S --> E["Use an existing project"]
+    T --> PLAN["gh-sync.py plan"] --> P["Approve the first push"]
+    E --> PLAN
+    P --> R[/"docs/tasks/"/]
+    R -->|"Phases, details, dependencies"| G[/"GitHub Issues + Projects"/]
+    R <-->|"Task titles and status"| G
+
+    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
+    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
+    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    class Q,P hum
+    class S,T,E,PLAN det
+    class OFF,R,G art
+```
+
 ## Off means absent
 
 Sync is opt-in per repository and the default answer is No. With the `gh_sync` flag unset, the

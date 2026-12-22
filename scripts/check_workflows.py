@@ -25,6 +25,12 @@ and 4 also cover the workflow templates the harness-bootstrap skill ships
      `if:` requires github.event_name == 'push' and startsWith(github.ref, 'refs/tags/v') - in
      the environment `release-signing`, and builds nothing. A signature never expires, so a dry
      run that signed with the real key produced a manifest that could later front swapped assets.
+  6. A step that may run under PowerShell names its env values as `$env:NAME`. On a Windows
+     runner a step with no `shell:` runs in pwsh, where `$NAME` is an unset PowerShell variable:
+     v1.24.0's Windows build ran `cargo build --target "$TARGET"` with an empty target and the
+     release never published. So a step in a job that can run on Windows, or a step with
+     `shell: pwsh|powershell`, must not write `$NAME` for a NAME its env declares, unless the step
+     (or the job's or workflow's defaults) sets `shell: bash` or `shell: sh`.
 
 The YAML is read line by line - the gates are stdlib-only (repo-invariants.md section 1) and
 these workflows use one block style throughout. Rule 3 needs bash; locally a missing bash SKIPS
@@ -190,6 +196,74 @@ def rule_signing(rel: str, text: str) -> list[str]:
     return problems
 
 
+STEP_HEAD = re.compile(r"^(?P<indent>\s*)- ")
+ENV_KEY = re.compile(r"^\s+(?P<key>[A-Za-z_][A-Za-z0-9_]*):")
+SHELL_KEY = re.compile(r"^\s+shell:\s*(?P<shell>\S+)")
+
+
+def _block_keys(lines: list[str], head: int) -> set[str]:
+    """Keys of the mapping that starts below lines[head] (an `env:` line)."""
+    col = len(lines[head]) - len(lines[head].lstrip())
+    keys: set[str] = set()
+    for line in lines[head + 1:]:
+        if line.strip() and len(line) - len(line.lstrip()) <= col:
+            break
+        m = ENV_KEY.match(line)
+        if m and len(line) - len(line.lstrip()) > col:
+            keys.add(m.group("key"))
+    return keys
+
+
+def _defaults_shell(text: str) -> str | None:
+    """`defaults: run: shell:` in this text (a job's or the workflow's), if any."""
+    m = re.search(r"^(\s*)defaults:\s*\n\1\s+run:\s*\n\1\s+\s+shell:\s*(\S+)", text, re.M)
+    return m.group(2) if m else None
+
+
+def rule_shell_env(rel: str, text: str) -> list[str]:
+    problems = []
+    head = text.split("\njobs:", 1)[0]
+    wf_shell = _defaults_shell(head)
+    for name, (_cond, body) in jobs(text).items():
+        lines = body.splitlines()
+        windows = bool(re.search(r"windows", "\n".join(
+            l for l in lines if "runs-on" in l or "os:" in l or "windows-" in l), re.I))
+        job_shell = _defaults_shell(body) or wf_shell
+        job_env = set()
+        for n, line in enumerate(lines):
+            if re.match(r"^    env:\s*$", line):
+                job_env |= _block_keys(lines, n)
+        try:
+            steps_at = next(n for n, l in enumerate(lines) if l.strip() == "steps:")
+        except StopIteration:
+            continue
+        step_col = None
+        starts = []
+        for n in range(steps_at + 1, len(lines)):
+            m = STEP_HEAD.match(lines[n])
+            if m and (step_col is None or len(m.group("indent")) == step_col):
+                step_col = len(m.group("indent"))
+                starts.append(n)
+        for i, start in enumerate(starts):
+            step = lines[start:starts[i + 1] if i + 1 < len(starts) else len(lines)]
+            shell = next((m.group("shell") for m in map(SHELL_KEY.match, step) if m), None) or job_shell
+            if shell in ("bash", "sh"):
+                continue
+            if not (windows or shell in ("pwsh", "powershell")):
+                continue
+            env = set(job_env)
+            for n, line in enumerate(step):
+                if re.match(r"^\s+env:\s*$", line):
+                    env |= _block_keys(step, n)
+            script = "\n".join(sc for _, sc in run_blocks("\n".join(step)))
+            for key in sorted(env):
+                if re.search(r"\$\{?" + re.escape(key) + r"\b", script):
+                    problems.append(f"{rel}: job `{name}` step {step[0].strip()[:60]!r} reads "
+                                    f"`${key}` but may run under PowerShell, where that is an "
+                                    f"unset variable - write `$env:{key}`, or set `shell: bash`")
+    return problems
+
+
 def step_script(text: str, step_name: str) -> str | None:
     """The run script of the first step with this exact name."""
     lines = text.splitlines()
@@ -313,6 +387,27 @@ SIGN_AND_BUILD = GOOD_SIGN.replace("        run: ./hv-release sign manifest.json
                                    "          ./hv-release sign manifest.json")
 BAD_EXPR = GOOD_WF.replace('echo "$V"', 'echo "${{ inputs.v }}"')
 BAD_PUBLISH = GOOD_WF.replace("github.event_name == 'push' && ", "")
+WIN_GOOD = """on: push
+jobs:
+  binaries:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Build
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: cargo build --target "$TARGET"
+      - name: Check
+        shell: pwsh
+        env:
+          TARGET: ${{ matrix.target }}
+        run: Get-Item "out/$($env:TARGET)/x.exe"
+"""
+WIN_BAD = WIN_GOOD.replace("        shell: bash\n", "", 1)
+PWSH_BAD = WIN_GOOD.replace('$($env:TARGET)', '$TARGET')
 UNCHECKED_RESOLVE = ('V="${INPUT_VERSION:-$GITHUB_REF_NAME}"; V="${V#v}"\n'
                      'echo "version=$V" >> "$GITHUB_OUTPUT"\necho "V=$V" >> "$GITHUB_ENV"\n')
 
@@ -336,6 +431,12 @@ def self_test(bash: str | None) -> list[str]:
                        ("a release-key signing job that builds", SIGN_AND_BUILD)):
         if not rule_signing("bad", bad):
             problems.append(f"{label} was not flagged")
+    if rule_shell_env("good", WIN_GOOD) or rule_shell_env("good", GOOD_WF):
+        problems.append("a step that names its env the right way for its shell was flagged")
+    if not rule_shell_env("bad", WIN_BAD):
+        problems.append("`$TARGET` in a Windows step with no shell was not flagged")
+    if not rule_shell_env("bad", PWSH_BAD):
+        problems.append("`$TARGET` in a `shell: pwsh` step was not flagged")
     if bash is not None and not rule_version(UNCHECKED_RESOLVE, bash):
         problems.append("a resolve step that exports any string was accepted")
     return problems
@@ -349,8 +450,8 @@ def main() -> int:
         for p in problems:
             print(f"  {p}")
         return 1
-    print("  self-test: the expression, publish, version, secret and signing rules each flag a "
-          "planted defect")
+    print("  self-test: the expression, publish, version, secret, signing and shell-env rules each "
+          "flag a planted defect")
     if "--self-test" in sys.argv[1:]:
         return 0
 
@@ -370,7 +471,7 @@ def main() -> int:
             continue
         blocks += len(run_blocks(text))
         found += rule_expressions(rel, text) + rule_publish(rel, text) + \
-            rule_secret_beside_build(rel, text)
+            rule_secret_beside_build(rel, text) + rule_shell_env(rel, text)
         if f in files:
             found += rule_signing(rel, text)
 

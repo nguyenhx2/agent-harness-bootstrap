@@ -19,10 +19,10 @@ flowchart TD
     end
     subgraph CI["CI, on the tag"]
         direction LR
-        G["Re-run gates"] --> Z["Build zips"]
+        G["Re-run gates"] --> X["Build and test binaries"]
+        X --> Z["Build zips"]
         Z --> N["Write notes"]
-        N --> R(["Publish"])
-        R --> X["Add binaries"]
+        N --> A["Collect zips, binaries and videos"] --> R(["Publish"])
     end
     LOCAL -->|"push tag"| CI
     style LOCAL fill:transparent,stroke:#888
@@ -33,7 +33,7 @@ flowchart TD
     classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
     classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
     class B,C mod
-    class P,Z,N,X det
+    class P,Z,N,X,A det
     class V,G gate
     class R art
 ```

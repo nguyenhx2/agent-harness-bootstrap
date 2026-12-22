@@ -39,6 +39,29 @@ used the browser UI.
   sections (`/toggle`, `/command`, `/agent`, `/file`, `/paths`, `/browse`) became descriptions of
   the same checks as the app applies them.
 
+## [1.24.0] - 2026-12-22
+
+### Added
+
+- **The agent editor offers the `fable` model and effort `max`**, from the updated reference list in
+  `models-and-tools.json`.
+
+### Changed
+
+- **`scan` reads a per-folder `AGENTS.md` or `CLAUDE.md`** created in a folder that had none, in watch
+  mode too, instead of waiting for another change.
+
+### Fixed
+
+- **A harness file that was a symlink was written through to its target.** Writers now refuse a link and
+  name the file it points to; the graph output is replaced by a rename and cannot be redirected.
+- **A request repeating `Host`, `Origin` or the token header** was judged by the first copy only; it is
+  refused with 403.
+- **A toggle journal was trusted too far.** It is validated in full, kept inside `.claude`, and a move
+  never replaces an existing file, so recovery cannot rewrite or delete files elsewhere.
+- **Enabling a hook panicked when `settings.json` was not an object.** It is refused with 400.
+- **`serde_json` 1.0.151** carried RUSTSEC-2026-0649, -0650 and -0659; updated to 1.0.157.
+
 ## [1.23.0] - 2026-10-29
 
 ### Changed

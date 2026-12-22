@@ -1,6 +1,7 @@
-node_modules/
 out/
-.cache/
-.remotion/
 *.log
 audio/*.paced.mp3
+# The fframes crate: its build, its render scratch, and the fonts render.sh fetches (fonts.lock)
+fframes/target/
+fframes/target-tmp/
+fframes/fonts/

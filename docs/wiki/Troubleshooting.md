@@ -15,6 +15,7 @@ the first move, then read the section.
 | Cursor or Codex allows everything | `port.py --self-test` | [below](#the-adapter-allows-everything-on-cursor-or-codex) |
 | The viewer looks stale | `harness-graph.py` | [below](#the-graph-or-the-viewer-shows-stale-data) |
 | Scaffold reports CONFLICT or exits 1 | Reconcile, or fill the variable | [below](#scaffolding-reports-conflict-or-exits-1) |
+| Scaffold refuses to start, naming a journal | `scaffold.py --recover` | [below](#a-scaffold-run-was-interrupted) |
 
 ## A hook does not block anything
 
@@ -48,7 +49,12 @@ PowerShell tool.
 The blocking hooks carry `onFailure: "block"` and a 30 s timeout: a guard that cannot run refuses
 rather than allows. If every Bash call is blocked, the hook itself is failing. Run it by hand as
 above. The usual cause is that the interpreter the registration names (`bash`, `pwsh` or
-`powershell`) is not on `PATH`, or the hook is too slow for its timeout.
+`powershell`) is not on `PATH`, or the hook is too slow for its timeout. The Python command the
+scripts and commands call is the one the scaffolder found running (`python3`, `python` or
+`py -3`), written into every file as `{{PY}}`; if that command is not on this machine's `PATH`,
+set `"PY"` in `vars.json` and re-run. On a mixed Windows and macOS or Linux team, a harness scaffolded
+with `mixed_os` ships both hook flavours and `.claude/hooks/launcher.bash` picks the one that
+matches the machine, so a hook that never ran there points at the launcher, not at the flavour.
 
 ## A dispatch is refused by `guard-agent-spawn`
 
@@ -105,8 +111,9 @@ until then the ported hooks are on disk and inert. See
 
 ## The graph or the viewer shows stale data
 
-The `graph-stale` hook regenerates `.claude/state/harness-graph.json` after an edit under `.claude/`,
-and `/harness-update` and `/harness-toggle` regenerate it themselves, because script-driven writes
+The `graph-stale` hook is opt-in since 1.24.0: it ships parked in `.claude/disabled/hooks/`, and
+`/code-graph` turns it on once a module-boundary map exists. When it is on, it regenerates
+`.claude/state/harness-graph.json` after an edit under `.claude/`. Either way `/harness-update` and `/harness-toggle` regenerate it themselves, because script-driven writes
 do not fire editor hooks. Two maps are on demand: `/code-graph` refreshes the module-boundary map,
 and `/docs-graph` prints orphan requirement IDs. To force a rebuild:
 
@@ -135,6 +142,20 @@ disagree, trust the script and open an issue.
 - **Exit 1 on the roster or links** means an invalid flag set, a second seat holding `Agent`, a
   control installed but not wired, or a link `harness-check.py` cannot resolve. The message names
   the file and line.
+
+## A scaffold run was interrupted
+
+The scaffolder plans every file, checks the plan, writes it to a staging folder and only then moves
+it into place, journaling each step. A failed run puts everything back by itself. A run that was
+killed outright (power loss, closed terminal) leaves its journal in the target, and the next run
+refuses to touch the target and names the journal:
+
+```bash
+python scripts/scaffold.py --target <repo> --recover      # put every file back as it was
+```
+
+`--recover` needs no `vars.json`. It restores what the run replaced, removes what it created and
+then exits; run the scaffold again afterwards. `spec-builder` has the same flag.
 
 ## Still stuck
 

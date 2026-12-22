@@ -286,6 +286,9 @@ jobs:
       # (hv_core::update::archive), so a release that packed only the CLI could never be
       # installed by the updater. The workspace's default member is the CLI alone.
       - name: Build
+        # bash on every runner: under the Windows default (pwsh) "$TARGET" is an unset
+        # PowerShell variable, which built nothing for v1.24.0 (check_workflows.py rule 6).
+        shell: bash
         run: cargo build --release --locked --target "$TARGET" -p harness-view -p harness-view-app
         working-directory: tools/harness-view
         env:

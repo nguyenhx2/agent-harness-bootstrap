@@ -165,7 +165,12 @@ def add_harness(repo: pathlib.Path, scratch: pathlib.Path, payload: dict | None 
     flags = sc.effective_flags(set(payload["flags"]))
     src = "claude/agents/dev-agent.md"
     text = sc.resolve_blocks((SKILL / "assets" / src).read_text(encoding="utf-8"), flags)
-    text, missing = sc.substitute(text, payload["vars"], src)
+    # The interpreter is chosen by the scaffolder (resolve_py), not supplied by the payload; pick
+    # it the same way here, so this seat names the same {{PY}} as every file scaffold.py writes.
+    variables = dict(payload["vars"])
+    os_flag = "windows" if "windows" in flags else "posix"
+    variables["PY"], _ = sc.resolve_py(variables.get("PY"), os_flag)
+    text, missing = sc.substitute(text, variables, src)
     if missing:
         raise RuntimeError(f"dev-agent.md needs vars this payload lacks: {sorted(missing)}")
     seat = repo / ".claude" / "agents" / f"{payload['vars']['DEV_AGENT_NAME']}.md"

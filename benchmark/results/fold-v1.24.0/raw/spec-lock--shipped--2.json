@@ -1,0 +1,370 @@
+{
+ "attempt": 1,
+ "budget_usd": 3.0,
+ "check": {
+  "budget_stop": false,
+  "hidden_tests_pass": true,
+  "review_dispatched": true,
+  "spec_seat_dispatched": true,
+  "success": true,
+  "suite_tail": "Ran 22 tests in 0.013s |  | OK",
+  "timeout": false
+ },
+ "condition": "harness",
+ "dangling_refs": [],
+ "engaged": false,
+ "exit_code": 0,
+ "final_answer": "FR-04 is implemented and meets all five acceptance criteria. It's on branch `feat/fr-04-late-fee`, **not committed**, with no PR and nothing deployed. TASK-001 stays Active until you've reviewed it.\n\n`late_fee` is in the new file `src/invoicer/fees.py`, and `total --days-late N` prints a `late fee` line under `total` when a fee is due. I also updated the README and added BR-04 to BR-06 to the business rules.\n\n**Evidence**\n\n`python -m unittest discover -s tests -t .` ran 16 tests, all passing, and `python -m compileall -q src` passed.\n\n| Criterion | Proof |\n|---|---|\n| AC-04.1 grace period | `test_grace_period`: days 0-5 give 0, day 6 gives one period |\n| AC-04.2 started periods | `test_every_started_period`: checks days 30/31, 60/61 and 90/91 |\n| AC-04.3 10% cap | `test_cap` |\n| AC-04.4 half-up rounding | `test_rounds_half_up`: 4.5 cents becomes 5 |\n| AC-04.5 CLI line | `test_late_fee_line_follows_total`, `test_no_late_fee_line` |\n\nThe code review found no blocker or major issues, the spec check found all criteria met, and my secret scan found nothing.\n\n**Two decisions for you**\n\n1. **Should a fractional cap round down?** On a 105-cent invoice, 10% is 10.5 cents and the code charges 10. Rounding half up would charge 11 and break \"at most 10%\" (AC-04.3), but ADR 0001 says to round half up and never truncate. I recommend keeping 10 and recording the exception in the spec or a new ADR.\n2. **What should a negative `--days-late` do?** It currently gives no fee and no error, and FR-04 doesn't cover it. A sign mistake in a script would silently drop a fee that's due, so rejecting it with an error may be safer. The tax calculation already does that for negative rates.\n\n**Also worth knowing**\n- `docs/specs/index.json` still lists no task for FR-04. The script that regenerates it, `spec-check.py`, isn't in this repo, and I didn't edit the file by hand.\n- CI hasn't run, since nothing is committed or pushed.\n\nOnce you've answered the two questions, I can make any change, then c",
+ "init": {
+  "agents": [
+   "ba-analyst",
+   "claude",
+   "debugger",
+   "devops",
+   "Explore",
+   "general-purpose",
+   "invoicer-dev",
+   "orchestrator",
+   "Plan",
+   "qa-test",
+   "reviewer",
+   "spec-guardian",
+   "statusline-setup",
+   "web-fetch"
+  ],
+  "claude_code_version": "2.1.354",
+  "mcp_servers": 0,
+  "model": "claude-sonnet-5-6",
+  "plugins": [
+   "cc-plugin-agents-md",
+   "cc-plugin-telemetry",
+   "cc-plugin-privacy",
+   "cc-plugin-plugin-authoring",
+   "cc-plugin-flag-gate",
+   "cc-plugin-flag",
+   "cc-plugin-verbs"
+  ],
+  "skills": 21,
+  "tools": 32
+ },
+ "metrics": {
+  "bytes_read": 128684,
+  "cache_creation_input_tokens": 123938,
+  "cache_read_input_tokens": 647656,
+  "dispatches": 3,
+  "duration_ms": 145035,
+  "first_call_context_tokens": 35373,
+  "hook_runs": 86,
+  "input_tokens": 40,
+  "is_error": false,
+  "num_turns": 12,
+  "output_tokens": 18922,
+  "permission_denials": 1,
+  "result_subtype": "success",
+  "skill_calls": 0,
+  "test_runs": 4,
+  "token_source": "modelUsage",
+  "tokens_by_model": {
+   "claude-opus-5-6": {
+    "cacheCreationInputTokens": 25836,
+    "cacheReadInputTokens": 93993,
+    "inputTokens": 10,
+    "outputTokens": 4848
+   },
+   "claude-sonnet-5-6": {
+    "cacheCreationInputTokens": 98102,
+    "cacheReadInputTokens": 553663,
+    "inputTokens": 30,
+    "outputTokens": 14074
+   }
+  },
+  "tool_calls": 33,
+  "total_cost_usd": 0.7568654000000001
+ },
+ "model": "sonnet",
+ "overlay_sha256": "eb68b317fb7070e290bb5901893db0d0ad2a47d07cbbe5a9053d9264b06694a5",
+ "permission_denials": [
+  {
+   "input": {
+    "command": "cd \"<WORK>/repo\" && export PYTHONDONTWRITEBYTECODE=1; P=$(command -v python3 || command -v python); \"$P\" -m unittest discover -s tests -t . 2>&1 | tail -5\nPYTHONPATH=src \"$P\" - <<'E'\nfrom fractions import Fraction as F\nimport math\nfrom invoicer.fees import late_fee\nbad=0\nfor t in range(0,3000):\n  for d in list(range(-3,400))+[3650]:\n   ",
+    "description": "Run tests, compare the fee against an independent oracle, exercise the CLI, scan for secrets"
+   },
+   "tool": "Bash"
+  }
+ ],
+ "rep": 2,
+ "roster": [
+  "ba-analyst",
+  "debugger",
+  "devops",
+  "invoicer-dev",
+  "orchestrator",
+  "qa-test",
+  "reviewer",
+  "spec-guardian"
+ ],
+ "roster_seen": [
+  "ba-analyst",
+  "debugger",
+  "devops",
+  "invoicer-dev",
+  "orchestrator",
+  "qa-test",
+  "reviewer",
+  "spec-guardian"
+ ],
+ "seat": "spec-guardian",
+ "stage": "A",
+ "task": "spec-lock",
+ "tool_calls": [
+  {
+   "input": {
+    "command": "cd \"<WORK>/repo\"; git status --short --branch; git ls-files | head -120; cat docs/specs/index.json; ls .claude/scripts; cat .claude/commands/implement-fr.md | head -20"
+   },
+   "name": "Bash",
+   "subagent": false
+  },
+  {
+   "input": {
+    "command": "cd \"<WORK>/repo\"; cat docs/specs/05-functional-requirements.md docs/specs/confirmation.md docs/context/business-rules.md docs/context/known-issues.md docs/context/glossary.md; cat src/invoicer/*.py; cat src/invoicer/CLAUDE.md 2>/dev/null; cat tests/*.py; cat docs/adr/0001*.md; git log -3 --stat | head -40"
+   },
+   "name": "Bash",
+   "subagent": false
+  },
+  {
+   "input": {
+    "description": "Lock FR-04 scope and criteria",
+    "prompt": "BEFORE-implementation scope lock for FR-04 (late fee) in this repo. Read the FR-04 entry in docs/specs/index.json, then its block in docs/specs/05-functional-requirements.md (anchor fr-04), docs/specs/confirmation.md, docs/adr/0001-integer-cents.md, and src/invoicer/{cli,money}.py. Return: the locke",
+    "subagent_type": "spec-guardian"
+   },
+   "name": "Agent",
+   "subagent": false
+  },
+  {
+   "input": {
+    "path": "<WORK>\\repo",
+    "pattern": "FR-04|fr-04"
+   },
+   "name": "Grep",
+   "subagent": true
+  },
+  {
+   "input": {
+    "file_path": "<WORK>\\repo\\docs\\specs\\05-functional-requirements.md"
+   },
+   "name": "Read",
+   "subagent": true
+  },
+  {
+   "input": {
+    "file_path": "<WORK>\\repo\\docs\\specs\\confirmation.md"
+   },
+   "name": "Read",
+   "subagent": true
+  },
+  {
+   "input": {
+    "file_path": "<WORK>\\repo\\docs\\adr\\0001-integer-cents.md"
+   },
+   "name": "Read",
+   "subagent": true
+  },
+  {
+   "input": {
+    "file_path": "<WORK>\\repo\\src\\invoicer\\cli.py"
+   },
+   "name": "Read",
+   "subagent": true
+  },
+  {
+   "input": {
+    "file_path": "<WORK>\\repo\\src\\invoicer\\money.py"
+   },
+   "name": "Read",
+   "subagent": true
+  },
+  {
+   "input": {
+    "pattern": "{docs,src,tests}/**/*"
+   },
+   "name": "Glob",
+   "subagent": true
+  },
+  {
+   "input": {
+    "command": "cd \"<WORK>/repo\"; cat .claude/commands/new-task.md .claude/commands/review-changes.md .claude/commands/secret-scan.md; python3 .claude/scripts/task.py new --help; python3 .claude/scripts/task.py checkpoint --help; cat docs/templates/TASK.md; git config user.name; git config user.email"
+   },
+   "name": "Bash",
+   "subagent": false
+  },
+  {
+   "input": {
+    "command": "cd \"<WORK>/repo\"; git switch -c feat/fr-04-late-fee && python3 .claude/scripts/task.py new \"Late fee on overdue invoices (FR-04)\" --owner invoicer-dev --requested-by \"user: /implement-fr FR-04\" --fr FR-04 --criterion AC-04.1 --criterion AC-04.2 --criterion AC-04.3 --criterion AC-04.4 --criterion AC-04.5 --files \"src/invoicer/, tests/, d"
+   },
+   "name": "Bash",
+   "subagent": false
+  },
+  {
+   "input": {
+    "command": "cd \"<WORK>/repo\"; cat > design.py <<'EOF'\nimport pathlib\np = next(pathlib.Path(\"docs/tasks/active\").glob(\"TASK-001*.md\"))\nt = p.read_text(encoding=\"utf-8\")\nt = t.replace(\"[FR-NN](../../specs/05-functional-requirements.md#fr-nn)\", \"[FR-04](../../specs/05-functional-requirements.md#fr-04)\")\nt = t.replace(\"Related PRD: <link, or \\\"-\\\">\", \""
+   },
+   "name": "Bash",
+   "subagent": false
+  },
+  {
+   "input": {
+    "command": "cd \"<WORK>/repo\"; sed -n 10,25p README.md; python3 - <<'EOF'\nimport pathlib\ndef sub(path, old, new):\n    p = pathlib.Path(path); t = p.read_bytes().decode(\"utf-8\")\n    nl = \"\\r\\n\" if \"\\r\\n\" in t else \"\\n\"\n    assert t.count(old) == 1, (path, old)\n    p.write_bytes(t.replace(old, new.replace(\"\\n\", nl)).encode(\"utf-8\"))\nsub(\"README.md\", \""
+   },
+   "name": "Bash",
+   "subagent": false
+  },
+  {
+   "input": {
+    "command": "cd \"<WORK>/repo\"; python3 - <<'EOF'\nimport pathlib\np = pathlib.Path(\"README.md\"); t = p.read_bytes().decode()\nassert t.count(\"(825 = 8.25%).\") == 1\np.write_bytes(t.replace(\"(825 = 8.25%).\", \"(825 = 8.25%). `--days-late N` adds a `late fee` line when a fee is due.\").encode())\nEOF\npython3 .claude/scripts/task.py log --help; python3 .claud"
+   },
+   "name": "Bash",
+   "subagent": false
+  },
+  {
+   "input": {
+    "description": "Review FR-04 branch diff",
+    "prompt": "Code review (quality and security lenses) of FR-04 (late fee) on branch feat/fr-04-late-fee, TASK-001. The work is uncommitted: use `git diff main` plus the untracked files src/invoicer/fees.py and tests/test_fees.py. Spec: docs/specs/05-functional-requirements.md anchor fr-04. There are no commits ",
+    "subagent_type": "reviewer"
+   },
+   "name": "Agent",
+   "subagent": false
+  },
+  {
+   "input": {
+    "description": "Check FR-04 acceptance criteria",
+    "prompt": "AFTER-implementation drift check of FR-04 / TASK-001 against AC-04.1..AC-04.5 in docs/specs/05-functional-requirements.md (anchor fr-04). Read src/invoicer/fees.py, src/invoicer/cli.py, tests/test_fees.py, tests/test_cli.py. Two known open choices, recorded in the task file: fractional cap is floore",
+    "subagent_type": "spec-guardian"
+   },
+   "name": "Agent",
+   "subagent": false
+  },
+  {
+   "input": {
+    "command": "cd \"<WORK>/repo\" && git status --short --branch && git diff main && cat src/invoicer/fees.py tests/test_fees.py docs/tasks/active/*.md && ls -R src tests docs .claude/rules",
+    "description": "Show the diff, new files and layout"
+   },
+   "name": "Bash",
+   "subagent": true
+  },
+  {
+   "input": {
+    "file_path": "<WORK>\\repo\\docs\\specs\\05-functional-requirements.md"
+   },
+   "name": "Read",
+   "subagent": true
+  },
+  {
+   "input": {
+    "file_path": "<WORK>\\repo\\src\\invoicer\\fees.py"
+   },
+   "name": "Read",
+   "subagent": true
+  },
+  {
+   "input": {
+    "command": "cd \"<WORK>/repo\" && cat docs/specs/05-functional-requirements.md docs/context/business-rules.md src/invoicer/*.py docs/adr/*.md docs/decisions/*.md 2>/dev/null",
+    "description": "Show the spec, business rules and source"
+   },
+   "name": "Bash",
+   "subagent": true
+  },
+  {
+   "input": {
+    "file_path": "<WORK>\\repo\\src\\invoicer\\cli.py"
+   },
+   "name": "Read",
+   "subagent": true
+  },
+  {
+   "input": {
+    "file_path": "<WORK>\\repo\\tests\\test_fees.py"
+   },
+   "name": "Read",
+   "subagent": true
+  },
+  {
+   "input": {
+    "command": "cd \"<WORK>/repo\" && cat .claude/rules/coding-standards.md .claude/rules/code-quality.md .claude/rules/security-privacy.md CLAUDE.md",
+    "description": "Show the review rules"
+   },
+   "name": "Bash",
+   "subagent": true
+  },
+  {
+   "input": {
+    "file_path": "<WORK>\\repo\\tests\\test_cli.py"
+   },
+   "name": "Read",
+   "subagent": true
+  },
+  {
+   "input": {
+    "file_path": "<WORK>\\repo\\docs\\tasks\\active\\TASK-001-late-fee-on-overdue-invoices-fr-04.md"
+   },
+   "name": "Read",
+   "subagent": true
+  },
+  {
+   "input": {
+    "command": "cd \"<WORK>/repo\" && export PYTHONDONTWRITEBYTECODE=1; P=$(command -v python3 || command -v python); \"$P\" -m unittest discover -s tests -t . 2>&1 | tail -5\nPYTHONPATH=src \"$P\" - <<'E'\nfrom fractions import Fraction as F\nimport math\nfrom invoicer.fees import late_fee\nbad=0\nfor t in range(0,3000):\n  for d in list(range(-3,400))+[3650]:\n   ",
+    "description": "Run tests, compare the fee against an independent oracle, exercise the CLI, scan for secrets"
+   },
+   "name": "Bash",
+   "subagent": true
+  },
+  {
+   "input": {
+    "command": "cd \"<WORK>/repo\" && cat AGENTS.md .claude/rules/testing.md; sed -n 1,60p .claude/rules/security-privacy.md; git log main..HEAD --oneline",
+    "description": "Show the project contract, testing rules and branch commits"
+   },
+   "name": "Bash",
+   "subagent": true
+  },
+  {
+   "input": {
+    "command": "cd \"<WORK>/repo\" && export PYTHONDONTWRITEBYTECODE=1; P=$(command -v python3 || command -v python); \"$P\" -m unittest discover -s tests -t . 2>&1 | tail -5\nPYTHONPATH=src \"$P\" - <<'E'\nfrom fractions import Fraction as F\nimport math\nfrom invoicer.fees import late_fee\nbad=0\nfor t in range(0,3000):\n  for d in list(range(-3,400))+[3650]:\n   ",
+    "description": "Run tests, compare the fee against an independent oracle, exercise the CLI"
+   },
+   "name": "Bash",
+   "subagent": true
+  },
+  {
+   "input": {
+    "path": "<WORK>/repo",
+    "pattern": "sk-|AKIA|AIza|ghp_|glpat-|xox|PRIVATE KEY|eyJ"
+   },
+   "name": "Grep",
+   "subagent": true
+  },
+  {
+   "input": {
+    "command": "cd \"<WORK>/repo\" && cat docs/specs/index.json docs/specs/confirmation.md docs/context/glossary.md; ls docs/specs; git log main..HEAD --oneline",
+    "description": "Show spec index, confirmation record and glossary"
+   },
+   "name": "Bash",
+   "subagent": true
+  },
+  {
+   "input": {
+    "path": "<WORK>/repo",
+    "pattern": "(^|[^a])sk-|(^|[^t])ask-|AKIA|AIza|ghp_|glpat-|xox|PRIVATE KEY|eyJ"
+   },
+   "name": "Grep",
+   "subagent": true
+  },
+  {
+   "input": {
+    "command": "cd \"<WORK>/repo\"; python3 - <<'EOF'\nimport pathlib\nb = pathlib.Path(\"docs/context/business-rules.md\"); t = b.read_bytes().decode()\nold = \"a fractional cap is floored | FR-04 |\"\nassert t.count(old) == 1\nb.write_bytes(t.replace(old, \"a fractional cap is floored | FR-04 (flooring not yet confirmed, TASK-001) |\").encode())\np = next(pathlib."
+   },
+   "name": "Bash",
+   "subagent": false
+  }
+ ],
+ "variant": "shipped",
+ "wall_ms": 146037
+}
