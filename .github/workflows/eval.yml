@@ -213,6 +213,22 @@ jobs:
       - name: A harness without GitHub Projects sync carries none of it
         run: python scripts/check_gh_sync_absent.py
 
+      # The gate runner a harness ships decides PROVEN, DEAD, RED or SKIP for a user's pipeline.
+      # Its self-test drives each verdict with a stand-in tool, so it needs nothing installed.
+      - name: The generated gate runner must call a dead gate dead
+        run: python harness-bootstrap/assets/scripts/gates.py --self-test
+
+      # Pipeline gates are opt-in, and off means absent. On, a scaffold may differ from the same
+      # one without the flags by the CI files alone, and pruning must restore it byte for byte.
+      - name: A harness without pipeline gates carries none of them
+        run: python scripts/check_ci_absent.py
+
+      # Every generated gate must go red on its planted defect. The runner image carries Go and
+      # Rust, so those stacks are proven here; a stack whose linters are absent is a named SKIP,
+      # because no job in this repository installs a tool to run a gate.
+      - name: Generated gates must fail on a planted defect
+        run: python scripts/check_gates_prove.py
+
   guardrails:
     name: guardrail eval (both hook flavors)
     needs: scope

@@ -1,0 +1,141 @@
+# The pipeline gates of this repository. Installed only when "Pipeline and gates" was chosen.
+# Every command lives in .claude/gates.json; each job below sets up one stack's toolchain and
+# runs that stack's gates through .claude/scripts/gates.py, so this file and the local runner
+# never disagree. Change a gate there, not here.
+#
+# The weekly scheduled run does not run the gates, it PROVES them: each gate must pass on the
+# tree and fail with its known-bad fixture planted. A gate that a config change has quietly
+# neutralised turns this run red within a week instead of looking like a clean codebase forever.
+#
+# Read-only on purpose: the token can read the code and nothing else, no step names a secret, and
+# a pull request from a fork runs with the same rights. Deployment is not here.
+name: gates
+on:
+  push:
+    branches: ["{{DEFAULT_BRANCH}}"]
+  pull_request:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: gates-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  any:
+    name: secrets and SAST
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.x"
+      # Versions come from the currency rule at setup (the release each project published),
+      # and the gitleaks archive is checked against the checksums file of that same release.
+      - name: Install gitleaks and semgrep
+        env:
+          GITLEAKS_VERSION: "{{GITLEAKS_VERSION}}"
+          SEMGREP_VERSION: "{{SEMGREP_VERSION}}"
+        run: |
+          v="${GITLEAKS_VERSION#v}"
+          base="https://github.com/gitleaks/gitleaks/releases/download/v$v"
+          curl -fsSLo gitleaks.tar.gz "$base/gitleaks_${v}_linux_x64.tar.gz"
+          curl -fsSLo checksums.txt "$base/gitleaks_${v}_checksums.txt"
+          grep " gitleaks_${v}_linux_x64.tar.gz\$" checksums.txt | sed "s/gitleaks_${v}_linux_x64.tar.gz/gitleaks.tar.gz/" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf gitleaks.tar.gz -C "$RUNNER_TEMP/bin" gitleaks
+          rm gitleaks.tar.gz checksums.txt
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          python -m pip install --disable-pip-version-check "semgrep==${SEMGREP_VERSION#v}"
+      - name: Gates (prove on the weekly run)
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "schedule" ]; then verb=prove; else verb=run; fi
+          python3 .claude/scripts/gates.py "$verb" --require --stack any
+{{#IF_CI_TS}}
+  ts:
+    name: TypeScript
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: lts/*
+      - name: Install the project and its dev tools
+        working-directory: "{{CI_TS_DIR}}"
+        run: |
+          {{CI_TS_INSTALL}}
+      - name: Gates (prove on the weekly run)
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "schedule" ]; then verb=prove; else verb=run; fi
+          python3 .claude/scripts/gates.py "$verb" --require --stack ts
+{{/IF_CI_TS}}{{#IF_CI_PY}}
+  python:
+    name: Python
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.x"
+      - name: Install the project and its dev tools
+        working-directory: "{{CI_PY_DIR}}"
+        run: |
+          {{CI_PY_INSTALL}}
+      - name: Gates (prove on the weekly run)
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "schedule" ]; then verb=prove; else verb=run; fi
+          python3 .claude/scripts/gates.py "$verb" --require --stack python
+{{/IF_CI_PY}}{{#IF_CI_GO}}
+  go:
+    name: Go
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: "{{CI_GO_DIR}}/go.mod"
+      - name: Gates (prove on the weekly run)
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "schedule" ]; then verb=prove; else verb=run; fi
+          python3 .claude/scripts/gates.py "$verb" --require --stack go
+{{/IF_CI_GO}}{{#IF_CI_RUST}}
+  rust:
+    name: Rust
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable
+        with:
+          toolchain: stable
+          components: clippy, rustfmt
+      - name: Gates (prove on the weekly run)
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "schedule" ]; then verb=prove; else verb=run; fi
+          python3 .claude/scripts/gates.py "$verb" --require --stack rust
+{{/IF_CI_RUST}}
