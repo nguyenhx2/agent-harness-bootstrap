@@ -5,6 +5,56 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 Every release ships installable `.zip` artifacts with a `VERSION` file inside each skill. See
 [`docs/RELEASING.md`](docs/RELEASING.md).
 
+## v2.0.0
+
+A desktop app for the viewer, one reviewer for a new harness, and one graph scanner. Three things
+that 1.x did are gone or changed, so read "Upgrading from 1.x" before you update.
+
+### Added
+
+- **`harness-view-app`, a native desktop window** (Rust and Slint), shipped beside the command line.
+  Pages: Harness (Flow and Graph, file preview, toggles, editors), Assess, Plan, Maps, Activity,
+  Operations, Skills, Settings and About. English and Japanese.
+- **Signed self-update with rollback.** The app and `harness-view update` accept only a release
+  manifest signed with the project's key, check size and SHA-256, and keep the previous version.
+- **A Windows per-user installer and a portable archive per platform,** next to the plain archives.
+  There is no macOS `.app` bundle and no Linux AppImage.
+- **Activity, opt-in per repository,** reads the harness state, Claude Code transcripts and a hook
+  log the shipped hooks write only while it is switched on.
+
+### Changed
+
+- **A new code harness installs one seat, the read-only `reviewer`.** The orchestrator and the
+  other seats are the opt-in `team_pack`; `split_review` asks for the two review seats without it.
+  Their duties moved to `/spec-lock`, the `debug` skill and the `ci.md` rule.
+  [`roster.md`](harness-bootstrap/reference/roster.md).
+- **`merge_gate` needs `team_pack`.**
+- **`harness-view scan` is the only writer of the harness graph.** No agent or hook needs the graph,
+  and it is no longer refreshed on each harness edit.
+- **`/spec-lock` and the `checker` seat need the typed phrase to be switched off.**
+
+### Fixed
+
+- **A new harness was scored 97 instead of 100** because three commands mention `spec-check.py`
+  conditionally. 1.25.0 had the same defect.
+
+### Removed
+
+- **`harness-view serve` and the web page.** A bare `harness-view` no longer starts anything either.
+- **The Python graph scanner, `harness-graph.py`.**
+
+### Upgrading from 1.x
+
+| Breaking change | What to do |
+|---|---|
+| `harness-view serve` and a bare `harness-view` print one line and exit 2 | Start `harness-view-app <path>`. Take `serve` out of scripts; use `scan`, `assess` or `watch` there |
+| No browser access over a forwarded port (SSH, devcontainer, Codespaces) | Use `scan`, `watch`, `assess [--json]` and `rubric` on that machine |
+| `harness-graph.py` is no longer shipped and the graph is not refreshed on harness edits | Re-run the scaffold or `/harness-update`; it lists the leftover as RETIRED and deletes nothing. Point whatever called it at `harness-view scan`, then delete it |
+| A new harness has one seat, not the full team | Add `team_pack` to the flags in `vars.json` for the named seats, or `split_review` for two review seats |
+| An existing harness is treated as `team_pack` and keeps every seat | Nothing is required. To move to one reviewer, run `/harness-update` and take `--prune team_pack` (`team_pack,merge_gate` with the merge gate), as a dry run first |
+| `merge_gate` without `team_pack` is refused | Add `team_pack`, or drop `merge_gate` and merge yourself |
+| Switching off `/spec-lock` or the `checker` seat needs `disable <name>` | Pass `--confirm "disable <name>"`, or type the phrase in the app |
+
 ## v1.25.0
 
 Less loaded, less run, and gates that prove themselves. The review checklists move to the reviewer,
