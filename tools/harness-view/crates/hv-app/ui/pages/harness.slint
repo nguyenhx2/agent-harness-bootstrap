@@ -4,8 +4,7 @@
 // nodes are reachable as a plain list. Data comes from hv_core::view::harness through
 // `HarnessState`; nothing here decides anything.
 
-import { ListView, LineEdit, Spinner, Palette } from "std-widgets.slint";
-import { ScrollThumb } from "../common/scroll.slint";
+import { LineEdit, Spinner, Palette } from "std-widgets.slint";
 import { Theme, InputMode } from "../common/theme.slint";
 import { PageHeader } from "../common/card.slint";
 import { Btn, ActBtn } from "../common/button.slint";
@@ -20,6 +19,7 @@ import { GraphNodeData, GraphEdgeData, GraphLabelData, GraphLiveData, GraphLook 
 import { GraphColumnData } from "../graph/heading.slint";
 import { GraphKeyRow } from "../graph/key.slint";
 import { GraphLegendData, LegendChip } from "../graph/legend.slint";
+import { FileTree, FileRow, FileColumns } from "../parts/filetree.slint";
 import { DetailPane } from "../parts/detail.slint";
 
 export struct GraphListRow {
@@ -60,7 +60,12 @@ export global HarnessState {
     // A development run's picture of an open menu (dev.rs).
     in property <string> open-now;
     in property <bool> list-mode;
-    in property <[GraphListRow]> list;
+    // The rows of the list, the widths of its columns, the row of the selected node (-1: none), and
+    // whether it is grouped by kind and not by folder.
+    in property <[FileRow]> list;
+    in property <FileColumns> list-columns;
+    in property <int> list-at: -1;
+    in property <bool> list-by-kind;
     in property <string> search;
     in property <[GraphListRow]> matches;
     in property <int> match-count;
@@ -95,6 +100,10 @@ export global HarnessState {
     // Fold every type into one card, or open them all.
     callback fold-all(bool);
     callback show-list(bool);
+    // "folder" or "kind".
+    callback group-list(string);
+    // Open or close a group of the list.
+    callback open-group(string, bool);
     // Column width of Latin text, of a capital letter, of a wide character (layout::Metrics).
     callback metrics(float, float, float);
     callback moved(string, float, float);
@@ -104,7 +113,7 @@ export global HarnessState {
     callback open-repo();
 }
 
-// One node in the plain list and in the search results.
+// One node in the search results over the graph.
 component NodeRow inherits Rectangle {
     in property <GraphListRow> item;
     callback picked();
@@ -375,6 +384,32 @@ export component HarnessPage inherits Rectangle {
                     }
                 }
             }
+            if HarnessState.list-mode: HorizontalLayout {
+                spacing: 2px;
+                horizontal-stretch: 0;
+                Text {
+                    text: @tr("Group by");
+                    color: Theme.muted-text;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+                FilterChip {
+                    text: @tr("Folder");
+                    no-count: true;
+                    selected: !HarnessState.list-by-kind;
+                    clicked => {
+                        HarnessState.group-list("folder");
+                    }
+                }
+                FilterChip {
+                    text: @tr("Kind");
+                    no-count: true;
+                    selected: HarnessState.list-by-kind;
+                    clicked => {
+                        HarnessState.group-list("kind");
+                    }
+                }
+            }
             HorizontalLayout {
                 spacing: 8px;
                 horizontal-stretch: 1;
@@ -497,24 +532,18 @@ export component HarnessPage inherits Rectangle {
                         HarnessState.viewport(x, y, w, h, z);
                     }
                 }
-                if HarnessState.list-mode: Rectangle {
-                    border-radius: Theme.radius-card;
-                    border-width: 1px;
-                    border-color: Theme.card-border;
-                    nodes-list := ListView {
-                        for row in HarnessState.list: NodeRow {
-                            item: row;
-                            picked => {
-                                root.open(row.id);
-                            }
-                        }
+                if HarnessState.list-mode: FileTree {
+                    rows: HarnessState.list;
+                    columns: HarnessState.list-columns;
+                    at: HarnessState.list-at;
+                    open-group(key, on) => {
+                        HarnessState.open-group(key, on);
                     }
-                    ScrollThumb {
-                        width: 100%;
-                        height: 100%;
-                        content: nodes-list.content-height;
-                        page: nodes-list.visible-height;
-                        offset: nodes-list.content-y;
+                    picked(id) => {
+                        root.open(id);
+                    }
+                    find => {
+                        search.focus();
                     }
                 }
                 // Search results over the canvas, top left.

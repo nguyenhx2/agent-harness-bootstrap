@@ -17,8 +17,9 @@ use crate::config::{Config, RepoPrefs};
 use crate::i18n::{tr, trf};
 use crate::layout::{
     self, Arrangement, CLUSTER_PREFIX, Dir, GraphInput, How, InEdge, InNode, LABEL_MAX_COLS, Layout, LineStyle, LiveMark, Metrics,
-    Scene,
+    Scene, text_width,
 };
+use super::tree::{self, Folds, Leaf, TreeRow};
 use crate::model::{EdgeType, Graph, NodeKind};
 use crate::snapshot::Snapshot;
 use crate::{paths, store};
@@ -45,8 +46,12 @@ pub enum Msg {
     FoldColumn(u32, bool),
     /// Fold every kind into one card with a count, or open them all (saved per repository).
     FoldAll(bool),
-    /// The plain list instead of the canvas.
+    /// The list instead of the canvas.
     ShowList(bool),
+    /// Group the list by "folder" or by "kind" (saved for every repository).
+    GroupList(String),
+    /// Open or close a group of the list by its `TreeRow::key` (saved per repository).
+    OpenGroup(String, bool),
     /// The window is too narrow for three columns of a graph: the list is what opens.
     Narrow(bool),
     /// The font as the page measured it.
@@ -179,8 +184,11 @@ pub struct View {
     /// The nodes the filter leaves, inside a folded card or not.
     pub shown_nodes: usize,
     pub list_mode: bool,
-    /// Every shown node, for the plain list; filled only in list mode.
-    pub list: Vec<ListRow>,
+    /// The rows of the list, grouped by folder or by kind; filled only in list mode.
+    pub list: Vec<TreeRow>,
+    /// Grouped by kind, not by folder.
+    pub list_by_kind: bool,
+    pub list_columns: ListColumns,
     pub search: String,
     /// The first `MAX_MATCHES` search results.
     pub matches: Vec<ListRow>,
@@ -196,6 +204,78 @@ pub struct View {
     pub hidden_nodes: usize,
     /// Why the last rebuild failed, when the data shown is from the build before.
     pub diagnostics: Vec<String>,
+}
+
+/// How wide the columns of the list are, in units of the node font at zoom 1 (`NODE_FONT_PX`): the
+/// longest name with its indent, kind and badge on any row.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct ListColumns {
+    pub name: f32,
+    /// How deep the row with the longest name is.
+    pub depth: usize,
+    pub kind: f32,
+    pub state: f32,
+}
+
+/// One level of the tree, in the same units: `ui/parts/filetree.slint` draws 16 px at a font of 14.
+const LEVEL: f32 = 14.0;
+
+fn list_columns(rows: &[TreeRow], m: &Metrics) -> ListColumns {
+    let mut c = ListColumns::default();
+    for r in rows {
+        // The gap before the note, in a font a little smaller than the name's.
+        let note = if r.note.is_empty() { 0.0 } else { 8.0 + text_width(&r.note, m) };
+        let number = if r.folder { 8.0 + text_width(&r.count.to_string(), m) } else { 0.0 };
+        let w = text_width(&r.name, m) + note + number;
+        if w + LEVEL * r.depth as f32 > c.name + LEVEL * c.depth as f32 {
+            (c.name, c.depth) = (w, r.depth);
+        }
+        if !r.folder {
+            c.kind = c.kind.max(text_width(&r.kind_label, m));
+            c.state = c.state.max(text_width(&r.badge, m));
+        }
+    }
+    c
+}
+
+/// The nodes the filter leaves, as the list reads them.
+fn leaves(all: &GraphInput, model: &Graph) -> Vec<Leaf> {
+    let file: BTreeMap<&str, &str> = model.nodes.iter().filter_map(|n| Some((n.id.as_str(), n.file.as_deref()?))).collect();
+    let ends: BTreeSet<(usize, usize)> = all.edges.iter().map(|e| (e.from, e.to)).collect();
+    let mut links = vec![(0, 0); all.nodes.len()];
+    for (from, to) in ends {
+        links[from].1 += 1;
+        links[to].0 += 1;
+    }
+    let leaf = |(n, links): (&InNode, (usize, usize))| Leaf {
+        id: n.id.clone(),
+        path: file.get(n.id.as_str()).map(|f| f.to_string()),
+        label: if n.full.is_empty() { n.label.clone() } else { n.full.clone() },
+        kind: n.kind.clone(),
+        kind_label: kind_label(&n.kind),
+        badge: n.badge.clone(),
+        tone: n.tone.clone(),
+        disabled: n.disabled,
+        order: n.fixed_order.then(|| n.order.clone()),
+        links,
+    };
+    all.nodes.iter().zip(links).map(leaf).collect()
+}
+
+/// The rows of the list of `leaves`.
+fn list_rows(leaves: &[Leaf], by_kind: bool, query: &str, folds: Folds, selected: &str) -> Vec<TreeRow> {
+    if !by_kind {
+        return tree::by_folder(leaves, query, folds, selected);
+    }
+    let mut kinds: Vec<&str> = LEGEND_ORDER.to_vec();
+    for l in leaves {
+        if !kinds.contains(&l.kind.as_str()) {
+            kinds.push(&l.kind);
+        }
+    }
+    kinds.sort_by_key(|k| flow_column(k));
+    let kinds: Vec<(String, String)> = kinds.into_iter().map(|k| (k.to_string(), kind_label(k))).collect();
+    tree::by_kind(leaves, &kinds, query, folds, selected)
 }
 
 pub struct Page;
@@ -661,6 +741,9 @@ pub struct Look<'a> {
     pub search: &'a str,
     pub hovered: &'a str,
     pub list: bool,
+    /// The list is grouped by kind, and which of its groups are closed or opened.
+    pub by_kind: bool,
+    pub folds: Folds<'a>,
     pub viewport: layout::Viewport,
     pub metrics: Metrics,
     /// `Config::graph_all_lines`.
@@ -740,12 +823,7 @@ pub fn render(p: &Prepared, look: &Look) -> View {
     let selected_box = p.input.find(selected).and_then(|i| drawn.nodes.get(i)).map_or([0.0; 4], |b| [b.x, b.y, b.w, b.h]);
     let hidden_nodes = look.model.nodes.iter().filter(|n| look.hidden.contains(n.kind.as_str())).count();
     let list = if look.list {
-        let mut idx: Vec<usize> = (0..p.all.nodes.len()).collect();
-        idx.sort_by(|&a, &b| {
-            let (na, nb) = (&p.all.nodes[a], &p.all.nodes[b]);
-            flow_column(&na.kind).cmp(&flow_column(&nb.kind)).then_with(|| na.order.cmp(&nb.order))
-        });
-        idx.into_iter().map(|i| row(i, selected)).collect()
+        list_rows(&leaves(&p.all, look.model), look.by_kind, look.search, look.folds, selected)
     } else {
         Vec::new()
     };
@@ -786,6 +864,8 @@ pub fn render(p: &Prepared, look: &Look) -> View {
         can_collapse: !open.is_empty(),
         shown_nodes: p.all.nodes.len(),
         list_mode: look.list,
+        list_columns: list_columns(&list, &look.metrics),
+        list_by_kind: look.by_kind,
         list,
         search: look.search.to_string(),
         match_count,
@@ -891,6 +971,29 @@ impl State {
         folded_kinds(&p, &snap.model, self.how(&p, env).rows)
     }
 
+    /// Open the groups that hide the selected node from the list, if the list is what shows.
+    fn reveal(&self, snap: &Snapshot, env: &Env) {
+        if self.selected.is_empty() || !self.list.unwrap_or(self.narrow) {
+            return;
+        }
+        let p = prefs(env, &snap.root);
+        let all = input_from(&snap.graph, &snap.model, &hidden_of(&p, self));
+        let leaves = leaves(&all, &snap.model);
+        let folds = Folds { collapsed: &p.collapsed_folders, expanded: &p.expanded_folders };
+        for by_kind in [false, true] {
+            if list_rows(&leaves, by_kind, "", folds, &self.selected).iter().any(|r| r.selected) {
+                continue;
+            }
+            let keys = tree::holders(&leaves, &self.selected).into_iter().filter(|k| (tree::is_kind(k)) == by_kind);
+            save_prefs(&snap.root, |p| {
+                for k in keys {
+                    p.collapsed_folders.remove(&k);
+                    p.expanded_folders.insert(k);
+                }
+            });
+        }
+    }
+
     /// The prepared layout for `snap` under the current preferences, built or from the cache.
     fn prepared(&self, snap: &Snapshot, env: &Env) -> Prepared {
         let p = prefs(env, &snap.root);
@@ -963,6 +1066,7 @@ impl PageView for Page {
                     state.centre = id.clone();
                 }
                 state.selected = id;
+                state.reveal(snap, env);
             }
             Msg::Step(dir) => {
                 let p = state.prepared(snap, env);
@@ -1029,7 +1133,21 @@ impl PageView for Page {
                     state.selected.clear();
                 }
             }
-            Msg::ShowList(on) => state.list = Some(on),
+            Msg::ShowList(on) => {
+                state.list = Some(on);
+                state.reveal(snap, env);
+            }
+            Msg::GroupList(by) => {
+                let by = if by == "kind" { "kind" } else { "folder" };
+                if let Err(e) = Config::update(|c| c.list_by = by.into()) {
+                    crate::log::warn(format!("save preferences: {e}"));
+                }
+            }
+            Msg::OpenGroup(key, open) => save_prefs(&snap.root, |p| {
+                let (into, from) = if open { (&mut p.expanded_folders, &mut p.collapsed_folders) } else { (&mut p.collapsed_folders, &mut p.expanded_folders) };
+                from.remove(&key);
+                into.insert(key);
+            }),
             Msg::Narrow(on) => state.narrow = on,
             Msg::Metrics(m) => {
                 if m.cell.is_finite() && m.upper.is_finite() && m.wide.is_finite() && m.cell > 1.0 && m.upper > 1.0 && m.wide > 1.0 {
@@ -1088,6 +1206,8 @@ impl PageView for Page {
             search: &state.search,
             hovered: &state.hovered,
             list: state.list.unwrap_or(state.narrow),
+            by_kind: env.config.list_by == "kind",
+            folds: Folds { collapsed: &prefs.collapsed_folders, expanded: &prefs.expanded_folders },
             viewport: env.viewport,
             metrics: state.metrics,
             all_lines: env.config.graph_all_lines,
@@ -1131,6 +1251,8 @@ impl PageView for Page {
             ("selected", || preset(FIXTURE, &PresetOpts { selected: "agent:app-dev", ..PresetOpts::default() })),
             ("search", || preset(FIXTURE, &PresetOpts { search: "review", ..PresetOpts::default() })),
             ("list", || preset(FIXTURE, &PresetOpts { list: true, selected: "hook:protect-secrets", ..PresetOpts::default() })),
+            ("tree", || preset(&large_graph().to_string(), &PresetOpts { list: true, selected: "skill:load-testing", ..PresetOpts::default() })),
+            ("tree-kind", || preset(&large_graph().to_string(), &PresetOpts { list: true, by_kind: true, selected: "skill:load-testing", ..PresetOpts::default() })),
             ("filtered", || preset(FIXTURE, &PresetOpts { hidden: &["instruction", "module", "script"], ..PresetOpts::default() })),
             ("hidden-all", || preset(FIXTURE, &PresetOpts { hidden: &LEGEND_ORDER, ..PresetOpts::default() })),
             ("kit", || preset(KIT_FIXTURE, &PresetOpts::default())),
@@ -1164,6 +1286,7 @@ struct PresetOpts<'a> {
     selected: &'a str,
     search: &'a str,
     list: bool,
+    by_kind: bool,
     hidden: &'a [&'a str],
     folded: bool,
     live: &'a [LiveMark],
@@ -1189,6 +1312,8 @@ fn preset(json: &str, o: &PresetOpts) -> View {
             search: o.search,
             hovered: "",
             list: o.list,
+            by_kind: o.by_kind,
+            folds: Folds { collapsed: &BTreeSet::new(), expanded: &BTreeSet::new() },
             viewport: o.viewport,
             metrics: Metrics::default(),
             all_lines: None,
@@ -1280,7 +1405,16 @@ pub fn large_graph() -> Value {
                 ("hook", _) => json!({"event": event, "blocking": k % 3 == 0}),
                 _ => json!({}),
             };
-            nodes.push(json!({"id": id, "type": kind, "label": name, "meta": meta}));
+            let bare = name.trim_start_matches('/');
+            let file = match kind {
+                "instruction" => json!(name),
+                "skill" => json!(format!(".claude/skills/{name}/SKILL.md")),
+                "settings" => json!(".claude/settings.json"),
+                "hook" => json!(format!(".claude/hooks/{name}.sh")),
+                "gate" | "human" => Value::Null,
+                _ => json!(format!(".claude/{kind}s/{bare}.md")),
+            };
+            nodes.push(json!({"id": id, "type": kind, "label": name, "file": file, "meta": meta}));
         }
         ids.insert(kind, of);
     }
@@ -1466,6 +1600,39 @@ mod tests {
         st.selected = "agent:planner".into();
         Page::update(&mut st, Msg::FoldColumn(flow_column("agent"), true), &snap, &env());
         assert_eq!((folded(&st, 561.0), st.selected.as_str()), (vec!["agent".to_string()], ""));
+    }
+
+    /// The list and the graph show the same selection: choosing a node in one opens the folders it is
+    /// in in the other, and what the user opens and closes is kept.
+    #[test]
+    fn the_list_follows_the_selection_and_keeps_its_folders() {
+        let sb = Sandbox::new();
+        let root = sb.repo("fixture");
+        let snap = SnapshotService::open(&root).unwrap().current();
+        let mut st = State::default();
+        let rows = |st: &State| Page::build(&snap, st, &env()).list;
+        assert!(rows(&st).is_empty(), "no list is built for the graph");
+        Page::update(&mut st, Msg::ShowList(true), &snap, &env());
+        let folder = rows(&st).into_iter().find(|r| r.folder && r.expanded && r.key.contains("hooks/")).expect("the hooks folder");
+        let hook = rows(&st).into_iter().find(|r| r.kind == "hook" && r.key == "hook:protect-secrets").expect("a hook");
+        assert!(hook.depth == folder.depth + 1 && hook.links.0 + hook.links.1 > 0);
+        Page::update(&mut st, Msg::OpenGroup(folder.key.clone(), false), &snap, &env());
+        let closed = rows(&State { list: Some(true), ..State::default() });
+        assert!(closed.iter().any(|r| r.key == folder.key && !r.expanded) && !closed.iter().any(|r| r.key == hook.key), "not kept");
+        Page::update(&mut st, Msg::ShowList(false), &snap, &env());
+        Page::update(&mut st, Msg::Select(hook.key.clone()), &snap, &env());
+        Page::update(&mut st, Msg::ShowList(true), &snap, &env());
+        assert!(rows(&st).iter().any(|r| r.key == hook.key && r.selected), "the selected node is not shown");
+        Page::update(&mut st, Msg::GroupList("kind".into()), &snap, &env());
+        let v = Page::build(&snap, &st, &env());
+        assert!(v.list_by_kind && v.list.iter().any(|r| r.folder && r.kind == "hook" && r.expanded));
+        assert!(v.list_columns.name > 0.0 && v.list_columns.kind > 0.0);
+        // The search leaves the rows that match, and the legend's filter holds here too.
+        Page::update(&mut st, Msg::Search("protect".into()), &snap, &env());
+        assert!(rows(&st).iter().all(|r| r.folder || r.key.contains("protect")));
+        Page::update(&mut st, Msg::Search(String::new()), &snap, &env());
+        Page::update(&mut st, Msg::ShowKind("hook".into(), false), &snap, &env());
+        assert!(!rows(&st).iter().any(|r| r.kind == "hook"));
     }
 
     #[test]

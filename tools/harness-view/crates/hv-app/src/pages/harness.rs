@@ -8,12 +8,13 @@ use crate::convert::{int, s, txt};
 use crate::state::{Rows, UiState};
 use crate::worker::Cmd;
 use crate::{
-    AppWindow, Dialogs, GraphColumnData, GraphEdgeData, GraphFit, GraphFitData, GraphFrame, GraphKeyRow, GraphLabelData, GraphLegendData, GraphListRow, GraphLiveData,
+    AppWindow, Dialogs, FileColumns, FileRow, GraphColumnData, GraphEdgeData, GraphFit, GraphFitData, GraphFrame, GraphKeyRow, GraphLabelData, GraphLegendData, GraphListRow, GraphLiveData,
     GraphNodeData, HarnessState,
     Selection,
 };
 use hv_core::layout::{CLUSTER_PREFIX, Dir, Frame, Metrics, Scene, Viewport};
 use hv_core::view::harness::{ListRow, Msg, Status, View};
+use hv_core::view::tree::TreeRow;
 use hv_core::view::Msg as PageMsg;
 use slint::ComponentHandle;
 use std::cell::RefCell;
@@ -98,7 +99,7 @@ impl SceneRows {
 struct HarnessRows {
     scene: SceneRows,
     legend: Rows<GraphLegendData>,
-    list: Rows<GraphListRow>,
+    list: Rows<FileRow>,
     columns: Rows<GraphColumnData>,
     matches: Rows<GraphListRow>,
 }
@@ -225,6 +226,10 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     let c = ctx.clone();
     g.on_show_list(move |on| c.send(msg(Msg::ShowList(on))));
     let c = ctx.clone();
+    g.on_group_list(move |by| c.send(msg(Msg::GroupList(by.to_string()))));
+    let c = ctx.clone();
+    g.on_open_group(move |key, open| c.send(msg(Msg::OpenGroup(key.to_string(), open))));
+    let c = ctx.clone();
     g.on_metrics(move |cell, upper, wide| c.send(msg(Msg::Metrics(Metrics { cell, upper, wide, ..Metrics::default() }))));
     let c = ctx.clone();
     g.on_moved(move |id, x, y| c.send(msg(Msg::Moved { id: id.to_string(), x, y })));
@@ -264,6 +269,28 @@ pub fn frame(f: &Frame) -> GraphFrame {
     GraphFrame { x: f.x, y: f.y, w: f.w, h: f.h, focus_x: f.focus.0, focus_y: f.focus.1 }
 }
 
+fn file_row(r: &TreeRow) -> FileRow {
+    FileRow {
+        depth: int(r.depth as i64),
+        folder: r.folder,
+        expanded: r.expanded,
+        key: s(&r.key),
+        name: txt(&r.name),
+        note: txt(&r.note),
+        full: txt(&r.full),
+        kind: s(&r.kind),
+        kind_label: txt(&r.kind_label),
+        badge: txt(&r.badge),
+        tone: s(&r.tone),
+        disabled: r.disabled,
+        count: int(r.count as i64),
+        links_in: int(r.links.0 as i64),
+        links_out: int(r.links.1 as i64),
+        selected: r.selected,
+        parent: int(r.parent as i64),
+    }
+}
+
 pub fn list_rows(rows: &[ListRow]) -> Vec<GraphListRow> {
     rows.iter()
         .map(|r| GraphListRow {
@@ -300,6 +327,9 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_can_collapse(v.can_collapse);
     g.set_selected_folded(v.selected_folded);
     g.set_list_mode(v.list_mode);
+    g.set_list_by_kind(v.list_by_kind);
+    let c = &v.list_columns;
+    g.set_list_columns(FileColumns { name: c.name, depth: int(c.depth as i64), kind: c.kind, state: c.state });
     g.set_search(s(&v.search));
     g.set_match_count(int(v.match_count as i64));
     g.set_selected(s(&v.selected));
@@ -342,9 +372,11 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
             })
             .collect();
         r.legend.sync(legend);
-        r.list.sync(list_rows(&v.list));
+        r.list.sync(v.list.iter().map(file_row).collect());
         r.matches.sync(list_rows(&v.matches));
     });
+    // After the rows: the list brings this one into view.
+    g.set_list_at(v.list.iter().position(|r| r.selected).map_or(-1, |i| int(i as i64)));
     // The fitted view follows a new repository, arrangement or filter, not every rebuild. Set
     // last, after the content size it fits.
     g.set_fit_key((v.fit_key as u32) as i32);

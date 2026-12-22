@@ -247,6 +247,11 @@ pub fn kind_key(kind: &str) -> String {
     format!(":{kind}")
 }
 
+/// Whether `key` is a group of `by_kind`, not of `by_folder`.
+pub fn is_kind(key: &str) -> bool {
+    key.starts_with(':') && key != NO_FILE
+}
+
 /// The keys of every group the node `id` is in, in both groupings: what must be open to see it.
 pub fn holders(leaves: &[Leaf], id: &str) -> Vec<String> {
     let Some(l) = leaves.iter().find(|l| l.id == id) else { return Vec::new() };

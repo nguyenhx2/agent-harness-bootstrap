@@ -604,6 +604,53 @@ fn the_graph_toolbar_works_and_leaves_the_graph_free() {
     }
 }
 
+/// The tree by keyboard: Right opens a folder or goes into it, Left closes it or goes to the one above,
+/// Up, Down, Home and End move, Enter and Space open a folder and choose a node.
+#[test]
+fn the_file_tree_works_from_the_keyboard() {
+    use hv_core::view::harness::Msg;
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "tree")));
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+    let sent = || -> Vec<String> {
+        let say = |m| match m {
+            Msg::OpenGroup(k, on) => Some(format!("{}{k}", if on { "+" } else { "-" })),
+            Msg::Select(id) => Some(id),
+            _ => None,
+        };
+        harness_msgs(&rx).into_iter().filter_map(say).collect()
+    };
+    let go = |keys: &[Key]| {
+        keys.iter().for_each(|k| press(&ui, *k));
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+        sent()
+    };
+    // The selected node is in view although the list opened at its top. The list makes its rows in one
+    // turn and knows its height in the next.
+    (0..3).for_each(|_| i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20)));
+    let lines = || -> Vec<String> { ElementHandle::find_by_element_type_name(&ui, "FileLine").filter_map(|e| e.accessible_label()).map(String::from).collect() };
+    assert!(shown(&ui, AccessibleRole::ListItem, &unbroken("load-testing/SKILL.md, skill")), "{:?}", lines());
+    sent();
+    assert_eq!(go(&[Key::Home]), Vec::<String>::new(), "keys do nothing before the list has the focus");
+    labelled(&ui, AccessibleRole::ListItem, &unbroken("load-testing/SKILL.md, skill")).invoke_accessible_default_action();
+    assert_eq!(sent(), ["skill:load-testing"]);
+    // The window behaves as if the worker had not answered: a folder stays as it was.
+    assert_eq!(go(&[Key::Home, Key::Return]), ["-.claude/"]);
+    assert_eq!(go(&[Key::RightArrow, Key::Space]), ["-.claude/agents/"], "Right goes into an open folder");
+    assert_eq!(go(&[Key::DownArrow, Key::Return]), ["agent:accessibility-dev"]);
+    assert_eq!(go(&[Key::LeftArrow]), Vec::<String>::new(), "Left on a file only goes to its folder");
+    assert_eq!(go(&[Key::LeftArrow]), ["-.claude/agents/"], "Left closes an open folder");
+    assert_eq!(go(&[Key::DownArrow, Key::UpArrow, Key::Return]), ["-.claude/agents/"]);
+    assert_eq!(go(&[Key::End, Key::Return]), ["gate:Merge request"]);
+    // Closed in the worker's answer: Right opens it.
+    let list = ui.global::<crate::HarnessState>().get_list();
+    let mut first = list.row_data(0).unwrap();
+    first.expanded = false;
+    list.set_row_data(0, first);
+    assert_eq!(go(&[Key::Home, Key::RightArrow]), ["+.claude/"]);
+}
+
 /// Every column has its heading in the window: named where there is room, never one over another, and
 /// a click or the keyboard folds the column.
 #[test]

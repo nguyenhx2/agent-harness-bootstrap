@@ -6,7 +6,7 @@ msgstr ""
 msgid "+ and -"
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:396
+#: crates/hv-app/ui/pages/harness.slint:431
 msgid "1 match"
 msgstr ""
 
@@ -262,7 +262,7 @@ msgstr ""
 msgid "Back"
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:217
+#: crates/hv-app/ui/pages/harness.slint:226
 msgid "Back to the graph"
 msgstr ""
 
@@ -458,7 +458,7 @@ msgstr ""
 msgid "Close the Key, then the details, then clear the selection"
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:218
+#: crates/hv-app/ui/pages/harness.slint:227
 msgid "Close the detail pane (Esc)"
 msgstr ""
 
@@ -482,7 +482,7 @@ msgstr ""
 msgid "Command"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:237
+#: crates/hv-core/src/view/harness.rs:317
 msgid "Commands"
 msgstr ""
 
@@ -526,7 +526,7 @@ msgstr ""
 msgid "Curved"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:517
+#: crates/hv-core/src/view/harness.rs:597
 msgid "DRIFT"
 msgstr ""
 
@@ -610,11 +610,11 @@ msgstr ""
 msgid "Drag the background"
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:566
+#: crates/hv-app/ui/pages/harness.slint:595
 msgid "Drag to resize the detail pane"
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:306
+#: crates/hv-app/ui/pages/harness.slint:315
 msgid "Drawing the harness..."
 msgstr ""
 
@@ -698,7 +698,7 @@ msgstr ""
 msgid "Estimated cost"
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:555
+#: crates/hv-app/ui/pages/harness.slint:584
 msgid "Every kind is hidden. Turn one on in the legend above."
 msgstr ""
 
@@ -746,7 +746,7 @@ msgstr ""
 msgid "Files of the plan"
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:383
+#: crates/hv-app/ui/pages/harness.slint:418
 msgid "Find a node by name"
 msgstr ""
 
@@ -776,6 +776,10 @@ msgstr ""
 
 #: crates/hv-app/ui/pages/maps.slint:331
 msgid "Fold {} again"
+msgstr ""
+
+#: crates/hv-app/ui/pages/harness.slint:397
+msgid "Folder"
 msgstr ""
 
 #: crates/hv-app/ui/common/toast.slint:184
@@ -830,6 +834,10 @@ msgstr ""
 msgid "Group"
 msgstr ""
 
+#: crates/hv-app/ui/pages/harness.slint:391
+msgid "Group by"
+msgstr ""
+
 #: crates/hv-app/ui/pages/skills.slint:244
 msgid "Group by folder"
 msgstr ""
@@ -874,7 +882,7 @@ msgstr ""
 msgid "Hook verdicts written by this harness"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:240
+#: crates/hv-core/src/view/harness.rs:320
 msgid "Hooks and settings"
 msgstr ""
 
@@ -886,7 +894,7 @@ msgstr ""
 msgid "How the score is computed"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:365
+#: crates/hv-core/src/view/harness.rs:445
 msgid "Human"
 msgstr ""
 
@@ -934,7 +942,7 @@ msgstr ""
 msgid "Installing the update"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:235
+#: crates/hv-core/src/view/harness.rs:315
 msgid "Instructions"
 msgstr ""
 
@@ -994,7 +1002,7 @@ msgstr ""
 msgid "Kind"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:506
+#: crates/hv-core/src/view/harness.rs:586
 msgid "LIB"
 msgstr ""
 
@@ -1030,7 +1038,15 @@ msgstr ""
 msgid "Linked nodes pulled together, the same picture every time"
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:370
+#: crates/hv-app/ui/parts/filetree.slint:283
+msgid "Links in"
+msgstr ""
+
+#: crates/hv-app/ui/parts/filetree.slint:284
+msgid "Links out"
+msgstr ""
+
+#: crates/hv-app/ui/pages/harness.slint:379
 msgid "List"
 msgstr ""
 
@@ -1070,7 +1086,7 @@ msgstr ""
 msgid "Mentions the other one"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:366
+#: crates/hv-core/src/view/harness.rs:446
 msgid "Merge request"
 msgstr ""
 
@@ -1102,7 +1118,7 @@ msgstr ""
 msgid "Module edges from the source, written to the code map and its state file."
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:242
+#: crates/hv-core/src/view/harness.rs:322
 msgid "Modules"
 msgstr ""
 
@@ -1136,6 +1152,10 @@ msgstr ""
 
 #: crates/hv-core/src/view/key.rs:211
 msgid "Moving around"
+msgstr ""
+
+#: crates/hv-app/ui/parts/filetree.slint:280
+msgid "Name"
 msgstr ""
 
 #: crates/hv-app/ui/dialogs/reference.slint:90
@@ -1210,7 +1230,7 @@ msgstr ""
 msgid "No hook log yet: the hooks write .claude/state/hook-log.jsonl from their next decision once activity is on. A harness without .claude/hooks/lib/hook-log never writes it."
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:538
+#: crates/hv-app/ui/pages/harness.slint:567
 msgid "No node matches."
 msgstr ""
 
@@ -1342,7 +1362,7 @@ msgstr ""
 msgid "Nothing: it only reads."
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:499
+#: crates/hv-core/src/view/harness.rs:579
 msgid "OFF"
 msgstr ""
 
@@ -1390,7 +1410,7 @@ msgstr ""
 msgid "Open a repository to see its code and docs maps."
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:1107
+#: crates/hv-core/src/view/harness.rs:1227
 msgid "Open a repository to see its harness as a graph."
 msgstr ""
 
@@ -1662,7 +1682,7 @@ msgstr ""
 msgid "Rows from the top down, each node above those it leads to"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:236
+#: crates/hv-core/src/view/harness.rs:316
 msgid "Rules"
 msgstr ""
 
@@ -1706,7 +1726,7 @@ msgstr ""
 msgid "Scan the repository again"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:241
+#: crates/hv-core/src/view/harness.rs:321
 msgid "Scripts"
 msgstr ""
 
@@ -1874,7 +1894,7 @@ msgstr ""
 msgid "Stage"
 msgstr ""
 
-#: crates/hv-core/src/view/detail.rs:148
+#: crates/hv-app/ui/parts/filetree.slint:282
 msgid "State"
 msgstr ""
 
@@ -1910,7 +1930,7 @@ msgstr ""
 msgid "Switched off, or a hook that no settings file registers"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:532
+#: crates/hv-core/src/view/harness.rs:612
 msgid "TIERS"
 msgstr ""
 
@@ -2038,7 +2058,7 @@ msgstr ""
 msgid "The last rebuild failed; this is the assessment from before it."
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:1149
+#: crates/hv-core/src/view/harness.rs:1271
 msgid "The last rebuild failed; this is the graph from before it."
 msgstr ""
 
@@ -2238,7 +2258,7 @@ msgstr ""
 msgid "This folder has no .claude/ folder, so there is no harness to assess."
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:1120
+#: crates/hv-core/src/view/harness.rs:1240
 msgid "This folder has no .claude/ folder, so there is no harness to draw."
 msgstr ""
 
@@ -2278,7 +2298,7 @@ msgstr ""
 msgid "This repository cannot be assessed"
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:337
+#: crates/hv-app/ui/pages/harness.slint:346
 msgid "This repository cannot be drawn"
 msgstr ""
 
@@ -2639,7 +2659,7 @@ msgstr ""
 msgid "Yes, but HV_HOME decides the data folder"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:234
+#: crates/hv-core/src/view/harness.rs:314
 msgid "You and the gate"
 msgstr ""
 
@@ -2691,7 +2711,7 @@ msgstr ""
 msgid "agent"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:724
+#: crates/hv-core/src/view/harness.rs:807
 msgid "all {0}: {1}"
 msgstr ""
 
@@ -2699,7 +2719,7 @@ msgstr ""
 msgid "blocked"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:374
+#: crates/hv-core/src/view/harness.rs:454
 msgid "briefs"
 msgstr ""
 
@@ -2707,11 +2727,11 @@ msgstr ""
 msgid "cancelled"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:343
+#: crates/hv-core/src/view/harness.rs:423
 msgid "checklist"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:375
+#: crates/hv-core/src/view/harness.rs:455
 msgid "cites"
 msgstr ""
 
@@ -2719,7 +2739,7 @@ msgstr ""
 msgid "code"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:344
+#: crates/hv-core/src/view/harness.rs:424
 msgid "command"
 msgstr ""
 
@@ -2727,7 +2747,7 @@ msgstr ""
 msgid "could not read {}: {}"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:376
+#: crates/hv-core/src/view/harness.rs:456
 msgid "delegates"
 msgstr ""
 
@@ -2735,7 +2755,7 @@ msgstr ""
 msgid "disabled"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:353
+#: crates/hv-core/src/view/harness.rs:433
 msgid "doc"
 msgstr ""
 
@@ -2747,11 +2767,11 @@ msgstr ""
 msgid "done"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:377
+#: crates/hv-core/src/view/harness.rs:457
 msgid "enforces"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:378
+#: crates/hv-core/src/view/harness.rs:458
 msgid "escalates"
 msgstr ""
 
@@ -2771,15 +2791,15 @@ msgstr ""
 msgid "fixed"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:355
+#: crates/hv-core/src/view/harness.rs:435
 msgid "folder"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:346
+#: crates/hv-core/src/view/harness.rs:426
 msgid "gate"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:379
+#: crates/hv-core/src/view/harness.rs:459
 msgid "gates"
 msgstr ""
 
@@ -2795,15 +2815,15 @@ msgstr ""
 msgid "high"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:345
+#: crates/hv-core/src/view/harness.rs:425
 msgid "hook"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:347
+#: crates/hv-core/src/view/harness.rs:427
 msgid "human"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:380
+#: crates/hv-core/src/view/harness.rs:460
 msgid "imports"
 msgstr ""
 
@@ -2811,11 +2831,11 @@ msgstr ""
 msgid "info"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:340
+#: crates/hv-core/src/view/harness.rs:420
 msgid "instruction"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:381
+#: crates/hv-core/src/view/harness.rs:461
 msgid "invokes"
 msgstr ""
 
@@ -2835,7 +2855,7 @@ msgstr ""
 msgid "medium"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:351
+#: crates/hv-core/src/view/harness.rs:431
 msgid "module"
 msgstr ""
 
@@ -2847,7 +2867,7 @@ msgstr ""
 msgid "n/a"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:409
+#: crates/hv-core/src/view/harness.rs:489
 msgid "names"
 msgstr ""
 
@@ -2883,7 +2903,7 @@ msgstr ""
 msgid "overall, out of 100"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:382
+#: crates/hv-core/src/view/harness.rs:462
 msgid "owns"
 msgstr ""
 
@@ -2895,11 +2915,11 @@ msgstr ""
 msgid "recorded in vars.json"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:383
+#: crates/hv-core/src/view/harness.rs:463
 msgid "references"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:384
+#: crates/hv-core/src/view/harness.rs:464
 msgid "refers"
 msgstr ""
 
@@ -2939,15 +2959,15 @@ msgstr ""
 msgid "research"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:385
+#: crates/hv-core/src/view/harness.rs:465
 msgid "reviews"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:386
+#: crates/hv-core/src/view/harness.rs:466
 msgid "routes"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:342
+#: crates/hv-core/src/view/harness.rs:422
 msgid "rule"
 msgstr ""
 
@@ -2955,11 +2975,11 @@ msgstr ""
 msgid "running"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:387
+#: crates/hv-core/src/view/harness.rs:467
 msgid "runs"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:349
+#: crates/hv-core/src/view/harness.rs:429
 msgid "script"
 msgstr ""
 
@@ -2967,23 +2987,23 @@ msgstr ""
 msgid "seat {}"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:348
+#: crates/hv-core/src/view/harness.rs:428
 msgid "settings"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:350
+#: crates/hv-core/src/view/harness.rs:430
 msgid "skill"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:388
+#: crates/hv-core/src/view/harness.rs:468
 msgid "sources"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:389
+#: crates/hv-core/src/view/harness.rs:469
 msgid "spawns"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:354
+#: crates/hv-core/src/view/harness.rs:434
 msgid "state"
 msgstr ""
 
@@ -2999,7 +3019,7 @@ msgstr ""
 msgid "switched off"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:352
+#: crates/hv-core/src/view/harness.rs:432
 msgid "task"
 msgstr ""
 
@@ -3015,7 +3035,7 @@ msgstr ""
 msgid "timed out"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:390
+#: crates/hv-core/src/view/harness.rs:470
 msgid "triggers"
 msgstr ""
 
@@ -3027,7 +3047,7 @@ msgstr ""
 msgid "unreadable"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:391
+#: crates/hv-core/src/view/harness.rs:471
 msgid "uses"
 msgstr ""
 
@@ -3051,7 +3071,7 @@ msgstr ""
 msgid "{0} - phase {1} - {2}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:352
+#: crates/hv-app/ui/pages/harness.slint:361
 msgid "{0} nodes shown, {1} hidden by the legend"
 msgstr ""
 
@@ -3214,7 +3234,7 @@ msgstr ""
 msgid "{} links, shown when you point at a node"
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:396
+#: crates/hv-app/ui/pages/harness.slint:431
 msgid "{} matches"
 msgstr ""
 
@@ -3222,7 +3242,7 @@ msgstr ""
 msgid "{} min ago"
 msgstr ""
 
-#: crates/hv-app/ui/pages/harness.slint:353
+#: crates/hv-app/ui/pages/harness.slint:362
 msgid "{} nodes"
 msgstr ""
 

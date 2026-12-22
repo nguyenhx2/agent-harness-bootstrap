@@ -8,7 +8,7 @@
 
 use crate::{paths, store};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -32,6 +32,8 @@ pub struct Config {
     /// Every link of a harness graph at once, or only those of the node pointed at or selected.
     /// Not chosen yet (`None`): by the number of links (`layout::quiet`).
     pub graph_all_lines: Option<bool>,
+    /// How the harness list groups its nodes: "folder" or "kind".
+    pub list_by: String,
     /// Keyed by `paths::root_id`.
     pub repos: BTreeMap<String, RepoPrefs>,
 }
@@ -50,6 +52,7 @@ impl Default for Config {
             skills: SkillPrefs::default(),
             graph_lines: "curved".into(),
             graph_all_lines: None,
+            list_by: "folder".into(),
             repos: BTreeMap::new(),
         }
     }
@@ -103,6 +106,10 @@ pub struct RepoPrefs {
     pub folded_kinds: Vec<String>,
     /// The user folded or opened a kind here, so `folded_kinds` is their choice, empty or not.
     pub folds_chosen: bool,
+    /// Groups of the harness list the user closed, and those they opened although they start closed
+    /// (`view::tree`): folders with a trailing slash, or a name after a colon.
+    pub collapsed_folders: BTreeSet<String>,
+    pub expanded_folders: BTreeSet<String>,
     /// "organized", "hierarchical", "mind-map", "graph" or "free".
     pub arrangement: String,
 }
@@ -116,6 +123,8 @@ impl Default for RepoPrefs {
             hidden_kinds: HIDDEN_AT_FIRST.map(String::from).to_vec(),
             folded_kinds: Vec::new(),
             folds_chosen: false,
+            collapsed_folders: BTreeSet::new(),
+            expanded_folders: BTreeSet::new(),
             arrangement: "organized".into(),
         }
     }

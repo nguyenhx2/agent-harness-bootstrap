@@ -1,0 +1,339 @@
+// The harness as a list: its files as a tree of folders, or its nodes in groups by kind. The rows
+// come flat and in order from hv_core::view::tree, only those of open groups, all of one height, so
+// a ListView builds just the ones on screen. A column is as wide as its longest text; what is left
+// goes to an empty column at the end. In a narrow list the numbers of links go first, then the
+// kind (its icon stays), and only then is a name elided, with the whole of it in the tooltip.
+
+import { ListView, Palette } from "std-widgets.slint";
+import { ScrollThumb } from "../common/scroll.slint";
+import { Theme, InputMode } from "../common/theme.slint";
+import { Icon } from "../common/icon.slint";
+import { TipTrigger } from "../common/tip.slint";
+import { GraphLook } from "../graph/node.slint";
+
+export struct FileRow {
+    depth: int,
+    folder: bool,
+    expanded: bool,
+    key: string,
+    name: string,
+    // The node's own name when the file name does not say it; its path when grouped by kind.
+    note: string,
+    full: string,
+    kind: string,
+    kind-label: string,
+    badge: string,
+    tone: string,
+    disabled: bool,
+    count: int,
+    links-in: int,
+    links-out: int,
+    selected: bool,
+    // The row of the group it is in; its own at the top.
+    parent: int,
+}
+
+// The longest text of each column (hv_core::view::harness::ListColumns), at the 12 px of the graph.
+export struct FileColumns {
+    name: float,
+    depth: int,
+    kind: float,
+    state: float,
+}
+
+component Cell inherits Text {
+    font-size: Theme.text-caption;
+    color: Theme.muted-text;
+    vertical-alignment: center;
+    accessible-role: none;
+}
+
+component FileLine inherits Rectangle {
+    in property <FileRow> line;
+    in property <length> indent;
+    in property <length> name-w;
+    in property <length> kind-w;
+    in property <length> state-w;
+    in property <length> links-w;
+    in property <bool> cursor;
+    callback clicked();
+    callback toggled();
+    height: Theme.row-height;
+    border-radius: Theme.radius-control;
+    background: line.selected ? Theme.selected-fill : touch.has-hover ? Theme.subtle-hover : transparent;
+    accessible-role: list-item;
+    accessible-label: line.folder ? @tr("{0}: {1}", line.name, line.count)
+        : line.name + ", " + line.kind-label + (line.badge != "" ? ", " + line.badge : "");
+    accessible-description: line.full;
+    accessible-expandable: line.folder;
+    accessible-expanded: line.expanded;
+    accessible-item-selected: line.selected;
+    accessible-action-default => {
+        root.clicked();
+    }
+    accessible-action-expand => {
+        root.toggled();
+    }
+
+    property <length> name-room: max(0px, root.name-w - root.line.depth * root.indent - 44px);
+    note-width := Cell {
+        visible: false;
+        text: line.note;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        padding-left: Theme.space-2;
+        alignment: start;
+        Rectangle {
+            width: root.name-w;
+            HorizontalLayout {
+                padding-left: root.line.depth * root.indent;
+                spacing: 6px;
+                Rectangle {
+                    width: 16px;
+                    if line.folder: Icon {
+                        y: (parent.height - self.height) / 2;
+                        width: 12px;
+                        height: 12px;
+                        source: line.expanded ? @image-url("../icons/chevron-down.svg") : @image-url("../icons/chevron-right.svg");
+                        tint: Theme.muted-text;
+                    }
+                }
+                Icon {
+                    cross-axis-self-alignment: center;
+                    source: line.kind != "" ? Theme.kind-icon(line.kind) : line.expanded ? @image-url("../icons/folder-open.svg") : @image-url("../icons/folder.svg");
+                    tint: line.kind != "" ? GraphLook.fill(line.kind, line.disabled) : Theme.muted-text;
+                }
+                name := Text {
+                    text: line.name;
+                    font-size: Theme.text-body;
+                    font-weight: line.folder ? Theme.weight-strong : Theme.weight-normal;
+                    color: line.disabled ? Theme.muted-text : Palette.foreground;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    // The name comes first: only a name longer than the whole column is elided.
+                    min-width: min(self.preferred-width, root.name-room);
+                    max-width: self.preferred-width;
+                    horizontal-stretch: 1;
+                    accessible-role: none;
+                }
+                if line.folder: Cell { text: line.count; }
+                // The path stands beside it whole or not at all; the tip always has it.
+                if line.note != "" && name.preferred-width + 6px + note-width.preferred-width <= root.name-room: Cell {
+                    text: line.note;
+                }
+                Rectangle { horizontal-stretch: 0.0001; }
+            }
+        }
+        if root.kind-w > 0px: Cell {
+            width: root.kind-w;
+            text: line.folder ? "" : line.kind-label;
+        }
+        Rectangle {
+            width: root.state-w;
+            if line.badge != "": Rectangle {
+                x: 0;
+                y: (parent.height - self.height) / 2;
+                width: badge.preferred-width + 10px;
+                height: badge.preferred-height + 2px;
+                border-radius: Theme.radius-control;
+                background: GraphLook.badge-bg(line.tone);
+                badge := Text {
+                    text: line.badge;
+                    font-size: Theme.text-caption;
+                    font-weight: Theme.weight-strong;
+                    color: GraphLook.badge-fg(line.tone);
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+            }
+        }
+        if root.links-w > 0px: Cell {
+            width: root.links-w;
+            text: line.folder ? "" : line.links-in;
+        }
+        if root.links-w > 0px: Cell {
+            width: root.links-w;
+            text: line.folder ? "" : line.links-out;
+        }
+    }
+    if root.cursor && InputMode.keyboard: Rectangle {
+        border-width: Theme.focus-ring-width;
+        border-radius: Theme.radius-control;
+        border-color: Theme.focus-ring;
+    }
+    TipTrigger {
+        // The whole path, unless the row already is all there is to say.
+        tip: line.full != line.name || name.width < name.preferred-width - 0.5px ? line.full : "";
+        hovered: touch.has-hover;
+        ax: root.absolute-position.x;
+        ay: root.absolute-position.y;
+        ah: root.height;
+    }
+}
+
+export component FileTree inherits Rectangle {
+    in property <[FileRow]> rows;
+    in property <FileColumns> columns;
+    // The row of the selected node, -1 for none on screen.
+    in property <int> at: -1;
+    callback open-group(string, bool);
+    callback picked(string);
+    // Ctrl+F.
+    callback find();
+
+    // The row the arrow keys are on.
+    out property <int> cursor;
+    property <length> row-h: Theme.row-height;
+    property <length> indent: root.width < 480px ? 12px : 16px;
+    // From the graph's 12 px to the sizes here, with a gap after each column.
+    property <length> kind-want: max(columns.kind * 1px, kind-head.preferred-width) + Theme.space-5;
+    property <length> state-w: columns.state <= 0 ? 0px : max(columns.state * 1.1px + 10px, state-head.preferred-width) + Theme.space-5;
+    property <length> links-want: max(in-head.preferred-width, out-head.preferred-width) + Theme.space-5;
+    property <length> name-want: max(columns.name * 14 / 12 * 1px + columns.depth * indent + 44px, name-head.preferred-width) + Theme.space-5;
+    property <length> room: root.width - 2px - Theme.space-2 - Theme.space-4;
+    property <bool> linked: name-want + kind-want + state-w + 2 * links-want <= room;
+    property <bool> typed: linked || name-want + kind-want + state-w <= room;
+    property <length> kind-w: typed ? kind-want : 0px;
+    property <length> links-w: linked ? links-want : 0px;
+    property <length> name-w: min(name-want, room - kind-w - state-w);
+
+    border-radius: Theme.radius-card;
+    border-width: 1px;
+    border-color: Theme.card-border;
+    accessible-role: tree;
+    accessible-label: @tr("List");
+
+    function show(i: int) {
+        if (root.row-h * i < -list.content-y) {
+            list.content-y = -root.row-h * i;
+        } else if (root.row-h * (i + 1) > list.visible-height - list.content-y) {
+            list.content-y = min(0px, list.visible-height - root.row-h * (i + 1));
+        }
+    }
+    function go(i: int) {
+        root.cursor = clamp(i, 0, max(0, root.rows.length - 1));
+        root.show(root.cursor);
+    }
+    function act(i: int) {
+        if (root.rows[i].folder) {
+            root.open-group(root.rows[i].key, !root.rows[i].expanded);
+        } else if (i < root.rows.length) {
+            root.picked(root.rows[i].key);
+        }
+    }
+    public function take-focus() {
+        keys.focus();
+    }
+
+    // A selection made elsewhere comes into view.
+    init => {
+        if (root.at >= 0) {
+            root.go(root.at);
+        }
+    }
+    changed at => {
+        if (root.at >= 0) {
+            root.go(root.at);
+        }
+    }
+
+    // The list gets its height after its rows, and the detail pane or the window may change it.
+    property <length> page: list.visible-height;
+    changed page => {
+        if (root.at >= 0) {
+            root.show(root.at);
+        }
+    }
+
+    keys := FocusScope {
+        key-pressed(e) => {
+            InputMode.keyboard = true;
+            if (e.modifiers.control && e.text == "f") { root.find(); return accept; }
+            if (root.rows.length == 0) { return reject; }
+            if (e.text == Key.DownArrow) { root.go(root.cursor + 1); return accept; }
+            if (e.text == Key.UpArrow) { root.go(root.cursor - 1); return accept; }
+            if (e.text == Key.Home) { root.go(0); return accept; }
+            if (e.text == Key.End) { root.go(root.rows.length - 1); return accept; }
+            if (e.text == Key.RightArrow) {
+                if (root.rows[root.cursor].folder) {
+                    if (root.rows[root.cursor].expanded) {
+                        root.go(root.cursor + 1);
+                    } else {
+                        root.act(root.cursor);
+                    }
+                }
+                return accept;
+            }
+            if (e.text == Key.LeftArrow) {
+                if (root.rows[root.cursor].folder && root.rows[root.cursor].expanded) {
+                    root.act(root.cursor);
+                } else {
+                    root.go(root.rows[root.cursor].parent);
+                }
+                return accept;
+            }
+            if (e.text == "\n" || e.text == " ") { root.act(root.cursor); return accept; }
+            reject
+        }
+        VerticalLayout {
+            padding: 1px;
+            HorizontalLayout {
+                height: Theme.header-height;
+                padding-left: Theme.space-2;
+                alignment: start;
+                Rectangle { width: root.name-w; name-head := Cell { x: 0; height: 100%; text: @tr("Name"); } }
+                Rectangle { width: root.kind-w; kind-head := Cell { x: 0; height: 100%; visible: root.typed; text: @tr("Kind"); } }
+                Rectangle { width: root.state-w; state-head := Cell { x: 0; height: 100%; visible: root.state-w > 0px; text: @tr("State"); } }
+                Rectangle { width: root.links-w; in-head := Cell { x: 0; height: 100%; visible: root.linked; text: @tr("Links in"); } }
+                Rectangle { width: root.links-w; out-head := Cell { x: 0; height: 100%; visible: root.linked; text: @tr("Links out"); } }
+            }
+            Rectangle {
+                height: 1px;
+                background: Theme.stroke;
+            }
+            Rectangle {
+                vertical-stretch: 1;
+                list := ListView {
+                    for row[i] in root.rows: FileLine {
+                        line: row;
+                        indent: root.indent;
+                        name-w: root.name-w;
+                        kind-w: root.kind-w;
+                        state-w: root.state-w;
+                        links-w: root.links-w;
+                        cursor: i == root.cursor && keys.has-focus;
+                        clicked => {
+                            keys.focus();
+                            InputMode.keyboard = false;
+                            root.cursor = i;
+                            root.act(i);
+                        }
+                        toggled => {
+                            root.act(i);
+                        }
+                    }
+                }
+                ScrollThumb {
+                    width: 100%;
+                    height: 100%;
+                    content: list.content-height;
+                    page: list.visible-height;
+                    offset: list.content-y;
+                }
+                if root.rows.length == 0: Text {
+                    text: @tr("No node matches.");
+                    color: Theme.muted-text;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}
