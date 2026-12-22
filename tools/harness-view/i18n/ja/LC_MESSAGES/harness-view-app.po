@@ -8,7 +8,7 @@ msgstr ""
 msgid "1 match"
 msgstr "1件一致"
 
-#: crates/hv-core/src/update/mod.rs:143
+#: crates/hv-core/src/update/mod.rs:152
 msgid "A file could not be written: {}"
 msgstr "ファイルを書き込めませんでした: {}"
 
@@ -87,6 +87,10 @@ msgstr "このバージョンと同じ"
 #: crates/hv-core/src/view/about.rs:206
 msgid "An operation is running. Install when it has finished."
 msgstr "操作の実行中です。終わってからインストールしてください。"
+
+#: crates/hv-core/src/update/mod.rs:151
+msgid "Another harness-view is updating this copy right now."
+msgstr "別の harness-view がこのコピーを更新中です。"
 
 #: crates/hv-core/src/ops/mod.rs:490
 msgid "Another operation is still running on this repository."
@@ -284,7 +288,7 @@ msgstr "コマンドをコピー"
 msgid "Correct the list the pickers offer, for this repository"
 msgstr "選択肢の一覧をこのリポジトリ用に修正"
 
-#: crates/hv-core/src/update/mod.rs:164
+#: crates/hv-core/src/update/mod.rs:173
 msgid "Could not reach GitHub: {}"
 msgstr "GitHub に接続できませんでした: {}"
 
@@ -512,7 +516,7 @@ msgstr "Force"
 msgid "General"
 msgstr "一般"
 
-#: crates/hv-core/src/update/mod.rs:163
+#: crates/hv-core/src/update/mod.rs:172
 msgid "GitHub is limiting requests for now. Try again later."
 msgstr "GitHub がリクエストを制限しています。しばらくしてからやり直してください。"
 
@@ -768,11 +772,11 @@ msgstr "一致するノードはありません。"
 msgid "No output."
 msgstr "出力はありません。"
 
-#: crates/hv-core/src/update/mod.rs:142
+#: crates/hv-core/src/update/mod.rs:150
 msgid "No previous version is kept."
 msgstr "以前のバージョンは残っていません。"
 
-#: crates/hv-core/src/update/mod.rs:162
+#: crates/hv-core/src/update/mod.rs:171
 msgid "No release is published yet."
 msgstr "リリースはまだ公開されていません。"
 
@@ -1036,7 +1040,7 @@ msgstr "最近の実行"
 msgid "Reconcile the board with the work that was really done."
 msgstr "ボードを、実際に行われた作業と突き合わせます。"
 
-#: crates/hv-core/src/update/mod.rs:121
+#: crates/hv-core/src/update/mod.rs:126
 msgid "Refused to download from {}: not a GitHub release host."
 msgstr "{} からのダウンロードを拒否しました: GitHub のリリースホストではありません。"
 
@@ -1260,11 +1264,11 @@ msgstr "{} のタスク"
 msgid "Tasks"
 msgstr "タスク"
 
-#: crates/hv-core/src/update/mod.rs:139
+#: crates/hv-core/src/update/mod.rs:147
 msgid "The archive has no {}."
 msgstr "アーカイブに {} がありません。"
 
-#: crates/hv-core/src/update/mod.rs:138
+#: crates/hv-core/src/update/mod.rs:146
 msgid "The archive holds an unexpected entry: {}"
 msgstr "アーカイブに想定外のエントリがあります: {}"
 
@@ -1284,11 +1288,11 @@ msgstr "コマンド"
 msgid "The copies of both skills in each tool, against this app's version {}"
 msgstr "各ツールにある両スキルのコピーと、このアプリのバージョン {} との比較"
 
-#: crates/hv-core/src/update/mod.rs:137
+#: crates/hv-core/src/update/mod.rs:145
 msgid "The download does not match the manifest's SHA-256."
 msgstr "ダウンロードしたファイルがマニフェストの SHA-256 と一致しません。"
 
-#: crates/hv-core/src/update/mod.rs:135
+#: crates/hv-core/src/update/mod.rs:143
 msgid "The download has {} bytes; the manifest says {}."
 msgstr "ダウンロードは {} バイトですが、マニフェストでは {} バイトです。"
 
@@ -1300,7 +1304,7 @@ msgstr "変更を加える前に、ダウンロードを署名付きのリリー
 msgid "The file changed on disk since this editor opened it. Close the editor and open it again to edit the current text."
 msgstr "このエディターで開いた後に、ディスク上のファイルが変更されました。エディターを閉じて開き直し、現在の内容を編集してください。"
 
-#: crates/hv-core/src/update/mod.rs:141
+#: crates/hv-core/src/update/mod.rs:149
 msgid "The files could not be replaced, so nothing was changed: {}"
 msgstr "ファイルを置き換えられなかったため、何も変更していません: {}"
 
@@ -1340,11 +1344,11 @@ msgstr "表示中のグラフは失敗前のものです。"
 msgid "The latest release is {}."
 msgstr "最新リリースは {} です。"
 
-#: crates/hv-core/src/update/mod.rs:127
+#: crates/hv-core/src/update/mod.rs:132
 msgid "The manifest says version {} but the release is {}."
 msgstr "マニフェストのバージョンは {} ですが、リリースは {} です。"
 
-#: crates/hv-core/src/update/mod.rs:140
+#: crates/hv-core/src/update/mod.rs:148
 msgid "The new harness-view did not report the expected version ({})."
 msgstr "新しい harness-view が想定したバージョン ({}) を報告しませんでした。"
 
@@ -1364,19 +1368,19 @@ msgstr "計画を表示できません"
 msgid "The plan has no task index with a Task and a Status column."
 msgstr "計画に、Task 列と Status 列を持つタスク一覧がありません。"
 
-#: crates/hv-core/src/update/mod.rs:122
+#: crates/hv-core/src/update/mod.rs:127
 msgid "The release file is larger than the updater accepts."
 msgstr "リリースファイルが、更新機能の受け付ける大きさを超えています。"
 
-#: crates/hv-core/src/update/mod.rs:133
+#: crates/hv-core/src/update/mod.rs:141
 msgid "The release has no download for this system."
 msgstr "このリリースには、このシステム向けのダウンロードがありません。"
 
-#: crates/hv-core/src/update/mod.rs:125
+#: crates/hv-core/src/update/mod.rs:130
 msgid "The release manifest cannot be read: {}"
 msgstr "リリースマニフェストを読み取れません: {}"
 
-#: crates/hv-core/src/update/mod.rs:124
+#: crates/hv-core/src/update/mod.rs:129
 msgid "The release manifest is not signed by the release key."
 msgstr "リリースマニフェストがリリース鍵で署名されていません。"
 
@@ -1428,7 +1432,7 @@ msgstr "ドキュメントグラフはまだありません"
 msgid "They differ from this version and from what harness‑view installed, so they may hold your own edits. They are kept unless you choose otherwise."
 msgstr "このバージョンとも harness‑view がインストールした内容とも異なるため、手作業で編集された可能性があります。置き換えを指定しない限り保持します。"
 
-#: crates/hv-core/src/update/mod.rs:123
+#: crates/hv-core/src/update/mod.rs:128
 msgid "This build has no release key, so it cannot verify an update."
 msgstr "このビルドにはリリース鍵がないため、更新を検証できません。"
 
@@ -1692,9 +1696,13 @@ msgstr "そこにはバージョン {} がインストールされており、�
 msgid "Version {} is installed."
 msgstr "バージョン {} をインストールしました。"
 
-#: crates/hv-core/src/update/mod.rs:130
+#: crates/hv-core/src/update/mod.rs:135
 msgid "Version {} is not newer than the running {}."
 msgstr "バージョン {} は、実行中の {} より新しくありません。"
+
+#: crates/hv-core/src/update/mod.rs:138
+msgid "Version {} is older than {}, which this copy has already seen; an old release is not installed again."
+msgstr "バージョン {} は、このコピーがすでに確認した {} より古いため、インストールしません。"
 
 #: crates/hv-app/ui/dialogs/update.slint:29
 msgid "Version {} was withdrawn"
@@ -1704,7 +1712,7 @@ msgstr "バージョン {} は取り下げられました"
 msgid "Version {} was withdrawn because of a problem. Update to {}."
 msgstr "バージョン {} は問題のため取り下げられました。{} に更新してください。"
 
-#: crates/hv-core/src/update/mod.rs:132
+#: crates/hv-core/src/update/mod.rs:140
 msgid "Version {} was withdrawn."
 msgstr "バージョン {} は取り下げられました。"
 
