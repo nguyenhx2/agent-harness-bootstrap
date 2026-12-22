@@ -97,11 +97,10 @@ suite green - a changed approved output goes back to the human.
 Tests are verification for a finished piece of work, not a ritual after every edit.
 `{{PY}} .claude/scripts/verify-plan.py` decides which layers a diff needs; this is what it encodes.
 
-- **While building**: run only the tests that touch the code you just changed, and only when you
-  need the answer to continue.
-- **When the feature is complete**: run the full suite once, then
-  `task.py checkpoint TASK-NNN --green` records the commit and a ledger line for the files it
-  covered.
+- **While building**: the `tests-affected` the plan prints, only when you need the answer to
+  continue. A path nothing maps falls back to the full suite; map it in `.claude/verify-map.json`.
+- **Once at the PR gate, or for a Guarded change**: the full suite, then
+  `task.py checkpoint TASK-NNN --green` records the commit and a ledger line for what it covered.
 - **Never twice on the same content.** A suite that passed on these bytes is cited by its ledger
   line (`.claude/state/verify-ledger.jsonl`), not repeated; `guard-agent-spawn` refuses a
   `qa-test` dispatch that would repeat it.

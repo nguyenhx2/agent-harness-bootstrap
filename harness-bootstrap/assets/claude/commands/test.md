@@ -5,7 +5,9 @@ allowed-tools: Bash({{TEST_CMD}}:*), Bash({{LINT_CMD}}:*), Bash({{PY}}:*), Read,
 
 1. `{{PY}} .claude/scripts/verify-plan.py` says which layers this diff needs. If it says a green
    run is already logged at HEAD, cite that run and stop.
-2. Run `{{LINT_CMD}}`, then `{{TEST_CMD}}` ({{UNIT_FRAMEWORK}} for the unit suite). Run the
+2. Run `{{LINT_CMD}}`, then the tests the plan selects: `tests-affected` prints its `run:` line
+   (or the test files to pass to `{{TEST_CMD}}`). The whole `{{TEST_CMD}}` ({{UNIT_FRAMEWORK}} for
+   the unit suite) only when the plan requires `full-suite`, or when the user asks. Run the
    {{E2E_FRAMEWORK}} end-to-end suite only for the critical flows the plan names, or when the user
    asks.
 3. Every external provider is mocked. A test that makes a real network call is a defect, not a
