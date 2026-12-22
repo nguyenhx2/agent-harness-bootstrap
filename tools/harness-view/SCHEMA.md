@@ -17,8 +17,8 @@ two-space indent, trailing newline, never a timestamp.
 
 ## Nodes
 
-`id` is `<prefix>:<name>`; prefixes per type: `agent:`, `rule:`, `cmd:`,
-`hook:`, `script:`, `mod:`, `task:`, `instr:`, plus the singletons `settings`,
+`id` is `<prefix>:<name>`; prefixes per type: `agent:`, `rule:`, `review:`,
+`cmd:`, `hook:`, `script:`, `mod:`, `task:`, `instr:`, plus the singletons `settings`,
 `gate:merge-request`, `human`.
 
 **Every node carries `label` and `disabled`** (false when not applicable).
@@ -30,6 +30,7 @@ the human node is `Human`, settings is `settings.json`, scripts are
 |---|---|---|
 | agent | `agent:code-reviewer` | `file`, `meta` (`model`, `effort`, `maxTurns`, `tools`, `description`; see [Agent meta](#agent-meta) for the rest) |
 | rule | `rule:testing` | `file`, `meta` (`scoped`, `paths` when scoped and unquoted, `description`) |
+| review | `review:security-review` | `file` (every `*.md` but `README.md` under `.claude/review/`), `meta` (`description`) only when the frontmatter has one; `disabled` is always false |
 | command | `cmd:deploy` | `file` |
 | hook | `hook:protect-secrets` | `file` (the .sh flavor when both exist, else the .ps1), `meta` (`registered`, `event`, `matcher`, `blocking`, `library` when unregistered and sourced by another hook; `events`, `scope` - see [Hook meta](#hook-meta)) |
 | settings | `settings` | `file`, `edit`; `meta.otherHooks` only when a registration runs no `.claude/hooks/` script (present only when settings.json exists) |
@@ -149,13 +150,13 @@ code-graph.json. The type enum is closed:
 | `owns` | the agent owns the module (code-graph owner), or owns the task (its `owner:` frontmatter). A co-owned task written `a+b` emits one edge per named seat; a seat that has no agent node emits none. |
 | `references` | module imports module; task mentions module |
 | `briefs` | an instruction file names the agent |
-| `cites` | an instruction file points at the rule by its `.claude/rules/<name>.md` path |
+| `cites` | an instruction file points at the rule by its `.claude/rules/<name>.md` path; any file but a hook points at a review checklist by its `.claude/review/<name>.md` path, which from a seat means the seat reads it |
 | `imports` | an instruction file `@`-imports another (`CLAUDE.md` -> `AGENTS.md`) |
 | `routes` | a routing-tier row names the agent that runs that tier |
 | `uses` | a file names a skill |
 | `delegates` | a command, agent or skill hands work to an agent |
 | `sources` | a hook loads a shared helper hook (`_lib.sh`) |
-| `refers` | any other named reference (hook -> agent/skill/command, rule -> agent) |
+| `refers` | any other named reference (hook -> agent/skill/command/review, rule or review -> agent) |
 
 `invokes`, `cites` and `runs` are also emitted from any file that names a command, rule or
 script. Everything content-derived follows the rules in `docs/HARNESS-GRAPH-SCHEMA.md`
@@ -229,4 +230,6 @@ The weights, efforts and texts are in [RUBRIC.md](RUBRIC.md), generated from
 ## Versioning
 
 `version` increments only on a breaking shape change. Consumers must reject a
-larger major version rather than guess.
+larger major version rather than guess. A new node or edge type is not breaking:
+a consumer keeps a type it does not know as "other". `review` (2.0.0) is such an
+addition; it is not a `rule`, so counts and `gates` edges over rules are unchanged.

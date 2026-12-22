@@ -178,6 +178,7 @@ export component AppWindow inherits Window {
                             clicked => { root.open-repo-dialog(); }
                         }
                         if Repo.open: ActBtn {
+                            cross-axis-self-alignment: center;
                             kind: "subtle";
                             icon: @image-url("icons/arrow-path.svg");
                             text: @tr("Reload");

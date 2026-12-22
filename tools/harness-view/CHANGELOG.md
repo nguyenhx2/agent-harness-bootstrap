@@ -52,8 +52,22 @@ graph. Read "Upgrading from 1.x" first.
 - **Every download is in the signed `manifest.json` and in `SHA256SUMS`**, the installer and the
   unversioned zips included.
 
+### Added: review checklists in the graph
+
+- **`.claude/review/*.md` are nodes** of their own type, `review`, on the map, in the legend
+  ("checklist") and in `scan`, with a `cites` edge from every seat that reads them (#96). They are
+  not rules: nothing loads them into a session, so rule counts, `gates` edges and the assessment
+  are what they were. The graph `version` stays 1; a consumer that switches on `type` sees one new
+  value. The edge-case golden graph was re-recorded with `HV_GOLDEN_BLESS=1` for the two checklists
+  added to its tree; the other golden files did not change.
+
 ### Fixed
 
+- **The harness graph opened as a tangle cut off at the right edge** (#96). Modules, scripts and
+  tasks start hidden again, as in 1.x; edges are faint until a node is pointed at or selected, and
+  then only that node's own light up; a graph too wide for the panel opens on whole columns with
+  "More to the right"; nodes are as wide as their names, and a badge is never a cut word; the zoom controls have a row of their own;
+  the legend lists only the kinds the repository has.
 - **The update dialog spread the release notes over blank gaps** when they were shorter than its
   scroll area, and kept the changelog's own line breaks inside a paragraph.
 - **The archives lacked `LICENSE` and `THIRD-PARTY.md`**, which the README said they hold.
@@ -80,8 +94,9 @@ used the browser UI.
   Codespaces) ends with the server. The command line covers the headless cases: `scan`, `watch`,
   `assess [--json] [--since]` and `rubric`.
 - **Unchanged.** `scan`, `watch`, `assess` and `rubric` keep their arguments, exit codes and output
-  byte for byte (golden files in `crates/hv-cli/tests/golden/`). The graph and assessment schemas
-  are unchanged, including the `action` field of a finding.
+  byte for byte (golden files in `crates/hv-cli/tests/golden/`). The assessment
+  schema is unchanged, including the `action` field of a finding; the graph schema gains the
+  `review` type (above) and nothing else.
 - **Dependencies and files.** The `tiny_http` dependency, `ui.html`, the four `ui*.js` files and
   the vendored `marked` and DOMPurify are deleted; the repository no longer ships JavaScript for
   this tool, so `scripts/check_js.py` no longer has a viewer target and the CodeQL JavaScript

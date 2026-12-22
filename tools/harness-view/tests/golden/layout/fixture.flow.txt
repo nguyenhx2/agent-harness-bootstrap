@@ -1,67 +1,67 @@
-size 1982.6 444
-node agent:app-dev 902.3 166 69 28
-node agent:code-reviewer 881.3 250 111 28
-node agent:orchestrator 856.9 208 159.7 28
-node cmd:deploy 1485.6 250 69 28
-node cmd:review-changes 1457.6 208 125 28
-node cmd:sync-context 1464.6 166 111 28
-node gate:merge-request 1106.6 208 111 28
-node hook:_lib 648.5 124 79.9 28
-node hook:graph-stale 621.1 166 134.8 28
-node hook:protect-secrets 610 250 156.9 28
-node hook:specs-reminder 610.6 208 155.8 28
-node human 1307.6 208 60 28
-node instr:agents 105.6 166 126.8 28
-node instr:antigravity-rules-legacy/legacy 82 40 174 28
-node instr:antigravity-rules/style 82 82 174 28
-node instr:claude 127.5 124 83 28
-node instr:claude/src/CLAUDE.md 113.5 208 111 28
-node instr:claude/src/api/CLAUDE.md 99.5 250 139 28
-node instr:cursor-rules/agent-guardrails 40 334 258 28
-node instr:gemini 127.5 292 83 28
-node instr:kiro-steering/product 71.5 376 195 28
-node mod:src/app 1693.6 166 69 28
-node mod:src/lib 1693.6 292 69 28
-node rule:agent-guardrails 388 229 132 28
-node rule:testing 419.5 187 69 28
-node script:check-env 1676.1 124 104 28
-node script:code-graph 1672.6 208 111 28
-node script:graph-html 1672.6 250 111 28
-node settings 633 292 111 28
-node task:TASK-01 1873.6 208 69 28
-edge agent:app-dev agent:code-reviewer delegates | M 971.3 180.0 C 1027.7 180.0 1048.7 264.0 992.3 264.0 M 1000.3 260.5 L 992.3 264.0 L 1000.3 267.5
-edge agent:app-dev cmd:review-changes invokes | M 971.3 180.0 C 1214.4 180.0 1214.4 222.0 1457.6 222.0 M 1449.6 225.5 L 1457.6 222.0 L 1449.6 218.5
-edge agent:app-dev mod:src/app owns | M 971.3 180.0 C 1332.4 180.0 1332.4 180.0 1693.6 180.0 M 1685.6 183.5 L 1693.6 180.0 L 1685.6 176.5
-edge agent:app-dev rule:testing cites | M 902.3 180.0 C 695.4 180.0 695.4 201.0 488.5 201.0 M 496.5 197.5 L 488.5 201.0 L 496.5 204.5
-edge agent:app-dev script:check-env runs | M 971.3 180.0 C 1323.7 180.0 1323.7 138.0 1676.1 138.0 M 1668.1 141.5 L 1676.1 138.0 L 1668.1 134.5
-edge agent:code-reviewer gate:merge-request reviews | M 992.3 264.0 C 1049.4 264.0 1049.4 222.0 1106.6 222.0 M 1098.6 225.5 L 1106.6 222.0 L 1098.6 218.5
-edge agent:orchestrator agent:app-dev spawns | M 1016.6 222.0 C 1068.8 222.0 1023.5 180.0 971.3 180.0 M 979.3 176.5 L 971.3 180.0 L 979.3 183.5
-edge agent:orchestrator agent:code-reviewer spawns | M 1016.6 222.0 C 1068.8 222.0 1044.5 264.0 992.3 264.0 M 1000.3 260.5 L 992.3 264.0 L 1000.3 267.5
-edge cmd:deploy agent:code-reviewer delegates | M 1485.6 264.0 C 1238.9 264.0 1238.9 264.0 992.3 264.0 M 1000.3 260.5 L 992.3 264.0 L 1000.3 267.5
-edge cmd:deploy cmd:review-changes invokes | M 1554.6 264.0 C 1606.8 264.0 1634.8 222.0 1582.6 222.0 M 1590.6 218.5 L 1582.6 222.0 L 1590.6 225.5
-edge cmd:deploy rule:agent-guardrails cites | M 1485.6 264.0 C 1002.8 264.0 1002.8 243.0 520.0 243.0 M 528.0 239.5 L 520.0 243.0 L 528.0 246.5
-edge cmd:review-changes agent:code-reviewer delegates | M 1457.6 222.0 C 1224.9 222.0 1224.9 264.0 992.3 264.0 M 1000.3 260.5 L 992.3 264.0 L 1000.3 267.5
-edge cmd:review-changes script:code-graph runs | M 1582.6 222.0 C 1627.6 222.0 1627.6 222.0 1672.6 222.0 M 1664.6 225.5 L 1672.6 222.0 L 1664.6 218.5
-edge cmd:review-changes script:graph-html runs | M 1582.6 222.0 C 1627.6 222.0 1627.6 264.0 1672.6 264.0 M 1664.6 267.5 L 1672.6 264.0 L 1664.6 260.5
-edge gate:merge-request human escalates | M 1217.6 222.0 C 1262.6 222.0 1262.6 222.0 1307.6 222.0 M 1299.6 225.5 L 1307.6 222.0 L 1299.6 218.5
-edge hook:protect-secrets hook:_lib sources | M 766.9 264.0 C 827.5 264.0 789.0 138.0 728.4 138.0 M 736.4 134.5 L 728.4 138.0 L 736.4 141.5
-edge hook:protect-secrets rule:agent-guardrails enforces | M 610.0 264.0 C 565.0 264.0 565.0 243.0 520.0 243.0 M 528.0 239.5 L 520.0 243.0 L 528.0 246.5
-edge human cmd:deploy invokes | M 1367.6 222.0 C 1426.6 222.0 1426.6 264.0 1485.6 264.0 M 1477.6 267.5 L 1485.6 264.0 L 1477.6 260.5
-edge human cmd:review-changes invokes | M 1367.6 222.0 C 1412.6 222.0 1412.6 222.0 1457.6 222.0 M 1449.6 225.5 L 1457.6 222.0 L 1449.6 218.5
-edge human cmd:sync-context invokes | M 1367.6 222.0 C 1416.1 222.0 1416.1 180.0 1464.6 180.0 M 1456.6 183.5 L 1464.6 180.0 L 1456.6 176.5
-edge instr:agents agent:app-dev briefs | M 232.4 180.0 C 567.3 180.0 567.3 180.0 902.3 180.0 M 894.3 183.5 L 902.3 180.0 L 894.3 176.5
-edge instr:agents agent:code-reviewer briefs | M 232.4 180.0 C 556.8 180.0 556.8 264.0 881.3 264.0 M 873.3 267.5 L 881.3 264.0 L 873.3 260.5
-edge instr:agents agent:orchestrator briefs | M 232.4 180.0 C 544.7 180.0 544.7 222.0 856.9 222.0 M 848.9 225.5 L 856.9 222.0 L 848.9 218.5
-edge instr:agents agent:orchestrator routes | M 232.4 180.0 C 544.7 180.0 544.7 222.0 856.9 222.0 M 848.9 225.5 L 856.9 222.0 L 848.9 218.5
-edge instr:agents rule:agent-guardrails cites | M 232.4 180.0 C 310.2 180.0 310.2 243.0 388.0 243.0 M 380.0 246.5 L 388.0 243.0 L 380.0 239.5
-edge instr:agents rule:testing cites | M 232.4 180.0 C 326.0 180.0 326.0 201.0 419.5 201.0 M 411.5 204.5 L 419.5 201.0 L 411.5 197.5
-edge instr:claude instr:agents imports | M 210.5 138.0 C 262.7 138.0 284.6 180.0 232.4 180.0 M 240.4 176.5 L 232.4 180.0 L 240.4 183.5
-edge instr:cursor-rules/agent-guardrails rule:agent-guardrails cites | M 298.0 348.0 C 343.0 348.0 343.0 243.0 388.0 243.0 M 380.0 246.5 L 388.0 243.0 L 380.0 239.5
-edge mod:src/app mod:src/lib references | M 1762.6 180.0 C 1823.2 180.0 1823.2 306.0 1762.6 306.0 M 1770.6 302.5 L 1762.6 306.0 L 1770.6 309.5
-edge rule:agent-guardrails agent:app-dev gates | M 520.0 243.0 C 711.1 243.0 711.1 180.0 902.3 180.0 M 894.3 183.5 L 902.3 180.0 L 894.3 176.5
-edge rule:agent-guardrails agent:code-reviewer gates | M 520.0 243.0 C 700.6 243.0 700.6 264.0 881.3 264.0 M 873.3 267.5 L 881.3 264.0 L 873.3 260.5
-edge rule:agent-guardrails agent:orchestrator gates | M 520.0 243.0 C 688.5 243.0 688.5 222.0 856.9 222.0 M 848.9 225.5 L 856.9 222.0 L 848.9 218.5
-edge settings hook:graph-stale triggers | M 744.0 306.0 C 804.6 306.0 816.5 180.0 755.9 180.0 M 763.9 176.5 L 755.9 180.0 L 763.9 183.5
-edge settings hook:protect-secrets triggers | M 744.0 306.0 C 796.2 306.0 819.1 264.0 766.9 264.0 M 774.9 260.5 L 766.9 264.0 L 774.9 267.5
-edge settings hook:specs-reminder triggers | M 744.0 306.0 C 800.4 306.0 822.8 222.0 766.4 222.0 M 774.4 218.5 L 766.4 222.0 L 774.4 225.5
-edge task:TASK-01 mod:src/app references | M 1873.6 222.0 C 1818.1 222.0 1818.1 180.0 1762.6 180.0 M 1770.6 176.5 L 1762.6 180.0 L 1770.6 183.5
+size 1640.2 338
+node agent:app-dev 752.3 122 71 26
+node agent:code-reviewer 732.8 190 109.9 26
+node agent:orchestrator 710.4 156 154.7 26
+node cmd:deploy 1231.7 190 68.2 26
+node cmd:review-changes 1203.1 156 125.3 26
+node cmd:sync-context 1210.7 122 110.2 26
+node gate:merge-request 921.1 156 108.8 26
+node hook:_lib 538.1 88 76.3 26
+node hook:graph-stale 510.6 122 131.2 26
+node hook:protect-secrets 500.3 190 151.9 26
+node hook:specs-reminder 498 156 156.4 26
+node human 1085.9 156 61.2 26
+node instr:agents 75.8 122 130.2 26
+node instr:antigravity-rules-legacy/legacy 57.8 20 166.2 26
+node instr:antigravity-rules/style 58.5 54 164.8 26
+node instr:claude 97.7 88 86.4 26
+node instr:claude/src/CLAUDE.md 84.4 156 113 26
+node instr:claude/src/api/CLAUDE.md 71.8 190 138.2 26
+node instr:cursor-rules/agent-guardrails 20 258 241.8 26
+node instr:gemini 97.7 224 86.4 26
+node instr:kiro-steering/product 49.4 292 183 26
+node mod:src/app 1404 122 69.6 26
+node mod:src/lib 1406.8 224 64 26
+node rule:agent-guardrails 317.8 173 124.2 26
+node rule:testing 347.2 139 65.4 26
+node script:check-env 1387.2 88 103.2 26
+node script:code-graph 1384.4 156 108.8 26
+node script:graph-html 1384.4 190 108.8 26
+node settings 525.3 224 101.8 26
+node task:TASK-01 1549.2 156 71 26
+edge agent:app-dev agent:code-reviewer delegates | M 823.3 135.0 C 878.1 135.0 897.5 203.0 842.7 203.0 M 850.7 199.5 L 842.7 203.0 L 850.7 206.5
+edge agent:app-dev cmd:review-changes invokes | M 823.3 135.0 C 1013.2 135.0 1013.2 169.0 1203.1 169.0 M 1195.1 172.5 L 1203.1 169.0 L 1195.1 165.5
+edge agent:app-dev mod:src/app owns | M 823.3 135.0 C 1113.6 135.0 1113.6 135.0 1404.0 135.0 M 1396.0 138.5 L 1404.0 135.0 L 1396.0 131.5
+edge agent:app-dev rule:testing cites | M 752.3 135.0 C 582.5 135.0 582.5 152.0 412.6 152.0 M 420.6 148.5 L 412.6 152.0 L 420.6 155.5
+edge agent:app-dev script:check-env runs | M 823.3 135.0 C 1105.2 135.0 1105.2 101.0 1387.2 101.0 M 1379.2 104.5 L 1387.2 101.0 L 1379.2 97.5
+edge agent:code-reviewer gate:merge-request reviews | M 842.7 203.0 C 881.9 203.0 881.9 169.0 921.1 169.0 M 913.1 172.5 L 921.1 169.0 L 913.1 165.5
+edge agent:orchestrator agent:app-dev spawns | M 865.1 169.0 C 916.5 169.0 874.7 135.0 823.3 135.0 M 831.3 131.5 L 823.3 135.0 L 831.3 138.5
+edge agent:orchestrator agent:code-reviewer spawns | M 865.1 169.0 C 916.5 169.0 894.1 203.0 842.7 203.0 M 850.7 199.5 L 842.7 203.0 L 850.7 206.5
+edge cmd:deploy agent:code-reviewer delegates | M 1231.7 203.0 C 1037.2 203.0 1037.2 203.0 842.7 203.0 M 850.7 199.5 L 842.7 203.0 L 850.7 206.5
+edge cmd:deploy cmd:review-changes invokes | M 1299.9 203.0 C 1351.3 203.0 1379.8 169.0 1328.4 169.0 M 1336.4 165.5 L 1328.4 169.0 L 1336.4 172.5
+edge cmd:deploy rule:agent-guardrails cites | M 1231.7 203.0 C 836.8 203.0 836.8 186.0 442.0 186.0 M 450.0 182.5 L 442.0 186.0 L 450.0 189.5
+edge cmd:review-changes agent:code-reviewer delegates | M 1203.1 169.0 C 1022.9 169.0 1022.9 203.0 842.7 203.0 M 850.7 199.5 L 842.7 203.0 L 850.7 206.5
+edge cmd:review-changes script:code-graph runs | M 1328.4 169.0 C 1356.4 169.0 1356.4 169.0 1384.4 169.0 M 1376.4 172.5 L 1384.4 169.0 L 1376.4 165.5
+edge cmd:review-changes script:graph-html runs | M 1328.4 169.0 C 1356.4 169.0 1356.4 203.0 1384.4 203.0 M 1376.4 206.5 L 1384.4 203.0 L 1376.4 199.5
+edge gate:merge-request human escalates | M 1029.9 169.0 C 1057.9 169.0 1057.9 169.0 1085.9 169.0 M 1077.9 172.5 L 1085.9 169.0 L 1077.9 165.5
+edge hook:protect-secrets hook:_lib sources | M 652.2 203.0 C 710.4 203.0 672.6 101.0 614.4 101.0 M 622.4 97.5 L 614.4 101.0 L 622.4 104.5
+edge hook:protect-secrets rule:agent-guardrails enforces | M 500.3 203.0 C 471.1 203.0 471.1 186.0 442.0 186.0 M 450.0 182.5 L 442.0 186.0 L 450.0 189.5
+edge human cmd:deploy invokes | M 1147.1 169.0 C 1189.4 169.0 1189.4 203.0 1231.7 203.0 M 1223.7 206.5 L 1231.7 203.0 L 1223.7 199.5
+edge human cmd:review-changes invokes | M 1147.1 169.0 C 1175.1 169.0 1175.1 169.0 1203.1 169.0 M 1195.1 172.5 L 1203.1 169.0 L 1195.1 165.5
+edge human cmd:sync-context invokes | M 1147.1 169.0 C 1178.9 169.0 1178.9 135.0 1210.7 135.0 M 1202.7 138.5 L 1210.7 135.0 L 1202.7 131.5
+edge instr:agents agent:app-dev briefs | M 206.0 135.0 C 479.1 135.0 479.1 135.0 752.3 135.0 M 744.3 138.5 L 752.3 135.0 L 744.3 131.5
+edge instr:agents agent:code-reviewer briefs | M 206.0 135.0 C 469.4 135.0 469.4 203.0 732.8 203.0 M 724.8 206.5 L 732.8 203.0 L 724.8 199.5
+edge instr:agents agent:orchestrator briefs | M 206.0 135.0 C 458.2 135.0 458.2 169.0 710.4 169.0 M 702.4 172.5 L 710.4 169.0 L 702.4 165.5
+edge instr:agents agent:orchestrator routes | M 206.0 135.0 C 458.2 135.0 458.2 169.0 710.4 169.0 M 702.4 172.5 L 710.4 169.0 L 702.4 165.5
+edge instr:agents rule:agent-guardrails cites | M 206.0 135.0 C 261.9 135.0 261.9 186.0 317.8 186.0 M 309.8 189.5 L 317.8 186.0 L 309.8 182.5
+edge instr:agents rule:testing cites | M 206.0 135.0 C 276.6 135.0 276.6 152.0 347.2 152.0 M 339.2 155.5 L 347.2 152.0 L 339.2 148.5
+edge instr:claude instr:agents imports | M 184.1 101.0 C 235.5 101.0 257.4 135.0 206.0 135.0 M 214.0 131.5 L 206.0 135.0 L 214.0 138.5
+edge instr:cursor-rules/agent-guardrails rule:agent-guardrails cites | M 261.8 271.0 C 289.8 271.0 289.8 186.0 317.8 186.0 M 309.8 189.5 L 317.8 186.0 L 309.8 182.5
+edge mod:src/app mod:src/lib references | M 1473.6 135.0 C 1531.8 135.0 1529.0 237.0 1470.8 237.0 M 1478.8 233.5 L 1470.8 237.0 L 1478.8 240.5
+edge rule:agent-guardrails agent:app-dev gates | M 442.0 186.0 C 597.1 186.0 597.1 135.0 752.3 135.0 M 744.3 138.5 L 752.3 135.0 L 744.3 131.5
+edge rule:agent-guardrails agent:code-reviewer gates | M 442.0 186.0 C 587.4 186.0 587.4 203.0 732.8 203.0 M 724.8 206.5 L 732.8 203.0 L 724.8 199.5
+edge rule:agent-guardrails agent:orchestrator gates | M 442.0 186.0 C 576.2 186.0 576.2 169.0 710.4 169.0 M 702.4 172.5 L 710.4 169.0 L 702.4 165.5
+edge settings hook:graph-stale triggers | M 627.1 237.0 C 685.3 237.0 700.0 135.0 641.8 135.0 M 649.8 131.5 L 641.8 135.0 L 649.8 138.5
+edge settings hook:protect-secrets triggers | M 627.1 237.0 C 678.5 237.0 703.6 203.0 652.2 203.0 M 660.2 199.5 L 652.2 203.0 L 660.2 206.5
+edge settings hook:specs-reminder triggers | M 627.1 237.0 C 681.9 237.0 709.2 169.0 654.4 169.0 M 662.4 165.5 L 654.4 169.0 L 662.4 172.5
+edge task:TASK-01 mod:src/app references | M 1549.2 169.0 C 1511.4 169.0 1511.4 135.0 1473.6 135.0 M 1481.6 131.5 L 1473.6 135.0 L 1481.6 138.5

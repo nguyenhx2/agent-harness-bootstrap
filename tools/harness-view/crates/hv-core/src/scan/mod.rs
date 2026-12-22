@@ -10,7 +10,7 @@
 //! of the thing being enforced.
 //!
 //! The scan is a sequence of per-kind collectors over one `Build` (agents, rules and commands,
-//! hooks and settings, scripts, modules, tasks, skills, instruction files, then the edges read
+//! review checklists, hooks and settings, scripts, modules, tasks, skills, instruction files, then the edges read
 //! out of the files), each reading the disk through `files::Files`. `scan` starts from nothing;
 //! `scan_with` reuses what a previous scan of the same repository read (issue #92), and gives
 //! the same bytes as a clean scan whenever the watcher reported what changed.
@@ -143,7 +143,7 @@ fn prefetch(fx: &Files) {
     let root = fx.root();
     let claude = root.join(".claude");
     let mut want: Vec<PathBuf> = Vec::new();
-    for sub in ["agents", "rules", "commands", "hooks"] {
+    for sub in ["agents", "rules", "review", "commands", "hooks"] {
         for dir in [claude.join(sub), claude.join("disabled").join(sub)] {
             for e in fx.list(&dir).iter().flat_map(|l| l.iter()) {
                 if e.is_file {
@@ -206,6 +206,7 @@ pub fn scan_with(fx: &Files) -> Value {
 
     agents::collect(&mut b);
     rules::collect(&mut b);
+    rules::collect_reviews(&mut b);
     hooks::collect(&mut b);
     rules::collect_scripts(&mut b);
 

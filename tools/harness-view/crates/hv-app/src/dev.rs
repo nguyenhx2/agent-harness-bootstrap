@@ -7,8 +7,13 @@
 //! | `HV_DEV_LANG`, `HV_DEV_THEME`, `HV_DEV_SIZE=<w>x<h>` | language, light or dark, window size |
 //! | `HV_DEV_BACKGROUND=1` | draw without showing a window on screen |
 //! | `HV_DEV_SNAPSHOT=<file.png>` | write the window to that file, then exit |
+//! | `HV_DEV_DATA_DIR=<text>` | show this as the data folder, so a picture names nobody's user folder |
 //!
 //! A preset fills the page from fixture data and starts no worker, so it never reads the machine.
+//! Without one, `harness-view-app <root>` opens that repository as a user would, on the page
+//! `last_page` in the config names, and the snapshot waits for it: this is how
+//! `scripts/capture/capture_screens.py` takes the shipped screenshots. A repository that cannot be
+//! opened then ends the program with exit code 1 instead of a picture of an error.
 
 use crate::convert::{s, txt};
 use crate::state::UiState;
@@ -49,6 +54,11 @@ pub fn read() -> Dev {
         background: var("HV_DEV_BACKGROUND").is_some(),
         snapshot: var("HV_DEV_SNAPSHOT").map(PathBuf::from),
     }
+}
+
+/// What the Settings page shows as the data folder instead of the real one.
+pub fn shown_data_dir() -> Option<String> {
+    var("HV_DEV_DATA_DIR")
 }
 
 /// Show `page` in its preset `state`. Returns false when there is no such preset.
@@ -159,6 +169,25 @@ pub fn apply_preset(ui: &AppWindow, st: &mut UiState, page: &str, state: &str) -
 /// Whether the preset shows the detail pane.
 fn selected_pane(page: &str, state: &str, toggle: Option<&str>) -> bool {
     page == "detail" || (page == "harness" && (state == "selected" || toggle.is_some()))
+}
+
+/// `snapshot_later`, once the repository is open and its page has been built. Exits with 1 when it
+/// cannot be opened, or is still not open after a minute.
+pub fn snapshot_when_open(ui: &AppWindow, out: PathBuf) {
+    let (weak, timer) = (ui.as_weak(), std::rc::Rc::new(slint::Timer::default()));
+    let (kept, start) = (timer.clone(), std::time::Instant::now());
+    timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(100), move || {
+        let Some(ui) = weak.upgrade() else { return };
+        let problem = ui.global::<RepoDialogState>().get_problem();
+        if !problem.is_empty() || start.elapsed().as_secs() >= 60 {
+            eprintln!("harness-view-app: no snapshot, the repository did not open: {problem}");
+            std::process::exit(1);
+        }
+        if ui.global::<Repo>().get_open() {
+            kept.stop();
+            snapshot_later(&ui, out.clone());
+        }
+    });
 }
 
 /// Write the window to `out` once it has been drawn, then quit.

@@ -1,4 +1,5 @@
-//! Rules and commands (the active tree plus the disabled/ quarantine tree) and scripts.
+//! Rules and commands (the active tree plus the disabled/ quarantine tree), review checklists
+//! and scripts.
 
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
@@ -64,6 +65,23 @@ pub(super) fn collect(b: &mut Build) {
                 b.nodes.insert(id, Value::Object(node));
             }
         }
+    }
+}
+
+/// Every checklist under .claude/review/. Not a rule: Claude Code loads none of them into a
+/// session, they have no `paths:` and constrain no seat, so they carry no `scoped`, emit no
+/// `gates` edge and stay out of the rule counts. A seat that reads one names its path, which is
+/// where its edges come from. The toggle has no kind for them, so `disabled` is always false.
+pub(super) fn collect_reviews(b: &mut Build) {
+    for name in b.md_stems(&b.claude.join("review")) {
+        let file = format!(".claude/review/{name}.md");
+        let id = format!("review:{name}");
+        let mut node = json!({"id": id, "type": "review", "label": name, "disabled": false,
+                              "file": rel(b.root, &file)});
+        if let Some(d) = description(&b.frontmatter(&b.root.join(&file)).1) {
+            node["meta"] = json!({"description": d});
+        }
+        b.nodes.insert(id, node);
     }
 }
 

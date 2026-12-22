@@ -3,7 +3,7 @@
 **English** · [日本語](README.ja.md)
 
 A standalone, deterministic analyzer for a repo that ran the `harness-bootstrap`
-skill. It reads `.claude/` (agents, rules, commands, hooks, settings), the task
+skill. It reads `.claude/` (agents, rules, review checklists, commands, hooks, settings), the task
 board and the code graph, and shows how everything is wired together. No AI
 involved - it only reads files and reports relationships.
 
@@ -241,13 +241,15 @@ harness-view: rebuilt (219 nodes, 655 edges)
   sorted edges, sorted keys, no timestamps.
 - The app renders two views of the same graph on its Harness page: **Flow**
   (layered left to right: rules -> hooks and settings -> agents -> merge-request
-  gate -> human -> commands, with edge-type labels) and **Graph** (force-directed).
+  gate -> human -> commands, with edge-type labels) and **Force** (force-directed).
   The legend toggles node types; modules, tasks and scripts are hidden by default.
   The graph follows file changes by itself, and leaves the layout and zoom alone
-  when nothing changed. Selecting a node traces its connected subgraph: the node,
-  its neighbours and the edges between any two of them stay lit while everything
-  unrelated fades back. Hooks carry a badge for the event they fire on (`PRE`,
-  `POST`, `PERM`, `PROMPT`, `START`, `STOP`, `SUB-`, `COMPACT`, ...), tool-gating
+  when nothing changed. Edges are faint until you point at a node, which lights
+  its own; selecting it keeps the node, its neighbours and the edges between them
+  and it lit while everything else fades back. A graph too wide for the panel at a
+  readable size opens on whole columns, and "More to the right" shows the rest.
+  Hooks carry a badge for the event they fire on (`PRE`, `POST`, `PERM`,
+  `PROMPT`, `START`, `STOP`, `SUB STOP`, `COMPACT`, ...), tool-gating
   hooks in red; tasks carry their board status, or `DRIFT` when the board
   disagrees with itself; a disabled item is dashed, red-bordered and struck
   through. A **Plan** page appears only when the repo has

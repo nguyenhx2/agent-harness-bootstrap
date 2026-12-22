@@ -27,6 +27,8 @@ pub enum Cmd {
     SetOnScreen(bool),
     SetLanguage(String),
     Viewport(hv_core::layout::Viewport),
+    /// The harness node under the pointer, "" for none.
+    Hover(String),
     Page(Msg),
     Feed(Feed),
     Shutdown,
@@ -154,6 +156,13 @@ fn run(rx: Receiver<Cmd>, tx: Sender<Cmd>, config: Config, on_screen: bool, coun
             Cmd::Viewport(v) => {
                 l.env.viewport = v;
                 l.build_canvas();
+            }
+            Cmd::Hover(id) => {
+                l.states.harness.hovered = id;
+                // A selection's trace wins over the pointer: nothing would change.
+                if l.states.harness.selected.is_empty() {
+                    l.build_canvas();
+                }
             }
             Cmd::Page(msg) => {
                 let empty = hv_core::snapshot::Snapshot::empty();

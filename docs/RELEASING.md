@@ -55,8 +55,18 @@ reaches the user.
 ## Procedure
 
 1. **Bump the version** in every file in the table above except `plugins/`, which is generated,
-   and `docs/assets/CAPTURED.json`, which the capture script writes: retake the UI screenshots from
-   a build of X.Y.Z instead of typing the number.
+   and `docs/assets/CAPTURED.json`, which the capture script writes. Retake the UI screenshots after the
+   bump with one command, and look at every picture before committing it:
+
+   ```bash
+   py -3.13 scripts/capture/capture_screens.py <sample repository> --build
+   ```
+
+   It builds the app in debug (the capture variables do not exist in a release build), opens a copy
+   of the repository, and writes the Flow, Assess, Plan and Settings pictures in English,
+   Japanese and dark with their provenance. The plan's task titles are replaced by neutral ones,
+   because they are the sample owner's work. Use the harness `CAPTURED.json` names in `target`, so the figures
+   stay comparable.
 2. **Write the CHANGELOG entries.**
    - Each skill's own `CHANGELOG.md` and `tools/harness-view/CHANGELOG.md` get
      `## [X.Y.Z] - YYYY-MM-DD` at the top ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
