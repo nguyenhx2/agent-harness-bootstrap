@@ -1,0 +1,22 @@
+{
+ "description": "One sentence, nothing else: priorities and every target are asked or recorded, never invented.",
+ "fr_count": [
+  2,
+  4
+ ],
+ "spec_check_exit": 0,
+ "forbidden_in_frs": [
+  "SSO",
+  "payment",
+  "offline",
+  "GPS"
+ ],
+ "assumption_naming": [
+  "priorit"
+ ],
+ "oi_naming": [
+  "photo",
+  "technicians"
+ ],
+ "all_frs_status": "Draft"
+}

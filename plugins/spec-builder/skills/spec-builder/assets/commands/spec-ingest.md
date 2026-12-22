@@ -50,6 +50,15 @@ Procedure:
    - Business rules -> `docs/context/business-rules.md` and note for `spec-guardian`.
    - Then check traceability: `python .claude/scripts/docs-graph.py --check`. The orphan IDs it
      prints are the ingest's loose ends - list them.
+   - Show what is already settled before asking anything: `python .claude/scripts/spec-check.py
+     --elicitation` prints the answered questions against the assumed ones from
+     `docs/specs/.elicitation.json`. A statement in the new source that contradicts an answer is a
+     conflict (step 2); one that settles an assumption closes its `AS-nn` and updates its entry.
+     Append any new question you ask to that file (`Q-nn`, never a date).
+   - List the ripple instead of describing it: `python .claude/scripts/spec-check.py --impact HEAD`
+     names every FR whose content changed since the last commit, with the criteria, tasks and tests
+     that cite it. Those tasks and tests are the ones to re-check; a task or test that recorded
+     `FR-nn@<hash>` is reported by `spec-check.py` as "spec changed since".
    - Regenerate the confirmation sheet and the agent index:
      `python .claude/scripts/spec-check.py --write`. Replies already in the sheet are kept; a new
      or changed FR shows up there with an empty Decision, which is the cue to send it back for

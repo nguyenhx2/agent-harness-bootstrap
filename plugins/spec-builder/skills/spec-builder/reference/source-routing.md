@@ -58,8 +58,17 @@ pip install firecrawl-anydoc                           # legacy Office, ODF, RTF
 pip install 'markitdown[all]'                          # HTML, CSV, JSON, MSG, EPUB, URLs
 ```
 
-`route_sources.py` prints which of these it found, and every degraded route says which
-install would improve it.
+`route_sources.py` prints which of these it found and, for each reader that is missing, one line
+with the exact install command and the route its formats take on this machine until it is
+installed:
+
+```
+MISSING docx: pip install python-docx  (reads Word (.docx) structure) | without it: docx -> markitdown - ...
+```
+
+The route in that line is asked of the routing policy with the machine's real capabilities, never
+typed beside it. `ingest.py` repeats the install command in its own error when it is run on a
+source whose reader is gone.
 
 ## Unreadable is a finding, not a gap
 
