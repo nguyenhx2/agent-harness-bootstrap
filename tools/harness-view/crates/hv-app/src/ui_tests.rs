@@ -18,8 +18,11 @@ thread_local! {
     static BACKEND: Cell<bool> = const { Cell::new(false) };
 }
 
-/// The window, wired as app.rs wires it, and what it sends to the worker.
-fn window() -> (AppWindow, Receiver<Cmd>) {
+/// The window, wired as app.rs wires it, and what it sends to the worker. Wiring reads the
+/// config (the Skills page does), so the window lives in a sandbox: without one, the test passed
+/// only while another test happened to hold a sandbox. Bind the sandbox first so it drops last.
+fn window() -> (hv_core::testkit::Sandbox, AppWindow, Receiver<Cmd>) {
+    let sb = hv_core::testkit::Sandbox::new();
     if !BACKEND.with(|b| b.replace(true)) {
         i_slint_backend_testing::init_no_event_loop();
     }
@@ -28,7 +31,7 @@ fn window() -> (AppWindow, Receiver<Cmd>) {
     pages::wire(&ui, &Ctx { tx });
     crate::confirm::wire(&ui);
     ui.show().unwrap();
-    (ui, rx)
+    (sb, ui, rx)
 }
 
 fn editors_preset(name: &str) -> View {
@@ -63,7 +66,7 @@ fn shown(ui: &AppWindow, role: AccessibleRole, label: &str) -> bool {
 
 #[test]
 fn esc_on_an_editor_closes_it_in_hv_core_too() {
-    let (ui, rx) = window();
+    let (_sb, ui, rx) = window();
     let v = editors_preset("steps");
     assert_eq!(v.open, Open::Steps);
     apply(&ui, v);
@@ -78,7 +81,7 @@ fn esc_on_an_editor_closes_it_in_hv_core_too() {
 
 #[test]
 fn the_toggle_asks_in_the_confirm_dialog_and_closes_only_when_hv_core_is_done() {
-    let (ui, rx) = window();
+    let (_sb, ui, rx) = window();
     let v = editors_preset("toggle-hard");
     let t = v.toggle.clone().unwrap();
     apply(&ui, v.clone());
@@ -117,7 +120,7 @@ fn the_toggle_asks_in_the_confirm_dialog_and_closes_only_when_hv_core_is_done() 
 
 #[test]
 fn a_cancelled_toggle_is_not_reopened_by_a_view_built_before_the_cancel() {
-    let (ui, rx) = window();
+    let (_sb, ui, rx) = window();
     let v = editors_preset("toggle-soft");
     apply(&ui, v.clone());
     assert_eq!(ui.global::<Dialogs>().get_open(), "confirm");
@@ -135,7 +138,7 @@ fn a_cancelled_toggle_is_not_reopened_by_a_view_built_before_the_cancel() {
 
 #[test]
 fn the_plan_entry_follows_has_plan() {
-    let (ui, _rx) = window();
+    let (_sb, ui, _rx) = window();
     let opened = |has_plan| Out::Opened { root: "/work/example".into(), name: "example".into(), has_plan };
     crate::app::handle(&ui, opened(true));
     assert!(shown(&ui, AccessibleRole::Tab, "Plan"), "a repository with a plan shows no Plan entry");
