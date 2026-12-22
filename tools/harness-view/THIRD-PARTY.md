@@ -48,11 +48,6 @@ The interface icons in `crates/hv-app/ui/icons/` are [Heroicons](https://heroico
 Copyright (c) Tailwind Labs, Inc., MIT licence. `crates/hv-app/ui/icons/SOURCES.md` lists each
 file and where it came from.
 
-## marked - MIT
-
-`crates/hv-cli/vendor/marked.min.js` (the 1.x web UI, removed in 2.0.0 with `serve`) carries its
-own licence in `crates/hv-cli/vendor/LICENSE.marked.txt`.
-
 ## Rust crates
 
 Both executables link the crates listed in `Cargo.lock`, each under its own licence (MIT,

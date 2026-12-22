@@ -137,6 +137,23 @@ repository at a time, and recently opened folders are listed for one-click
 return. A folder with no `.claude/` is reported in the window rather than shown
 as an empty graph.
 
+### The app's pages
+
+| Page | What it does |
+|---|---|
+| Harness | The Flow and Graph views, the file preview, the toggles and the editors |
+| Assess | The score, what to fix first, what changed since the last check, and the rubric |
+| Plan | The master plan. Listed only when the repository has `docs/tasks/master-plan.md` |
+| Maps | The code graph, the docs graph and the written harness graph file |
+| Activity | What the harness and Claude Code did. Off until you enable it for a repository; it keeps no prompt, reply or tool output, and nothing leaves the machine |
+| Operations | Checks and maintenance from a closed list. The app runs only the scripts it shipped with, never the repository's copy, and shows the plan first |
+| Skills | The installed copies of both skills, with install and update from the signed release |
+| Settings, About | Language, theme, renderer, data folder, updates and licences |
+
+The app speaks English and Japanese. It checks for updates at start and every four hours, and installs
+one only when you confirm; `HARNESS_VIEW_NO_UPDATE=1` turns the check off. The same update runs from
+the command line with `harness-view update`.
+
 ### Coming from `harness-view serve` (1.x)
 
 2.0.0 removed `serve`. `harness-view serve` and a bare `harness-view` now print
@@ -357,7 +374,7 @@ Safety model, in two tiers:
 
 **HARD** - the `protect-secrets`, `guard-agent-spawn` and `protect-harness` hooks, the
 `security-privacy` and `agent-guardrails` rules, the `/review-changes` and `/spec-lock` commands,
-and the `orchestrator`, `code-reviewer`, `security-reviewer`, `reviewer` and
+and the `orchestrator`, `code-reviewer`, `security-reviewer`, `reviewer`, `checker` and
 `spec-guardian` seats. Refused unless the operation carries
 `confirm_hard` holding the literal phrase `disable <name>`. The app prompts for
 it and uses what was typed, byte for byte: nothing is trimmed or case-folded, so
