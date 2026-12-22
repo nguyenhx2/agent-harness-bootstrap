@@ -26,6 +26,14 @@ the gotchas: [`REFERENCE.md`](REFERENCE.md).
 | `retry-budget`, `compact-checkpoint`, `session-context`, `agent-trace` | `long` | W then B: the fourth identical failing call; the rest only record or inject state |
 | `research-sources`, `docs-links`, `rtk-rewrite`, `protect-repos` | a purpose, `rtk` or `audit` | W: an unsourced note, a broken link; `rtk` rewrite; B: a write into a product repo (audit) |
 
+## Activity log
+
+Off by default. While `.claude/state/hook-log.on` exists, every hook appends one line per decision
+to `.claude/state/hook-log.jsonl`: its name, the event, the decision and a reason code, never the
+command, a path or the payload. harness-view's Activity setting creates and deletes that file;
+`touch .claude/state/hook-log.on` does the same by hand. Detail: [`REFERENCE.md`](REFERENCE.md),
+"Activity log".
+
 ## Disabling a hook
 
 Never delete a hook file or hand-edit its `settings.json` registration to silence it. The sanctioned

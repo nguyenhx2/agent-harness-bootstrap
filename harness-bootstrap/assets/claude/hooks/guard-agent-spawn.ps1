@@ -31,6 +31,12 @@
 # allowed every dispatch and recorded none. [Console]::InputEncoding is the setting that removes
 # the BOM on 5.1 ($OutputEncoding alone does not); both are set, and reading stdin after them
 # also decodes a non-ASCII prompt correctly whatever the console code page is.
+
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.ps1).
+if ([IO.File]::Exists("$PSScriptRoot/../state/hook-log.on") -and [IO.File]::Exists("$PSScriptRoot/lib/hook-log.ps1")) {
+    . "$PSScriptRoot/lib/hook-log.ps1"; Invoke-HookLog $PSCommandPath
+}
+
 $noBom = New-Object System.Text.UTF8Encoding $false
 try { [Console]::InputEncoding = $noBom } catch { }
 $OutputEncoding = $noBom

@@ -24,6 +24,9 @@
 # to Claude); exit 0 = allow. Fails CLOSED on an unreadable payload
 # (hooks/README.md, "Failure modes"); allows when git is missing, since nothing can be committed.
 
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.sh).
+[ -f "${0%/*}/../state/hook-log.on" ] && . "${0%/*}/lib/hook-log.sh" 2>/dev/null && hook_log
+
 LIMIT_KB=5120
 BIN_EXT='zip|tar|gz|tgz|bz2|xz|7z|rar|jar|war|exe|dll|so|dylib|bin|iso|dmg|msi|mp4|mov|avi|mkv|mp3|wav|flac|psd|sqlite|sqlite3|db|mdb|parquet|pkl|pickle|pt|pth|onnx|h5|ckpt|safetensors'
 

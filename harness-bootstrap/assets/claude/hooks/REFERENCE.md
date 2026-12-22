@@ -1,6 +1,6 @@
 # Hooks - reference
 
-The detail behind [`README.md`](README.md): every hook's full behaviour and flavor notes, the contract, failure modes, latency, the env-file policy, the gotchas, testing, and the human override of the verification ledger.
+The detail behind [`README.md`](README.md): every hook's full behaviour and flavor notes, the contract, failure modes, latency, the activity log, the env-file policy, the gotchas, testing, and the human override of the verification ledger.
 
 Guardrail layer 2. Ship ONE flavor per project - `.ps1` on Windows, `.sh` on macOS/Linux - and
 register it from `registration.windows.json` / `registration.posix.json` (merge the `hooks` object
@@ -257,6 +257,38 @@ window went from 8.7 s to 1.2 s. The `.ps1` flavor still pays one PowerShell sta
 (roughly 300 ms each on an idle machine); merging the Bash guards into one dispatcher would pay it
 once, but `/harness-toggle`, `guard-config` and the graph all address hooks by file, and a
 dispatcher would make disabling it disable `protect-secrets` without the HARD confirmation.
+
+## Activity log
+
+Every hook, both flavors, carries the same few lines near its top, and they call one shared prelude:
+`lib/hook-log.sh` or `lib/hook-log.ps1`. Neither is a hook: nothing registers them, `/harness-toggle`
+does not list them, and `protect-harness` guards them like every file under `.claude/hooks/`.
+
+- **The switch is a file:** `.claude/state/hook-log.on`. `.claude/state/` stays out of git, so one
+  person's choice does not reach a colleague. harness-view creates it when Activity is enabled for
+  the repository and deletes it when Activity is disabled; `touch` and `rm` do the same by hand.
+- **Off costs one file test.** The prelude is not even read: no process, no module, no write. The
+  eval's fast-path suite still passes with the lines in place.
+- **On, one line per decision**, appended to `.claude/state/hook-log.jsonl`:
+  `{"ts":"2026-12-22T04:33:00.123Z","hook":"guard-destructive","event":"PreToolUse","decision":"block","reason":"exit-2","ms":12}`.
+  `decision` is `block` (exit 2), `error` (an exit other than 0 and 2), else `allow` - or `ask` /
+  `warn` where the hook says so before it exits 0 (`protect-harness` asks; `specs-reminder`,
+  `docs-links`, `research-sources`, `guard-egress`, `secret-guard` and `retry-budget` warn).
+  `reason` is a short code (`exit-2`, `harness-edit`, `spec-changed`), `event` comes from the
+  payload's `hook_event_name` (letters only, else `unknown`), `ms` is the hook's own time (`.sh`
+  on bash 5+ only). **A record never holds the command, a path, file content, a prompt or an
+  environment value.**
+- **Appends are whole lines**: one write to a file opened for append (`O_APPEND`; on Windows,
+  append-only rights), so hooks running in parallel do not interleave. Past `HARNESS_HOOK_LOG_MAX`
+  bytes (default 1 MiB) the log moves to `hook-log.jsonl.1`, replacing the previous one.
+- **Logging never changes a decision.** A log that cannot be written (read-only folder, a directory
+  in its place, the prelude missing) is skipped silently and the hook's exit code, stdout and
+  stderr are what they would have been with logging off.
+- **Cost when on**: about 4 ms per `.sh` hook; a `.ps1` hook is parsed a second time inside the
+  prelude (that is how it sees the hook's exit code), roughly 30-80 ms on a loaded machine.
+
+The skill's guardrail eval proves each of these for both flavors, and harness-view's reader is
+tested against lines these hooks wrote.
 
 ## Env files: what a seat may read, and how
 

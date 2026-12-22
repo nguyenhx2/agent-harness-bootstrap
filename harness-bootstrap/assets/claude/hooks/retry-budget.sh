@@ -27,6 +27,9 @@
 # Contract: reads the hook JSON payload on stdin. exit 2 = BLOCK (PreToolUse only, reason on
 # stderr); exit 0 otherwise, optionally with hookSpecificOutput JSON on stdout. Fails OPEN.
 
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.sh).
+[ -f "${0%/*}/../state/hook-log.on" ] && . "${0%/*}/lib/hook-log.sh" 2>/dev/null && hook_log
+
 LIMIT=3
 WARN_AT=2
 
@@ -232,6 +235,7 @@ case "$event" in
     mkdir -p "${state%/*}" 2>/dev/null
     printf '%s\037%s\037%s\n' "$session" "$sig" "$count" > "$state" 2>/dev/null
     if [ "$count" -eq "$WARN_AT" ]; then
+      hook_log_decision=warn hook_log_reason=repeated-failure
       printf '%s\n' "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUseFailure\",\"additionalContext\":\"retry-budget: this exact $tool call has now failed $count times in a row. Do not retry it unchanged - read the error and change the input or the approach. After $LIMIT identical failures the next identical attempt is blocked.\"}}"
     fi
     exit 0

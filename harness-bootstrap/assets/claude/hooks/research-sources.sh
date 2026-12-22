@@ -20,6 +20,9 @@
 # Contract: reads the PostToolUse JSON payload on stdin. Emits hookSpecificOutput JSON on stdout,
 # or nothing. Always exit 0.
 
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.sh).
+[ -f "${0%/*}/../state/hook-log.on" ] && . "${0%/*}/lib/hook-log.sh" 2>/dev/null && hook_log
+
 MIN_CHARS=400
 SOURCE_RE='(https?://|doi:|doi\.org/|arxiv|\[\^[^]]+\]|^#+[[:space:]]*(sources|references|bibliography|citations)|(^|[^a-z])sources?:|assumption:|unsourced:)'
 
@@ -117,5 +120,6 @@ chars=$(tr -d ' \t\r\n' < "$abs" | wc -c | tr -d ' ')
 grep -Eiq "$SOURCE_RE" "$abs" && exit 0
 
 name=$(printf '%s' "$path" | tr -d '"\\' | tr -d '\000-\037')
+hook_log_decision=warn hook_log_reason=unsourced
 printf '%s\n' "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"research-sources: $name makes claims but cites no source - no URL, DOI, footnote, or Sources section. Give each factual claim its source as you check it, or label it explicitly (Assumption: / Unsourced:) so a reader can tell evidence from inference.\"}}"
 exit 0

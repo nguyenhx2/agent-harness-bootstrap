@@ -14,6 +14,11 @@
 # .claude/disabled.json, so a default install pays nothing per edit. /code-graph enables it
 # (harness-toggle.py enable hook/graph-stale) once a module-boundary map exists.
 
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.ps1).
+if ([IO.File]::Exists("$PSScriptRoot/../state/hook-log.on") -and [IO.File]::Exists("$PSScriptRoot/lib/hook-log.ps1")) {
+    . "$PSScriptRoot/lib/hook-log.ps1"; Invoke-HookLog $PSCommandPath
+}
+
 $ErrorActionPreference = "SilentlyContinue"
 
 try { $payload = [Console]::In.ReadToEnd() | ConvertFrom-Json } catch { exit 0 }

@@ -500,6 +500,23 @@
       "exec": true
     },
     {
+      "src": "claude/hooks/lib/hook-log.sh",
+      "dest": ".claude/hooks/lib/hook-log.sh",
+      "when": [
+        "posix"
+      ],
+      "subst": false,
+      "exec": true
+    },
+    {
+      "src": "claude/hooks/lib/hook-log.ps1",
+      "dest": ".claude/hooks/lib/hook-log.ps1",
+      "when": [
+        "windows"
+      ],
+      "subst": false
+    },
+    {
       "src": "claude/hooks/graph-stale.sh",
       "dest": ".claude/disabled/hooks/graph-stale.sh",
       "park": {
