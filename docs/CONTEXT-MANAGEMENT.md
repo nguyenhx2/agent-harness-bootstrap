@@ -90,8 +90,8 @@ unconditional, *sometimes* gets a glob.
 
 What a session actually loads is measured, not estimated from rule counts: `scripts/measure_context.py`
 scaffolds a harness and adds up the bytes and tokens of what is read at session start. A default
-scaffold loads 20,938 bytes there, about 5,816 tokens, and v1.23.0 loaded ~8,421 tokens at session
-start. Session start fell by -31% against v1.23.0, because each rule now has one home, the hooks
+scaffold loads 20,751 bytes there, about 5,764 tokens, and v1.23.0 loaded ~8,421 tokens at session
+start. Session start fell by -32% against v1.23.0, because each rule now has one home, the hooks
 README is split from its reference, command and agent descriptions are trimmed, and a code harness
 installs one seat by default. First source touch
 adds ~2,779 tokens, down from ~13,100 in v1.24.0: the path-scoped rules keep only what an author needs

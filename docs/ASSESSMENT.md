@@ -194,7 +194,7 @@ and fails past a drift threshold. Not the bootstrap itself, which must not need 
 6. **The spawn boundary is a gate.** `guard-agent-spawn` blocks a seat outside the roster, a model
    override, and a write-capable dispatch with neither a `TASK-NNN` nor a `TIER: direct` /
    `TIER: standard` marker (the opt-in `orchestrator` is exempt, since it registers tasks).
-7. **The harness is maintained, not dropped.** `/harness-update` never overwrites a differing file.
+7. **The harness is maintained, not dropped.** `/harness-update` never overwrites an edited file.
    `/harness-tune` changes a dial only after showing the diff. Both end on `harness-check.py`.
 
 ## Remaining work, in priority order
