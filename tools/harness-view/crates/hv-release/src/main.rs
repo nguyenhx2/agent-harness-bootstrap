@@ -3,8 +3,9 @@
 //!
 //! ```text
 //! hv-release manifest --version X.Y.Z --dir DIR [--withdrawn FILE] [--previous FILE] [-o manifest.json]
-//!     write the manifest from the real files in DIR; fails when any target's archive or a
-//!     skill zip is missing, or when --previous (the last published manifest.json) withdrew a
+//!     write the manifest from the real files in DIR, one entry per published download: for each
+//!     target the app archive and the portable one, the Windows installer, and the zips of
+//!     scripts/package.py. Fails when one is missing or DIR holds a file it does not know, or when --previous (the last published manifest.json) withdrew a
 //!     version the new list leaves out: WITHDRAWN only ever grows
 //! hv-release sign FILE [--key-env NAME] [--password-env NAME]
 //!     write FILE.minisig with the secret key in $NAME (default MINISIGN_SECRET_KEY, the
@@ -27,6 +28,10 @@ use std::path::{Path, PathBuf};
 const TARGETS: [&str; 4] = ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"];
 /// The skills, installed from the same manifest (ADR 0004 point 8).
 const SKILLS: [&str; 2] = ["harness-bootstrap", "spec-builder"];
+/// Both skills in one zip (scripts/package.py).
+const BUNDLE: &str = "agent-harness-bootstrap";
+/// The target with an installer (ADR 0010 point 3).
+const INSTALLER_TARGET: &str = "x86_64-pc-windows-msvc";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -112,6 +117,15 @@ fn manifest(args: &[String]) -> Result<()> {
     }
     let dir = PathBuf::from(a.get("--dir").context("--dir is required")?);
     let mut artifacts = Vec::new();
+    let mut add = |asset: String, kind: &str, target: &str| -> Result<()> {
+        let path = dir.join(&asset);
+        if !path.is_file() {
+            bail!("{asset} is missing from {}", dir.display());
+        }
+        let (sha256, size) = digest(&path)?;
+        artifacts.push(Artifact { asset, kind: kind.into(), sha256, size, target: target.into() });
+        Ok(())
+    };
     for t in TARGETS {
         let found: Vec<String> = ["zip", "tar.gz"]
             .iter()
@@ -119,17 +133,23 @@ fn manifest(args: &[String]) -> Result<()> {
             .filter(|n| dir.join(n).is_file())
             .collect();
         let [asset] = found.as_slice() else { bail!("expected exactly one archive for {t} in {}, found {found:?}", dir.display()) };
-        let (sha256, size) = digest(&dir.join(asset))?;
-        artifacts.push(Artifact { asset: asset.clone(), kind: "app".into(), sha256, size, target: t.into() });
+        add(asset.clone(), "app", t)?;
+        let ext = if asset.ends_with(".zip") { "zip" } else { "tar.gz" };
+        add(format!("harness-view-{version}-{t}-portable.{ext}"), "portable", t)?;
     }
+    add(format!("harness-view-{version}-{INSTALLER_TARGET}-setup.exe"), "installer", INSTALLER_TARGET)?;
     for s in SKILLS {
-        let asset = format!("{s}-v{version}.zip");
-        let path = dir.join(&asset);
-        if !path.is_file() {
-            bail!("the skill zip {asset} is missing from {}", dir.display());
+        add(format!("{s}-v{version}.zip"), "skill", "any")?;
+        add(format!("{s}.zip"), "bundle", "any")?;
+    }
+    add(format!("{BUNDLE}-v{version}.zip"), "bundle", "any")?;
+    add(format!("{BUNDLE}.zip"), "bundle", "any")?;
+    // What is published is what is signed: a file nobody listed here is a mistake, not an extra.
+    for e in std::fs::read_dir(&dir).with_context(|| format!("read {}", dir.display()))? {
+        let name = e?.file_name().to_string_lossy().into_owned();
+        if !artifacts.iter().any(|a| a.asset == name) {
+            bail!("{} holds {name}, which is not a known release file; nothing would list it", dir.display());
         }
-        let (sha256, size) = digest(&path)?;
-        artifacts.push(Artifact { asset, kind: "skill".into(), sha256, size, target: "any".into() });
     }
     let m = Manifest { artifacts, schema: 1, version: version.into(), withdrawn: withdrawn(a.get("--withdrawn"))? };
     if let Some(prev) = a.get("--previous") {
@@ -198,11 +218,14 @@ fn verify_cmd(args: &[String]) -> Result<()> {
             if sha256 != art.sha256 || size != art.size {
                 bail!("{} does not match the manifest", art.asset);
             }
-            if art.kind == "app" {
-                let f = std::fs::File::open(Path::new(dir).join(&art.asset))?;
-                archive::inspect(f, &art.asset, &art.target)
-                    .map_err(|r| anyhow::anyhow!("{}: the updater would refuse it: {}", art.asset, r.describe()))?;
-            }
+            let open = || std::fs::File::open(Path::new(dir).join(&art.asset));
+            match art.kind.as_str() {
+                "app" => archive::inspect(open()?, &art.asset, &art.target)
+                    .map_err(|r| anyhow::anyhow!("{}: the updater would refuse it: {}", art.asset, r.describe()))?,
+                "portable" => archive::inspect_portable(open()?, &art.asset, &art.target)
+                    .map_err(|r| anyhow::anyhow!("{}: not a portable archive: {}", art.asset, r.describe()))?,
+                _ => continue,
+            };
         }
     }
     println!("hv-release: {} verifies ({} artifacts, version {})", file.display(), m.artifacts.len(), m.version);
