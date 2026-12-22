@@ -1,5 +1,4 @@
 ---
-# {{TEST_GLOBS}} and {{SOURCE_GLOBS}} each expand to one quoted glob per line
 paths:
   - {{TEST_GLOBS}}
   - {{SOURCE_GLOBS}}
@@ -7,8 +6,8 @@ paths:
 
 # Testing
 
-How tests are written. How tests are REVIEWED is in code-quality.md, which also owns the severity
-model used to grade a testing gap.
+How tests are written. How they are reviewed, and the severity of a testing gap, is in
+`.claude/review/code-quality-review.md`.
 
 ## What a test is for, and where its expected value comes from
 

@@ -28,7 +28,7 @@ Applies to UI code.
 - State is local until it demonstrably cannot be. A global store is the exception, and each entry
   in it has a reason.
 - Lists that can grow without bound are virtualized, and images carry explicit dimensions
-  (performance.md).
+  (`.claude/review/performance-review.md`).
 
 ## Icons and assets
 
