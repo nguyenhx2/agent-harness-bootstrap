@@ -467,10 +467,11 @@ export component GraphCanvas inherits Rectangle {
                 border-radius: 9px * root.zoom;
                 border-width: 2px;
                 border-color: GraphLook.live-color(m.state);
-                // The state in words above the node: never colour alone.
+                // The state in words, never colour alone: left of the node, in the gap between the columns,
+                // where it hides neither the node above nor goes under a heading.
                 Rectangle {
-                    x: 0;
-                    y: -self.height;
+                    x: -self.width + 2px;
+                    y: (parent.height - self.height) / 2;
                     width: lw.preferred-width + 8px * root.zoom;
                     height: 13px * root.zoom;
                     border-radius: 3px * root.zoom;

@@ -413,6 +413,10 @@ fn a_large_harness_fits_a_large_window_and_mostly_fits_a_small_one() {
         l.nodes.iter().filter(|b| (b.x + b.w) * f.zoom + f.pan_x <= width + 0.5 && (b.y + b.h) * f.zoom <= height + 0.5).count()
     };
     assert_eq!(shown(1878.0, 900.0), 97);
+    // A canvas a little too narrow for the usual gaps: they shrink, and it is all there still.
+    let rows = rows_for(&Viewport { height: 900.0, ..Viewport::default() }, &m);
+    let usual = layout(&i, How { rows, ..How::default() }, &m, &BTreeMap::new()).width * LABEL_FLOOR_PX / NODE_FONT_PX;
+    assert_eq!(shown(usual - 30.0, 900.0), 97);
     let small = shown(1270.0, 561.0);
     assert!(small >= 80, "{small} of 97 nodes at 1440 x 900");
 }

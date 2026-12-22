@@ -666,6 +666,15 @@ fn the_file_tree_works_from_the_keyboard() {
     assert!(shown(&ui, AccessibleRole::ListItem, &unbroken("load-testing/SKILL.md, skill")), "{:?}", lines());
     sent();
     assert_eq!(go(&[Key::Home]), Vec::<String>::new(), "keys do nothing before the list has the focus");
+    // It stays in view, whole, when the list gets lower: nothing but the height changed.
+    let bottom = |e: ElementHandle| e.absolute_position().y + e.size().height;
+    for h in [900.0, 560.0, 900.0] {
+        ui.window().set_size(slint::LogicalSize::new(1440.0, h));
+        (0..3).for_each(|_| i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20)));
+        let row = bottom(labelled(&ui, AccessibleRole::ListItem, &unbroken("load-testing/SKILL.md, skill")));
+        let tree = bottom(ElementHandle::find_by_element_type_name(&ui, "FileTree").next().unwrap());
+        assert!(row <= tree + 0.5, "{h}: the selected row ends at {row}, the list at {tree}");
+    }
     labelled(&ui, AccessibleRole::ListItem, &unbroken("load-testing/SKILL.md, skill")).invoke_accessible_default_action();
     assert_eq!(sent(), ["skill:load-testing"]);
     // The window behaves as if the worker had not answered: a folder stays as it was.
@@ -702,6 +711,22 @@ fn a_heading_names_its_column_and_folds_it() {
         assert!(at.windows(2).all(|p| p[0].0 + p[0].1 <= p[1].0 + 0.5), "{w}: headings overlap: {at:?}");
         assert!(at.iter().all(|p| p.1 >= 34.0), "{w}: {at:?}");
     }
+    // Zoomed out, a column is narrower than its name: the name goes, and nothing runs into the next.
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "quiet")));
+    let spans = |zoom: f32| {
+        ui.global::<crate::HarnessState>().set_zoom(zoom);
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+        let mut at: Vec<(f32, f32)> = heads(&ui).iter().map(|e| (e.absolute_position().x, e.size().width)).collect();
+        at.sort_by(|a, b| a.0.total_cmp(&b.0));
+        at
+    };
+    let (named, at, farthest) = (spans(1.0), spans(0.3), spans(0.15));
+    assert!(at.iter().map(|p| p.1).sum::<f32>() < named.iter().map(|p| p.1).sum::<f32>() - 100.0, "no name went: {named:?} {at:?}");
+    for at in [at, farthest] {
+        assert!(at.len() == 7 && at.windows(2).all(|p| p[0].0 + p[0].1 <= p[1].0 + 0.5), "headings overlap when zoomed out: {at:?}");
+    }
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "quiet")));
     ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
     i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
     let folds = || harness_msgs(&rx).into_iter().filter_map(|m| if let Msg::FoldColumn(c, on) = m { Some((c, on)) } else { None }).collect::<Vec<_>>();
@@ -742,6 +767,21 @@ fn many_lines_wait_while_the_graph_moves_and_come_back() {
         assert!(g.get_moving(), "the lines are drawn at every step");
         step(400);
         assert!(!g.get_moving(), "the lines did not come back");
+    }
+}
+
+/// The state of a running node stands beside it: not under the headings, not on the node above.
+#[test]
+fn the_state_of_a_node_is_said_beside_it() {
+    let (_sb, ui, _rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "live")));
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+    for (state, node) in [("waiting", "code-reviewer"), ("running", "orchestrator"), ("blocked", "protect-secrets")] {
+        let word = labelled(&ui, AccessibleRole::Text, state);
+        let node = ElementHandle::find_by_element_type_name(&ui, "GraphNode").find(|e| e.accessible_label().is_some_and(|l| l.starts_with(&unbroken(node)))).unwrap();
+        assert!((middle(&word) - middle(&node)).abs() < 1.5, "{state} is not on the line of its node");
+        assert!(word.absolute_position().x + word.size().width <= node.absolute_position().x, "{state} lies on its node");
     }
 }
 

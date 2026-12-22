@@ -36,13 +36,20 @@ export component ColumnHeading inherits Rectangle {
     callback toggled();
 
     property <bool> told: head.fan != "";
-    property <length> around: 6px * 2 + 16px + (told ? 0px : 6px + number.preferred-width) + (told && head.way != "" ? 18px : 0px) + (head.foldable ? 18px : 0px);
+    // Far out a column is narrower than even these: the fold arrow goes first, then the number, then
+    // the way of a fan. The icon stays, and the tip says it all.
+    property <length> bare: 6px * 2 + 16px;
+    property <length> counted: 6px + number.preferred-width;
+    property <bool> pointed: told && head.way != "" && room >= bare + 18px;
+    property <bool> numbered: room >= bare + (pointed ? 18px : 0px) + counted;
+    property <bool> arrowed: head.foldable && room >= bare + (pointed ? 18px : 0px) + counted + 18px;
+    property <length> around: bare + (told || !numbered ? 0px : counted) + (pointed ? 18px : 0px) + (arrowed ? 18px : 0px);
     property <color> ink: head.lit ? GraphLook.edge-color("lit") : Palette.foreground;
     // The name is there whole or not at all.
     out property <bool> named: room >= around + 6px + name.preferred-width;
     property <string> what: @tr("{0}: {1}", head.label, head.count) + (told ? ", " + head.fan : "");
     // Without room for the words of a fan its number stays, and the tip says the rest.
-    width: around + (named ? 6px + name.preferred-width : told ? 6px + number.preferred-width : 0px);
+    width: around + (named ? 6px + name.preferred-width : told && numbered ? counted : 0px);
     border-radius: Theme.radius-control;
     background: !head.foldable ? transparent : touch.pressed ? Theme.subtle-pressed : touch.has-hover ? Theme.selected-fill : transparent;
     accessible-role: button;
@@ -82,7 +89,7 @@ export component ColumnHeading inherits Rectangle {
             source: Theme.kind-icon(head.icon);
             tint: GraphLook.fill(head.icon, false);
         }
-        if told && head.way != "": Icon {
+        if root.pointed: Icon {
             width: 12px;
             height: 12px;
             cross-axis-self-alignment: center;
@@ -97,14 +104,14 @@ export component ColumnHeading inherits Rectangle {
             vertical-alignment: center;
             accessible-role: none;
         }
-        if !told || !root.named: Text {
+        if root.numbered && (!told || !root.named): Text {
             text: head.count;
             font-size: Theme.text-caption;
             color: Theme.muted-text;
             vertical-alignment: center;
             accessible-role: none;
         }
-        if head.foldable: Icon {
+        if root.arrowed: Icon {
             width: 12px;
             height: 12px;
             cross-axis-self-alignment: center;
