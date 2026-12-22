@@ -129,7 +129,7 @@ impl<N: Fn(&Status)> Runner<N> {
 fn run(rx: Receiver<Job>, worker: Sender<Cmd>, on_screen: Arc<AtomicBool>, notify: impl Fn(&Status)) {
     let layout = update::layout_for_this_copy();
     if let Some(l) = &layout {
-        update::apply::remove_old_copies(&l.install);
+        update::apply::remove_old_copies(l);
     }
     let work = layout.clone().map(|l| l.work).unwrap_or_else(|| hv_core::paths::data_dir().join("update"));
     let state = State::load(&Layout { install: Default::default(), work });

@@ -88,9 +88,12 @@ fn copy_entry(r: &mut dyn Read, out: &mut dyn Write, total: &mut u64) -> Result<
     }
 }
 
+/// What `walk` hands each accepted file to: its name, its bytes, the running total.
+type Sink<'a> = dyn FnMut(&str, &mut dyn Read, &mut u64) -> Result<(), Refusal> + 'a;
+
 /// Walk every entry of `file` (named `asset`), applying the entry rules, and hand each accepted
 /// file to `sink`. Returns the names, after requiring both executables.
-fn walk(mut file: std::fs::File, asset: &str, suffix: &str, sink: &mut dyn FnMut(&str, &mut dyn Read, &mut u64) -> Result<(), Refusal>) -> Result<Vec<String>, Refusal> {
+fn walk(mut file: std::fs::File, asset: &str, suffix: &str, sink: &mut Sink) -> Result<Vec<String>, Refusal> {
     let io = |e: std::io::Error| Refusal::Io(e.to_string());
     let allowed = allowed_names_with(suffix);
     let top = top_of(asset);
