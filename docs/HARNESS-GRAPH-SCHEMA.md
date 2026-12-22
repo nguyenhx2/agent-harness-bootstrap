@@ -25,13 +25,13 @@ flowchart LR
   operation). The Python scanner a harness used to ship was removed in 2.0.0; the scaffolder reports
   a leftover copy and never deletes it. The expected graphs are committed under
   `tools/harness-view/tests/golden/` and `cargo test` compares them byte for byte.
-- **Readers**: the `harness-view` viewer (Flow and Force views). No agent, hook or command of a
+- **Readers**: the `harness-view` viewer (the graph on its Harness page). No agent, hook or command of a
   generated harness reads the file, so a machine without harness-view loses nothing it needs: agents
   read the sources (`AGENTS.md`, seat frontmatter, `.claude/settings.json`) and `harness-check.py`
   reports links that do not resolve.
 - **Contract**: a reader tolerates unknown extra keys; a writer keeps every guarantee below.
 
-The edges that carry the most meaning, as the Flow view draws them:
+The edges that carry the most meaning, as the viewer draws them:
 
 ```mermaid
 %%{init: {"flowchart": {"rankSpacing": 35, "nodeSpacing": 25}}}%%
@@ -84,7 +84,7 @@ The full sets are in the [Nodes](#nodes) and [Edges](#edges) tables.
 | `label` | string | ALWAYS present. Commands are `/<name>`; the synthetic nodes are `Merge request` and `Human`; settings is `settings.json`; scripts are `<name>.py`; modules are the module path; everything else the bare name |
 | `file` | string? | repo-relative path, absent for synthetic and module nodes. When a hook has both flavors, `file` points at the `.sh` if present, else the `.ps1` (an active flavor beats a disabled one at equal extension) |
 | `disabled` | bool | ALWAYS present; `false` when not applicable. True when the item sits under `.claude/disabled/` or is listed in `.claude/disabled.json` |
-| `synthetic` | bool? | true only on `gate:merge-request` and `human` (Flow-view anchors, no file) |
+| `synthetic` | bool? | true only on `gate:merge-request` and `human` (anchors of the graph, no file) |
 | `meta` | object? | per-type extras, see below |
 
 `meta` by type:

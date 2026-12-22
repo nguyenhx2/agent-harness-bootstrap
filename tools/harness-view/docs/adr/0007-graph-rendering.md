@@ -51,3 +51,8 @@ the same problem: its `graph.rs` computes rectangles and SVG path strings, and S
   time, not topology.
 - Free-form canvas effects of 1.x (the marching dash) are replaced, not ported.
 - A very large code graph is usable only clustered; that is stated in the page, not discovered.
+
+## Note (2026-12-22)
+
+ADR 0011 replaces point 2: Flow is now Organized, Force is Graph, and three arrangements and the line
+styles joined them.

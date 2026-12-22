@@ -26,8 +26,8 @@ graph. Read "Upgrading from 1.x" first.
 
 ### Added: the desktop app
 
-- **`harness-view-app`** (Rust and Slint), shipped beside `harness-view`. Pages: Harness (Flow and
-  Graph, file preview, toggles, the steps, roster, reference and instruction editors), Assess,
+- **`harness-view-app`** (Rust and Slint), shipped beside `harness-view`. Pages: Harness (graph
+  and list, file preview, toggles, the steps, roster, reference and instruction editors), Assess,
   Plan, Maps (code, docs and harness graph files), Activity, Operations, Skills, Settings and About.
   English and Japanese, light and dark.
 - **Operations** come from a closed list compiled into the app. It runs only the scripts it shipped
@@ -39,6 +39,19 @@ graph. Read "Upgrading from 1.x" first.
 - **Signed self-update.** `harness-view update [--check | --apply | --rollback]` and the app accept
   only a minisign-signed `manifest.json`, check size and SHA-256, and keep the previous version.
   `HARNESS_VIEW_NO_UPDATE=1` turns it off.
+
+### Added: arrangements, line styles and a Key for the graph
+
+- **A toolbar under the graph** (#96) replaces "+", "-", "Fit" and "Reset positions": Key, zoom out,
+  the zoom (a click sets 100%), zoom in, fit, arrangement, line style, arrange again, expand all and
+  collapse all. Each is an icon with a tooltip and an accessible name, and no node is drawn under it.
+- **Five arrangements** in place of Flow and Force: Organized (the columns of Flow), Hierarchical,
+  Mind map around the selected node, Graph (the springs of Force) and Free, where nodes stay where
+  you drag them. Each arrangement keeps its own dragged positions.
+- **Four line styles:** Curved, Elbow, Rounded elbow and Straight, for the Harness and Maps pages.
+- **Collapse all** folds each node type into one card with a count; a click opens one type.
+- **A Key** that explains every type, badge, line and control that the graph uses. It is built from
+  the tables that draw the graph, and a test fails when a mark has no sentence.
 
 ### Added: installer and portable copy
 
@@ -63,11 +76,18 @@ graph. Read "Upgrading from 1.x" first.
 
 ### Fixed
 
+- **`DRIFT` never showed on a task** whose board row and file disagree: the scan writes the reasons
+  as a list and the graph expected `true`.
+- **Long board states were cut** in the badge ("COMPLET", "CANCELE"). The whole word is shown.
+
 - **The harness graph opened as a tangle cut off at the right edge** (#96). Modules, scripts and
   tasks start hidden again, as in 1.x; edges are faint until a node is pointed at or selected, and
   then only that node's own light up; a graph too wide for the panel opens on whole columns with
-  "More to the right"; nodes are as wide as their names, and a badge is never a cut word; the zoom controls have a row of their own;
-  the legend lists only the kinds the repository has.
+  "More to the right"; nodes are as wide as their names, and a badge is never a cut word; a graph taller than the panel opens
+  at its top with "More below"; the legend lists only the kinds the repository has.
+- **Dark theme:** the success bar is green instead of grey, and scrollbars can be seen. Settings
+  controls sit on the centre line of their label, and the "Fix these first" rows of Assess share one
+  baseline and one column.
 - **The update dialog spread the release notes over blank gaps** when they were shorter than its
   scroll area, and kept the changelog's own line breaks inside a paragraph.
 - **The archives lacked `LICENSE` and `THIRD-PARTY.md`**, which the README said they hold.
