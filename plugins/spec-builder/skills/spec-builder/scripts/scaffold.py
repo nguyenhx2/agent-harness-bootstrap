@@ -466,9 +466,9 @@ def main() -> int:
             print(f"FAIL: {problem}", file=sys.stderr)
         return 1
 
-    light = is_light(flags)
+    chosen, light = flags, is_light(flags)
     if light:
-        flags.add(LIGHT_FLAG)
+        flags = flags | {LIGHT_FLAG}
         manifest_path = assets / "manifest-light.json"
         if args.module:
             print("FAIL: --module splits a code product's sections by module; the light contract "
@@ -508,7 +508,10 @@ def main() -> int:
             refuse_selection(target, problems, optional_sections)
             return 1
 
-    record = Record(target, SKILL)
+    record = Record(target, SKILL, skill_version(assets))
+    if record.refusal():
+        print(record.refusal(), file=sys.stderr)
+        return 1
     if record.unreadable:
         print(f"WARNING: {record.note()}")
     added: list[str] = []
@@ -644,7 +647,7 @@ def main() -> int:
         return 1
 
     # ---- the record goes in with the files it describes, then stage and apply ----
-    recorded = record.planned(skill_version(assets), record.flags if args.only else flags)
+    recorded = record.planned(record.flags if args.only else chosen)
     if recorded:
         plan.append(recorded)
     if not args.dry_run:
