@@ -3,12 +3,21 @@
 
 use slint::SharedString;
 
+/// A value as it is: ids, keys, values sent back to hv-core, and the text of editable fields.
 pub fn s(text: impl AsRef<str>) -> SharedString {
     SharedString::from(text.as_ref())
 }
 
-pub fn strings(list: &[String]) -> Vec<SharedString> {
-    list.iter().map(s).collect()
+/// Text to be drawn in a `Text`: a hyphen inside a token (`code-reviewer`, `claude-opus-5-6`,
+/// a date, a path) does not break the line (`hv_core::view::text::unbroken`). Never for an id or
+/// anything that travels back to Rust: that keeps its ASCII hyphens through `s`.
+pub fn txt(text: impl AsRef<str>) -> SharedString {
+    SharedString::from(hv_core::view::text::unbroken(text.as_ref()))
+}
+
+/// Several texts to be drawn, as `txt` does each.
+pub fn texts(list: &[String]) -> Vec<SharedString> {
+    list.iter().map(txt).collect()
 }
 
 /// An i64 count or score as Slint's `int`, clamped rather than wrapped.

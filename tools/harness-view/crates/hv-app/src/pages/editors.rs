@@ -9,12 +9,12 @@
 //! a view built from an older keystroke never moves the caret or undoes the newest one.
 
 use super::Ctx;
-use crate::convert::s;
+use crate::convert::{s, txt};
 use crate::state::{Rows, UiState};
 use crate::worker::Cmd;
 use crate::{AppWindow, ConfirmDialogState, DetailState, Dialogs, DiffRow, EditChoice, EditorState, StepItem};
 use hv_core::i18n::{tr, trf};
-use hv_core::view::editors::{keep_hyphens, Choice, DiffKind, Msg, Open, Tier, ToggleView, View};
+use hv_core::view::editors::{Choice, DiffKind, Msg, Open, Tier, ToggleView, View};
 use hv_core::view::Msg as PageMsg;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
@@ -177,24 +177,24 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
 }
 
 fn choices(list: &[Choice]) -> Vec<EditChoice> {
-    list.iter().map(|c| EditChoice { value: s(&c.value), label: s(&c.label), on: c.on }).collect()
+    list.iter().map(|c| EditChoice { value: s(&c.value), label: txt(&c.label), on: c.on }).collect()
 }
 
 pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     let g = ui.global::<EditorState>();
-    g.set_title(s(&v.title));
-    g.set_file(s(&v.file));
+    g.set_title(txt(&v.title));
+    g.set_file(txt(&v.file));
     g.set_changed(v.changed);
-    g.set_problem(s(&v.problem));
-    g.set_body(s(&v.steps.body));
-    g.set_suggestions(ModelRc::new(VecModel::from(v.steps.suggestions.iter().map(s).collect::<Vec<_>>())));
-    g.set_notice(s(&v.notice));
+    g.set_problem(txt(&v.problem));
+    g.set_body(txt(&v.steps.body));
+    g.set_suggestions(ModelRc::new(VecModel::from(v.steps.suggestions.iter().map(txt).collect::<Vec<_>>())));
+    g.set_notice(txt(&v.notice));
     let r = &v.reference;
     g.set_ref_op(s(&r.op));
     g.set_ref_kind(s(&r.kind));
     g.set_ref_vendor(s(&r.vendor));
     g.set_ref_vendors(ModelRc::new(VecModel::from(r.vendors.iter().map(s).collect::<Vec<_>>())));
-    g.set_ref_change(s(&r.change));
+    g.set_ref_change(txt(&r.change));
 
     let mut steps = Vec::new();
     for grp in &v.steps.groups {
@@ -203,12 +203,12 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
             steps.push(StepItem {
                 group: st.group as i32,
                 index: st.index as i32,
-                num: s(&st.num),
+                num: txt(&st.num),
                 text: s(&st.text),
-                shown: s(&st.shown),
+                shown: txt(&st.shown),
                 enabled: st.enabled,
                 can_disable: st.can_disable,
-                heading: s(&grp.heading),
+                heading: txt(&grp.heading),
                 first: i == 0,
                 last: i + 1 == n,
             });
@@ -226,7 +226,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
                         DiffKind::Removed => 2,
                         DiffKind::Skipped => 3,
                     },
-                    text: s(&l.text),
+                    text: txt(&l.text),
                 })
                 .collect(),
         );
@@ -235,7 +235,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         rows.efforts.sync(choices(&v.roster.efforts));
         rows.tools.sync(choices(&v.roster.tools));
         rows.entries.sync(choices(&v.reference.entries));
-        rows.files.sync(v.toggle.as_ref().map(|t| t.files.iter().map(|f| s(keep_hyphens(f))).collect()).unwrap_or_default());
+        rows.files.sync(v.toggle.as_ref().map(|t| t.files.iter().map(txt).collect()).unwrap_or_default());
     });
 
     toggle(ui, v.toggle.as_ref());
@@ -297,17 +297,18 @@ fn toggle(ui: &AppWindow, t: Option<&ToggleView>) {
         ui.global::<Dialogs>().set_open(s("confirm"));
     }
     let hard = t.tier == Tier::Hard;
-    c.set_title(s(&if t.enable { trf("Enable {}?", &[&t.name]) } else { trf("Disable {}?", &[&t.name]) }));
+    c.set_title(txt(&if t.enable { trf("Enable {}?", &[&t.name]) } else { trf("Disable {}?", &[&t.name]) }));
     let what = if t.enable {
         tr("It moves back where it was, and a hook's registration returns to settings.json.")
     } else {
         tr("It is parked in .claude/disabled/ and recorded in disabled.json, so enabling it restores it exactly.")
     };
-    c.set_message(s(&if hard { format!("{}\n\n{what}", tr("This item is protected.")) } else { what }));
+    c.set_message(txt(&if hard { format!("{}\n\n{what}", tr("This item is protected.")) } else { what }));
     c.set_confirm_text(s(&if t.enable { tr("Enable") } else { tr("Disable") }));
     c.set_danger(!t.enable);
     c.set_items_label(s(tr("Files it changes")));
     c.set_note_label(s(&if t.enable { String::new() } else { tr("Reason (kept in disabled.json)") }));
     c.set_phrase(s(if hard { &t.phrase } else { "" }));
-    c.set_problem(s(&t.problem));
+    c.set_phrase_shown(txt(if hard { &t.phrase } else { "" }));
+    c.set_problem(txt(&t.problem));
 }

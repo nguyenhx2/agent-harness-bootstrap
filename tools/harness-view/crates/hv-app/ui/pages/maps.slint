@@ -332,7 +332,7 @@ export component MapsPage inherits Rectangle {
             }
         }
         if drawn && MapsState.clustered && MapsState.expanded.length == 0: Text {
-            text: @tr("Too large to read node by node: folded by top-level folder. Click a folder to open it.");
+            text: @tr("Too large to read node by node: folded by top\u{2011}level folder. Click a folder to open it.");
             color: Theme.muted-text;
             wrap: word-wrap;
         }

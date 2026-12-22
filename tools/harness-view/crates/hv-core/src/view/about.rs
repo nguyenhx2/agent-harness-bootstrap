@@ -134,9 +134,8 @@ fn credits() -> Vec<Credit> {
     ]
 }
 
-/// Whether an operation is running, which blocks an install (ADR 0004 point 5).
-///
-/// Only a run still in `Running` blocks; a finished, cancelled or refused one does not.
+/// Whether an operation is running, which blocks an install (ADR 0004 point 5). Only a run
+/// still in progress counts: a finished, cancelled or refused one has released the repository.
 fn operation_running(env: &Env) -> bool {
     env.operation.as_ref().is_some_and(|e| e.state == crate::ops::RunState::Running)
 }

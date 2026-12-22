@@ -1,7 +1,7 @@
 //! The Assess page: callbacks to `view::assess::Msg`, and the view into `AssessState`.
 
 use super::Ctx;
-use crate::convert::{int, s, strings};
+use crate::convert::{int, s, texts, txt};
 use crate::state::UiState;
 use crate::worker::Cmd;
 use crate::{AppWindow, AssessCategory, AssessChange, AssessFinding, AssessFix, AssessRule, AssessState, Dialogs, Nav, Selection};
@@ -57,34 +57,34 @@ pub fn apply(ui: &AppWindow, st: &mut UiState, v: View) {
         Status::Normal => 2,
         Status::Error => 3,
     });
-    g.set_message(s(&v.message));
+    g.set_message(txt(&v.message));
     g.set_has_overall(v.overall.is_some());
     g.set_overall(int(v.overall.unwrap_or(0)));
     g.set_capped(v.capped_by_safety);
-    g.set_purposes(s(&v.purposes));
+    g.set_purposes(txt(&v.purposes));
     g.set_high(int(v.counts.high));
     g.set_medium(int(v.counts.medium));
     g.set_low(int(v.counts.low));
     g.set_info(int(v.counts.info));
     g.set_total_findings(int(v.total_findings as i64));
     g.set_filter(s(&v.filter));
-    g.set_method(s(&v.method));
+    g.set_method(txt(&v.method));
     g.set_show_rubric(v.show_rubric);
-    g.set_diagnostics(s(v.diagnostics.join(" ")));
+    g.set_diagnostics(txt(v.diagnostics.join(" ")));
     g.set_has_changes(v.changes.is_some());
     let changes = v.changes.unwrap_or_default();
-    g.set_changes_source(s(&changes.source));
-    g.set_changes_from(s(&changes.overall_from));
-    g.set_changes_to(s(&changes.overall_to));
-    g.set_changes_problem(s(&changes.problem));
+    g.set_changes_source(txt(&changes.source));
+    g.set_changes_from(txt(&changes.overall_from));
+    g.set_changes_to(txt(&changes.overall_to));
+    g.set_changes_problem(txt(&changes.problem));
 
     let r = &st.assess;
     r.categories.sync(
         v.categories
             .iter()
             .map(|c| AssessCategory {
-                name: s(&c.name),
-                label: s(&c.label),
+                name: txt(&c.name),
+                label: txt(&c.label),
                 applies: c.score.is_some(),
                 score: int(c.score.unwrap_or(0)),
                 findings: int(c.findings),
@@ -95,8 +95,8 @@ pub fn apply(ui: &AppWindow, st: &mut UiState, v: View) {
         v.fix_first
             .iter()
             .map(|x| AssessFix {
-                rubric: s(&x.rubric),
-                text: s(&x.text),
+                rubric: txt(&x.rubric),
+                text: txt(&x.text),
                 count: int(x.count),
                 effort: int(x.effort),
                 after: int(x.overall_after),
@@ -108,12 +108,12 @@ pub fn apply(ui: &AppWindow, st: &mut UiState, v: View) {
             .iter()
             .map(|f| AssessFinding {
                 severity: s(&f.severity),
-                rubric: s(&f.rubric),
-                category: s(&f.category),
-                title: s(&f.title),
-                why: s(&f.why),
-                fix: s(&f.fix),
-                evidence: s(&f.evidence),
+                rubric: txt(&f.rubric),
+                category: txt(&f.category),
+                title: txt(&f.title),
+                why: txt(&f.why),
+                fix: txt(&f.fix),
+                evidence: txt(&f.evidence),
                 node: s(&f.node),
             })
             .collect(),
@@ -122,20 +122,20 @@ pub fn apply(ui: &AppWindow, st: &mut UiState, v: View) {
         changes
             .items
             .iter()
-            .map(|c| AssessChange { kind: s(&c.kind), rubric: s(&c.rubric), title: s(&c.title) })
+            .map(|c| AssessChange { kind: s(&c.kind), rubric: txt(&c.rubric), title: txt(&c.title) })
             .collect(),
     );
     r.rubric.sync(
         v.rubric
             .iter()
             .map(|x| AssessRule {
-                id: s(&x.id),
-                category: s(&x.category),
+                id: txt(&x.id),
+                category: txt(&x.category),
                 severity: s(&x.severity),
                 weight: int(x.weight),
-                text: s(&x.text),
+                text: txt(&x.text),
             })
             .collect(),
     );
-    r.not_measured.sync(strings(&v.not_measured));
+    r.not_measured.sync(texts(&v.not_measured));
 }

@@ -180,7 +180,7 @@ component PlanPanel inherits Rectangle {
             stacked: true;
             severity: "caution";
             title: @tr("{n} file changed here" | "{n} files changed here" % SkillsState.plan-local-changes);
-            message: @tr("They differ from this version and from what harness-view installed, so they may hold your own edits. They are kept unless you choose otherwise.");
+            message: @tr("They differ from this version and from what harness\u{2011}view installed, so they may hold your own edits. They are kept unless you choose otherwise.");
         }
         if SkillsState.plan-local-changes > 0: HorizontalLayout {
             spacing: 8px;
@@ -296,7 +296,7 @@ export component SkillsPage inherits Rectangle {
             if !SkillsState.loading: AboutCard {
                 title: @tr("Installed");
                 if SkillsState.installs.length == 0: Text {
-                    text: @tr("Neither skill is installed in any tool harness-view knows.");
+                    text: @tr("Neither skill is installed in any tool harness\u{2011}view knows.");
                     color: Theme.muted-text;
                     wrap: word-wrap;
                 }

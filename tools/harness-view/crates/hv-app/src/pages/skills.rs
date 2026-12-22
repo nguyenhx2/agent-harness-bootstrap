@@ -3,7 +3,7 @@
 //! the same one, built with the Settings page).
 
 use super::Ctx;
-use crate::convert::s;
+use crate::convert::{s, txt};
 use crate::jobs::skills::{self as job, Job};
 use crate::state::{Rows, UiState};
 use crate::worker::Cmd;
@@ -85,15 +85,15 @@ fn status(s: Status) -> &'static str {
 fn row(r: &Row) -> SkillRow {
     SkillRow {
         key: s(&r.key),
-        skill: s(&r.skill),
-        tool: s(&r.tool),
-        scope: s(&r.scope),
-        path: s(&r.path),
-        version: s(&r.version),
+        skill: txt(&r.skill),
+        tool: txt(&r.tool),
+        scope: txt(&r.scope),
+        path: txt(&r.path),
+        version: txt(&r.version),
         status: s(status(r.status)),
-        status_text: s(&r.status_text),
-        action: s(&r.action),
-        note: s(&r.note),
+        status_text: txt(&r.status_text),
+        action: txt(&r.action),
+        note: txt(&r.note),
     }
 }
 
@@ -101,16 +101,16 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     let g = ui.global::<SkillsState>();
     g.set_ready(true);
     g.set_loading(v.loading);
-    g.set_app_version(s(&v.app_version));
-    g.set_busy(s(&v.busy));
-    g.set_message(s(&v.message));
+    g.set_app_version(txt(&v.app_version));
+    g.set_busy(txt(&v.busy));
+    g.set_message(txt(&v.message));
     g.set_message_error(v.message_error);
     g.set_can_act(v.can_act);
     g.set_has_plan(v.plan.is_some());
     let plan = v.plan.clone().unwrap_or_default();
-    g.set_plan_title(s(&plan.title));
-    g.set_plan_dir(s(&plan.dir));
-    g.set_plan_summary(s(&plan.summary));
+    g.set_plan_title(txt(&plan.title));
+    g.set_plan_dir(txt(&plan.dir));
+    g.set_plan_summary(txt(&plan.summary));
     g.set_plan_local_changes(plan.local_changes as i32);
     g.set_plan_replace_local(plan.replace_local);
     g.set_plan_writes(plan.writes as i32);
@@ -123,8 +123,8 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         let mut l = l.borrow_mut();
         l.installs.sync(v.installs.iter().map(row).collect());
         l.targets.sync(v.targets.iter().map(row).collect());
-        l.files.sync(plan.files.iter().map(|f| SkillPlanFile { rel: s(&f.rel), kind: f.kind, change: s(&f.change) }).collect());
-        l.kept.sync(plan.kept.iter().map(s).collect());
+        l.files.sync(plan.files.iter().map(|f| SkillPlanFile { rel: txt(&f.rel), kind: f.kind, change: txt(&f.change) }).collect());
+        l.kept.sync(plan.kept.iter().map(txt).collect());
         // Look again when the open repository changed.
         let changed = l.job.is_some() && l.root.as_ref() != Some(&v.root);
         if changed {

@@ -436,7 +436,7 @@ export component AssessPage inherits Rectangle {
                         kind: "subtle";
                         icon: @image-url("../icons/document-text.svg");
                         text: AssessState.has-changes ? @tr("Compare with another report") : @tr("Compare with a saved report");
-                        tip: @tr("A file written by harness-view assess --json");
+                        tip: @tr("A file written by harness\u{2011}view assess \u{2011}\u{2011}json");
                         clicked => { AssessState.compare(); }
                     }
                 }

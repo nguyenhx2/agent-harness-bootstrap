@@ -5,7 +5,8 @@
 use crate::pages::{self, editors, Ctx};
 use crate::worker::{Cmd, Out};
 use crate::{AppWindow, ConfirmDialogState, Dialogs, EditorState};
-use hv_core::view::editors::{keep_hyphens, Msg, Open, View};
+use hv_core::view::editors::{Msg, Open, View};
+use hv_core::view::text::unbroken;
 use hv_core::view::{Built, Msg as PageMsg};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use slint::platform::{Key, WindowEvent};
@@ -85,7 +86,7 @@ fn the_toggle_asks_in_the_confirm_dialog_and_closes_only_when_hv_core_is_done() 
     assert_eq!(ui.global::<Dialogs>().get_open(), "confirm");
     assert_eq!(c.get_purpose(), "toggle");
     let items: Vec<String> = c.get_items().iter().map(|f| f.to_string()).collect();
-    let want: Vec<String> = t.files.iter().map(|f| keep_hyphens(f).to_string()).collect();
+    let want: Vec<String> = t.files.iter().map(|f| unbroken(f)).collect();
     assert!(!want.is_empty());
     assert_eq!(items, want, "the dialog does not list the files the toggle changes");
     assert_eq!(c.get_phrase(), t.phrase.as_str(), "a protected item must ask for the phrase");

@@ -6,7 +6,7 @@
 //! fingerprints before anything runs, so a stale plan is refused rather than run.
 
 use super::Ctx;
-use crate::convert::s;
+use crate::convert::{s, txt};
 use crate::jobs;
 use crate::state::{Rows, UiState};
 use crate::worker::Cmd;
@@ -131,20 +131,20 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         Status::Empty => 1,
         Status::Normal => 2,
     });
-    g.set_message(s(&v.message));
-    g.set_python(s(&v.python));
+    g.set_message(txt(&v.message));
+    g.set_python(txt(&v.python));
     let mut items = Vec::new();
     for grp in &v.groups {
         for (i, o) in grp.ops.iter().enumerate() {
             items.push(OpItem {
                 id: s(&o.id),
-                title: s(&o.title),
-                summary: s(&o.summary),
+                title: txt(&o.title),
+                summary: txt(&o.summary),
                 kind: s(&o.kind),
                 confirm: s(&o.confirm),
-                writes: s(o.writes.join(", ")),
-                unavailable: s(&o.unavailable),
-                group: s(&grp.title),
+                writes: txt(o.writes.join(", ")),
+                unavailable: txt(&o.unavailable),
+                group: txt(&grp.title),
                 first: i == 0,
             });
         }
@@ -152,20 +152,21 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     let log: Vec<OpLog> = v
         .log
         .iter()
-        .map(|l| OpLog { id: s(&l.id), label: s(state_label(&l.state)), state: s(&l.state), code: s(&l.code), duration: s(&l.duration) })
+        .map(|l| OpLog { id: txt(&l.id), label: txt(state_label(&l.state)), state: s(&l.state), code: txt(&l.code), duration: txt(&l.duration) })
         .collect();
 
     match &v.plan {
         Some(p) => {
             g.set_has_plan(v.plan_ref.is_some());
-            g.set_plan_title(s(&p.title));
-            g.set_plan_summary(s(&p.summary));
+            g.set_plan_title(txt(&p.title));
+            g.set_plan_summary(txt(&p.summary));
             g.set_plan_kind(s(&p.kind));
-            g.set_plan_command(s(&p.command));
+            g.set_plan_command(txt(&p.command));
             g.set_plan_hashed(p.hashed as i32);
             g.set_plan_confirm(s(&p.confirm));
             g.set_plan_phrase(s(&p.phrase));
-            g.set_plan_problem(s(&p.problem));
+            g.set_plan_phrase_shown(txt(&p.phrase));
+            g.set_plan_problem(txt(&p.problem));
         }
         None => g.set_has_plan(false),
     }
@@ -176,21 +177,21 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         ui.global::<Dialogs>().set_open(s("op-plan"));
     }
 
-    let lines: Vec<SharedString> = v.run.as_ref().map(|r| r.lines.iter().map(s).collect()).unwrap_or_default();
+    let lines: Vec<SharedString> = v.run.as_ref().map(|r| r.lines.iter().map(txt).collect()).unwrap_or_default();
     match &v.run {
         Some(r) => {
             g.set_has_run(true);
-            g.set_run_title(s(&r.title));
+            g.set_run_title(txt(&r.title));
             g.set_run_state(s(&r.state));
-            g.set_run_label(s(state_label(&r.state)));
+            g.set_run_label(txt(state_label(&r.state)));
             g.set_run_done(r.done);
             let secs = format!("{:.1} s", r.elapsed_ms as f64 / 1000.0);
-            g.set_run_summary(s(match r.code {
+            g.set_run_summary(txt(match r.code {
                 Some(c) => trf("exit {}, {}", &[&c, &secs]),
                 None => secs,
             }));
             g.set_run_dropped(r.dropped as i32);
-            g.set_run_message(s(&r.message));
+            g.set_run_message(txt(&r.message));
             // A run started elsewhere (a preset, a later slice) still shows its output once.
             let fresh = SEEN_RUN.with(|seen| std::mem::replace(&mut *seen.borrow_mut(), r.run) != r.run);
             if fresh && !r.done && ui.global::<Dialogs>().get_open().is_empty() {
@@ -206,13 +207,13 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         rows.lines.sync(lines);
         match &v.plan {
             Some(p) => {
-                rows.writes.sync(p.writes.iter().map(s).collect());
+                rows.writes.sync(p.writes.iter().map(txt).collect());
                 rows.args.sync(
                     p.args
                         .iter()
                         .map(|a| OpArg {
                             name: s(&a.name),
-                            label: s(&a.label),
+                            label: txt(&a.label),
                             kind: s(&a.kind),
                             values: strings(&a.values),
                             required: a.required,

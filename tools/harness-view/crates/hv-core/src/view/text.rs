@@ -1,0 +1,133 @@
+//! Text on its way to the screen. Slint wraps at a hyphen as readily as at a space, so a name
+//! like `code-reviewer`, a model id like `claude-opus-5-6`, a date or a path could split in the
+//! middle. The maintainer's rule is to wrap between tokens, never inside one.
+
+/// The text as it should be drawn: every hyphen that joins a token to what follows it becomes a
+/// non-breaking hyphen (U+2011, present in Segoe UI, Yu Gothic UI, Meiryo and Cascadia Mono),
+/// so the line breaks at the spaces around a token and never inside it. A hyphen before a space
+/// or at the end is left alone (a prose dash or a list bullet), and so is every other character:
+/// a long path can still break after a `/`.
+///
+/// For display only. An id, a key, a value sent back to hv-core or the text of an editable field
+/// keeps its ASCII hyphens.
+pub fn unbroken(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 4);
+    let mut it = text.chars().peekable();
+    while let Some(c) = it.next() {
+        if c == '-' && it.peek().is_some_and(|n| !n.is_whitespace()) {
+            out.push('\u{2011}');
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// `unbroken` for the inline Markdown `crate::markdown` writes (`Inline::md`): there every
+/// punctuation character of the text is backslash-escaped, so a text hyphen is `\-`, and only a
+/// code span or a link destination holds a bare one. A text hyphen and a code span's hyphen
+/// become non-breaking under the same rule as `unbroken`; a link destination is left exactly as
+/// it was, so the link still opens what it named.
+pub fn unbroken_md(md: &str) -> String {
+    let c: Vec<char> = md.chars().collect();
+    let joins = |k: usize| c.get(k).is_some_and(|n| !n.is_whitespace());
+    let mut out = String::with_capacity(md.len() + 4);
+    let mut i = 0;
+    while i < c.len() {
+        match c[i] {
+            '\\' if i + 1 < c.len() => {
+                if c[i + 1] == '-' && joins(i + 2) {
+                    out.push('\u{2011}');
+                } else {
+                    out.push(c[i]);
+                    out.push(c[i + 1]);
+                }
+                i += 2;
+            }
+            '`' => {
+                // A code span: a fence of n backticks, its text, the same fence.
+                let n = c[i..].iter().take_while(|&&x| x == '`').count();
+                let body = i + n;
+                let mut end = body;
+                let close = loop {
+                    if end >= c.len() {
+                        break None;
+                    }
+                    if c[end] == '`' {
+                        let run = c[end..].iter().take_while(|&&x| x == '`').count();
+                        if run == n {
+                            break Some(end);
+                        }
+                        end += run;
+                    } else {
+                        end += 1;
+                    }
+                };
+                match close {
+                    Some(e) => {
+                        out.extend(&c[i..body]);
+                        out.push_str(&unbroken(&c[body..e].iter().collect::<String>()));
+                        out.extend(&c[e..e + n]);
+                        i = e + n;
+                    }
+                    None => {
+                        out.extend(&c[i..body]);
+                        i = body;
+                    }
+                }
+            }
+            ch => {
+                out.push(ch);
+                i += 1;
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{unbroken, unbroken_md};
+    use crate::markdown::escape;
+
+    /// The ASCII hyphens left: each is a place a line may break.
+    fn hyphens(s: &str) -> usize {
+        s.matches('-').count()
+    }
+
+    #[test]
+    fn tokens_stay_whole_and_spaces_stay_breakable() {
+        let s = "seat code-reviewer runs claude-opus-5-6 on 2026-12-22 with --target .claude/hooks/guard-agent-spawn.sh";
+        let u = unbroken(s);
+        assert_eq!(hyphens(&u), 0, "a hyphen inside a token is still breakable: {u}");
+        // Every space is still there, so prose wraps between words as before.
+        assert_eq!(u.matches(' ').count(), s.matches(' ').count());
+        assert_eq!(u.replace('\u{2011}', "-"), s, "nothing but the hyphens changed");
+        // Slashes are untouched: a long path may still break after one.
+        assert_eq!(u.matches('/').count(), s.matches('/').count());
+    }
+
+    #[test]
+    fn a_prose_dash_and_a_bullet_keep_their_hyphen() {
+        assert_eq!(unbroken("a - b"), "a - b");
+        assert_eq!(unbroken("- item"), "- item");
+        assert_eq!(unbroken("ends with x-"), "ends with x-");
+        assert_eq!(unbroken("`code-reviewer` - x-"), "`code\u{2011}reviewer` - x-");
+        assert_eq!(unbroken("日本語-テスト"), "日本語\u{2011}テスト");
+        assert_eq!(unbroken(""), "");
+    }
+
+    #[test]
+    fn markdown_keeps_text_and_code_tokens_whole_and_links_exact() {
+        let md = format!("{} `code-reviewer` [{}](https://example.com/a-b){}", escape("run guard-agent-spawn"), escape("the x-y page"), escape(" - end"));
+        let u = unbroken_md(&md);
+        assert!(u.contains("guard\u{2011}agent\u{2011}spawn"), "{u}");
+        assert!(u.contains("`code\u{2011}reviewer`"), "{u}");
+        assert!(u.contains("x\u{2011}y"), "{u}");
+        assert!(u.contains("(https://example.com/a-b)"), "the link destination changed: {u}");
+        // The prose dash before a space keeps its escape and stays breakable.
+        assert!(u.contains("\\- end"), "{u}");
+        // A literal backslash before a hyphen is still a backslash.
+        assert_eq!(unbroken_md(&escape("a\\-b")), "a\\\\\u{2011}b");
+    }
+}

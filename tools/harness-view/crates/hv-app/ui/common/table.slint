@@ -159,7 +159,7 @@ export component ColumnHeader inherits Rectangle {
             }
         }
         TipTrigger {
-            tip: @tr("Drag to resize the column; double-click for its automatic width");
+            tip: @tr("Drag to resize the column; double\u{2011}click for its automatic width");
             hovered: grip.has-hover && !grip.pressed;
             ax: root.absolute-position.x + parent.x;
             ay: root.absolute-position.y;
