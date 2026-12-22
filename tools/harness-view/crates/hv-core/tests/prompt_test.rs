@@ -184,7 +184,7 @@ fn every_rule_fits_in_the_smallest_limit() {
 #[test]
 fn the_score_afterwards_is_the_worklists() {
     let mut capped = 0;
-    for a in [assessed("fixture"), assessed("kit-fixture"), large::assessment(), with_open_safety()] {
+    for a in [assessed("fixture"), assessed("kit-fixture"), large::assessment(), with_open_safety(), without_a_board()] {
         capped += usize::from(a["scores"]["capped_by_safety"] == json!(true));
         assert_eq!(assess::overall_without(&a, &BTreeSet::new()).map(u64::from), a["scores"]["overall"].as_u64());
         for w in a["worklist"].as_array().unwrap() {
@@ -192,8 +192,20 @@ fn the_score_afterwards_is_the_worklists() {
             assert_eq!(assess::overall_without(&a, &ks).map(u64::from), w["overall_after"].as_u64(), "{}", w["rubric"]);
         }
     }
+    assert_eq!(without_a_board()["scores"]["categories"]["Board health"]["applies"], json!(false));
     assert!(capped > 0, "no assessment here is capped by Safety");
     assert_eq!(assess::overall_without(&json!({}), &BTreeSet::new()), None);
+}
+
+/// A harness with no task: Board health is left out of the mean, before and after.
+fn without_a_board() -> Value {
+    let sb = Sandbox::new();
+    let root = sb.repo("fixture");
+    std::fs::remove_dir_all(root.join("docs")).unwrap();
+    for seat in ["writer", "tester"] {
+        std::fs::write(root.join(format!(".claude/agents/{seat}.md")), format!("---\nname: {seat}\n---\n")).unwrap();
+    }
+    assess::assess(&root, &scan::scan(&root))
 }
 
 /// The fixture with its settings gone and two bare seats: high Safety findings, so the cap decides.
@@ -260,6 +272,16 @@ fn a_fix_that_leaves_a_choice_has_guidance() {
 fn the_guidance_is_true() {
     for t in guidance("COST-05").unwrap() {
         assert!(assess::ALWAYS_ON_RULES.iter().all(|r| t.contains(&format!("`{r}`"))), "{t}");
+    }
+    // What is written below is what the guidance says to write.
+    for (id, words) in [
+        ("SAF-14", vec!["`permissions.ask`", "\"Edit(/.claude/hooks/**)\"", "\"Edit(/.claude/settings*.json)\""]),
+        ("SAF-11", vec!["`disallowedTools: Edit, Write, NotebookEdit`", "`model`", "`effort`", "`maxTurns`", "dispatch `code-reviewer`"]),
+        ("CON-01", vec!["`@AGENTS.md`", "`| Tier | The change | Who runs it | What it adds |`"]),
+    ] {
+        for t in guidance(id).unwrap() {
+            assert!(words.iter().all(|w| t.contains(w)), "{id}: {t}");
+        }
     }
     let sb = Sandbox::new();
     let root = sb.repo("kit-fixture");

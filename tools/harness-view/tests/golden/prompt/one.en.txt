@@ -9,7 +9,7 @@ How to read a finding
 - A seat is an agent file in `.claude/agents/`.
 
 Ground rules
-1. Edit only the files named in a finding's "Where" lines and the files its "Fix" or "Guidance" names. If a fix needs any other file, leave that finding and report which file and why.
+1. Edit only the files named in a finding's "Where" lines and the files its "Fix" or "Guidance" names; a new file in a folder they name is allowed. If a fix needs any other file, leave that finding and report which file and why.
 2. Read a file before you change it, make the smallest change that meets "Done when", and keep the rest as it is. JSON files must stay valid JSON.
 3. Do not make a finding disappear by removing what it measures: do not delete or disable a hook, a rule, a seat, a skill, a deny entry or a task, even where "Fix" offers that as a choice, unless "Guidance" allows it. Do not edit anything under `.claude/state/` or `.claude/disabled/`.
 4. Do not guess. When the repository does not say what the right answer is, leave that finding and report the question a person must answer.
