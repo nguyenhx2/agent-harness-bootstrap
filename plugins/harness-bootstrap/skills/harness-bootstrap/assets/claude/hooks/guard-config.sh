@@ -35,6 +35,9 @@
 # the change; exit 0 = allow. Fails CLOSED on an unreadable payload or an unparseable settings file
 # (hooks/README.md, "Failure modes").
 
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.sh).
+[ -f "${0%/*}/../state/hook-log.on" ] && . "${0%/*}/lib/hook-log.sh" 2>/dev/null && hook_log
+
 json_fields() {
   local keys=("$@")
   JF=() JF_OK=0 JF_PARSER=

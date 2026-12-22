@@ -3,21 +3,16 @@
 
 Most of it is inline: the deck and the video page carry their JavaScript in a
 <script> block. Nothing executes that JavaScript in CI, so a syntax error
-ships silently and the only symptom is a blank canvas - which is exactly what
-happened when a string literal in ui.html was broken across real newlines. The
-whole script died, the page rendered its chrome, and the graph never appeared.
-
-The viewer's UI is the exception, and the reason this script has two lists. Its
-script moved out of `tools/harness-view/src/ui.html` into a real
-`tools/harness-view/src/ui.js` (spliced back in by serve.rs) so that GitHub
-detects JavaScript and CodeQL analyses the one page that renders scanned
-repository text into the DOM. ui.html still has <script> tags after that move,
-but they hold only the `/*__VENDOR__*/` and `/*__UI_JS__*/ ` placeholders: a
-comment, which parses cleanly forever. Leaving ui.html in SOURCES alone would
-therefore have kept printing "ok" while checking nothing - the exact failure
-this script exists to prevent - so ui.js is checked by path in JS_SOURCES, and
-those entries are REQUIRED: a missing or shrunken one fails the run instead of
+ships silently and the only symptom is a blank canvas. The standalone file the
+landing page loads (`site/src/main.js`) is checked by path in JS_SOURCES, and
+that entry is REQUIRED: a missing or shrunken file fails the run instead of
 warning past it.
+
+(Until 2.0.0 the viewer's own page, `tools/harness-view/.../ui.js`, was the main
+thing checked here, together with a ban on HTML sinks in it. harness-view 2 is a
+Slint app and ships no JavaScript - ADR 0008 - so those entries are gone. The
+sink detector stays, pointed at the landing page's script, because a detector
+with no target would print ok over nothing.)
 
 This runs `node --check` over every block and every listed file. Locally node is
 a soft dependency: when it is missing the check SKIPS loudly and exits 0, so a
@@ -26,17 +21,14 @@ or `CI=true`, which every GitHub Actions job sets - FAILS instead, because there
 the skip would be a green tick over a check that never ran (invariant 2). The
 policy is the same as `scripts/gate_prereq.py`'s.
 
-It also enforces repository invariant 5 for the viewer: no first-party script of
-`tools/harness-view` (every `src/*.js` and the inline blocks of `src/ui.html`)
-may contain an HTML sink - an `innerHTML` or `outerHTML` assignment,
-`insertAdjacentHTML`, `document.write`, `srcdoc`, `createContextualFragment`,
-`setHTML`/`setHTMLUnsafe`, a `DOMParser`, a jQuery-style `.html(value)`, or a
-`setAttribute` of an `on...` event handler or of `srcdoc`. The match runs over
-the whole file, not line by line, so a sink split across lines is still a sink. The viewer renders another
-repository's files, so every node it builds goes through createElement and text
-nodes; a sink is how that stops being true without anyone noticing. This part
-is pure Python and runs whether or not node is installed. `self_test()` proves
-the detector still fires before its verdict is trusted.
+It also keeps first-party standalone scripts free of HTML sinks - an `innerHTML`
+or `outerHTML` assignment, `insertAdjacentHTML`, `document.write`, `srcdoc`,
+`createContextualFragment`, `setHTML`/`setHTMLUnsafe`, a `DOMParser`, a
+jQuery-style `.html(value)`, or a `setAttribute` of an `on...` event handler or
+of `srcdoc`. The match runs over the whole file, not line by line, so a sink
+split across lines is still a sink. This part is pure Python and runs whether or
+not node is installed. `self_test()` proves the detector still fires before its
+verdict is trusted.
 
     python scripts/check_js.py [--require]
 
@@ -76,22 +68,17 @@ SOURCE_GLOBS = [
 ]
 
 # Standalone .js files, checked by path. Each carries a minimum byte count,
-# because `node --check` is perfectly happy with an empty file: truncating
-# ui.js to nothing would delete the entire viewer UI and still report "ok".
-# The floor is the only thing that distinguishes "this parses" from "there is
-# nothing left to parse". Raise it only when the file genuinely grows past it;
-# never lower it to make a build go green.
+# because `node --check` is perfectly happy with an empty file: truncating a script
+# to nothing would delete the page's behaviour and still report "ok". The floor is
+# the only thing that distinguishes "this parses" from "there is nothing left to
+# parse". Raise it only when the file genuinely grows past it; never lower it to
+# make a build go green.
 #
 # Unlike the globs, these are REQUIRED. A path that no longer exists is a
 # failure, not a warning: this list is short and hand-written, so a miss means
 # either the file moved (and this list must follow) or it was deleted (and the
 # page it belonged to is broken).
 JS_SOURCES = [
-    ("tools/harness-view/src/ui.js", 50_000),
-    ("tools/harness-view/src/ui-steps.js", 3_000),
-    ("tools/harness-view/src/ui-agent.js", 20_000),
-    # The Markdown renderer: scanned repository text into DOM nodes (invariant 5).
-    ("tools/harness-view/src/ui-markdown.js", 4_000),
     # The landing page's only script (nav disclosure + progressive touches). Small on
     # purpose; the floor says "the menu logic still exists", not "the file is big".
     ("site/src/main.js", 400),
@@ -108,11 +95,9 @@ JS_SOURCES = [
 # is not in the source.
 SCRIPT_RE = re.compile(r"<script\b[^>]*>(.*?)</script\b[^>]*>", re.S | re.I)
 
-# The viewer's own scripts, which must hold no HTML sink (invariant 5). Globbed,
-# so a new ui-*.js file is covered the day it is added. The vendored libraries
-# live in vendor/, not src/, and are not first-party.
-SINK_GLOBS = ["tools/harness-view/src/*.js"]
-SINK_PAGES = ["tools/harness-view/src/ui.html"]
+# First-party standalone scripts that must hold no HTML sink. Globbed, so a new file
+# there is covered the day it is added.
+SINK_GLOBS = ["site/src/*.js"]
 
 # Each alternative is a way to turn a string into markup. Code-shaped on purpose:
 # `.innerHTML =` and not the bare word, so the many comments that say "never
@@ -188,7 +173,7 @@ def prereq_absent(tool: str, consequence: str, install: str, require: bool) -> i
 def self_test() -> list[str]:
     """Prove the sink detector can still fire, and still lets clean code through.
 
-    A detector that matches nothing looks exactly like a viewer with no sinks: it
+    A detector that matches nothing looks exactly like a script with no sinks: it
     prints ok and exits 0. Every shape below must be caught, and every line in
     `clean` must not be, or the gate is reporting on nothing.
     """
@@ -281,7 +266,7 @@ def check_sinks() -> tuple[int, int]:
     for pattern in SINK_GLOBS:
         files.extend(sorted(ROOT.glob(pattern)))
     if not files:
-        print(f"  FAIL  no first-party viewer script matched {SINK_GLOBS} - the sink check "
+        print(f"  FAIL  no first-party script matched {SINK_GLOBS} - the sink check "
               f"would be checking nothing")
         return problems + 1, 0
     checked = 0
@@ -292,28 +277,11 @@ def check_sinks() -> tuple[int, int]:
         if found:
             problems += len(found)
             print(f"  FAIL  {rel} holds {len(found)} HTML sink(s) - build nodes with "
-                  f"createElement and textContent instead (invariant 5)")
+                  f"createElement and textContent instead")
             for n, line in found:
                 print(f"        line {n}: {line}")
         else:
             print(f"  ok    {rel} has no HTML sink")
-    for rel in SINK_PAGES:
-        path = ROOT / rel
-        if not path.is_file():
-            problems += 1
-            print(f"  FAIL  {rel} is missing - it is a required file, not an optional one")
-            continue
-        checked += 1
-        hits = []
-        for line, js in blocks(path):
-            hits.extend((line + n - 1, text) for n, text in html_sinks(js))
-        if hits:
-            problems += len(hits)
-            print(f"  FAIL  {rel} holds {len(hits)} HTML sink(s) in an inline script (invariant 5)")
-            for n, line in hits:
-                print(f"        line {n}: {line}")
-        else:
-            print(f"  ok    {rel} inline scripts have no HTML sink")
     return problems, checked
 
 
@@ -358,7 +326,7 @@ def main(argv: list[str]) -> int:
     # missing optional tool must not switch off a security invariant.
     sink_problems, sink_files = check_sinks()
     if sink_problems:
-        print(f"\n  {sink_problems} HTML sink problem(s) across {sink_files} viewer file(s).")
+        print(f"\n  {sink_problems} HTML sink problem(s) across {sink_files} file(s).")
 
     node = shutil.which("node")
     if node is None:
@@ -371,7 +339,7 @@ def main(argv: list[str]) -> int:
     checked = 0
 
     # Standalone files first: these are the required ones, and a report that
-    # starts with them makes it obvious at a glance whether ui.js was covered.
+    # starts with them makes it obvious at a glance whether the standalone file was covered.
     for rel, floor in JS_SOURCES:
         path = ROOT / rel
         if not path.is_file():

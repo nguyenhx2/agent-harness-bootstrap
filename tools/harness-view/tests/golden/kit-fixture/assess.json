@@ -1,0 +1,196 @@
+{
+  "version": 1,
+  "root": "<ROOT>",
+  "purposes": {
+    "list": [
+      "research",
+      "docs"
+    ],
+    "source": "roster",
+    "rules_not_applied": [
+      "SAF-11",
+      "SAF-12"
+    ]
+  },
+  "counts": {
+    "high": 0,
+    "medium": 1,
+    "low": 0,
+    "info": 0
+  },
+  "scores": {
+    "categories": {
+      "Safety": {
+        "score": 95,
+        "applies": true,
+        "findings": 1,
+        "penalty": 5,
+        "label_ja": "安全性",
+        "derivation": [
+          {
+            "rubric": "SAF-14",
+            "count": 1,
+            "weight": 5,
+            "points": 5
+          }
+        ]
+      },
+      "Cost control": {
+        "score": 100,
+        "applies": true,
+        "findings": 0,
+        "penalty": 0,
+        "label_ja": "コスト管理",
+        "derivation": []
+      },
+      "Traceability": {
+        "score": 100,
+        "applies": true,
+        "findings": 0,
+        "penalty": 0,
+        "label_ja": "トレーサビリティ",
+        "derivation": []
+      },
+      "Board health": {
+        "score": 100,
+        "applies": true,
+        "findings": 0,
+        "penalty": 0,
+        "label_ja": "タスクボード",
+        "derivation": []
+      },
+      "Docs quality": {
+        "score": 100,
+        "applies": true,
+        "findings": 0,
+        "penalty": 0,
+        "label_ja": "文書品質",
+        "derivation": []
+      },
+      "Contract": {
+        "score": 100,
+        "applies": true,
+        "findings": 0,
+        "penalty": 0,
+        "label_ja": "契約（指示ファイル）",
+        "derivation": []
+      }
+    },
+    "overall": 99,
+    "capped_by_safety": false,
+    "method": "Each category starts at 100 and loses the weight of every finding in it (high 12, medium 5,      low 2, info 0), floored at 0. A rule that does not apply to this repository's purpose is not      checked, and a category with nothing to assess (Board health with no tasks; Traceability with      no tasks, commands or skills) is marked n/a rather than scored 100. Overall is the integer mean      of the six categories, n/a ones left out, rounded down; while a high Safety finding is open it      is capped at the Safety score, because a harness is only as trustworthy as its guardrails.      The weights are a stated convention, not a measurement.",
+    "method_ja": "各カテゴリーは 100 点から始まり、そのカテゴリーの指摘ごとに重み（high 12、medium 5、low 2、     info 0）を引き、0 点で止まります。リポジトリの目的に当てはまらないルールは検査しません。検査対象が     ないカテゴリー（タスクのないタスクボード、タスク・コマンド・スキルのないトレーサビリティ）は 100 点     ではなく n/a とします。総合点は 6 カテゴリーのうち n/a を除いたものの平均の整数部分です。安全性に      high の指摘が残っている間は、総合点は安全性の点数を上限とします。ハーネスの信頼性はガードレール以上に     はならないからです。重みは取り決めであり、測定値ではありません。",
+    "not_measured": [
+      "whether the rules say anything useful for this codebase",
+      "whether the agents' scopes match how the work is really organised",
+      "whether a hook that exists actually blocks what it claims to",
+      "code quality, test quality, writing quality, or the depth of any review"
+    ],
+    "not_measured_ja": [
+      "ルールがこのリポジトリにとって有用なことを言っているか",
+      "エージェントの担当範囲が実際の作業の分け方と合っているか",
+      "存在するフックが、主張どおりのものを実際に止めるか",
+      "コード・テスト・文章の品質や、レビューの深さ"
+    ]
+  },
+  "worklist": [
+    {
+      "rubric": "SAF-14",
+      "check": "harness-unprotected",
+      "severity": "medium",
+      "category": "Safety",
+      "category_ja": "安全性",
+      "title": "nothing guards the hooks and settings the guardrails live in",
+      "title_ja": "ガードレールを収めたフックと設定を守るものがない",
+      "full": "An active hook (such as `protect-harness`) or a permissions entry guards `.claude/settings*.json` and `.claude/hooks/`.",
+      "full_ja": "有効なフック（`protect-harness` など）か permissions の項目が `.claude/settings*.json` と `.claude/hooks/` を守っている。",
+      "fix": "Install `protect-harness` (`/harness-update` adds it) and register it on PreToolUse with matcher `Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell` in `.claude/settings.json`.",
+      "fix_ja": "`protect-harness` を導入し（`/harness-update` で追加される）、`.claude/settings.json` の PreToolUse に matcher `Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell` で登録する。",
+      "names": [],
+      "count": 1,
+      "effort": 2,
+      "points": 5,
+      "priority": 15,
+      "one_click": 0,
+      "overall_after": 100,
+      "gain": 1,
+      "keys": [
+        "harness-unprotected|settings||"
+      ]
+    }
+  ],
+  "statistics": {
+    "nodes_by_type": {
+      "agent": 5,
+      "gate": 1,
+      "hook": 10,
+      "human": 1,
+      "instruction": 2,
+      "rule": 2,
+      "script": 2,
+      "settings": 1,
+      "skill": 1,
+      "task": 4
+    },
+    "edges_by_type": {
+      "briefs": 5,
+      "cites": 3,
+      "escalates": 1,
+      "gates": 5,
+      "imports": 1,
+      "owns": 4,
+      "refers": 11,
+      "reviews": 1,
+      "routes": 1,
+      "runs": 9,
+      "sources": 3,
+      "spawns": 5,
+      "triggers": 9,
+      "uses": 1
+    },
+    "agents_by_model": {
+      "opus": 2,
+      "sonnet": 3
+    },
+    "tasks_by_status": {
+      "active": 1,
+      "canceled": 1,
+      "completed": 1,
+      "pending": 1
+    },
+    "rules": {
+      "always_on": 1,
+      "always_on_bytes": 99,
+      "path_scoped": 1,
+      "path_scoped_bytes": 3225,
+      "percent_kept_out_of_session": 97
+    },
+    "hooks": {
+      "total": 10,
+      "blocking": 4,
+      "advisory": 6
+    }
+  },
+  "findings": [
+    {
+      "rubric": "SAF-14",
+      "check": "harness-unprotected",
+      "category": "Safety",
+      "category_ja": "安全性",
+      "severity": "medium",
+      "weight": 5,
+      "effort": 2,
+      "title": "nothing guards the hooks and settings the guardrails live in",
+      "title_ja": "ガードレールを収めたフックと設定を守るものがない",
+      "why": "A guard an agent can rewrite is one `echo >> .claude/hooks/...` away from `exit 0`; every other layer is only as strong as the files that hold it.",
+      "why_ja": "エージェントが書き換えられるガードは、`echo >> .claude/hooks/...` 一つで `exit 0` になります。ほかのすべての層は、それを収めたファイルと同じ強さしかありません。",
+      "fix": "Install `protect-harness` (`/harness-update` adds it) and register it on PreToolUse with matcher `Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell` in `.claude/settings.json`.",
+      "fix_ja": "`protect-harness` を導入し（`/harness-update` で追加される）、`.claude/settings.json` の PreToolUse に matcher `Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell` で登録する。",
+      "node": "settings",
+      "file": ".claude/settings.json",
+      "line": 69,
+      "evidence": ".claude/settings.json:69",
+      "key": "harness-unprotected|settings||"
+    }
+  ]
+}

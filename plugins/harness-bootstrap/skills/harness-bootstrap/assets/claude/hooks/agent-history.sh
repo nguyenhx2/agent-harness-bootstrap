@@ -34,6 +34,9 @@
 #
 # Contract: ALWAYS exits 0. This hook must never block a run and never throw.
 
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.sh).
+[ -f "${0%/*}/../state/hook-log.on" ] && . "${0%/*}/lib/hook-log.sh" 2>/dev/null && hook_log
+
 {
   payload=$(cat)
   [ -z "$payload" ] && exit 0

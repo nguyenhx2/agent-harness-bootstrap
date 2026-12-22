@@ -36,8 +36,8 @@ Procedure:
 
 How agents use it:
 
-- **spec-guardian** checks a diff's claimed requirement IDs against the graph: an implementation
+- **The spec check** reads a diff's claimed requirement IDs against the graph: an implementation
   naming an FR the graph does not know is implementing an invented requirement.
-- The **orchestrator** uses orphan IDs as a backlog signal: a requirement no task ever references
+- **Orphan IDs** are a backlog signal: a requirement no task ever references
   is work nobody scheduled.
-- **ba-analyst** runs `--check` after editing specs: exit 1 means the edit broke traceability.
+- **After editing specs**, run `--check`: exit 1 means the edit broke traceability.

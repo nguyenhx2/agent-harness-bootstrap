@@ -3,8 +3,7 @@
 [English](SCHEMA.md) · **日本語**
 
 本ツール (`harness-view
-scan`) とスキルの Python スキャナー (`.claude/scripts/harness-graph.py`) の両方が
-`.claude/state/harness-graph.json` に書き出す。
+scan` と `watch`) が `.claude/state/harness-graph.json` に書き出す。2.0.0 以降、書くのは本ツールだけである。
 出力はバイト単位で安定している。キーはソート済み、ノードは id 順、エッジは (from, to, type) 順に並び、
 インデントは 2 スペース、末尾に改行があり、タイムスタンプは一切含まない。
 
@@ -18,7 +17,7 @@ scan`) とスキルの Python スキャナー (`.claude/scripts/harness-graph.py
 
 ## ノード
 
-`id` は `<prefix>:<name>` の形をとる。型ごとのプレフィックスは `agent:`、`rule:`、`cmd:`、
+`id` は `<prefix>:<name>` の形をとる。型ごとのプレフィックスは `agent:`、`rule:`、`review:`、`cmd:`、
 `hook:`、`script:`、`mod:`、`task:`、`instr:` で、これに単独ノードの `settings`、
 `gate:merge-request`、`human` が加わる。
 
@@ -31,6 +30,7 @@ scan`) とスキルの Python スキャナー (`.claude/scripts/harness-graph.py
 |---|---|---|
 | agent | `agent:code-reviewer` | `file`、`meta` (`model`、`effort`、`maxTurns`、`tools`、`description`。それ以外は「エージェントのメタ情報」の節を参照) |
 | rule | `rule:testing` | `file`、`meta` (`scoped`、スコープ付きかつ引用符なしの場合の `paths`、`description`) |
+| review | `review:security-review` | `file` (`.claude/review/` 配下の `README.md` 以外のすべての `*.md`)、frontmatter にある場合のみ `meta` (`description`)。`disabled` は常に false |
 | command | `cmd:deploy` | `file` |
 | hook | `hook:protect-secrets` | `file` (両方ある場合は .sh 版、なければ .ps1)、`meta` (`registered`、`event`、`matcher`、`blocking`、未登録で他のフックから読み込まれている場合の `library`。`events`、`scope` については「フックのメタ情報」の節を参照) |
 | settings | `settings` | `file`、`edit`。`meta.otherHooks` は `.claude/hooks/` のスクリプトを実行しない登録がある場合のみ (settings.json が存在する場合のみ出力) |
@@ -94,8 +94,7 @@ orchestrator-kit のボード: settings.json の `env` にある `TASK_BOARD_DIR
 
 `.claude/` の外にある唯一のノードである。各 AI コーディングツールが読む契約であるため、
 その集合はリポジトリのルートを走査して得るのではなく、出典付きの閉じた許可リストとして定義されている。
-`tools/harness-view/src/instruction.rs` の `instruction::FILES` と
-`harness-graph.py` の `INSTRUCTION_FILES` がそれであり、両者は一致していなければならない (`scripts/check_graph_parity.py`)。
+`crates/hv-core/src/instruction.rs` の `instruction::FILES` がそれである。
 
 | key | パス | 読み込むツール | 根拠 |
 |---|---|---|---|
@@ -149,26 +148,24 @@ type の列挙は閉じている。
 | `owns` | エージェントがモジュールを所有する (code-graph の owner)、またはタスクを所有する (その `owner:` frontmatter)。`a+b` と書かれた共同所有のタスクは、名指しされたシートごとに 1 本のエッジを出す。エージェントノードを持たないシートは何も出さない。 |
 | `references` | モジュールがモジュールをインポートする。タスクがモジュールに言及する |
 | `briefs` | 指示ファイルがエージェントを名指ししている |
-| `cites` | 指示ファイルが `.claude/rules/<name>.md` のパスでルールを指している |
+| `cites` | 指示ファイルが `.claude/rules/<name>.md` のパスでルールを指している。フック以外のファイルが `.claude/review/<name>.md` のパスでレビューチェックリストを指している場合もこれで、シートからのエッジはそのシートが読むことを意味する |
 | `imports` | 指示ファイルが別のファイルを `@` インポートしている (`CLAUDE.md` -> `AGENTS.md`) |
 | `routes` | ルーティング区分の行が、その区分を実行するエージェントを名指ししている |
 | `uses` | ファイルがスキルを名指ししている |
 | `delegates` | コマンド、エージェント、スキルがエージェントに作業を引き渡す |
 | `sources` | フックが共有ヘルパーのフック (`_lib.sh`) を読み込む |
-| `refers` | その他の名前による参照 (hook -> agent/skill/command、rule -> agent) |
+| `refers` | その他の名前による参照 (hook -> agent/skill/command/review、rule または review -> agent) |
 
 `invokes`、`cites`、`runs` は、コマンド、ルール、スクリプトを名指しするあらゆるファイルからも出力される。
 内容から導かれるものはすべて `docs/HARNESS-GRAPH-SCHEMA.md` の規則
-("Content references") に従い、`src/refs.rs` と `harness-graph.py` にあるその対の
-`references()` で実装されている。パス、`/command`、完全一致するコードスパンや太字スパン、
+("Content references") に従い、`crates/hv-core/src/refs.rs` で実装されている。パス、`/command`、完全一致するコードスパンや太字スパン、
 ハイフンでつながれたスラッグは参照として数えるが、散文中の単語 1 語は決して数えない。
 
-### パリティ
+### ゴールデンファイル
 
-`scripts/check_graph_parity.py` は両方のスキャナーを `tests/fixture`、
-`tests/kit-fixture` (サブエージェントの全フィールド、シートが登録するフック、タスクボード)、
-生成したエッジケースのツリー、新規の 2 つのスキャフォールドに対して実行し、
-1 バイトでも差があれば失敗する。このページにあるフィールドはすべて両方が出力する。
+`tests/golden/` には `tests/fixture`、`tests/kit-fixture` (サブエージェントの全フィールド、シートが登録するフック、
+タスクボード)、`crates/hv-cli/tests/edge_golden_test.rs` が書き出すエッジケースのツリーについて、期待される
+グラフがある。`cargo test` は 1 バイトでも差があれば失敗する。
 
 ## disabled.json (トグルの記録)
 
@@ -195,7 +192,7 @@ type の列挙は閉じている。
 ファイル全体が正規形で書き出されるため、`hook` オブジェクトはキーをソートした状態で保存される。
 一方、`settings.json` 自体は常にキーの順序を保ったまま書き出される。
 
-## 評価 (`assess --json`、`GET /assess`)
+## 評価 (`assess --json`)
 
 `harness-view` のみが書き出す。タイムスタンプは含まない。すべてのテキストフィールドには `_ja` の対がある。
 
@@ -217,16 +214,19 @@ type の列挙は閉じている。
   effort が 1、2、3 のいずれでも整数になるようにするための値である。`overall_after` は、
   そのルールの検出結果がなくなった場合の総合スコアである。
 - `key` は 2 回の実行をまたいで検出結果を識別する (`check|node|name|extra`)。`since` は
-  これで照合する。`since.graph` (サーバーのみ) は `nodes_added`、
+  これで照合する。`since.graph` (アプリのみ) は `nodes_added`、
   `nodes_removed`、`edges_added`、`edges_removed` を列挙する。
-- `action` は `{"endpoint": "agent", "label", "label_ja", "body"}` で、そのまま
-  `POST /agent` に送れるリクエストである。エージェントエディターが `body` のすべての値を
+- `action` は `{"endpoint": "agent", "label", "label_ja", "body"}` で、行うべきロースター
+  編集を 1.x の `POST /agent` と同じ形で表す (出力をバイト単位で安定させるためフィールドは残してあり、
+  アプリは同じ書き込み経路でこれを適用する)。エージェントエディターが `body` のすべての値を
   受け付ける場合にのみ存在する。
 
-重み、effort、テキストは `src/rubric.rs` から生成される [RUBRIC.ja.md](RUBRIC.ja.md) にある。
-`GET /rubric` は同じ表を JSON で返す。
+重み、effort、テキストは `crates/hv-core/src/rubric.rs` から生成される [RUBRIC.ja.md](RUBRIC.ja.md) にある。
+`harness-view rubric` は同じ表を出力する。
 
 ## バージョン管理
 
 `version` は形に破壊的な変更があった場合にのみ増える。利用側は、推測で読み進めるのではなく、
-より大きなメジャーバージョンを拒否しなければならない。
+より大きなメジャーバージョンを拒否しなければならない。新しいノードやエッジの型は破壊的な変更ではなく、
+利用側は知らない型を「その他」として残す。`review` (2.0.0) はその追加にあたる。`rule` ではないため、
+ルールの件数と `gates` エッジは変わらない。

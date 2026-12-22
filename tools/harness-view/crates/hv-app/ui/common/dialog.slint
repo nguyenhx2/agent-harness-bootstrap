@@ -1,0 +1,96 @@
+// Adapted from ccsk (MIT), ui/app.slint.
+
+import { Theme } from "theme.slint";
+import { RowAction } from "button.slint";
+
+// The modal dialog frame: a scrim over the window (a click on it closes), and a card with a
+// title, an optional subtitle, a close button and the content (the children). Esc closes.
+// Place it over the window (it fills its parent) under `if Dialogs.<name>:`. It takes the focus
+// when it opens, so Esc works before anything inside has been clicked.
+// `full` (narrow windows): the card takes the whole window. Otherwise the card is as wide as its
+// content wants (a file path or a command stays on one line), at least `card-w`, and at most
+// the window less 16 px a side; only then does a long line wrap. Content in a ScrollView does not
+// report its width through the scroller, so such a dialog passes it as `content-pref`.
+export component MetaDialog inherits Rectangle {
+    in property <bool> full;
+    in property <string> title;
+    in property <string> subtitle;
+    // The card's least width when the window has room.
+    in property <length> card-w: 440px;
+    // The width the dialog's scrolled content wants, when it has some (see above).
+    in property <length> content-pref: 0px;
+    // The width its content gets.
+    out property <length> content-w: card.width - 40px;
+    callback close();
+    background: Theme.scrim;
+    forward-focus: keys;
+    init => {
+        keys.focus();
+    }
+    TouchArea {
+        clicked => {
+            root.close();
+        }
+    }
+    property <length> top: full ? 0px : max(24px, root.height * 0.08);
+    card := Rectangle {
+        width: full ? root.width : min(max(root.card-w, lay.preferred-width, root.content-pref + 40px), root.width - 32px);
+        height: full ? root.height : min(lay.preferred-height, root.height - 2 * top);
+        x: (root.width - self.width) / 2;
+        y: top;
+        border-radius: full ? 0px : 8px;
+        border-width: full ? 0px : 1px;
+        border-color: Theme.stroke;
+        background: Theme.surface;
+        drop-shadow-blur: 32px;
+        drop-shadow-offset-y: 8px;
+        drop-shadow-color: #00000059;
+        accessible-role: groupbox;
+        accessible-label: root.title;
+        accessible-description: root.subtitle;
+        // Takes the clicks, so a click on the card does not reach the scrim.
+        TouchArea { }
+        keys := FocusScope {
+            capture-key-pressed(e) => {
+                if (e.text == Key.Escape) {
+                    root.close();
+                    return accept;
+                }
+                reject
+            }
+            lay := VerticalLayout {
+                padding: 20px;
+                spacing: 16px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 4px;
+                        Text {
+                            text: root.title;
+                            font-size: 20px;
+                            font-weight: 600;
+                            wrap: word-wrap;
+                            accessible-role: none;
+                        }
+                        if root.subtitle != "": Text {
+                            text: root.subtitle;
+                            font-size: 12px;
+                            color: Theme.muted-text;
+                            wrap: word-wrap;
+                            accessible-role: none;
+                        }
+                    }
+                    RowAction {
+                        icon: @image-url("../icons/x-mark.svg");
+                        label: @tr("Close (Esc)");
+                        clicked => {
+                            root.close();
+                        }
+                    }
+                }
+                @children
+            }
+        }
+    }
+}

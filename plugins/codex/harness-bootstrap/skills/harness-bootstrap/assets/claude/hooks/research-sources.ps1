@@ -15,6 +15,11 @@
 # Contract: reads the PostToolUse JSON payload on stdin. Emits hookSpecificOutput JSON on stdout,
 # or nothing. Always exit 0.
 
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.ps1).
+if ([IO.File]::Exists("$PSScriptRoot/../state/hook-log.on") -and [IO.File]::Exists("$PSScriptRoot/lib/hook-log.ps1")) {
+    . "$PSScriptRoot/lib/hook-log.ps1"; Invoke-HookLog $PSCommandPath
+}
+
 $MinChars = 400
 $SourceRe = '(?im)(https?://|doi:|doi\.org/|arxiv|\[\^[^\]]+\]|^#+\s*(sources|references|bibliography|citations)|(^|[^a-z])sources?:|assumption:|unsourced:)'
 
@@ -38,6 +43,7 @@ try {
     if (($text -replace "`r", '') -match $SourceRe) { exit 0 }
 
     $name = $path -replace '["\\]', '' -replace '[\x00-\x1f]', ''
+    $script:HookLogDecision = 'warn'; $script:HookLogReason = 'unsourced'
     $out = @{
         hookSpecificOutput = @{
             hookEventName     = 'PostToolUse'

@@ -11,7 +11,7 @@ Outputs, from the repo root:
                                   in review, and --check / --file compare the code against it.
   .claude/state/code-graph.json   machine state (gitignored): modules -> files + owner, edges with
                                   reference counts. Read by guard-agent-scope, /new-task and the
-                                  harness-graph scanner; the shape is a contract, keep it.
+                                  harness-view scanner; the shape is a contract, keep it.
 
 ON DEMAND, AND ONLY WHERE IT HAS SOMETHING TO SAY. A build writes nothing, and says so, unless the
 repo declares at least 2 modules (a workspace manifest - pnpm-workspace.yaml, package.json

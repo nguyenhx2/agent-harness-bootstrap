@@ -1,5 +1,5 @@
 ---
-description: Grant or revoke one tool on one roster seat, keeping reviewers read-only and spawning with the orchestrator.
+description: Grant or revoke one tool on one roster seat, keeping reviewers read-only and {{^IF_PLUGIN}}{{#IF_TEAM_PACK}}spawning with the orchestrator.{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}spawning out of every seat.{{/IF_TEAM_PACK}}{{/IF_PLUGIN}}{{#IF_PLUGIN}}spawning with the orchestrator, if there is one.{{/IF_PLUGIN}}
 allowed-tools: Read, Grep, Glob, Edit, AskUserQuestion, Bash(git diff:*)
 ---
 
@@ -21,14 +21,18 @@ Procedure:
 
 Invariants (refusals, not warnings):
 
-{{^IF_PLUGIN}}- **Reviewers never gain `Edit` or `Write`.** The review seats - {{#IF_PURPOSE_CODE}}`code-reviewer`, `security-reviewer`, `reviewer`, `spec-guardian`{{/IF_PURPOSE_CODE}}{{#IF_CHECKER}}{{#IF_PURPOSE_CODE}}, {{/IF_PURPOSE_CODE}}`checker`{{/IF_CHECKER}} -
+{{^IF_PLUGIN}}- **Reviewers never gain `Edit` or `Write`.** The review seats - {{#IF_PURPOSE_CODE}}{{#IF_TEAM_PACK}}`code-reviewer`, `security-reviewer`, `reviewer`, `spec-guardian`{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}{{#IF_SOLO_REVIEW}}`reviewer`{{/IF_SOLO_REVIEW}}{{^IF_SOLO_REVIEW}}`code-reviewer`, `security-reviewer`{{/IF_SOLO_REVIEW}}{{/IF_TEAM_PACK}}{{/IF_PURPOSE_CODE}}{{#IF_CHECKER}}{{#IF_PURPOSE_CODE}}, {{/IF_PURPOSE_CODE}}`checker`{{/IF_CHECKER}} -
   are gates; a gate that edits is a dev agent that lost its independence. If review
 {{/IF_PLUGIN}}{{#IF_PLUGIN}}- **Reviewers never gain `Edit` or `Write`.** `code-reviewer`, `security-reviewer`, `reviewer`, and
   `spec-guardian` are gates; a gate that edits is a dev agent that lost its independence. If review
 {{/IF_PLUGIN}}  findings should be auto-applied, that is a dev agent's task, dispatched with the findings.
-- **Only the orchestrator holds `Agent`.** A second spawner is a second uncontrolled dispatch point;
+{{^IF_PLUGIN}}{{#IF_TEAM_PACK}}- **Only the orchestrator holds `Agent`.** A second spawner is a second uncontrolled dispatch point;
   the scaffolder itself fails the build on it.
-- **`model:` and `effort:` are not permissions.** Changing them is a roster/cost decision - point
+{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}- **No seat holds `Agent`.** The main session is the only dispatch point here; a seat that can spawn
+  is a second, uncontrolled one.
+{{/IF_TEAM_PACK}}{{/IF_PLUGIN}}{{#IF_PLUGIN}}- **Only the orchestrator holds `Agent`, and no seat does where it is not installed.** A second
+  spawner is a second uncontrolled dispatch point; the scaffolder itself fails the build on it.
+{{/IF_PLUGIN}}- **`model:` and `effort:` are not permissions.** Changing them is a roster/cost decision - point
 {{^IF_PLUGIN}}  the user at the roster file and `.claude/rules/model-tiers.md`, and require the change to be recorded.
 {{/IF_PLUGIN}}{{#IF_PLUGIN}}  the user at the roster file and the skill's `reference/cost-model.md`, and require the change to
   be recorded.

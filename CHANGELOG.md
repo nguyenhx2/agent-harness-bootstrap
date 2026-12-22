@@ -2,8 +2,57 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/).
 
-Every release ships installable `.zip` artifacts with a `VERSION` file inside each skill. See
+This file says in short what each release changes for you. Every detail is in the changelogs of the
+parts: [`harness-bootstrap`](harness-bootstrap/CHANGELOG.md), [`spec-builder`](spec-builder/CHANGELOG.md)
+and [`harness-view`](tools/harness-view/CHANGELOG.md). How a release is made:
 [`docs/RELEASING.md`](docs/RELEASING.md).
+
+## v2.0.0
+
+harness-view is now a desktop app that can update itself, and a new coding project starts with one
+reviewer agent instead of a whole team.
+
+### Before you update
+
+- The browser page is gone. Start `harness-view-app` instead, and take `harness-view serve` out of
+  your scripts.
+- Over SSH or in Codespaces there is no window to open. Run `harness-view assess` there for the score
+  and what to fix.
+- The harness map no longer refreshes by itself. If a script of yours reads it or calls
+  `harness-graph.py`, let it run `harness-view scan` instead.
+- Version 1 cannot update itself, so download 2.0.0 by hand this once.
+- Your existing agents stay. To move to a single reviewer, run `/harness-update` and ask for that.
+- If an agent merges for you, keep the full team. Automatic merging no longer works without it.
+
+### Added
+
+- A desktop app for Windows, macOS and Linux, in English and Japanese, to view, check and change a
+  harness.
+- Updates inside the app. They install only when you confirm, must be signed by this project, and
+  can be undone.
+- A Windows installer that needs no administrator rights, and a portable copy for every system.
+- An activity page that shows what the harness and Claude Code did. It is off until you turn it on,
+  and nothing leaves your computer.
+- Harness updates now replace only the files you have not edited. Commit `.claude/harness.json` so
+  the next update can tell which those are.
+
+### Changed
+
+- A new logo and app icon.
+- The full agent team, and a second reviewer, are now choices you make during setup.
+- `/spec-lock` now only records what you agreed to build. Run `/implement-fr` to start building it.
+- Changing the team either works completely or changes nothing and tells you what to fix first.
+- Turning off `/spec-lock` or the checker agent now asks you to type a confirmation.
+
+### Fixed
+
+- A new harness scored 97 instead of 100 in the health check.
+- The health check gave 100 to a harness that had lost its only reviewer.
+- Updating a harness brought back agents you had deleted.
+
+### Removed
+
+- The browser page of harness-view and the Python script that drew the harness map.
 
 ## v1.25.0
 
@@ -361,7 +410,7 @@ PolyForm Noncommercial.
 - **Agent seats toggle** in both `harness-toggle.py` and the viewer. Every seat is at least SOFT;
   `orchestrator` and the four reviewer seats are HARD. Graph parity between the two scanners was
   verified byte-identical with a seat parked.
-- **Licence: MIT to [PolyForm Noncommercial 1.0.0](LICENSE).** Free for personal, academic,
+- **Licence: MIT to [PolyForm Noncommercial 1.0.0](LICENSE.md).** Free for personal, academic,
   research, hobby and non-profit use; commercial use needs a paid licence
   (`nguyenhx1@gmail.com`). The harness files scaffolded into your own repository remain yours.
 

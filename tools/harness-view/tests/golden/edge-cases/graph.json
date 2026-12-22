@@ -1,0 +1,569 @@
+{
+  "edges": [
+    {
+      "from": "agent:checker",
+      "to": "gate:merge-request",
+      "type": "reviews"
+    },
+    {
+      "from": "agent:checker",
+      "to": "review:code-quality-review",
+      "type": "cites"
+    },
+    {
+      "from": "agent:lead",
+      "to": "agent:writer",
+      "type": "spawns"
+    },
+    {
+      "from": "agent:lead",
+      "to": "hook:guard",
+      "type": "refers"
+    },
+    {
+      "from": "agent:lead",
+      "to": "hook:guard",
+      "type": "triggers"
+    },
+    {
+      "from": "agent:lead",
+      "to": "skill:pdf",
+      "type": "uses"
+    },
+    {
+      "from": "agent:lead",
+      "to": "task:TASK-002-x",
+      "type": "owns"
+    },
+    {
+      "from": "agent:lead",
+      "to": "task:TASK-1",
+      "type": "owns"
+    },
+    {
+      "from": "agent:qa-checker",
+      "to": "agent:checker",
+      "type": "spawns"
+    },
+    {
+      "from": "agent:qa-checker",
+      "to": "agent:lead",
+      "type": "spawns"
+    },
+    {
+      "from": "agent:qa-checker",
+      "to": "agent:writer",
+      "type": "spawns"
+    },
+    {
+      "from": "agent:qa-checker",
+      "to": "gate:merge-request",
+      "type": "reviews"
+    },
+    {
+      "from": "agent:qa-checker",
+      "to": "task:TASK-009",
+      "type": "owns"
+    },
+    {
+      "from": "agent:writer",
+      "to": "mod:src/x",
+      "type": "owns"
+    },
+    {
+      "from": "agent:writer",
+      "to": "skill:pdf",
+      "type": "uses"
+    },
+    {
+      "from": "agent:writer",
+      "to": "task:TASK-002-x",
+      "type": "owns"
+    },
+    {
+      "from": "cmd:go",
+      "to": "script:bar",
+      "type": "runs"
+    },
+    {
+      "from": "cmd:go",
+      "to": "script:foo",
+      "type": "runs"
+    },
+    {
+      "from": "gate:merge-request",
+      "to": "human",
+      "type": "escalates"
+    },
+    {
+      "from": "hook:guard",
+      "to": "hook:lib",
+      "type": "sources"
+    },
+    {
+      "from": "human",
+      "to": "cmd:go",
+      "type": "invokes"
+    },
+    {
+      "from": "instr:agents",
+      "to": "agent:checker",
+      "type": "briefs"
+    },
+    {
+      "from": "instr:agents",
+      "to": "agent:checker",
+      "type": "routes"
+    },
+    {
+      "from": "instr:agents",
+      "to": "agent:lead",
+      "type": "briefs"
+    },
+    {
+      "from": "instr:agents",
+      "to": "agent:lead",
+      "type": "routes"
+    },
+    {
+      "from": "instr:agents",
+      "to": "agent:writer",
+      "type": "briefs"
+    },
+    {
+      "from": "instr:agents",
+      "to": "agent:writer",
+      "type": "routes"
+    },
+    {
+      "from": "instr:agents",
+      "to": "rule:scoped",
+      "type": "cites"
+    },
+    {
+      "from": "instr:claude",
+      "to": "instr:agents",
+      "type": "imports"
+    },
+    {
+      "from": "mod:src/app",
+      "refs": 1,
+      "to": "mod:src/x",
+      "type": "references"
+    },
+    {
+      "from": "mod:src/x",
+      "to": "mod:src/app",
+      "type": "references"
+    },
+    {
+      "from": "mod:src/x",
+      "refs": 4,
+      "to": "mod:src/app",
+      "type": "references"
+    },
+    {
+      "from": "review:code-quality-review",
+      "to": "agent:writer",
+      "type": "refers"
+    },
+    {
+      "from": "review:code-quality-review",
+      "to": "rule:scoped",
+      "type": "cites"
+    },
+    {
+      "from": "rule:empty-paths",
+      "to": "agent:checker",
+      "type": "gates"
+    },
+    {
+      "from": "rule:empty-paths",
+      "to": "agent:lead",
+      "type": "gates"
+    },
+    {
+      "from": "rule:empty-paths",
+      "to": "agent:qa-checker",
+      "type": "gates"
+    },
+    {
+      "from": "rule:empty-paths",
+      "to": "agent:writer",
+      "type": "gates"
+    },
+    {
+      "from": "settings",
+      "to": "hook:guard",
+      "type": "triggers"
+    },
+    {
+      "from": "task:TASK-002-x",
+      "to": "mod:src/app",
+      "type": "references"
+    }
+  ],
+  "nodes": [
+    {
+      "disabled": false,
+      "file": ".claude/agents/checker.md",
+      "id": "agent:checker",
+      "label": "checker",
+      "meta": {
+        "model": "opus",
+        "tier": "Guarded",
+        "tools": [
+          "Read",
+          "Grep"
+        ]
+      },
+      "type": "agent"
+    },
+    {
+      "disabled": false,
+      "file": ".claude/agents/lead.md",
+      "id": "agent:lead",
+      "label": "lead",
+      "meta": {
+        "background": "maybe",
+        "description": ">",
+        "hooks": [
+          "PreToolUse Bash -> guard",
+          "Stop -> prompt: check it"
+        ],
+        "initialPrompt": "line one\nline two",
+        "maxTurns": 5,
+        "mcpServers": [
+          "drive",
+          "local"
+        ],
+        "model": "sonnet # pick",
+        "skills": [
+          "pdf"
+        ],
+        "spawnAllowlist": [
+          "Explore",
+          "Plan"
+        ],
+        "spawns": [
+          "Plan",
+          "writer"
+        ],
+        "tier": "Guarded",
+        "tools": [
+          "Agent(writer, \"Plan\")",
+          "Read"
+        ]
+      },
+      "type": "agent"
+    },
+    {
+      "disabled": false,
+      "file": ".claude/agents/qa-checker.md",
+      "id": "agent:qa-checker",
+      "label": "qa-checker",
+      "meta": {
+        "tools": [
+          "Agent"
+        ]
+      },
+      "type": "agent"
+    },
+    {
+      "disabled": false,
+      "file": ".claude/agents/writer.md",
+      "id": "agent:writer",
+      "label": "writer",
+      "meta": {
+        "model": "haiku",
+        "tier": "Standard"
+      },
+      "type": "agent"
+    },
+    {
+      "disabled": false,
+      "file": ".claude/commands/go.md",
+      "id": "cmd:go",
+      "label": "/go",
+      "type": "command"
+    },
+    {
+      "disabled": false,
+      "id": "gate:merge-request",
+      "label": "Merge request",
+      "synthetic": true,
+      "type": "gate"
+    },
+    {
+      "disabled": false,
+      "file": ".claude/hooks/guard.sh",
+      "id": "hook:guard",
+      "label": "guard",
+      "meta": {
+        "blocking": true,
+        "event": "PermissionRequest",
+        "events": [
+          "PermissionRequest ",
+          "PreToolUse Bash"
+        ],
+        "matcher": "",
+        "registered": true
+      },
+      "type": "hook"
+    },
+    {
+      "disabled": false,
+      "file": ".claude/hooks/lib.sh",
+      "id": "hook:lib",
+      "label": "lib",
+      "meta": {
+        "library": true,
+        "registered": false
+      },
+      "type": "hook"
+    },
+    {
+      "disabled": true,
+      "file": ".claude/disabled/hooks/old.ps1",
+      "id": "hook:old",
+      "label": "old",
+      "meta": {
+        "registered": false
+      },
+      "type": "hook"
+    },
+    {
+      "disabled": false,
+      "id": "human",
+      "label": "Human",
+      "synthetic": true,
+      "type": "human"
+    },
+    {
+      "disabled": false,
+      "edit": {
+        "key": "agents",
+        "name": ""
+      },
+      "file": "AGENTS.md",
+      "id": "instr:agents",
+      "label": "AGENTS.md",
+      "meta": {
+        "bytes": 230,
+        "note": "Kiro is deliberately absent from this list: no first-party Kiro page confirms that it reads AGENTS.md, so the claim is unverified and is not made here. Kiro's documented instruction surface is .kiro/steering/.",
+        "source": "docs/tools/claude-code.md; docs/tools/codex.md; docs/tools/cursor.md; antigravity.google/docs/cli/best-practices",
+        "tools": [
+          "Claude Code",
+          "Codex",
+          "Cursor",
+          "Antigravity"
+        ],
+        "verified": true
+      },
+      "tiers": [
+        {
+          "adds": "",
+          "change": "typo",
+          "tier": "Direct",
+          "who": "owning agent"
+        },
+        {
+          "adds": "",
+          "change": "feature",
+          "tier": "Standard",
+          "who": "writer"
+        },
+        {
+          "adds": "",
+          "change": "release",
+          "tier": "Guarded",
+          "who": "lead, checker"
+        }
+      ],
+      "type": "instruction"
+    },
+    {
+      "disabled": false,
+      "edit": {
+        "key": "claude",
+        "name": ""
+      },
+      "file": "CLAUDE.md",
+      "id": "instr:claude",
+      "label": "CLAUDE.md",
+      "meta": {
+        "bytes": 11,
+        "note": "A thin @AGENTS.md import plus the Claude-only surface; it is not a second contract.",
+        "source": "docs/tools/claude-code.md; harness-bootstrap/assets/root/CLAUDE.md",
+        "tools": [
+          "Claude Code"
+        ],
+        "verified": true
+      },
+      "type": "instruction"
+    },
+    {
+      "disabled": false,
+      "id": "mod:lib",
+      "label": "lib",
+      "meta": {
+        "files": 0,
+        "owner": "-"
+      },
+      "type": "module"
+    },
+    {
+      "disabled": false,
+      "id": "mod:src/app",
+      "label": "src/app",
+      "meta": {
+        "files": 3,
+        "owner": ""
+      },
+      "type": "module"
+    },
+    {
+      "disabled": false,
+      "id": "mod:src/x",
+      "label": "src/x",
+      "meta": {
+        "files": 2,
+        "owner": "writer"
+      },
+      "type": "module"
+    },
+    {
+      "disabled": false,
+      "file": ".claude/review/code-quality-review.md",
+      "id": "review:code-quality-review",
+      "label": "code-quality-review",
+      "type": "review"
+    },
+    {
+      "disabled": false,
+      "file": ".claude/review/security-review.md",
+      "id": "review:security-review",
+      "label": "security-review",
+      "meta": {
+        "description": "read by nobody"
+      },
+      "type": "review"
+    },
+    {
+      "disabled": false,
+      "file": ".claude/rules/empty-paths.md",
+      "id": "rule:empty-paths",
+      "label": "empty-paths",
+      "meta": {
+        "scoped": false
+      },
+      "type": "rule"
+    },
+    {
+      "disabled": false,
+      "file": ".claude/rules/scoped.md",
+      "id": "rule:scoped",
+      "label": "scoped",
+      "meta": {
+        "description": "quoted",
+        "paths": [
+          "src/**",
+          "b/*"
+        ],
+        "scoped": true
+      },
+      "type": "rule"
+    },
+    {
+      "disabled": false,
+      "file": ".claude/scripts/foo.py",
+      "id": "script:foo",
+      "label": "foo.py",
+      "type": "script"
+    },
+    {
+      "disabled": false,
+      "edit": {
+        "key": "settings",
+        "name": ""
+      },
+      "file": ".claude/settings.json",
+      "id": "settings",
+      "label": "settings.json",
+      "meta": {
+        "otherHooks": [
+          "SessionStart -> echo hi"
+        ]
+      },
+      "type": "settings"
+    },
+    {
+      "disabled": false,
+      "file": ".claude/skills/pdf/SKILL.md",
+      "id": "skill:pdf",
+      "label": "pdf",
+      "meta": {
+        "description": "pdf skill"
+      },
+      "type": "skill"
+    },
+    {
+      "disabled": false,
+      "file": ".agent-base/tasks/active/TASK-002-x.md",
+      "id": "task:TASK-002-x",
+      "label": "TASK-002-x",
+      "meta": {
+        "board": ".agent-base/tasks",
+        "drift": [
+          "TASKS.md says pending but the file is in active/"
+        ],
+        "mission": "m",
+        "owner": "writer+lead",
+        "status": "active"
+      },
+      "type": "task"
+    },
+    {
+      "disabled": false,
+      "file": ".agent-base/tasks/pending/TASK-003.md",
+      "id": "task:TASK-003",
+      "label": "TASK-003",
+      "meta": {
+        "board": ".agent-base/tasks",
+        "drift": [
+          "status: active but the file is in pending/",
+          "no row in TASKS.md"
+        ],
+        "status": "active"
+      },
+      "type": "task"
+    },
+    {
+      "disabled": false,
+      "id": "task:TASK-009",
+      "label": "TASK-009",
+      "meta": {
+        "board": ".agent-base/tasks",
+        "drift": [
+          "in TASKS.md but no file in any state folder"
+        ],
+        "owner": "qa-checker",
+        "status": "pending",
+        "title": "ghost"
+      },
+      "type": "task"
+    },
+    {
+      "disabled": false,
+      "file": "docs/tasks/sub/TASK-1.md.md",
+      "id": "task:TASK-1",
+      "label": "TASK-1",
+      "meta": {
+        "owner": "lead",
+        "title": " spaced "
+      },
+      "type": "task"
+    }
+  ],
+  "version": 1
+}

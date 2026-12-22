@@ -26,7 +26,7 @@ What exists:
 - `docs/context/code-graph.md` - COMMITTED. One row per module: owner, the modules it depends on,
   the modules that depend on it. That list is the set of ALLOWED cross-module edges.
 - `.claude/state/code-graph.json` - machine state (gitignored): modules, files per module, edges
-  with reference counts, module owner. `guard-agent-scope`, `/new-task` and the harness graph
+  with reference counts, module owner. `guard-agent-scope`, `/new-task` and harness-view
   read it.
 
 What keeps it honest, without anyone reading it:
@@ -46,8 +46,7 @@ Procedure:
    until it is rebuilt.
 2. Each NEW edge it lists is a decision, not a refresh. Find the import it names, then either
    remove it (reach the module through its published interface) or accept it. Accepting is
-   rebuilding: `python .claude/scripts/code-graph.py`. Then refresh the wiring graph:
-   `python .claude/scripts/harness-graph.py` (module owners feed into it).
+   rebuilding: `python .claude/scripts/code-graph.py`.
 3. Report what the rebuild changed (`git diff docs/context/code-graph.md`): every added module or
    edge, by name. That diff is what review approves.
 4. The `graph-stale` hook ships parked: a repo with no map pays nothing for it on each edit. Once a
@@ -56,10 +55,10 @@ Procedure:
 
 How agents use it:
 
-- The **orchestrator** reads the target module's row before dispatch: its "Used by" list is the
-  blast radius the brief names and the review includes.
-- A **dev agent** does not need to read it: the hook speaks up when an edit crosses a line the map
-  does not list, and the agent then stops and reports instead of shipping the edge.
+- **Before a change to a module**, read its row: its "Used by" list is the blast radius the change
+  checks and the review brief names.
+- **While editing** there is no need to read it: the hook speaks up when an edit crosses a line the
+  map does not list. Stop there and settle the edge instead of shipping it.
 - `/harness-bootstrap:board-audit` treats a failing `--check` as a finding.
 
 Limits, stated honestly: edges are static imports resolved to repo paths - relative paths,

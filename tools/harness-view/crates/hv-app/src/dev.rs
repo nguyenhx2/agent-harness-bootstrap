@@ -1,0 +1,229 @@
+//! Development variables (ADR 0009), read only in debug builds: in a release build every
+//! function here returns "nothing set", so they are not an attack surface.
+//!
+//! | Variable | Effect |
+//! |---|---|
+//! | `HV_DEV_PRESET=<page>[:<state>]` | open on that page in that preset (`assess:empty`, `dialog:repo`) |
+//! | `HV_DEV_LANG`, `HV_DEV_THEME`, `HV_DEV_SIZE=<w>x<h>` | language, light or dark, window size |
+//! | `HV_DEV_BACKGROUND=1` | draw without showing a window on screen |
+//! | `HV_DEV_SNAPSHOT=<file.png>` | write the window to that file, then exit |
+//! | `HV_DEV_OPEN=menu\|lines\|key` | open that menu of the graph toolbar, or the Key, before the snapshot |
+//! | `HV_DEV_DATA_DIR=<text>` | show this as the data folder, so a picture names nobody's user folder |
+//!
+//! A preset fills the page from fixture data and starts no worker, so it never reads the machine.
+//! Without one, `harness-view-app <root>` opens that repository as a user would, on the page
+//! `last_page` in the config names, and the snapshot waits for it: this is how
+//! `scripts/capture/capture_screens.py` takes the shipped screenshots. A repository that cannot be
+//! opened then ends the program with exit code 1 instead of a picture of an error.
+
+use crate::convert::{s, txt};
+use crate::state::UiState;
+use crate::{AppWindow, Dialogs, HarnessState, Nav, Repo, RepoDialogState, Selection};
+use hv_core::view::PageId;
+use slint::ComponentHandle;
+use std::path::PathBuf;
+
+#[derive(Debug, Default, Clone)]
+pub struct Dev {
+    pub preset: Option<(String, String)>,
+    pub lang: Option<String>,
+    pub theme: Option<String>,
+    pub size: Option<(u32, u32)>,
+    pub background: bool,
+    pub snapshot: Option<PathBuf>,
+}
+
+fn var(name: &str) -> Option<String> {
+    if !cfg!(debug_assertions) {
+        return None;
+    }
+    std::env::var(name).ok().filter(|v| !v.is_empty())
+}
+
+pub fn read() -> Dev {
+    Dev {
+        preset: var("HV_DEV_PRESET").map(|p| match p.split_once(':') {
+            Some((page, state)) => (page.to_string(), state.to_string()),
+            None => (p, "normal".to_string()),
+        }),
+        lang: var("HV_DEV_LANG"),
+        theme: var("HV_DEV_THEME"),
+        size: var("HV_DEV_SIZE").and_then(|v| {
+            let (w, h) = v.split_once('x')?;
+            Some((w.trim().parse().ok()?, h.trim().parse().ok()?))
+        }),
+        background: var("HV_DEV_BACKGROUND").is_some(),
+        snapshot: var("HV_DEV_SNAPSHOT").map(PathBuf::from),
+    }
+}
+
+/// What the Settings page shows as the data folder instead of the real one.
+pub fn shown_data_dir() -> Option<String> {
+    var("HV_DEV_DATA_DIR")
+}
+
+/// Show `page` in its preset `state`. Returns false when there is no such preset.
+///
+/// Besides the page presets of hv-core:
+/// - `detail:<state>` opens that detail view in the pane beside the harness graph, with its node
+///   selected;
+/// - `harness:toggle` / `harness:toggle-hard` open the disable confirmation over a selected node;
+/// - `dialog:<name>` opens a dialog filled as a user would see it: `repo` (recent repositories),
+///   `confirm` (a hard toggle with its typed phrase), `op-plan` (a planned operation), `op-run`
+///   (a finished run's output) and `update` (an offered update).
+pub fn apply_preset(ui: &AppWindow, st: &mut UiState, page: &str, state: &str) -> bool {
+    if page == "dialog" {
+        let (page, state, open) = match state {
+            "confirm" => ("harness", "toggle-hard", None),
+            "op-plan" => ("operations", "plan", None),
+            "op-run" => ("operations", "done", Some("op-run")),
+            "update" => ("about", "available", Some("update")),
+            _ => {
+                if state == "repo" {
+                    let recent = ["/home/user/work/example-repo", "/home/user/work/docs-site"];
+                    st.recent.sync(recent.iter().map(s).collect());
+                    ui.global::<RepoDialogState>().set_recent(st.recent.model());
+                    let shown: Vec<_> = recent.iter().map(txt).collect();
+                    ui.global::<RepoDialogState>().set_recent_shown(slint::ModelRc::new(slint::VecModel::from(shown)));
+                }
+                ui.global::<Dialogs>().set_open(s(state));
+                return true;
+            }
+        };
+        let ok = apply_preset(ui, st, page, state);
+        if let Some(open) = open {
+            ui.global::<Dialogs>().set_open(s(open));
+        }
+        return ok;
+    }
+    let toggle = match (page, state) {
+        ("harness", "toggle") => Some("toggle-soft"),
+        ("harness", "toggle-hard") => Some("toggle-hard"),
+        _ => None,
+    };
+    let graph = if toggle.is_some() { "selected" } else { state };
+    let Some(mut views) = (if page == "detail" {
+        // The pane beside the graph: the harness in its normal preset, the detail state over it.
+        let mut v = hv_core::view::preset("harness", "normal").unwrap_or_default();
+        hv_core::view::preset("detail", state).map(|d| {
+            v.extend(d);
+            v
+        })
+    } else {
+        hv_core::view::preset(page, graph)
+    }) else {
+        return false;
+    };
+    // `harness:selected`: the graph with a node selected and the detail pane open beside it;
+    // `harness:toggle`: the same with the disable confirmation open over it.
+    let mut detail_label: Option<String> = None;
+    let mut selected = (page == "harness" && (state == "selected" || toggle.is_some())).then(|| "agent:app-dev".to_string());
+    if selected.is_some() {
+        views.extend(hv_core::view::preset("detail", "normal").unwrap_or_default());
+    }
+    if page == "detail" {
+        // The detail view's node; a state without one (loading, error, unselected) is shown in
+        // the pane beside the fixture's agent, as it would be while that node loads or fails.
+        let (id, label) = views
+            .iter()
+            .find_map(|b| match b {
+                hv_core::view::Built::Detail(d) if !d.id.is_empty() => Some((d.id.clone(), d.label.clone())),
+                _ => None,
+            })
+            .unzip();
+        detail_label = Some(label.unwrap_or_else(|| "app-dev".to_string()));
+        selected = Some(id.unwrap_or_else(|| "agent:app-dev".to_string()));
+    }
+    if let Some(t) = toggle {
+        views.extend(hv_core::view::preset("editors", t).unwrap_or_default());
+    }
+    let id = match page {
+        "detail" | "editors" => PageId::Harness,
+        other => PageId::parse(other).unwrap_or(PageId::Assess),
+    };
+    ui.global::<Nav>().set_page(id.index());
+    // The fixture repository has a master plan, so the Plan entry shows as it would for it; with
+    // no repository open only the Plan page's own presets keep it.
+    let open = !matches!(state, "empty" | "loading");
+    ui.global::<Nav>().set_has_plan(open || id == PageId::Plan);
+    if open {
+        let repo = ui.global::<Repo>();
+        repo.set_open(true);
+        repo.set_name(txt("example-repo"));
+        repo.set_root(txt("/home/user/work/example-repo"));
+    }
+    crate::pages::apply(ui, st, u64::MAX, views);
+    if let Some(id) = selected {
+        ui.global::<Selection>().set_node(s(&id));
+        // The graph's own selection: the pane shows only beside a selected node, under its label.
+        ui.global::<HarnessState>().set_selected(s(&id));
+        if let Some(l) = &detail_label {
+            ui.global::<HarnessState>().set_selected_label(txt(l));
+        }
+    }
+    if selected_pane(page, state, toggle) {
+        ui.global::<HarnessState>().set_pane_open(true);
+    }
+    true
+}
+
+/// Whether the preset shows the detail pane.
+fn selected_pane(page: &str, state: &str, toggle: Option<&str>) -> bool {
+    page == "detail" || (page == "harness" && (state == "selected" || toggle.is_some()))
+}
+
+/// `snapshot_later`, once the repository is open and its page has been built. Exits with 1 when it
+/// cannot be opened, or is still not open after a minute.
+pub fn snapshot_when_open(ui: &AppWindow, out: PathBuf) {
+    let (weak, timer) = (ui.as_weak(), std::rc::Rc::new(slint::Timer::default()));
+    let (kept, start) = (timer.clone(), std::time::Instant::now());
+    timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(100), move || {
+        let Some(ui) = weak.upgrade() else { return };
+        let problem = ui.global::<RepoDialogState>().get_problem();
+        if !problem.is_empty() || start.elapsed().as_secs() >= 60 {
+            eprintln!("harness-view-app: no snapshot, the repository did not open: {problem}");
+            std::process::exit(1);
+        }
+        if ui.global::<Repo>().get_open() {
+            kept.stop();
+            snapshot_later(&ui, out.clone());
+        }
+    });
+}
+
+/// Write the window to `out` once it has been drawn, then quit.
+pub fn snapshot_later(ui: &AppWindow, out: PathBuf) {
+    if let Some(open) = var("HV_DEV_OPEN") {
+        let weak = ui.as_weak();
+        // After the first layout: a menu opens beside a button that has its place.
+        slint::Timer::single_shot(std::time::Duration::from_millis(700), move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let g = ui.global::<HarnessState>();
+            g.set_key_open(open == "key");
+            g.set_open_now(s(&open));
+        });
+    }
+    let weak = ui.as_weak();
+    slint::Timer::single_shot(std::time::Duration::from_millis(1500), move || {
+        let Some(ui) = weak.upgrade() else { return };
+        match ui.window().take_snapshot() {
+            Ok(shot) => {
+                if let Err(e) = write_png(&out, shot.width(), shot.height(), shot.as_bytes()) {
+                    hv_core::log::error(format!("dev snapshot {}: {e}", out.display()));
+                    eprintln!("harness-view-app: snapshot failed: {e}");
+                }
+            }
+            Err(e) => eprintln!("harness-view-app: snapshot failed: {e}"),
+        }
+        let _ = slint::quit_event_loop();
+    });
+}
+
+fn write_png(path: &std::path::Path, w: u32, h: u32, rgba: &[u8]) -> Result<(), Box<dyn std::error::Error>> {
+    let file = std::io::BufWriter::new(std::fs::File::create(path)?);
+    let mut enc = png::Encoder::new(file, w, h);
+    enc.set_color(png::ColorType::Rgba);
+    enc.set_depth(png::BitDepth::Eight);
+    enc.write_header()?.write_image_data(rgba)?;
+    Ok(())
+}

@@ -27,7 +27,7 @@ ASSETS = ROOT / "harness-bootstrap/assets/claude"
 
 # Scan every document, not a hand-maintained list: the last stale figure survived precisely because
 # the file holding it was not on the list.
-SKIP_PARTS = {".git", "node_modules", ".eval-workdir", "dist", "baseline", "assets"}
+SKIP_PARTS = {".git", "node_modules", ".eval-workdir", "dist", "baseline", "assets", "worktrees"}
 
 WORD = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
         "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13,
@@ -96,9 +96,9 @@ def roster_counts() -> dict[frozenset, int]:
 
     Only flag sets the scaffolder would accept are counted, and each is counted as the scaffolder
     acts on it: `validate_flags` refuses a contradictory set (a code-only flag with no code
-    purpose, `unit` without `tests`), and `effective_flags` adds the default purpose and the
-    derived `checker`. Counting raw combinations reported a one-seat minimum - the empty set with
-    no purpose at all, which no real run can produce.
+    purpose, `unit` without `tests`), and `effective_flags` adds the default purpose, the derived
+    `checker` and the merged reviewer. Counting raw combinations would report a zero-seat
+    minimum - the empty set with no purpose at all, which no real run can produce.
     """
     import itertools
 
@@ -160,18 +160,23 @@ def flag_sync() -> list[str]:
     skill = (ROOT / "harness-bootstrap/SKILL.md").read_text(encoding="utf-8")
     intake = (ROOT / "harness-bootstrap/reference/intake.md").read_text(encoding="utf-8")
 
-    def window(text: str, anchor: str, span: int) -> str:
+    def window(text: str, anchor: str, span: int, end: str = "") -> str:
         # Asides in parentheses are dropped: "(needs ci)" beside another flag is not `ci` on the
         # list, and it used to stand in for a flag that had gone missing from it.
+        # `end` closes the list where the prose after it names flags again.
         i = text.find(anchor)
-        return re.sub(r"\([^()]*\)", "", text[i:i + span]) if i != -1 else ""
+        if i == -1:
+            return ""
+        found = text[i:i + span]
+        return re.sub(r"\([^()]*\)", "", found.split(end)[0] if end else found)
 
     # Each source states the set once, in its own shape. Search the enumeration rather than the
     # whole file: a flag mentioned in passing elsewhere is not the same as being on the list.
     sources = {
-        "manifest.json _comment": window(comment, "Flags:", 800),
-        "SKILL.md": window(skill, "Flags gate conditional assets", 700),
-        "intake.md": window(intake, "Flags are exactly:", 520),
+        "manifest.json _comment": window(comment, "Flags:", 1000),
+        "SKILL.md": window(skill, "Flags gate conditional assets", 800,
+                           end="The scaffolder refuses"),
+        "intake.md": window(intake, "Flags are exactly:", 600),
     }
 
     problems = []
@@ -210,12 +215,15 @@ def context_figures() -> dict[str, int]:
 
 
 def canonical() -> dict[str, int]:
-    r = subprocess.run([sys.executable, str(ROOT / "benchmark/benchmark.py"), "--json"],
+    r = subprocess.run([sys.executable, str(ROOT / "benchmark/benchmark.py"), "--json",
+                        "--count-guardrails"],   # firing them is the benchmark step's job, not this one's
                        capture_output=True, text=True, encoding="utf-8", errors="replace",
                        cwd=ROOT)
     if r.returncode != 0:
         sys.exit(f"benchmark failed:\n{r.stderr}")
     d = json.loads(r.stdout)
+    if not d["guardrails"]:
+        sys.exit(f"benchmark counted no guardrail case:\n{r.stderr}")
     old, new, tax = d["old"], d["new"], d["session_tax"]
 
     def pct(a: int, b: int) -> int:
@@ -285,7 +293,7 @@ def canonical() -> dict[str, int]:
         # wiki FAQ and two reference files; derived here from the constant so a retuned
         # threshold cannot leave four documents quoting the old number.
         # What the harness-view UI screenshots actually show, recorded at capture time by
-        # scripts/capture/capture-screens.mjs. The captions beside those screenshots quote
+        # the app's HV_DEV_SNAPSHOT retake. The captions beside those screenshots quote
         # these figures, and a caption that quotes a number the picture does not show is
         # the same lie as a stale badge - just harder to see.
         "cap_nodes": _cap()["nodes"],
@@ -643,9 +651,9 @@ def self_test(c: dict[str, int]) -> list[str]:
         lines["media " + n] = probe
     dead = []
     # roster_range is a computation, not a pattern, so it proves itself differently: every purpose
-    # a real run can scaffold fields at least one working seat beside the orchestrator. A minimum
-    # of 1 means it counted a flag set the scaffolder refuses or never produces.
-    if c["roster_min"] < 2:
+    # a real run can scaffold fields at least one seat, the independent check of its work. A
+    # minimum of 0 means it counted a flag set the scaffolder refuses or never produces.
+    if c["roster_min"] < 1:
         dead.append(f"roster_range: minimum {c['roster_min']} counts a flag set no real run "
                     "produces - it must expand flags the way scaffold.py does")
     sys.path.insert(0, str(ROOT / "harness-bootstrap" / "scripts"))
@@ -878,7 +886,7 @@ def main() -> int:
     bad = 0
     print("\n  documents:")
     for p in sorted(ROOT.rglob("*.md")):
-        if SKIP_PARTS & set(p.parts):
+        if SKIP_PARTS & set(p.relative_to(ROOT).parts):
             continue
         text = p.read_text(encoding="utf-8")
         # A shields.io badge URL escapes its slash as %2F, so "107%2F107" hid from the

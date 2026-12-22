@@ -1,0 +1,25 @@
+// Adapted from ccsk (MIT), ui/app.slint.
+
+import { Theme } from "theme.slint";
+
+// A label above a value (the detail pane's facts). Shows nothing when the value is empty. The
+// value takes the width it is given and wraps only past it.
+export component Field inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value;
+    // The value in the monospace font (a path, an id, a command).
+    in property <bool> mono;
+    spacing: 2px;
+    if value != "": Text {
+        text: label;
+        font-size: 12px;
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+    if value != "": Text {
+        text: value;
+        font-size: 14px;
+        font-family: root.mono ? Theme.mono-font : "";
+        wrap: word-wrap;
+    }
+}

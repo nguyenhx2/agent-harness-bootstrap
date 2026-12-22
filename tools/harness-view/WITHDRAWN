@@ -1,0 +1,5 @@
+# Versions of harness-view that were withdrawn, one per line (X.Y.Z). Lines starting with # are
+# comments. `hv-release manifest` copies this list into every release's signed manifest.json, so a
+# copy running a version listed here is told to update even if it skipped a release (ADR 0004).
+# To withdraw a release: mark it as a pre-release on GitHub, add its version here, and publish the
+# fix (docs/RELEASING.md, "Withdrawing a release").

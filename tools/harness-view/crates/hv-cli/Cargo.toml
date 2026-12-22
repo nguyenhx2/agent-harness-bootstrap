@@ -1,0 +1,33 @@
+[package]
+name = "harness-view"
+version.workspace = true
+edition.workspace = true
+description = "Deterministic analyzer for a .claude/ agent harness: scan, assess, rubric, watch"
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "harness-view"
+path = "src/main.rs"
+
+[dependencies]
+hv-core.workspace = true
+serde_json.workspace = true
+
+# The update tests (tests/update_test.rs) publish a release into a folder: they build archives and
+# sign a manifest with a throwaway key generated inside the test, and run the real harness-view as
+# the staged copy.
+[dev-dependencies]
+hv-core = { workspace = true, features = ["testkit"] }
+flate2.workspace = true
+minisign.workspace = true
+sha2.workspace = true
+tar.workspace = true
+zip.workspace = true
+
+# Windows-only: writes the VERSIONINFO resource and the icon into the .exe, so
+# Explorer shows the mark and the file properties carry a real version. Gated by
+# target so the unix builds never see it.
+[target.'cfg(windows)'.build-dependencies]
+winresource.workspace = true

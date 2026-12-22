@@ -17,10 +17,10 @@ Codex は同じハーネスの移植版を動かし、ここがその参照実�
 
 | パス | 役割 |
 |---|---|
-| `.claude/agents/` | リポジトリの目的とフラグで選ばれる **18席のうち3〜17席**。どれも明示的な `model`、`effort`、`tools`、`maxTurns` を持つ |
-| `.claude/rules/*.md` | 最大 17 のルール (全フラグ有効時、無条件 7、パス限定 10)。`paths:` フロントマターで遅延読み込みになる |
+| `.claude/agents/` | リポジトリの目的とフラグで選ばれる **18席のうち1〜17席**。どれも明示的な `model`、`effort`、`tools`、`maxTurns` を持つ |
+| `.claude/rules/*.md` | 最大 18 のルール (全フラグ有効時、無条件 7、パス限定 11)。`paths:` フロントマターで遅延読み込みになる |
 | `.claude/hooks/` | 最大 27 のフックスクリプト (macOS/Linux は `.sh`、Windows は `.ps1`) と README。どれを入れて登録するかはフラグが決める |
-| `.claude/scripts/` | ハーネスが自分自身に使う標準ライブラリのみの Python: `task.py`、`verify-plan.py`、`board-check.py`、`harness-check.py`、`harness-graph.py`、`code-graph.py`、`docs-graph.py`、`skill-check.py`、`harness-toggle.py`、`env-read.py`。`ci` フラグで `gates.py`、`gh_sync` で `gh-sync.py` が加わる |
+| `.claude/scripts/` | ハーネスが自分自身に使う標準ライブラリのみの Python: `task.py`、`verify-plan.py`、`board-check.py`、`harness-check.py`、`code-graph.py`、`docs-graph.py`、`skill-check.py`、`harness-toggle.py`、`env-read.py`。`ci` フラグで `gates.py`、`gh_sync` で `gh-sync.py` が加わる |
 | `.claude/review/` | レビュー用のチェックリスト 3 件 (コード品質、セキュリティ、性能)。読むのはレビュー席だけで、コードを書くセッションには読み込まれない |
 | `.claude/settings.json` | 権限の許可/拒否リスト、`env` 内のスポーン上限、フックの登録 |
 | モジュールごとの `CLAUDE.md` | モジュールごとに一つ、40 行以内。そこにあるファイルを読んだときだけ読み込まれる |
@@ -78,7 +78,7 @@ flowchart TD
 | `guard-task-scope` | PreToolUse (編集) | 依頼の記録がない、または実のある基準が二つ未満のタスクファイルをブロック |
 | `guard-agent-scope` | PreToolUse (編集) | 助言のみ。ペイロードに呼び出し元のサブエージェントが含まれないので、促すだけでブロックできない |
 | `specs-reminder` | PostToolUse | 事後に注意を促す |
-| `graph-stale` | PostToolUse | 任意。停止した状態で入り、`/code-graph` が有効にする。`.claude/` の編集でハーネスのグラフを更新し、新しいモジュール間の import を名指しする。ブロックしない |
+| `graph-stale` | PostToolUse | 任意。停止した状態で入り、`/code-graph` が有効にする。新しいモジュール間の import を名指しする。ブロックしない |
 | `agent-history` | SubagentStop | サブエージェントの履歴を記録。観察のみ |
 | `hooks_strict` のガード | 各種 | オプトイン: 大きなファイル、外部送信、固定されていない依存、プロンプトと出力内のシークレット、設定変更、証拠のない「完了」。`.claude/hooks/README.md` を参照 |
 | `settings.json` の `permissions.deny` | すべてのツール呼び出し | force push、`rm -rf`、本番デプロイ、シークレットの読み取り、DB リセットをブロック (前方一致) |

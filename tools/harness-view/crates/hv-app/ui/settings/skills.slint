@@ -1,0 +1,35 @@
+// Settings, Skills section (slice C2): update installed copies automatically. Off by default
+// (ADR 0004 point 8). Filled from hv_core::view::skills.
+
+import { Switch } from "std-widgets.slint";
+import { SettingsCard } from "../common/card.slint";
+import { WindowSize } from "../globals.slint";
+
+export global SettingsSkillsState {
+    in property <bool> ready;
+    in-out property <bool> auto-update;
+    callback set-auto-update(bool);
+}
+
+export component SettingsSkillsSection inherits VerticalLayout {
+    property <bool> stack: WindowSize.width < 760px;
+    spacing: 8px;
+    Text {
+        text: @tr("Skills");
+        font-size: 16px;
+        font-weight: 600;
+    }
+    SettingsCard {
+        stacked: root.stack;
+        icon: @image-url("../icons/puzzle-piece.svg");
+        header: @tr("Update installed skills automatically");
+        description: @tr("When the app starts, copies older than this version are updated. A copy with files you changed is left for you to review on the Skills page.");
+        Switch {
+            checked <=> SettingsSkillsState.auto-update;
+            accessible-label: @tr("Update installed skills automatically");
+            toggled => {
+                SettingsSkillsState.set-auto-update(self.checked);
+            }
+        }
+    }
+}

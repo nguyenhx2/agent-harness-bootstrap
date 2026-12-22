@@ -10,6 +10,11 @@ surface makes each claim something you step through rather than something you re
 authored SVG nets on ultramarine plates, three of them driven by a radio group and energizing
 segment by segment as the visitor moves along one.
 
+The first screen is the one picture: a paper-cut horse in a harness, a hand on the reins, the reins
+running as circuit traces. The horse is the model, the harness is what this project builds, the hand
+is the person who decides. `docs/assets/hero/README.md` says where it comes from and how each cut is
+made; the README banner, the deck cover and the social preview use the same one.
+
 What it refuses: the developer-tool arrangement of a gradient hero over three identical feature
 cards; static exported figures dropped in as pictures; and a kicker above any heading. There is no
 card in this system, no gradient, no glass, and no shadow.
@@ -27,7 +32,8 @@ the claim, mechanism first, and only then asks the visitor to install:
    the diff, capped spawns, and task state as one command.
 5. **The roster is sized to the purpose** - N2, the tailor, over five purpose presets.
 6. **Watch a request get stopped** - N3, the control route.
-7. **harness-view reads it back** - N5, what the scanner reads, the two shipped screenshots.
+7. **harness-view reads it back** - N5, what the scanner reads, what the app and the command line
+   do with it, the two shipped screenshots.
 8. **Install it** - plugin route first, zip second, the viewer last.
 9. **Run it** - the first run, day to day, and moving to a new version.
 10. **Change the harness, narrowly** - the eight post-bootstrap commands, one line each.
@@ -67,7 +73,7 @@ Every surface paints its background explicitly, so the page holds on any host.
 | `--line` | `#ccd4dc` | `#232b39` | hairlines |
 | `--edge` | `#6c7885` | `#7e8996` | control boundaries and scrollbars |
 | `--accent-text` | `#22318c` | `#93a4ee` | the field colour used as ink |
-| `--block-text` | `#a8351a` | `#ff8f74` | the refusal word, on film |
+| `--block-text` | `#a8351a` | `#ff8f74` | a refusal said on film, in a readout |
 | `--field` | `#182a7a` | `#131f5e` | the plate |
 | `--field-lit` | `#2c3f9e` | `#24358c` | an energized node |
 | `--field-line` | `#7a8ad4` | `#6f7ecb` | route metal |
@@ -75,10 +81,16 @@ Every surface paints its background explicitly, so the page holds on any host.
 | `--on-field-2` | `#b3bee9` | `#a5b2e2` | secondary text on the plate |
 | `--live` | `#ffc94d` | `#ffc94d` | a live signal |
 | `--block` | `#ff7a5c` | `#ff7f61` | a refusal |
+| `--night` | `#09162f` | same | the ground of the key visual |
+| `--night-lit` | `#1b2c5c` | same | an action under the pointer, on the night |
+| `--on-night` | `#eef1fb` | same | the claim and the actions on the night |
+| `--on-night-2` | `#c9d4e2` | same | the lede on the night |
+| `--block-night` | `#ff8f74` | same | the refusal word in the headline |
 
 Two laws hold the world together. Inside a plate, gold means a live signal and coral means a
-refusal; nothing else may use either. Outside a plate, the field colour is the only accent, and the
-only coral is the refusal word in the headline.
+refusal; nothing else may use either. The key visual's plate carries no signals: its gold is part of
+the picture, and its only coral is the refusal word in the headline. Outside a plate, the field
+colour is the only accent.
 
 Every text pair clears WCAG AA against its own ground (lowest measured: 4.9:1, `--ink-3` on
 `--paper-3`). `--edge`, `--field-line` and the plate's route metal clear 3:1 as non-text
@@ -93,18 +105,15 @@ boundaries. The measured pairs are recorded as comments beside the tokens.
 - **`--mono`**: the platform mono stack, used where there is a value or a designator: figures,
   listings, net labels, controls, the document register.
 - Japanese sets Andada Pro over a mincho stack (`Hiragino Mincho ProN`, `Yu Mincho`,
-  `Noto Serif JP`) at 1.9 leading and no Latin tracking, on the same rem measure as English.
+  `Noto Serif JP`) at 1.9 leading and no Latin tracking.
 
 Six fluid steps, `--t--2` through `--t-3`, all `clamp()` except the smallest, which is 12px: no
 text on the page, inline code included, sets below it. Display tracking is `-0.032em`; the floor is
 `-0.04em`.
 
-Every prose block - intro, note, caption, readout list, footer - shares one measure, `--measure:
-50rem`. It is counted in rem on purpose: a `ch` measure resolves against each element's own font
-size, so a 70ch intro and a 70ch note one step smaller ended 170px apart and the small text stopped
-at half the sheet. 50rem is about 70ch at body size and about 90ch at the small step, in both
-languages. Prose uses `text-wrap: pretty`; short statements (readout headlines, callouts, layer and
-command descriptions, provenance lines) use `balance` so none ends on a one- or two-word line.
+No text block caps its own width. An intro, note, caption or list takes its container, so a line
+breaks only where the room ends; a narrower column is made on the grid. Prose uses
+`text-wrap: pretty`.
 Japanese text breaks by phrase (`word-break: auto-phrase`, with `line-break: strict`), so a word
 never splits and a paragraph never ends on a stranded 「す。」. A source newline between two CJK
 characters renders as a space in Chromium, so Japanese sentences are kept on one source line.
@@ -139,8 +148,11 @@ link and the copy controls are never cut off.
   behind does not scroll while it is open, and widening past 64rem closes it.
 - **`.masthead`** - sticky, hairline-bottomed, opaque. The outbound links never break mid-word; the
   product name may, because at 360px something has to give and it should not be the page width.
-- **`.hero__grid`** - the claim and its lede on the left, the four actions and the four-field
-  document register on the right, from 56rem up.
+- **`.hero__plate`** - the key visual on its own indigo (`--night`), the same by day and at night.
+  From 48rem the claim, the lede and the four actions take the left half and the picture stands on
+  the bottom right; below that the picture is cut wider and sits above the words. Text never runs
+  over the picture. The box has its height before the picture loads, so nothing shifts.
+- **`.record`** - the four-field register under the plate, on the film: one row, or two and two.
 - **`.plate`** - the ultramarine field a net is drawn on: a mono head carrying the net's designator,
   the picker, then the diagram.
 - **`.pick`** - a `<fieldset>` of radios with styled labels. This is the whole interaction layer:
@@ -173,6 +185,11 @@ link and the copy controls are never cut off.
 Icons are authored inline SVG symbols, 1.5 stroke, `currentColor`, round joins. No icon font, no
 emoji, no external request of any kind.
 
+The project mark in the masthead (`#i-mark`, 28 by 21) is the one symbol with colours of its own: a
+blue lens (`#3B6FE0`), a navy track and a pale knob, the same in light and dark. The lens clears 3:1
+on both papers. `scripts/make_icons.py` writes the symbol from the app icon and its `--check` fails
+when it differs, so it is never redrawn here.
+
 ## The nets
 
 Five authored SVG diagrams, inline in the markup so CSS can reach their internals.
@@ -192,8 +209,8 @@ Five authored SVG diagrams, inline in the markup so CSS can reach their internal
   a change that reached the MR without passing the gate, which is the one thing this drawing must
   not say. Like N1 it is drawn twice: four lanes side by side from 56rem, and below that the lanes
   stacked between two rails, because four lanes across a phone shrink their labels past reading.
-- **N5, the viewer route** - `.claude/` on disk into `scan`, out to `serve`, `assess` and `watch`,
-  and back to disk through the one same-origin write-back door. It carries no picker, so it ships
+- **N5, the viewer route** - `.claude/` on disk into `scan`, out to the app, `assess` and `watch`,
+  and back to disk only on a click, by bare file name. It carries no picker, so it ships
   energized (`style="--on:1"`) like N2.
 
 Each net is `aria-hidden`; the accessible content is the picker plus the readout, which states in

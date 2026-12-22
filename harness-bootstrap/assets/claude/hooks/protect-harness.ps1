@@ -13,6 +13,12 @@
 
 # A blocking guard that cannot read its input refuses the call - it never waves it through
 # (hooks/README.md, "Failure modes").
+
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.ps1).
+if ([IO.File]::Exists("$PSScriptRoot/../state/hook-log.on") -and [IO.File]::Exists("$PSScriptRoot/lib/hook-log.ps1")) {
+    . "$PSScriptRoot/lib/hook-log.ps1"; Invoke-HookLog $PSCommandPath
+}
+
 function Stop-Unreadable([string]$why) {
     [Console]::Error.WriteLine("BLOCKED by protect-harness: $why, and a blocking guard never fails open.")
     exit 2
@@ -61,6 +67,7 @@ if ($payload -isnot [System.Management.Automation.PSCustomObject] -or -not $raw.
 }
 
 function Ask([string]$why) {
+    $script:HookLogDecision = 'ask'; $script:HookLogReason = 'harness-edit'
     $o = @{ hookSpecificOutput = @{ hookEventName = 'PreToolUse'; permissionDecision = 'ask'; permissionDecisionReason = $why } }
     [Console]::Out.WriteLine(($o | ConvertTo-Json -Compress -Depth 4))
     exit 0

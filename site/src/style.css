@@ -72,6 +72,13 @@
   --block: #ff7a5c;       /*  5.0:1 on the field - a refusal, nothing else */
   --on-live: #241a00;     /* 10.9:1 on the gold */
 
+  /* The ground of the key visual: its own indigo, the same by day and at night. */
+  --night: #09162f;
+  --night-lit: #1b2c5c;
+  --on-night: #eef1fb;    /* 15.9:1 on the night */
+  --on-night-2: #c9d4e2;  /* 12.0:1 */
+  --block-night: #ff8f74; /*  8.1:1 - the refusal word in the headline */
+
   /* The highlighter. One pale tint of the field, used only to bind a question to
      its answer in the symptoms list - the page's third background after film and
      plate, and the only one that carries body ink rather than plate ink. */
@@ -98,14 +105,8 @@
   --s-2: clamp(1.5rem, 1.2rem + 1.4vw, 2.25rem);
   --s-3: clamp(2.5rem, 1.9rem + 2.8vw, 4rem);
 
-  /* One measure for every prose block, and it is the only number that decides
-     where a paragraph wraps. It is counted in rem, not ch, on purpose: a ch
-     measure resolves against each element's own font size, so a 70ch intro set
-     at body size and a 70ch note set one step smaller ended 170px apart, and the
-     small text - notes, captions, the footer - stopped at half the container.
-     50rem is one right edge for all of them: about 70ch at body size, about 90ch
-     at the small step, and roughly two thirds of the 76rem sheet. */
-  --measure: 50rem;
+  /* No text block caps its own width: it takes its container, so a line breaks only where the
+     room ends. A narrower column is a layout decision, made on the grid. */
   /* The gutter has a floor. This is the only rule that sets padding-inline on
      a wrap, so there is no path by which it collapses on a narrow phone. */
   --gutter: max(20px, env(safe-area-inset-left, 0px));
@@ -171,18 +172,17 @@ h1 { font-size: var(--t-3); letter-spacing: -0.032em; }
 h2 { font-size: var(--t-2); }
 h3 { font-size: var(--t-1); letter-spacing: -0.012em; }
 p, ul, ol, dl, figure { margin: 0; }
-/* Prose keeps its natural breaks and only pulls back a stranded last word.
-   `balance` is kept to one- and two-line statements: on an intro or a callout
-   it evens three lines out by narrowing all of them, and the block then sits
-   at two thirds of the measure it was given. */
+/* Prose keeps its natural breaks and only pulls back a stranded last word;
+   `balance` would even the lines out by narrowing all of them. */
 p, li, dd, figcaption { text-wrap: pretty; }
-.rd__t, .symp .a, .layers p, .note, .step p, .cmds p, .src { text-wrap: balance; }
 
 a { color: inherit; text-underline-offset: 0.18em; text-decoration-thickness: from-font; }
 a:hover { text-decoration-color: var(--accent-text); }
 
 /* Inline code sits a step under its prose, but never under the 12px floor. */
 code, kbd, samp, pre { font-family: var(--mono); font-size: max(0.9em, 0.75rem); }
+/* A short name, flag or command is one token: it never splits at a hyphen. */
+.tok { white-space: nowrap; }
 
 ::selection { background: var(--field); color: var(--on-field); }
 :root { accent-color: var(--field); caret-color: var(--accent-text); }
@@ -230,7 +230,6 @@ code, kbd, samp, pre { font-family: var(--mono); font-size: max(0.9em, 0.75rem);
   color: var(--ink-3);
 }
 
-.prose { max-width: var(--measure); }
 
 /* ---------------------------------------------------------------- shell */
 
@@ -272,7 +271,6 @@ code, kbd, samp, pre { font-family: var(--mono); font-size: max(0.9em, 0.75rem);
 .mast-link { white-space: nowrap; }
 .brand b { font-weight: 500; }
 .brand span { color: var(--ink-3); }
-@media (max-width: 27rem) { .brand span { display: none; } }
 
 .mast-link {
   display: inline-flex;
@@ -288,6 +286,8 @@ code, kbd, samp, pre { font-family: var(--mono); font-size: max(0.9em, 0.75rem);
 }
 .mast-link:hover { color: var(--ink); }
 .mast-link svg { flex: none; }
+/* On a phone the licence and the link icons go, so the name keeps two lines and clears the links. */
+@media (max-width: 27rem) { .brand span, .mast-link svg { display: none; } }
 
 /* ---------------------------------------------------------------- navigation */
 
@@ -397,67 +397,93 @@ html:not(.js) .toc { border-bottom: 1px solid var(--line); padding-bottom: 0.5re
 
 /* ---------------------------------------------------------------- hero */
 
-.hero { padding-block: var(--s-3) var(--s-1); }
-.hero__grid { display: grid; gap: var(--s-2); align-items: start; }
-.hero__do { display: grid; gap: var(--s-2); }
-/* Two columns the moment there is room: the claim on the left, the net that
-   proves it on the right. The mechanism belongs in the first viewport. */
-@media (min-width: 56rem) {
-  .hero__grid { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: var(--s-2) var(--s-3); }
-  .hero__do { align-content: end; }
-  .hero__do .actions { display: grid; grid-template-columns: 1fr 1fr; }
-  .hero__do .act { justify-content: center; }
-}
-.hero h1 { max-width: 17ch; }
-.net-lead { margin-bottom: var(--s-2); color: var(--ink-2); font-size: var(--t--1); max-width: var(--measure); }
+.net-lead { margin-bottom: var(--s-2); color: var(--ink-2); font-size: var(--t--1); }
+/* The key visual is one more plate: the indigo of the picture, the page's own type and plate inks.
+   The picture always sits beside or above the words, never under them. */
+.hero { padding-bottom: var(--s-1); }
+.hero__plate { position: relative; overflow: hidden; background: var(--night); color: var(--on-night); }
+.hero__art { display: block; }
+.hero__art img { display: block; width: 100%; height: 100%; }
+.hero__copy { position: relative; padding-block: var(--s-2); }
 .hero .lede {
   margin-top: var(--s-1);
-  font-size: var(--t-1);
-  color: var(--ink-2);
-  max-width: 46ch;
+  font-size: clamp(1.06rem, 1rem + 0.25vw, 1.2rem);
+  line-height: 1.6;
+  color: var(--on-night-2);
 }
-.hero .sub { margin-top: var(--s-1); color: var(--ink-3); max-width: var(--measure); }
 /* The refusal word is one unit. Japanese breaks between characters, so without
    this the verb splits across two lines and stops reading as a word. */
-.block-word { color: var(--block-text); white-space: nowrap; }
+.block-word { color: var(--block-night); white-space: nowrap; }
+.hero .sub { margin-top: var(--s-1); color: var(--ink-2); }
+.hero h1:lang(ja) { font-size: 1.55rem; line-height: 1.35; }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  margin-top: var(--s-2);
+@media (max-width: 47.99rem) {
+  .hero__art { height: clamp(11rem, 68vw, 27rem); }
+  .hero__art img { object-fit: cover; object-position: 0 0; }
+  .hero__copy { padding-top: 1.1rem; }
 }
+@media (min-width: 26rem) { .hero h1:lang(ja) { font-size: 1.7rem; } }
+@media (min-width: 48rem) {
+  .hero__plate { display: grid; align-items: center; min-height: 27rem; }
+  /* The short fade hides the seam between the picture's paper and the flat field. */
+  .hero__art {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 50%;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 3%);
+    mask-image: linear-gradient(90deg, transparent, #000 3%);
+  }
+  .hero__art img { object-fit: contain; object-position: 100% 100%; }
+  .hero__copy > * { width: calc(50% - 1rem); }
+}
+@media (min-width: 48rem) and (max-width: 79.99rem) {
+  .hero h1 { font-size: 2.35rem; }
+  .hero h1:lang(ja) { font-size: 1.7rem; }
+}
+@media (min-width: 80rem) {
+  .hero__plate { min-height: 33rem; }
+  .hero h1 { font-size: 3.1rem; }
+  .hero h1:lang(ja) { font-size: 2.5rem; }
+}
+
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-top: 1.35rem; }
 .act {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.4rem;
   min-height: 46px;
-  padding: 0.6rem 1.1rem;
-  border: 1px solid var(--edge);
+  padding: 0.6rem 0.5rem;
+  border: 1px solid var(--field-line);
   border-radius: var(--radius);
-  background: transparent;
-  color: var(--ink);
+  color: var(--on-night);
   font-family: var(--mono);
   font-size: var(--t--1);
   letter-spacing: 0.02em;
   text-decoration: none;
   transition: transform 140ms var(--ease), border-color 140ms ease, background-color 140ms ease;
 }
-.act:hover { border-color: var(--accent-text); background: var(--paper-2); transform: translateY(-1px); }
+.act:hover { border-color: var(--on-night); background: var(--night-lit); transform: translateY(-1px); }
 .act:active { transform: translateY(0) scale(0.985); }
-.act--go { background: var(--field); border-color: var(--field); color: var(--on-field); }
-.act--go:hover { background: var(--field-lit); border-color: var(--field-lit); }
+.act:focus-visible { outline-color: var(--on-night); }
+.act--go { background: var(--on-night); border-color: var(--on-night); color: var(--night); }
+.act--go:hover { background: #ffffff; border-color: #ffffff; }
 
 .record {
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--s-2);
-  margin-top: var(--s-2);
-  padding-top: var(--s-1);
+  margin-top: var(--s-1);
+  padding-top: 0.65rem;
   border-top: 1px solid var(--line);
   font-family: var(--mono);
   font-size: var(--t--1);
 }
+/* Four fields in one row, or two and two: never three and one. */
+@media (min-width: 48rem) and (max-width: 79.99rem) {
+  .record { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 0 var(--s-3); }
+}
+@media (min-width: 80rem) { .record { justify-content: space-between; } }
 .record > div { padding-block: 0.35rem; }
 .record dt { font-size: var(--t--2); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); }
 .record dd { margin: 0; color: var(--ink-2); }
@@ -474,11 +500,6 @@ html:not(.js) .toc { border-bottom: 1px solid var(--line); padding-bottom: 0.5re
 @media (min-width: 72rem) { .sec { padding-top: 4rem; padding-bottom: 4rem; } }
 .sec.sec--net { padding-top: 1.5rem; border-top: 0; }
 @media (min-width: 56rem) { .sec.sec--net { padding-top: 2.25rem; } }
-/* Long enough for the longest h2 on the page to set on one line at desktop
-   ("The roster is decided, not installed", 36 characters), short enough that a
-   future one still breaks before it runs the width of the section. At 20ch it
-   broke every heading here into two lines with the row half empty. */
-.sec h2 { max-width: 38ch; }
 .sec .intro { margin-top: var(--s-1); color: var(--ink-2); }
 
 .note {
@@ -487,7 +508,7 @@ html:not(.js) .toc { border-bottom: 1px solid var(--line); padding-bottom: 0.5re
   border-left: 1px solid var(--edge);
   color: var(--ink-2);
   font-size: var(--t--1);
-  max-width: var(--measure);
+ 
 }
 
 /* ---------------------------------------------------------------- the plate */
@@ -631,7 +652,7 @@ html:not(.js) .toc { border-bottom: 1px solid var(--line); padding-bottom: 0.5re
 .vwfig { margin-top: var(--s-2); }
 .vwfig .plate { margin-top: 0; }
 .vw__cap { margin-top: var(--s-1); }
-.vw__cap p { max-width: var(--measure); color: var(--ink-2); font-size: var(--t--1); }
+.vw__cap p { color: var(--ink-2); font-size: var(--t--1); }
 .vw__cap p + p { margin-top: var(--s-1); }
 .vw__cap b { color: var(--ink); font-weight: 600; }
 
@@ -717,9 +738,9 @@ html:not(.js) .toc { border-bottom: 1px solid var(--line); padding-bottom: 0.5re
 }
 .rd__k { font-family: var(--mono); font-size: var(--t--1); letter-spacing: 0.02em; color: var(--ink-3); }
 .rd__k b { color: var(--accent-text); font-weight: 500; }
-.rd__t { margin-top: 0.45rem; font-size: var(--t-1); max-width: 46ch; }
+.rd__t { margin-top: 0.45rem; font-size: var(--t-1); }
 .rd ul { margin-top: var(--s-1); padding: 0; list-style: none; }
-.rd li { position: relative; padding-left: 1.1rem; max-width: var(--measure); color: var(--ink-2); font-size: var(--t--1); }
+.rd li { position: relative; padding-left: 1.1rem; color: var(--ink-2); font-size: var(--t--1); }
 .rd li + li { margin-top: 0.4rem; }
 .rd li::before {
   content: "";
@@ -738,7 +759,7 @@ html:not(.js) .toc { border-bottom: 1px solid var(--line); padding-bottom: 0.5re
   border-top: 1px dashed var(--line);
   font-family: var(--mono);
   font-size: var(--t--1);
-  max-width: 74ch;
+ 
   color: var(--ink);
   overflow-wrap: anywhere;
 }
@@ -850,7 +871,7 @@ html:not(.js) .toc { border-bottom: 1px solid var(--line); padding-bottom: 0.5re
   align-items: baseline;
   gap: 0.3rem 0.75rem;
   margin-top: var(--s-1);
-  max-width: 60ch;
+ 
   font-family: var(--mono);
   font-size: var(--t--1);
   color: var(--ink-2);
@@ -870,11 +891,11 @@ html:not(.js) .toc { border-bottom: 1px solid var(--line); padding-bottom: 0.5re
   padding: 0;
   list-style: none;
 }
-@media (min-width: 44rem) { .versus { grid-template-columns: 1fr 1fr; gap: var(--s-2); } }
+.versus { grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); column-gap: var(--s-2); }
 .versus > li { padding-top: 0.7rem; border-top: 2px solid var(--edge); }
 .versus > li + li { border-top-color: var(--accent-text); }
 .versus h3 { font-size: var(--t--1); font-family: var(--mono); font-weight: 500; letter-spacing: 0.02em; }
-.versus p { margin-top: 0.4rem; max-width: var(--measure); color: var(--ink-2); font-size: var(--t--1); }
+.versus p { margin-top: 0.4rem; color: var(--ink-2); font-size: var(--t--1); }
 
 /* ---------------------------------------------------------------- the symptoms */
 
@@ -933,7 +954,7 @@ html:not(.js) .toc { border-bottom: 1px solid var(--line); padding-bottom: 0.5re
 .symp .a {
   margin: 0;
   padding-left: calc(1.35rem + 1.4rem);
-  max-width: var(--measure);
+ 
   color: var(--ink-2);
   font-size: var(--t--1);
 }
@@ -967,7 +988,7 @@ html:not(.js) .toc { border-bottom: 1px solid var(--line); padding-bottom: 0.5re
   height: 1.1rem;
   color: var(--accent-text);
 }
-.pieces p { margin-top: 0.45rem; max-width: var(--measure); color: var(--ink-2); font-size: var(--t--1); }
+.pieces p { margin-top: 0.45rem; color: var(--ink-2); font-size: var(--t--1); }
 
 /* ---------------------------------------------------------------- the tuning commands */
 
@@ -994,7 +1015,7 @@ html:not(.js) .toc { border-bottom: 1px solid var(--line); padding-bottom: 0.5re
   letter-spacing: 0.02em;
 }
 .cmds h3 svg { flex: none; width: 1.1rem; height: 1.1rem; color: var(--accent-text); }
-.cmds p { margin-top: 0.5rem; max-width: var(--measure); color: var(--ink-2); font-size: var(--t--1); }
+.cmds p { margin-top: 0.5rem; color: var(--ink-2); font-size: var(--t--1); }
 .cmds .when {
   margin-top: 0.6rem;
   padding: 0.45rem 0.6rem;
@@ -1033,7 +1054,7 @@ html:not(.js) .toc { border-bottom: 1px solid var(--line); padding-bottom: 0.5re
   letter-spacing: 0.04em;
   line-height: 1.7;
   color: var(--ink-3);
-  max-width: var(--measure);
+ 
   overflow-wrap: anywhere;
 }
 /* A command is one unit: `py -3.13` broken after `py` reads as two commands. */
@@ -1056,7 +1077,7 @@ html:not(.js) .toc { border-bottom: 1px solid var(--line); padding-bottom: 0.5re
   letter-spacing: 0.02em;
 }
 .clip h3 .dur { font-size: var(--t--2); letter-spacing: 0.1em; color: var(--ink-3); }
-.clip p { margin-top: 0.45rem; max-width: var(--measure); color: var(--ink-2); font-size: var(--t--1); }
+.clip p { margin-top: 0.45rem; color: var(--ink-2); font-size: var(--t--1); }
 .clip video {
   display: block;
   width: 100%;
@@ -1093,7 +1114,7 @@ html:not(.js) .toc { border-bottom: 1px solid var(--line); padding-bottom: 0.5re
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
-.shot figcaption { margin-top: 0.6rem; max-width: var(--measure); color: var(--ink-2); font-size: var(--t--1); }
+.shot figcaption { margin-top: 0.6rem; color: var(--ink-2); font-size: var(--t--1); }
 .shot figcaption b { font-family: var(--mono); font-weight: 500; color: var(--ink); }
 
 /* ---------------------------------------------------------------- the three states */
@@ -1109,13 +1130,14 @@ html:not(.js) .toc { border-bottom: 1px solid var(--line); padding-bottom: 0.5re
   border-top: 1px solid var(--line);
 }
 @media (min-width: 44rem) { .states > div { grid-template-columns: 9rem 1fr; align-items: baseline; } }
+@media (min-width: 44rem) { .states--files > div { grid-template-columns: 12.5rem 1fr; } }
 .states dt {
   font-family: var(--mono);
   font-size: var(--t--1);
   letter-spacing: 0.06em;
   color: var(--accent-text);
 }
-.states dd { margin: 0; max-width: var(--measure); color: var(--ink-2); font-size: var(--t--1); }
+.states dd { margin: 0; color: var(--ink-2); font-size: var(--t--1); }
 
 /* ---------------------------------------------------------------- layers */
 
@@ -1138,7 +1160,7 @@ html:not(.js) .toc { border-bottom: 1px solid var(--line); padding-bottom: 0.5re
   font-weight: 500;
   letter-spacing: 0.02em;
 }
-.layers p { color: var(--ink-2); font-size: var(--t--1); max-width: var(--measure); }
+.layers p { color: var(--ink-2); font-size: var(--t--1); }
 
 /* ---------------------------------------------------------------- install */
 
@@ -1162,7 +1184,7 @@ html:not(.js) .toc { border-bottom: 1px solid var(--line); padding-bottom: 0.5re
   padding: 0.3rem 0.45rem;
 }
 .tag--q { color: var(--ink-3); }
-.step p { color: var(--ink-2); font-size: var(--t--1); max-width: var(--measure); }
+.step p { color: var(--ink-2); font-size: var(--t--1); }
 .step .scroller + p { margin-top: 0.7rem; }
 
 .scroller {
@@ -1209,7 +1231,7 @@ html:not(.js) .toc { border-bottom: 1px solid var(--line); padding-bottom: 0.5re
 /* ---------------------------------------------------------------- footer */
 
 .colophon { border-top: 1px solid var(--line); padding-top: var(--s-2); padding-bottom: var(--s-3); }
-.colophon p { color: var(--ink-2); font-size: var(--t--1); max-width: var(--measure); }
+.colophon p { color: var(--ink-2); font-size: var(--t--1); }
 .colophon p + p { margin-top: 0.5rem; }
 /* A product name is one unit; "Claude" at a line end and "Code" below it is two. */
 .colophon p a { white-space: nowrap; }
@@ -1227,8 +1249,7 @@ html:not(.js) .toc { border-bottom: 1px solid var(--line); padding-bottom: 0.5re
 
 /* ---------------------------------------------------------------- japanese */
 
-/* A mincho face, looser leading, no Latin tracking games, and a measure in em
-   because ch is meaningless for a full-width script. */
+/* A mincho face, looser leading, no Latin tracking games. */
 :lang(ja) {
   --body: 'Andada Pro', 'Hiragino Mincho ProN', 'Yu Mincho', YuMincho, 'Noto Serif JP', 'Yu Gothic', serif;
   line-height: 1.9;
@@ -1245,14 +1266,6 @@ html:not(.js) .toc { border-bottom: 1px solid var(--line); padding-bottom: 0.5re
    whole phrase down instead. Where `auto-phrase` is unsupported it is ignored,
    and the strict line-break rule above still holds. */
 :lang(ja) :is(p, li, dd, figcaption, h1, h2, h3, .pick label, .act) { word-break: auto-phrase; }
-:lang(ja) .hero h1 { max-width: 15em; }
-:lang(ja) .hero .lede { max-width: 30em; }
-:lang(ja) .hero .sub,
-:lang(ja) .sec h2 { max-width: 32em; }
-/* Japanese shares the Latin measure. It is set in rem, so it no longer depends
-   on which script the glyphs belong to: 50rem is about 46 characters at body
-   size and about 58 at the small step that notes and captions use. */
-:lang(ja) .rd__t { max-width: 28em; }
 /* A mincho quotation takes the CJK marks, not the Latin ones. */
 :lang(ja) .symp .q > span::before { content: "\300C"; }
 :lang(ja) .symp .q > span::after { content: "\300D"; }

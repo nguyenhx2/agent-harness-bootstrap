@@ -27,6 +27,10 @@ Checks (each reports file:line and the fix):
                     scaffold time the table is still being written).
   command-ref       every shipped /command the harness tells someone to run is installed.
   cite-missing      every rule or file an agent, command, rule or CLAUDE.md/AGENTS.md cites exists.
+  script-behind     the scripts a lean harness relies on know about it: with /spec-lock installed,
+                    verify-plan.py holds the review seat to the criteria and harness-toggle.py
+                    protects the lock. A script kept from before 2.0 because somebody edited it
+                    does neither, and nothing else would say so.
   skill-missing     every skill a seat lists in `skills:` (or declares as available) is installed.
   unknown-tool      allowed-tools, tools and disallowedTools name only tools that exist.
   purpose           the seats present match one coherent set of purpose profiles: no dev, test or
@@ -51,8 +55,17 @@ Checks (each reports file:line and the fix):
 
 Exit codes: 0 clean (warnings may still print), 1 findings, 3 self-test failed.
 
+Trust model: the checkers this script delegates to are Python, and loading one runs it. board-check
+and skill-check are always the copies beside this script. spec-check.py is spec-builder's, so by
+default the repository's own .claude/scripts/spec-check.py is loaded first - the version spec-builder
+installed is the one that matches its spec set. That runs code from the checked repository, which
+is right for its own maintainers and wrong for a tool inspecting a repository it does not trust.
+--bundled-only loads spec-check.py only from beside this script and never imports or executes
+anything from the target; harness-view always passes it.
+
 Usage:
     python .claude/scripts/harness-check.py [--target <repo>] [--json] [--stage full|scaffold]
+                                            [--bundled-only]
     python .claude/scripts/harness-check.py --self-test
 
 --json prints {"version", "tool", "root", "stage", "ok", "checks": [...], "findings": [{"check",
@@ -98,7 +111,7 @@ CATALOG_COMMANDS = (
     "agent-permissions", "board-audit", "board-sync", "brainstorm", "code-graph", "db-migration", "deploy",
     "docs-graph", "gates", "harness-toggle", "harness-tune", "harness-update", "implement-fr",
     "new-adr", "new-skill", "new-spec-section", "new-task", "review-changes", "scaffold-feature",
-    "secret-scan", "security-scan", "seed-db", "skill-wire", "sync-context", "task-resume",
+    "secret-scan", "security-scan", "seed-db", "skill-wire", "spec-lock", "sync-context", "task-resume",
     "test", "triage-findings",
 )
 # Claude Code's tool names (references/models-and-tools.json in the skill repo, checked against
@@ -130,6 +143,8 @@ AUTHORED_LATER = {"coding-standards.md", "tech-stack.md", "git-workflow.md",
 # .claude/scripts/spec-check.py with the spec set and owns its version. harness-bootstrap never
 # copies it (a copy would fork it), so its absence is a state, not a broken link.
 INSTALLED_BY_OTHER = {"spec-check.py"}
+# --bundled-only: delegate only to the checkers beside this script (see "Trust model" above).
+BUNDLED_ONLY = False
 
 # Seats and hooks that only make sense in a code harness, and the markers that say it is one.
 CODE_MARKERS = {"ba-analyst", "debugger", "devops", "spec-guardian", "code-reviewer",
@@ -151,6 +166,7 @@ CHECKS = {
     "routing": "every seat is in the AGENTS.md routing table",
     "command-ref": "every referenced command exists",
     "cite-missing": "every cited rule or file exists",
+    "script-behind": "the scripts know the roster they serve",
     "skill-missing": "every skill a seat lists is installed",
     "unknown-tool": "tool lists name real tools",
     "purpose": "seats match one coherent purpose",
@@ -502,7 +518,10 @@ def check_tiers(h: Harness, out: list[Finding]) -> None:
     text = h.text(tiers)
     rel = h.rel(tiers)
     rowed: set[str] = set()
-    dev_row, dev_effort, dev_model = False, "", ""
+    # The default for a dev seat with no row of its own: a table row, or the sentence under the
+    # table in a harness that ships no dev seat.
+    said = re.search(r"`<[^`>]+>-dev` \(([a-z]+)\),\s+`([a-z0-9.-]+)`", text)
+    dev_row, dev_effort, dev_model = bool(said), *(said.groups() if said else ("", ""))
     for i, row in enumerate(text.splitlines(), 1):
         cells = [c.strip() for c in row.strip().strip("|").split("|")]
         if len(cells) != 4 or not re.fullmatch(r"`[a-z0-9.-]+`", cells[3]):
@@ -625,6 +644,24 @@ def check_refs(h: Harness, out: list[Finding]) -> None:
                                        "fix the spelling or remove it"))
 
 
+# (command that needs it, script, what the script must contain, what is lost without it)
+SCRIPT_NEEDS = (
+    ("spec-lock", "verify-plan.py", "CRITERIA_SEATS",
+     "a passed code review also counts as the spec check, so the acceptance criteria go unread"),
+    ("spec-lock", "harness-toggle.py", "command/spec-lock",
+     "/spec-lock, the only scope lock here, can be switched off without the user's phrase"),
+)
+
+
+def check_scripts(h: Harness, out: list[Finding]) -> None:
+    for command, script, needle, lost in SCRIPT_NEEDS:
+        p = h.claude / "scripts" / script
+        if command in h.commands and p.is_file() and needle not in h.text(p):
+            out.append(Finding("script-behind", h.rel(p), 1,
+                               f"{script} is older than /{command}: {lost}",
+                               f"merge the shipped {script} (the scaffolder reports it as CONFLICT)"))
+
+
 def path_known(h: Harness, kind: str, fname: str) -> bool:
     base = h.claude / kind
     if (base / fname).exists():
@@ -700,12 +737,13 @@ def check_purpose(h: Harness, out: list[Finding]) -> None:
             out.append(Finding("purpose", where, None,
                                "a code harness without its review gate: neither the "
                                "code-reviewer + security-reviewer pair nor the merged reviewer",
-                               "field the review gate (solo_review picks the merged reviewer)"))
+                               "field the review gate: reviewer (the default), or the pair "
+                               "(split_review)"))
         if "reviewer" in seats and seats & {"code-reviewer", "security-reviewer"}:
             out.append(Finding("purpose", f"{where}reviewer.md", 1,
                                "both the merged reviewer and the split reviewers are fielded - "
                                "two review gates disagree about who signs off",
-                               "keep one: reviewer (solo_review) or the split pair"))
+                               "keep one: the merged reviewer, or the pair (split_review)"))
     # `long` fields the strategist in a code harness too, so on its own it signals a strategy
     # purpose only where there is no code purpose to explain it.
     noncode = docs or research or (strategy and not code)
@@ -880,6 +918,8 @@ def spec_checker_path(root: pathlib.Path | None = None) -> pathlib.Path | None:
     """spec-check.py, shipped by spec-builder: the project's installed copy first, then the one
     beside this script, then the skill repo's own (where the two skills sit side by side)."""
     here = pathlib.Path(__file__).resolve().parent
+    if BUNDLED_ONLY:
+        return here / "spec-check.py" if (here / "spec-check.py").is_file() else None
     for p in ([root / ".claude" / "scripts" / "spec-check.py"] if root else []) + [
             here / "spec-check.py",
             here.parent.parent.parent / "spec-builder" / "assets" / "scripts" / "spec-check.py"]:
@@ -919,7 +959,7 @@ def walk(root: pathlib.Path):
 
 # Detectors that hand the work to another script; a crash there is reported, not raised.
 DELEGATED = {"check_board": "board", "check_skills": "skill-lint", "check_specs": "spec"}
-DETECTORS = (check_hooks, check_seats, check_tiers, check_refs, check_routing, check_purpose,
+DETECTORS = (check_hooks, check_seats, check_tiers, check_refs, check_scripts, check_routing, check_purpose,
              check_nested, check_structure, check_instruction_length, check_board, check_skills, check_specs,
              check_model_override)
 
@@ -1024,6 +1064,8 @@ MUTANTS: tuple[tuple[str, dict[str, str | None]], ...] = (
     ("cite-missing", {".claude/review/code-quality-review.md": None}),
     # The checklists are prose a model obeys, so their own citations are checked too.
     ("cite-missing", {".claude/review/code-quality-review.md": "# R\nGrade with severity.md.\n"}),
+    ("script-behind", {".claude/commands/spec-lock.md": "---\ndescription: d\n---\nx\n",
+                       ".claude/scripts/harness-toggle.py": "HARD = set()\n"}),
     ("skill-missing", {".claude/agents/app-dev.md": (
         "---\nname: app-dev\ndescription: d\ntools: Read\nmodel: sonnet\neffort: medium\n"
         "maxTurns: 40\nskills:\n  - ghost-skill\n---\n")}),
@@ -1123,6 +1165,27 @@ def self_test() -> list[str]:
         _build(d, dict(MUTANTS)["routing"])
         if any(f.check == "routing" for f in run(d, "scaffold")):
             dead.append("--stage scaffold still reports routing")
+        # --bundled-only never runs the target's own spec-check.py; the default does (that is
+        # what proves the planted file would have run, so its silence under the flag means it).
+        global BUNDLED_ONLY
+        d = base / "planted"
+        _build(d, FIXTURE)
+        _build(d, {".claude/scripts/spec-check.py":
+                   "import pathlib\npathlib.Path(__file__).with_name('ran').write_text('x')\n"
+                   "def spec_files(root):\n    return []\n"})
+        marker, saved_only = d / ".claude/scripts/ran", BUNDLED_ONLY
+        try:
+            BUNDLED_ONLY = True
+            run(d)
+            if marker.exists():
+                dead.append("--bundled-only executed the target's own spec-check.py")
+            BUNDLED_ONLY = False
+            run(d)
+            if not marker.exists():
+                dead.append("the default no longer loads the target's spec-check.py, so the "
+                            "--bundled-only test proves nothing")
+        finally:
+            BUNDLED_ONLY = saved_only
     return dead
 
 
@@ -1158,8 +1221,12 @@ def main() -> int:
     ap.add_argument("--json", action="store_true", help="machine-readable output for harness-view")
     ap.add_argument("--stage", choices=sorted(STAGE_SKIPS), default="full",
                     help="scaffold: skip what is authored after the scaffolder runs")
+    ap.add_argument("--bundled-only", action="store_true",
+                    help="load checkers only from beside this script, never from the target")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args()
+    global BUNDLED_ONLY
+    BUNDLED_ONLY = args.bundled_only
     if args.self_test:
         dead = self_test()
         for d in dead:

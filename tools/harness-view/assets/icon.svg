@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="harness-view">
+  <!-- The harness-view app icon: the eye of the project mark, and its opening is a switch.
+       Track and knob lie on a 64-unit grid, so they fall on whole pixels at every multiple of 16.
+       After a change run scripts/make_icons.py. -->
+  <g id="lens">
+    <path fill="#3B6FE0"
+          d="M0 512
+             C0 504.704 13.824 477.939 30.72 450.56
+             C158.72 243.2 317.44 128 512 128
+             C706.56 128 865.28 243.2 993.28 450.56
+             C1010.18 477.939 1024 504.704 1024 512
+             C1024 519.296 1010.18 546.061 993.28 573.44
+             C865.28 780.8 706.56 896 512 896
+             C317.44 896 158.72 780.8 30.72 573.44
+             C13.824 546.061 0 519.296 0 512 Z"/>
+  </g>
+  <g id="track">
+    <rect x="192" y="320" width="640" height="384" rx="192" fill="#101B33"/>
+  </g>
+  <g id="knob">
+    <circle cx="640" cy="512" r="128" fill="#EAF4FC"/>
+  </g>
+</svg>

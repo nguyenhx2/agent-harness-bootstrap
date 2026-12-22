@@ -272,8 +272,10 @@ def demonstrate_unblocked(bare: pathlib.Path) -> list[dict]:
     return out
 
 
-def measure_guardrails(new_root: pathlib.Path) -> dict | None:
-    """BASELINE A, run for real: the same must-block payloads against a harness and a bare repo."""
+def measure_guardrails(new_root: pathlib.Path, count_only: bool = False) -> dict | None:
+    """BASELINE A, run for real: the same must-block payloads against a harness and a bare repo.
+
+    `count_only` builds the same suite and returns how many cases must block, without firing them."""
     ev = load_eval_module()
     if ev is None:
         return None
@@ -281,7 +283,9 @@ def measure_guardrails(new_root: pathlib.Path) -> dict | None:
         print("  ! bash not found; skipping Baseline A (the .sh hooks cannot run)", file=sys.stderr)
         return None
 
-    workdir = pathlib.Path(os.environ.get("HARNESS_BENCH_WORKDIR") or HERE / ".benchmark-workdir")
+    # Its own folder per run: with one fixed name, two runs at once delete each other's harness.
+    workdir = pathlib.Path(os.environ.get("HARNESS_BENCH_WORKDIR")
+                           or tempfile.mkdtemp(prefix="hb-benchmark-"))
     if workdir.exists():
         def _force(fn, p, _exc):
             os.chmod(p, 0o700)
@@ -308,6 +312,8 @@ def measure_guardrails(new_root: pathlib.Path) -> dict | None:
         # report a working guard as a miss.
         entries = ev.suite(harnessed.as_posix(), feature.as_posix())
         must_block = [e for e in entries if e[2] == 2]
+        if count_only:
+            return {"cases": len(must_block)}
 
         harness_blocked = 0
         bare_blocked = 0
@@ -835,6 +841,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--old", type=pathlib.Path, default=HERE / "baseline")
     ap.add_argument("--new", type=pathlib.Path, default=ROOT / "harness-bootstrap")
+    ap.add_argument("--count-guardrails", action="store_true",
+                    help="with --json: count Baseline A's cases without firing them")
     ap.add_argument("--skip-guardrails", action="store_true",
                     help="skip Baseline A (the only slow part: it scaffolds and fires payloads)")
     ap.add_argument("--json", action="store_true")
@@ -847,7 +855,9 @@ def main() -> int:
     c = Counter()
     print(f"token counting: {c.label}\n", file=sys.stderr)
 
-    guard = None if a.skip_guardrails else measure_guardrails(a.new)
+    if a.count_guardrails and not a.json:
+        ap.error("--count-guardrails goes with --json: there is no result to report")
+    guard = None if a.skip_guardrails else measure_guardrails(a.new, a.count_guardrails)
     authoring = measure_authoring(a.new, c)
     session = measure_session_cost(a.new, c)
     speed = measure_scaffold_time(a.new)

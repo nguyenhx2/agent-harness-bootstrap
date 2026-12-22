@@ -5,14 +5,16 @@
 //!
 //! `render.sh` drives it: it derives the figures, builds the timing, fetches the fonts, renders both
 //! languages and encodes the README GIF and poster. Everything the clip shows is read at start-up
-//! from data/ (timing and figures, both generated) and audio/ (the cached ElevenLabs audio).
+//! from data/ (timing and figures, both generated) and audio/ (the narration and the score).
 
 mod anim;
+mod app;
 mod audio;
 mod data;
 mod fonts;
 mod icons;
 mod scenes;
+mod space;
 mod strings;
 mod ui;
 
@@ -21,7 +23,7 @@ use fframes::{
     CombinedMediaProvider, Duration, EncoderOptions, FFramesContext, Frame, MediaDirectory, MediaProvider,
     RenderOptions, Svgr, Video, YuvMatrix, cli,
 };
-use scenes::{BG, Cx, GREEN_DEEP, LINE, TEXT};
+use scenes::Cx;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use strings::Lang;
@@ -41,49 +43,22 @@ struct IntroArgs {
     /// Render one layer of the soundtrack alone (scripts/measure-mix.mjs reads the two stems).
     #[arg(long, value_enum, default_value = "all", global = true)]
     stem: Stem,
+    /// Put the project's mark in the corner: for a still that stands on its own, such as the poster.
+    #[arg(long, global = true)]
+    mark: bool,
 }
 
 const FPS: usize = 30;
 const W: usize = 1920;
 const H: usize = 1080;
-/// A scene fades out over this long after its end while the next fades in.
-const FADE: f32 = 0.35;
 
 struct Intro {
     lang: Lang,
     tm: data::Timing,
     figures: data::Figures,
     stem: Stem,
-    background: String,
-}
-
-/// Deliberately still. A moving background changes every pixel of every frame, which reads as
-/// texture in the MP4 but more than doubles the README GIF, and carries no meaning either way.
-/// A 64 px grid of hairlines, faded out from the centre (the Remotion clip's radial mask, drawn here
-/// as the lines' own gradient), under a soft green glow above the centre.
-fn background() -> String {
-    let mut h = String::new();
-    let mut v = String::new();
-    for y in (0..H).step_by(64) {
-        h += &format!("M0 {y}h{W}v1h-{W}z");
-    }
-    for x in (0..W).step_by(64) {
-        v += &format!("M{x} 0v{H}h1v-{H}z");
-    }
-    // `ellipse at center` reaching the corners: radii (W/2, H/2) times sqrt 2.
-    let r = (W as f32 / 2.0) * std::f32::consts::SQRT_2;
-    let k = H as f32 / W as f32;
-    format!(
-        "<rect width=\"{W}\" height=\"{H}\" fill=\"{BG}\"/>\
-         <defs>\
-         <radialGradient id=\"grid\" gradientUnits=\"userSpaceOnUse\" cx=\"960\" cy=\"540\" r=\"{r}\" gradientTransform=\"translate(960 540) scale(1 {k}) translate(-960 -540)\">\
-         <stop offset=\"0.3\" stop-color=\"{LINE}\" stop-opacity=\"0.3333\"/><stop offset=\"0.75\" stop-color=\"{LINE}\" stop-opacity=\"0\"/></radialGradient>\
-         <radialGradient id=\"glow\" gradientUnits=\"userSpaceOnUse\" cx=\"960\" cy=\"460\" r=\"900\" gradientTransform=\"translate(960 460) scale(1 0.66667) translate(-960 -460)\">\
-         <stop offset=\"0\" stop-color=\"{GREEN_DEEP}\" stop-opacity=\"0.2\"/><stop offset=\"0.7\" stop-color=\"{GREEN_DEEP}\" stop-opacity=\"0\"/></radialGradient>\
-         </defs>\
-         <path d=\"{h}\" fill=\"url(#grid)\"/><path d=\"{v}\" fill=\"url(#grid)\"/>\
-         <rect width=\"{W}\" height=\"{H}\" fill=\"url(#glow)\"/>"
-    )
+    mark: bool,
+    score: Option<String>,
 }
 
 impl Intro {
@@ -102,27 +77,12 @@ impl Intro {
             s: self.strings(),
             f: &self.figures,
         };
-        let mut root = ui::div().relative().w(W as f32).h(H as f32);
-        let n = self.tm.scenes.len();
-        for (i, s) in self.tm.scenes.iter().enumerate() {
-            let last = i == n - 1;
-            if t < s.start - 0.01 || t > s.end + FADE {
-                continue;
-            }
-            // `lean` continues `safe`'s question, so the docked bubble must not blink across the cut.
-            let fade_in = if i == 0 { 1.0 } else { anim::ramp(t, s.start, FADE) };
-            let fade_out = if last {
-                1.0
-            } else {
-                anim::lerp_clamped(t, s.end, s.end + FADE, 1.0, 0.0)
-            };
-            root = root.kid(ui::fill().op(fade_in.min(fade_out)).kids(scenes::scene(&cx, &s.id, t)));
+        let mut body = scenes::frame(&cx, t);
+        if self.mark {
+            body += &scenes::corner_mark();
         }
-        root = root.opt(scenes::captions(&cx, t));
-        let body = ui::render(&root, W as f32, H as f32, &ui::Tc::root(TEXT));
         format!(
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width}\" height=\"{height}\" viewBox=\"0 0 {W} {H}\">{}{body}</svg>",
-            self.background
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width}\" height=\"{height}\" viewBox=\"0 0 {W} {H}\">{body}</svg>"
         )
     }
 }
@@ -137,7 +97,7 @@ impl Video for Intro {
     }
 
     fn audio(&self) -> fframes::AudioMap<'_> {
-        audio::map(&self.tm, self.stem)
+        audio::map(&self.tm, self.stem, self.score.as_deref())
     }
 
     fn render_frame<'a>(&'a self, frame: Frame, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
@@ -181,12 +141,15 @@ fn main() -> ExitCode {
         (Err(e), _) | (_, Err(e)) => return fail(e.to_string()),
     };
     let media = CombinedMediaProvider::from([&audio_media as &dyn MediaProvider, &font_media]);
+    // scripts/score.py writes one score per language, because the two are timed to their own speech.
+    let score = Some(format!("score.{}.wav", lang.code())).filter(|f| intro.join("audio").join(f).exists());
     let video = Intro {
         lang,
         tm,
         figures,
         stem: args.app.stem,
-        background: background(),
+        mark: args.app.mark,
+        score,
     };
     let tmp =
         PathBuf::from(std::env::var("FFRAMES_TMP").unwrap_or_else(|_| here.join("target-tmp").display().to_string()));

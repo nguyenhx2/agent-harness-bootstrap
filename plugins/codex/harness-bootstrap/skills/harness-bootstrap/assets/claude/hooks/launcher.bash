@@ -15,7 +15,7 @@
 # which turns that exit into a blocked call: a guard the launcher cannot start never fails open.
 # An advisory hook reports the error and the call goes on, as it would for the hook itself.
 #
-# Its name ends in .bash, not .sh, on purpose: every scanner (harness-check, harness-graph,
+# Its name ends in .bash, not .sh, on purpose: every scanner (harness-check, harness-view,
 # harness-view) names a registration after the first `hooks/<name>.sh` in its command, and that
 # must be the hook, not this file. It sits in .claude/hooks/ so protect-harness guards it like
 # the hooks it starts. Bash 3.2 compatible (macOS /bin/bash): no ${x,,}, no mapfile, no arrays.

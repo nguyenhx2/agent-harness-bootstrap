@@ -32,6 +32,10 @@
 
 # json_fields KEY... -> array JF, one slot per key, same order. Strings verbatim, booleans as
 # true/false, numbers as text, anything else empty. jq -> perl (core JSON::PP) -> python3.
+
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.sh).
+[ -f "${0%/*}/../state/hook-log.on" ] && . "${0%/*}/lib/hook-log.sh" 2>/dev/null && hook_log
+
 json_fields() {
   local keys=("$@")
   JF=() JF_OK=0 JF_PARSER=

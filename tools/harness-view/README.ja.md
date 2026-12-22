@@ -3,7 +3,7 @@
 [English](README.md) · **日本語**
 
 `harness-bootstrap` スキルを実行したリポジトリ向けの、単体で動く決定論的なアナライザーです。
-`.claude/`(agents、rules、commands、hooks、settings)、タスクボード、コードグラフを読み取り、
+`.claude/`(agents、rules、レビューチェックリスト、commands、hooks、settings)、タスクボード、コードグラフを読み取り、
 すべてがどう配線されているかを示します。AI は介在しません。ファイルを読んで関係を報告するだけです。
 
 コーディング用のリポジトリであることは前提にしていません。リサーチや執筆のハーネス
@@ -14,117 +14,180 @@
 フィールドすべて、settings.json と各席自身の `hooks:` にある任意のイベントのフック、`skills:` の
 プリロード、そして `Agent(a, b)` による起動許可をエッジとして読みます。
 
-スキル自体が出力する HTML(`docs/context/harness-graph.html`)は Python とブラウザさえあれば
-動きます。このツールはその強化版で、ライブ更新される UI、ファイル監視、安全なランタイムトグルを
-備えたネイティブバイナリです。
+ハーネスグラフを書くのはこのツールだけです。ライブ更新されるグラフ、ファイル監視、安全なランタイムトグルを
+備えたデスクトップアプリ(`harness-view-app`)と、スクリプトや CI 向けのコマンドラインツール
+(`harness-view`)です。
 
 ## インストールと実行
 
-実行方法は三つあります。どれも同じツールになるので、使いやすいものを選んでください。
-Web UI は実行ファイルに組み込まれているため、どの方法でも Python や Node、その他のランタイムを
-インストールする必要はありません。
+入手方法は三つあり、どれも同じツールになります。好きなものを選んでください。Python、Node、
+その他のランタイムは一切必要ありません。
 
 ### 1. ビルド済みのものをダウンロードする(ツールチェーン不要)
 
-各リリースには、プラットフォームごとに単体の実行ファイルが添付されています。それぞれ、
-そのプラットフォーム自身のランナーでビルドされています:
+各リリースには次のものが添付されています。それぞれ、そのプラットフォーム自身のランナーで
+ビルドし、起動を確認しています:
 
 | プラットフォーム | アセット |
 |---|---|
-| Windows x86_64 | `harness-view-<version>-x86_64-pc-windows-msvc.zip` |
-| macOS Apple Silicon | `harness-view-<version>-aarch64-apple-darwin.tar.gz` |
-| macOS Intel | `harness-view-<version>-x86_64-apple-darwin.tar.gz` |
-| Linux x86_64 | `harness-view-<version>-x86_64-unknown-linux-gnu.tar.gz` |
+| Windows、インストーラー | `harness-view-windows-x64-setup.exe` |
+| Windows、[ポータブル版](#ポータブル版) | `harness-view-windows-x64-portable.zip` |
+| macOS、Apple シリコン | `harness-view-macos-apple-silicon-portable.tar.gz` |
+| macOS、Intel | `harness-view-macos-intel-portable.tar.gz` |
+| Linux x86_64 | `harness-view-linux-x64-portable.tar.gz` |
 
-各アーカイブにはバイナリ、この README、`SCHEMA.md` が含まれ、リリースページでは横に `.sha256`
-が置かれています。
+ファイル名はどのリリースでも同じで、版は中の `VERSION` で分かります。アーカイブは[ポータブル版](#ポータブル版)で、
+設定をプログラムと同じ場所に置きます。macOS と Linux にインストーラーはありません。設定をユーザーフォルダーに
+置きたい場合は、最初に起動する前に `harness-view.portable` を削除してください。
+Linux 版には glibc 2.35 以降が必要です (Ubuntu 22.04、Debian 12、Fedora 36)。
+
+各アーカイブには `harness-view`(コマンドライン)、`harness-view-app`(ウィンドウ)、この README、
+`SCHEMA.md`、`LICENSE`、`THIRD-PARTY.md`、`VERSION`、目印の `harness-view.portable` が含まれます。ダウンロードできるファイルはすべて、
+リリースページの `SHA256SUMS` と、署名された `manifest.json` に載っています。
+
+**Windows のインストーラー**に管理者権限は要りません。両方のプログラムを
+`%LOCALAPPDATA%\Programs\harness-view` に入れてスタートメニューに登録し、チェックを付けたときだけ
+そのフォルダーを PATH に追加します。インストールしたものも、ほかのコピーと同じようにアプリ自身が更新します。
+新しいインストーラーは、今の版がどちらの方法で入ったものでも、その場でアップグレードします。インストール済みの
+版より古いインストーラーは、何も変更せずにその旨を伝えます。アプリが自分を更新したあとも、Windows の
+「インストールされているアプリ」にはインストーラーが書いた版が表示されます。実際に動いている版は About で
+確認できます。アンインストールすると、プログラム、PATH の項目、更新が残したファイルを削除します。設定は
+`%LOCALAPPDATA%\harness-view` に残り、削除されることはありません。
 
 Windows(PowerShell):
 
 ```powershell
-Expand-Archive harness-view-1.8.2-x86_64-pc-windows-msvc.zip -DestinationPath .
-cd harness-view-1.8.2-x86_64-pc-windows-msvc
-.\harness-view.exe serve D:\Projects\my-repo
+Expand-Archive harness-view-windows-x64-portable.zip -DestinationPath .
+cd harness-view-windows-x64-portable
+.\harness-view-app.exe D:\Projects\my-repo
 ```
 
 macOS と Linux:
 
 ```bash
-tar xzf harness-view-1.8.2-x86_64-unknown-linux-gnu.tar.gz
-cd harness-view-1.8.2-x86_64-unknown-linux-gnu
-./harness-view serve ~/projects/my-repo
+tar xzf harness-view-linux-x64-portable.tar.gz
+cd harness-view-linux-x64-portable
+./harness-view-app ~/projects/my-repo
 ```
 
-macOS ではバイナリが署名されていないため、ダウンロードしたファイルは Gatekeeper によって隔離されます。
-`xattr -d com.apple.quarantine ./harness-view` で一度だけ解除するか、代わりにソースからビルドしてください。
+#### 初回の起動: Windows と macOS は警告を出します
 
-### 2. ダブルクリックで起動する(Windows)
+**プログラムとインストーラーには、Windows が信頼する証明書によるコード署名も、Apple の公証もまだありません。**
+そのため、どちらのシステムも警告を出します。誰が作ったファイルかをシステムが確認できないので、警告は正しい
+ものです。先にダウンロードしたファイルを確認するか(下記)、代わりにソースからビルドしてください。
 
-`harness-view.exe` を好きな場所に置いてダブルクリックします。引数なしで起動すると、カレント
-ディレクトリを配信し、URL を表示してブラウザを開きます。サーバーが動いている間はコンソール
-ウィンドウが開いたままになり、閉じるとサーバーも停止します。
+- **Windows。** ブラウザーでダウンロードしたファイルには、SmartScreen が「Windows によって PC が保護されました」と
+  表示します。**詳細情報**、**実行** の順に選びます。スマート アプリ コントロールが有効な環境では、署名のない
+  プログラムがブロックされ、一つだけ許可する方法がないことがあります。
+- **macOS。** ブラウザーでダウンロードしたファイルの最初の起動を Gatekeeper が拒否します。拒否されたあとに
+  **システム設定 > プライバシーとセキュリティ** を開いてプログラムごとに **このまま開く** を選ぶか(macOS 15 からは
+  Control キーを押しながらのクリックでは回避できません)、展開したフォルダーで
+  `xattr -d com.apple.quarantine ./harness-view-app ./harness-view` を実行して印を外します。Apple シリコン版の
+  プログラムに付いているのは、動かすために必要なアドホック署名だけで、作成者を示すものではありません。
 
-実行ファイルをどこに置くかは関係ありません。起動したフォルダーに `.claude/` がなければ、
-コンソールにその旨が表示され、ページは **No folder loaded** の状態で開きます。**Browse** で
-リポジトリを選べばグラフが表示されます。`scan`、`assess`、`watch` だけは今も `.claude/` がないと
-実行を拒否します。これらはどれも名前で指定された一つのパスについての問いに答えるもので、空の答えが
-結果のように見えてしまうからです。
+**ダウンロードを手で確認する。** リリースの `manifest.json` には、すべてのダウンロードのサイズと SHA-256 が載って
+いて、プロジェクトのリリース鍵で署名されています。[minisign](https://jedisct1.github.io/minisign/) を使います:
 
-この挙動は引数なしで起動した場合**だけ**に適用されます。明示的な呼び出しはすべてこれまでどおり
-動作し、ブラウザを開くことも、一時停止することもありません。
+```
+minisign -Vm manifest.json -P RWSCdi5ohOiHzi32Z4WzXDLAPPyHrl5G3PIe/tma6lPoV7QWc0t243GD
+```
+
+続いて、ファイルの SHA-256 を `manifest.json` の項目と比べます。Windows では `Get-FileHash <file>`、macOS では
+`shasum -a 256 <file>`、Linux では `sha256sum <file>` です。`SHA256SUMS` にも同じ値がありますが、署名は
+ありません。アプリ自身の更新は、この確認を自動で行います。
+
+#### ポータブル版
+
+アーカイブはすべてポータブル版で、名前にもそう書いてあります。すべてをプログラムと同じ場所に保存します。設定、ログ、キャッシュ、
+アクティビティのデータ、更新の状態は、隣の `harness-view-data` フォルダーに入り、ユーザーフォルダーには何も
+書き込みません。読み取るものは変わりません。開いたリポジトリと、アクティビティ表示を有効にしたときの
+Claude Code 自身のフォルダー(`~/.claude`)です。
+
+- **使う**: 書き込める場所(USB ドライブやホームのフォルダー)に展開し、そこから `harness-view-app` を起動します。
+  設定ページに **ポータブル版: はい** と、データフォルダーのフルパスが表示されます。
+- **移す**: アプリを終了し、`harness-view-data` を含むフォルダー全体を別のマシンにコピーします。ダウンロードと
+  同じシステムとプロセッサーである必要があります。異なる場合は、そのシステム用のポータブル版を展開し、
+  `harness-view-data` をその中にコピーしてください。最近開いたリポジトリはフルパスで記憶しているため、
+  新しいマシンで場所が違うものは開き直す必要があります。
+- **更新する**: アプリの中か `harness-view update --apply` で更新します。更新は元の形態を保ちます。ポータブル版の
+  目印とデータはそのまま残り、通常のコピーやインストールしたものがポータブル版に変わることはありません。
+- **決めるもの**は、プログラムと同じ場所にある `harness-view.portable` というファイルです。展開したコピーにこの
+  名前の空のファイルを置けばポータブル版になり、削除すればユーザーフォルダーを使う動作に戻ります。保存済みの
+  データは移動しません。このファイルを消したコピーの上に新しいアーカイブを展開すると、ファイルが戻ります。
+  更新はアプリの中で行ってください。`HV_HOME` を設定した場合は、どの形態でもそれがデータフォルダーになります。
+- **フォルダーに書き込めないとき**は、アプリがウィンドウの上部でそのことを伝え、`harness-view update` も同じ
+  メッセージを出して止まります。その間は何も保存されず、代わりにユーザーフォルダーへ書き込むこともありません。
+
+### 2. アプリを開く
+
+`harness-view-app` をダブルクリックします(Windows では GUI プログラムなのでコンソールウィンドウは
+開きません)。引数なしで起動するとフォルダー選択が開き、`harness-view-app <path>` で起動するとその
+リポジトリが開きます。一つのウィンドウが調べるリポジトリは一度に一つで、最近開いたフォルダーは
+一覧に並んでワンクリックで戻れます。`.claude/` のないフォルダーは、空のグラフを表示するのではなく、
+ウィンドウ内でその旨が報告されます。
+
+### アプリのページ
+
+| ページ | できること |
+|---|---|
+| Harness | 5 種類の配置で表示するグラフ、同じノードの一覧、ファイルのプレビュー、トグル、各エディター |
+| Assess | スコア、先に直すべき項目、前回からの変化、ルーブリック |
+| Plan | マスタープラン。`docs/tasks/master-plan.md` があるリポジトリでのみ表示されます |
+| Maps | コードグラフ、ドキュメントグラフ、書き出したハーネスグラフのファイル |
+| Activity | ハーネスと Claude Code の動き。リポジトリごとに有効にするまではオフです。プロンプト、応答、ツールの出力は保持せず、何も端末の外に出ません |
+| Operations | 決められた一覧にある点検と保守。実行するのはアプリに同梱したスクリプトだけで、リポジトリ側のコピーは使いません。実行前に計画を表示します |
+| Skills | 導入済みの二つのスキルの一覧と、署名されたリリースからの導入・更新 |
+| Settings、About | 言語、テーマ、レンダラー、データフォルダー、更新、ライセンス |
+
+<p align="center">
+  <img src="../../docs/assets/harness-view-key-ja.png" alt="「図の見方」を開いた Harness ページ。グラフとツールバーの横に、ノードの種類ごとの色と一文の説明が並ぶ" width="860">
+</p>
+
+画面は英語と日本語に対応します。更新の確認は起動時と 4 時間ごとに行い、適用するのは確認したときだけです。`HARNESS_VIEW_NO_UPDATE=1` で確認を止められます。コマンドラインからは `harness-view update` で同じ更新ができます。
+
+### 1.x の `harness-view serve` から移行する場合
+
+2.0.0 で `serve` は削除されました。`harness-view serve` と引数なしの `harness-view` は、
+`serve was removed in 2.0.0 - start harness-view-app instead` の一行を表示して終了コード 2 で終わります。
+Windows で `harness-view` をダブルクリックした場合はアプリを開きます。
+転送ポート(SSH、devcontainer、Codespaces)越しのリモート利用には代わりがありません。ヘッドレスの
+用途はコマンドラインが担います。全体は[変更履歴](CHANGELOG.md)を参照してください。
 
 ### 3. ソースからビルドする(Rust が必要)
 
 ```
-cargo install --path tools/harness-view
+cargo install --locked --path tools/harness-view/crates/hv-cli   # harness-view
+cargo install --locked --path tools/harness-view/crates/hv-app   # harness-view-app
 ```
 
 ### 日常的な呼び出し方
 
 ```
-harness-view                              # serve the current folder, open a browser
-harness-view serve .                      # serve the current folder, no browser
-harness-view serve /path/to/repo --port 8080
+harness-view-app                          # open the folder picker
+harness-view-app /path/to/repo            # open that repository
 harness-view scan /path/to/repo
 harness-view watch /path/to/repo
-harness-view --version                    # also shown in the page footer
+harness-view --version
 harness-view --help
 ```
 
-### 他のリポジトリを指定する
-
-一つのサーバーで複数のプロジェクトを調べられます。ヘッダーのボックスにパスを入力するか
-(Windows では `D:\Projects\x` と `D:/Projects/x` のどちらも使えます)、**Browse** を押して
-ファイルシステムをたどってください。それ自体がハーネスであるフォルダーには印が付き、最近開いた
-フォルダーは一覧に並んでワンクリックで戻れます。一覧の項目は個別に削除することも、まとめて
-消去することもできます。この一覧はブラウザ内にだけ保存され、ディスクには書かれません。
-参照機能は `GET /browse?path=<dir>` が提供しており、返すのはディレクトリ名だけです。ファイル名も
-内容も返しません。ブラウザはページに実際のファイルシステムパスを渡せないためです
-(`showDirectoryPicker()` が返すハンドルにはパスがありません)。内部的には `GET /graph.json?root=<path>`
-を呼んでおり、存在しないパスや `.claude/` のないパスには HTTP 400 が返って理由がページに表示され、
-それまでのグラフは画面に残ります。
-
 ### 安全性のまとめ
 
-- サーバーは `127.0.0.1` にのみバインドします。これはローカルツールであり、外部に公開する
-  サービスではありません。リモートからの接点がないため、認証もありません。
-- 変更を伴うエンドポイントとファイルを読むエンドポイントは、同一オリジンのブラウザリクエストを
-  要求します(`Origin` と `Sec-Fetch-Site` を確認し、`POST` には `Content-Type: application/json`
-  を求めます)。そのため、別に開いているタブから操作されることはありません。
-- `GET /file` は読み取り専用で、対象は `.claude/` と `docs/` に限られ、上限は 256 KB です。常に
-  `nosniff` 付きの `text/plain` として返されます。
-- `GET /browse` はナビゲーション用にサブディレクトリ名だけを返し、ファイル名や内容は返しません。
-  ほかと同様に、クロスオリジンのリクエストは拒否されます。
-- 描画された markdown は、ページに届く前に DOMPurify で許可リストに照らしてサニタイズされます。
-  プレビューされるファイルは調査対象のリポジトリから来たものであり、ページは `POST /toggle` と
-  同一オリジンだからです。Raw モードはテキストとして挿入され、パースされることはありません。
+- アプリはネットワークのポートを開きません。サーバーがないので、リモートからの接点も、認証が必要な
+  ものもありません。
+- 調査対象のリポジトリから来たテキストがウィンドウに届くのは、プレーンな文字列か Slint の
+  Markdown 整形を通したときだけです。翻訳のフォーマット文字列になることも、Slint のソースになる
+  こともありません。リンクが開くのは `http(s)` か、リポジトリのルート内のファイルのときだけです。
+- ファイルのプレビューは `.claude/`、`docs/`、`.agent-base/`(タスクボード)と既知の指示ファイルに
+  限られ、上限は 256 KB で、超えた分は目に見える印を付けて切り詰めます。すべてのパスは両側を
+  正規化し、結果がルートの内側に収まっていることを確認するので、`..`、絶対パス、ツリーの外を指す
+  シンボリックリンクは同じ一つのチェックで拒否されます。
 - トグルは段階制です。HARD 保護のコントロールには確認フレーズを文字どおり入力する必要があり、
   SOFT 保護のものには明示的な承認が必要です。ロースターの席は少なくとも SOFT です。詳しくは
   [ランタイムトグル](#ランタイムトグル)を参照してください。
-- `POST /command` はステップ編集のあとにコマンドファイルを書き戻します。受け取るのはコマンドの
-  名前(NAME)だけでパスは受け取らないため、書き込めるのは `.claude/commands/<name>.md` だけです。
-  上限は 512 KB で、空の本文は拒否します。詳しくは[コマンドのステップ編集](#コマンドのステップ編集)
-  を参照してください。
+- すべての書き込みはパスではなくファイルの名前(NAME)だけを受け取るため、書き込めるのは
+  `.claude/commands/<name>.md`、`.claude/agents/<name>.md`、既知の指示ファイルだけです。詳しくは
+  [コマンドのステップ編集](#コマンドのステップ編集)を参照してください。
 
 ## バージョンとメタデータ
 
@@ -132,21 +195,25 @@ harness-view --help
 `scripts/validate_release.py` がビルドを失敗させるので、ダウンロードしたバイナリがリリースに
 存在しないバージョンを名乗ることはありません。Windows では本物の VERSIONINFO リソースとして
 コンパイルされるため、`Properties -> Details` に製品名、説明、ファイルバージョンが表示され、
-エクスプローラーにはアプリケーションアイコンが表示されます。`--version` と配信ページのフッターは
+エクスプローラーにはアプリケーションアイコンが表示されます。`--version` とアプリの About ページは
 同じ文字列を報告します。
 
-アイコンはプロジェクトのマーク(`docs/assets/logo-mark.svg`)から `scripts/make_icons.py` で
-生成されます。バイナリを手で編集するのではなく、再生成してください。
+アイコンは、開いた部分がスイッチになっている目です。ハーネスを見て、その部品を
+オンとオフに切り替えるツールであることを表し、プロジェクト全体のマークでもあります。元データは `assets/icon.svg` で、`assets/icon-<N>.svg` は Windows の
+小さいサイズのピクセルに合わせたものです。`scripts/make_icons.py` が標準ライブラリだけで、すべての PNG、
+`icon.ico`、`icon.icns` を描き出し、サイト、スライド、README バナーの中のマークも書き込みます。`--check` は、ファイルの欠落や元データとの不一致があれば失敗します。
+バイナリではなく SVG を編集してください。
 
 ## コマンド
 
 ```
 harness-view scan   [path] [-o out.json]  # write .claude/state/harness-graph.json
-harness-view serve  [path] [--port 7420]  # local web UI at http://127.0.0.1:7420/
 harness-view watch  [path]                # rebuild on .claude/, docs/ or .agent-base/ changes
 harness-view assess [path] [--json] [--lang ja] [--since prev.json]
                                           # score the harness; exit 1 on a high finding
 harness-view rubric [--lang ja]           # print the rubric every score comes from
+harness-view update [--check | --apply | --rollback]
+                                          # check for, install or undo a verified update
 ```
 
 実際のハーネスに対して、それぞれが実際に出力する内容は次のとおりです:
@@ -155,35 +222,38 @@ harness-view rubric [--lang ja]           # print the rubric every score comes f
 $ harness-view scan D:/Projects/msboost
 harness-view: 219 nodes, 655 edges -> D:\Projects\ost\.claude\state\harness-graph.json
 
-$ harness-view serve D:/Projects/msboost --port 7420
-harness-view: serving D:\Projects\msboost on http://127.0.0.1:7420/
-
 $ harness-view watch D:/Projects/msboost
 harness-view: watching D:\Projects\msboost (Ctrl+C to stop)
 harness-view: rebuilt (219 nodes, 655 edges)
 ```
 
-`scan` はファイルを書いて終了するので、スクリプトやフックで使うのはこの形です。`serve` と
-`watch` は中断されるまでフォアグラウンドで動き続けます。
+`scan` はファイルを書いて終了するので、スクリプトやフックで使うのはこの形です。`watch` は
+中断されるまでフォアグラウンドで動き続けます。
 
-- `scan` は [SCHEMA.ja.md](SCHEMA.ja.md) で説明しているグラフを出力します(スキーマバージョン 1、
-  スキルの Python スキャナーと共通)。出力はバイト単位で安定しています: ノードもエッジもキーも
+- `scan` は [SCHEMA.ja.md](SCHEMA.ja.md) で説明しているグラフを出力します(スキーマバージョン 1)。出力はバイト単位で安定しています: ノードもエッジもキーも
   ソート済みで、タイムスタンプはありません。
-- `serve` は同じグラフを二つのビューで描画します。**Flow**(左から右への階層表示: rules -> hooks
-  と settings -> agents -> マージリクエストのゲート -> 人間 -> commands、エッジ種別のラベル付き)と
-  **Graph**(力学モデルによる配置)です。凡例でノード種別の表示を切り替えられ、modules、tasks、
-  scripts は既定で非表示です。`/graph.json` へのリクエストのたびに再スキャンするため、ページは常に
-  最新です。任意の 10 秒自動更新を使えばライブに保たれ、何も変わっていなければレイアウトとズームは
-  そのまま維持されます。ノードをクリックすると、そのノードにつながるサブグラフをたどります。
-  そのノード、隣接ノード、そしてそれらのうち任意の二つを結ぶエッジが流れる破線で描かれ、関係のない
-  ものはすべて薄く後退します。フックには発火するイベントのバッジ(`PRE`、`POST`、`PERM`、`PROMPT`、
-  `START`、`STOP`、`SUB-`、`COMPACT` など)が付き、ツールを制限するフックは赤で示されます。タスクには
-  ボード上のステータスが付き、ボード自体に食い違いがある場合は `DRIFT` が付きます。無効化された
-  項目は破線、赤枠、取り消し線で表示されます。三つ目の **Master plan** タブは、リポジトリに
-  `docs/tasks/master-plan.md` がある場合にだけ現れます。
-- ヘッダーのパスボックスを使うと、`.claude/` フォルダーを持つ任意のリポジトリにビューアを向け直せる
-  ので、一つのサーバーで複数のプロジェクトを調べられます。最近のパスはブラウザ内に記憶され、
-  ディスクには書かれません。
+- アプリは Harness ページにグラフを描画し、その下にツールバーを表示します。**配置**メニューには
+  *整列*(左から右への列: rules -> hooks と settings -> agents -> マージリクエストのゲート -> 人間 ->
+  commands)、*階層*(上から下への段)、*マインドマップ*(選択したノードが中央)、*グラフ*(リンクのある
+  ノードを近くに集める)、*自由*(ドラッグした位置に留まる)があります。**線**メニューには *曲線*、*直角*、
+  *直角 (角丸)*、*直線* があります。同じグラフからはいつも同じ図ができ、どちらの選択も記憶されます。
+  「もう一度配置」は、現在の配置でドラッグした位置を忘れます。
+- **すべて折りたたむ** は、ノードの種別ごとに数の付いた 1 枚のカードにまとめます。ノードが数百ある
+  ハーネスに向いています。クリックするとその種別だけが開き、**すべて展開** ですべて開きます。
+- **図の見方** は、グラフに描かれるものすべてを見本と文で説明します。種別と色、バッジ、線とその上の
+  言葉、マウスとキーボードの操作です。
+- 凡例でノード種別の表示を切り替えられ、
+  modules、tasks、scripts は既定で非表示です。グラフはファイルの変更に自動で追従し、何も変わって
+  いなければレイアウトとズームはそのまま維持されます。エッジは普段は薄く、ノードにポインターを
+  合わせるとそのノードのエッジが強調されます。選択すると、そのノード、隣接ノード、両者を結ぶエッジが
+  強調されたままになり、それ以外は薄く後退します。読める大きさでパネルに収まらない幅のグラフは、列の
+  切れ目で開き、残りは「右へ続く」で表示します。フックには発火するイベントのバッジ
+  (`PRE`、`POST`、`PERM`、`PROMPT`、`START`、`STOP`、`SUB STOP`、`COMPACT` など)が付き、ツールを制限する
+  フックは赤で示されます。タスクにはボード上のステータスが付き、ボード自体に食い違いがある場合は
+  `DRIFT` が付きます。無効化された項目は灰色、赤枠、取り消し線で表示されます。**Plan** ページは、
+  リポジトリに `docs/tasks/master-plan.md` がある場合にだけ現れます。
+- アプリは、`.claude/` フォルダーを持つ任意のリポジトリをフォルダー選択から開けます。最近のパスは
+  アプリ自身の設定に保存され、リポジトリには書かれません。
 - `watch` は OS のファイル通知を使い、変更がまとまって起きるたびに(500 ms のデバウンス)
   `.claude/state/harness-graph.json` を書き直します。`.claude/state/` 配下のイベントは無視される
   ため、再構築が自分自身を再び引き起こすことはありません。
@@ -191,8 +261,8 @@ harness-view: rebuilt (219 nodes, 655 edges)
 ## 評価
 
 `assess` は、`harness-bootstrap` がすでに表明している品質ゲートに照らしてハーネスを採点します。
-単純なルールエンジンであり、モデルもネットワークも主観的な判断も使いません。**Assess** タブと
-`GET /assess?root=<path>` も同じエンジンで動くため、ブラウザと CI ジョブが同じリポジトリについて
+単純なルールエンジンであり、モデルもネットワークも主観的な判断も使いません。アプリの **Assess**
+ページと `assess --json` も同じエンジンで動くため、ウィンドウと CI ジョブが同じリポジトリについて
 食い違うことはありません。
 
 すべての指摘は行動につながる形になっており、次のものを示します:
@@ -200,10 +270,9 @@ harness-view: rebuilt (219 nodes, 655 edges)
 - **ルール**: `COST-01` のようなルーブリック ID。[RUBRIC.ja.md](RUBRIC.ja.md) で公開しています
 - **根拠**: `file:line`。キーそのものの行、またはキーが欠けている場合はそれが入るべき閉じの `---`
 - それが重要な**理由**と、具体的な**修正方法**: コマンド、または正確な編集内容
-- 安全な場合は、既存の `POST /agent` 書き込み経路を通した**ワンクリック修正**(モデルの固定、
-  effort の設定、席への明示的なツールリストの付与、レビュアーからの書き込みツールの除去、裸の
-  `Agent` の削除)。エージェントエディターがその編集を受け付ける場合にだけ提示され、書き込む前に
-  ページが確認を求めます。
+- **場所**: 「ハーネスで表示」でグラフ上のノードを開きます。席のモデル、effort、ツールはそこから
+  ロースターエディターで変更でき、書き込む前に確認が出ます。`--json` では、このエディターが
+  受け付ける修正が指摘の `action` にも入ります。
 
 ```
 $ harness-view assess tools/harness-view/tests/fixture
@@ -233,14 +302,14 @@ harness assessment: .../tools/harness-view/tests/fixture
 ### 最初に直すもの
 
 作業リストは指摘をルールごとにまとめ、ルールを **weight x count / effort** の順に並べます
-(effort 1 はワンクリックまたは 1 行、2 は小さな編集、3 は判断または新しいファイル)。各カードには、
-満点とは何か、そこに至る方法、ワンクリック修正がいくつあるか、そのルールを解消した場合に全体
-スコアがいくつになるかが示されます。Assess タブには上位三つが表示され、残りは折りたたまれます。
+(effort 1 は 1 行、2 は小さな編集、3 は判断または新しいファイル)。各カードには、
+満点とは何か、そこに至る方法、そのルールを解消した場合に全体
+スコアがいくつになるかが示されます。Assess ページには上位三つが表示され、残りは折りたたまれます。
 
 ### 前回のチェックから変わったこと
 
-サーバーは各ルートの前回の評価をメモリに保持しています。ワンクリック修正のあとや、ファイルを
-手で編集したあとに再チェックすると、前後のスコア、修正された指摘、新しい指摘、追加または削除
+アプリは各ルートの前回の評価をメモリに保持しています。ファイルを編集したあとに
+再チェックすると、前後のスコア、修正された指摘、新しい指摘、追加または削除
 されたグラフのノードが表示されます。リポジトリには何も書き込まれません。CI では、保存した JSON
 ファイルを使って `--since` が同じことを行います。
 
@@ -274,11 +343,11 @@ deny リストも止めるフックもないハーネスは、ドキュメント
 ### 指摘からグラフへ戻る
 
 ノードを名指しする指摘には、すべて **show in graph** ボタンが付きます。そのノード種別を絞り込みで
-隠していれば再表示し、グラフに切り替え、ノードを選択してその接続を強調表示します。
+隠していれば再表示し、Harness ページに切り替え、ノードを選択してその接続を強調表示します。
 
 ## ランタイムトグル
 
-`serve` の詳細パネルでは、rules、commands、hooks を無効化または有効化できます。ハーネスの
+アプリの Harness ページの詳細ペインでは、rules、commands、hooks を無効化または有効化できます。ハーネスの
 `/harness-toggle` コマンドと同じ取り決めを使います:
 
 - rules と commands は `.claude/<kind>/X.md` と `.claude/disabled/<kind>/X.md` の間を移動します。
@@ -293,51 +362,46 @@ deny リストも止めるフックもないハーネスは、ドキュメント
 
 安全モデルは二段階です:
 
-**HARD**: `protect-secrets` と `guard-agent-spawn` のフック、`security-privacy` と
-`agent-guardrails` のルール、`/review-changes` コマンド、そして `orchestrator`、`code-reviewer`、
-`security-reviewer`、`reviewer`、`spec-guardian` の席です。リクエストの `confirm_hard` に
-文字どおりのフレーズ `disable <name>` が入っていない限り、HTTP 403 で拒否されます。ページはその入力を
-求め、入力された内容をバイト単位でそのまま送ります。トリムも大文字小文字の統一も行わないため、
+**HARD**: `protect-secrets`、`guard-agent-spawn`、`protect-harness` のフック、`security-privacy` と
+`agent-guardrails` のルール、`/review-changes` と `/spec-lock` のコマンド、そして `orchestrator`、`code-reviewer`、
+`security-reviewer`、`reviewer`、`checker`、`spec-guardian` の席です。操作の `confirm_hard` に
+文字どおりのフレーズ `disable <name>` が入っていない限り、拒否されます。アプリはその入力を
+求め、入力された内容をバイト単位でそのまま使います。トリムも大文字小文字の統一も行わないため、
 `Disable x` と `disable x ` はどちらも再び拒否されます。これは `/harness-bootstrap:harness-toggle` が
 `--confirm "disable <name>"` として適用するのと同じゲートです。CLI では、モデルがユーザーに代わって
-このフレーズを組み立ててはならないというルールがあります。ブラウザではそもそもモデルが介在しない
+このフレーズを組み立ててはならないというルールがあります。アプリではそもそもモデルが介在しない
 ので、入力する人間はゲートの代理ではなく、ゲートそのものです。
 
-**SOFT**: `guard-main-commit`、`check-commit-msg`、`protect-adr` のフック、`ai-governance` ルール、
+**SOFT**: `guard-main-commit`、`check-commit-msg`、`protect-adr` のフック、`ai-governance` と `ci` のルール、
 そして**すべての**エージェントの席です(名前ではなく種別によるものです。オーケストレーターの
-ルーティング表には引き続き載っています)。リクエストに `confirm_soft: true` が含まれるまで HTTP 409
-で拒否され、UI はそれを明示的に確認します。HARD の席は両方の段階に属するため、両方のフラグが必要です。
+ルーティング表には引き続き載っています)。操作に `confirm_soft: true` が含まれるまで
+拒否され、アプリはそれを明示的に確認します。HARD の席は両方の段階に属するため、両方のフラグが必要です。
 
 有効化がゲートされることはありません。コントロールを元に戻すことは、この段階制が防ごうとしている
 リスクではないからです。
 
-### エンドポイント
+### 操作
 
-`POST /toggle` に JSON の本文を付けて送ります:
+トグルは `hv-core` への一回の呼び出しで、フィールドは次のとおりです(1.x のエンドポイントが
+受け取っていたものと同じなので、取り決めは変わりません):
 
 ```json
 {"kind": "rule|command|hook|agent", "name": "<bare name>", "enable": false,
  "reason": "optional", "confirm_soft": false, "confirm_hard": ""}
 ```
 
-このエンドポイントは同一オリジンのブラウザリクエストしか受け付けません。外部の `Origin` を持つ
-リクエスト、`Sec-Fetch-Site` が `same-origin`/`none` 以外のリクエスト、`Content-Type: application/json`
-のないリクエストは 403 で拒否されます。これにより、`serve` の実行中に別のタブで開いているページが
-`.claude/` を黙って変更することを防ぎます。
+名前はパスではなく名前そのもので、結果は正規化したうえでリポジトリのルートに照らして確認されます。
 
 ### ファイルの読み取り
 
-`GET /file?root=<repo>&path=<repo-relative path>` は、サイドバーのプレビューと Master plan タブを
-支えています。読み取り専用で、意図的に範囲を狭くしています:
+詳細ペインのファイルプレビューと Plan ページは読み取り専用で、意図的に範囲を狭くしています:
 
 - 読めるのは `.claude/`、`docs/`、`.agent-base/`(タスクボード)と既知の指示ファイルだけで、
-  リポジトリ内のそれ以外のものは一切配信しません
+  リポジトリ内のそれ以外のものは一切表示しません
 - 両側を正規化し、結果がルートの内側に収まっていることを確認します。そのため `..`、絶対パス、
   ツリーの外を指すシンボリックリンクは、文字列のパターンマッチではなく同じ一つのチェックで拒否されます
 - 本文の上限は 256 KB で、超えた分は目に見える印を付けて切り詰めます
-- 常に `X-Content-Type-Options: nosniff` 付きの `text/plain` であり、`text/html` になることは
-  なく、ページは `textContent` で描画します
-- `/toggle` と同じ同一オリジンのルールが適用されます
+- 表示はテキストか整形済みの Markdown であり、実行されうるマークアップになることはありません
 
 ## コマンドのステップ編集
 
@@ -368,42 +432,36 @@ Save するまでディスクには何も書かれないため、ドロップを
 
 **「オフ」とは何か、正直に言うと。** HTML コメントは描画される手順からステップを取り除き、その意図を
 記録します。しかし、生のファイルを読むモデルがそのテキストを目にすることは防げません。これは元に
-戻せる編集であって、強制の境界ではありません。強制の境界は今も `POST /toggle` であり、ファイル全体を
+戻せる編集であって、強制の境界ではありません。強制の境界は今もトグルであり、ファイル全体を
 ツリーの外に隔離します。自身のテキストに `-->` を含むステップはまったく囲めません。コメントブロックが
 途中で終わってしまうファイルを書く代わりに、その理由をツールチップにしてコントロールを最初から
 無効にしています。
 
-### エンドポイント
+### 書き込み経路
 
-`POST /command` に JSON の本文を付けて送ります:
-
-```json
-{"name": "<bare command name>", "content": "<the whole file>", "root": "<repo>"}
-```
-
-ゲートは `POST /toggle` と同じです: 同一オリジンのみ、`Content-Type: application/json` が必須で、
-拒否はプレーンテキストで返すのでページはそれをそのまま表示できます。受け取るのは名前(NAME)で、
-パスは自分で組み立てます。そのため `..`、区切り文字、ドライブレターはパスが存在する前に文字チェックで
-失敗し、書き込めるファイルは `.claude/commands/<name>.md` だけです。無効化されたコマンドは編集でき
-ないので、先に有効化してください。内容の上限は 512 KB で、空の本文は拒否されます。コマンドを空に
-するのは誰かが意図した編集ではなく、コマンドを取り除くのは `POST /toggle` の役目だからです。
+保存は、コマンドの名前(NAME)だけを受け取り、パスは自分で組み立てます。そのため `..`、区切り文字、
+ドライブレターはパスが存在する前に文字チェックで失敗し、書き込めるファイルは
+`.claude/commands/<name>.md` だけです。無効化されたコマンドは編集できないので、先に有効化してください。
+内容の上限は 512 KB で、空の本文は拒否されます。コマンドを空にするのは誰かが意図した編集ではなく、
+コマンドを取り除くのはトグルの役目だからです。拒否はプレーンテキストで返り、アプリはそれをそのまま
+表示します。
 
 ### ステップを動かすだけでなく書く
 
 - **挿入**: `+ step here` でグループ内の任意の位置にステップを追加します。後ろのステップは番号が
   振り直されます。
 - **オートコンプリート**: ステップに入力すると、書こうとしていそうな名前が候補に出ます。エージェントの
-  席、ルールファイル、フック名、リポジトリ内の相対パスです。名前はグラフから、パスは `GET /paths` から
-  取得します。このエンドポイントがあるのは、グラフがパスを持っていないからです。これは推測ではなく
+  席、ルールファイル、フック名、リポジトリ内の相対パスです。名前はグラフから、パスはリポジトリの走査から
+  取得します。走査があるのは、グラフがパスを持っていないからです。これは推測ではなく
   測定した結果です。ある実プロジェクトのコマンドが引用していた 21 個のパスのうち、グラフのノードの
   `file` として現れたものはゼロで、`docs/templates/ADR.md.template` を名指しするステップには補完の
   対象がありませんでした。矢印キーと Enter、またはクリックで選び、Escape で閉じます。
 - **markdown の描画**: テキストが表、リスト、フェンスで囲まれたブロックであるステップはそのとおりに
   描画されるので、ステップ 4 のルーティング表は表として読めます。編集のためにステップを開くと、
-  markdown のソースが再び表示されます。リポジトリのテキストは `createElement` と `textContent` だけを
-  通って DOM に届き、リンクは `http(s)` に限られ、パースできないものは生のテキストに戻ります。
+  markdown のソースが再び表示されます。リポジトリのテキストはプレーンな文字列か Slint の
+  Markdown 整形だけを通ってウィンドウに届き、リンクは `http(s)` とルート内のファイルに限られ、パースできないものは生のテキストに戻ります。
 
-`GET /paths` は `.claude/` と `docs/` の中から歩き始め、その中だけをたどるので、上へさかのぼる対象は
+パスの走査は `.claude/` と `docs/` の中から歩き始め、その中だけをたどるので、上へさかのぼる対象は
 ありません。すべてのエントリは正規化されてプレフィックスを確認され、ディレクトリのシンボリック
 リンクはたどらず、ドットディレクトリと `node_modules`/`target` はスキップされます。走査の上限は
 4000 エントリ、12 階層です。
@@ -419,7 +477,7 @@ CRLF は CRLF のままです。`name` は無視されるのではなく拒否�
 編集ではなく、ルーティング表の変更だからです。無効化されたエージェントは編集できないので、先に
 有効化してください。
 
-`POST /agent` は席の名前だけを受け取り、パスは受け取りません。そのため `..`、区切り文字、ドライブ
+ロースターの書き込みは席の名前だけを受け取り、パスは受け取りません。そのため `..`、区切り文字、ドライブ
 レター、URL はいずれも、パスが存在する前に文字チェックで失敗します。
 
 **Reference** はこれらのピッカーの背後にあるカタログです。四つのベンダー(Claude Code、
@@ -444,19 +502,21 @@ OpenAI Codex、Gemini CLI、Z.AI GLM)とそのモデルとツールを収録し�
 
 ## markdown の描画
 
-サイドバーで開いたファイルと master-plan タブは、[marked](https://github.com/markedjs/marked) で
-描画され、[DOMPurify](https://github.com/cure53/DOMPurify) でサニタイズされます。どちらも `vendor/`
-の下に同梱されてページにインライン化されているので、ビューアはネットワークリクエストを一切行わず、
-ビルドステップもありません。バージョン、ライセンス、出所は [`vendor/README.md`](vendor/README.md)
-にあります。**Hide file** の横にあるアイコンボタンで整形表示と生の markdown を切り替えられ、二つの
-表示面はその選択をそれぞれ別々に記憶します。
+詳細ペインと Plan ページで開いたファイルは Slint の Markdown 整形(`StyledText::from_markdown`)で
+描画されます。サードパーティの描画ライブラリもサニタイザーも同梱されておらず、HTML としてパース
+されるものは何もありません。**Hide file** の横にあるボタンで整形表示と生のテキストを切り替えられ、
+二つの表示面はその選択をそれぞれ別々に記憶します。
 
 ## 開発
 
 ```
-cargo test          # scanner fixtures, determinism, toggle round trips,
-                    # the orchestrator-kit fixture (tests/kit-fixture)
-cargo build --release
+cargo test --workspace --locked   # scanner fixtures, determinism, golden CLI output,
+                                  # toggle round trips, step parser, the orchestrator-kit fixture
+cargo build --release -p harness-view -p harness-view-app
 ```
 
-依存関係は意図的に小さく、監査しやすくしてあります: `serde_json`、`tiny_http`、`notify`。
+依存関係は意図的に小さく、監査しやすくしてあります。ライセンス付きの全一覧は
+[THIRD-PARTY.md](THIRD-PARTY.md) にあります。コマンドラインに必要なのは `serde_json` と `notify` だけで、
+GUI ツールキットは不要です。WSL でアプリをコンパイルするには約 10 GB の RAM が必要です。最初の
+ビルドの前に WSL のメモリ上限を上げ、`CARGO_BUILD_JOBS` を下げてください。そうしないと、リンカーが
+理由の分からないまま強制終了されます。

@@ -1,0 +1,342 @@
+// The Activity page (slice C3, ADR 0005). Off for the repository: what would be read, with the
+// real paths, and one Enable button. On: sessions, the selected session's agents, hook verdicts
+// and a timeline. Filled from hv_core::view::activity; everything shown is plain text.
+
+import { Palette } from "std-widgets.slint";
+import { ScrollView } from "../common/scroll.slint";
+import { Theme } from "../common/theme.slint";
+import { PageHeader, AboutCard } from "../common/card.slint";
+import { Btn } from "../common/button.slint";
+import { InfoBar } from "../common/infobar.slint";
+import { StatusPill, FilterChip } from "../common/chip.slint";
+import { WindowSize } from "../globals.slint";
+import { ActLane, ActBar, ActMark, Timeline } from "../activity/timeline.slint";
+
+export { ActLane, ActBar, ActMark }
+
+export struct ActSource {
+    label: string,
+    path: string,
+}
+
+export struct ActSession {
+    id: string,
+    short: string,
+    selected: bool,
+    live: bool,
+    model: string,
+    when: string,
+    agents: string,
+    tokens: string,
+    cost: string,
+}
+
+export struct ActAgent {
+    index: int,
+    name: string,
+    seat: string,
+    model: string,
+    effort: string,
+    status: string,
+    status-text: string,
+    tools: string,
+    tokens: string,
+    context: string,
+    cost: string,
+    has-task: bool,
+}
+
+export struct ActVerdict {
+    hook: string,
+    event: string,
+    decision: string,
+    when: string,
+}
+
+export global ActivityState {
+    in property <bool> ready;
+    // 0 loading, 1 no repository, 2 off, 3 waiting, 4 normal, 5 error.
+    in property <int> status;
+    in property <string> message;
+    in property <[ActSource]> sources;
+    in property <[ActSession]> sessions;
+    in property <string> session-title;
+    in property <string> session-summary;
+    in property <[ActAgent]> agents;
+    in property <string> verdict-summary;
+    in property <[ActVerdict]> verdicts;
+    in property <bool> has-hook-log;
+    in property <[ActLane]> lanes;
+    in property <[string]> notices;
+    in property <bool> show-text;
+    in property <string> task-title;
+    in property <string> task-text;
+    callback enable();
+    callback disable();
+    callback select(string);
+    callback show-task(int);
+    callback hide-task();
+}
+
+component Fact inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value;
+    spacing: 2px;
+    Text {
+        text: root.label;
+        font-size: 11px;
+        color: Theme.muted-text;
+    }
+    Text {
+        text: root.value;
+        font-size: 13px;
+        font-family: Theme.mono-font;
+    }
+}
+
+component AgentItem inherits Rectangle {
+    in property <ActAgent> item;
+    in property <bool> show-text;
+    border-radius: 6px;
+    background: Theme.card;
+    border-width: 1px;
+    border-color: Theme.card-border;
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: root.item.name;
+                font-size: 14px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+            if root.item.seat != "": Text {
+                text: @tr("seat {}", root.item.seat);
+                font-size: 12px;
+                color: Theme.muted-text;
+                vertical-alignment: center;
+            }
+            Rectangle { horizontal-stretch: 1; }
+            StatusPill {
+                status: root.item.status;
+                label: root.item.status-text;
+                font-family: "";
+                min-width: self.preferred-width;
+            }
+        }
+        // Facts wrap between each other when the row runs out, never inside one.
+        FlexboxLayout {
+            spacing: 16px;
+            Fact { label: @tr("Model"); value: root.item.model; }
+            Fact { label: @tr("Effort"); value: root.item.effort; }
+            Fact { label: @tr("Tokens"); value: root.item.tokens; }
+            Fact { label: @tr("Context"); value: root.item.context; }
+            Fact { label: @tr("Estimated cost"); value: root.item.cost; }
+        }
+        Text {
+            text: root.item.tools;
+            font-size: 12px;
+            color: Theme.muted-text;
+            wrap: word-wrap;
+        }
+        if root.item.has-task && root.show-text: HorizontalLayout {
+            alignment: start;
+            Btn {
+                text: @tr("Show its task");
+                icon: @image-url("../icons/document-text.svg");
+                clicked => { ActivityState.show-task(root.item.index); }
+            }
+        }
+    }
+}
+
+component OptIn inherits VerticalLayout {
+    in property <bool> stack;
+    spacing: 16px;
+    AboutCard {
+        title: @tr("Activity is off for this repository");
+        Text {
+            text: @tr("When you turn it on, this app reads these files while this page is on screen. It keeps ids, agent types, models, tool names, token counts and times; never prompts, replies or tool output. The choice is stored in this app's own settings, not in the repository.");
+            wrap: word-wrap;
+        }
+        for s in ActivityState.sources: VerticalLayout {
+            spacing: 2px;
+            Text {
+                text: s.label;
+                font-size: 13px;
+                font-weight: 600;
+                wrap: word-wrap;
+            }
+            Text {
+                text: s.path;
+                font-size: 12px;
+                font-family: Theme.mono-font;
+                color: Theme.muted-text;
+                wrap: word-wrap;
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            Btn {
+                primary: true;
+                icon: @image-url("../icons/bolt.svg");
+                text: @tr("Turn on activity for this repository");
+                clicked => { ActivityState.enable(); }
+            }
+        }
+    }
+}
+
+component ActivityHeader inherits PageHeader {
+    title: @tr("Activity");
+    subtitle: @tr("Sessions, agents, tools and hook verdicts of this repository, read from this machine only");
+}
+
+component TurnOffBtn inherits Btn {
+    icon: @image-url("../icons/no-symbol.svg");
+    text: @tr("Turn off");
+    tip: @tr("Stops reading and deletes what was kept for this repository");
+    clicked => { ActivityState.disable(); }
+}
+
+export component ActivityPage inherits Rectangle {
+    property <bool> stack: WindowSize.width < 760px;
+    ScrollView {
+        VerticalLayout {
+            padding: root.stack ? 16px : 24px;
+            spacing: 16px;
+            alignment: start;
+            // Narrow: the button goes under the header, so the subtitle keeps the full width.
+            if !root.stack: HorizontalLayout {
+                spacing: 12px;
+                ActivityHeader { horizontal-stretch: 1; }
+                if ActivityState.status >= 3 && ActivityState.status <= 4: VerticalLayout {
+                    alignment: start;
+                    horizontal-stretch: 0;
+                    TurnOffBtn { }
+                }
+            }
+            if root.stack: ActivityHeader { }
+            if root.stack && ActivityState.status >= 3 && ActivityState.status <= 4: HorizontalLayout {
+                alignment: start;
+                TurnOffBtn { }
+            }
+            if ActivityState.status == 0: Text {
+                text: @tr("Opening the repository...");
+                color: Theme.muted-text;
+            }
+            if ActivityState.status == 1 || ActivityState.status == 5: InfoBar {
+                stacked: root.stack;
+                severity: ActivityState.status == 5 ? "critical" : "informational";
+                title: ActivityState.message;
+            }
+            if ActivityState.status == 2: OptIn {
+                stack: root.stack;
+            }
+            if ActivityState.status == 3: Text {
+                text: @tr("Reading this repository's activity...");
+                color: Theme.muted-text;
+            }
+            if ActivityState.status == 4: VerticalLayout {
+                spacing: 16px;
+                for n in ActivityState.notices: Text {
+                    text: n;
+                    font-size: 12px;
+                    color: Theme.muted-text;
+                    wrap: word-wrap;
+                }
+                if ActivityState.sessions.length == 0: Text {
+                    text: @tr("No Claude Code session of this repository was found yet.");
+                    color: Theme.muted-text;
+                    wrap: word-wrap;
+                }
+                if ActivityState.sessions.length > 0: AboutCard {
+                    title: @tr("Sessions");
+                    FlexboxLayout {
+                        spacing: 8px;
+                        for s in ActivityState.sessions: FilterChip {
+                            text: s.short + " · " + s.when + (s.live ? " · " + @tr("live") : "");
+                            no-count: true;
+                            has-dot: s.live;
+                            dot: Theme.success;
+                            selected: s.selected;
+                            clicked => { ActivityState.select(s.id); }
+                        }
+                    }
+                }
+                if ActivityState.session-title != "": AboutCard {
+                    title: ActivityState.session-title;
+                    Text {
+                        text: ActivityState.session-summary;
+                        font-size: 13px;
+                        wrap: word-wrap;
+                    }
+                    if ActivityState.lanes.length > 0: Timeline {
+                        lanes: ActivityState.lanes;
+                    }
+                    if ActivityState.agents.length == 0: Text {
+                        text: @tr("This session started no agents.");
+                        color: Theme.muted-text;
+                    }
+                    for a in ActivityState.agents: AgentItem {
+                        item: a;
+                        show-text: ActivityState.show-text;
+                    }
+                }
+                if ActivityState.task-text != "": AboutCard {
+                    title: @tr("Task of {}", ActivityState.task-title);
+                    Text {
+                        text: ActivityState.task-text;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: @tr("Read from the transcript just now; not kept anywhere.");
+                        font-size: 12px;
+                        color: Theme.muted-text;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        Btn {
+                            text: @tr("Hide");
+                            clicked => { ActivityState.hide-task(); }
+                        }
+                    }
+                }
+                if ActivityState.has-hook-log: AboutCard {
+                    title: @tr("Hook verdicts");
+                    Text {
+                        text: ActivityState.verdict-summary;
+                        font-size: 13px;
+                        wrap: word-wrap;
+                    }
+                    for v in ActivityState.verdicts: HorizontalLayout {
+                        spacing: 12px;
+                        StatusPill {
+                            status: v.decision == "block" || v.decision == "error" ? "critical" : v.decision == "ask" || v.decision == "warn" ? "caution" : "success";
+                            label: v.decision;
+                            min-width: self.preferred-width;
+                        }
+                        Text {
+                            text: v.hook;
+                            font-size: 13px;
+                            font-family: Theme.mono-font;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                            wrap: word-wrap;
+                        }
+                        Text {
+                            text: v.when;
+                            font-size: 12px;
+                            color: Theme.muted-text;
+                            vertical-alignment: center;
+                            min-width: self.preferred-width;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

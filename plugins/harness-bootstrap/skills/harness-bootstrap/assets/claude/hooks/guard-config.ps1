@@ -24,6 +24,12 @@
 # A blocking guard that cannot read its input refuses the call - it never waves it through
 # (hooks/README.md, "Failure modes").
 # Logged like every other refusal, because Claude Code shows a blocked ConfigChange to nobody.
+
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.ps1).
+if ([IO.File]::Exists("$PSScriptRoot/../state/hook-log.on") -and [IO.File]::Exists("$PSScriptRoot/lib/hook-log.ps1")) {
+    . "$PSScriptRoot/lib/hook-log.ps1"; Invoke-HookLog $PSCommandPath
+}
+
 function Stop-Unreadable([string]$why) {
     try {
         if (Test-Path -LiteralPath '.claude' -PathType Container) {

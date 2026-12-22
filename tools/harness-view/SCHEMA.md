@@ -2,8 +2,8 @@
 
 **English** · [日本語](SCHEMA.ja.md)
 
-Written to `.claude/state/harness-graph.json` by both this tool (`harness-view
-scan`) and the skill's Python scanner (`.claude/scripts/harness-graph.py`).
+Written to `.claude/state/harness-graph.json` by this tool (`harness-view
+scan` and `watch`), its only writer since 2.0.0.
 Byte-stable: sorted keys, nodes sorted by id, edges sorted by (from, to, type),
 two-space indent, trailing newline, never a timestamp.
 
@@ -17,8 +17,8 @@ two-space indent, trailing newline, never a timestamp.
 
 ## Nodes
 
-`id` is `<prefix>:<name>`; prefixes per type: `agent:`, `rule:`, `cmd:`,
-`hook:`, `script:`, `mod:`, `task:`, `instr:`, plus the singletons `settings`,
+`id` is `<prefix>:<name>`; prefixes per type: `agent:`, `rule:`, `review:`,
+`cmd:`, `hook:`, `script:`, `mod:`, `task:`, `instr:`, plus the singletons `settings`,
 `gate:merge-request`, `human`.
 
 **Every node carries `label` and `disabled`** (false when not applicable).
@@ -30,6 +30,7 @@ the human node is `Human`, settings is `settings.json`, scripts are
 |---|---|---|
 | agent | `agent:code-reviewer` | `file`, `meta` (`model`, `effort`, `maxTurns`, `tools`, `description`; see [Agent meta](#agent-meta) for the rest) |
 | rule | `rule:testing` | `file`, `meta` (`scoped`, `paths` when scoped and unquoted, `description`) |
+| review | `review:security-review` | `file` (every `*.md` but `README.md` under `.claude/review/`), `meta` (`description`) only when the frontmatter has one; `disabled` is always false |
 | command | `cmd:deploy` | `file` |
 | hook | `hook:protect-secrets` | `file` (the .sh flavor when both exist, else the .ps1), `meta` (`registered`, `event`, `matcher`, `blocking`, `library` when unregistered and sourced by another hook; `events`, `scope` - see [Hook meta](#hook-meta)) |
 | settings | `settings` | `file`, `edit`; `meta.otherHooks` only when a registration runs no `.claude/hooks/` script (present only when settings.json exists) |
@@ -94,8 +95,7 @@ entry saying so.
 The only nodes that live outside `.claude/`. They are the contract each AI
 coding tool reads, so the set is a closed, sourced allow-list rather than a
 scan of the repository root - `instruction::FILES` in
-`tools/harness-view/src/instruction.rs` and `INSTRUCTION_FILES` in
-`harness-graph.py`, which must stay equal (`scripts/check_graph_parity.py`).
+`crates/hv-core/src/instruction.rs`.
 
 | key | path | read by | evidence |
 |---|---|---|---|
@@ -150,26 +150,24 @@ code-graph.json. The type enum is closed:
 | `owns` | the agent owns the module (code-graph owner), or owns the task (its `owner:` frontmatter). A co-owned task written `a+b` emits one edge per named seat; a seat that has no agent node emits none. |
 | `references` | module imports module; task mentions module |
 | `briefs` | an instruction file names the agent |
-| `cites` | an instruction file points at the rule by its `.claude/rules/<name>.md` path |
+| `cites` | an instruction file points at the rule by its `.claude/rules/<name>.md` path; any file but a hook points at a review checklist by its `.claude/review/<name>.md` path, which from a seat means the seat reads it |
 | `imports` | an instruction file `@`-imports another (`CLAUDE.md` -> `AGENTS.md`) |
 | `routes` | a routing-tier row names the agent that runs that tier |
 | `uses` | a file names a skill |
 | `delegates` | a command, agent or skill hands work to an agent |
 | `sources` | a hook loads a shared helper hook (`_lib.sh`) |
-| `refers` | any other named reference (hook -> agent/skill/command, rule -> agent) |
+| `refers` | any other named reference (hook -> agent/skill/command/review, rule or review -> agent) |
 
 `invokes`, `cites` and `runs` are also emitted from any file that names a command, rule or
 script. Everything content-derived follows the rules in `docs/HARNESS-GRAPH-SCHEMA.md`
-("Content references"), implemented by `src/refs.rs` and its twin `references()` in
-`harness-graph.py`: a path, a `/command`, an exact code or bold span, or a hyphenated slug
+("Content references"), implemented by `crates/hv-core/src/refs.rs`: a path, a `/command`, an exact code or bold span, or a hyphenated slug
 counts; a single word in prose never does.
 
-### Parity
+### Golden files
 
-`scripts/check_graph_parity.py` runs both scanners on `tests/fixture`,
-`tests/kit-fixture` (every subagent field, seat-registered hooks, the task
-board), a generated edge-case tree and two fresh scaffolds, and fails on any
-byte of difference. Every field on this page is emitted by both.
+`tests/golden/` holds the expected graph for `tests/fixture`, `tests/kit-fixture` (every subagent
+field, seat-registered hooks, the task board) and the edge-case tree written by
+`crates/hv-cli/tests/edge_golden_test.rs`; `cargo test` fails on any byte of difference.
 
 ## disabled.json (toggle record)
 
@@ -197,7 +195,7 @@ by `kind/name`. The file is committed; it must never contain a date. Note the
 canonically; `settings.json` itself is always written with its key order
 preserved.
 
-## Assessment (`assess --json`, `GET /assess`)
+## Assessment (`assess --json`)
 
 Written by `harness-view` only; no timestamp. Every text field has a `_ja` twin.
 
@@ -219,16 +217,19 @@ Written by `harness-view` only; no timestamp. Every text field has a `_ja` twin.
   keeps efforts 1, 2 and 3 integral. `overall_after` is the overall score with
   that rule's findings gone.
 - `key` identifies a finding across two runs (`check|node|name|extra`); `since`
-  matches on it. `since.graph` (server only) lists `nodes_added`,
+  matches on it. `since.graph` (the app only) lists `nodes_added`,
   `nodes_removed`, `edges_added` and `edges_removed`.
-- `action` is `{"endpoint": "agent", "label", "label_ja", "body"}`: a request for
-  `POST /agent` as it stands. It is present only when the agent editor accepts
-  every value in `body`.
+- `action` is `{"endpoint": "agent", "label", "label_ja", "body"}`: the roster edit
+  to make, in the form the 1.x `POST /agent` took (the field is kept so the
+  output stays byte-stable; the app applies it through the same write path). It
+  is present only when the agent editor accepts every value in `body`.
 
 The weights, efforts and texts are in [RUBRIC.md](RUBRIC.md), generated from
-`src/rubric.rs`. `GET /rubric` serves the same table as JSON.
+`crates/hv-core/src/rubric.rs`; `harness-view rubric` prints the same table.
 
 ## Versioning
 
 `version` increments only on a breaking shape change. Consumers must reject a
-larger major version rather than guess.
+larger major version rather than guess. A new node or edge type is not breaking:
+a consumer keeps a type it does not know as "other". `review` (2.0.0) is such an
+addition; it is not a `rule`, so counts and `gates` edges over rules are unchanged.

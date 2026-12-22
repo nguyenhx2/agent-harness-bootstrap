@@ -64,3 +64,23 @@ inspected repository merely because it has an expected name.
   `build_plugins.py --check`.
 - The Assess page's one-click fixes become operations, so there is one execution path and one log.
 - Headless `claude -p` runs are deliberately absent; they would add a spend surface to the app.
+
+## Note (slice B3, 2026-12-22): how the decision was built, and where it bends
+
+- **Harness versions (point 4)** are expressed as `requires`: the paths an operation needs in the
+  repository (`docs/tasks/master-plan.md`, `docs/specs`, ...). A bootstrapped repository records
+  no harness version, so the paths are the only honest test; a missing one disables the
+  operation with the path and a pointer to `/harness-update`.
+- **Cancel (point 6)** ends the tree with `%SystemRoot%\System32\taskkill.exe /T /F` on Windows
+  and SIGKILL to the child's own process group elsewhere. A job object would also catch a
+  grandchild that broke away from the tree, but needs `windows-sys` features the workspace does
+  not enable; adding them is S0's call.
+- **The rebuilt environment** also sets `PYTHONDONTWRITEBYTECODE`, `PYTHONNOUSERSITE` and
+  `GIT_CONFIG_*` overrides (no fsmonitor, no pager, no external diff, no hooks path), because
+  `verify-plan.py` and `task.py` run git in the repository, and a repository's own git config can
+  name a command.
+- **The editors** (steps, roster, reference, instruction) and the toggle are native operations in
+  the sense of point 2 but keep their own plan and confirmation (slice B2) rather than entries in
+  `operations.json`: each editor shows its diff before the save, and the toggle asks in the shared
+  confirmation dialog with the files it changes and, for a protected item, the typed phrase. The
+  catalogue's one native entry is `graph-write`.

@@ -1,5 +1,5 @@
 ---
-description: Run lint and the test layers this change needs, and report each failure with its owning agent.
+description: Run lint and the test layers this change needs, and report each failure with {{#IF_TEAM_PACK}}its owning agent{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}the area that owns it{{/IF_TEAM_PACK}}.
 allowed-tools: Bash({{TEST_CMD}}:*), Bash({{LINT_CMD}}:*), Bash({{PY}}:*), Read, Grep, Glob
 ---
 
@@ -12,8 +12,9 @@ allowed-tools: Bash({{TEST_CMD}}:*), Bash({{LINT_CMD}}:*), Bash({{PY}}:*), Read,
    asks.
 3. Every external provider is mocked. A test that makes a real network call is a defect, not a
    passing test: report it as a failure even when it is green.
-4. Report each failure with the agent that owns the code per the routing table, and with the
-   acceptance criterion it breaks.
+4. Report each failure with the {{#IF_TEAM_PACK}}agent that owns the code per the routing table{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}area that owns the code per the routing table{{/IF_TEAM_PACK}}, and with the
+   acceptance criterion it breaks.{{^IF_TEAM_PACK}} When the cause is not in the file that failed, use the `root-cause`
+   skill (`.claude/skills/root-cause/SKILL.md`) before changing anything.{{/IF_TEAM_PACK}}
 5. Log the run (`task.py log`); when the full suite is green, `task.py checkpoint TASK-NNN --green`
    records the commit, so the same commit is never run twice.
 

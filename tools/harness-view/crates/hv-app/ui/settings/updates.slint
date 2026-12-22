@@ -1,0 +1,58 @@
+// Settings, Updates section (slice C1): automatic checks on or off, and a check on demand. The
+// update itself is on the About page. Filled from hv_core::view::about.
+
+import { Switch } from "std-widgets.slint";
+import { Theme } from "../common/theme.slint";
+import { SettingsCard } from "../common/card.slint";
+import { Btn } from "../common/button.slint";
+import { WindowSize } from "../globals.slint";
+
+export global SettingsUpdatesState {
+    in property <bool> ready;
+    in-out property <bool> enabled: true;
+    // Why the switch does nothing (HARNESS_VIEW_NO_UPDATE); empty when it works.
+    in property <string> note;
+    in property <string> headline;
+    in property <bool> can-check: true;
+    in property <bool> checking;
+    callback set-enabled(bool);
+    callback check-now();
+}
+
+export component SettingsUpdatesSection inherits VerticalLayout {
+    property <bool> stack: WindowSize.width < 760px;
+    spacing: 8px;
+    Text {
+        text: @tr("Updates");
+        font-size: 16px;
+        font-weight: 600;
+    }
+    SettingsCard {
+        stacked: root.stack;
+        icon: @image-url("../icons/arrow-down-tray.svg");
+        header: @tr("Check for updates");
+        description: SettingsUpdatesState.note != "" ? SettingsUpdatesState.note
+            : @tr("At start and every four hours while the window is open. Nothing is installed until you confirm it.");
+        Switch {
+            checked <=> SettingsUpdatesState.enabled;
+            enabled: SettingsUpdatesState.note == "";
+            accessible-label: @tr("Check for updates");
+            toggled => {
+                SettingsUpdatesState.set-enabled(self.checked);
+            }
+        }
+    }
+    SettingsCard {
+        stacked: root.stack;
+        icon: @image-url("../icons/information-circle.svg");
+        header: SettingsUpdatesState.headline != "" ? SettingsUpdatesState.headline : @tr("Update status");
+        description: @tr("Install, skip or go back on the About page.");
+        Btn {
+            icon: @image-url("../icons/arrow-path.svg");
+            text: @tr("Check now");
+            enabled: SettingsUpdatesState.can-check;
+            busy: SettingsUpdatesState.checking;
+            clicked => { SettingsUpdatesState.check-now(); }
+        }
+    }
+}

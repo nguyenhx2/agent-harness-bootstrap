@@ -23,6 +23,9 @@
 # Contract: reads the PreCompact JSON payload on stdin (trigger, custom_instructions, cwd).
 # Always exit 0.
 
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.sh).
+[ -f "${0%/*}/../state/hook-log.on" ] && . "${0%/*}/lib/hook-log.sh" 2>/dev/null && hook_log
+
 json_fields() {
   local keys=("$@")
   JF=()

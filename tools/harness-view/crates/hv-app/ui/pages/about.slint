@@ -1,0 +1,198 @@
+// The About page (slice C1, ADR 0004): the version, the update status with its notes, install and
+// rollback, the withdrawn notice, and the licences and credits. Everything here is filled from
+// hv_core::view::about; the page decides nothing.
+
+import { ProgressIndicator, AboutSlint, Palette } from "std-widgets.slint";
+import { ScrollView } from "../common/scroll.slint";
+import { Theme } from "../common/theme.slint";
+import { PageHeader, AboutCard, UpdateNote, UpdateNotesView } from "../common/card.slint";
+import { Btn } from "../common/button.slint";
+import { InfoBar } from "../common/infobar.slint";
+import { Field } from "../common/field.slint";
+import { WindowSize } from "../globals.slint";
+
+export struct AboutCredit {
+    name: string,
+    licence: string,
+    text: string,
+}
+
+export global AboutState {
+    in property <bool> ready;
+    in property <string> version;
+    in property <string> target;
+    // 0 off, 1 not checked, 2 checking, 3 up to date, 4 available, 5 downloading, 6 installing,
+    // 7 installed, 8 rolled back, 9 failed (hv_core::view::about::Kind).
+    in property <int> kind: 1;
+    in property <string> headline;
+    in property <string> detail;
+    in property <string> offer;
+    in property <[UpdateNote]> notes;
+    in property <float> progress;
+    in property <bool> withdrawn;
+    in property <bool> skipped;
+    in property <bool> can-install;
+    in property <bool> can-check: true;
+    in property <string> install-blocked;
+    in property <string> previous;
+    in property <string> previous-note;
+    in property <[AboutCredit]> credits;
+    callback check-now();
+    callback install();
+    callback skip();
+    callback rollback();
+    callback open-page();
+}
+
+export component AboutPage inherits Rectangle {
+    property <bool> stack: WindowSize.width < 760px;
+    ScrollView {
+        VerticalLayout {
+            padding: root.stack ? 16px : 24px;
+            spacing: 16px;
+            alignment: start;
+            PageHeader {
+                title: @tr("About");
+                subtitle: @tr("harness\u{2011}view {}", AboutState.version);
+            }
+            if AboutState.withdrawn: InfoBar {
+                stacked: root.stack;
+                severity: "critical";
+                title: @tr("This version was withdrawn");
+                message: AboutState.detail;
+            }
+            AboutCard {
+                title: @tr("Updates");
+                Text {
+                    text: AboutState.headline;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                }
+                if AboutState.detail != "" && !AboutState.withdrawn: Text {
+                    text: AboutState.detail;
+                    font-size: 14px;
+                    color: AboutState.kind == 9 ? Theme.critical : Theme.muted-text;
+                    wrap: word-wrap;
+                }
+                if AboutState.kind == 5: ProgressIndicator {
+                    progress: AboutState.progress;
+                    accessible-label: @tr("Download progress");
+                }
+                if AboutState.install-blocked != "": InfoBar {
+                    stacked: root.stack;
+                    severity: "caution";
+                    title: @tr("Install it by hand");
+                    message: AboutState.install-blocked;
+                }
+                if AboutState.skipped: Text {
+                    text: @tr("You chose to skip this version; a newer one will be announced again.");
+                    font-size: 12px;
+                    color: Theme.muted-text;
+                    wrap: word-wrap;
+                }
+                if AboutState.previous-note != "" && AboutState.kind != 5 && AboutState.kind != 6: Text {
+                    text: AboutState.previous-note;
+                    font-size: 14px;
+                    color: Theme.muted-text;
+                    wrap: word-wrap;
+                }
+                // Buttons wrap between buttons when the row runs out, never inside one.
+                FlexboxLayout {
+                    spacing: 8px;
+                    if AboutState.can-install: Btn {
+                        primary: true;
+                        icon: @image-url("../icons/arrow-down-tray.svg");
+                        text: @tr("Install {}", AboutState.offer);
+                        tip: @tr("Shows what changes, then downloads, verifies and installs it");
+                        clicked => { AboutState.install(); }
+                    }
+                    Btn {
+                        icon: @image-url("../icons/arrow-path.svg");
+                        text: @tr("Check now");
+                        enabled: AboutState.can-check;
+                        busy: AboutState.kind == 2;
+                        clicked => { AboutState.check-now(); }
+                    }
+                    if AboutState.kind == 4 && !AboutState.withdrawn && !AboutState.skipped: Btn {
+                        text: @tr("Skip this version");
+                        clicked => { AboutState.skip(); }
+                    }
+                    if AboutState.previous != "" && AboutState.kind != 5 && AboutState.kind != 6: Btn {
+                        icon: @image-url("../icons/chevron-left.svg");
+                        text: @tr("Go back to {}", AboutState.previous);
+                        tip: @tr("Put the previous version back; it starts the next time you open harness\u{2011}view");
+                        clicked => { AboutState.rollback(); }
+                    }
+                    if AboutState.install-blocked != "" || AboutState.kind == 9: Btn {
+                        text: @tr("Open the download page");
+                        tip: "https://github.com/nguyenhx2/agent-harness-bootstrap/releases";
+                        clicked => { AboutState.open-page(); }
+                    }
+                }
+                if AboutState.notes.length > 0: VerticalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: @tr("What version {} brings", AboutState.offer);
+                        font-size: 14px;
+                        font-weight: 600;
+                        wrap: word-wrap;
+                    }
+                    UpdateNotesView {
+                        notes: AboutState.notes;
+                    }
+                }
+            }
+            AboutCard {
+                title: @tr("This copy");
+                Field {
+                    label: @tr("Version");
+                    value: AboutState.version;
+                    mono: true;
+                }
+                Field {
+                    label: @tr("Built for");
+                    value: AboutState.target;
+                    mono: true;
+                }
+                Text {
+                    text: @tr("Updates are checked against a manifest signed with the project's release key. A download whose size or SHA\u{2011}256 differs from it is never installed.");
+                    font-size: 12px;
+                    color: Theme.muted-text;
+                    wrap: word-wrap;
+                }
+            }
+            AboutCard {
+                title: @tr("Licences and credits");
+                for c in AboutState.credits: VerticalLayout {
+                    spacing: 2px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        Text {
+                            text: c.name;
+                            font-size: 14px;
+                            font-weight: 600;
+                        }
+                        Text {
+                            text: c.licence;
+                            font-size: 12px;
+                            font-family: Theme.mono-font;
+                            color: Theme.muted-text;
+                            vertical-alignment: center;
+                        }
+                    }
+                    Text {
+                        text: c.text;
+                        font-size: 14px;
+                        color: Theme.muted-text;
+                        wrap: word-wrap;
+                    }
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    AboutSlint { }
+                }
+            }
+        }
+    }
+}

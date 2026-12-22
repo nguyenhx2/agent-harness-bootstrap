@@ -27,7 +27,9 @@ compared byte for byte (`check_graph_parity.py`, `--since` reports, the generate
    change to an output is a schema decision with its own changelog entry, not a side effect.
 4. `harness-view serve` and a bare `harness-view` no longer start anything. Both print one line to
    stderr - `serve` was removed in 2.0.0, start `harness-view-app` - and exit 2. A removed command
-   that fails with a generic usage text would read as a broken install.
+   that fails with a generic usage text would read as a broken install. One exception, on Windows:
+   a bare `harness-view` that is alone in its console was double-clicked, and starts the
+   `harness-view-app` beside it, because the line would vanish with the console.
 5. Double-click now belongs to `harness-view-app`, a GUI-subsystem executable on Windows. Started
    with no repository it opens the picker; `harness-view-app <path>` opens that repository.
 6. What the page did moves as follows: Flow and Graph to the Harness page, Assess and the rubric to
@@ -48,3 +50,17 @@ compared byte for byte (`check_graph_parity.py`, `--since` reports, the generate
 - Every screenshot, `CAPTURED.json`, the wiki page, the deck and the video scenes are redone
   (H33c).
 - The step-editor tests stop needing node and start running everywhere.
+
+## Note (slice S0, 2026-12-22): where `serve` lives until F3
+
+The CLI package has a small library (`harness_view`, `crates/hv-cli/src/lib.rs`) holding `serve`
+and re-exporting `hv_core`'s modules, because `serve_test.rs` and `instruction_test.rs` start a
+real server and an integration test can only reach a library. `instruction_test.rs` therefore
+moved to `crates/hv-cli/tests/`, not to `hv-core` as IMPLEMENTATION.md section 3.1 lists; F3
+deletes its server half with `serve` and moves the rest to `hv-core`. The workspace's
+`default-members` is the CLI, so `cargo run -- scan` (used by `check_graph_parity.py`) and the
+1.x release build still mean the CLI.
+
+The library watcher is `hv_core::watch::watcher::Watcher` (a submodule), not
+`hv_core::watch::Watcher`: `watch.rs` imports notify's `Watcher` trait, and renaming that import
+would have edited a file another stream is fixing.

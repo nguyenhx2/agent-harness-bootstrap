@@ -20,6 +20,9 @@
 # Contract: reads the PostToolUse JSON payload on stdin. Emits hookSpecificOutput JSON on stdout,
 # or nothing. Always exit 0.
 
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.sh).
+[ -f "${0%/*}/../state/hook-log.on" ] && . "${0%/*}/lib/hook-log.sh" 2>/dev/null && hook_log
+
 json_fields() {
   local keys=("$@")
   JF=()
@@ -137,5 +140,6 @@ done <<< "$targets"
 
 [ "$nbroken" -eq 0 ] && exit 0
 name=$(printf '%s' "$path" | tr -d '"\\' | tr -d '\000-\037')
+hook_log_decision=warn hook_log_reason=broken-link
 printf '%s\n' "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"docs-links: $name has $nbroken relative link(s) whose target does not exist: ${broken#, }. Fix the path, or remove the link if the target is gone.\"}}"
 exit 0

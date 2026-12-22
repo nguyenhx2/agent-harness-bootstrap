@@ -3,13 +3,12 @@
 **English** · [日本語](HARNESS-GRAPH-SCHEMA.ja.md)
 
 `.claude/state/harness-graph.json` is the machine-readable map of a harnessed repo's control plane:
-every agent, rule, command, hook, script, skill, instruction file, code module and task, and the
+every agent, rule, review checklist, command, hook, script, skill, instruction file, code module and task, and the
 typed edges between them.
 
 ```mermaid
 flowchart LR
-    HG["harness-graph.py"] --> J[/"harness-graph.json"/]
-    HV["harness-view scan"] --> J
+    HV["harness-view scan"] --> J[/"harness-graph.json"/]
     J --> V["harness-view"]
 
     classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
@@ -17,19 +16,22 @@ flowchart LR
     classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
     classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
     classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
-    class HG,HV det
+    class HV det
     class J art
     class V hum
 ```
 
-- **Writers**: `.claude/scripts/harness-graph.py` and `harness-view scan`. Their output is byte for
-  byte the same; `scripts/check_graph_parity.py` holds them to it.
-- **Readers**: the `harness-view` viewer reads it directly (Flow and Graph views). The separate
-  `graph-html.py` page generator was removed in 1.24.0; `harness-graph.py` still accepts `--html`
-  and ignores it, so a hook written before keeps working.
+- **Writer**: `harness-view` only (`scan`, `watch` and the app's "Write the harness graph"
+  operation). The Python scanner a harness used to ship was removed in 2.0.0; the scaffolder reports
+  a leftover copy and never deletes it. The expected graphs are committed under
+  `tools/harness-view/tests/golden/` and `cargo test` compares them byte for byte.
+- **Readers**: the `harness-view` viewer (the graph on its Harness page). No agent, hook or command of a
+  generated harness reads the file, so a machine without harness-view loses nothing it needs: agents
+  read the sources (`AGENTS.md`, seat frontmatter, `.claude/settings.json`) and `harness-check.py`
+  reports links that do not resolve.
 - **Contract**: a reader tolerates unknown extra keys; a writer keeps every guarantee below.
 
-The edges that carry the most meaning, as the Flow view draws them:
+The edges that carry the most meaning, as the viewer draws them:
 
 ```mermaid
 %%{init: {"flowchart": {"rankSpacing": 35, "nodeSpacing": 25}}}%%
@@ -61,8 +63,10 @@ The full sets are in the [Nodes](#nodes) and [Edges](#edges) tables.
 - **Deterministic**: nodes sorted by `id`, edges sorted by `(from, to, type)`, JSON keys
   sorted, 2-space indent, trailing newline, no timestamps. Two scans of the same tree are
   byte-identical.
-- **Closed enums**: node `type` and edge `type` only ever use the values listed here.
-  A `version` bump accompanies any addition.
+- **Closed enums**: node `type` and edge `type` only ever use the values listed here. A new value
+  is an addition and keeps `version` at 1, as `skill`, `instruction` and `review` did: a reader
+  keeps a node or edge of a type it does not know as "other" and never rejects the file for it.
+  `version` moves only when an existing field changes shape or meaning.
 - **Self-contained**: ids are stable strings derived from file stems, never array indexes.
 
 ## Top level
@@ -75,12 +79,12 @@ The full sets are in the [Nodes](#nodes) and [Edges](#edges) tables.
 
 | Field | Type | Notes |
 |---|---|---|
-| `id` | string | `<prefix>:<name>` - prefixes: `agent:` `rule:` `cmd:` `hook:` `script:` `mod:` `task:` `gate:` `skill:` `instr:`; plus the bare ids `settings` and `human` |
-| `type` | enum | `agent` `rule` `command` `hook` `settings` `script` `module` `task` `gate` `human` `skill` `instruction` |
+| `id` | string | `<prefix>:<name>` - prefixes: `agent:` `rule:` `review:` `cmd:` `hook:` `script:` `mod:` `task:` `gate:` `skill:` `instr:`; plus the bare ids `settings` and `human` |
+| `type` | enum | `agent` `rule` `review` `command` `hook` `settings` `script` `module` `task` `gate` `human` `skill` `instruction` |
 | `label` | string | ALWAYS present. Commands are `/<name>`; the synthetic nodes are `Merge request` and `Human`; settings is `settings.json`; scripts are `<name>.py`; modules are the module path; everything else the bare name |
 | `file` | string? | repo-relative path, absent for synthetic and module nodes. When a hook has both flavors, `file` points at the `.sh` if present, else the `.ps1` (an active flavor beats a disabled one at equal extension) |
 | `disabled` | bool | ALWAYS present; `false` when not applicable. True when the item sits under `.claude/disabled/` or is listed in `.claude/disabled.json` |
-| `synthetic` | bool? | true only on `gate:merge-request` and `human` (Flow-view anchors, no file) |
+| `synthetic` | bool? | true only on `gate:merge-request` and `human` (anchors of the graph, no file) |
 | `meta` | object? | per-type extras, see below |
 
 `meta` by type:
@@ -96,6 +100,10 @@ The full sets are in the [Nodes](#nodes) and [Edges](#edges) tables.
   `tools/harness-view/SCHEMA.md` ("Agent meta"). A UTF-8 BOM before the opening `---` is ignored.
 - `rule`: `scoped` (bool - has `paths:` frontmatter), `paths`? (first globs, max 8, values
   unquoted - surrounding single/double quotes from the frontmatter are stripped), `description`?
+- `review`: `description`? only, and no `meta` without one. A checklist under `.claude/review/`
+  (since 2.0.0) that the reviewing seats open before a diff. It is its own type and not a `rule`
+  with a marker because nothing loads it into a session: a consumer that adds up unconditional
+  rules, or draws `gates` from them, would count it wrongly
 - `command`: `description`? only (same rule as the agent one)
 - `hook`: `registered` (bool - registered by settings.json or by a seat's own frontmatter
   `hooks:`), `event`? and `matcher`? (the first registration, settings.json first), `events`?
@@ -141,7 +149,7 @@ Inventory rules:
 
 ## Content references
 
-Most edges are read out of the files themselves. Every agent, rule, command, hook, skill
+Most edges are read out of the files themselves. Every agent, rule, review checklist, command, hook, skill
 (`SKILL.md`) and instruction file is scanned for references to the other harness items, and
 each reference becomes an edge. There is no table of hook or rule names inside the scanner:
 a hook enforces the rule its own text names, not the rule a list says it should.
@@ -150,7 +158,7 @@ A name counts only when it is written as a name on purpose:
 
 | Form | Example | Resolves to |
 |---|---|---|
-| a harness path | `.claude/rules/layering.md`, `.claude/skills/docs-sync/SKILL.md`, `.claude/scripts/check-env.sh` | that rule, skill, script, agent, command or hook |
+| a harness path | `.claude/rules/layering.md`, `.claude/skills/docs-sync/SKILL.md`, `.claude/review/security-review.md`, `.claude/scripts/check-env.sh` | that rule, review checklist, skill, script, agent, command or hook |
 | a bare file name, as the whole word | `. "$(dirname "$0")/_lib.sh"` | a hook or script of that name |
 | a slash form | `/review` | a command |
 | a code or bold span, exact | `` `endpoint-scaffold` ``, `**docs-sync**` | an agent, skill, hook or rule |
@@ -164,7 +172,7 @@ path only when its directory sits right after `.claude/` or opens the word, so
 `.cursor/rules/x.md` and a skill's private `scripts/` folder resolve to nothing. A bare name
 resolves to one kind, agent before skill before hook (before rule, in a span); commands are
 reached only by `/name` or a path, because a skill-backed command often shares its skill's
-name. A reference resolves only to a node that exists, and a file never references itself.
+name, and a review checklist only by its path, because `security-review` is as likely a command. A reference resolves only to a node that exists, and a file never references itself.
 
 The edge type is named by what the two ends are:
 
@@ -173,11 +181,11 @@ The edge type is named by what the two ends are:
 | hook | rule | `enforces` |
 | hook | hook | `sources` |
 | any | script | `runs` |
-| hook | agent, skill, command | `refers` |
+| hook | agent, skill, command, review | `refers` |
 | instruction | agent | `briefs` |
-| any | rule | `cites` |
+| any but hook | rule, review | `cites` |
 | any | skill | `uses` |
-| rule | agent | `refers` |
+| rule, review | agent | `refers` |
 | command, agent, skill | agent | `delegates` |
 | any | command | `invokes` |
 
@@ -202,13 +210,13 @@ The edge type is named by what the two ends are:
 | `owns` | a dev agent owns a code module, or owns a task (its `owner:` frontmatter) | agent -> module, agent -> task |
 | `references` | module imports module, or a task names a module | module -> module, task -> module |
 | `uses` | a file names a skill it reaches for | agent, command, rule, skill, instruction -> skill |
-| `cites` | a file points at a rule | any -> rule |
+| `cites` | a file points at a rule, or at a review checklist (from a seat: the seat reads it) | any -> rule, any -> review |
 | `briefs` | an instruction file names a seat | instruction -> agent |
 | `imports` | an instruction file `@`-imports another | instruction -> instruction |
 | `routes` | a routing-tier row names the seat that runs it | instruction -> agent |
 | `delegates` | a file hands work to a seat (a command starts it, an agent passes to it) | command, agent, skill -> agent |
 | `sources` | a hook loads a shared helper | hook -> hook |
-| `refers` | any other named reference | hook -> any, rule -> agent |
+| `refers` | any other named reference | hook -> any, rule -> agent, review -> agent |
 
 ## Assessment
 
@@ -219,7 +227,7 @@ and a `since` block that diffs two assessments. Its shape is in "Assessment" in
 
 ## Inputs the scanner merges
 
-- `.claude/{agents,rules,commands}/**.md`, `.claude/hooks/*.{sh,ps1}`, `.claude/settings.json`
+- `.claude/{agents,rules,review,commands}/*.md`, `.claude/hooks/*.{sh,ps1}`, `.claude/settings.json`
 - the instruction files above, from the repo root and below
 - `.claude/disabled/**` and `.claude/disabled.json` (runtime toggle state; absent = nothing disabled)
 - `.claude/state/code-graph.json` (module nodes, owners, import edges) - optional
@@ -229,7 +237,5 @@ and a `since` block that diffs two assessments. Its shape is in "Assessment" in
 
 ## Freshness
 
-Where the opt-in `graph-stale` PostToolUse hook is enabled, it regenerates this file on every edit
-to a harness file. It ships parked. `harness-toggle.py` regenerates the file itself; other changes
-that bypass the hook - scaffold re-runs, external tools - and every change while the hook is parked
-need `python .claude/scripts/harness-graph.py` run by hand.
+The file is as fresh as the last `harness-view scan`, or current while `harness-view watch` runs.
+Nothing in a generated harness regenerates it.

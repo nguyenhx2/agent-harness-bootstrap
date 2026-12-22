@@ -33,6 +33,10 @@
 # field, but perl/python3 process startup is the dominant cost of the whole hook (tens to
 # hundreds of ms - see hooks/README.md), and that cost was being paid twice per invocation here.
 # Sets the array JF, one slot per requested key, always the same length as the argument list.
+
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.sh).
+[ -f "${0%/*}/../state/hook-log.on" ] && . "${0%/*}/lib/hook-log.sh" 2>/dev/null && hook_log
+
 json_fields() {
   local keys=("$@")
   JF=() JF_OK=0 JF_PARSER=

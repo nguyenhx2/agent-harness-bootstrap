@@ -6,6 +6,76 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 This skill is released together with `spec-builder` under one repo version - see
 [`docs/RELEASING.md`](../docs/RELEASING.md).
 
+## [2.0.0] - 2026-12-22
+
+One reviewer by default, the other seats opt-in, and `harness-view` as the only graph scanner.
+
+### Added
+
+- **`team_pack`** (intake, default No): `orchestrator`, `spec-guardian`, `debugger`, `devops`,
+  `ba-analyst`, `qa-test`, `data-modeler`, `merge-manager` and the dev agents. `split_review` gives
+  the two review seats without the pack.
+- **A `root-cause` skill and a `ci.md` rule,** which hold what `debugger` and `devops` did.
+- **`assets/operations.json`,** the closed list of operations the desktop app may run.
+- **`.claude/harness.json`,** the version, the flags and a hash of each file as written, for both
+  skills. A re-run or a flag change updates every file that still matches (`UPDATED`), leaves an
+  edited one alone (`YOURS`), and reports `CONFLICT` only when an edited file has new text to merge.
+  An unedited 1.25.0 file is recognised without a record. A skill older than the one that wrote the
+  record refuses to run.
+- **`RESTORED` in the report:** a recorded file that was deleted comes back, and the run says so.
+- **`harness-check` reports `script-behind`:** a `verify-plan.py` or `harness-toggle.py` older than
+  the commands that rely on it.
+- **An opt-in hook log.** Every hook appends its decision to `.claude/state/hook-log.jsonl` while
+  `.claude/state/hook-log.on` exists, and writes nothing otherwise.
+
+### Changed
+
+- **`--recover` keeps what you changed after the crash,** with the earlier version beside it as
+  `<name>.orig`. It refuses a journal that names a path outside the repository or in `.git`.
+- **A code harness installs one seat, `reviewer`.** `spec-guardian`'s duty moved to `/spec-lock`
+  and the reviewer's brief. See "Where a folded seat's work went" in `reference/roster.md`. The fold
+  eval compared the two rosters: 36 of 39 passes against 35 of 39.
+- **`split_review` alone decides between one reviewer and two.** `solo_review` is a no-op with a
+  one-line notice.
+- **A roster change is whole or nothing.** `--prune team_pack` tries it on a copy, runs
+  `harness-check`, and on a finding changes nothing, exits 1 and lists what to resolve.
+- **`/spec-lock` only locks,** and records the lock in the task file; `/implement-fr` registers the
+  task first.
+- **`merge_gate` requires `team_pack`.**
+- **A `modules` entry needs no owner;** without a dev seat the main session is the owner.
+- **No agent, hook or command reads or rebuilds the harness graph.** Agents read the source files
+  and `harness-check.py`.
+- **`/spec-lock` and the `checker` seat are HARD protected:** switching one off takes the typed
+  phrase. Switching off `rule/ci` takes `--yes`.
+
+### Fixed
+
+- **`harness-view assess` scored a new harness 97** because three commands name `spec-check.py`
+  for repositories that have a spec workflow. A fresh scaffold now scores 100.
+- **A re-run brought back seats the team had deleted or parked.** `--only <asset>` adds one on purpose.
+
+### Removed
+
+- **`scripts/harness-graph.py`.** An upgrade reports a leftover copy as RETIRED, names what still
+  mentions it, and deletes nothing.
+
+### Upgrading from 1.x
+
+- **An existing harness keeps every seat.** To move to one reviewer, run `/harness-update` with `--prune team_pack`
+  (`team_pack,merge_gate` when the merge gate is on), dry run first. Add `split_review` to keep two reviewers.
+- **Run once with `vars.json` unchanged,** and change values after that run. Changed first, every file
+  that holds an old value is a `CONFLICT`.
+- **Commit `.claude/harness.json`** with the update.
+- **A harness older than 1.25.0 has no record to compare with,** so unedited files may be reported as
+  conflicts. Updating to 1.25.0 first avoids most of them.
+- **The release zips have one name each,** without the version: `harness-bootstrap.zip`,
+  `spec-builder.zip` and `agent-harness-bootstrap.zip` for both.
+- **A new scaffold has one seat.** Set `team_pack` or `split_review` in `vars.json` for more.
+- **`merge_gate` alone is refused.** Add `team_pack` or drop it.
+- **A leftover `harness-graph.py` is RETIRED.** Move its callers to `harness-view scan`, then delete
+  it. Nothing refreshes the graph on a harness edit any more.
+- **Toggling off `/spec-lock` or `checker`** needs `--confirm "disable <name>"`.
+
 ## [1.25.0] - 2026-12-22
 
 Review knowledge moves to the reviewer, tests follow the diff, and pipeline gates are available to a

@@ -1,0 +1,87 @@
+// Adapted from ccsk (MIT), ui/app.slint.
+
+import { Palette } from "std-widgets.slint";
+import { Theme, InputMode } from "theme.slint";
+import { TipTrigger } from "tip.slint";
+
+// The handle between a list or canvas and the pane beside it: a grip that turns accent under the
+// pointer; dragging it resizes the pane between `min-w` and `max-w`, and letting go reports the
+// width (to save it). With the keyboard's focus, Left and Right move it 16 px.
+// `pane-left`: the pane is on the handle's left, so a drag to the right widens it.
+// `line`: a divider runs through it where nothing else marks the edge.
+export component PaneSplitter inherits Rectangle {
+    in-out property <length> pane-w;
+    in property <length> min-w: 260px;
+    in property <length> max-w;
+    in property <bool> pane-left;
+    in property <bool> line;
+    in property <string> tip;
+    callback pressed();
+    callback released(length);
+
+    function set-width(w: length) {
+        root.pane-w = clamp(w, root.min-w, max(root.min-w, root.max-w));
+    }
+
+    width: 8px;
+    background: split-touch.has-hover || split-touch.pressed ? Theme.subtle-hover : transparent;
+    border-radius: 4px;
+    accessible-role: none;
+    accessible-label: root.tip;
+
+    if root.line: Rectangle {
+        x: (parent.width - self.width) / 2;
+        width: 1px;
+        height: parent.height;
+        background: Theme.stroke;
+    }
+    Rectangle {
+        width: 2px;
+        height: 32px;
+        border-radius: 1px;
+        background: split-touch.has-hover || split-touch.pressed || (focus.has-focus && InputMode.keyboard) ? Palette.accent-background : Theme.stroke;
+    }
+    focus := FocusScope {
+        key-pressed(e) => {
+            InputMode.keyboard = true;
+            if (e.text == Key.LeftArrow || e.text == Key.RightArrow) {
+                // Right widens a pane on the left and narrows one on the right.
+                set-width(root.pane-w + (e.text == Key.RightArrow ? 16px : -16px) * (root.pane-left ? 1 : -1));
+                root.released(root.pane-w);
+                return accept;
+            }
+            reject
+        }
+    }
+    split-touch := TouchArea {
+        mouse-cursor: col-resize;
+        moved => {
+            if (self.pressed) {
+                set-width(root.pane-w + (root.pane-left ? 1 : -1) * (self.mouse-x - self.pressed-x));
+            }
+        }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                InputMode.keyboard = false;
+                // From the width shown: a width saved in a wider window is more than the room.
+                set-width(root.pane-w);
+                root.pressed();
+            }
+            if (e.kind == PointerEventKind.up) {
+                root.released(root.pane-w);
+            }
+        }
+    }
+    if focus.has-focus && InputMode.keyboard: Rectangle {
+        border-width: Theme.focus-ring-width;
+        border-radius: 4px;
+        border-color: Theme.focus-ring;
+    }
+    TipTrigger {
+        tip: root.tip;
+        hovered: split-touch.has-hover && !split-touch.pressed;
+        ax: root.absolute-position.x;
+        ay: root.absolute-position.y + split-touch.mouse-y;
+        ah: 16px;
+    }
+}

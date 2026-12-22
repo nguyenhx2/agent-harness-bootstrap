@@ -17,6 +17,11 @@
 # to Claude); exit 0 = allow. Fails CLOSED on an unreadable payload
 # (hooks/README.md, "Failure modes"); allows when git is missing, since nothing can be committed.
 
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.ps1).
+if ([IO.File]::Exists("$PSScriptRoot/../state/hook-log.on") -and [IO.File]::Exists("$PSScriptRoot/lib/hook-log.ps1")) {
+    . "$PSScriptRoot/lib/hook-log.ps1"; Invoke-HookLog $PSCommandPath
+}
+
 $LimitKB = 5120
 $BinExt = @('zip', 'tar', 'gz', 'tgz', 'bz2', 'xz', '7z', 'rar', 'jar', 'war', 'exe', 'dll', 'so', 'dylib',
     'bin', 'iso', 'dmg', 'msi', 'mp4', 'mov', 'avi', 'mkv', 'mp3', 'wav', 'flac', 'psd', 'sqlite', 'sqlite3',

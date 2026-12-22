@@ -7,6 +7,128 @@ This tool is versioned and released together with the two skills under one repo 
 [`docs/RELEASING.md`](../../docs/RELEASING.md). Its `Cargo.toml` version is gate-enforced against
 that number, so the binary can never report a version the release does not carry.
 
+## [2.0.0] - 2026-12-22
+
+The browser viewer becomes a desktop app, and this tool becomes the only scanner of the harness
+graph. Read "Upgrading from 1.x" first.
+
+### Upgrading from 1.x
+
+- **`serve` is removed,** and a bare `harness-view` starts nothing: in a terminal both print one line and
+  exit 2. Start `harness-view-app <path>`, and take `serve` out of scripts. On Windows a double-click
+  on `harness-view` opens the app.
+- **No remote use through a forwarded port** (SSH, devcontainer, Codespaces). `scan`, `watch`,
+  `assess [--json]` and `rubric` cover a headless machine.
+- **Nothing else refreshes the graph.** The harness no longer ships `harness-graph.py`, so run
+  `harness-view scan` where something reads `harness-graph.json`.
+- **`/spec-lock` and the `checker` seat joined the HARD tier:** switching one off takes the typed
+  phrase.
+- **1.x has no updater.** Download 2.0.0 by hand once; later versions update themselves.
+
+### Added: the desktop app
+
+- **`harness-view-app`** (Rust and Slint), shipped beside `harness-view`. Pages: Harness (graph
+  and list, file preview, toggles, the steps, roster, reference and instruction editors), Assess,
+  Plan, Maps (code, docs and harness graph files), Activity, Operations, Skills, Settings and About.
+  English and Japanese, light and dark.
+- **Operations** come from a closed list compiled into the app. It runs only the scripts it shipped
+  with, never a repository's copy, and shows the plan before anything is written.
+- **Activity** is off until you enable it for a repository. It keeps no prompt, reply or tool output,
+  and nothing leaves the machine.
+- **Skills** lists the copies of both skills per tool and scope, and installs or updates them from
+  the signed release, showing every file first.
+- **Signed self-update.** `harness-view update [--check | --apply | --rollback]` and the app accept
+  only a minisign-signed `manifest.json`, check size and SHA-256, and keep the previous version.
+  `HARNESS_VIEW_NO_UPDATE=1` turns it off. An update that was cut short is undone at the next start,
+  and a later release may add files or artifact kinds without stranding a 2.0 copy.
+
+### Added: an icon of its own
+
+- **The app icon is an eye whose opening is a switch** (#104), in place of the project's shield. It
+  is drawn for each size Windows asks for, so the title bar and the taskbar at 100, 125, 150 and
+  200 percent show whole pixels instead of a shrunk picture. It is now the mark of the
+  whole project too.
+
+### Added: arrangements, line styles and a Key for the graph
+
+- **A toolbar under the graph** (#96) replaces "+", "-", "Fit" and "Reset positions": Key, zoom out,
+  the zoom (a click sets 100%), zoom in, fit, arrangement, line style, arrange again, expand all and
+  collapse all. Each is an icon with a tooltip and an accessible name, and no node is drawn under it.
+- **Five arrangements** in place of Flow and Force: Organized (the columns of Flow), Hierarchical,
+  Mind map around the selected node, Graph (the springs of Force) and Free, where nodes stay where
+  you drag them. Each arrangement keeps its own dragged positions.
+- **Four line styles:** Curved, Elbow, Rounded elbow and Straight, for the Harness and Maps pages.
+- **Collapse all** folds each node type into one card with a count; a click opens one type.
+- **A Key** that explains every type, badge, line and control that the graph uses. It is built from
+  the tables that draw the graph, and a test fails when a mark has no sentence.
+
+### Added: installer and portable copy
+
+- **A Windows installer** (`harness-view-windows-x64-setup.exe`), per user, with no administrator rights: a Start menu
+  entry, PATH only when ticked, and an uninstall that keeps your settings. The self-update and a
+  newer installer both upgrade the same folder; an older installer changes nothing.
+- **The archive of every platform is a portable copy** and says so in its name: settings, log, caches
+  and update state stay in `harness-view-data` beside the program and nothing goes to the user folder.
+  Delete `harness-view.portable` to use the user folder. An update keeps the mode of the copy it updates. Settings shows the mode and the full data path, and
+  a folder that cannot be written is reported on every page instead of falling back.
+- **Every download is in the signed `manifest.json` and in `SHA256SUMS`.**
+
+### Changed: names of the downloads
+
+- **One file per system, named for it** (`harness-view-macos-apple-silicon-portable.tar.gz`), the same in
+  every release, so `releases/latest/download/<name>` works. 1.x names held the version and a target
+  triple; a script that builds such a name has to change. `VERSION` inside says which version it is.
+- **No `.sha256` file beside each download;** `SHA256SUMS` lists them all.
+
+### Added: review checklists in the graph
+
+- **`.claude/review/*.md` are nodes** of their own type, `review`, on the map, in the legend
+  ("checklist") and in `scan`, with a `cites` edge from every seat that reads them (#96). They are
+  not rules: nothing loads them into a session, so rule counts, `gates` edges and the assessment
+  are what they were. The graph `version` stays 1; a consumer that switches on `type` sees one new
+  value. The edge-case golden graph was re-recorded with `HV_GOLDEN_BLESS=1` for the two checklists
+  added to its tree; the other golden files did not change.
+
+### Fixed
+
+- **The archives of 1.x carried no `LICENSE` and no `THIRD-PARTY.md`.**
+- **A fresh harness scored 97** because `assess` counted `spec-check.py`, named conditionally by
+  three commands, as a missing script (also in 1.25.0).
+- **`assess` gave 100 to a harness that had lost its only reviewer.** A review command whose seats
+  are all missing or switched off is now `no-review-gate`. A researcher beside a code seat no longer
+  changes the detected purpose, and SAF-13 no longer repeats SAF-01.
+
+### Removed: `harness-view serve` (migration)
+
+`serve`, the local web page and everything behind it are gone (ADR 0008). Read this first if you
+used the browser UI.
+
+- **What replaced it.** `harness-view-app`, a native desktop window shipped next to `harness-view`
+  in every release archive. The Harness page has the graph and a list, with the file preview, the toggles
+  and the steps, roster and reference editors in its detail pane; Assess has the score, the
+  worklist, what changed since the last check and the rubric; Plan shows the master plan.
+- **How to open it.** Double-click `harness-view-app`: with no arguments it opens a folder picker.
+  `harness-view-app <path>` opens that repository directly. On Windows it is a GUI program, so no
+  console window opens.
+- **What the old commands do now.** `harness-view serve [path] [--port N]` and a bare
+  `harness-view` (what a double-click on 1.x's executable ran) start nothing. Each prints one line
+  to stderr - `harness-view: `serve` was removed in 2.0.0 - start harness-view-app instead` - and
+  exits 2, so a script that still calls `serve` fails loudly instead of hanging.
+- **What does not come back.** Using the viewer through a forwarded port (SSH, a devcontainer,
+  Codespaces) ends with the server. The command line covers the headless cases: `scan`, `watch`,
+  `assess [--json] [--since]` and `rubric`.
+- **Unchanged.** `scan`, `watch`, `assess` and `rubric` keep their arguments, exit codes and output
+  byte for byte (golden files in `crates/hv-cli/tests/golden/`). The assessment
+  schema is unchanged, including the `action` field of a finding; the graph schema gains the
+  `review` type (above) and nothing else.
+- **Dependencies and files.** The `tiny_http` dependency, `ui.html`, the four `ui*.js` files and
+  the vendored `marked` and DOMPurify are deleted; the repository no longer ships JavaScript for
+  this tool, so `scripts/check_js.py` no longer has a viewer target and the CodeQL JavaScript
+  run covers only the landing page and the standalone pages.
+- **Docs.** The README, SCHEMA and the Harness View wiki page describe the app; the endpoint
+  sections (`/toggle`, `/command`, `/agent`, `/file`, `/paths`, `/browse`) became descriptions of
+  the same checks as the app applies them.
+
 ## [1.25.0] - 2026-12-22
 
 No functional change. The version moves with the repo release, which moves the review checklists out

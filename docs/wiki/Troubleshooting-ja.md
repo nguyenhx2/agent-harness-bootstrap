@@ -13,7 +13,7 @@
 | ボードの編集が拒否される | `task.py move` | [下記](#タスクボードの手編集が拒否される) |
 | リンクが何も指していない | `harness-check.py` | [下記](#ハーネスの辻褄が合わない) |
 | Cursor や Codex で全部通る | `port.py --self-test` | [下記](#cursor-や-codex-でアダプターが全部を許可する) |
-| ビューアの表示が古い | `harness-graph.py` | [下記](#グラフやビューアのデータが古い) |
+| ビューアの表示が古い | `harness-view scan .` | [下記](#グラフやビューアのデータが古い) |
 | スキャフォールドがジャーナルを挙げて開始を拒否する | `scaffold.py --recover` | [下記](#スキャフォールドの実行が途中で中断された) |
 | スキャフォールドが CONFLICT か終了コード 1 | 調整するか、変数を埋める | [下記](#スキャフォールドが-conflict-を報告するか-1-で終わる) |
 
@@ -112,15 +112,16 @@ Codex では、プロジェクトが信頼済みか、フックが `/hooks` で�
 
 ## グラフやビューアのデータが古い
 
-`graph-stale` フックは 1.24.0 から任意で有効にするものになり、`.claude/disabled/hooks/` に停止した状態で置かれ、
-モジュール境界のマップができた時点で `/code-graph` が有効にします。有効なときは `.claude/` 配下の編集の後に
-`.claude/state/harness-graph.json` を再生成します。どちらの場合も `/harness-update` と `/harness-toggle` は自分で再生成します。スクリプトによる書き込みはエディタの
-フックを発火させないためです。二つのマップは必要なときに作ります: `/code-graph` はモジュール境界の
-マップを更新し、`/docs-graph` は孤立した要件 ID を表示します。強制的に再構築するには:
+`.claude/state/harness-graph.json` を書くのは `harness-view` だけなので、内容は最後に scan した時点のものです。
+再構築するには:
 
 ```bash
-python .claude/scripts/harness-graph.py     # または: harness-view scan .
+harness-view scan .     # または `harness-view watch .` を実行したままにする
 ```
+
+必要なときに作る二つのマップはビューアなしで動きます: `/code-graph` はモジュール境界のマップを更新し、
+`/docs-graph` は孤立した要件 ID を表示します。任意の `graph-stale` フック (`/code-graph` が有効にするまで停止) は、
+モジュールをまたぐ新しい import を、その編集の時点で知らせるだけです。
 
 ## 公開されている数字がおかしい
 

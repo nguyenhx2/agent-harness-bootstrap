@@ -21,6 +21,11 @@
 # Contract: reads the Stop/SubagentStop JSON payload on stdin. exit 2 = keep going (reason on
 # stderr); exit 0 = allow the stop. Fails OPEN on an unreadable payload.
 
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.ps1).
+if ([IO.File]::Exists("$PSScriptRoot/../state/hook-log.on") -and [IO.File]::Exists("$PSScriptRoot/lib/hook-log.ps1")) {
+    . "$PSScriptRoot/lib/hook-log.ps1"; Invoke-HookLog $PSCommandPath
+}
+
 $Claim = '(?im)(all (the )?tests (now )?pass|tests (are )?(now )?passing|(is|are) (now )?(done|complete|completed|finished|fixed|resolved)|(task|work|implementation|feature|fix|change|changes) (is |are )?(now )?(done|complete|completed)|ready (to merge|for review|to ship)|successfully (implemented|fixed|completed|resolved)|implementation complete)'
 $Evidence = '(?im)(evidence:|verified|verification:|did not run|could not run|not run|[0-9]+ (tests? )?(passed|passing|failed|failing)|exit (code |status )?[0-9]|```|[0-9]+/[0-9]+ (passed|tests|checks)|(^|[^a-z])ran([^a-z]|$))'
 

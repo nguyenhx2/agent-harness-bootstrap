@@ -16,8 +16,8 @@ Follow the layout in `.claude/rules/coding-standards.md`:
 {{#IF_TDD}}4. A failing {{UNIT_FRAMEWORK}} test that names the acceptance criterion of the FR it serves. It
    fails first; the implementation is what makes it pass.
 {{/IF_TDD}}
-Register the owner agent for the domain in the routing table if this feature is not covered by an
-existing entry:
+{{#IF_TEAM_PACK}}Register the owner agent for the domain in the routing table if this feature is not covered by an
+existing entry:{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}Add the domain to the routing table if this feature is not covered by an existing entry:{{/IF_TEAM_PACK}}
 
 {{ROUTING_TABLE}}
 

@@ -32,7 +32,7 @@ Classify a seat not in the allocation table with the decision rule in
 - **Never omit `tools:`.** Omitting inherits every MCP server on the machine, schema and all, on
   every request. Use `disallowedTools` for servers a seat should not touch.
 
-## `merge-manager` - the optional delegated merge gate (flag `merge_gate`)
+## `merge-manager` - the optional delegated merge gate (flags `team_pack` and `merge_gate`)
 
 Field it when parallel dev agents produce a steady stream of PRs and manual merging is the
 bottleneck; skip it on a solo or low-volume project. What makes it safe:
@@ -50,6 +50,13 @@ bottleneck; skip it on a solo or low-volume project. What makes it safe:
 
 ## Growth path
 
+- **One reviewer to two**: add `split_review` and re-run. Back to one: take it out and run with
+  `--prune split_review`.
+- **Lean to pack**: add `team_pack` and re-run. The review gate stays as it is.
+- **Pack to lean**: `--prune team_pack` after a `--dry-run`. `/harness-update` has the steps. A
+  harness from before 2.0 keeps its seats until somebody asks for this.
+- A roster change is applied whole or not at all: when it would leave a file naming a seat that is not
+  there, nothing is written and the run lists what to resolve first.
 - **Split a dev agent** when its scope spans two domains changing for different reasons. Splitting =
   new agent file + routing-table row + AGENTS.md roster row + moved module ownership, in one MR.
 - **Add the planning pair** at the first contested technical decision - "we argued about a library

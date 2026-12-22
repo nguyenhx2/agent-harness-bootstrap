@@ -74,19 +74,20 @@ here.
 - **The independent review** - {{#IF_PURPOSE_CODE}}{{#IF_SOLO_REVIEW}}`reviewer`{{/IF_SOLO_REVIEW}}{{^IF_SOLO_REVIEW}}`code-reviewer` and `security-reviewer`{{/IF_SOLO_REVIEW}}{{/IF_PURPOSE_CODE}}{{^IF_PURPOSE_CODE}}`checker`{{/IF_PURPOSE_CODE}}, read-only. **Required** on every
   Guarded change and whenever the user asks; never for work you can check in a handful of calls.
 - **A large read that returns only a summary** - a codebase sweep, a long source, a failing run's
-  logs. The seat reads; you get the conclusion.
-- **Independent batches in parallel** - units that share no file and need no result from each other.
-
+  logs. It reads; you get the conclusion.
+{{#IF_TEAM_PACK}}- **Independent batches in parallel** - units that share no file and need no result from each other.
+{{/IF_TEAM_PACK}}
 Dispatch, then **wait for the report and check it** (`git diff --stat`, the task file) before your
 final answer. Never end a turn with a subagent still running: a background result nobody verified is
-lost work. A seat that can write (its `tools:` grants Edit or Write) is not dispatched by default:
-the user can name one, and the orchestrator uses them.
+lost work. {{#IF_TEAM_PACK}}A seat that can write (its `tools:` grants Edit or Write) is not dispatched by default:
+the user can name one, and the orchestrator uses them.{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}A seat that can write, if the team has one, runs only when the user names it.{{/IF_TEAM_PACK}}
 
-**The orchestrator is opt-in.** It runs only when the user asks for it, for a mission across several
+{{#IF_TEAM_PACK}}**The orchestrator is opt-in.** It runs only when the user asks for it, for a mission across several
 domains or repositories. No tier routes to it.
 
-{{#IF_PURPOSE_CODE}}The Guarded gate for code, none of it optional (`/implement-fr FR-NN` for a new FR): `spec-guardian`
-locks the scope, you implement against the locked criteria ({{#IF_TESTS}}{{#IF_TDD}}test-first{{/IF_TDD}}{{^IF_TDD}}tests in the same change{{/IF_TDD}}{{/IF_TESTS}}{{^IF_TESTS}}verified by hand against each criterion{{/IF_TESTS}}),
+{{/IF_TEAM_PACK}}{{#IF_PURPOSE_CODE}}The Guarded gate for code, none of it optional (`/implement-fr FR-NN` for a new FR): {{#IF_TEAM_PACK}}`spec-guardian`
+locks the scope{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}lock the scope
+with `/spec-lock`{{/IF_TEAM_PACK}}, you implement against the locked criteria ({{#IF_TESTS}}{{#IF_TDD}}test-first{{/IF_TDD}}{{^IF_TDD}}tests in the same change{{/IF_TDD}}{{/IF_TESTS}}{{^IF_TESTS}}verified by hand against each criterion{{/IF_TESTS}}),
 then the branch gate runs before the {{PR_OR_MR}} is opened. **The gate runs once, on the branch,
 not after each step:** `/review-changes` - {{#IF_TESTS}}the suites, {{/IF_TESTS}}{{#IF_SOLO_REVIEW}}`reviewer` (code quality and security in one pass){{/IF_SOLO_REVIEW}}{{^IF_SOLO_REVIEW}}`code-reviewer` and `security-reviewer`{{/IF_SOLO_REVIEW}}, and `/secret-scan`
 over the whole branch diff.

@@ -1,0 +1,97 @@
+// The legend of the graph canvas (ADR 0007): one chip per kind with its colour, name and count,
+// a click shows or hides the kind. Only the kinds the repository has are listed. Chips are sized
+// to their content and wrap between chips, never inside one.
+
+import { Palette } from "std-widgets.slint";
+import { Theme, InputMode } from "../common/theme.slint";
+import { TipTrigger } from "../common/tip.slint";
+import { GraphLook } from "node.slint";
+
+export struct GraphLegendData {
+    kind: string,
+    label: string,
+    count: int,
+    shown: bool,
+}
+
+export component LegendChip inherits Rectangle {
+    in property <GraphLegendData> item;
+    callback toggled(bool);
+
+    height: 28px;
+    min-width: lay.preferred-width;
+    preferred-width: lay.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: 14px;
+    border-width: 1px;
+    border-color: item.shown ? GraphLook.fill(item.kind, false) : Theme.control-border;
+    background: item.shown ? GraphLook.fill(item.kind, false).with-alpha(0.12) : touch.has-hover ? Theme.subtle-hover : transparent;
+    accessible-role: checkbox;
+    accessible-checkable: true;
+    accessible-checked: item.shown;
+    accessible-label: item.label + " " + item.count;
+    accessible-action-default => {
+        root.toggled(!item.shown);
+    }
+
+    lay := HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 6px;
+        Rectangle {
+            width: 10px;
+            height: 10px;
+            border-radius: 3px;
+            cross-axis-self-alignment: center;
+            background: item.shown ? GraphLook.fill(item.kind, false) : transparent;
+            border-width: 1.5px;
+            border-color: GraphLook.fill(item.kind, false);
+        }
+        Text {
+            text: item.label;
+            font-size: 13px;
+            vertical-alignment: center;
+            color: item.shown ? Palette.foreground : Theme.muted-text;
+            accessible-role: none;
+        }
+        Text {
+            text: item.count;
+            font-size: 12px;
+            color: Theme.muted-text;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+
+    focus := FocusScope {
+        key-pressed(e) => {
+            InputMode.keyboard = true;
+            if (e.text == " " || e.text == "\n") {
+                root.toggled(!item.shown);
+                return accept;
+            }
+            reject
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => {
+            InputMode.keyboard = false;
+            root.toggled(!item.shown);
+        }
+    }
+    TipTrigger {
+        tip: item.shown ? @tr("Click to hide every {}", item.label) : @tr("Click to show every {}", item.label);
+        hovered: touch.has-hover;
+        ax: root.absolute-position.x;
+        ay: root.absolute-position.y;
+        ah: root.height;
+    }
+
+    if focus.has-focus && InputMode.keyboard: Rectangle {
+        border-width: Theme.focus-ring-width;
+        border-radius: 14px;
+        border-color: Theme.focus-ring;
+    }
+}

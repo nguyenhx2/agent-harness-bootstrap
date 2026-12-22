@@ -29,6 +29,9 @@
 # "Failure modes"): a blocking guard never fails open. No `set -u`: see "Failure modes" for why
 # no shipped hook uses it.
 
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.sh).
+[ -f "${0%/*}/../state/hook-log.on" ] && . "${0%/*}/lib/hook-log.sh" 2>/dev/null && hook_log
+
 json_fields() {
   local keys=("$@")
   JF=() JF_OK=0 JF_PARSER=

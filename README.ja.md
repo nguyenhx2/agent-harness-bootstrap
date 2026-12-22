@@ -47,7 +47,7 @@
 
 <p align="center">
   <a href="https://nguyenhx2.github.io/agent-harness-bootstrap/video/?lang=ja">
-    <img src="https://nguyenhx2.github.io/agent-harness-bootstrap/video/gif/ja/00-intro.gif" alt="イントロ動画: エージェントを実務に使うチームが尋ねる問い (合ったチーム、無駄のない安全、キー、ループ、仕様、制御、評価) と、それぞれに答える仕組み" width="860">
+    <img src="https://nguyenhx2.github.io/agent-harness-bootstrap/video/gif/ja/00-intro.gif" alt="イントロ動画: エージェントによる main への強制プッシュがプロンプトをすり抜け、フックにブロックされる。続いて、harness-view のグラフに表示された同じフック、86 から 100 に上がるハーネスのスコア、インストールのコマンド" width="860">
   </a>
 </p>
 <p align="center"><a href="https://nguyenhx2.github.io/agent-harness-bootstrap/video/?lang=ja">チャプター付きのイントロ動画</a> · <a href="https://nguyenhx2.github.io/agent-harness-bootstrap/presentation/?lang=ja">スライド</a></p>
@@ -84,7 +84,7 @@ npx skills add nguyenhx2/agent-harness-bootstrap --skill harness-bootstrap --ski
 から使っているプラットフォーム用の `harness-view` を入手して実行します。
 
 ```text
-harness-view serve .     # ライブのグラフと Assess タブ (http://127.0.0.1:7420/)
+harness-view-app .       # ライブのグラフと Assess ページを、デスクトップのウィンドウで
 harness-view assess .    # 同じ採点をターミナルで: 指摘ごとにルール、ファイルと行、直し方
 ```
 
@@ -134,7 +134,7 @@ Codex、Cursor、VS Code、Copilot、Kiro は [`docs/PLUGIN.ja.md`](docs/PLUGIN.
 | 仕組み | 何をするか | 場所 |
 |---|---|---|
 | 目的プロファイル | 最初の質問は、リポジトリが*何のため*にあるか: コード、調査、戦略、ドキュメント、またはその組み合わせ。目的ごとに席とレビューが決まる。非コードの作業には `researcher`、`strategist`、`writer` と、読み取り専用の `checker` | [`roster.md`](harness-bootstrap/reference/roster.md#purpose-profiles---which-seats-a-repo-gets) |
-| 根拠に基づく規模 | ロースターは契約と実在するモジュールから導かれる。実在するモジュールごとに dev 席が一つ。一回の構築で入るのは 18 席のうち 3〜17 席で、既定で全部ということはない | [Tailored Build](docs/wiki/Tailored-Build-ja.md) |
+| 根拠に基づく規模 | コードのリポジトリに入るのは読み取り専用の `reviewer` 1 席。オーケストレーター、dev 席などの専門席はオプトインのチームパックにある。一回の構築で入るのは 18 席のうち 1〜17 席で、既定で全部ということはない | [Tailored Build](docs/wiki/Tailored-Build-ja.md) |
 | 回答済みの質問票 | 既存リポジトリでは先にコードベース解析が走り、答えられる項目はすべて埋まった状態で出てくる。入力するのではなく、確認するだけ。選択式の質問は多くて二回のまとめ聞きに収まる | [`intake.md`](harness-bootstrap/reference/intake.md)、[`QUESTIONNAIRES.ja.md`](docs/QUESTIONNAIRES.ja.md) |
 | モジュールごとの `CLAUDE.md` | 各モジュールに担当席、範囲、不変条件を書いた専用ファイル (40 行以内)。エージェントがそこを読むときにだけ読み込まれる | [`SKILL.md`](harness-bootstrap/SKILL.md) のステップ 4 |
 
@@ -173,7 +173,7 @@ Codex、Cursor、VS Code、Copilot、Kiro は [`docs/PLUGIN.ja.md`](docs/PLUGIN.
 | Guarded | スキーマ、認証、お金、公開契約、マイグレーション、デプロイ、個人データ | テストと独立した読み取り専用のレビュー。必須 |
 
 どのティアでもメインセッションが作業します。サブエージェントを使うのは、独立したレビュアー、要約だけを返す大きな
-読み取り、互いに独立した並列のバッチです。オーケストレーターは、利用者が求めたときだけ、複数のドメインや
+読み取り、互いに独立した並列のバッチです。オーケストレーターはオプトインのチームパックに入っていて、利用者が求めたときだけ、複数のドメインや
 リポジトリにまたがるミッションのために動きます。
 
 `task.py` はタスクのファイル、フォルダ、ボードの行を一つのコマンドで動かし、`task.py checkpoint` は
@@ -215,15 +215,15 @@ Codex、Cursor、VS Code、Copilot、Kiro は [`docs/PLUGIN.ja.md`](docs/PLUGIN.
 
 ### 7. 「出来上がったハーネスは確認しきれず、直すのも遅い。採点基準も曖昧」
 
-`harness-view assess` は素朴なルールエンジンで、ブラウザのタブと CI は同じエンジンを使います。
+`harness-view assess` は素朴なルールエンジンで、アプリの Assess ページと CI は同じエンジンを使います。
 
 - **優先順位付きの作業リスト。** 指摘をルールごとにまとめ、重み x 件数 / 手間 の順に並べる。各カードは、そのルールを片付けたら全体スコアがいくつになるかを示す。
-- **ワンクリック修正。** 安全な場合だけ (モデルの固定、effort の設定、レビュアーから書き込みツールを外す)。エージェントエディタが受け付ける編集に限って提示される。
+- **指摘から修正へ。** 各指摘は直し方を示し、グラフ上の該当ノードを開く。席のモデル、effort、ツールはそこで変更できる。
 - **前回からの変化。** 前後のスコア、解消した指摘と新しい指摘。
 - **公開された採点表。** 各カテゴリは 100 から始まり、自身の計算式 (`100 - COST-01 1x12 = 88`) を表示する。すべての指摘にルール ID、`file:line` の根拠、修正方法が付く。
 
 <p align="center">
-  <img src="docs/assets/harness-view-assess.png" alt="harness-view の Assess タブ。実際のハーネスを 100 点満点中 99 点と採点し、6 つのカテゴリのバーと、ルール、証拠、直し方つきの低重大度の指摘 2 件を優先順に表示している" width="860">
+  <img src="docs/assets/harness-view-assess-ja.png" alt="harness-view の Assess タブ。実際のハーネスを 100 点満点中 98 点と採点し、6 つのカテゴリのバーと、ルール、証拠、直し方つきの中程度 1 件と軽微 2 件の指摘を優先順に表示している" width="860">
 </p>
 
 スクリーンショットは実際のハーネスで、ノード 219、エッジ 655、採点は 98/100 です。

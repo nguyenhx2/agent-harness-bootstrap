@@ -2,9 +2,11 @@
 """Deterministic scaffolder for harness-bootstrap.
 
 Copies asset files into a target repo, substituting {{VARS}} and resolving
-conditional blocks. Never overwrites an existing file unless --force: existing
-files are reported as KEPT (identical) or CONFLICT (differs), which is what
-brownfield reconciliation needs. Entries listed in the target's
+conditional blocks. Never overwrites a file somebody edited unless --force.
+What it wrote it knows from .claude/harness.json, the record every run keeps
+(scaffold_engine.Record): a file that still matches its entry is UPDATED, one that
+does not is a CONFLICT and stays, which is what brownfield reconciliation needs.
+Entries listed in the target's
 .claude/disabled.json (written by harness-toggle.py) are reported as
 DISABLED and skipped, so a re-run never resurrects a toggled-off control.
 
@@ -27,7 +29,12 @@ Usage:
     python scaffold.py --target <repo> --vars vars.json --only claude/rules
     python scaffold.py --target <repo> --recover     # undo a run that was interrupted
     python scaffold.py --target <repo> --vars vars.json --prune gh_sync,gh_sync_ci
-        # turn flags off in an existing harness (the flags already removed from vars.json)
+        # turn flags off in an existing harness (the flags already removed from vars.json):
+        # a normal run that also deletes the unedited files only those flags installed
+
+A change of roster (`--prune team_pack`, or `team_pack` / `split_review` added) moves every seat and
+every file that names one, or nothing: the plan is tried on a copy first, and when harness-check
+would report anything the run prints what to resolve and writes nothing (roster.py).
 
 Pipeline gates (flag `ci`): after the files are written and harness-check passes, the installed
 .claude/scripts/gates.py runs `check` (every stack in .claude/gates.json has a CI job) and
@@ -64,7 +71,7 @@ Manifest (assets/manifest.json) entries:
   - "when" is an AND over flags; omit for unconditional.
   - "when_any" is an OR over flags.
   - "when_not" skips the entry if ANY listed flag is set (e.g. the split
-    reviewers carry "when_not": ["solo_review"]).
+    merged reviewer carries "when_not": ["split_review"]).
   - "subst": false copies bytes verbatim (use for anything containing literal braces).
   - "teardown": [args] - `--prune` runs `python <dest> <args> --target <repo>` before deleting an
     unedited script, so the runtime state it wrote leaves with it (gh-sync.py: `forget`).
@@ -103,11 +110,8 @@ import json
 import os
 import re
 import shutil
-import stat
 import subprocess
 import sys
-import tempfile
-from dataclasses import dataclass
 from pathlib import Path
 
 # The engine both skills share lives in scaffold_engine.py, generated into this folder from
@@ -115,11 +119,13 @@ from pathlib import Path
 # self-contained when installed alone.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from scaffold_engine import (  # noqa: E402,F401  (re-exported: tests and tools reach them here)
-    BLOCK_RE, EXEC_BITS, JOURNAL, VAR_RE, Planned, ScaffoldError, resolve_blocks, rollback,
-    substitute, verbatim_payload, within,
+    BLOCK_RE, EXEC_BITS, JOURNAL, RECORD, VAR_RE, Planned, Record, ScaffoldError, digest,
+    record_key, resolve_blocks, rollback, skill_version, substitute, verbatim_payload, within,
 )
+import roster  # noqa: E402
 import scaffold_engine as _engine  # noqa: E402
 
+SKILL = "harness-bootstrap"
 STAGE_PREFIX = ".harness-bootstrap-stage-"
 
 
@@ -150,7 +156,7 @@ def recover(target: Path) -> int:
 # .claude/ and CLAUDE.md natively.
 KNOWN_FLAGS = {
     "ui", "db", "db_engineer", "db_seeder", "ai", "audit", "tdd", "ddd",
-    "light", "unit", "e2e", "tests", "deploy_ask", "long", "solo_review",
+    "light", "unit", "e2e", "tests", "deploy_ask", "long", "solo_review", "split_review", "team_pack",
     "windows", "posix", "terse", "rtk", "hooks_strict", "pr_cli", "target_cursor",
     "target_codex", "purpose_code", "purpose_research", "purpose_strategy", "purpose_docs",
     "merge_gate", "gh_sync", "gh_sync_ci", "mixed_os",
@@ -167,7 +173,7 @@ PURPOSE_FLAGS = ("purpose_code", "purpose_research", "purpose_strategy", "purpos
 # seat. On a repo with no `purpose_code` they would field seats with nothing to work on, so they
 # are refused rather than ignored. `ui` is not here: a docs repo can have a brand and a site.
 CODE_ONLY = {"db", "db_engineer", "db_seeder", "ai", "tdd", "ddd", "light", "unit", "e2e",
-             "tests", "solo_review", "merge_gate",
+             "tests", "solo_review", "split_review", "merge_gate",
              "ci", "ci_github", "ci_gitlab", "ci_deploy", "ci_ts", "ci_py", "ci_go", "ci_rust"}
 # Pipeline gates (`ci`): the CI renderings and the per-stack gate sets need the gates themselves.
 CI_PARTS = ("ci_github", "ci_gitlab", "ci_deploy", "ci_ts", "ci_py", "ci_go", "ci_rust")
@@ -186,7 +192,14 @@ def effective_flags(flags: set[str]) -> set[str]:
         out.add("purpose_code")
     if out & {"purpose_research", "purpose_strategy", "purpose_docs"}:
         out.add("checker")
+    # `split_review` alone decides between the merged `reviewer` and the two separate review seats.
+    # The templates ask for the merged one as `solo_review`, so it is derived; written in vars.json
+    # it says nothing more.
+    out.discard("solo_review")
+    if "purpose_code" in out and "split_review" not in out:
+        out.add("solo_review")
     return out
+
 
 # A per-module CLAUDE.md is read whenever a file in that module is, so it is paid for on every
 # such read. It carries the owner, the scope, local invariants and local commands - nothing the
@@ -199,12 +212,12 @@ def module_problems(modules: object) -> list[str]:
     if modules is None:
         return []
     if not isinstance(modules, list):
-        return ['"modules" must be a list of {"path", "owner", ...} objects']
+        return ['"modules" must be a list of {"path", ...} objects']
     out: list[str] = []
     for i, m in enumerate(modules):
         path = str(m.get("path", "")).replace("\\", "/").strip("/") if isinstance(m, dict) else ""
-        if not path or not m.get("owner"):
-            out.append(f"modules[{i}] needs a non-empty \"path\" and \"owner\"")
+        if not path:
+            out.append(f"modules[{i}] needs a non-empty \"path\"")
         elif path.startswith(("/", "~")) or ":" in path or ".." in path.split("/") \
                 or path.split("/")[0] in (".claude", ".git", "docs"):
             out.append(f"modules[{i}].path `{path}` must be a relative module path inside the repo, "
@@ -217,7 +230,7 @@ def render_module_claude(template: str, module: dict, flags: set[str]) -> str:
     values = {
         "MODULE_NAME": str(module.get("name") or path.rsplit("/", 1)[-1]),
         "MODULE_PATH": path + "/",
-        "MODULE_OWNER": str(module["owner"]),
+        "MODULE_OWNER": str(module.get("owner") or "main session"),  # no dev seat by default
         "MODULE_INVARIANTS": str(module.get("invariants") or "- None recorded yet. Add one when a "
                                  "rule holds here and nowhere else."),
         "MODULE_COMMANDS": str(module.get("commands") or "- The root commands apply unchanged."),
@@ -320,6 +333,11 @@ def validate_flags(raw: set[str]) -> list[str]:
             problems.append(f"{', '.join(stray)} describe code, but the purpose set "
                             f"({', '.join(sorted(flags & set(PURPOSE_FLAGS)))}) has no "
                             "'purpose_code'. Add 'purpose_code' for a mixed repo, or drop them.")
+    if "merge_gate" in flags and "team_pack" not in flags:
+        problems.append("'merge_gate' requires 'team_pack': merge-manager is a seat of the opt-in "
+                        "team pack. Add 'team_pack', or drop 'merge_gate' - without the seat the "
+                        "user merges. Moving an older harness to the lean roster: remove it from "
+                        "vars.json and run with --prune team_pack,merge_gate.")
     if "gh_sync" in flags and "pr_cli" not in flags:
         problems.append("'gh_sync' requires 'pr_cli': GitHub Projects sync is offered only on "
                         "GitHub with gh installed and authenticated.")
@@ -336,30 +354,6 @@ def validate_flags(raw: set[str]) -> list[str]:
         problems.append("'ci_deploy' requires 'ci_github': the manual deploy workflow is a "
                         "GitHub Actions workflow_dispatch job.")
     return problems
-
-
-def same_content(existing: bytes, payload: bytes) -> bool:
-    """True when an installed file already says what the asset says, whatever the line endings.
-
-    This decides KEPT vs CONFLICT, and a byte comparison gets it wrong in the one situation that
-    matters most: updating an existing harness to a newer skill version. `.gitattributes` checks
-    this repo's text out NATIVE, so a skill cloned on Windows holds CRLF while the same skill in
-    WSL, in CI, or in a zip holds LF. Bootstrap from one and update from the other and every single
-    text asset differs by a byte per line - the run reports a wall of conflicts, none of them real,
-    and the seven files that DID change are buried in it. A reconciliation queue nobody can read is
-    a reconciliation queue nobody works.
-
-    Only newlines are forgiven. A file the user edited still conflicts, and binary assets are
-    compared byte for byte: a decode failure means "not text", where one differing byte is a real
-    difference.
-    """
-    if existing == payload:
-        return True
-    try:
-        return (existing.decode("utf-8").replace("\r\n", "\n")
-                == payload.decode("utf-8").replace("\r\n", "\n"))
-    except UnicodeDecodeError:
-        return False
 
 
 # A command variable the intake left unset ("none", "none (manual)", "-", "n/a", or empty).
@@ -403,89 +397,147 @@ def wanted(entry: dict, flags: set[str]) -> bool:
     return True
 
 
-def render_payload(entry: dict, assets: Path, flags: set[str], variables: dict) -> bytes:
-    """-> the bytes the scaffolder writes for `entry` under `flags` (the plan loop's rendering)."""
+def finish(dest_rel: str, body: str) -> str:
+    """The one rendering step that is not template syntax."""
+    return drop_unset_commands(body) if dest_rel == ".claude/settings.json" else body
+
+
+def render_payload(entry: dict, assets: Path, flags: set[str], variables: dict,
+                   dest_rel: str) -> tuple[bytes, set[str]]:
+    """-> (the bytes the scaffolder writes for `entry` under `flags`, the variables it lacks)."""
     src = assets / entry["src"]
+    if not src.is_file():
+        raise ScaffoldError(f"manifest points at a missing asset: {src}")
     if not entry.get("subst", True):
-        return verbatim_payload(src)
-    body = resolve_blocks(src.read_text(encoding="utf-8"), flags)
-    body, _ = substitute(body, variables, entry["src"])
-    if entry["dest"].replace("\\", "/") == ".claude/settings.json":
-        body = drop_unset_commands(body)
-    return body.encode("utf-8")
+        return verbatim_payload(src), set()
+    try:
+        raw = src.read_text(encoding="utf-8")
+    except UnicodeDecodeError as e:
+        raise ScaffoldError(f"asset {entry['src']} is not UTF-8 text ({e.reason} at byte "
+                            f"{e.start}); mark it \"subst\": false to copy it verbatim")
+    body, missing = substitute(resolve_blocks(raw, flags), variables, entry["src"])
+    return (body if missing else finish(dest_rel, body)).encode("utf-8"), missing
 
 
-def prune(args: argparse.Namespace, assets: Path, manifest: list[dict], variables: dict,
-          raw_flags: set[str], target: Path) -> int:
-    """Turn flags off in an existing harness: `--prune gh_sync,gh_sync_ci`, run after the flags
-    were removed from vars.json. A file only those flags installed is deleted when it is exactly
-    what the scaffolder wrote; a file whose gated blocks change is re-rendered when it is exactly
-    what the scaffolder wrote. Anything edited since is reported as CONFLICT and left alone.
-    Honours --dry-run and --only."""
-    listed = {f.strip().lower() for f in args.prune.split(",") if f.strip()}
+# Files an earlier version installed that this one no longer ships: path -> why. The scaffolder
+# never deletes them: the user may have edited the file, and commands or hooks they edited may
+# still call it. Each run reports what is left and who still names it.
+RETIRED = {
+    ".claude/scripts/harness-graph.py":
+        "`harness-view scan` is now the only writer of .claude/state/harness-graph.json, and no "
+        "shipped file reads that graph",
+}
+# Where a mention of a retired file can live: what the AI tools load as instructions or run.
+RETIRED_SEARCH = (".claude", ".cursor", ".codex", "AGENTS.md", "CLAUDE.md")
+
+
+def retired_report(target: Path) -> list[str]:
+    """-> the lines telling the user what a retired file left behind ([] when nothing did)."""
+    out: list[str] = []
+    for rel, why in RETIRED.items():
+        stem = rel.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+        users: list[str] = []
+        for top in RETIRED_SEARCH:
+            base = target / top
+            files = [base] if base.is_file() else sorted(base.rglob("*")) if base.is_dir() else []
+            for f in files:
+                name = f.relative_to(target).as_posix()
+                # state/ is run history and derived files, worktrees/ holds other checkouts, and
+                # references/ is data harness-view reads (its graph-write operation names the
+                # graph file it writes).
+                if name == rel or name.startswith((".claude/state/", ".claude/worktrees/",
+                                                   ".claude/references/")):
+                    continue
+                if f.is_file() and stem.encode() in f.read_bytes():
+                    users.append(name)
+        present = (target / rel).is_file()
+        if not present and not users:
+            continue
+        out.append(f"  {rel}: {'still here' if present else 'already deleted'} - {why}.")
+        if users:
+            out.append(f"    still named by: {', '.join(users)}")
+            out.append("    Merge the new version of each (see CONFLICT above), or drop the lines.")
+        if present:
+            out.append("    Nothing was deleted. Delete it, and any .claude/state/harness-graph.json "
+                       "you do not use with harness-view, once nothing names it.")
+    return out
+
+
+def pruned_flags(given: str, written: set[str]) -> set[str]:
+    """-> the flags --prune names. Raises when one is unknown or still in vars.json."""
+    listed = {f.strip().lower() for f in given.split(",") if f.strip()}
     unknown = sorted(listed - KNOWN_FLAGS)
     if unknown:
-        print(f"FAIL: --prune names unknown flag(s): {', '.join(unknown)}", file=sys.stderr)
-        return 1
-    still = sorted(listed & raw_flags)
+        raise ScaffoldError(f"--prune names unknown flag(s): {', '.join(unknown)}")
+    still = sorted(listed & written)
     if still:
-        print(f"FAIL: {', '.join(still)} still set in vars.json; remove the flag(s) first, then "
-              "prune what they installed.", file=sys.stderr)
-        return 1
-    on, off = effective_flags(raw_flags | listed), effective_flags(raw_flags)
-    removed: list[str] = []
-    updated: list[str] = []
-    conflicts: list[str] = []
-    for entry in manifest:
-        if args.only and not entry["src"].startswith(args.only):
-            continue
-        if not wanted(entry, on):
-            continue
-        dest_rel, missing = substitute(entry["dest"], variables, entry["src"])
-        dest = target / dest_rel
-        if missing or not within(dest, target) or not dest.is_file():
-            continue
-        existing = dest.read_bytes()
-        before = render_payload(entry, assets, on, variables)
-        if not wanted(entry, off):
-            if same_content(existing, before):
-                if entry.get("teardown"):
-                    r = subprocess.run([sys.executable, str(dest), *entry["teardown"], "--target",
-                                        str(target)] + (["--dry-run"] if args.dry_run else []),
-                                       capture_output=True, text=True, encoding="utf-8",
-                                       errors="replace")
-                    for line in (r.stdout + r.stderr).splitlines():
-                        print(f"  {dest_rel}: {line.strip()}")
-                    if r.returncode != 0:
-                        conflicts.append(dest_rel)
-                        continue
-                removed.append(dest_rel)
-                if not args.dry_run:
-                    dest.unlink()
-            else:
-                conflicts.append(dest_rel)
-            continue
-        after = render_payload(entry, assets, off, variables)
-        if same_content(before, after) or same_content(existing, after):
-            continue
-        if same_content(existing, before):
-            updated.append(dest_rel)
-            if not args.dry_run:
-                fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=".prune-", suffix=".tmp")
-                with os.fdopen(fd, "wb") as f:
-                    f.write(after)
-                os.chmod(tmp, stat.S_IMODE(dest.stat().st_mode))
-                os.replace(tmp, dest)
-        else:
-            conflicts.append(dest_rel)
-    verb = "would be " if args.dry_run else ""
-    for label, items in (("REMOVED", removed), ("UPDATED", updated), ("CONFLICT", conflicts)):
-        for rel in items:
-            print(f"  {label:<8} {rel}")
-    print(f"prune {', '.join(sorted(listed))}: {len(removed)} {verb}removed, {len(updated)} "
-          f"{verb}re-rendered, {len(conflicts)} conflict(s) left for you"
-          + (" - each differs from what the scaffolder wrote" if conflicts else ""))
-    return 0
+        raise ScaffoldError(f"{', '.join(still)} still set in vars.json; remove the flag(s) first, "
+                            "then prune what they installed.")
+    return listed
+
+
+def teardown(entry: dict, dest: Path, target: Path, dry_run: bool) -> bool:
+    """Before a script goes, let it remove the runtime state it wrote. -> whether it could."""
+    r = subprocess.run([sys.executable, str(dest), *entry["teardown"], "--target", str(target)]
+                       + (["--dry-run"] if dry_run else []),
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    for line in (r.stdout + r.stderr).splitlines():
+        print(f"  {dest.name}: {line.strip()}")
+    return r.returncode == 0
+
+
+def values_hint(was: dict[str, str], now: dict, files: set[str]) -> str:
+    """What to do about files that differ from the old release's text only in a value."""
+    if not files:
+        return ""
+    def say(v: str) -> str:
+        return f"a block of {len(v.splitlines())} lines" if "\n" in v else f"`{v}`"
+    return "\n".join(
+        ["  Nobody needs to have edited these files. They are what the earlier release wrote, with",
+         "  other values than vars.json holds now:"]
+        + [f"    {k}: {say(v)} in the files, {say(str(now.get(k, '')))} in vars.json"
+           for k, v in sorted(was.items())]
+        + [f"    in {f}" for f in sorted(files)]
+        + ["  If you changed vars.json since the last run: put the old values back, run once so the",
+           "  files get a record, then change them and run again. If you changed the files by hand,",
+           "  change vars.json to match. Delete none of them for this."])
+
+
+def refuse_move(found: list, rows: list[str], leaving: list[str], edited: dict[str, str],
+                command: str, recorded: bool, hint: str) -> None:
+    """The plan would not end in a harness that hangs together: say what to resolve, in order."""
+    print("\nNOTHING CHANGED. This move would leave a harness whose parts do not agree. Resolve "
+          "these, then run the same command again:")
+    if hint:
+        print(f"\n  First, before anything below:\n{hint}")
+    if rows:
+        print("\n  Rows in vars.json (ROUTING_TABLE / AGENT_ROSTER_TABLE) that name a seat the new "
+              "roster does not have. Name who does the work now:")
+        for row in rows:
+            print(f"    {row}")
+        if not recorded:
+            print(f"    First run `{command}` once as vars.json is now, so the files get a record; "
+                  "after that a changed row is not taken for your edit.")
+    if leaving:
+        print("\n  Files you edited that the new roster does not have. Copy what you added to where "
+              "it belongs (reference/roster.md, \"Where a folded seat's work went\"), then delete each:")
+        for rel in sorted(leaving):
+            print(f"    git rm {rel}")
+    named = {f.file for f in found}
+    for rel in sorted(edited.keys() & named):
+        print(f"\n  {rel} differs from what the scaffolder wrote, so it was not replaced. Change "
+              "these lines by hand:")
+        for f in found:
+            if f.file == rel:
+                print(f"    {rel}:{f.line or 1} {f.message}")
+        print(f"    or take the shipped text:  {command} --only {edited[rel]} --force")
+    rest = [f for f in found if f.file not in edited and f.file not in leaving]
+    if rest:
+        print("\n  What harness-check would report as well:")
+        for f in rest:
+            where = (" (the ROUTING_TABLE of vars.json, which that file is written from)"
+                     if f.check == "routing" and f.file == "AGENTS.md" else "")
+            print(f"    {f.file or '-'}:{f.line or 1} {f.message} - {f.fix}{where}")
 
 
 def main() -> int:
@@ -535,6 +587,23 @@ def main() -> int:
     if not isinstance(raw, list) or not all(isinstance(f, str) for f in raw):
         raise ScaffoldError(f'{args.vars}: "flags" must be a list of strings')
     raw_flags: set[str] = {f.lower() for f in raw}
+    target = args.target.resolve()
+    record = Record(target, SKILL, skill_version(assets))
+    if record.refusal():
+        print(record.refusal(), file=sys.stderr)
+        return 1
+    if record.unreadable:
+        print(f"WARNING: {record.note()}")
+    # The roster the harness was built with. A roster flag it has and vars.json lacks is kept:
+    # seats leave only with --prune.
+    given = set(raw_flags)
+    pruning = pruned_flags(args.prune or "", given)
+    before = roster.previous_roster(target, record.flags)
+    if "team_pack" in pruning:           # lean is one reviewer and no merge seat, unless
+        pruning |= (before or set()) - given                             # vars.json asks
+    kept_roster = (before or set()) - given - pruning
+    raw_flags = (given | kept_roster) - {"solo_review"}
+    moving = before is not None and before != raw_flags & roster.ROSTER_FLAGS
 
     problems = validate_flags(raw_flags)
     if problems:
@@ -546,6 +615,19 @@ def main() -> int:
 
     # HOOK_RUNNER / HOOK_EXT are derived from the OS flag (see docstring). The flag as written:
     # mixed_os adds the other one to `flags`, and the registration then goes through the launcher.
+    if "solo_review" in given:
+        print("Note: `solo_review` does nothing since 2.0 and can go: one merged reviewer is the "
+              "default, and `split_review` asks for two.")
+    if kept_roster:
+        names = ", ".join(f"`{f}`" for f in sorted(kept_roster))
+        prune_arg = ("team_pack" if "team_pack" in kept_roster else ",".join(sorted(kept_roster)))
+        if "merge_gate" in given:
+            prune_arg += ",merge_gate"
+        print(f"Roster kept: this harness was built with {names}, which vars.json does not say, so "
+              f"this run treats it as set and changes no seat. Add {names} to its flags to record "
+              "that. To move to the lean roster (one reviewer) instead, "
+              + ("remove `merge_gate` from vars.json and " if "merge_gate" in given else "")
+              + f"run again with `--prune {prune_arg}`.")
     os_flag = "windows" if "windows" in raw_flags else "posix"
     runner_flag = "mixed_os" if "mixed_os" in flags else os_flag
     for key, derived in OS_DERIVED[runner_flag].items():
@@ -566,7 +648,6 @@ def main() -> int:
     except (ValueError, KeyError, TypeError) as e:
         raise ScaffoldError(f"{manifest_path} is not a valid manifest: {type(e).__name__}: {e}")
 
-    target = args.target.resolve()
     if "gh_sync" in flags and variables.get("GIT_PLATFORM", "GitHub") != "GitHub":
         print(f"FAIL: 'gh_sync' mirrors the board to GitHub Projects, but GIT_PLATFORM is "
               f"{variables.get('GIT_PLATFORM')!r}.", file=sys.stderr)
@@ -580,8 +661,63 @@ def main() -> int:
         print("FAIL: 'ci_deploy' renders a manual deploy workflow, but DEPLOY_CMD is unset "
               f"({variables.get('DEPLOY_CMD')!r}).", file=sys.stderr)
         return 1
-    if args.prune:
-        return prune(args, assets, manifest, variables, raw_flags, target)
+    # What the harness on disk was installed under, and who may be on the roster after this run.
+    on = effective_flags((raw_flags - roster.ROSTER_FLAGS) | (before or set()) | pruning)
+    old_flags = (effective_flags(record.flags - DERIVED_FLAGS) if record.flags is not None
+                 else on if before is not None else set())
+
+    def leaves(entry: dict) -> bool:
+        """Did a flag this run turns off, or a roster it moves away from, install this entry?"""
+        return (bool(args.prune) or moving) and wanted(entry, on) and not wanted(entry, flags)
+
+    shipped = {Path(e["src"]).stem: e for e in manifest if e["src"].startswith("claude/agents/")}
+    have = roster.seat_files(target)
+    active = roster.seat_files(target, parked=False)
+
+    def no_entry(seat: str) -> bool:
+        """Did an earlier run find this seat gone? (Only a full run's record can say.)"""
+        return record.flags is not None and record_key(shipped[seat]["dest"]) not in record.files
+
+    # A seat that was already on this roster and is not there was retired by the team. With no
+    # active seat at all the folder was lost: what was there last comes back, and a review seat in
+    # any case, because a harness must not lose its gate that way.
+    retired_seats = {s for s, e in shipped.items() if wanted(e, flags) and wanted(e, old_flags)
+                     and s not in have and args.only != e["src"] and (active or no_entry(s))}
+    if not active and not any(s in have or wanted(e, flags) and s not in retired_seats
+                              for s, e in shipped.items() if s in roster.REVIEW_SEATS):
+        retired_seats -= set(roster.REVIEW_SEATS)
+    absent = {s for s, e in shipped.items()
+              if s in retired_seats or not wanted(e, flags) and (s not in have or leaves(e))}
+    gate = tuple(s for s in roster.REVIEW_SEATS if s not in absent)
+    as_given = dict(variables)
+    table_rows: list[str] = []
+    for key, fit in (("AGENT_ROSTER_TABLE", roster.roster_table),
+                     ("ROUTING_TABLE", roster.routing_table)):
+        if key in variables:
+            text = str(variables[key])
+            variables[key], unclear = fit(text, absent, gate)
+            table_rows += unclear
+            if variables[key] != text:
+                print(f"{key}: rows that name a seat this roster does not have were rewritten "
+                      "for the generated files (vars.json is unchanged).")
+
+    known: dict[str, set[str]] | None = None
+
+    def ours(entry: dict, rel: str, data: bytes) -> bool:
+        """Is `data` what a scaffolder wrote? By the record; for a file it has no entry for, by
+        rendering what the last 1.x release, or this one under the flags before, would write."""
+        nonlocal known
+        wrote = record.wrote(rel, data)
+        if wrote is not None:
+            return wrote
+        if known is None:
+            known = roster.baseline_digests(assets, given | pruning | (before or set()),
+                                            as_given, target, wanted,
+                                            finish)
+        sha = digest(data)
+        return sha in known.get(record_key(rel), ()) or (
+            wanted(entry, on) and sha == digest(
+                render_payload(entry, assets, on, as_given, rel)[0]))
 
     # harness-toggle.py quarantines items and lists them here; a re-run must
     # not resurrect them. The `from` paths are dest-relative by contract.
@@ -589,7 +725,7 @@ def main() -> int:
     # is committed, so a hostile or corrupted entry naming settings.json or a
     # root file must never silently withhold that asset from a scaffold.
     TOGGLE_PREFIX = {"rule": ".claude/rules/", "command": ".claude/commands/",
-                     "hook": ".claude/hooks/"}
+                     "hook": ".claude/hooks/", "agent": ".claude/agents/"}
     disabled_dests: set[str] = set()
     dj = target / ".claude" / "disabled.json"
     if dj.is_file():
@@ -604,7 +740,7 @@ def main() -> int:
                         or ".." in frm or "/" in frm[len(prefix):]):
                     print(f"  [warn] disabled.json entry ignored (kind "
                           f"`{kind}`, from `{frm}`): only rules, commands, "
-                          "and hooks inside their own .claude/ directories "
+                          "hooks and seats inside their own .claude/ directories "
                           "can be disabled.", file=sys.stderr)
                     continue
                 disabled_dests.add(frm)
@@ -645,6 +781,17 @@ def main() -> int:
     parked: list[str] = []
     park_entries: list[dict] = []
     added: list[str] = []
+    restored: list[str] = []            # written before, deleted since
+    updated: list[str] = []
+    removed: list[str] = []
+    yours: list[str] = []
+    left_behind: dict[str, str] = {}
+    unparked: set[str] = set()          # parked files that go, with their ledger entry
+    stays_parked: set[str] = set()      # parked and edited: it stays where it is
+    undecided: dict[str, bytes] = {}    # every conflict, as it is on disk
+    leaving: list[str] = []             # edited, and the flags no longer install it
+    edited: dict[str, str] = {}         # every other conflict -> its asset
+    torn_down: list[tuple[dict, Path]] = []
     kept: list[str] = []
     conflicts: list[str] = []
     merged: list[str] = []
@@ -658,11 +805,36 @@ def main() -> int:
             continue
         if not wanted(entry, flags):
             skipped.append(src_rel)
+            rel, missing = substitute(entry["dest"], variables, src_rel)
+            dest = target / rel
+            parked_at = target / rel.replace(".claude/", ".claude/disabled/", 1)
+            if not missing and not dest.is_file() and rel in disabled_dests and leaves(entry):
+                dest = parked_at
+            if missing or not within(dest, target) or not dest.is_file():
+                continue
+            if not leaves(entry):
+                if record.wrote(rel, dest.read_bytes()):
+                    left_behind[rel] = ",".join(sorted(set(entry.get("when") or ()) - flags))
+                continue
+            if dest.is_symlink() or not ours(entry, rel, dest.read_bytes()):
+                leaving.append(rel)
+                if dest == parked_at:            # out of use, so it stands in nobody's way
+                    stays_parked.add(rel)
+                conflicts.append(rel)
+                undecided[rel] = dest.read_bytes()
+                continue
+            else:
+                plan.append(Planned(rel, dest, None, False))
+                removed.append(rel + (" (parked)" if dest == parked_at else ""))
+                if dest == parked_at:
+                    unparked.add(rel)
+                if entry.get("teardown"):
+                    torn_down.append((entry, dest))
+            record.drop(rel)
             continue
-
-        src = assets / src_rel
-        if not src.is_file():
-            raise ScaffoldError(f"manifest points at a missing asset: {src}")
+        if src_rel.startswith("claude/agents/") and Path(src_rel).stem in retired_seats:
+            record.drop(entry["dest"])
+            continue
 
         # The destination may be parameterised, and a placeholder left in a PATH is the same
         # failure as one left in a body: it used to be discarded here and written as a file
@@ -688,54 +860,56 @@ def main() -> int:
         if not claim(dest, dest_rel, src_rel):
             continue
 
-        do_subst = entry.get("subst", True)
-
-        if do_subst:
-            try:
-                raw = src.read_text(encoding="utf-8")
-            except UnicodeDecodeError as e:
-                raise ScaffoldError(f"asset {src_rel} is not UTF-8 text ({e.reason} at byte "
-                                    f"{e.start}); mark it \"subst\": false to copy it verbatim")
-            body = resolve_blocks(raw, flags)
-            body, missing = substitute(body, variables, src_rel)
-            if missing:
-                all_missing.setdefault(src_rel, set()).update(missing)
-            if dest_rel.replace("\\", "/") == ".claude/settings.json" and not missing:
-                body = drop_unset_commands(body)
-            payload = body.encode("utf-8")
-        else:
-            payload = verbatim_payload(src)
+        dest_rel = dest_rel.replace("\\", "/")
+        payload, missing = render_payload(entry, assets, flags, variables, dest_rel)
+        if missing:
+            all_missing.setdefault(src_rel, set()).update(missing)
 
         if dest.exists():
             existing = dest.read_bytes()
-            if same_content(existing, payload):
+            if digest(existing) == digest(payload):
                 kept.append(dest_rel)
+                record.put(dest_rel, payload)
                 continue
-            if dest_rel.replace("\\", "/") == ".claude/settings.json" and not args.force:
-                # A settings.json the user edited is never replaced, but a hook this skill version
-                # ships must still get registered, or /harness-update installs a hook nothing
-                # calls. Registrations are ADDED; nothing the user wrote is changed or removed.
-                stems = {d.rsplit("/", 1)[-1].rsplit(".", 1)[0] for d in disabled_dests
-                         if d.startswith(".claude/hooks/")}
-                result = merge_hook_registrations(existing, payload, stems)
-                if result is not None:
-                    new_bytes, added_regs = result
-                    plan.append(Planned(dest_rel, dest, new_bytes, False))
-                    merged.append(f"{dest_rel}: registered {', '.join(added_regs)}")
-            conflicts.append(dest_rel)
-            if not args.force:
+            # A link is the user's arrangement: replacing it would undo that, writing through it
+            # would change a file nobody named.
+            mine = not dest.is_symlink() and ours(entry, dest_rel, existing)
+            if not mine and not args.force:
+                if dest_rel == ".claude/settings.json":
+                    # A settings.json the user edited is never replaced, but a hook this version
+                    # ships must still get registered, or /harness-update installs a hook nothing
+                    # calls. Registrations are ADDED; nothing the user wrote is changed or removed.
+                    stems = {d.rsplit("/", 1)[-1].rsplit(".", 1)[0] for d in disabled_dests
+                             if d.startswith(".claude/hooks/")}
+                    result = merge_hook_registrations(existing, payload, stems)
+                    if result is not None:
+                        new_bytes, added_regs = result
+                        plan.append(Planned(dest_rel, dest, new_bytes, False))
+                        merged.append(f"{dest_rel}: registered {', '.join(added_regs)}")
+                if record.wrote(dest_rel, payload):
+                    yours.append(dest_rel)      # edited, and nothing new was shipped since
+                else:
+                    conflicts.append(dest_rel)
+                    edited[dest_rel] = src_rel
+                    undecided[dest_rel] = existing
                 continue
+            (updated if mine else conflicts).append(dest_rel)
+            plan.append(Planned(dest_rel, dest, payload, bool(entry.get("exec"))))
+            record.put(dest_rel, payload)
+            continue
 
+        (added if record.wrote(dest_rel, b"") is None else restored).append(dest_rel)
+        record.put(dest_rel, payload)
         plan.append(Planned(dest_rel, dest, payload, bool(entry.get("exec"))))
-        added.append(dest_rel)
 
     # ---- opt-in hooks: the ledger entry harness-toggle.py enables them from ----
-    if park_entries:
+    if park_entries or unparked:
         ledger = json.loads(dj.read_text(encoding="utf-8")) if dj.is_file() else {}
-        entries = [e for e in ledger.get("disabled", []) if isinstance(e, dict)]
+        entries = [e for e in ledger.get("disabled", []) if isinstance(e, dict)
+                   and str(e.get("from")).replace("\\", "/") not in unparked]
         have = {(e.get("kind"), e.get("name")) for e in entries}
         new = [e for e in park_entries if (e["kind"], e["name"]) not in have]
-        if new:
+        if new or unparked:
             entries = sorted(entries + new, key=lambda e: (str(e.get("kind")), str(e.get("name"))))
             body = json.dumps({"disabled": entries, "version": 1}, indent=2, sort_keys=True) + "\n"
             # Planned like every other file: staged and applied in the same transaction, so a
@@ -776,6 +950,34 @@ def main() -> int:
         print("Nothing was written.", file=sys.stderr)
         return 1
 
+    # ---- files nobody edited, written from other values than vars.json holds now ----
+    same: set[str] = set()
+    hint = ""
+    unknown = {k: v for k, v in undecided.items() if record.wrote(k, b"") is None}
+    if unknown and not args.force:
+        was, same = roster.other_values(assets, given | pruning | (before or set()), as_given,
+                                        target, wanted, finish, unknown)
+        hint = values_hint(was, as_given, same)
+    doubt = ""
+    if set(unknown) - same and before is not None and not args.force and not record.unreadable:
+        doubt = (f"{'Other' if same else 'These'} files with no record may differ only because "
+                 "a value in vars.json was changed. If so, run once with the old vars.json, then "
+                 "change it.")
+
+    # ---- a change of roster: try the plan on a copy before touching the harness ----
+    if moving and not all_missing and not plan_problems:
+        shown = " ".join(f'"{a}"' if " " in a else a for a in (
+            variables["PY"], sys.argv[0], "--target", str(args.target), "--vars", str(args.vars))
+            ).replace('"py -3"', "py -3")
+        found = sorted(roster.findings_after(plan, target, assets),
+                       key=lambda f: (f.file or "", f.line or 0))
+        if table_rows or found:
+            refuse_move([f for f in found if f.file not in same], table_rows,
+                        [r for r in leaving if r not in same | stays_parked],
+                        {k: v for k, v in edited.items() if k not in same}, shown,
+                        record.flags is not None, "\n".join(x for x in (hint, doubt and f"  {doubt}") if x))
+            return 1
+
     # ---- report -------------------------------------------------------------
     def show(label: str, items: list[str]) -> None:
         if not items:
@@ -786,10 +988,31 @@ def main() -> int:
 
     verb = "WOULD ADD" if args.dry_run else "ADDED"
     show(verb, added)
+    show(("WOULD RESTORE" if args.dry_run else "RESTORED")
+         + " (it was deleted; to keep a rule, command or hook off, use harness-toggle.py)", restored)
+    show(("WOULD UPDATE" if args.dry_run else "UPDATED")
+         + " (still as the scaffolder wrote it, so nothing of yours was in it)", updated)
+    show("WOULD REMOVE" if args.dry_run else "REMOVED (unedited; the flags no longer install it)",
+         removed)
     show("KEPT (already identical)", kept)
+    show("YOURS (edited since it was written, and nothing new to merge)", yours)
     show("MODULE CLAUDE.md KEPT (exists - never overwritten)", module_kept)
-    show("CONFLICT (exists and differs - not written)" if not args.force
-         else "OVERWRITTEN (--force)", conflicts)
+    def why(rel: str) -> str:
+        if rel in leaving:
+            return f"{rel}  - edited, and these flags do not install it: kept"
+        if record.wrote(rel, b"") is None:
+            return f"{rel}  - no record of what was written here, so it may be edited"
+        return f"{rel}  - edited since it was written"
+    if args.force:
+        show("OVERWRITTEN (--force)", [c for c in conflicts if c not in leaving])
+        show("CONFLICT (not deleted)", [why(c) for c in leaving])
+    else:
+        show("CONFLICT (exists and differs - not written)", [why(c) for c in conflicts])
+    show("SEATS LEFT OUT (this harness had dropped them; add one back with --only <asset>)",
+         [f"{s}  - {shipped[s]['src']}" for s in retired_seats if not args.only])
+    show("LEFT BEHIND (unedited, and these flags no longer install it)",
+         [f"{rel}" + (f"  - remove it with --prune {f}" if f else "")
+          for rel, f in left_behind.items()])
     show("DISABLED (respected - listed in .claude/disabled.json, not re-added)",
          disabled_skips)
     show("PARKED (opt-in, off until `harness-toggle.py enable` - recorded in .claude/disabled.json)",
@@ -806,12 +1029,17 @@ def main() -> int:
             print(f"  {src_rel}: {', '.join(sorted(keys))}")
 
     print(
-        f"\nSummary: {len(added)} written, {len(kept)} kept, "
+        f"\nSummary: {len(added) + len(restored)} written, {len(updated)} updated, {len(removed)} removed, "
+        f"{len(kept) + len(yours)} kept, "
         f"{len(conflicts)} conflict, {len(skipped)} skipped by flags"
         + (f", {len(disabled_skips)} disabled (respected)." if disabled_skips
            else ".")
     )
 
+    if hint:
+        print(f"\nOTHER VALUES ({len(same)} of the conflicts):\n{hint}")
+    if doubt and record.flags is None:
+        print(f"\n{doubt}")
     if conflicts and not args.force:
         print(
             "\nCONFLICTS are not an error. Brownfield rule: reconcile them by hand\n"
@@ -829,6 +1057,18 @@ def main() -> int:
               "half-built harness or a settings.json with a raw placeholder in it.")
         return 1
 
+    for entry, dest in torn_down:
+        if not teardown(entry, dest, target, args.dry_run):
+            print(f"\nFAIL: {dest.name} could not remove its own state (above), so nothing "
+                  "else was changed. Fix that and run this again.")
+            return 1
+
+    # ---- the record goes in with the files it describes: one transaction ----
+    # A partial run says nothing about the flags the rest of the harness was installed under.
+    recorded = record.planned(record.flags if args.only else raw_flags)
+    if recorded:
+        plan.append(recorded)
+
     # ---- stage and apply: all of it, or (after a rollback) none of it ----
     if not args.dry_run:
         try:
@@ -837,6 +1077,14 @@ def main() -> int:
             print(f"FAIL: could not write the harness ({type(e).__name__}: {e}). Every file "
                   f"this run had moved into place was rolled back.", file=sys.stderr)
             return 2
+        for f in plan:
+            if f.payload is None:
+                roster.drop_empty_dirs(f.dest, target)
+
+    # After the apply, so a file this run replaced is not named for what it used to say.
+    retired = retired_report(target)
+    if retired:
+        print("\nRETIRED (no longer shipped):\n" + "\n".join(retired))
 
     # Spawn-boundary invariant: exactly one seat (the orchestrator) may hold the Agent tool.
     # A second Agent-holding seat is a second uncontrolled dispatch point - the exact escape the
@@ -877,7 +1125,7 @@ def main() -> int:
             print("\nFAIL: harness-check found links that do not resolve (file:line and the fix "
                   "are above). The files are written; fix the links before relying on them.")
             return 1
-    if "ci" in flags and not args.dry_run and not args.only:
+    if "ci" in flags and not args.dry_run and not args.only and not args.prune:
         return prove_gates(target)
     return 0
 

@@ -1,0 +1,67 @@
+// Settings, Activity section (slice C3, ADR 0005): the repositories with activity on, each with
+// a way to turn it off (which deletes what was kept), and the open repository's text switch.
+// Filled from hv_core::view::activity.
+
+import { Switch } from "std-widgets.slint";
+import { Theme } from "../common/theme.slint";
+import { SettingsCard } from "../common/card.slint";
+import { Btn } from "../common/button.slint";
+import { WindowSize } from "../globals.slint";
+
+export struct ActRepo {
+    id: string,
+    path: string,
+    current: bool,
+}
+
+export global SettingsActivityState {
+    in property <bool> ready;
+    in property <[ActRepo]> repos;
+    // Activity is on for the open repository.
+    in property <bool> enabled;
+    in-out property <bool> show-text;
+    callback revoke(string);
+    callback set-text(bool);
+}
+
+export component SettingsActivitySection inherits VerticalLayout {
+    property <bool> stack: WindowSize.width < 760px;
+    spacing: 8px;
+    Text {
+        text: @tr("Activity");
+        font-size: 16px;
+        font-weight: 600;
+    }
+    SettingsCard {
+        stacked: root.stack;
+        icon: @image-url("../icons/document-text.svg");
+        header: @tr("Show a task's words on request");
+        description: SettingsActivityState.enabled
+            ? @tr("For the open repository: the Activity page can show the task an agent was given, read from the transcript when you ask and never kept.")
+            : @tr("Turn on activity for the open repository first, on the Activity page.");
+        Switch {
+            checked <=> SettingsActivityState.show-text;
+            enabled: SettingsActivityState.enabled;
+            accessible-label: @tr("Show a task's words on request");
+            toggled => { SettingsActivityState.set-text(self.checked); }
+        }
+    }
+    if SettingsActivityState.repos.length == 0: SettingsCard {
+        stacked: root.stack;
+        icon: @image-url("../icons/bolt.svg");
+        header: @tr("No repository has activity on");
+        description: @tr("Activity is off until you turn it on for a repository on its Activity page.");
+    }
+    for r in SettingsActivityState.repos: SettingsCard {
+        stacked: root.stack;
+        icon: @image-url("../icons/bolt.svg");
+        header: r.current ? @tr("Activity on (open now)") : @tr("Activity on");
+        description: r.path;
+        Btn {
+            icon: @image-url("../icons/no-symbol.svg");
+            text: @tr("Turn off");
+            tip: @tr("Stops reading and deletes what was kept for this repository");
+            clicked => { SettingsActivityState.revoke(r.id); }
+        }
+    }
+}

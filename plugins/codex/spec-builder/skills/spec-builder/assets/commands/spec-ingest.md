@@ -43,11 +43,12 @@ Procedure:
 5. **Ripple to the harness** (only where the target repo has one):
    - Glossary changes -> `docs/context/glossary.md` (seeded copy) so the DDD ubiquitous language
      stays true; a renamed term is a conflict, not a merge.
-   - FR added/changed -> the owning dev agent's `description:` FR list and the orchestrator's
-     routing awareness; a new FR with no owning module goes to the board as a Pending task, not
-     silently into a seat. In module form the owner is the dev agent that owns
-     `docs/specs/modules/<module>/`.
-   - Business rules -> `docs/context/business-rules.md` and note for `spec-guardian`.
+   - FR added/changed -> the owning row of the `AGENTS.md` routing table, and the owning dev agent's
+     `description:` FR list where the harness has dev agents; a new FR with no owning module goes to
+     the board as a Pending task, not silently into a row. In module form the owner is the one that
+     owns `docs/specs/modules/<module>/`.
+   - Business rules -> `docs/context/business-rules.md`; the spec check of `/review-changes` reads
+     it.
    - Then check traceability: `python .claude/scripts/docs-graph.py --check`. The orphan IDs it
      prints are the ingest's loose ends - list them.
    - Show what is already settled before asking anything: `python .claude/scripts/spec-check.py

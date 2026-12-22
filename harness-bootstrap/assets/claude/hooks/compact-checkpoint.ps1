@@ -15,6 +15,11 @@
 #
 # Contract: reads the PreCompact JSON payload on stdin. Always exit 0.
 
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.ps1).
+if ([IO.File]::Exists("$PSScriptRoot/../state/hook-log.on") -and [IO.File]::Exists("$PSScriptRoot/lib/hook-log.ps1")) {
+    . "$PSScriptRoot/lib/hook-log.ps1"; Invoke-HookLog $PSCommandPath
+}
+
 try {
     $raw = [Console]::In.ReadToEnd()
     $payload = if ($raw) { $raw | ConvertFrom-Json } else { $null }

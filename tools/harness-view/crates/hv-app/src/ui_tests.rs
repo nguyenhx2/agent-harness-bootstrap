@@ -1,0 +1,419 @@
+//! UI behaviour tests on Slint's headless testing backend: the real window, wired the way the
+//! app wires it, with the worker replaced by a channel the test reads. Each test drives the UI
+//! the way a user or the worker would and checks what reached hv-core or the screen.
+
+use crate::pages::{self, editors, Ctx};
+use crate::worker::{Cmd, Out};
+use crate::{AppWindow, ConfirmDialogState, Dialogs, EditorState};
+use hv_core::view::editors::{Msg, Open, View};
+use hv_core::view::text::unbroken;
+use hv_core::view::{Built, Msg as PageMsg};
+use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+use slint::platform::{Key, WindowEvent};
+use slint::{ComponentHandle, Model};
+use std::cell::Cell;
+use std::sync::mpsc::{channel, Receiver};
+
+thread_local! {
+    static BACKEND: Cell<bool> = const { Cell::new(false) };
+}
+
+/// The window, wired as app.rs wires it, and what it sends to the worker. Wiring reads the
+/// config (the Skills page does), so the window lives in a sandbox: without one, the test passed
+/// only while another test happened to hold a sandbox. Bind the sandbox first so it drops last.
+fn window() -> (hv_core::testkit::Sandbox, AppWindow, Receiver<Cmd>) {
+    let sb = hv_core::testkit::Sandbox::new();
+    if !BACKEND.with(|b| b.replace(true)) {
+        i_slint_backend_testing::init_no_event_loop();
+    }
+    let ui = AppWindow::new().unwrap();
+    let (tx, rx) = channel();
+    pages::wire(&ui, &Ctx { tx });
+    crate::confirm::wire(&ui);
+    ui.show().unwrap();
+    (sb, ui, rx)
+}
+
+fn editors_preset(name: &str) -> View {
+    match hv_core::view::preset("editors", name).unwrap().into_iter().next() {
+        Some(Built::Editors(v)) => v,
+        _ => panic!("no editors preset {name}"),
+    }
+}
+
+fn apply(ui: &AppWindow, v: View) {
+    crate::state::with(|st| editors::apply(ui, st, v));
+}
+
+fn editor_msgs(rx: &Receiver<Cmd>) -> Vec<Msg> {
+    rx.try_iter()
+        .filter_map(|c| match c {
+            Cmd::Page(PageMsg::Editors(m)) => Some(m),
+            _ => None,
+        })
+        .collect()
+}
+
+fn press(ui: &AppWindow, key: Key) {
+    ui.window().dispatch_event(WindowEvent::KeyPressed { text: key.into() });
+    ui.window().dispatch_event(WindowEvent::KeyReleased { text: key.into() });
+}
+
+/// Whether an element with this accessible role and label is in the window now.
+fn shown(ui: &AppWindow, role: AccessibleRole, label: &str) -> bool {
+    ElementHandle::find_by_accessible_label(ui, label).any(|e| e.accessible_role() == Some(role))
+}
+
+#[test]
+fn esc_on_an_editor_closes_it_in_hv_core_too() {
+    let (_sb, ui, rx) = window();
+    let v = editors_preset("steps");
+    assert_eq!(v.open, Open::Steps);
+    apply(&ui, v);
+    assert_eq!(ui.global::<Dialogs>().get_open(), "steps");
+    // The dialog is in the tree (and took the focus as it was created).
+    assert!(shown(&ui, AccessibleRole::Groupbox, &ui.global::<EditorState>().get_title()));
+    press(&ui, Key::Escape);
+    assert_eq!(ui.global::<Dialogs>().get_open(), "", "Esc did not close the editor");
+    let msgs = editor_msgs(&rx);
+    assert!(msgs.iter().any(|m| matches!(m, Msg::Close)), "Esc closed the dialog but hv-core still holds the edit");
+}
+
+#[test]
+fn the_toggle_asks_in_the_confirm_dialog_and_closes_only_when_hv_core_is_done() {
+    let (_sb, ui, rx) = window();
+    let v = editors_preset("toggle-hard");
+    let t = v.toggle.clone().unwrap();
+    apply(&ui, v.clone());
+    let c = ui.global::<ConfirmDialogState>();
+    assert_eq!(ui.global::<Dialogs>().get_open(), "confirm");
+    assert_eq!(c.get_purpose(), "toggle");
+    let items: Vec<String> = c.get_items().iter().map(|f| f.to_string()).collect();
+    let want: Vec<String> = t.files.iter().map(|f| unbroken(f)).collect();
+    assert!(!want.is_empty());
+    assert_eq!(items, want, "the dialog does not list the files the toggle changes");
+    assert_eq!(c.get_phrase(), t.phrase.as_str(), "a protected item must ask for the phrase");
+
+    // Confirm: the reason and the typed phrase go to hv-core; the dialog waits for its answer.
+    c.set_note("not needed here".into());
+    c.set_typed(t.phrase.as_str().into());
+    c.invoke_accepted();
+    let msgs = editor_msgs(&rx);
+    assert!(msgs.iter().any(|m| matches!(m, Msg::ToggleReason(r) if r == "not needed here")));
+    assert!(msgs.iter().any(|m| matches!(m, Msg::ToggleConfirm(p) if *p == t.phrase)));
+    assert_eq!(ui.global::<Dialogs>().get_open(), "confirm");
+
+    // Refused: the dialog stays, with the reason.
+    let mut failed = v.clone();
+    failed.toggle.as_mut().unwrap().problem = "refused: the file changed".into();
+    apply(&ui, failed);
+    assert_eq!(ui.global::<Dialogs>().get_open(), "confirm", "a failed toggle closed the dialog");
+    assert_eq!(c.get_problem(), "refused: the file changed");
+
+    // Done: hv-core drops the toggle, and the dialog goes with it.
+    let mut done = v.clone();
+    done.toggle = None;
+    apply(&ui, done);
+    assert_eq!(ui.global::<Dialogs>().get_open(), "", "the dialog outlived a finished toggle");
+    assert_eq!(c.get_purpose(), "");
+}
+
+#[test]
+fn a_cancelled_toggle_is_not_reopened_by_a_view_built_before_the_cancel() {
+    let (_sb, ui, rx) = window();
+    let v = editors_preset("toggle-soft");
+    apply(&ui, v.clone());
+    assert_eq!(ui.global::<Dialogs>().get_open(), "confirm");
+    press(&ui, Key::Escape);
+    assert_eq!(ui.global::<Dialogs>().get_open(), "");
+    assert!(editor_msgs(&rx).iter().any(|m| matches!(m, Msg::ToggleCancel)));
+    // The worker had not seen the cancel yet: its view still holds the toggle.
+    apply(&ui, v);
+    assert_eq!(ui.global::<Dialogs>().get_open(), "", "a stale view reopened the cancelled toggle");
+    // Nor does it write its question back into the closed dialog, where the next one would start.
+    let c = ui.global::<ConfirmDialogState>();
+    assert_eq!(c.get_purpose(), "");
+    assert_eq!(c.get_note_label(), "", "a stale view refilled the closed dialog");
+}
+
+#[test]
+fn the_plan_entry_follows_has_plan() {
+    let (_sb, ui, _rx) = window();
+    let opened = |has_plan| Out::Opened { root: "/work/example".into(), name: "example".into(), has_plan };
+    crate::app::handle(&ui, opened(true));
+    assert!(shown(&ui, AccessibleRole::Tab, "Plan"), "a repository with a plan shows no Plan entry");
+    crate::app::handle(&ui, opened(false));
+    assert!(!shown(&ui, AccessibleRole::Tab, "Plan"), "a repository without a plan shows a Plan entry");
+    // The dev presets open the fixture repository, which has a plan.
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "assess", "normal")));
+    assert!(shown(&ui, AccessibleRole::Tab, "Plan"), "a preset hides the Plan entry the fixture has");
+}
+
+/// The update dialog's notes in the middle of a gap: each line sits right under the one before.
+/// The ScrollView stretched short notes to its own height, and the layout shared the spare room
+/// out between the headings and texts.
+#[test]
+fn the_update_notes_have_no_gaps_at_any_width() {
+    let (_sb, ui, _rx) = window();
+    for (w, h) in [(1440.0, 900.0), (1024.0, 768.0), (375.0, 760.0)] {
+        ui.window().set_size(slint::LogicalSize::new(w, h));
+        crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "dialog", "update")));
+        let notes = ui.global::<crate::UpdateDialogState>().get_notes();
+        let blocks: Vec<_> = notes.iter().flat_map(|n| [n.heading, n.text]).filter(|t| !t.is_empty()).collect();
+        assert!(blocks.len() >= 4, "the preset has too few notes to show a gap: {blocks:?}");
+        // The About page behind the dialog shows the same notes; the dialog's come last in the tree.
+        let at: Vec<_> = blocks
+            .iter()
+            .map(|t| {
+                let e = ElementHandle::find_by_accessible_label(&ui, t).last().unwrap_or_else(|| panic!("{t:?} is not shown at {w}"));
+                (e.absolute_position().y, e.size().height)
+            })
+            .collect();
+        for (i, p) in at.windows(2).enumerate() {
+            let gap = p[1].0 - (p[0].0 + p[0].1);
+            assert!((0.0..=12.5).contains(&gap), "{gap} px between {:?} and {:?} at {w} px", blocks[i], blocks[i + 1]);
+        }
+        // Nor may a text itself be stretched: one line of 14 px text is under 24 px tall.
+        assert!(at[0].1 < 24.0, "the first heading is {} px tall at {w} px", at[0].1);
+        ui.global::<Dialogs>().set_open("".into());
+    }
+}
+
+/// A portable copy that cannot save says so on whatever page is open, and Settings shows the mode
+/// and the whole path.
+#[test]
+fn settings_shows_a_portable_copy_and_every_page_its_problem() {
+    let (_sb, ui, _rx) = window();
+    let g = ui.global::<crate::SettingsGeneralState>();
+    let bar = ui.global::<crate::DataFolder>();
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "settings", "normal")));
+    assert_eq!((g.get_portable().as_str(), bar.get_problem().as_str()), ("No", ""));
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "settings", "portable")));
+    assert_eq!((g.get_portable().as_str(), bar.get_problem().as_str()), ("Yes", ""));
+    let path = g.get_data_dir();
+    // Shown with hyphens that do not break a line.
+    assert!(path.replace('\u{2011}', "-").ends_with("-portable/harness-view-data"), "{path}");
+    // Tall enough that the card is not scrolled out of view, where no element is found.
+    for w in [1440.0, 1024.0, 375.0] {
+        ui.window().set_size(slint::LogicalSize::new(w, 1600.0));
+        let e = ElementHandle::find_by_accessible_label(&ui, &path).next().unwrap_or_else(|| panic!("the data folder is not shown in full at {w} px"));
+        assert!(e.absolute_position().x + e.size().width <= w, "the data folder runs out of a {w} px window");
+    }
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "settings", "unwritable")));
+    let said = format!("Nothing can be saved. {}", bar.get_problem());
+    for page in [7, 0, 8] {
+        ui.global::<crate::Nav>().set_page(page);
+        assert!(shown(&ui, AccessibleRole::Text, &said), "page {page} does not say that nothing can be saved");
+    }
+}
+
+#[test]
+fn the_bundled_japanese_catalogue_wraps_between_phrases() {
+    let (_sb, ui, _rx) = window();
+    slint::select_bundled_translation("ja").unwrap();
+    // build.rs bundles the catalogue through hv-core's phrase pass: the nav entry's @tr text
+    // is the katakana word held together, exactly as hv-core's `tr` would give it.
+    let held = hv_core::view::cjk::join("\u{30cf}\u{30fc}\u{30cd}\u{30b9}");
+    assert!(held.contains('\u{2060}'));
+    let found = shown(&ui, AccessibleRole::Tab, &held);
+    slint::select_bundled_translation("").unwrap();
+    assert!(found, "the Harness entry is not {held:?} in the Japanese window");
+}
+
+/// The middle of an element, from the top of the window.
+fn middle(e: &ElementHandle) -> f32 {
+    e.absolute_position().y + e.size().height / 2.0
+}
+
+fn labelled(ui: &AppWindow, role: AccessibleRole, label: &str) -> ElementHandle {
+    ElementHandle::find_by_accessible_label(ui, label).find(|e| e.accessible_role() == Some(role)).unwrap_or_else(|| panic!("no {role:?} {label}"))
+}
+
+#[test]
+fn a_settings_control_is_centred_on_its_card() {
+    let (_sb, ui, _rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "settings", "normal")));
+    for name in ["Language", "Theme", "Renderer"] {
+        let card = middle(&labelled(&ui, AccessibleRole::Groupbox, name));
+        let control = middle(&labelled(&ui, AccessibleRole::Combobox, name));
+        assert!((card - control).abs() < 1.0, "{name}: the control is at {control}, its card's middle at {card}");
+    }
+}
+
+#[test]
+fn a_graph_larger_than_its_panel_says_where_it_goes_on() {
+    let (_sb, ui, _rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1024.0, 768.0));
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "normal")));
+    let g = ui.global::<crate::HarnessState>();
+    let hint = |label: &str| shown(&ui, AccessibleRole::Button, label);
+    let press = |label: &str| labelled(&ui, AccessibleRole::Button, label).invoke_accessible_default_action();
+    let fit = |w: f32, h: f32| {
+        g.set_frame(crate::GraphFrame { w, h, ..Default::default() });
+        g.set_fit_key(g.get_fit_key().wrapping_add(1));
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+    };
+    fit(300.0, 200.0);
+    for label in ["More below", "Back to the top", "More to the right", "Back to the left"] {
+        assert!(!hint(label), "a graph that fits says {label}");
+    }
+    fit(3000.0, 1100.0);
+    assert_eq!((g.get_pan_x(), g.get_pan_y()), (0.0, 0.0), "it does not open at its top left corner");
+    assert!(hint("More below") && hint("More to the right") && !hint("Back to the top") && !hint("Back to the left"));
+    // Page to each end: the hint goes, the way back comes.
+    for _ in 0..5 {
+        if hint("More below") {
+            press("More below");
+        }
+    }
+    assert!(!hint("More below") && hint("Back to the top"), "the bottom cannot be reached");
+    for _ in 0..5 {
+        if hint("Back to the top") {
+            press("Back to the top");
+        }
+    }
+    assert_eq!(g.get_pan_y(), 0.0);
+}
+
+/// Relative luminance and contrast (WCAG 2), with `c` drawn over `ground`.
+fn over(c: slint::Color, ground: slint::Color) -> [f32; 3] {
+    let (c, g) = (c.to_argb_f32(), ground.to_argb_f32());
+    [c.red * c.alpha + g.red * (1.0 - c.alpha), c.green * c.alpha + g.green * (1.0 - c.alpha), c.blue * c.alpha + g.blue * (1.0 - c.alpha)]
+}
+
+fn contrast(a: [f32; 3], b: [f32; 3]) -> f32 {
+    let lum = |c: [f32; 3]| {
+        let l = c.map(|v| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) });
+        0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]
+    };
+    let (a, b) = (lum(a), lum(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+#[test]
+fn message_bars_and_scroll_thumbs_can_be_read_in_both_themes() {
+    let (_sb, ui, _rx) = window();
+    let rgb = slint::Color::from_rgb_u8;
+    for (theme, ground, text) in [("dark", rgb(0x1c, 0x1c, 0x1c), rgb(255, 255, 255)), ("light", rgb(0xfa, 0xfa, 0xfa), rgb(0x1a, 0x1a, 0x1a))] {
+        ui.set_theme(theme.into());
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+        let t = ui.global::<crate::Theme>();
+        assert_eq!(t.get_dark(), theme == "dark", "the theme did not change");
+        for (name, bg, icon) in [
+            ("success", t.get_info_success_bg(), t.get_success()),
+            ("caution", t.get_info_caution_bg(), t.get_caution()),
+            ("critical", t.get_info_critical_bg(), t.get_critical()),
+        ] {
+            let bar = over(bg, ground);
+            assert!(contrast(over(text, ground), bar) >= 7.0, "{theme} {name}: text on the bar");
+            assert!(contrast(over(icon, ground), bar) >= 4.5, "{theme} {name}: icon on the bar {}", contrast(over(icon, ground), bar));
+        }
+        let [r, g, b] = over(t.get_info_success_bg(), ground);
+        assert!(g > r * 1.05 && g > b * 1.05 && (r - b).abs() < 0.06, "{theme}: the success bar is not green: {r} {g} {b}");
+        if theme == "dark" {
+            assert!(contrast(over(t.get_scroll_thumb(), ground), over(ground, ground)) >= 3.0, "the dark scroll thumb");
+        }
+    }
+}
+
+fn harness_msgs(rx: &Receiver<Cmd>) -> Vec<hv_core::view::harness::Msg> {
+    rx.try_iter()
+        .filter_map(|c| match c {
+            Cmd::Page(PageMsg::Harness(m)) => Some(m),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The toolbar's buttons say what they do and do it, and none covers the part of the panel that
+/// nodes are drawn in, at every window size.
+#[test]
+fn the_graph_toolbar_works_and_leaves_the_graph_free() {
+    use hv_core::view::harness::Msg;
+    let (_sb, ui, rx) = window();
+    for (w, h) in [(1440.0, 900.0), (1024.0, 768.0), (375.0, 720.0)] {
+        ui.window().set_size(slint::LogicalSize::new(w, h));
+        crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "normal")));
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+        let bar = labelled(&ui, AccessibleRole::Groupbox, "Graph tools");
+        let (x, y) = (bar.absolute_position().x, bar.absolute_position().y);
+        assert!(x >= 0.0 && x + bar.size().width <= w, "{w}: the toolbar runs from {x} to {}", x + bar.size().width);
+        // A tall graph, paged to its end: the lowest node ends above the toolbar.
+        let g = ui.global::<crate::HarnessState>();
+        g.set_frame(crate::GraphFrame { w: 900.0, h: 1500.0, ..Default::default() });
+        g.set_fit_key(g.get_fit_key().wrapping_add(1));
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+        for _ in 0..9 {
+            if shown(&ui, AccessibleRole::Button, "More below") {
+                labelled(&ui, AccessibleRole::Button, "More below").invoke_accessible_default_action();
+            }
+        }
+        assert!(!shown(&ui, AccessibleRole::Button, "More below") && g.get_pan_y() < 0.0, "{w}: the end was not reached");
+        let top = ElementHandle::find_by_element_type_name(&ui, "GraphCanvas").next().expect("the canvas").absolute_position().y;
+        let end = top + g.get_pan_y() + 1500.0 * g.get_zoom();
+        assert!(end <= y, "{w}: the graph ends at {end}, under the toolbar at {y}");
+    }
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "normal")));
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    let g = ui.global::<crate::HarnessState>();
+    let act = |label: &str| {
+        ElementHandle::find_by_accessible_label(&ui, label).next().unwrap_or_else(|| panic!("no {label}")).invoke_accessible_default_action();
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+    };
+    // From a fitted view: the panel above was paged and resized.
+    act("Fit the graph to the panel, with labels you can read (0)");
+    let zoom = g.get_zoom();
+    act("Zoom in (+)");
+    assert!(g.get_zoom() > zoom);
+    act(&format!("Zoom {}%. Click for 100%", (g.get_zoom() * 100.0).round()));
+    assert!((g.get_zoom() - 1.0).abs() < 0.001);
+    act("Fit the graph to the panel, with labels you can read (0)");
+    assert_eq!(g.get_zoom(), zoom);
+    harness_msgs(&rx);
+    act("Arrange again: put every dragged node back where the arrangement places it");
+    act("Collapse all: fold each type into one card with a count");
+    let sent = harness_msgs(&rx);
+    assert!(matches!(sent[..], [Msg::Arrange, Msg::FoldAll(true)]), "{} messages", sent.len());
+    // Nothing is folded, so there is nothing to expand: the button is off and sends nothing.
+    let expand = labelled(&ui, AccessibleRole::Button, "Expand all: show every node of every type");
+    assert_eq!(expand.accessible_enabled(), Some(false));
+    expand.invoke_accessible_default_action();
+    assert!(harness_msgs(&rx).is_empty());
+    // The menus, by keyboard: down to the second choice, Enter.
+    for (button, want) in [("Arrangement: Organized. Click to choose how the nodes are placed", "hierarchical"), ("Lines: Curved. Click to choose how the links are drawn", "elbow")] {
+        act(button);
+        for key in [Key::DownArrow, Key::DownArrow, Key::Return] {
+            press(&ui, key);
+        }
+        match &harness_msgs(&rx)[..] {
+            [Msg::SetArrangement(a)] | [Msg::SetLines(a)] => assert_eq!(a, want),
+            other => panic!("{button}: {} messages", other.len()),
+        }
+    }
+}
+
+/// The Key opens beside the graph with every row, no text runs out of it, and it closes.
+#[test]
+fn the_key_shows_every_row_in_full() {
+    let (_sb, ui, _rx) = window();
+    let rows = hv_core::view::key::groups();
+    // Tall enough for every row: one that is scrolled out of sight is not in the tree.
+    for (w, h) in [(1440.0, 3600.0), (375.0, 6000.0)] {
+        ui.window().set_size(slint::LogicalSize::new(w, h));
+        crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "normal")));
+        labelled(&ui, AccessibleRole::Button, "Key: what the colours, badges and lines mean").invoke_accessible_default_action();
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+        let panel = labelled(&ui, AccessibleRole::Groupbox, "Key");
+        let right = panel.absolute_position().x + panel.size().width;
+        assert!(panel.absolute_position().x >= 0.0 && right <= w, "{w}: the Key ends at {right}");
+        for r in rows.iter().flat_map(|g| &g.rows) {
+            let label = if r.label.is_empty() { unbroken(&r.text) } else { format!("{}: {}", unbroken(&r.label), unbroken(&r.text)) };
+            let e = ElementHandle::find_by_accessible_label(&ui, &label).next().unwrap_or_else(|| panic!("{w}: no row {label}"));
+            assert!(e.absolute_position().x + e.size().width <= right, "{w}: cut off: {label}");
+            assert!(e.size().width > 60.0, "{w}: no room for {label}");
+        }
+        labelled(&ui, AccessibleRole::Button, "Close the Key").invoke_accessible_default_action();
+        assert!(!shown(&ui, AccessibleRole::Groupbox, "Key"));
+    }
+}

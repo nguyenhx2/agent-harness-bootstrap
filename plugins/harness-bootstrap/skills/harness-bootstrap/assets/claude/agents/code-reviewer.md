@@ -47,7 +47,16 @@ the diff touches a dependency manifest or a licence header, also run "The check 
 6. Correctness: for each changed branch, can you name concrete inputs that produce a wrong result? If
    yes, that is a blocker regardless of how clean the code looks.
 
-## Output
+{{^IF_TEAM_PACK}}## Criteria
+
+When the brief links a task or an FR, check the diff against each of its acceptance criteria and
+report, per criterion: `met` / `not met` / `drifted`, with the evidence (test name, file:line, the
+command and its output). Drifted means defensible but not what the spec says: a finding for a human,
+never quietly accepted. Behaviour in the diff that no criterion asks for is unreviewed scope: report
+it as a finding. Sources of truth, in order: the FR's entry in `docs/specs/index.json` and its
+block, the task file, then `docs/requirements/`.
+
+{{/IF_TEAM_PACK}}## Output
 
 Group findings by severity. For each: file:line, one-sentence statement of the defect, and a concrete
 failure scenario (inputs or state → wrong output). A finding without a failure scenario is a

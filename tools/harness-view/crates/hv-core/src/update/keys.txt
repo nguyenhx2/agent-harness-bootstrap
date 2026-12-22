@@ -1,0 +1,11 @@
+# The minisign public keys a release manifest must be signed with (ADR 0004, point 2).
+#
+# One key per line: the base64 line of a minisign.pub file (the line after
+# "untrusted comment:"). At most two: the current key and the next one, so a key can be rotated by
+# one release that both accept. Lines starting with # are comments.
+#
+# The first signs the releases. The second is its replacement, kept offline; it helps only the
+# copies that were built with it here, so it has to be pinned before the first is lost
+# (docs/RELEASING.md, "The signing key"). With no key at all every update would be refused.
+RWSCdi5ohOiHzi32Z4WzXDLAPPyHrl5G3PIe/tma6lPoV7QWc0t243GD
+RWSvF99OgxyQ2T+Idb5SAGONZ0KJpB1HHIzM+f50EGLazP+8AWWDGqVW

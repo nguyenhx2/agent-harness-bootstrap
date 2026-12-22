@@ -154,7 +154,8 @@ def page_agents(entries: list[dict]) -> str:
     body = GENERATED_BANNER + f"""# Agent reference
 
 The seats this harness can install. **A run installs between {roster_lo} and {roster_hi} of them**,
-decided by the contract and by what the codebase analysis found, plus one `dev-agent` per module
+decided by the repository's purpose and the answers. A code repository gets one, the read-only
+`reviewer`; the seats gated by `team_pack` are the opt-in pack, with one `dev-agent` per module
 that actually exists. Never all of them by default: see [[Tailored Build]].
 
 Every seat carries an explicit `model` and `effort`. An unset model means `inherit`, which silently
@@ -163,13 +164,13 @@ bills mechanical work at the caller's tier, so the harness never leaves it unset
 {table(["Seat", "Model", "Effort", "maxTurns", "Installed", "What it is for"], rows)}
 ### Reviewers hold no write tools
 
-`code-reviewer` and `security-reviewer` (or the merged `reviewer` under the `solo_review` flag) have
+`reviewer`, or `code-reviewer` and `security-reviewer` under `split_review`, have
 no `Edit` and no `Write`. Not "usually" - none. A reviewer that can edit is not a review gate.
 
 ### The template seat
 
-`dev-agent.md` is not in the table because it is a template, instantiated once per module with that
-module's real paths as its scope. A module with no seat, or a seat with no module, is a finding in
+`dev-agent.md` is not in the table because it is a template. With the team pack it is instantiated
+once per module with that module's real paths as its scope. A module with no seat, or a seat with no module, is a finding in
 `harness-view assess`.
 """
     return body
@@ -303,7 +304,7 @@ def page_flags() -> str:
 
     meaning = {
         "ui": "the project has a frontend; installs the frontend rule and UI-aware guidance",
-        "db": "the project has a database; installs the data-model rule and the data-modeler seat",
+        "db": "the project has a database; installs the data-model rule and `/db-migration`, and with `team_pack` the data-modeler seat",
         "db_engineer": "split out a dedicated database engineer seat",
         "db_seeder": "split out a dedicated seeding seat and the seed command",
         "ai": "the project calls a model at run time; installs the AI-governance surface",
@@ -321,9 +322,11 @@ def page_flags() -> str:
         "purpose_strategy": "the repo produces strategy work; fields strategist, researcher and checker",
         "purpose_docs": "the repo produces documentation; fields writer and checker",
         "checker": "derived: set whenever a non-code purpose is, never written by hand",
-        "merge_gate": "a delegated merge-manager seat for a steady stream of parallel pull requests",
+        "merge_gate": "a delegated merge-manager seat for a steady stream of parallel pull requests; needs `team_pack`",
         "hooks_strict": "the strict hooks: secrets in prompts and output, config weakening, egress, large files, dependencies, evidence on stop",
-        "solo_review": "one merged reviewer seat instead of separate code and security reviewers",
+        "solo_review": "accepted and ignored: one merged reviewer is the default, and `split_review` alone changes it",
+        "split_review": "separate code and security reviewers instead of the merged reviewer",
+        "team_pack": "the opt-in seats: orchestrator, spec-guardian, debugger, devops, ba-analyst, qa-test, data-modeler, dev agents",
         "windows": "ship `.ps1` hooks and register them for PowerShell",
         "posix": "ship `.sh` hooks and register them for bash",
         "mixed_os": "a team on more than one OS: ship both hook flavors and register each hook through a launcher that picks the flavor per machine",
@@ -345,8 +348,8 @@ on an unknown flag, so a typo fails loudly instead of silently dropping a sectio
 {table(["Flag", "What it turns on"], rows)}
 ### Seeing the effect
 
-Scaffold with the leanest answers and you get {roster_lo} seats. Answer yes to databases, tests and
-a long-lived project and you get {roster_hi}. The range is computed from the scaffolder's own
+Scaffold with the leanest answers and you get {roster_lo} seat. Answer yes to the team pack,
+databases, tests and a long-lived project and you get up to {roster_hi}. The range is computed from the scaffolder's own
 selection logic, so it cannot drift: see `scripts/check_numbers.py`.
 """
 

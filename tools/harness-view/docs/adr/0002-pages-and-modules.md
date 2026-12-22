@@ -46,3 +46,42 @@ file.
 - View models are plain data and are unit-tested in `hv-core` without compiling Slint.
 - Cross-page features (the live overlay on the Harness graph) go through `hv-core` data, never
   through one page reading another page's global.
+
+## Note (slice S1, 2026-12-22): two additions to the `PageView` contract
+
+The skeleton found two states the trait in IMPLEMENTATION.md section 3.2 cannot express, and
+added the smallest thing for each:
+
+- `fn placeholder(Placeholder) -> View`, for a page with no snapshot to build from (a repository
+  is opening, none is open, or opening it failed). The worker calls it; the page decides what its
+  loading, empty and error states say. The presets of those states use it too.
+- `const NEEDS_REPOSITORY: bool = true`, false for a page that works with no repository open
+  (Settings; About when C1 fills it). Such a page is built from `Snapshot::empty()`.
+- `const STUB: bool = false`, true in every stub of the skeleton, so the preset test (ADR 0009)
+  skips a page until its slice fills it and sets it to false.
+
+A slice sets these in its own `view/<page>.rs`; none of them touches a shared file.
+
+## Note (slice A3, 2026-12-22): the scan cache lives in memory only
+
+IMPLEMENTATION.md section 8 lists `scan-cache/<root id>.json` for the scan. Slice A3 keeps the
+cache in the `SnapshotService` instead (`scan::Files`: texts with their size and time, directory
+listings, the instruction file list, the references per file) and writes nothing to disk. A cold
+scan of a 2,000-node harness already reads in parallel within its 500 ms budget, so a file on
+disk would save little at start-up, and it would be a copy of the repository's text, or a second
+serialised form of every collector's facts to keep in step, in the data folder. If start-up on a
+much larger repository needs it, the in-memory cache is the shape to persist.
+
+`rebuild(&[])` serves a watcher error, a Reload and a rebuild after the page was off screen:
+all three start from nothing. A path the watcher names is always read again; below a named
+folder, size and time decide; a path that cannot be placed under the root empties the cache.
+
+## Note (lane C, 2026-12-22): the Settings page builds lane C's views too
+
+The Updates, Activity and Skills sections of Settings show data from `view::about`,
+`view::activity` and `view::skills`, applied by those pages' `apply`. The worker builds only the
+page on screen, so `States::build(PageId::Settings)` also returns `Built::About`,
+`Built::Skills` and `Built::Activity`. All three are pure mappings of `Env` and the config, so the
+cost is small. The status bar's update item is set by the About page's `apply` and, between
+builds, by the update job through a closure that `pages::about::wire` hands it (it schedules the
+change on the UI thread with `invoke_from_event_loop`; the job itself never touches Slint).

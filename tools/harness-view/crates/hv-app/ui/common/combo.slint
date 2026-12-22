@@ -1,0 +1,385 @@
+// Adapted from ccsk (MIT), ui/app.slint.
+//
+// Drop-downs that are as wide as their longest choice. Both are drawn here rather than with the
+// std-widgets ComboBox, so the hover tooltip (window-drawn, TipHost) can show a choice that a
+// narrow window elides.
+
+import { Palette } from "std-widgets.slint";
+import { Theme, InputMode } from "theme.slint";
+import { Icon } from "icon.slint";
+import { TipHost, TipTrigger } from "tip.slint";
+
+// The drop-down list of FitComboBox and LangPicker.
+component ChoiceList inherits Rectangle {
+    in property <[string]> names;
+    in property <string> font;
+    in property <int> current-index;
+    in-out property <int> hot;
+    callback choose(int);
+    callback cancel();
+    out property <length> list-width: list.preferred-width;
+    out property <length> list-height: list.preferred-height;
+
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.stroke;
+    background: Theme.flyout;
+    drop-shadow-blur: 16px;
+    drop-shadow-offset-y: 4px;
+    drop-shadow-color: #00000040;
+    forward-focus: keys;
+    keys := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.UpArrow) {
+                root.hot = max(0, root.hot - 1);
+                return accept;
+            }
+            if (e.text == Key.DownArrow) {
+                root.hot = min(root.names.length - 1, root.hot + 1);
+                return accept;
+            }
+            if (e.text == "\n" || e.text == " ") {
+                root.choose(root.hot);
+                return accept;
+            }
+            if (e.text == Key.Escape) {
+                root.cancel();
+                return accept;
+            }
+            reject
+        }
+        list := VerticalLayout {
+            padding: 4px;
+            for name[i] in root.names: Rectangle {
+                height: max(32px, item-text.preferred-height + 12px);
+                border-radius: 4px;
+                background: item.pressed ? Theme.subtle-pressed : i == root.hot || item.has-hover ? Theme.selected-fill : transparent;
+                accessible-role: list-item;
+                accessible-label: name;
+                accessible-item-selected: i == root.current-index;
+                accessible-action-default => {
+                    root.choose(i);
+                }
+                if i == root.current-index: Rectangle {
+                    x: 0px;
+                    width: 3px;
+                    height: 16px;
+                    border-radius: 1.5px;
+                    background: Palette.accent-background;
+                }
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    item-text := Text {
+                        vertical-alignment: center;
+                        text: name;
+                        font-family: root.font;
+                        font-size: 14px;
+                        font-weight: i == root.current-index ? 600 : 400;
+                        accessible-role: none;
+                    }
+                }
+                item := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.choose(i);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// The closed box of FitComboBox and LangPicker: the current choice, elided only when the window
+// leaves less room than the longest choice (the whole choice then in the tooltip), and a chevron.
+component ChoiceBox inherits Rectangle {
+    in property <string> value;
+    in property <string> font;
+    in property <string> label;
+    in property <bool> enabled: true;
+    // The longest choice's width.
+    in property <length> longest;
+    out property <length> full-width: max(longest, value-text.preferred-width) + 22px + 8px + 12px;
+    callback open();
+
+    height: 32px;
+    accessible-role: combobox;
+    accessible-label: label;
+    accessible-value: value;
+    accessible-enabled: enabled;
+    accessible-expandable: true;
+    accessible-action-expand => {
+        if (enabled) {
+            root.open();
+        }
+    }
+
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: Theme.control-border;
+    opacity: enabled ? 1 : 0.45;
+    background: !enabled ? Theme.control-fill : touch.pressed ? Theme.control-pressed : touch.has-hover ? Theme.control-hover : Theme.control-fill;
+
+    HorizontalLayout {
+        padding-left: 11px;
+        padding-right: 11px;
+        spacing: 8px;
+        value-text := Text {
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+            text: root.value;
+            font-family: root.font;
+            font-size: 14px;
+            overflow: elide;
+            min-width: 0px;
+            accessible-role: none;
+        }
+        Icon {
+            width: 12px;
+            height: 12px;
+            cross-axis-self-alignment: center;
+            tint: Theme.muted-text;
+            source: @image-url("../icons/chevron-down.svg");
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => {
+            InputMode.keyboard = false;
+            TipHost.shown = false;
+            focus.focus();
+            root.open();
+        }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == "\n" || e.text == Key.DownArrow) {
+                InputMode.keyboard = true;
+                root.open();
+                return accept;
+            }
+            reject
+        }
+    }
+    if focus.has-focus && InputMode.keyboard: Rectangle {
+        border-width: Theme.focus-ring-width;
+        border-radius: 4px;
+        border-color: Theme.focus-ring;
+    }
+    TipTrigger {
+        tip: root.width < root.full-width - 0.5px ? root.value : "";
+        hovered: touch.has-hover;
+        ax: root.absolute-position.x;
+        ay: root.absolute-position.y;
+        ah: root.height;
+    }
+}
+
+// A drop-down as wide as its longest choice plus its padding and chevron; no wider unless a
+// layout asks for it, and narrower (down to 160 px) only when a narrow window has no room for
+// the longest choice, then elided with the whole choice in the tooltip.
+export component FitComboBox inherits Rectangle {
+    in property <[string]> model;
+    in-out property <int> current-index;
+    // The accessible name (what is chosen here).
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback selected(string);
+
+    property <int> hot: current-index;
+
+    function choose(i: int) {
+        if (i >= 0 && i < model.length && i != current-index) {
+            current-index = i;
+            selected(model[i]);
+        }
+        popup.close();
+    }
+
+    // Measures only: a zero-size, hidden box, so it never adds height to the row.
+    Rectangle {
+        width: 0px;
+        height: 0px;
+        visible: false;
+        measure := VerticalLayout {
+            for o in model: Text {
+                text: o;
+                font-size: 14px;
+            }
+        }
+    }
+    horizontal-stretch: 0;
+    min-width: min(box.full-width, 160px);
+    preferred-width: box.full-width;
+    height: 32px;
+
+    box := ChoiceBox {
+        width: root.width;
+        value: current-index >= 0 && current-index < model.length ? model[current-index] : "";
+        label: root.label;
+        enabled: root.enabled;
+        longest: measure.preferred-width;
+        open => {
+            root.hot = max(0, root.current-index);
+            popup.show();
+        }
+    }
+
+    popup := PopupWindow {
+        x: 0;
+        y: root.height + 4px;
+        width: max(root.width, choices.list-width);
+        height: choices.list-height;
+        close-policy: close-on-click-outside;
+        forward-focus: choices;
+        choices := ChoiceList {
+            names: root.model;
+            current-index: root.current-index;
+            hot <=> root.hot;
+            choose(i) => {
+                root.choose(i);
+            }
+            cancel => {
+                popup.close();
+            }
+        }
+    }
+}
+
+export struct LangOption {
+    // The language's name in that language (Japanese written in Japanese).
+    name: string,
+    // The font to draw the name in, so it renders whatever the system locale; empty: the default.
+    font: string,
+}
+
+// Display-language picker: looks and works like FitComboBox, but draws each language's name in
+// that language's own font.
+export component LangPicker inherits Rectangle {
+    in property <[LangOption]> model;
+    in-out property <int> current-index;
+    // The accessible name.
+    in property <string> label;
+    callback selected(int);
+
+    property <int> hot: current-index;
+    property <LangOption> current: current-index >= 0 && current-index < model.length ? model[current-index] : { name: "", font: "" };
+
+    function choose(i: int) {
+        if (i >= 0 && i < model.length && i != current-index) {
+            current-index = i;
+            selected(i);
+        }
+        popup.close();
+    }
+
+    // Measures only: as wide as the longest name, each in its own font.
+    Rectangle {
+        width: 0px;
+        height: 0px;
+        visible: false;
+        measure := VerticalLayout {
+            for o in model: Text {
+                text: o.name;
+                font-family: o.font;
+                font-size: 14px;
+            }
+        }
+    }
+    horizontal-stretch: 0;
+    min-width: box.full-width;
+    preferred-width: box.full-width;
+    height: 32px;
+
+    box := ChoiceBox {
+        width: root.width;
+        value: root.current.name;
+        font: root.current.font;
+        label: root.label;
+        longest: measure.preferred-width;
+        open => {
+            root.hot = max(0, root.current-index);
+            popup.show();
+        }
+    }
+
+    popup := PopupWindow {
+        x: 0;
+        y: root.height + 4px;
+        width: max(root.width, list.preferred-width);
+        height: list.preferred-height;
+        close-policy: close-on-click-outside;
+        forward-focus: keys;
+        keys := FocusScope {
+            key-pressed(e) => {
+                if (e.text == Key.UpArrow) {
+                    root.hot = max(0, root.hot - 1);
+                    return accept;
+                }
+                if (e.text == Key.DownArrow) {
+                    root.hot = min(root.model.length - 1, root.hot + 1);
+                    return accept;
+                }
+                if (e.text == "\n" || e.text == " ") {
+                    root.choose(root.hot);
+                    return accept;
+                }
+                if (e.text == Key.Escape) {
+                    popup.close();
+                    return accept;
+                }
+                reject
+            }
+            Rectangle {
+                border-radius: 8px;
+                border-width: 1px;
+                border-color: Theme.stroke;
+                background: Theme.flyout;
+                drop-shadow-blur: 16px;
+                drop-shadow-offset-y: 4px;
+                drop-shadow-color: #00000040;
+                list := VerticalLayout {
+                    padding: 4px;
+                    for o[i] in root.model: Rectangle {
+                        height: max(32px, item-text.preferred-height + 12px);
+                        border-radius: 4px;
+                        background: item.pressed ? Theme.subtle-pressed : i == root.hot || item.has-hover ? Theme.selected-fill : transparent;
+                        accessible-role: list-item;
+                        accessible-label: o.name;
+                        accessible-item-selected: i == root.current-index;
+                        accessible-action-default => {
+                            root.choose(i);
+                        }
+                        if i == root.current-index: Rectangle {
+                            x: 0px;
+                            width: 3px;
+                            height: 16px;
+                            border-radius: 1.5px;
+                            background: Palette.accent-background;
+                        }
+                        HorizontalLayout {
+                            padding-left: 12px;
+                            padding-right: 12px;
+                            item-text := Text {
+                                vertical-alignment: center;
+                                text: o.name;
+                                font-family: o.font;
+                                font-size: 14px;
+                                font-weight: i == root.current-index ? 600 : 400;
+                                accessible-role: none;
+                            }
+                        }
+                        item := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.choose(i);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

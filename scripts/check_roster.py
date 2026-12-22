@@ -1,0 +1,333 @@
+#!/usr/bin/env python3
+"""Gate that the roster is what the flags say, and that a seat the lean roster dropped left nothing
+behind and lost nothing.
+
+Since 2.0 a code harness installs one seat, the independent `reviewer`. The seats it used to get
+(orchestrator, spec-guardian, debugger, devops, ba-analyst, qa-test, data-modeler, merge-manager)
+are the opt-in `team_pack`. Five things have to stay true, and none of them shows up as a crash:
+
+  seats      Each purpose and flag combination in ROSTERS installs exactly the seats listed there,
+             the pack restores the seats of 1.25, only `split_review` splits the review, and every
+             contradiction in REFUSED is refused.
+  names      No Markdown file of a harness names a pack seat it did not install. harness-check has
+             the backticked cases; this one reads plain prose too.
+  homes      What a dropped seat was responsible for is in a file the lean harness installs
+             (HOMES): the phrase that carries the duty, not only the file. A module with no
+             dev seat to own it still gets its CLAUDE.md.
+  review     A security, schema or dependency change still requires a review gate, and the seat
+             `/review-changes` sends it to is installed and cannot write.
+  upgrade    A harness built by the real 1.25.0 keeps its seats and its edits on a re-run, and
+             `--prune team_pack` either ends in a harness where harness-check is clean or changes
+             nothing and says what to resolve. The stories are in roster_upgrade.py.
+
+Stdlib only. A self-test runs first: each detector must fire on a planted defect. A DEAD CHECK
+fails the run.
+
+    python scripts/check_roster.py
+"""
+from __future__ import annotations
+
+import concurrent.futures
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from check_integration import SKILL, base_vars, validate  # noqa: E402
+import roster_upgrade  # noqa: E402
+from roster_upgrade import CORE, SPLIT  # noqa: E402
+
+PACK = ("orchestrator", "spec-guardian", "debugger", "devops", "ba-analyst", "qa-test",
+        "data-modeler", "merge-manager")
+
+# (flags, the seats installed). The `team_pack` rows with `split_review` are the 1.25 roster.
+ROSTERS: tuple[tuple[list[str], set[str]], ...] = (
+    ([], {"reviewer"}),
+    (["purpose_code", "tests", "unit", "db", "ai", "ddd", "ui"], {"reviewer"}),
+    (["purpose_code", "light"], {"reviewer"}),
+    (["purpose_code", "split_review", "tests", "unit", "db"], SPLIT),
+    (["purpose_code", "db", "db_engineer", "db_seeder"], {"reviewer", "db-engineer", "db-seeder"}),
+    (["purpose_code", "long"], {"reviewer", "researcher", "strategist", "history-tracker"}),
+    (["purpose_code", "audit"], {"reviewer", "history-tracker"}),
+    (["purpose_code", "purpose_docs", "tests", "unit"], {"reviewer", "writer", "checker"}),
+    (["purpose_research"], {"researcher", "checker"}),
+    (["purpose_strategy"], {"strategist", "researcher", "checker"}),
+    (["purpose_docs"], {"writer", "checker"}),
+    # solo_review, from an older vars.json, decides nothing in either direction.
+    (["purpose_code", "solo_review", "split_review"], SPLIT),
+    (["team_pack"], CORE | {"reviewer"}),
+    (["team_pack", "split_review"], CORE | SPLIT),
+    (["team_pack", "purpose_code", "tests", "unit"], CORE | {"reviewer", "qa-test"}),
+    (["team_pack", "purpose_code", "tests", "unit", "db", "db_engineer", "db_seeder", "long",
+      "merge_gate", "split_review"], CORE | SPLIT | {"qa-test", "data-modeler", "db-engineer", "db-seeder",
+                                     "researcher", "strategist", "history-tracker",
+                                     "merge-manager"}),
+    (["team_pack", "purpose_research"], {"orchestrator", "researcher", "checker"}),
+    (["team_pack", "purpose_docs"], {"orchestrator", "writer", "checker"}),
+)
+REFUSED = ((["merge_gate"], "requires 'team_pack'"),
+           (["purpose_docs", "split_review"], "purpose_code"))
+
+# Lines allowed to name a pack seat that is not there: the command that offers the pack.
+NAMES_OK = {("harness-update.md", "orchestrator")}
+
+# seat -> (duty, file, the words that carry it). Checked on a lean harness with `tests` and `db`.
+HOMES: tuple[tuple[str, str, str, str], ...] = (
+    ("spec-guardian", "lock scope and criteria before code", ".claude/commands/spec-lock.md",
+     "Every acceptance criterion by ID"),
+    ("spec-guardian", "the lock outlives the session", ".claude/commands/spec-lock.md",
+     "Record the lock in the task file"),
+    ("spec-guardian", "an FR runs the lock", ".claude/commands/implement-fr.md", "Run `/spec-lock`"),
+    ("spec-guardian", "met / not met / drifted, after", ".claude/agents/reviewer.md",
+     "`met` / `not met` / `drifted`"),
+    ("spec-guardian", "unrequested behaviour is a finding", ".claude/agents/reviewer.md",
+     "no criterion asks for is unreviewed scope"),
+    ("spec-guardian", "the spec check has a reader", ".claude/commands/review-changes.md",
+     "`reviewer`, criterion by criterion"),
+    ("debugger", "reproduce, bisect, prove", ".claude/skills/root-cause/SKILL.md",
+     "Reproduce or bound the failure"),
+    ("debugger", "cause and evidence before the fix", ".claude/skills/root-cause/SKILL.md",
+     "Before the fix, state"),
+    ("debugger", "a failing test leads there", ".claude/commands/test.md",
+     "`root-cause` skill (`.claude/skills/root-cause/SKILL.md`)"),
+    ("debugger", "a red pipeline leads there", ".claude/rules/ci.md",
+     ".claude/skills/root-cause/SKILL.md"),
+    ("devops", "never edit CI to pass", ".claude/rules/ci.md", "Never edit CI to make a check pass"),
+    ("devops", "deploy only through the gate", ".claude/rules/ci.md", "gated deploy command"),
+    ("devops", "secrets and env files", ".claude/rules/ci.md", "env-read.py"),
+    ("devops", "the deploy itself", ".claude/commands/deploy.md", "This command is GATED"),
+    ("ba-analyst", "never invent a requirement", ".claude/commands/new-spec-section.md",
+     "Never hand-invent a"),
+    ("ba-analyst", "writes inside docs/, logs the change", ".claude/commands/new-spec-section.md",
+     "docs/specs/13-revision-history.md"),
+    ("qa-test", "the criterion is the oracle", ".claude/rules/testing.md",
+     "The criterion is the oracle"),
+    ("qa-test", "runs the layers a diff needs", ".claude/commands/test.md", "verify-plan.py"),
+    ("qa-test", "never edit a test to pass", ".claude/commands/test.md",
+     "Never edit a test to make it pass"),
+    ("data-modeler", "one unit: migration, dictionary, seed", ".claude/commands/db-migration.md",
+     "the data dictionary in the same"),
+    ("data-modeler", "stop on data loss", ".claude/commands/db-migration.md",
+     "a DROP of a populated column"),
+    ("orchestrator", "restore state", ".claude/commands/task-resume.md", "task.py"),
+    ("orchestrator", "attempt cap and failure classes", "docs/templates/TASK.md",
+     "--reason <infra|scope|env>"),
+    ("orchestrator", "find orphaned work", ".claude/commands/board-audit.md",
+     "Unlogged completions"),
+    ("orchestrator", "gates once, recorded", ".claude/commands/review-changes.md", "task.py gate"),
+    ("orchestrator", "wait for a subagent and check it", "AGENTS.md",
+     "wait for the report and check it"),
+    ("orchestrator", "blast radius before a change", ".claude/commands/code-graph.md",
+     "Before a change to a module"),
+    ("merge-manager", "one merger, author never merges", "AGENTS.md",
+     "one actor merges at a time"),
+    ("merge-manager", "keep both sides, three dots", "AGENTS.md", "keep both additions"),
+)
+
+# Paths that make a change risky -> the gate that must be required for them.
+RISKY = (("src/auth/session.ts", "security-review"), ("prisma/schema.prisma", "code-review"),
+         ("package.json", "security-review"))
+
+
+def scaffold(target: pathlib.Path, flags: list[str], *extra: str,
+             script: pathlib.Path | None = None,
+             modules: list[dict] | None = None) -> tuple[int, str]:
+    v = json.loads(json.dumps(base_vars()))
+    v["flags"] = ["posix", *flags]
+    v["vars"].update(HOOK_RUNNER="bash", HOOK_EXT="sh", PY="python3")
+    v["vars"].setdefault("REPO_DIR_LIST", "repos/app")
+    v["vars"].setdefault("WORKSPACE_ROOT", ".")
+    if modules is not None:
+        v["modules"] = modules
+    target.mkdir(parents=True, exist_ok=True)
+    vf = target.parent / f"{target.name}.vars.json"
+    vf.write_text(json.dumps(v), encoding="utf-8")
+    r = subprocess.run([sys.executable, str(script or SKILL / "scripts" / "scaffold.py"),
+                        "--target", str(target), "--vars", str(vf),
+                        "--assets", str(SKILL / "assets"), *extra],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return r.returncode, r.stdout + r.stderr
+
+
+def seats(target: pathlib.Path) -> set[str]:
+    return {p.stem for p in (target / ".claude" / "agents").glob("*.md")}
+
+
+def seat_problems(target: pathlib.Path, want: set[str]) -> list[str]:
+    got = seats(target)
+    return [] if got == want else [f"seats: missing {sorted(want - got)}, extra {sorted(got - want)}"]
+
+
+def name_problems(target: pathlib.Path) -> list[str]:
+    out = []
+    absent = set(PACK) - seats(target)
+    pat = re.compile(r"(?<![\w-])(" + "|".join(sorted(absent)) + r")(?![\w-])") if absent else None
+    for p in sorted(target.rglob("*.md")) if pat else []:
+        for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+            for name in set(pat.findall(line)):
+                if (p.name, name) not in NAMES_OK:
+                    out.append(f"names: {p.relative_to(target).as_posix()}:{i} names `{name}`, "
+                               "which is not installed")
+    return out
+
+
+def home_problems(target: pathlib.Path) -> list[str]:
+    out = []
+    for seat, duty, rel, words in HOMES:
+        f = target / rel
+        text = " ".join(f.read_text(encoding="utf-8").split()) if f.is_file() else ""
+        if " ".join(words.split()) not in text:
+            out.append(f"homes: {seat} - {duty}: {rel} no longer says {words!r}")
+    return out
+
+
+def review_problems(target: pathlib.Path) -> list[str]:
+    out = []
+    table = (target / ".claude/commands/review-changes.md").read_text(encoding="utf-8")
+    for path, gate in RISKY:
+        r = subprocess.run([sys.executable, str(target / ".claude/scripts/verify-plan.py"),
+                            "--files", path, "--json"], cwd=target, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace")
+        try:
+            data = json.loads(r.stdout)
+        except ValueError:
+            out.append(f"review: verify-plan.py gave no JSON for {path}: {r.stderr[-200:]}")
+            continue
+        rows = data["gates"] if isinstance(data, dict) else data
+        if not any(g["gate"] == gate and g["required"] for g in rows):
+            out.append(f"review: {path} does not require {gate}")
+        row = re.search(rf"^\s*\| {gate.replace('-', ' ')} \|.*\| `([\w-]+)` \|$", table, re.M)
+        seat = target / ".claude/agents" / f"{row.group(1) if row else '?'}.md"
+        if not seat.is_file():
+            out.append(f"review: {gate} goes to {seat.stem}, which is not installed")
+            continue
+        tools = re.search(r"^tools:(.*)$", seat.read_text(encoding="utf-8"), re.M)
+        if not tools or re.search(r"\b(Edit|Write|NotebookEdit)\b", tools.group(1)):
+            out.append(f"review: {seat.stem} can write, so it is not an independent review")
+    return out
+
+
+def module_problems(target: pathlib.Path, script: pathlib.Path | None = None) -> list[str]:
+    """A lean repo has no dev seat to name, so a module without an owner must still get its file."""
+    rc, log = scaffold(target, ["purpose_code"], script=script, modules=[{"path": "src/billing"}])
+    f = target / "src/billing/CLAUDE.md"
+    if rc or not f.is_file():
+        return [f"modules: an entry with no owner was refused (exit {rc}): {log[-200:]}"]
+    ok = "Owner: `main session`" in f.read_text(encoding="utf-8")
+    return [] if ok else ["modules: an entry with no owner names a seat"]
+
+
+def self_test(work: pathlib.Path) -> list[str]:
+    dead: list[str] = []
+    t = work / "self"
+    rc, log = scaffold(t, ["purpose_code", "tests", "unit", "db"])
+    if rc:
+        return [f"self-test could not scaffold (exit {rc}): {log[-300:]}"]
+    clean = (seat_problems(t, {"reviewer"}) + name_problems(t) + home_problems(t)
+             + review_problems(t))
+    if clean:
+        dead.append(f"a clean lean harness reports {clean[:3]}")
+
+    def fires(label: str, rel: str, old: str, new: str, check, needle: str) -> None:
+        f = t / rel
+        text = f.read_text(encoding="utf-8")
+        if old not in text:
+            dead.append(f"{label}: {old!r} is not in {rel}, so the plant tests nothing")
+            return
+        f.write_text(text.replace(old, new), encoding="utf-8")
+        if not any(needle in p for p in check(t)):
+            dead.append(f"{label}: the detector did not fire")
+        f.write_text(text, encoding="utf-8")
+
+    if not seat_problems(t, {"reviewer", "writer"}) or not seat_problems(t, set()):
+        dead.append("seats: a missing or an extra seat went unreported")
+    fires("names", "AGENTS.md", "## Git", "Ask the debugger.\n\n## Git", name_problems, "debugger")
+    fires("review write", ".claude/agents/reviewer.md", "tools: Read,", "tools: Read, Edit,",
+          review_problems, "can write")
+    fires("review seat", ".claude/commands/review-changes.md", "`reviewer`", "`ghost`",
+          review_problems, "not installed")
+    fires("review gate", ".claude/scripts/verify-plan.py", '"required": bool(files)', '"required": False',
+          review_problems, "does not require")
+    for seat, duty, rel, words in HOMES:
+        f = t / rel
+        text = f.read_text(encoding="utf-8")
+        f.write_text(" ".join(text.split()).replace(" ".join(words.split()), ""), encoding="utf-8")
+        if not any(duty in p for p in home_problems(t)):
+            dead.append(f"homes: {seat} - {duty}: removing it went unreported")
+        f.write_text(text, encoding="utf-8")
+
+    src = (SKILL / "scripts" / "scaffold.py").read_text(encoding="utf-8")
+    d = work / "module-owner"
+    shutil.copytree(SKILL / "scripts", d / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
+    need = d / "scripts" / "scaffold.py"
+    need.write_text(src.replace('if not path:', 'if not path or not m.get("owner"):', 1),
+                    encoding="utf-8")
+    if not module_problems(d / "t", need):
+        dead.append("modules: an owner made mandatory again went unreported")
+    return dead
+
+
+def roster_case(work: pathlib.Path, flags: list[str], want: set[str]) -> list[str]:
+    label = "+".join(flags) or "default"
+    rc, log = scaffold(work, flags)
+    if rc:
+        return [f"{label}: scaffold exited {rc}: {log[-300:]}"]
+    found = seat_problems(work, want) + name_problems(work)
+    found += [f"harness-check: {f['file']}: {f['message']}" for f in validate(work)]
+    if "reviewer" in want or want & SPLIT:
+        found += review_problems(work)
+    return [f"{label}: {f}" for f in found]
+
+
+def refused_case(work: pathlib.Path, flags: list[str], needle: str) -> list[str]:
+    rc, log = scaffold(work, flags)
+    return [] if rc == 1 and needle in log else [
+        f"{'+'.join(flags)}: not refused with {needle!r} (exit {rc})"]
+
+
+def homes_case(work: pathlib.Path) -> list[str]:
+    scaffold(work, ["purpose_code", "tests", "unit", "db"])
+    return home_problems(work)
+
+
+def main() -> int:
+    for s in (sys.stdout, sys.stderr):
+        s.reconfigure(encoding="utf-8", errors="replace")
+    with tempfile.TemporaryDirectory(prefix="roster-") as tmp:
+        work = pathlib.Path(tmp)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=(os.cpu_count() or 2)) as pool:
+            tested = pool.submit(self_test, work / "dead")
+            jobs = [pool.submit(roster_case, work / f"r{n}", flags, want)
+                    for n, (flags, want) in enumerate(ROSTERS)]
+            jobs += [pool.submit(refused_case, work / f"no{n}", flags, needle)
+                     for n, (flags, needle) in enumerate(REFUSED)]
+            jobs += [pool.submit(homes_case, work / "homes"),
+                     pool.submit(module_problems, work / "modules")]
+            bad = [b for j in jobs for b in j.result()]
+            dead = tested.result()
+        found, silent = roster_upgrade.check(work / "up")
+        bad += found
+        dead += silent
+    if dead:
+        print("DEAD CHECK - check_roster cannot be trusted:")
+        for d in dead:
+            print(f"  {d}")
+    if bad:
+        print(f"check_roster: {len(bad)} problem(s)")
+        for b in bad:
+            print(f"  {b}")
+    if bad or dead:
+        return 1
+    print(f"check_roster: ok - {len(ROSTERS)} rosters, {len(REFUSED)} refusals, {len(HOMES)} "
+          f"duties with a home, {len(roster_upgrade.CASES)} upgrades from the real 1.25.0; "
+          f"{len(roster_upgrade.MUTANTS)} safeguards taken out one by one, each seen to fail")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

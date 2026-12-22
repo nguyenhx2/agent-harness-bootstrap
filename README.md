@@ -50,7 +50,7 @@ and it comes in three parts that work in order:
   <a href="https://nguyenhx2.github.io/agent-harness-bootstrap/video/">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="https://nguyenhx2.github.io/agent-harness-bootstrap/video/gif/00-intro-poster.png">
-      <img src="https://nguyenhx2.github.io/agent-harness-bootstrap/video/gif/00-intro.gif" alt="Intro clip: the questions teams ask once agents do real work - a team that fits, safety without waste, keys, the loop, specs, control and assessment - each answered by the mechanism that handles it" width="860">
+      <img src="https://nguyenhx2.github.io/agent-harness-bootstrap/video/gif/00-intro.gif" alt="Intro clip: an agent's force-push to main goes straight through the prompt and is blocked by a hook; then the same hook in the harness-view graph, a harness score climbing from 86 to 100, and the commands to install it" width="860">
     </picture>
   </a>
 </p>
@@ -88,7 +88,7 @@ Then see what was built: download `harness-view` for your platform from the
 [latest release](https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest) and run
 
 ```text
-harness-view serve .     # the live graph and the Assess tab, at http://127.0.0.1:7420/
+harness-view-app .       # the live graph and the Assess page, in a desktop window
 harness-view assess .    # the same score in the terminal: rule, file:line and fix per finding
 ```
 
@@ -142,7 +142,7 @@ answer depends on an intake flag, the flag is named.
 | Mechanism | What it does | Where |
 |---|---|---|
 | Purpose profiles | The first question is what the repo is *for*: code, research, strategy, docs, or a mix. Each fields its own seats and its own review: `researcher`, `strategist`, `writer`, and a read-only `checker` for non-code work | [`roster.md`](harness-bootstrap/reference/roster.md#purpose-profiles---which-seats-a-repo-gets) |
-| Sizing from evidence | The roster is derived from the contract and the modules that exist: one dev seat per real module, and a run installs **3 to 17 of the 18 seats**, never all by default | [Tailored Build](docs/wiki/Tailored-Build.md) |
+| Sizing from evidence | A code repo gets one read-only `reviewer`; the orchestrator, dev seats and other specialists are an opt-in team pack. A run installs **1 to 17 of the 18 seats**, never all by default | [Tailored Build](docs/wiki/Tailored-Build.md) |
 | A pre-answered questionnaire | On an existing repo, codebase analysis runs first and pre-fills every answer it can; you confirm findings instead of typing them. The closed choices fit in at most two question batches | [`intake.md`](harness-bootstrap/reference/intake.md), [`QUESTIONNAIRES.md`](docs/QUESTIONNAIRES.md) |
 | Per-module `CLAUDE.md` | Each module gets its own owner, scope and invariants (at most 40 lines), loaded only when an agent reads files there | [`SKILL.md`](harness-bootstrap/SKILL.md) step 4 |
 
@@ -181,8 +181,8 @@ oracle at every step. Ceremony follows the change, not the calendar:
 | Guarded | Schema, auth, money, a public contract, migrations, deploys, personal data | Tests and the independent read-only review, required |
 
 The main session does the work at every tier. Subagents are for the independent reviewer, a large
-read that returns a summary, and independent parallel batches; the orchestrator runs only when you
-ask for it, for a mission across several domains or repositories.
+read that returns a summary, and independent parallel batches; the orchestrator is part of the opt-in
+team pack and runs only when you ask for it, for a mission across several domains or repositories.
 
 `task.py` moves a task's file, folder and board row in one command, and `task.py checkpoint` writes
 the next step and last green commit so a fresh session resumes where the last one stopped.
@@ -228,18 +228,18 @@ Read [`spec-builder/SKILL.md`](spec-builder/SKILL.md) and
 
 ### 7. "Once built, the harness is too much to check and slow to fix. And the score is vague."
 
-`harness-view assess` is a plain rules engine, and the same engine backs the browser tab and CI.
+`harness-view assess` is a plain rules engine, and the same engine backs the app's Assess page and CI.
 
 - **A prioritised worklist.** Findings grouped by rule and ordered by weight x count / effort, each
   card saying what the score would be with that rule cleared.
-- **One-click fixes** where safe (pin a model, set an effort, strip write tools from a reviewer),
-  offered only when the agent editor would accept the edit.
+- **From finding to fix.** Each finding names the fix and opens its node in the graph, where a seat's
+  model, effort and tools can be changed.
 - **What changed since the last check:** score before and after, findings fixed and new.
 - **A published rubric.** Each category starts at 100 and shows its own arithmetic
   (`100 - COST-01 1x12 = 88`); every finding carries a rule ID, `file:line` evidence and the fix.
 
 <p align="center">
-  <img src="docs/assets/harness-view-assess.png" alt="harness-view Assess tab scoring a real harness 99 out of 100: six category bars, and two low findings ordered as a fix-first worklist, each with its rule, evidence and fix" width="860">
+  <img src="docs/assets/harness-view-assess.png" alt="harness-view Assess tab scoring a real harness 98 out of 100: six category bars, and one medium and two low findings ordered as a fix-first worklist, each with its rule, evidence and fix" width="860">
 </p>
 
 The screenshot is a real harness: 219 nodes, 655 edges, scored 98/100. Read

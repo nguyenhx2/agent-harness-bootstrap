@@ -169,8 +169,8 @@ pub struct El {
     pub pct_scale: Option<(f32, f32)>,
     /// The speech bubble's tail, drawn on its left edge.
     pub tail: Option<(String, String)>,
-    /// A border on the top edge only.
-    pub border_top: Option<(f32, String)>,
+    /// Children are cut off at the element's own (rounded) edge.
+    pub clip: bool,
     pub kind: Kind,
     pub children: Vec<El>,
 }
@@ -192,7 +192,7 @@ fn base(display: Display) -> El {
         ty: 0.0,
         pct_scale: None,
         tail: None,
-        border_top: None,
+        clip: false,
         kind: Kind::Box,
         children: Vec::new(),
     }
@@ -250,6 +250,27 @@ pub fn icon(name: &str, size: f32, color: &str) -> El {
     }
     body.push_str("</g>");
     svg(size, size, body)
+}
+/// The project's mark, `w` wide and three quarters as tall: the drawing of
+/// tools/harness-view/assets/icon.svg without its margins. Change it there and here together.
+/// `on` slides the switch in the eye from off (0, grey) to on (1, as the mark is drawn).
+pub fn mark(w: f32, on: f32) -> El {
+    let k = w / 1024.0;
+    let knob = 384.0 + 256.0 * on;
+    let part = |o: f32, lens: &str| {
+        format!(
+            "<path fill=\"{lens}\" opacity=\"{o:.3}\" d=\"M0 512C0 504.704 13.824 477.939 30.72 450.56C158.72 243.2 317.44 128 512 128C706.56 128 865.28 243.2 993.28 450.56C1010.18 477.939 1024 504.704 1024 512C1024 519.296 1010.18 546.061 993.28 573.44C865.28 780.8 706.56 896 512 896C317.44 896 158.72 780.8 30.72 573.44C13.824 546.061 0 519.296 0 512Z\"/>"
+        )
+    };
+    svg(
+        w,
+        w * 0.75,
+        format!(
+            "<g transform=\"scale({k}) translate(0 -128)\">{}{}<rect x=\"192\" y=\"320\" width=\"640\" height=\"384\" rx=\"192\" fill=\"#101B33\"/><circle cx=\"{knob:.1}\" cy=\"512\" r=\"128\" fill=\"#EAF4FC\"/></g>",
+            part(1.0, "#465069"),
+            part(on.clamp(0.0, 1.0), "#3B6FE0"),
+        ),
+    )
 }
 pub fn svg(w: f32, h: f32, body: String) -> El {
     let mut e = base(Display::Block);
@@ -323,6 +344,11 @@ impl El {
         self.style.size.width = length(w);
         self
     }
+    /// A share of the parent's width, 0 to 1.
+    pub fn w_pct(mut self, k: f32) -> Self {
+        self.style.size.width = percent(k);
+        self
+    }
     pub fn h(mut self, h: f32) -> Self {
         self.style.size.height = length(h);
         self
@@ -345,6 +371,14 @@ impl El {
     }
     pub fn ml_auto(mut self) -> Self {
         self.style.margin.left = auto();
+        self
+    }
+    pub fn mt_auto(mut self) -> Self {
+        self.style.margin.top = auto();
+        self
+    }
+    pub fn ml(mut self, m: f32) -> Self {
+        self.style.margin.left = length(m);
         self
     }
     pub fn mx_auto(mut self) -> Self {
@@ -389,11 +423,6 @@ impl El {
         };
         self
     }
-    pub fn border_top(mut self, w: f32, c: &str) -> Self {
-        self.border_top = Some((w, c.to_string()));
-        self.style.border.top = length(w);
-        self
-    }
     /// Turn a block into a flex row (`display: flex` on a card).
     pub fn into_row(mut self, gap: f32) -> Self {
         self.style.display = Display::Flex;
@@ -405,6 +434,24 @@ impl El {
         self.style.display = Display::Flex;
         self.style.flex_direction = FlexDirection::Column;
         self.gap(gap)
+    }
+    pub fn clip(mut self) -> Self {
+        self.clip = true;
+        self
+    }
+    /// Take the room the siblings leave (`flex: 1`), without growing past it.
+    pub fn grow(mut self) -> Self {
+        self.style.flex_grow = 1.0;
+        self.style.flex_shrink = 1.0;
+        self.style.min_size.width = length(0.0);
+        self
+    }
+    /// The same in a column.
+    pub fn grow_v(mut self) -> Self {
+        self.style.flex_grow = 1.0;
+        self.style.flex_shrink = 1.0;
+        self.style.min_size.height = length(0.0);
+        self
     }
     pub fn dashed(mut self) -> Self {
         self.dashed = true;
@@ -1040,14 +1087,20 @@ fn emit(tree: &TaffyTree<usize>, texts: &[TextData], el: &El, b: &Built, px: f32
         }
         Kind::Box => {}
     }
+    if el.clip {
+        // A frame is made of several documents, so the id is unique across them all.
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let id = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let _ = write!(
+            out,
+            "<clipPath id=\"c{id}\"><rect x=\"{x}\" y=\"{y}\" width=\"{w}\" height=\"{h}\" rx=\"{r}\"/></clipPath><g clip-path=\"url(#c{id})\">"
+        );
+    }
     for (c, cb) in el.children.iter().zip(b.children.iter()) {
         emit(tree, texts, c, cb, x, y, out);
     }
-    if let Some((bw, bc)) = &el.border_top {
-        let _ = write!(
-            out,
-            "<rect x=\"{x}\" y=\"{y}\" width=\"{w}\" height=\"{bw}\" fill=\"{bc}\"/>"
-        );
+    if el.clip {
+        out.push_str("</g>");
     }
     if let Some((fill, stroke)) = &el.tail {
         // The tail leaves the bubble's left edge; its fill reaches past the bubble's border so the

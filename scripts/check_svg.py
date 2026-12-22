@@ -102,7 +102,7 @@ def check(path: pathlib.Path) -> list[str]:
         problems.append(f"{path.name}: has no accessible name (<title> or aria-label)")
 
     # A DESCRIPTION is only owed by a figure that carries information a name
-    # cannot: a diagram with many labels says something, a shield-shaped mark
+    # cannot: a diagram with many labels says something, a logo
     # does not. The text count is the proxy, and it is deliberately generous.
     labels = sum(1 for _ in root.iter(f"{SVG_NS}text"))
     if labels >= 8 and root.find(f"{SVG_NS}desc") is None:

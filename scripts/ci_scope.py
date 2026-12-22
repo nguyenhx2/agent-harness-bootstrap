@@ -18,11 +18,10 @@ Job flags (written to $GITHUB_OUTPUT as name=true|false):
   guardrails  the guardrail eval, benchmark, integration, port adapter, cross-OS matrix
   mermaid     render every mermaid diagram - only when a changed .md carries a mermaid block
   rust        cargo test and cargo audit for tools/harness-view
-  parity      the two graph scanners agree (Rust side + harness-graph.py + fresh scaffolds)
   hooks       shellcheck and PSScriptAnalyzer over the hook scripts
 
     python scripts/ci_scope.py --base SHA --head SHA [--event push] [--ref refs/heads/main]
-    python scripts/ci_scope.py --files README.md tools/harness-view/src/scan.rs
+    python scripts/ci_scope.py --files README.md tools/harness-view/crates/hv-core/src/scan.rs
     python scripts/ci_scope.py --self-test
 
 In CI the inputs come from the environment (CI_EVENT, CI_REF, CI_BASE, CI_HEAD), never from
@@ -40,7 +39,7 @@ import sys
 from collections.abc import Callable, Iterable
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-JOBS = ("guardrails", "mermaid", "rust", "parity", "hooks")
+JOBS = ("guardrails", "mermaid", "rust", "hooks")
 ZERO_SHA = "0" * 40
 
 # A change to any of these re-runs everything: they decide what every other job does.
@@ -50,18 +49,22 @@ FULL = (".github/workflows/*", ".github/actions/*", ".github/codeql/*", "scripts
 # pattern -> the jobs a change matching it needs. The FIRST matching rule decides; fnmatch's `*`
 # crosses `/`. Order therefore matters: a narrow exception sits above the broad rule it carves out.
 RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    # The skill a harness is scaffolded from: the eval fires payloads at its hooks, and the
-    # parity gate scans a fresh scaffold with both scanners.
-    ("harness-bootstrap/assets/*", ("guardrails", "parity")),
-    ("harness-bootstrap/scripts/*", ("guardrails", "parity")),
-    ("shared/*", ("guardrails", "parity")),         # the scaffold engine both skills are built with
+    # The skill a harness is scaffolded from: the eval fires payloads at its hooks.
+    ("harness-bootstrap/assets/*", ("guardrails",)),
+    ("harness-bootstrap/scripts/*", ("guardrails",)),
+    ("shared/*", ("guardrails",)),                  # the scaffold engine both skills are built with
     ("harness-bootstrap/*", ()),                    # SKILL.md, README, CHANGELOG: cheap gates
-    ("eval/*", ("guardrails", "parity")),           # parity loads the eval's scaffold vars
+    ("eval/*", ("guardrails",)),
     ("benchmark/*", ("guardrails",)),
     ("scripts/check_integration.py", ("guardrails",)),
+    ("scripts/check_roster.py", ("guardrails",)),
+    ("scripts/roster_upgrade.py", ("guardrails",)),
     ("tools/harness-view/*.md", ()),                # the viewer's README, SCHEMA, CHANGELOG
-    ("tools/harness-view/*", ("rust", "parity")),
-    ("scripts/check_graph_parity.py", ("parity",)),
+    ("tools/harness-view/*", ("rust",)),
+    ("scripts/package_app.py", ("rust",)),          # packs and starts the built programs there
+    ("scripts/check_installer.py", ("rust",)),
+    ("scripts/release_files.py", ("rust",)),        # the names both of them write
+    ("scripts/check_fresh_scan.py", ("rust",)),     # scans a fresh scaffold with the built program
     ("scripts/check_mermaid.py", ("mermaid",)),
     ("scripts/check_shell.py", ("hooks",)),
     ("scripts/check_ps.py", ("hooks",)),
@@ -99,8 +102,18 @@ INCLUDE = re.compile(r'include_(?:str|bytes)!\(\s*"([^"]+)"\s*\)')
 
 
 def rust_sources(root: pathlib.Path = ROOT) -> list[pathlib.Path]:
-    crate = root / VIEWER
-    return sorted([*crate.glob("src/**/*.rs"), *crate.glob("tests/*.rs"), crate / "build.rs"])
+    # A Cargo workspace since 2.0: each crate under crates/ has its own src/, tests/, build.rs.
+    ws = root / VIEWER
+    return sorted([*ws.glob("crates/*/src/**/*.rs"), *ws.glob("crates/*/tests/*.rs"),
+                   *ws.glob("crates/*/build.rs")])
+
+
+def crate_dir(src: pathlib.Path, root: pathlib.Path) -> pathlib.Path:
+    """The crate a source file belongs to: the nearest folder above it with a Cargo.toml."""
+    for p in src.parents:
+        if (p / "Cargo.toml").is_file():
+            return p
+    return root / VIEWER
 
 
 def _outside(path: pathlib.Path, root: pathlib.Path) -> str | None:
@@ -117,7 +130,7 @@ def _outside(path: pathlib.Path, root: pathlib.Path) -> str | None:
 def rust_deps(root: pathlib.Path = ROOT) -> tuple[str, ...]:
     """Repo paths outside the crate that its Rust sources name with a `../` literal.
 
-    A literal is resolved against its own file (how include_str! reads it) and against the crate
+    A literal is resolved against its own file (how include_str! reads it) and against its crate's
     root (how a CARGO_MANIFEST_DIR join reads it); whichever lands on something that exists counts.
     Literals that resolve to nothing - the path-traversal payloads the tests feed in - drop out.
     """
@@ -128,7 +141,7 @@ def rust_deps(root: pathlib.Path = ROOT) -> tuple[str, ...]:
         except (OSError, UnicodeDecodeError):
             continue
         for lit in RUST_LITERAL.findall(text):
-            for base in (src.parent, root / VIEWER):
+            for base in (src.parent, crate_dir(src, root)):
                 pat = _outside(base / lit, root)
                 if pat:
                     found.add(pat)
@@ -204,19 +217,19 @@ def changed_files(base: str, head: str, event: str = "push",
 SELF_TEST = (
     ("docs only", ["README.md", "docs/RELEASING.md", "site/index.html"], (), JOBS),
     ("docs with a diagram", ["docs/FLOWS.md"], ("mermaid",),
-     ("guardrails", "rust", "parity", "hooks")),
-    ("viewer source", ["tools/harness-view/src/scan.rs"], ("rust", "parity"),
+     ("guardrails", "rust", "hooks")),
+    ("viewer source", ["tools/harness-view/crates/hv-core/src/scan.rs"], ("rust",),
      ("guardrails", "mermaid", "hooks")),
     ("viewer docs", ["tools/harness-view/SCHEMA.md"], (), JOBS),
     # A viewer test reads harness-bootstrap/assets as its corpus, so an asset change selects rust.
     ("hook asset", ["harness-bootstrap/assets/claude/hooks/guard-egress.sh"],
-     ("guardrails", "parity", "hooks", "rust"), ()),
+     ("guardrails", "hooks", "rust"), ()),
     # Compiled into the binary by include_str! in agentedit.rs (a Codex review finding).
     ("embedded model list", ["harness-bootstrap/assets/references/models-and-tools.json"],
-     ("rust", "guardrails", "parity"), ("hooks",)),
-    ("scaffolder", ["harness-bootstrap/scripts/scaffold.py"], ("guardrails", "parity"), ("rust",)),
-    ("shared engine", ["shared/scaffold_engine.py"], ("guardrails", "parity"), ("rust",)),
-    ("eval", ["eval/guardrail_eval.py"], ("guardrails", "parity"), ("rust",)),
+     ("rust", "guardrails"), ("hooks",)),
+    ("scaffolder", ["harness-bootstrap/scripts/scaffold.py"], ("guardrails",), ("rust",)),
+    ("shared engine", ["shared/scaffold_engine.py"], ("guardrails",), ("rust",)),
+    ("eval", ["eval/guardrail_eval.py"], ("guardrails",), ("rust",)),
     ("spec-builder", ["spec-builder/scripts/scaffold.py"], (), JOBS),
     ("cheap gate", ["scripts/check_numbers.py"], (), JOBS),
     ("repo hook", [".claude/hooks/guard-pr-merge.sh"], ("hooks", "rust"), ("guardrails",)),

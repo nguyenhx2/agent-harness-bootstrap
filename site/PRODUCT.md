@@ -35,14 +35,14 @@ opens the deck, in either language, from any device.
 The mechanism a neighbouring product cannot truthfully copy: the guardrails are shell scripts and
 exit codes, not model instructions. No model is consulted, so the safety result cannot depend on the
 model, and `python eval/guardrail_eval.py` proves it. Second differentiator: the roster is
-sized to the repo's purpose (code, research, strategy, docs) and derived from the contract and the
-repo's real modules, so a run installs 3 to 17 of the 18 seats rather than a fixed cast. Third: `harness-view` reads the harness off disk with no model in the loop, so a
-browser and a CI run cannot disagree about the score.
+sized to the repo's purpose (code, research, strategy, docs) with the reviewer as the only default seat
+for code, so a run installs 1 to 17 of the 18 seats rather than a fixed cast. Third: `harness-view` reads the harness off disk with no model in the loop, so a
+the app and a CI run cannot disagree about the score.
 
 ## Operating Context
 
 The product is three parts that hand off to each other: `spec-builder` (a skill), `harness-bootstrap`
-(a skill), and `harness-view` (a native viewer plus local web UI). The plugin route is the first
+(a skill), and `harness-view` (a native desktop app plus a command line). The plugin route is the first
 install path offered and the one with working updates; the release zip is the offline, pinned
 alternative. Both are portable to Cursor and Codex. The landing page sits beside a slide deck
 (`presentation/`) and the GitHub repository, served from the same GitHub Pages site; the intro
@@ -59,13 +59,17 @@ at `video/`.
 - The page ships in full English/Japanese parity, and the Japanese page keeps language-aware
   outbound links.
 - The page authors its own diagrams as inline SVG, and its icons as an inline symbol sprite: no
-  icon font, no emoji, no external request. Three raster files under `docs/assets/` are referenced
-  from the site - `logo-mark.svg` as the icon, and the two `harness-view-*.png` screenshots, whose
-  captions may quote only the figures pinned in `docs/assets/CAPTURED.json`.
+  icon font, no emoji, no external request. The pictures it references sit under `docs/assets/`:
+  `logo-mark.svg` as the icon, the key visual in `hero/` (WebP with a JPEG fallback, one cut for
+  phones), `social-preview.png` for link previews, and the two `harness-view-*.png` screenshots,
+  whose captions may quote only the figures pinned in `docs/assets/CAPTURED.json`.
 
 ## Brand Commitments
 
-Name: Agent Harness Bootstrap. Mark: `docs/assets/logo-mark.svg`. Licence: AGPL-3.0-only. Voice: plain,
+Name: Agent Harness Bootstrap. Mark: the switch eye, an eye whose opening is a switch
+(`docs/assets/logo-mark.svg` square, `logo.svg` cut to the mark), the same drawing as the harness-view
+app icon. `scripts/make_icons.py` writes every copy from `tools/harness-view/assets/icon.svg`. Key visual: the
+harness horse (`docs/assets/hero/`), on the site, the README banner, the deck cover and the social preview. Licence: AGPL-3.0-only. Voice: plain,
 measured, evidence-first, allergic to adjectives; the existing pages say "Proof, not adjectives"
 and mean it. Every claim on the surface is answered by a script in the repository.
 
@@ -78,10 +82,10 @@ Real, derived, and re-runnable by the visitor:
 - the guardrail suite splits into 123 must-block and 167 must-allow cases
 - Cursor and Codex port adapter self-test 34/34
 - a bare repository blocks 0/67 benchmark payloads; the same repository, harnessed, blocks all 67
-- 66% of rule content stays out of the default session, because 10 of 17 rules are path-scoped
-- a run installs 3 to 17 of the 18 seats (docs-only repo at the low end)
-- `harness-view` scored 98/100 on a real harness, over 219 nodes and 655 edges, with two findings
-  worth one point each (SAF-02 and COST-06) (the two shipped screenshots; provenance in `docs/assets/CAPTURED.json`)
+- 67% of rule content stays out of the default session, because 11 of 18 rules are path-scoped
+- a run installs 1 to 17 of the 18 seats (a default code repo at the low end)
+- `harness-view` scored 98/100 on a real harness, over 219 nodes and 655 edges, with one medium
+  finding (SAF-14) and two low ones (SAF-02 and COST-06) (the shipped screenshots; provenance in `docs/assets/CAPTURED.json`)
 - the delivery pipeline, the tailoring step and the five control layers, each of which the page
   draws itself as a live diagram rather than importing as a picture
 - outbound proof surfaces: `presentation/`, `video/`, the GitHub repository, the releases page

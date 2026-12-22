@@ -1,0 +1,89 @@
+size 812.3 557.3
+node agent:editor 535.3 185.2 60 26
+node agent:lead-researcher 302.4 20 120 26
+node agent:orchestrator 276 239.3 154.7 26
+node agent:researcher 225.1 83.4 87.8 26
+node agent:writer 462.2 263.6 60 26
+node gate:merge-request 341.4 205.3 108.8 26
+node hook:orch-lib 241.5 279.5 102.9 26
+node hook:permission-audit 125.9 126.4 164.8 26
+node hook:precompact-save 173.6 171.3 184 26
+node hook:prompt-log 494.6 404.5 140.3 26
+node hook:scope-guard 231 409.3 129.5 26
+node hook:session-brief 436.9 511.3 148.4 26
+node hook:spawn-guard 290.5 375.3 131.9 26
+node hook:stop-check 486.6 120.5 128.4 26
+node hook:style-lint 579.5 326.9 118.6 26
+node hook:task-board-guard 365.6 171.3 161.7 26
+node human 175.7 242.4 61.2 26
+node instr:agents 321.5 137.3 130.2 26
+node instr:claude 398 341.3 86.4 26
+node rule:agent-guardrails 387.4 86.5 124.2 26
+node rule:orchestration 410.7 307.3 104.6 26
+node script:orchestrator-selftest 286.2 443.3 173.2 26
+node script:task 478.5 223.9 66.8 26
+node settings 352.4 273.3 101.8 26
+node skill:citation-style 433.4 38.1 107.4 26
+node task:TASK-001-collect-sources-on-field-notebooks 20 160.4 145.6 26
+node task:TASK-002-draft-the-comparison 208.7 340 127.7 26
+node task:TASK-003-review-the-draft 658.6 215.7 133.7 26
+node task:TASK-004-translate-the-summary 396.2 477.3 139.6 26
+edge agent:editor gate:merge-request reviews | M 535.3 201.8 Q 491.5 196.6 450.2 211.8 M 456.5 205.8 L 450.2 211.8 L 458.9 212.4
+edge agent:editor task:TASK-003-review-the-draft owns | M 595.3 203.9 Q 625.5 217.5 658.6 216.0 M 650.8 219.8 L 658.6 216.0 L 650.4 212.9
+edge agent:lead-researcher agent:researcher spawns | M 343.2 46.0 Q 311.2 58.1 288.2 83.4 M 291.0 75.1 L 288.2 83.4 L 296.1 79.8
+edge agent:orchestrator agent:editor spawns | M 404.3 239.3 Q 473.8 238.3 535.3 205.9 M 529.9 212.7 L 535.3 205.9 L 526.6 206.5
+edge agent:orchestrator agent:lead-researcher spawns | M 353.9 239.3 Q 381.1 143.6 361.9 46.0 M 366.8 53.2 L 361.9 46.0 L 360.0 54.5
+edge agent:orchestrator agent:researcher spawns | M 346.3 239.3 Q 326.8 165.9 276.0 109.4 M 284.0 113.0 L 276.0 109.4 L 278.8 117.7
+edge agent:orchestrator agent:writer spawns | M 427.6 265.3 Q 444.2 272.5 462.2 271.3 M 454.4 275.3 L 462.2 271.3 L 454.0 268.4
+edge agent:orchestrator hook:scope-guard refers | M 348.9 265.3 Q 307.3 331.4 300.2 409.3 M 297.4 401.0 L 300.2 409.3 L 304.4 401.7
+edge agent:orchestrator hook:scope-guard triggers | M 348.9 265.3 Q 307.3 331.4 300.2 409.3 M 297.4 401.0 L 300.2 409.3 L 304.4 401.7
+edge agent:orchestrator hook:spawn-guard refers | M 353.6 265.3 Q 341.7 320.6 356.2 375.3 M 350.7 368.5 L 356.2 375.3 L 357.5 366.7
+edge agent:orchestrator hook:spawn-guard triggers | M 353.6 265.3 Q 341.7 320.6 356.2 375.3 M 350.7 368.5 L 356.2 375.3 L 357.5 366.7
+edge agent:orchestrator hook:task-board-guard refers | M 371.1 239.3 Q 404.9 225.2 428.7 197.3 M 426.1 205.7 L 428.7 197.3 L 420.8 201.1
+edge agent:orchestrator rule:orchestration cites | M 374.3 265.3 Q 403.1 294.4 442.0 307.3 M 433.3 308.1 L 442.0 307.3 L 435.5 301.5
+edge agent:orchestrator script:orchestrator-selftest runs | M 354.6 265.3 Q 341.7 356.3 371.6 443.3 M 365.7 436.9 L 371.6 443.3 L 372.3 434.6
+edge agent:orchestrator script:task runs | M 430.7 244.8 Q 455.2 248.2 478.5 240.1 M 472.1 246.1 L 478.5 240.1 L 469.8 239.4
+edge agent:researcher task:TASK-001-collect-sources-on-field-notebooks owns | M 239.3 109.4 Q 174.8 120.9 122.5 160.4 M 126.8 152.8 L 122.5 160.4 L 131.0 158.4
+edge agent:writer hook:style-lint refers | M 522.2 289.6 Q 561.0 318.6 608.7 326.9 M 600.2 329.0 L 608.7 326.9 L 601.4 322.1
+edge agent:writer hook:style-lint triggers | M 522.2 289.6 Q 561.0 318.6 608.7 326.9 M 600.2 329.0 L 608.7 326.9 L 601.4 322.1
+edge agent:writer skill:citation-style uses | M 491.9 263.6 Q 513.6 163.3 487.4 64.1 M 492.8 70.9 L 487.4 64.1 L 486.1 72.7
+edge agent:writer task:TASK-002-draft-the-comparison owns | M 462.2 287.0 Q 379.7 295.2 309.9 340.0 M 314.8 332.7 L 309.9 340.0 L 318.5 338.6
+edge agent:writer task:TASK-004-translate-the-summary owns | M 490.6 289.6 Q 456.6 380.7 467.6 477.3 M 463.2 469.7 L 467.6 477.3 L 470.2 469.0
+edge gate:merge-request human escalates | M 341.4 229.0 Q 286.7 226.6 236.9 249.4 M 242.7 242.9 L 236.9 249.4 L 245.6 249.3
+edge hook:scope-guard hook:orch-lib sources | M 295.5 409.3 Q 306.8 357.1 293.2 305.5 M 298.6 312.3 L 293.2 305.5 L 291.9 314.1
+edge hook:spawn-guard hook:orch-lib sources | M 347.8 375.3 Q 333.1 334.8 301.6 305.5 M 309.8 308.4 L 301.6 305.5 L 305.0 313.5
+edge hook:spawn-guard script:task runs | M 369.8 375.3 Q 449.2 328.1 498.6 249.9 M 497.2 258.5 L 498.6 249.9 L 491.3 254.8
+edge hook:task-board-guard hook:orch-lib sources | M 428.0 197.3 Q 359.8 224.4 311.4 279.5 M 314.0 271.2 L 311.4 279.5 L 319.3 275.8
+edge hook:task-board-guard script:task runs | M 462.6 197.3 Q 476.0 214.6 495.7 223.9 M 487.0 223.6 L 495.7 223.9 L 490.0 217.3
+edge instr:agents agent:editor briefs | M 435.1 163.3 Q 482.0 188.8 535.3 190.2 M 527.2 193.4 L 535.3 190.2 L 527.4 186.4
+edge instr:agents agent:orchestrator briefs | M 382.4 163.3 Q 360.9 198.3 357.6 239.3 M 354.7 231.0 L 357.6 239.3 L 361.7 231.6
+edge instr:agents agent:orchestrator routes | M 382.4 163.3 Q 360.9 198.3 357.6 239.3 M 354.7 231.0 L 357.6 239.3 L 361.7 231.6
+edge instr:agents agent:researcher briefs | M 358.2 137.3 Q 331.1 116.0 297.4 109.4 M 305.9 107.5 L 297.4 109.4 L 304.5 114.4
+edge instr:agents agent:writer briefs | M 397.5 163.3 Q 427.4 223.5 481.3 263.6 M 472.8 261.6 L 481.3 263.6 L 477.0 256.0
+edge instr:agents rule:agent-guardrails cites | M 402.7 137.3 Q 421.0 128.6 433.4 112.5 M 431.3 121.0 L 433.4 112.5 L 425.8 116.7
+edge instr:agents rule:orchestration cites | M 392.4 163.3 Q 407.5 243.1 457.2 307.3 M 449.5 303.1 L 457.2 307.3 L 455.0 298.8
+edge instr:agents script:task runs | M 405.4 163.3 Q 442.0 204.1 493.1 223.9 M 484.4 224.3 L 493.1 223.9 L 486.9 217.7
+edge instr:claude agent:orchestrator briefs | M 430.0 341.3 Q 406.4 295.4 364.5 265.3 M 373.1 267.1 L 364.5 265.3 L 369.0 272.8
+edge instr:claude hook:scope-guard refers | M 413.4 367.3 Q 363.4 377.5 323.6 409.3 M 327.6 401.6 L 323.6 409.3 L 332.0 407.1
+edge instr:claude hook:spawn-guard refers | M 408.8 367.3 Q 397.9 368.9 388.9 375.3 M 393.4 367.8 L 388.9 375.3 L 397.4 373.5
+edge instr:claude hook:task-board-guard refers | M 441.6 341.3 Q 461.1 269.8 446.0 197.3 M 451.1 204.4 L 446.0 197.3 L 444.2 205.8
+edge instr:claude instr:agents imports | M 437.7 341.3 Q 435.3 246.6 390.1 163.3 M 397.0 168.7 L 390.1 163.3 L 390.8 172.0
+edge instr:claude script:orchestrator-selftest runs | M 432.5 367.3 Q 397.9 399.2 381.5 443.3 M 381.0 434.6 L 381.5 443.3 L 387.6 437.0
+edge instr:claude script:task runs | M 449.0 341.3 Q 487.5 302.2 504.1 249.9 M 505.0 258.6 L 504.1 249.9 L 498.3 256.5
+edge rule:agent-guardrails agent:editor gates | M 464.8 112.5 Q 498.7 159.1 550.0 185.2 M 541.3 184.7 L 550.0 185.2 L 544.5 178.5
+edge rule:agent-guardrails agent:lead-researcher gates | M 432.5 86.5 Q 410.8 59.9 379.4 46.0 M 388.2 46.0 L 379.4 46.0 L 385.3 52.4
+edge rule:agent-guardrails agent:orchestrator gates | M 441.3 112.5 Q 386.2 166.3 361.5 239.3 M 360.8 230.6 L 361.5 239.3 L 367.4 232.8
+edge rule:agent-guardrails agent:researcher gates | M 387.4 98.4 Q 350.3 88.9 312.9 97.2 M 320.0 92.0 L 312.9 97.2 L 321.5 98.8
+edge rule:agent-guardrails agent:writer gates | M 452.6 112.5 Q 452.7 192.4 489.1 263.6 M 482.3 258.1 L 489.1 263.6 L 488.5 254.9
+edge rule:orchestration agent:orchestrator refers | M 442.0 307.3 Q 413.2 278.2 374.3 265.3 M 383.0 264.5 L 374.3 265.3 L 380.8 271.1
+edge rule:orchestration hook:orch-lib refers | M 410.7 311.7 Q 378.9 298.4 344.4 300.9 M 352.1 296.8 L 344.4 300.9 L 352.6 303.8
+edge rule:orchestration hook:spawn-guard refers | M 442.6 333.3 Q 404.7 346.4 376.8 375.3 M 379.9 367.1 L 376.8 375.3 L 384.9 372.0
+edge rule:orchestration hook:task-board-guard refers | M 461.4 307.3 Q 467.9 250.7 448.0 197.3 M 454.1 203.6 L 448.0 197.3 L 447.5 206.0
+edge rule:orchestration script:orchestrator-selftest runs | M 454.4 333.3 Q 404.7 379.5 381.4 443.3 M 380.9 434.6 L 381.4 443.3 L 387.5 437.0
+edge rule:orchestration script:task runs | M 470.6 307.3 Q 494.3 282.6 504.3 249.9 M 505.3 258.6 L 504.3 249.9 L 498.6 256.5
+edge settings hook:permission-audit triggers | M 386.0 273.3 Q 320.3 193.6 225.6 152.4 M 234.3 152.4 L 225.6 152.4 L 231.5 158.8
+edge settings hook:precompact-save triggers | M 385.7 273.3 Q 343.6 223.0 283.2 197.3 M 291.9 197.2 L 283.2 197.3 L 289.1 203.7
+edge settings hook:prompt-log triggers | M 419.3 299.3 Q 471.4 367.4 548.8 404.5 M 540.0 404.2 L 548.8 404.5 L 543.1 397.9
+edge settings hook:session-brief triggers | M 409.2 299.3 Q 431.8 416.8 505.2 511.3 M 497.5 507.1 L 505.2 511.3 L 503.1 502.8
+edge settings hook:stop-check triggers | M 415.8 273.3 Q 492.3 224.6 538.3 146.5 M 537.2 155.2 L 538.3 146.5 L 531.2 151.6
+edge settings hook:task-board-guard triggers | M 408.8 273.3 Q 434.0 239.2 441.0 197.3 M 443.1 205.8 L 441.0 197.3 L 436.2 204.6

@@ -9,7 +9,7 @@ that automatically, so you do not have to remember it by hand.
 Everything here runs on stdlib **Python 3.13** (`py -3.13` on Windows, `python3` elsewhere) - no
 `pip install` needed to run a gate. Some gates also run an external tool as a subprocess:
 `check_mermaid.py` (npx, so it needs Node on PATH), `check_js.py` (node), `check_shell.py`
-(shellcheck), `check_ps.py` (PSScriptAnalyzer) and `check_graph_parity.py` (cargo). Without the tool
+(shellcheck) and `check_ps.py` (PSScriptAnalyzer). Without the tool
 the gate prints a SKIP on your machine and fails in CI. Clone the repo and you can run every other
 gate immediately:
 
@@ -46,11 +46,13 @@ py -3.13 harness-bootstrap/scripts/port.py --self-test  # the Cursor/Codex adapt
 
 CI runs more than these four, and each is stdlib Python you can run locally: `check_workflows.py
 --require` (no `${{ }}` expression inside a `run:` block, only a tag push may publish),
-`check_sections.py`, `check_media.py` (renders pinned in `video/RENDERED.json`),
+`release_notes.py --check` (the notes stay short and plain), `check_release_assets.py --self-test` (a
+release holds the files of `release_files.py` and no other), `check_sections.py`, `check_media.py` (renders pinned in `video/RENDERED.json`),
 `check_gh_sync_absent.py` and `check_ci_absent.py` (a harness scaffolded without `gh_sync` or `ci`
 carries none of it), `check_gates_prove.py` (every generated CI gate goes red on its planted defect;
 a stack whose tools you do not have is a named SKIP), `check_integration.py` (every scaffold
-combination hangs together), `check_js.py`, `check_svg.py`, `check_id_table.py`, `check_spec_cli.py`,
+combination hangs together), `check_roster.py` (a lean roster keeps every folded seat's duties, and an
+upgrade of a harness built by the real 1.25.0, frozen by `freeze_baseline.py`, keeps its seats and edits), `check_js.py`, `check_svg.py`, `check_id_table.py`, `check_spec_cli.py`,
 `build_wiki.py`, `make_icons.py --check`, `build_plugins.py --check` (the generated `plugins/` tree
 and the shared scaffold engine copies match their sources) and `validate_release.py`. It also runs
 spec-builder's checks (`spec-builder/evals/golden_eval.py`, `spec-builder/evals/test_spec_check.py`)
@@ -111,7 +113,7 @@ video's scripts bake the counts and the eval badge, and they drifted on every re
 follow. **One**: when skill content changes, the presentation and intro videos are part of the
 change - a repo hook (`.claude/hooks/media-sync-reminder.sh`) reminds the session, and
 `check_numbers.py` fails the build on baked-count drift, but wording, diagrams, and slide claims
-only a read can verify. **Two**: a re-render of the clips (`bash video/intro/render.sh`; the files are published as release assets, not committed)
+only a read can verify. **Two**: a re-render of the clips (`bash video/intro/render.sh`; commit the files with `video/RENDERED.json`)
 follows any change to `video/intro/SCRIPT.md` or `SCRIPT.ja.md` - the rendered artifact carries the
 numbers a viewer actually sees, and `scripts/check_media.py` fails until it is re-rendered.
 

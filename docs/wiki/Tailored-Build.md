@@ -53,16 +53,16 @@ flowchart LR
 
 | Decided from | What it decides |
 |---|---|
-| The modules that actually exist | One dev agent each, scoped to real paths. No module, no seat. |
-| The repo's purpose | Code, research, strategy or docs, in any combination. A research repo gets `researcher` and `checker`, a docs repo `writer` and `checker`, and none of them gets a test suite or a code review gate. |
-| The contract and your answers | Which of the 18 seats are filled. A run installs **3 to 17 of the 18 seats**, never all of them by default. |
+| The modules that actually exist | One row each in the routing table, and a short `CLAUDE.md`. With the opt-in team pack, one dev agent each, scoped to real paths. No module, no seat. |
+| The repo's purpose | Code, research, strategy or docs, in any combination. A code repo gets one read-only `reviewer`, a research repo gets `researcher` and `checker`, a docs repo `writer` and `checker`, and none of them gets a test suite or a code review gate. |
+| The contract and your answers | Which of the 18 seats are filled. A run installs **1 to 17 of the 18 seats**, never all of them by default. |
 | The manifests in your repo | Which skills are proposed. You choose from that shortlist. |
 | The paths that exist | Which rules are path-scoped, which keeps most rule content out of the default session. |
 
 ## The numbers are measured, not claimed
 
-The leanest answers give 3 seats (a documentation or research repo). A code repo with databases,
-tests and a long-lived project gives 17.
+The leanest answers give 1 seat: a code repo gets the read-only `reviewer`. The team pack, databases,
+tests, a long-lived project and every other purpose together give 17.
 
 `scripts/check_numbers.py` computes that range with the **scaffolder's own selection function**,
 over every combination of the flags that gate an agent, so it cannot drift from a real run. Change
@@ -116,7 +116,7 @@ A seat nobody owns, a skill nobody is told to use and a rule that matches no fil
 harness-view assess .
 ```
 
-"Tailored" is a word anyone can put in a README. *Three to seventeen of eighteen, and a finding when
+"Tailored" is a word anyone can put in a README. *One to seventeen of eighteen, and a finding when
 a seat has no module* is something you can check.
 
 ## See also

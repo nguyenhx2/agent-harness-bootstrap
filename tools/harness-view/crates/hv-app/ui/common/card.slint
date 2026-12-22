@@ -1,0 +1,207 @@
+// Adapted from ccsk (MIT), ui/app.slint.
+
+import { Palette } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Icon } from "icon.slint";
+
+// A settings row: icon, header, description, and the control (the children) on the right.
+// `stacked` (narrow windows): the control sits under the text, as in Windows Settings.
+export component SettingsCard inherits Rectangle {
+    in property <image> icon;
+    // A logo in its own colours instead of a tinted icon; `logo-plain` for a one-colour logo.
+    in property <bool> logo;
+    in property <bool> logo-plain;
+    in property <string> header;
+    in property <string> description;
+    in property <bool> stacked;
+    // Stacked, but in line with the description: for text, such as a path.
+    in property <bool> inset;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.card-border;
+    background: Theme.card;
+    vertical-stretch: 0;
+    accessible-role: groupbox;
+    accessible-label: header;
+    accessible-description: description;
+
+    GridLayout {
+        padding: 16px;
+        spacing-horizontal: 16px;
+        spacing-vertical: 12px;
+        VerticalLayout {
+            row: 0;
+            col: 0;
+            alignment: center;
+            Icon {
+                width: logo ? 28px : 20px;
+                height: logo ? 28px : 20px;
+                tint: logo && !logo-plain ? transparent : Palette.foreground;
+                source: icon;
+            }
+        }
+        VerticalLayout {
+            row: 0;
+            col: 1;
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text {
+                text: header;
+                font-size: 14px;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+            if description != "": Text {
+                text: description;
+                font-size: 12px;
+                color: Theme.muted-text;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+        }
+        // Stacked (narrow): the control spans the icon column too, so it has the card's width.
+        // Beside the text it is centred on it, whatever its height.
+        VerticalLayout {
+            row: stacked ? 1 : 0;
+            col: !stacked ? 2 : inset ? 1 : 0;
+            colspan: stacked && !inset ? 2 : 1;
+            alignment: center;
+            HorizontalLayout {
+                alignment: stacked ? start : end;
+                @children
+            }
+        }
+    }
+}
+
+// A page's title (Title 28/600), an optional mark after it (such as BETA) and a subtitle.
+export component PageHeader inherits VerticalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    // A short mark after the title, e.g. BETA.
+    in property <string> tag;
+    spacing: 4px;
+    HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        Text {
+            text: title;
+            font-size: 28px;
+            font-weight: 600;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+        if tag != "": Rectangle {
+            cross-axis-self-alignment: center;
+            height: max(22px, tag-text.preferred-height + 6px);
+            width: tag-text.preferred-width + 16px;
+            border-radius: self.height / 2;
+            background: Theme.info-caution-bg;
+            border-width: 1px;
+            border-color: Theme.caution;
+            tag-text := Text {
+                text: tag;
+                font-size: 12px;
+                font-weight: 700;
+                color: Theme.caution;
+                accessible-role: none;
+            }
+        }
+    }
+    if subtitle != "": Text {
+        text: subtitle;
+        font-size: 14px;
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+}
+
+// One feature on the About page: an accent icon, a title and a line of text.
+export component FeatureRow inherits HorizontalLayout {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> text;
+    spacing: 12px;
+    VerticalLayout {
+        alignment: start;
+        padding-top: 2px;
+        Icon {
+            source: icon;
+            tint: Palette.accent-background;
+        }
+    }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        spacing: 2px;
+        Text {
+            text: title;
+            font-size: 14px;
+            font-weight: 600;
+            wrap: word-wrap;
+        }
+        if text != "": Text {
+            text: root.text;
+            font-size: 14px;
+            color: Theme.muted-text;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// A card holding a titled block of the About page (its content: the children).
+export component AboutCard inherits Rectangle {
+    in property <string> title;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.card-border;
+    background: Theme.card;
+    vertical-stretch: 0;
+    accessible-role: groupbox;
+    accessible-label: title;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        Text {
+            text: title;
+            font-size: 14px;
+            font-weight: 600;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+        @children
+    }
+}
+
+// The notes of one version an update brings; the heading is empty when it brings only one.
+export struct UpdateNote {
+    heading: string,
+    text: string,
+}
+
+// Release notes, one block per version, newest first.
+export component UpdateNotesView inherits VerticalLayout {
+    in property <[UpdateNote]> notes;
+    // The font for the notes' text; empty: the window's.
+    in property <string> note-font;
+    spacing: 12px;
+    // Taller than its text (a ScrollView stretches short content to its own height), the room is
+    // left below: shared out, it opened a gap under every heading and paragraph.
+    alignment: start;
+    for n in notes: VerticalLayout {
+        spacing: 4px;
+        alignment: start;
+        if n.heading != "": Text {
+            text: n.heading;
+            font-size: 14px;
+            font-weight: 600;
+            wrap: word-wrap;
+        }
+        if n.text != "": Text {
+            text: n.text;
+            font-family: root.note-font;
+            font-size: 14px;
+            wrap: word-wrap;
+        }
+    }
+}

@@ -33,6 +33,10 @@
 # file test (or hand it to a POSIX-built python3/perl and expect a resolvable path), which would
 # make the graph and task-file lookups fail and this hook go silent everywhere instead of just
 # where it should.
+
+# Activity log: off unless .claude/state/hook-log.on exists (lib/hook-log.sh).
+[ -f "${0%/*}/../state/hook-log.on" ] && . "${0%/*}/lib/hook-log.sh" 2>/dev/null && hook_log
+
 norm_path() {
   local p d rest
   p=$(printf '%s' "$1" | tr '\\' '/')

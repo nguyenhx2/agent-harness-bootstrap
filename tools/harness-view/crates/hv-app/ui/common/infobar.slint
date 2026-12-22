@@ -1,0 +1,259 @@
+// Adapted from ccsk (MIT), ui/app.slint.
+
+import { Palette } from "std-widgets.slint";
+import { Theme, InputMode } from "theme.slint";
+import { Icon } from "icon.slint";
+import { TipHost, TipTrigger } from "tip.slint";
+import { Btn } from "button.slint";
+import { WindowSize } from "../globals.slint";
+
+// A round close button that can show the time left as a ring round the cross.
+export component CloseCountdown inherits Rectangle {
+    // What is left of the time, 1 down to 0; 0 draws no ring.
+    in property <float> part;
+    in property <color> tint: Palette.foreground;
+    callback clicked;
+    width: 32px;
+    height: 32px;
+    // Round, with no fill or stroke of its own until hovered: only the ring shows.
+    border-radius: self.width / 2;
+    background: touch.pressed ? Theme.subtle-pressed : touch.has-hover ? Theme.subtle-hover : transparent;
+    accessible-role: button;
+    accessible-label: @tr("Close");
+    accessible-action-default => {
+        root.clicked();
+    }
+    Icon {
+        source: @image-url("../icons/x-mark.svg");
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            InputMode.keyboard = false;
+            TipHost.shown = false;
+            root.clicked();
+        }
+    }
+    focus := FocusScope {
+        key-pressed(e) => {
+            InputMode.keyboard = true;
+            if (e.text == " " || e.text == "\n") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    if focus.has-focus && InputMode.keyboard: Rectangle {
+        border-radius: self.width / 2;
+        border-width: Theme.focus-ring-width;
+        border-color: Theme.focus-ring;
+    }
+    TipTrigger {
+        tip: @tr("Close");
+        hovered: touch.has-hover;
+        ax: root.absolute-position.x;
+        ay: root.absolute-position.y;
+        ah: root.height;
+    }
+    // Round the cross.
+    property <angle> sweep: clamp(root.part, 0, 0.9999) * 360deg;
+    property <float> r: 38;
+    if root.part > 0: Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 100;
+        viewbox-height: 100;
+        stroke: root.tint;
+        stroke-width: 2px;
+        fill: transparent;
+        MoveTo {
+            x: 50;
+            y: 50 - root.r;
+        }
+        ArcTo {
+            x: 50 + root.r * Math.sin(root.sweep);
+            y: 50 - root.r * Math.cos(root.sweep);
+            radius-x: root.r;
+            radius-y: root.r;
+            large-arc: root.sweep > 180deg;
+            sweep: true;
+        }
+    }
+}
+
+// Inline status with a severity, never colour alone (icon and text).
+// `severity`: "success" | "caution" | "critical" | "info".
+// Not stacked: the message goes on the title's line when both fit there, else under the title
+// from its left edge, and the action sits on the right. `stacked`: message and action under the
+// title; by default whenever the window is narrow. It reads the WindowSize global, never the bar's
+// own width, which the layout derives from what `stacked` arranges (a binding loop).
+export component InfoBar inherits Rectangle {
+    in property <string> severity;
+    in property <string> title;
+    in property <string> message;
+    in property <string> action-text;
+    in property <bool> closable;
+    in property <bool> stacked: WindowSize.width < Theme.narrow-below;
+    // The action deletes something: red text.
+    in property <bool> danger-action;
+    // Seconds until the bar closes by itself, shown as a ring round the close button; 0: it stays.
+    in property <int> timeout;
+    callback action;
+    callback close;
+
+    vertical-stretch: 0;
+
+    property <duration> left: timeout * 1s;
+    changed title => {
+        left = timeout * 1s;
+    }
+    changed message => {
+        left = timeout * 1s;
+    }
+    changed timeout => {
+        left = timeout * 1s;
+    }
+    Timer {
+        interval: 100ms;
+        // Waits while the pointer is on the bar, so it does not go while being read.
+        running: root.timeout > 0 && root.closable && !hover.has-hover;
+        triggered => {
+            root.left -= 100ms;
+            if root.left <= 0 {
+                root.close();
+            }
+        }
+    }
+
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: Theme.card-border;
+    background: severity == "caution" ? Theme.info-caution-bg : severity == "success" ? Theme.info-success-bg : severity == "critical" ? Theme.info-critical-bg : Theme.info-neutral-bg;
+    accessible-role: text;
+    accessible-label: message != "" ? title + ". " + message : title;
+
+    property <image> glyph: severity == "success" ? @image-url("../icons/check-circle.svg")
+        : severity == "critical" ? @image-url("../icons/exclamation-circle.svg")
+        : severity == "caution" ? @image-url("../icons/exclamation-triangle.svg")
+        : @image-url("../icons/information-circle.svg");
+    property <color> glyph-tint: severity == "caution" ? Theme.caution : severity == "success" ? Theme.success : severity == "critical" ? Theme.critical : Theme.attention;
+
+    hover := TouchArea {
+        VerticalLayout {
+            if !stacked: HorizontalLayout {
+                padding: 12px;
+                padding-left: 16px;
+                spacing: 12px;
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    HorizontalLayout {
+                        spacing: 12px;
+                        VerticalLayout {
+                            alignment: start;
+                            padding-top: 2px;
+                            Icon {
+                                tint: glyph-tint;
+                                source: glyph;
+                            }
+                        }
+                        FlexboxLayout {
+                            horizontal-stretch: 1;
+                            spacing-horizontal: 8px;
+                            spacing-vertical: 4px;
+                            alignment: start;
+                            cross-axis-alignment: center;
+                            Text {
+                                text: title;
+                                font-weight: 600;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                                accessible-role: none;
+                            }
+                            if message != "": Text {
+                                text: message;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                                accessible-role: none;
+                            }
+                        }
+                    }
+                }
+                if action-text != "": Btn {
+                    cross-axis-self-alignment: center;
+                    text: action-text;
+                    danger: root.danger-action;
+                    clicked => {
+                        root.action();
+                    }
+                }
+                if closable: CloseCountdown {
+                    cross-axis-self-alignment: center;
+                    part: root.timeout > 0 ? root.left / (root.timeout * 1s) : 0;
+                    tint: root.glyph-tint;
+                    clicked => {
+                        root.close();
+                    }
+                }
+            }
+
+            if stacked: VerticalLayout {
+                padding: 12px;
+                padding-left: 16px;
+                spacing: 8px;
+                HorizontalLayout {
+                    spacing: 12px;
+                    Icon {
+                        cross-axis-self-alignment: center;
+                        tint: glyph-tint;
+                        source: glyph;
+                    }
+                    Text {
+                        text: title;
+                        font-weight: 600;
+                        font-size: 14px;
+                        vertical-alignment: center;
+                        wrap: word-wrap;
+                        horizontal-stretch: 1;
+                        accessible-role: none;
+                    }
+                    if closable: CloseCountdown {
+                        cross-axis-self-alignment: center;
+                        part: root.timeout > 0 ? root.left / (root.timeout * 1s) : 0;
+                        tint: root.glyph-tint;
+                        clicked => {
+                            root.close();
+                        }
+                    }
+                }
+                // Indented to the title's left edge (icon 16 + spacing 12).
+                if message != "": HorizontalLayout {
+                    padding-left: 28px;
+                    Text {
+                        text: message;
+                        // A long path in it must not make the window's content wider than the window.
+                        min-width: 0px;
+                        font-size: 14px;
+                        wrap: word-wrap;
+                        horizontal-stretch: 1;
+                        accessible-role: none;
+                    }
+                }
+                if action-text != "": HorizontalLayout {
+                    padding-left: 28px;
+                    alignment: start;
+                    Btn {
+                        text: action-text;
+                        danger: root.danger-action;
+                        clicked => {
+                            root.action();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

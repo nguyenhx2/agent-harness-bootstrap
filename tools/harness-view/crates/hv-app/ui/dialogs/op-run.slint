@@ -1,0 +1,92 @@
+// A running or finished operation (slice B3): its state, exit code and time, and its output as
+// it arrives, capped (the dropped lines are counted). Cancel ends the whole process tree.
+// ui/app.slint shows `OpRunDialog` while `Dialogs.open == "op-run"`.
+
+import { ScrollView } from "../common/scroll.slint";
+import { Theme } from "../common/theme.slint";
+import { MetaDialog } from "../common/dialog.slint";
+import { Btn } from "../common/button.slint";
+import { StatusPill } from "../common/chip.slint";
+import { InfoBar } from "../common/infobar.slint";
+import { OperationsState } from "../pages/operations.slint";
+
+export global OpRunDialogState {
+    in property <string> title;
+}
+
+export component OpRunDialog inherits MetaDialog {
+    title: OperationsState.run-title;
+    card-w: 860px;
+    content-pref: out.preferred-width + 16px;
+    close => { OperationsState.close-run(); }
+    HorizontalLayout {
+        spacing: 12px;
+        StatusPill {
+            status: OperationsState.run-status(OperationsState.run-state);
+            label: OperationsState.run-label;
+        }
+        Text {
+            text: OperationsState.run-summary;
+            vertical-alignment: center;
+            color: Theme.muted-text;
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+        }
+    }
+    if OperationsState.run-message != "": InfoBar {
+        severity: "critical";
+        title: @tr("Did not run");
+        message: OperationsState.run-message;
+    }
+    Rectangle {
+        border-width: 1px;
+        border-color: Theme.code-border;
+        border-radius: 4px;
+        background: Theme.code-bg;
+        vertical-stretch: 1;
+        preferred-height: min(out.preferred-height, 420px);
+        min-height: 120px;
+        ScrollView {
+            width: 100%;
+            height: 100%;
+            content-width: self.visible-width;
+            out := VerticalLayout {
+                padding: 8px;
+                alignment: start;
+                if OperationsState.run-dropped > 0: Text {
+                    text: @tr("{} earlier lines are not kept.", OperationsState.run-dropped);
+                    color: Theme.muted-text;
+                    font-size: 12px;
+                }
+                if OperationsState.run-lines.length == 0: Text {
+                    text: OperationsState.run-done ? @tr("No output.") : @tr("Waiting for output.");
+                    color: Theme.muted-text;
+                    font-size: 12px;
+                }
+                for l in OperationsState.run-lines: Text {
+                    text: l;
+                    font-family: Theme.mono-font;
+                    font-size: 12px;
+                    color: Theme.code-text;
+                    wrap: word-wrap;
+                }
+                // Keeps the lines at the top when there are fewer than the box holds.
+                Rectangle { vertical-stretch: 1; }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        if !OperationsState.run-done: Btn {
+            danger: true;
+            text: @tr("Cancel");
+            clicked => { OperationsState.cancel(); }
+        }
+        Btn {
+            primary: OperationsState.run-done;
+            text: @tr("Close");
+            clicked => { OperationsState.close-run(); }
+        }
+    }
+}

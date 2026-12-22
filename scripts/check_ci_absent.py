@@ -49,11 +49,12 @@ from check_gh_sync_absent import (  # the same scaffolding helpers, so the two g
 from check_integration import CI_VARS
 
 # Every other opt-in at once, in two rosters: a sentence inside a file or a block that only ships
-# with `tests` or `solo_review` leaks just as much, and the bare profiles never render it.
+# with `tests` or one reviewer leaks just as much, and the bare profiles never render it.
 FULL = ("purpose_code", "ui", "db", "db_engineer", "db_seeder", "ai", "tdd", "ddd", "tests", "unit",
-        "e2e", "long", "merge_gate", "terse", "rtk", "hooks_strict", "gh_sync", "gh_sync_ci")
+        "e2e", "long", "team_pack", "split_review", "merge_gate", "terse", "rtk", "hooks_strict", "gh_sync",
+        "gh_sync_ci")
 OFF = (*((prof, (prof,)) for prof in PROFILES), ("everything else on", FULL),
-       ("solo, mixed purposes", ("purpose_code", "purpose_docs", "solo_review", "tests", "unit",
+       ("solo, mixed purposes", ("purpose_code", "purpose_docs", "tests", "unit",
                                  "deploy_ask", "light", "audit")))
 CORE = {".claude/gates.json", ".claude/scripts/gates.py", ".claude/commands/gates.md"}
 GITHUB = ".github/workflows/gates.yml"
@@ -82,9 +83,13 @@ CI_RE = re.compile(
 TUNE = ".claude/commands/harness-tune.md"
 DIAL = "9. **Pipeline and gates**"
 ROWS = ("| gates on", "| gates off")
-# Lines that name the same tools for another purpose and shipped before the gates did: the
-# reviewer's list of scanners, and the infrastructure paths verify-plan.py classifies.
+# Lines that name the same tools for another purpose: the reviewer's list of scanners, the
+# infrastructure paths verify-plan.py classifies, and the path glob that loads ci.md for whatever
+# pipeline file the repository already has.
 PREDATES = {".claude/review/security-review.md": ("| Semgrep |", "| Gitleaks / TruffleHog |"),
+            # The lean roster's own rule, rules/ci.md, is not the pipeline gates.
+            ".claude/commands/harness-toggle.md": ("- **SOFT**",),
+            ".claude/rules/ci.md": ('- ".gitlab-ci.yml"',),
             ".claude/scripts/verify-plan.py": ('r"\\.gitlab-ci\\.yml|azure-pipelines',)}
 CATALOG = ".claude/scripts/harness-check.py"   # lists every command the skill can ship
 
@@ -113,7 +118,9 @@ def parallel(work_items, fn) -> list:
 
 
 def tree(root: pathlib.Path) -> dict[str, bytes]:
-    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+    # .claude/harness.json lists the flags and every file, so it differs whenever they do.
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*")
+            if p.is_file() and p.name != "harness.json"}
 
 
 # ------------------------------------------------------------------------------ detectors
@@ -276,7 +283,7 @@ def round_trip(assets: pathlib.Path, work: pathlib.Path) -> list[str]:
     cfg = t / ".claude" / "gates.json"
     cfg.write_text(cfg.read_text(encoding="utf-8") + "\n", encoding="utf-8", newline="\n")
     rc, log = scaffold(assets, t, [], extra=prune)
-    if not cfg.is_file() or not re.search(r"CONFLICT\s+\.claude/gates\.json", log):
+    if not cfg.is_file() or not re.search(r"^CONFLICT[^\n]*\n(?:  .*\n)*  \.claude/gates\.json ", log, re.M):
         out.append("a hand-edited gates.json was not reported CONFLICT and kept")
     return out
 
@@ -345,7 +352,9 @@ def self_test(work: pathlib.Path) -> list[str]:
         a, t = d / "assets", d / "off"
         shutil.copytree(ASSETS, a)
         change(a)
-        scaffold(a, t, list(FULL))
+        rc, log = scaffold(a, t, list(FULL))
+        if not (t / ".claude").is_dir():  # refused flags write nothing: no mutant to look at
+            raise RuntimeError(f"the self-test scaffold exited {rc}: {log[-300:]}")
         return t
 
     def append(rel: str, line: str):

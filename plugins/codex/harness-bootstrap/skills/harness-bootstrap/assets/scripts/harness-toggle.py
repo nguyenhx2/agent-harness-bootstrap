@@ -23,7 +23,7 @@ Safety tiers (hardcoded, not configurable):
          and reviewer SEATS. Disabling needs --confirm "disable <name>" typed
          literally by the USER.
   SOFT - guard-main-commit, check-commit-msg, protect-adr hooks; the
-         ai-governance rule; and EVERY agent seat, by category rather than by
+         ai-governance and ci rules; and EVERY agent seat, by category rather than by
          name - parking a seat the routing table still lists is a dispatch to
          nowhere. Disabling needs --yes.
 Parking a seat is reversible and recorded; ADDING or RETIRING one is still a
@@ -81,13 +81,15 @@ DIRS = {"rule": "rules", "command": "commands", "hook": "hooks",
 
 HARD = {"hook/protect-secrets", "hook/guard-agent-spawn", "hook/protect-harness",
         "rule/security-privacy", "rule/agent-guardrails",
-        "command/review-changes",
+        # spec-lock does the scope lock where no spec-guardian seat is installed
+        "command/review-changes", "command/spec-lock",
         # the seats the rest of the harness assumes: only the orchestrator
         # spawns, and the review seats ARE the code-review gate
         "agent/orchestrator", "agent/code-reviewer",
-        "agent/security-reviewer", "agent/reviewer", "agent/spec-guardian"}
+        "agent/security-reviewer", "agent/reviewer", "agent/checker",
+        "agent/spec-guardian"}
 SOFT = {"hook/guard-main-commit", "hook/check-commit-msg",
-        "hook/protect-adr", "rule/ai-governance"}
+        "hook/protect-adr", "rule/ai-governance", "rule/ci"}
 
 
 JOURNAL = ".claude/state/toggle-journal.json"
@@ -476,8 +478,6 @@ def mutate(root: pathlib.Path, op: str, item: str, body) -> int:
                                        f"{JOURNAL} is kept for the next run") from e
             raise
         commit(root)
-        if rc == 0:
-            regen_graph(root)   # still under the lock: the next toggle reads what this one wrote
         return rc
 
 
@@ -601,27 +601,6 @@ def restore_registration(settings: dict, regs: list[dict]) -> None:
         if r["hook"] in arr:
             continue  # already registered (e.g. a hand re-add) - never duplicate
         arr.insert(min(r.get("hook_index", len(arr)), len(arr)), r["hook"])
-
-
-def regen_graph(root: pathlib.Path) -> None:
-    """Re-run harness-graph.py in-process; script-driven mutations do not fire
-    the Edit/Write graph-stale hook, so the graph is refreshed here."""
-    hg = root / ".claude" / "scripts" / "harness-graph.py"
-    if not hg.is_file():
-        return
-    import importlib.util
-    try:
-        spec = importlib.util.spec_from_file_location("harness_graph", hg)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        old = sys.argv
-        sys.argv = ["harness-graph.py", "--target", str(root), "--quiet"]
-        try:
-            mod.main()
-        finally:
-            sys.argv = old
-    except Exception:
-        pass  # the graph is a view; never fail a toggle over it
 
 
 def inventory(claude: pathlib.Path) -> dict[str, list[str]]:

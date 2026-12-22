@@ -1,0 +1,440 @@
+// The Maps page (IMPLEMENTATION.md section 6, ADR 0007 point 7): the code graph, the docs graph
+// and the written harness graph file on the shared canvas. A missing or unreadable file is a
+// notice with the command that builds it, never an empty canvas; a stale one is drawn under a
+// notice. A large graph opens folded by top-level folder, and a folder opens on click. Data
+// comes from hv_core::view::maps through `MapsState`; nothing here decides anything.
+
+import { Spinner, Palette } from "std-widgets.slint";
+import { Theme, InputMode } from "../common/theme.slint";
+import { PageHeader } from "../common/card.slint";
+import { Btn, ActBtn } from "../common/button.slint";
+import { FilterChip } from "../common/chip.slint";
+import { InfoBar } from "../common/infobar.slint";
+import { Icon } from "../common/icon.slint";
+import { TipTrigger } from "../common/tip.slint";
+import { WindowSize } from "../globals.slint";
+import { GraphCanvas, GraphFrame } from "../graph/canvas.slint";
+import { GraphNodeData, GraphEdgeData, GraphLabelData, GraphLiveData } from "../graph/node.slint";
+
+export struct MapsSource {
+    id: string,
+    label: string,
+    // "missing", "broken", "stale" or "fresh".
+    state: string,
+    selected: bool,
+}
+
+export global MapsState {
+    // 0 loading, 1 empty (no repository), 2 normal, 3 error.
+    in property <int> status;
+    in property <string> message;
+    in property <[MapsSource]> sources;
+    in property <string> source;
+    in property <string> file;
+    in property <string> state;
+    in property <string> notice-title;
+    in property <string> notice;
+    in property <string> command;
+    in property <[GraphNodeData]> nodes;
+    in property <[GraphEdgeData]> edges;
+    in property <[GraphLabelData]> labels;
+    in property <[GraphLiveData]> live;
+    in property <GraphFrame> frame;
+    in property <int> fit-key;
+    in property <int> total;
+    in property <int> file-nodes;
+    in property <int> file-edges;
+    in property <bool> clustered;
+    in property <[string]> expanded;
+    in property <string> arrangement: "organized";
+    in property <string> lines: "curved";
+    in property <string> selected;
+    in property <string> selected-label;
+    in property <string> diagnostics;
+    in-out property <float> zoom: 1;
+    in-out property <length> pan-x;
+    in-out property <length> pan-y;
+    in-out property <string> drag-id;
+    in-out property <length> drag-dx;
+    in-out property <length> drag-dy;
+
+    callback set-source(string);
+    callback select(string);
+    callback step(string);
+    callback collapse(string);
+    callback collapse-all();
+    callback set-arrangement(string);
+    callback set-lines(string);
+    // Column width of Latin text, of a capital letter, of a wide character (layout::Metrics).
+    callback metrics(float, float, float);
+    callback viewport(float, float, float, float, float);
+    callback open-repo();
+}
+
+// A source in the switcher: its name and, unless the file is current, the word for its state.
+component SourceChip inherits Rectangle {
+    in property <MapsSource> item;
+    callback clicked();
+    property <string> word: item.state == "missing" ? @tr("not built") : item.state == "broken" ? @tr("unreadable")
+        : item.state == "stale" ? @tr("out of date") : "";
+    property <color> tint: item.state == "missing" ? Theme.neutral : item.state == "broken" ? Theme.critical
+        : item.state == "stale" ? Theme.caution : Theme.success;
+    height: 32px;
+    min-width: lay.preferred-width;
+    preferred-width: lay.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: 4px;
+    background: item.selected ? Theme.selected-fill : touch.has-hover ? Theme.subtle-hover : transparent;
+    accessible-role: tab;
+    accessible-label: word != "" ? item.label + ", " + word : item.label;
+    accessible-item-selected: item.selected;
+    accessible-action-default => {
+        root.clicked();
+    }
+    lay := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 6px;
+        Rectangle {
+            width: 8px;
+            height: 8px;
+            border-radius: 4px;
+            cross-axis-self-alignment: center;
+            background: tint;
+        }
+        Text {
+            text: item.label;
+            font-size: 14px;
+            font-weight: item.selected ? 600 : 400;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        if word != "": Text {
+            text: word;
+            font-size: 12px;
+            color: tint;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    if item.selected: Rectangle {
+        y: parent.height - 3px;
+        height: 3px;
+        width: 16px;
+        border-radius: 1.5px;
+        background: Palette.accent-background;
+    }
+    focus := FocusScope {
+        key-pressed(e) => {
+            InputMode.keyboard = true;
+            if (e.text == " " || e.text == "\n") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            InputMode.keyboard = false;
+            root.clicked();
+        }
+    }
+    if focus.has-focus && InputMode.keyboard: Rectangle {
+        border-width: Theme.focus-ring-width;
+        border-radius: 4px;
+        border-color: Theme.focus-ring;
+    }
+}
+
+// The command that builds the file, selectable so it can be copied.
+component CommandLine inherits Rectangle {
+    in property <string> command;
+    background: Theme.code-bg;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Theme.code-border;
+    height: cmd.preferred-height + 16px;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        Text {
+            text: "$";
+            color: Theme.muted-text;
+            font-family: Theme.mono-font;
+            vertical-alignment: center;
+            horizontal-stretch: 0;
+        }
+        cmd := TextInput {
+            text: command;
+            read-only: true;
+            single-line: true;
+            font-family: Theme.mono-font;
+            color: Theme.code-text;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            accessible-label: @tr("Command");
+        }
+    }
+}
+
+export component MapsPage inherits Rectangle {
+    property <bool> narrow: WindowSize.width < Theme.narrow-below;
+    property <bool> drawn: MapsState.state == "fresh" || MapsState.state == "stale";
+
+    function send-metrics() {
+        // Measured at 11 px, the smallest a fitted view draws a label, where hinting makes text
+        // relatively widest, and scaled to the 12 px the layout works in. The probes leave out the
+        // narrow letters (i, l, t, punctuation), so a box is never too small for its label.
+        if (probe-latin.preferred-width > 0 && probe-upper.preferred-width > 0 && probe-wide.preferred-width > 0) {
+            MapsState.metrics(probe-latin.preferred-width / 1px / 28 * 12 / 11, probe-upper.preferred-width / 1px / 24 * 12 / 11,
+                probe-wide.preferred-width / 1px / 9 * 12 / 11);
+        }
+    }
+
+    init => {
+        root.send-metrics();
+    }
+
+    // Hidden probes at the node font (as on the Harness page).
+    Rectangle {
+        width: 0px;
+        height: 0px;
+        clip: true;
+        probe-latin := Text {
+            text: "abcdeghknopqsuvxyz0123456789";
+            font-size: 11px;
+            changed preferred-width => {
+                root.send-metrics();
+            }
+        }
+        probe-upper := Text {
+            text: "ABCDEFGHKLMNOPQRSTUVWXYZ";
+            font-size: 11px;
+            changed preferred-width => {
+                root.send-metrics();
+            }
+        }
+        probe-wide := Text {
+            text: "設計書類を幅で測る";
+            font-size: 11px;
+            changed preferred-width => {
+                root.send-metrics();
+            }
+        }
+    }
+
+    if MapsState.status == 0: VerticalLayout {
+        alignment: center;
+        spacing: 12px;
+        Spinner {
+            indeterminate: true;
+            width: 32px;
+            height: 32px;
+            x: (parent.width - self.width) / 2;
+        }
+        Text {
+            text: @tr("Reading the maps...");
+            horizontal-alignment: center;
+        }
+    }
+    if MapsState.status == 1: VerticalLayout {
+        alignment: center;
+        spacing: 16px;
+        padding: 24px;
+        Text {
+            text: MapsState.message;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            alignment: center;
+            Btn {
+                primary: true;
+                icon: @image-url("../icons/folder-open.svg");
+                text: @tr("Open a repository");
+                clicked => {
+                    MapsState.open-repo();
+                }
+            }
+        }
+    }
+    if MapsState.status == 3: VerticalLayout {
+        alignment: start;
+        padding: 24px;
+        spacing: 16px;
+        InfoBar {
+            severity: "critical";
+            title: @tr("This repository cannot be mapped");
+            message: MapsState.message;
+            action-text: @tr("Open another repository");
+            action => {
+                MapsState.open-repo();
+            }
+        }
+    }
+    if MapsState.status == 2: VerticalLayout {
+        padding: narrow ? 12px : 16px;
+        padding-bottom: 12px;
+        spacing: 10px;
+        if !narrow: PageHeader {
+            title: @tr("Maps");
+            subtitle: !drawn ? MapsState.file
+                : MapsState.clustered ? @tr("{0}: {1} nodes and {2} edges, folded into {3} parts", MapsState.file, MapsState.file-nodes, MapsState.file-edges, MapsState.total)
+                : @tr("{0}: {1} nodes and {2} edges", MapsState.file, MapsState.file-nodes, MapsState.file-edges);
+        }
+        FlexboxLayout {
+            spacing: 8px;
+            // Each source is its own flex item, so a narrow window wraps between them.
+            for s in MapsState.sources: SourceChip {
+                item: s;
+                clicked => {
+                    MapsState.set-source(s.id);
+                }
+            }
+        }
+        if MapsState.diagnostics != "": InfoBar {
+            severity: "caution";
+            title: @tr("The last rebuild failed");
+            message: MapsState.diagnostics;
+        }
+        // Stale: the notice above the picture, with the command.
+        if MapsState.state == "stale": VerticalLayout {
+            spacing: 6px;
+            InfoBar {
+                severity: "caution";
+                title: MapsState.notice-title;
+                message: MapsState.notice;
+            }
+            CommandLine {
+                command: MapsState.command;
+            }
+        }
+        if drawn && MapsState.clustered && MapsState.expanded.length == 0: Text {
+            text: @tr("Too large to read node by node: folded by top\u{2011}level folder. Click a folder to open it.");
+            color: Theme.muted-text;
+            wrap: word-wrap;
+        }
+        if drawn && MapsState.clustered && MapsState.expanded.length > 0: FlexboxLayout {
+            spacing: 6px;
+            Text {
+                text: @tr("Open folders:");
+                color: Theme.muted-text;
+                vertical-alignment: center;
+                min-height: 28px;
+            }
+            for g in MapsState.expanded: ActBtn {
+                icon: @image-url("../icons/x-mark.svg");
+                text: g;
+                tip: @tr("Fold {} again", g);
+                clicked => {
+                    MapsState.collapse(g);
+                }
+            }
+            if MapsState.expanded.length > 1: ActBtn {
+                kind: "subtle";
+                text: @tr("Fold all");
+                clicked => {
+                    MapsState.collapse-all();
+                }
+            }
+        }
+        if drawn: GraphCanvas {
+            vertical-stretch: 1;
+            nodes: MapsState.nodes;
+            edges: MapsState.edges;
+            labels: MapsState.labels;
+            live: MapsState.live;
+            frame: MapsState.frame;
+            arrangement: MapsState.arrangement;
+            lines: MapsState.lines;
+            fit-key: MapsState.fit-key;
+            draggable: false;
+            traced: MapsState.selected != "";
+            zoom <=> MapsState.zoom;
+            pan-x <=> MapsState.pan-x;
+            pan-y <=> MapsState.pan-y;
+            drag-id <=> MapsState.drag-id;
+            drag-dx <=> MapsState.drag-dx;
+            drag-dy <=> MapsState.drag-dy;
+            select(id) => {
+                MapsState.select(id);
+            }
+            activate(id) => {
+                MapsState.select(id);
+            }
+            escape => {
+                MapsState.select("");
+            }
+            step(d) => {
+                MapsState.step(d);
+            }
+            enter => {
+                if (MapsState.selected != "") {
+                    MapsState.select(MapsState.selected);
+                }
+            }
+            set-arrangement(a) => {
+                MapsState.set-arrangement(a);
+            }
+            set-lines(l) => {
+                MapsState.set-lines(l);
+            }
+            viewport(x, y, w, h, z) => {
+                MapsState.viewport(x, y, w, h, z);
+            }
+        }
+        if drawn && MapsState.selected != "": HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: @tr("Selected:");
+                color: Theme.muted-text;
+                horizontal-stretch: 0;
+            }
+            Text {
+                text: MapsState.selected-label;
+                font-family: Theme.mono-font;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+        }
+        // Missing or unreadable: the notice instead of a canvas.
+        if !drawn: VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            padding: 24px;
+            spacing: 12px;
+            HorizontalLayout {
+                alignment: center;
+                Icon {
+                    source: MapsState.state == "broken" ? @image-url("../icons/exclamation-triangle.svg") : @image-url("../icons/map.svg");
+                    tint: MapsState.state == "broken" ? Theme.critical : Theme.muted-text;
+                    width: 40px;
+                    height: 40px;
+                }
+            }
+            Text {
+                text: MapsState.notice-title;
+                font-size: 20px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+            Text {
+                text: MapsState.notice;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                color: Theme.muted-text;
+            }
+            HorizontalLayout {
+                alignment: center;
+                CommandLine {
+                    command: MapsState.command;
+                    width: min(self.preferred-width, parent.width);
+                }
+            }
+        }
+    }
+}

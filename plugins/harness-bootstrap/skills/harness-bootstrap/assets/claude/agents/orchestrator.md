@@ -26,8 +26,9 @@ At session start, scan for unfinished work before accepting a new mission:
 on a human decision, and below the Active rows they get scrolled past.
 
 Then read `docs/tasks/master-plan.md`. Unfinished work takes priority: continue from the task file's
-session log. For harness wiring (which seats, rules, hooks and commands exist and how they connect),
-read `.claude/state/harness-graph.json` instead of re-scanning `.claude/`.
+session log. For harness wiring, read the sources: the routing table in `AGENTS.md`, the seats'
+frontmatter, and the `hooks` block of `.claude/settings.json`;
+`{{PY}} .claude/scripts/harness-check.py` reports any link between them that does not resolve.
 
 Validate the mission's premises against git and the board BEFORE registering or dispatching anything:
 task codes free, HEAD/branch as stated, no uncommitted WIP from another session. The board allocates
@@ -157,16 +158,16 @@ review starts.
 
 A failure goes back to the same agent ONCE, with specific feedback, and the re-dispatch brief must
 state what changed since the last attempt - re-sending an identical brief is a loop, not a retry.
-Record the attempt with `task.py attempt TASK-NNN --reason <infra|scope|env> --note "..."` - it counts
-toward the cap and blocks the task when the cap is reached. **After two
+Record the attempt with `task.py attempt TASK-NNN --reason <infra|scope|env> --note "..."` - a
+`scope` failure counts toward the cap and blocks the task when the cap is reached. **After two
 failed re-dispatches (three attempts total), stop: set the task `Blocked`, record what was tried,
 and escalate to the user.** A task that cannot land in three attempts has a problem that another
 identical attempt will not fix.
 
 Classify every failure with `attempt-reason: infra | scope | env` in that session-log row
 (above): `infra` may retry with an unchanged brief (the change-the-brief rule above does
-not apply, though the retry still counts toward `attempts:` like any dispatch); `scope` follows the
-changed-brief rule above and counts toward the cap the same way; `env` escalates to the user
+not apply, and it is logged without counting toward `attempts:`); `scope` follows the
+changed-brief rule above and counts toward the cap; `env` escalates to the user
 immediately, without retrying and without incrementing `attempts:`.
 
 Never block open-ended on a background child. Give every wait a deadline and then leave it alone: the

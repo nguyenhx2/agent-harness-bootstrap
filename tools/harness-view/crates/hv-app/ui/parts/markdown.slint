@@ -1,0 +1,161 @@
+// Markdown blocks, as hv_core::markdown parses them (slice B1). Each block's inline text arrives
+// as `styled-text` built in Rust from Markdown source hv-core wrote itself (or plain text when
+// the renderer refused it), so nothing in a repository file reaches here as markup. A link is
+// active only when hv-core kept it: `https?://` or a path inside the repository.
+
+import { Palette } from "std-widgets.slint";
+import { Theme } from "../common/theme.slint";
+
+// One row of a table.
+export struct MdRow {
+    cells: [styled-text],
+}
+
+// kind: 0 heading, 1 paragraph, 2 list entry, 3 task entry, 4 code, 5 table, 6 quote, 7 rule,
+// 8 raw HTML (shown as its text).
+export struct MdBlock {
+    kind: int,
+    level: int,
+    depth: int,
+    marker: string,
+    done: bool,
+    text: styled-text,
+    code: string,
+    // Cell alignment per column: 0 none or left, 1 centre, 2 right.
+    align: [int],
+    header: [styled-text],
+    rows: [MdRow],
+}
+
+component Prose inherits StyledText {
+    in property <length> size: 14px;
+    callback link(string);
+    default-font-size: size;
+    default-color: Palette.foreground;
+    link-color: Palette.accent-background;
+    link-clicked(url) => {
+        root.link(url);
+    }
+}
+
+component CodeBox inherits Rectangle {
+    in property <string> code;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Theme.code-border;
+    background: Theme.code-bg;
+    VerticalLayout {
+        padding: 10px;
+        Text {
+            text: root.code;
+            font-family: Theme.mono-font;
+            font-size: 13px;
+            color: Theme.code-text;
+            wrap: word-wrap;
+        }
+    }
+}
+
+export component MarkdownBlocks inherits VerticalLayout {
+    in property <[MdBlock]> blocks;
+    callback link(string);
+    spacing: 10px;
+    for b in root.blocks: VerticalLayout {
+        if b.kind == 0: Prose {
+            text: b.text;
+            size: b.level <= 1 ? 22px : b.level == 2 ? 18px : b.level == 3 ? 16px : 14px;
+            accessible-role: text;
+            link(u) => { root.link(u); }
+        }
+        if b.kind == 1: Prose {
+            text: b.text;
+            link(u) => { root.link(u); }
+        }
+        if b.kind == 2 || b.kind == 3: HorizontalLayout {
+            padding-left: b.depth * 20px;
+            spacing: 8px;
+            if b.kind == 2: Text {
+                text: b.marker == "-" ? "\u{2022}" : b.marker;
+                horizontal-stretch: 0;
+                min-width: self.preferred-width;
+                color: Theme.muted-text;
+            }
+            if b.kind == 3: Rectangle {
+                y: 3px;
+                width: 14px;
+                height: 14px;
+                horizontal-stretch: 0;
+                border-radius: 3px;
+                border-width: 1px;
+                border-color: b.done ? Palette.accent-background : Theme.neutral;
+                background: b.done ? Palette.accent-background : transparent;
+                accessible-role: checkbox;
+                accessible-checkable: true;
+                accessible-checked: b.done;
+                if b.done: Text {
+                    text: "\u{2713}";
+                    font-size: 11px;
+                    color: Palette.accent-foreground;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+            Prose {
+                text: b.text;
+                horizontal-stretch: 1;
+                link(u) => { root.link(u); }
+            }
+        }
+        if b.kind == 4 || b.kind == 8: CodeBox {
+            code: b.code;
+        }
+        // A table as wide as its columns need, not the page.
+        if b.kind == 5: HorizontalLayout {
+          alignment: start;
+          Rectangle {
+            border-radius: 6px;
+            border-width: 1px;
+            border-color: Theme.stroke;
+            GridLayout {
+                padding: 8px;
+                spacing-horizontal: 16px;
+                spacing-vertical: 6px;
+                Row {
+                    for h in b.header: StyledText {
+                        text: h;
+                        default-font-size: 12px;
+                        default-color: Theme.muted-text;
+                    }
+                }
+                for r in b.rows: Row {
+                    for c[i] in r.cells: Prose {
+                        text: c;
+                        size: 13px;
+                        horizontal-alignment: b.align[i] == 2 ? TextHorizontalAlignment.right
+                            : b.align[i] == 1 ? TextHorizontalAlignment.center : TextHorizontalAlignment.left;
+                        link(u) => { root.link(u); }
+                    }
+                }
+            }
+          }
+        }
+        if b.kind == 6: HorizontalLayout {
+            spacing: 10px;
+            padding-left: (b.depth - 1) * 12px;
+            Rectangle {
+                width: 3px;
+                horizontal-stretch: 0;
+                background: Theme.stroke;
+            }
+            Prose {
+                text: b.text;
+                default-color: Theme.muted-text;
+                link(u) => { root.link(u); }
+            }
+        }
+        if b.kind == 7: Rectangle {
+            height: 1px;
+            background: Theme.stroke;
+        }
+    }
+}

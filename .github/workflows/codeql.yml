@@ -54,15 +54,11 @@ jobs:
             build-mode: none
           - language: rust
             build-mode: none
-          # JavaScript was absent from that detected list for a bad reason, not a
-          # good one: the repo's JavaScript lived inside <script> blocks
-          # (202,543 bytes of it) with only two standalone .js files, so
-          # detection reported none. The viewer's UI - the one page that renders
-          # a scanned repository's own file contents and node labels into the
-          # DOM, and therefore the one place a DOM XSS sink could exist - is now
-          # tools/harness-view/src/ui.js, a real file the extractor can see.
-          # `node --check` already proved it parses; nothing until now looked at
-          # what it does with innerHTML.
+          # JavaScript is not in the detected list because the repo's JavaScript lives
+          # mostly inside <script> blocks, with a single standalone file (the landing
+          # page's site/src/main.js). harness-view 2 ships none (ADR 0008): its UI is
+          # Slint, which CodeQL does not analyse and the rust entry covers the Rust side
+          # of. The entry stays for the landing page, the deck and the pages under video/.
           - language: javascript-typescript
             build-mode: none
             # Only this language gets a config file. The input is optional, and

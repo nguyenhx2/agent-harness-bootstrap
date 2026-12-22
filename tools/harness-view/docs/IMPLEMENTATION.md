@@ -1,6 +1,6 @@
 # harness-view 2.0 - implementation plan
 
-The build plan for issue #86 (decision record #54). The decisions are in `docs/adr/0001` to `0010`;
+The build plan for issue #86 (decision record #54). The decisions are in `docs/adr/0001` to `0011`;
 this file is what an implementer follows. Where this file and an ADR disagree, the ADR wins and
 this file gets fixed.
 
@@ -48,7 +48,7 @@ tools/harness-view/
     ja/LC_MESSAGES/harness-view-app.po
   tests/fixture/  tests/kit-fixture/     shared fixtures (unchanged location)
   tests/golden/             byte-stable outputs of 1.x
-  packaging/                macos/ (Info.plist, bundle.sh), linux/ (AppRun, .desktop, appimage.sh)
+  packaging/                harness-view.portable (the marker), windows/harness-view.iss
   docs/adr/  docs/IMPLEMENTATION.md
   crates/
     hv-core/      package hv-core,           lib hv_core
@@ -95,7 +95,7 @@ The edition change is its own commit after the move (`cargo fix --edition`, then
 | `snapshot` | `Snapshot { generation, root, graph: Arc<Value>, graph_json: Arc<str>, model: Arc<Graph>, assessment: Arc<Value>, diagnostics }`, `SnapshotService::open(root)`, `.current()`, `.rebuild(changed: &[PathBuf])`, `CoreError` | S1; internals A3 |
 | `watch` | `Watcher::start(root, on_change: impl Fn(Vec<PathBuf>))`, debounced 300 ms, covers `.claude/`, `docs/`, `.agent-base/`, the instruction files and module `CLAUDE.md` files, ignores `.claude/state/`, reports watcher errors as a change of everything | S1 |
 | `view` | `trait PageView`, `Env`, one submodule per page (section 6), `presets()` per page | S1 stubs |
-| `layout` | `GraphInput`, `Metrics`, `Arrangement { Flow, Force }`, `layout()`, `Layout`, `NodeBox`, `EdgePath`, `visible(&Layout, viewport) -> Vec<usize>`, `trace(&Graph, id)`, `cluster()` | A1 |
+| `layout` | `GraphInput`, `Metrics`, `Arrangement { Organized, Hierarchical, MindMap, Graph, Free }`, `LineStyle { Curved, Elbow, Rounded, Straight }`, `How`, `layout()`, `drawn()`, `fit()`, `Layout`, `NodeBox`, `EdgePath`, `visible(&Layout, viewport) -> Vec<usize>`, `trace(&Graph, id)`, `cluster()` | A1 |
 | `graphs` | readers for `code-graph.json` and `docs-graph.json` into `GraphInput` | A2 |
 | `markdown` | `parse(&str) -> Vec<Block>`; `Block { Heading, Paragraph, ListItem, Code, Table, Quote, Rule, TaskItem }`, inline text kept as Markdown source for `StyledText` | B1 |
 | `preview` | `read(root, rel) -> Preview` with the access boundary and a size cap; `Preview { Markdown, Json, Yaml, Text, Binary, TooLarge }`; JSON and YAML as an indented line model | B1 |
@@ -192,7 +192,7 @@ a new `VecModel` on a refresh.
 
 | Page | Shows | Data source | Parity with 1.x | Slice |
 |---|---|---|---|---|
-| Harness | the harness graph as Flow or Force, legend with type filters, search, trace of the selected node, event and status badges, disabled and drift marks, the live overlay when activity is on | `Snapshot.model`, `layout`, `RepoPrefs`, `activity::Snapshot` | Flow, Graph | A1 |
+| Harness | the harness graph in five arrangements and four line styles (ADR 0011), its toolbar and its Key (`view::key`), types folded into one card each, legend with type filters, search, trace of the selected node, event and status badges, disabled and drift marks, the live overlay when activity is on | `Snapshot.model`, `layout`, `RepoPrefs`, `activity::Snapshot` | Flow, Graph | A1 |
 | Detail pane (in Harness) | the selected node: facts table, its file rendered (Markdown, JSON, YAML, raw toggle), links to neighbours, Disable or Enable, Edit steps, Edit roster, Reference | `preview`, `markdown`, `Snapshot` | file preview, toggles | B1 |
 | Editors (dialogs) | command steps (reorder inside a group, off and on, retitle, insert with completion), roster (model, effort, tools, description), reference overrides, instruction files; each shows the diff and saves through an operation | `steps`, `agentedit`, `instruction`, `toggle` | step, roster, reference, instruction editing | B2 |
 | Assess | score and category bars, "fix these first", findings with severity and a jump to the node, what changed since a saved report, the rubric | `Snapshot.assessment`, `assess::diff`, `rubric` | Assess, rubric | S1 |
@@ -256,13 +256,17 @@ pub enum Cmd {
 
 Two write functions and one rule: `write_atomic` (temp file, fsync, rename) for what cannot be
 rebuilt; `write_cache` (temp file, rename, no fsync) for what can. Everything lives under
-`paths::data_dir()` (`HV_HOME`, else the per-user application data folder of the system).
+`paths::data_dir()`: `HV_HOME`, else `harness-view-data/` beside a portable copy (the marker
+`harness-view.portable` beside the executables, ADR 0010 point 11), else the per-user application
+data folder of the system.
 
 | File | Writer | Holds | Rebuilt from |
 |---|---|---|---|
 | `config.json` | `write_atomic` | settings, per-repository preferences, opt-ins | not rebuildable |
-| `update/state.json` | `write_atomic` | last check time, ETag, pending or previous version | not rebuildable |
-| `update/staging/`, `update/previous/<version>/` | plain files | download in progress, rollback copy | - |
+| `update/state.json` | `write_atomic` | last answered check, ETag and its release, newest verified version, withdrawn versions; merged with the file at every save, under `update/state.lock` | not rebuildable |
+| `<install>/.hv-update.lock` | system file lock | held while an update or a rollback runs | - |
+| `<install>/.hv-previous/kept.json` | `write_atomic` | the version a rollback puts back and the SHA-256 of its files | not rebuildable |
+| `<install>/.hv-swap` | plain, synced | there only while files are being swapped; names the added ones | - |
 | `scan-cache/<root id>.json` | `write_cache` | per input file: size, time, parsed facts | the repository |
 | `layout/<root id>.json` | `write_cache` | dragged node positions | defaults |
 | `activity/<root id>.json` | `write_cache` | cursors and per-session summaries, no text | transcripts and state |
@@ -270,6 +274,11 @@ rebuilt; `write_cache` (temp file, rename, no fsync) for what can. Everything li
 | `scripts/<version>/` | plain files, hash-checked before each run | bundled skill scripts | the binary |
 | `ops-log/<root id>.jsonl` | append | one line per operation run | not rebuildable, not critical |
 | `harness-view.log` | append, size-capped | the log | - |
+
+Two folders of the updater live beside the executables instead, so an elevated update never
+installs a file a less privileged process could have written (ADR 0004, review note):
+`.hv-stage-<random>/` (the download and the unpacked files, removed afterwards) and
+`.hv-previous/<version>/` (the rollback copy).
 
 In the repository the app writes only what an operation the user confirmed writes. It does not
 write `.claude/state/harness-graph.json` on its own; that stays the job of `scan`, `watch` and the
@@ -293,7 +302,7 @@ with this workspace's settings in the copying commit and change nothing else in 
 | `i18n/check.py` | `scripts/check_i18n.py` | stdlib only; add stale-template, fuzzy, obsolete, placeholder-multiset and date-header checks; `--allow-untranslated`; `self_test()` | S1 |
 | `src/i18n.rs` | `crates/hv-core/src/i18n.rs` | `LANGUAGES` and `CATALOGS` to English and Japanese; numbered placeholders in `trf`; `ui_font` keeps only the Japanese branch; drop `name_font` | S1 |
 | `src/store.rs` (`write_atomic`, `write_cache`, `replace` only) | `store.rs` | nothing else from the file | S1 |
-| `src/paths.rs` (`data_dir`, `claude_dir`, `claude_projects_dir`, `claude_sessions_dir`, `encode_project_dir`) | `paths.rs` | `CCSK_HOME` to `HV_HOME`; folder name; drop portable and AppImage data rules | S1 |
+| `src/paths.rs` (`data_dir`, `claude_dir`, `claude_projects_dir`, `claude_sessions_dir`, `encode_project_dir`) | `paths.rs` | `CCSK_HOME` to `HV_HOME`; folder name; a portable copy keeps its data beside it (ADR 0010 point 11; first dropped, then required again); drop the AppImage data rule | S1 |
 | `src/logging.rs` (`log`, `warn`, `error`, `one_line`, `read_tail`) | `log.rs` | file name; drop the panic hook listener | S1 |
 | `ui/app.slint`: `Theme`, `Motion`, `InputMode`, `Icon`, `TipHost`, `TipTrigger`, `Btn`, `ActBtn`, `PaneSplitter`, `NavItem`, `FilterChip`, `InfoBar`, `Toast`, `FitComboBox`, `Tables`, `ColumnHeader`, `HeaderText`, `CellText`, `StatusPill`, `Field`, `SettingsCard`, `PageHeader`, `MetaDialog`, `LangPicker`, `UpdateNotesView`, `AboutCard`, `StatusItem`, `StatusBar` | `crates/hv-app/ui/common/*.slint`, one family per file | split; add `Theme.kind-*` colours for node kinds (light and dark) from the 1.x legend; remove ccsk-specific properties; keep roles, focus rings and the 640 and 1008 breakpoints | S1 |
 | `ui/icons/*.svg` (Heroicons) | `crates/hv-app/ui/icons/` | only the icons used | S1 |
@@ -359,7 +368,7 @@ edits, and it is protected by the golden files.
 | C1 | against a folder `Fetch`: a good release installs and rolls back; a flipped manifest byte, a signature by another key, a version that differs from the tag, a downgrade, a withdrawn version, a wrong size, a wrong digest, an archive with an extra or a path-carrying entry, and a failed swap each leave the installed copy untouched and working; disabling the signature check makes the suite fail; `hv-release verify` accepts what `hv-release manifest` and `sign` wrote |
 | C2 | detection against sandbox layouts of each tool and scope; an install writes only the listed files and shows them first; a locally modified skill file is not overwritten without the plan saying so |
 | C3 | with activity off, a test proves no file under `CLAUDE_CONFIG_DIR` is opened; fixture transcripts (append, truncate, replace, partial last line, unknown record types, a transcript whose `cwd` is another repository) give the expected sessions; the cache file contains no prompt text (a grep test over a fixture with a marker string); disabling deletes the cache; cost for an unknown model is unknown, not zero |
-| F1 | every archive holds exactly the listed files; both executables print the expected version on every target that runs on its runner; the macOS bundle starts; the AppImage starts under the virtual display |
+| F1 | every archive holds exactly the listed files; both executables print the expected version on every target that runs on its runner; the window opens from the archive, which keeps its data beside it until the marker is deleted; the installer installs, upgrades and uninstalls on the Windows runner |
 | F2 | `check_i18n.py` strict is green; every preset is captured in Japanese at the three widths and reviewed for clipping |
 | F3 | no `.js`, no `tiny_http`, no `vendor/` under `tools/harness-view`; `harness-view serve` exits 2 with the notice; golden files unchanged; `check_numbers.py`, `validate_release.py` and `build_plugins.py --check` green |
 
@@ -373,8 +382,7 @@ edits, and it is protected by the golden files.
    then `cargo build -p harness-view-app --locked` (debug) and the smoke test (`xvfb-run` on
    Linux). Cargo's registry and `target/` are cached by lock-file hash.
 3. `python scripts/check_i18n.py --allow-untranslated` and `--self-test`.
-4. The existing parity job keeps comparing `harness-view scan` with `harness-graph.py` until H19b
-   removes the Python scanner.
+4. H19b removed the Python scanner and the parity job; the golden files hold the expected graph.
 
 `release.yml` (on the tag):
 
@@ -384,8 +392,10 @@ edits, and it is protected by the golden files.
    -p harness-view -p harness-view-app`, with `HARNESS_VIEW_REQUIRE_RESOURCE` set on Windows.
 3. Native smoke on every target the runner can execute: `harness-view --version` and
    `harness-view-app --version` print the tag's version; the app's snapshot smoke test.
-4. Package with `packaging/` into the archives, the macOS bundle and the AppImage.
-5. A final job downloads every archive, runs `hv-release manifest` (fails if a target is missing),
+4. `scripts/package_app.py` packs the archive and starts both programs from the
+   unpacked copy; on Windows `scripts/check_installer.py` compiles the installer and runs it from
+   install to uninstall. The macOS bundle and the AppImage are not built (ADR 0010, note).
+5. A final job downloads every archive, runs `hv-release manifest` (fails if a download is missing),
    `hv-release sign` with `MINISIGN_SECRET_KEY` and `MINISIGN_PASSWORD`, then `hv-release verify`
    with the public key compiled into `hv-core`, and uploads `manifest.json` and its signature.
 6. Withdrawing a release: mark it pre-release, add its version to `WITHDRAWN`, publish the fix.

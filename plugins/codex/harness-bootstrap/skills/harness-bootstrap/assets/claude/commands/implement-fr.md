@@ -26,11 +26,11 @@ no `open_issues` and no `tasks`, and ask which one to implement. Do not guess.
    confirmation sheet (`docs/specs/confirmation.md`) does not answer "yes", is a promise nobody
    agreed to. Name what is missing and ask; do not implement around it. An entry with
    `open_issues` stops here too.
-2. Dispatch `spec-guardian` to lock the scope and the acceptance criteria before any code is
-   written. An FR with no observable acceptance criteria is not ready to implement: stop and
-   escalate.
-3. Register the work with `/new-task` (it starts `Planned`), then
-   `{{PY}} .claude/scripts/task.py move TASK-NNN Active` when implementation begins.
+2. Register the work with `/new-task` (it starts `Planned`).
+3. {{#IF_TEAM_PACK}}Dispatch `spec-guardian`{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}Run `/spec-lock`{{/IF_TEAM_PACK}} to lock the scope and the acceptance criteria before any code is
+   written, and record the lock in the task file. An FR with no observable acceptance criteria is not
+   ready to implement: stop and escalate. When implementation begins, run
+   `{{PY}} .claude/scripts/task.py move TASK-NNN Active`.
 4. Implement it in this session. The routing table names the area's owner:
 
 {{ROUTING_TABLE}}

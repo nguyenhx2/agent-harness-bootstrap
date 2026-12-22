@@ -14,19 +14,15 @@ The check a renderer can actually make is provenance, not pixels: an artifact is
 scene source changed after the artifact was last produced from it. This records the source hash
 in `video/RENDERED.json` at render time and compares it here.
 
-THE RENDERS ARE NOT IN THE TREE. About 30 MB of mp4 and gif used to be committed, and every clone
-carried them. They are now published, not versioned: as assets of every GitHub release (flat names,
-under `releases/latest/download/`) and on GitHub Pages at the same paths the tree used to serve
-(`https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/00-intro.mp4`). Pages is the one
-URL scheme every reference uses, so a link that worked before still works. `video/RENDERED.json`
-pins each file's sha256 and size next to the scene hash, which is what makes that safe: a Pages
-deploy or a release downloads the assets and refuses any whose bytes differ from the pin.
+THE RENDERS ARE COMMITTED, under `video/mp4/` and `video/gif/`, and GitHub Pages serves them from there
+(`https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/00-intro.mp4`). From v1.24.0 to
+v1.25.0 they were release assets instead; a release is for software, so they came back.
+`video/RENDERED.json` pins each file's sha256 and size next to the scene hash, so a clip that is
+missing, replaced or truncated fails here, before a deploy publishes it.
 
-So this gate has two jobs on the files themselves. When a local render is present (after
-`render.sh`) its bytes must match the pin. When it is not (a clone, CI) the pin is all there is,
-and the gate instead checks that every reference in the README, the site, the deck and the video
-page uses the published URL - never a path in the tree - and names a file listed in
-RENDERED.json.
+The same gate checks that every reference in the README, the site, the deck and the video page uses
+the Pages URL and names a file listed in RENDERED.json. One URL scheme works everywhere the text is
+read: on GitHub, on the site, and in a copy of the README somewhere else.
 
 The only clip left is the narrated intro, whose scene source is `video/intro/SCRIPT.md` (and
 `SCRIPT.ja.md` for the Japanese render): every spoken line, every caption and the generated block of
@@ -42,21 +38,15 @@ This script had no self-test: its ability to fail was proven once by hand, then 
 the "green and useless" failure mode `check_numbers.py` and `check_svg.py` both guard against,
 and `check_numbers.py`'s self-test caught a dead pattern the first time it ran. `self_test()`
 below builds disposable fixtures in a temp directory - never the real `video/` tree - and proves
-all three branches this script can report still fire: a matching hash reads current, a source
-edited after the recording reads stale, and an artifact with no recorded provenance is flagged.
+every branch this script can report still fires, among them a source edited after the recording, an
+artifact with no recorded provenance, and a clip that is missing or is not the pinned one.
 It runs at the start of every verification invocation, before any real artifact is checked.
 
 Usage:
     python scripts/check_media.py            # verify (CI)
     python scripts/check_media.py --update <artifact> [<artifact> ...]   # after a render
-    python scripts/check_media.py --stage <dir>      # local renders -> <dir>, flat release names
-    python scripts/check_media.py --fetch <dir>      # published assets -> <dir>, pins verified
-    python scripts/check_media.py --fetch-tree       # the same, into video/ where Pages serves it
 
-`--fetch*` take `--optional`: an absent asset (the very first deploy, before anyone attached the
-renders) is a warning and not an error. A present asset whose bytes differ from the pin never is.
-
-Exit 0 = every artifact matches its source and its pin and every reference is published, 1 = not.
+Exit 0 = every artifact matches its source and its pin and every reference is the Pages URL, 1 = not.
 """
 from __future__ import annotations
 
@@ -64,20 +54,15 @@ import hashlib
 import json
 import pathlib
 import re
-import shutil
 import sys
-import urllib.error
-import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "video/RENDERED.json"
 
-# The ONE scheme every reference uses. Pages serves the renders at the paths the tree used to.
+# The ONE scheme every reference uses: where Pages serves the committed files.
 PAGES = "https://nguyenhx2.github.io/agent-harness-bootstrap/video/"
-# Where the same bytes live as release assets: the source Pages is deployed from.
-RELEASES = "https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest/download/"
 
-# Every file that names a render. A path into the tree here is a defect: the tree no longer has it.
+# Every file that names a render.
 REF_FILES = ("README.md", "README.ja.md", "site/index.html", "site/index.ja.html",
              "video/index.html", "video/README.md", "presentation/index.html",
              "video/intro/SCRIPT.md", "video/intro/SCRIPT.ja.md", "site/DESIGN.md")
@@ -104,16 +89,6 @@ def pairs() -> dict[str, str]:
     return out
 
 
-def asset_name(artifact: str) -> str:
-    """The flat release-asset name: `video/mp4/ja/00-intro.mp4` -> `intro-ja.mp4`."""
-    rel = artifact.removeprefix("video/")
-    lang = "ja" if "/ja/" in rel else "en"
-    stem = pathlib.PurePosixPath(rel).stem
-    ext = pathlib.PurePosixPath(rel).suffix
-    kind = "-poster" if stem.endswith("-poster") else ""
-    return f"{stem.removeprefix('00-').removesuffix('-poster')}-{lang}{kind}{ext}"
-
-
 def digest(rel: str, root: pathlib.Path = ROOT) -> str:
     return hashlib.sha256((root / rel).read_bytes()).hexdigest()
 
@@ -127,10 +102,10 @@ def load() -> dict[str, dict]:
 def save(data: dict[str, dict]) -> None:
     body = {
         "comment": "Each shipped render: the sha256 of the scene source it was rendered from, and "
-                   "the sha256 and size of the file itself. The files are not in the tree; they "
-                   "are release assets and are served by GitHub Pages. Written by "
+                   "the sha256 and size of the file itself. The files are committed and are "
+                   "served by GitHub Pages. Written by "
                    "scripts/check_media.py --update, verified by the same script.",
-        "version": 2,
+        "version": 3,
         "files": dict(sorted(data.items())),
     }
     MANIFEST.write_text(json.dumps(body, indent=2) + "\n", encoding="utf-8", newline="\n")
@@ -149,7 +124,7 @@ def update(targets: list[str]) -> int:
             print(f"  FAIL  {rel} is not on disk: --update pins a local render")
             return 1
         raw = (ROOT / rel).read_bytes()
-        data[rel] = {"asset": asset_name(rel), "rendered_from": digest(known[rel]),
+        data[rel] = {"rendered_from": digest(known[rel]),
                      "sha256": hashlib.sha256(raw).hexdigest(), "size": len(raw)}
         print(f"  recorded  {rel}  <-  {known[rel]}  ({len(raw)} bytes)")
     save(data)
@@ -160,9 +135,7 @@ def verify(known: dict[str, str], recorded: dict[str, dict],
            root: pathlib.Path) -> tuple[list[tuple[str, str]], list[str], list[str], int]:
     """The branches that judge the artifacts: current, stale, missing provenance, drifted pin.
 
-    -> (stale, missing, drifted, current). A render that is absent locally is NOT missing: it is
-    published, and the pin in `recorded` is what stands for it. A render that is present must be
-    the one pinned.
+    -> (stale, missing, drifted, current). Every pinned render must be on disk and be the one pinned.
 
     Parameterised on `root` (rather than reading the ROOT global) so `self_test()` below can
     run it against disposable fixtures instead of the real `video/` tree.
@@ -179,26 +152,28 @@ def verify(known: dict[str, str], recorded: dict[str, dict],
         if not entry:
             missing.append(f"{artifact} (no provenance recorded)")
             continue
-        if not all(k in entry for k in ("rendered_from", "sha256", "size", "asset")):
+        if not all(k in entry for k in ("rendered_from", "sha256", "size")):
             missing.append(f"{artifact} (provenance incomplete: needs rendered_from, sha256, "
-                           "size, asset - run --update)")
+                           "size - run --update)")
             continue
         if entry["rendered_from"] != digest(source, root):
             stale.append((artifact, source))
             continue
         local = root / artifact
-        if local.is_file():
-            raw = local.read_bytes()
-            if hashlib.sha256(raw).hexdigest() != entry["sha256"] or len(raw) != entry["size"]:
-                drifted.append(artifact)
-                continue
+        if not local.is_file():
+            missing.append(f"{artifact} (the file is not in the tree)")
+            continue
+        raw = local.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != entry["sha256"] or len(raw) != entry["size"]:
+            drifted.append(artifact)
+            continue
         ok += 1
     return stale, missing, drifted, ok
 
 
 def check_refs(root: pathlib.Path, recorded: dict[str, dict],
                ref_files: tuple[str, ...] = REF_FILES) -> list[str]:
-    """Every reference to a render must be the published URL and must name a pinned file."""
+    """Every reference to a render must be the Pages URL and must name a pinned file."""
     problems: list[str] = []
     for rel in ref_files:
         path = root / rel
@@ -211,7 +186,7 @@ def check_refs(root: pathlib.Path, recorded: dict[str, dict],
             if not text[:m.start()].endswith(PAGES):
                 token = re.match(r"[^\s\"'`)<>]*", text[m.start():]).group()
                 problems.append(f"{rel}:{line}: `{token}` "
-                                f"points into the tree, which no longer holds the renders - use "
+                                f"is a relative path, which works in one place only - use "
                                 f"{PAGES}...")
         for m in FILE_REF.finditer(text):
             if f"video/{m.group(1)}" not in recorded:
@@ -221,74 +196,13 @@ def check_refs(root: pathlib.Path, recorded: dict[str, dict],
     return problems
 
 
-def _download(url: str) -> bytes | None:
-    """-> the bytes, None on 404; anything else is an error worth stopping for."""
-    try:
-        with urllib.request.urlopen(url, timeout=120) as r:      # noqa: S310 (fixed https URL)
-            return r.read()
-    except urllib.error.HTTPError as e:
-        if e.code == 404:
-            return None
-        raise
-
-
-def fetch(dest: pathlib.Path, recorded: dict[str, dict], tree: bool, optional: bool,
-          base: str = RELEASES) -> int:
-    """Download every pinned asset, verify it against the pin, write it under `dest`.
-
-    `tree` writes each at its artifact path (`dest/video/mp4/00-intro.mp4`, where Pages serves it);
-    otherwise flat by asset name, which is how a release carries them.
-    """
-    if not recorded:
-        print("  FAIL  video/RENDERED.json pins no render")
-        return 1
-    failed = 0
-    for artifact, entry in sorted(recorded.items()):
-        data = _download(base + entry["asset"])
-        if data is None:
-            if optional:
-                print(f"  warn  {entry['asset']} is not on the latest release yet; skipped")
-                continue
-            print(f"  FAIL  {entry['asset']} is not on the latest release")
-            failed += 1
-            continue
-        if hashlib.sha256(data).hexdigest() != entry["sha256"] or len(data) != entry["size"]:
-            print(f"  FAIL  {entry['asset']} differs from the pin in video/RENDERED.json "
-                  f"(got {len(data)} bytes) - upload the pinned render, or --update the pin")
-            failed += 1
-            continue
-        out = dest / (artifact if tree else entry["asset"])
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_bytes(data)
-        print(f"  ok    {entry['asset']}  ->  {out}")
-    return 1 if failed else 0
-
-
-def stage(dest: pathlib.Path, recorded: dict[str, dict]) -> int:
-    """Copy the local renders to `dest` under their flat asset names, pins verified."""
-    dest.mkdir(parents=True, exist_ok=True)
-    for artifact, entry in sorted(recorded.items()):
-        src = ROOT / artifact
-        if not src.is_file():
-            print(f"  FAIL  {artifact} is not on disk: render first, or stage from a checkout "
-                  "that still has the files")
-            return 1
-        raw = src.read_bytes()
-        if hashlib.sha256(raw).hexdigest() != entry["sha256"] or len(raw) != entry["size"]:
-            print(f"  FAIL  {artifact} differs from its pin - refusing to stage a different file")
-            return 1
-        shutil.copyfile(src, dest / entry["asset"])
-        print(f"  staged  {entry['asset']}")
-    return 0
-
-
 def self_test() -> list[str]:
     """Prove every branch the gate can report still fires, on fixtures, never the real tree.
 
     Provenance (a) a matching hash reads current, (b) a source edited after the recording reads
     stale, (c) an artifact with nothing recorded is flagged; the pin (d) a local render whose bytes
-    differ from the pin is flagged, and (e) an absent render with a pin is NOT; the references
-    (f) a path into the tree is flagged, (g) the published URL passes, (h) a name RENDERED.json
+    differ from the pin is flagged, and (e) so is a pinned render that is absent; the references
+    (f) a relative path is flagged, (g) the Pages URL passes, (h) a name RENDERED.json
     does not list is flagged.
 
     A pattern or comparison that stops matching anything still prints and exits 0 - exactly the
@@ -310,7 +224,7 @@ def self_test() -> list[str]:
 
         def entry(k: str, art: str, src: str) -> dict:
             raw = (root / art).read_bytes()
-            return {"asset": f"{k}.mp4", "rendered_from": digest(src, root),
+            return {"rendered_from": digest(src, root),
                     "sha256": hashlib.sha256(raw).hexdigest(), "size": len(raw)}
 
         recorded = {names[k][0]: entry(k, *names[k]) for k in "abde"}   # c is never recorded
@@ -318,14 +232,16 @@ def self_test() -> list[str]:
         (root / names["b"][1]).write_text("scene b, edited", encoding="utf-8", newline="\n")
         # d: the local render is replaced by different bytes.
         (root / names["d"][0]).write_bytes(b"a different render")
-        # e: the render is not on disk at all (a clone): published, so not a problem.
+        # e: the pinned render is not on disk at all.
         (root / names["e"][0]).unlink()
 
         known = {art: src for art, src in names.values()}
         stale, missing, drifted, ok = verify(known, recorded, root)
-        if ok != 2:
-            problems.append(f"DEAD CHECK: (a) matching hash, and (e) an absent published render, "
-                            f"must both read current (got {ok}, expected 2)")
+        if ok != 1:
+            problems.append(f"DEAD CHECK: (a) only the matching hash must read current (got {ok}, "
+                            "expected 1)")
+        if not any(m.startswith(names["e"][0]) and "not in the tree" in m for m in missing):
+            problems.append("DEAD CHECK: (e) a pinned render that is absent -> flagged never fires")
         if not any(a == names["b"][0] for a, _ in stale):
             problems.append("DEAD CHECK: (b) source edited after recording -> stale never fires")
         if not any(m.startswith(names["c"][0]) and "no provenance recorded" in m for m in missing):
@@ -347,16 +263,13 @@ def self_test() -> list[str]:
             (root / name).write_text(text, encoding="utf-8", newline="\n")
         got = {n: check_refs(root, rec, (n,)) for n in page}
         if got["ok.md"]:
-            problems.append(f"DEAD CHECK: (g) the published URL is reported: {got['ok.md']}")
+            problems.append(f"DEAD CHECK: (g) the Pages URL is reported: {got['ok.md']}")
         if not got["tree.md"]:
             problems.append("DEAD CHECK: (f) a path into the tree is not reported")
         if not got["rel.html"]:
             problems.append("DEAD CHECK: (f) a relative src to mp4/ is not reported")
         if not any("not a file listed" in p for p in got["unknown.md"]):
             problems.append("DEAD CHECK: (h) a name RENDERED.json does not list is not reported")
-    if asset_name("video/mp4/ja/00-intro.mp4") != "intro-ja.mp4" \
-            or asset_name("video/gif/00-intro-poster.png") != "intro-en-poster.png":
-        problems.append("the flat asset name is not what the release and Pages workflows expect")
     return problems
 
 
@@ -375,14 +288,9 @@ def main(argv: list[str]) -> int:
             print(f"    {d}")
         return 1
 
-    optional = "--optional" in argv
-    argv = [a for a in argv if a != "--optional"]
-    if argv and argv[0] == "--stage":
-        return stage(pathlib.Path(argv[1]), load()) if len(argv) == 2 else 1
-    if argv and argv[0] == "--fetch":
-        return fetch(pathlib.Path(argv[1]), load(), False, optional) if len(argv) == 2 else 1
-    if argv and argv[0] == "--fetch-tree":
-        return fetch(ROOT, load(), True, optional)
+    if argv:
+        print(f"  FAIL  unknown argument {argv[0]}: only --update <artifact> ... exists")
+        return 1
 
     known = pairs()
     recorded = load()
@@ -398,7 +306,7 @@ def main(argv: list[str]) -> int:
         print(f"  FAIL  {m}")
     for d in drifted:
         print(f"  FAIL  {d}")
-        print("        the local render is not the file RENDERED.json pins. If it is a new "
+        print("        the file is not the one RENDERED.json pins. If it is a new "
               "render:")
         print(f"        python scripts/check_media.py --update {d}")
     for r in refs:
@@ -410,7 +318,7 @@ def main(argv: list[str]) -> int:
         return 1
 
     print(f"  ok    {ok} clips pinned and rendered from the source that ships beside them; "
-          f"{len(REF_FILES)} files reference them only by the published URL")
+          f"{len(REF_FILES)} files reference them only by the Pages URL")
     return 0
 
 

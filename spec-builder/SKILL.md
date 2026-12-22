@@ -1,6 +1,6 @@
 ---
 name: spec-builder
-version: 1.25.0
+version: 2.0.0
 description: Writes the requirements contract for a project under docs/specs/ from raw input - an idea, meeting notes, a transcript, a PRD, legacy docs or a codebase - in the user's language. Stable FR IDs, Given/When/Then acceptance criteria, open issues, and a one-page confirmation sheet a PO or client answers. Never invents a requirement. Research, strategy and docs repos get a lighter contract. Use when requirements must be written, confirmed, updated or standardized - "build specs", "tạo specs", "viết tài liệu phân tích yêu cầu", "要件定義を作成して", or the same in any language. Not for building the .claude agent harness (harness-bootstrap), digesting documents into a knowledge base, or writing code or ADRs.
 allowed-tools: Bash(python:*), Bash(python3:*), Read, Write, Edit, Grep, Glob, AskUserQuestion, Agent
 ---
@@ -79,7 +79,8 @@ python scripts/scaffold.py --target <repo> --vars vars.json
   and model feasibility in 12; `ui` and `db` also gate blocks inside other sections. Set only what is
   true.
 
-The scaffolder **never overwrites a file**: `ADDED`, `KEPT` (identical) or `CONFLICT`. CONFLICT is
+The scaffolder **never overwrites an edited file** (`.claude/harness.json` records what it wrote):
+`ADDED`, `UPDATED` (unedited), `KEPT` (identical) or `CONFLICT`. CONFLICT is
 the reconciliation queue - resolve each by hand, never delete what the user wrote. An unresolved
 `{{VAR}}` fails the run.
 
@@ -127,7 +128,7 @@ orphan IDs - name each as unstarted work or a dead reference.
 
 **7. Hand off.** Offer to invoke `harness-bootstrap` through the `Skill` tool with `FR_LIST` (05's FR
 IDs, verbatim, in order) and `GLOSSARY_SEED` (03's terms); state the handoff in words without the
-tool. The spec is its input contract: 05 clusters into the dev roster, 08 sets `db`, 10 sets `ui`, 07
+tool. The spec is its input contract: 05 clusters into the module map (and the dev roster, with `team_pack`), 08 sets `db`, 10 sets `ui`, 07
 sets `ai` and deny strictness, 12 seeds the Phase 1 backlog (ba-standards.md Part 3). If the full
 docs workspace exists, seed once 03 and 05 are filled: one `docs/requirements/PRD-FR-NN-<slug>.md`
 stub per FR linking back to 05's anchor, `docs/context/glossary.md` from 03,

@@ -81,12 +81,12 @@ what the repo is **for**:
 
 | Purpose | Seats | Verified by |
 |---|---|---|
-| Code | one dev seat per real module, `code-reviewer`, `spec-guardian` | tests and code review; security review only when the diff earns it |
+| Code | one read-only `reviewer`; the team pack (`orchestrator`, dev seats and the rest) is opt-in | tests and one independent review of the code, its security and the acceptance criteria |
 | Research | `researcher`, `checker` | every claim traced to a source that says it |
 | Strategy | `strategist`, `researcher`, `checker` | distinct options, criteria fixed before scoring, the assumption that flips it |
 | Docs | `writer`, `checker` | accurate against the source, links that resolve |
 
-Sized from evidence: a run installs 3 to 17 of the 18 seats, never all of them by default.
+Sized from evidence: a run installs 1 to 17 of the 18 seats, never all of them by default.
 Purposes combine, one `checker` serves every non-code purpose, and intake fits in at most two
 question batches.
 
@@ -106,7 +106,7 @@ preload; `harness-view` reports a skill that sits on disk unwired).
 | **Standard** | Several files, or a numbered requirement behind it | Tests over what changed; a task file only if it must survive a compaction |
 | **Guarded** | Schema, auth, money, a public contract, a migration, a deploy, personal data | Tests and the independent read-only reviewer, required |
 
-The main session does the work at every tier. The orchestrator is opt-in, for a mission across several domains or repositories.
+The main session does the work at every tier. The orchestrator is in the opt-in team pack, for a mission across several domains or repositories.
 
 Every seat pins `model`, `effort`, `tools` and `maxTurns`; `settings.json` caps spawn depth and
 concurrent subagents. *"Choosing a heavier tier than the change needs is a defect, not caution."*
@@ -151,8 +151,8 @@ why; `harness-check.py` proves every cross-link points at something real.
 
 ### Q7. "Once built, it is too much to check, and the score is vague." - slide 16
 
-`harness-view assess` is a plain rules engine, the same one behind the browser tab and CI: a
-worklist ordered by weight x count / effort, one-click fixes, what changed since the last check, and
+`harness-view assess` is a plain rules engine, the same one behind the app and CI: a
+worklist ordered by weight x count / effort, a jump from each finding to its node, what changed since the last check, and
 a published rubric (`tools/harness-view/RUBRIC.md`) across six categories: Safety, Cost control,
 Traceability, Board health, Docs quality, Contract. The screenshot is a real harness: 219 nodes,
 655 edges, scored 98/100.
@@ -167,7 +167,7 @@ survivable by design.
 | Tier | What lives there | What compaction does |
 |---|---|---|
 | **Always-RAM** | `CLAUDE.md`, the 7 unconditional rules, the agent body, tool schemas | Survives, because it is re-injected every turn |
-| **Lazy-RAM** | The 10 path-scoped rules and per-module `CLAUDE.md` files | Reloads when a matching file is touched |
+| **Lazy-RAM** | The 11 path-scoped rules and per-module `CLAUDE.md` files | Reloads when a matching file is touched |
 | **Disk** | The board and one file per task: a checkpoint and a bounded session log | Nothing. It is committed markdown |
 | **Archive** | One file per finished subagent run, written by a `SubagentStop` hook | Nothing. Written after the fact |
 
@@ -225,12 +225,12 @@ drifts.
 
 | Metric | Before | After | Change |
 |---|---:|---:|---:|
-| Read path (bytes pulled into context) | 234,196 | 166,737 | -29% |
+| Read path (bytes pulled into context) | 234,196 | 170,873 | -27% |
 | Read path (files read) | 24 | 13 | -46% |
 | Write path (bytes the model must author) | 95,064 | 9,456 | -90% |
 
-- 66% of rule content kept out of the default session
-- 18 agents, 17 rules, 25 commands, 27 hooks; a run installs 3 to 17 of the 18 seats
+- 67% of rule content kept out of the default session
+- 18 agents, 18 rules, 26 commands, 27 hooks; a run installs 1 to 17 of the 18 seats
 - Guardrail eval 569/569 per hook flavour
 
 Byte counts are exact; token figures are estimated at 3.6 chars per token.
@@ -312,8 +312,8 @@ Never cut Section 0 or the human side of Section 1.
 
 Checked by `scripts/check_numbers.py`; re-run it rather than editing a figure by hand.
 
-- 18 agents (+1 dev-agent template), 17 rules, 25 commands, 27 hooks; a run installs 3 to 17 of the 18 seats
-- 7 unconditional rules, 10 path-scoped; 66% of rule content stays out of the default session
+- 18 agents (+1 dev-agent template), 18 rules, 26 commands, 27 hooks; a run installs 1 to 17 of the 18 seats
+- 7 unconditional rules, 11 path-scoped; 67% of rule content stays out of the default session
 - Guardrail eval 569/569 (326 must-block, 243 must-allow) per hook flavour with `hooks_strict`, `long` and `db` on, no model consulted; port adapter 34/34
 - spec-builder: 6 core sections, up to 8 optional
 - Four routing tiers: Inline, Direct, Standard, Guarded - the main session does the work at every tier, and the orchestrator is opt-in

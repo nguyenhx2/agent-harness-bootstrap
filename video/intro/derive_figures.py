@@ -4,16 +4,12 @@
 Writes three things, none carrying a timestamp:
 
   - video/intro/data/figures.json  what the fframes crate (video/intro/fframes/) reads at render time
-  - the generated block at the foot of video/intro/SCRIPT.md and of SCRIPT.ja.md, in the same
-    phrasings scripts/check_numbers.py already polices, so a figure that drifts in the repo makes
-    that gate name these files, and a re-derived figure changes the scene source
-    scripts/check_media.py hashes - which reports the rendered clip stale until it is rendered again.
+  - the generated block at the foot of video/intro/SCRIPT.md and of SCRIPT.ja.md, so a re-derived
+    figure changes the scene source scripts/check_media.py hashes, which reports the rendered clip
+    stale until it is rendered again.
 
-Counts come from scripts/check_numbers.py's own helpers (roster_range, spec_sections, _const,
-ASSETS) rather than a second implementation, because a second answer is how a figure drifts.
-canonical() itself is not called: it runs the whole benchmark, which this clip quotes nothing from.
-The hook count uses canonical()'s own rule (one hook per stem with a .sh or .ps1 file). The lists
-(purpose profiles, routing tiers, rubric rules) are read from the files that define them.
+The clip shows one set of figures: a score before and after two fixes. The rules, their weights and
+their wording are read from the published rubric, the restored values from the shipped reviewer.
 
     py -3.13 video/intro/derive_figures.py           # write
     py -3.13 video/intro/derive_figures.py --check   # exit 1 if any output is stale
@@ -32,45 +28,14 @@ SCRIPTS = {"en": HERE / "SCRIPT.md", "ja": HERE / "SCRIPT.ja.md"}
 BEGIN, END = "[//]: # (figures:begin)", "[//]: # (figures:end)"
 RUBRIC = ROOT / "tools/harness-view/RUBRIC.md"
 RUBRIC_JA = ROOT / "tools/harness-view/RUBRIC.ja.md"
-# The worklist on screen shows these rules, in the order the worklist would put them for one
-# finding each. They are the three rules whose fix the Assess tab can apply in one click (strip
-# write tools from a reviewer, give a seat a tool list, pin a model).
-WORKLIST = ("SAF-01", "COST-01", "COST-02")
+# The worklist on screen: what `harness-view assess` reports, in its order, for a freshly scaffolded
+# code harness whose reviewer was given Edit (and no longer denies it) and lost its model. The score
+# before, after the first fix and after the second was read off the program itself; the arithmetic
+# below reproduces it (86, 99, 100 when this was written).
+WORKLIST = ("SAF-01", "COST-02", "SAF-02")
 
 sys.path.insert(0, str(ROOT / "scripts"))
 import check_numbers  # noqa: E402
-
-
-def profiles() -> list[str]:
-    src = (ROOT / "harness-bootstrap/scripts/scaffold.py").read_text(encoding="utf-8")
-    m = re.search(r"^(?:PURPOSE|PROFILE)_FLAGS\s*=\s*\(([^)]*)\)", src, re.M)
-    if not m:
-        sys.exit("scaffold.py no longer defines PURPOSE_FLAGS; the team scene cannot be derived.")
-    # The flag is `purpose_code`; the card on screen reads `code`.
-    return [f.removeprefix("purpose_") for f in re.findall(r'"([a-z_]+)"', m.group(1))]
-
-
-def tiers() -> list[dict[str, str]]:
-    """The routing tiers, in table order, with who runs each one."""
-    src = (ROOT / "harness-bootstrap/assets/root/AGENTS.md").read_text(encoding="utf-8")
-    out = []
-    for m in re.finditer(r"^\| \*\*(\w+)\*\* \|[^|]*\|\s*([^|]+?)\s*\|", src, re.M):
-        who = m.group(2)
-        who = "orchestrator" if "orchestrator`" in who else \
-              "main session" if "main session" in who else "owning agent"
-        out.append({"name": m.group(1), "who": who})
-    if len(out) < 2:
-        sys.exit("AGENTS.md tier table not found; the loop scene cannot be derived.")
-    return out
-
-
-def settings_env(name: str) -> int:
-    """An integer from the env block of the shipped settings.json (a template, so not JSON)."""
-    src = (check_numbers.ASSETS / "settings.json").read_text(encoding="utf-8")
-    m = re.search(rf'"{name}"\s*:\s*"(\d+)"', src)
-    if not m:
-        sys.exit(f"settings.json no longer sets {name}; the lean scene cannot be derived.")
-    return int(m.group(1))
 
 
 def rubric() -> dict:
@@ -78,7 +43,13 @@ def rubric() -> dict:
     ja = RUBRIC_JA.read_text(encoding="utf-8")
     rules = re.findall(r"^### ([A-Z]+-\d+) `", en, re.M)
     # A category is a `##` heading that owns at least one rule.
-    cats = [m.group(1) for m in re.finditer(r"^## (.+)\n(?:(?!^## )[\s\S])*?^### [A-Z]+-\d+", en, re.M)]
+    def categories(text: str) -> list[tuple[str, list[str]]]:
+        found = [(m.group(1), re.findall(r"^### ([A-Z]+-\d+) `", m.group(2), re.M))
+                 for m in re.finditer(r"^## (.+)\n([\s\S]*?)(?=^## |\Z)", text, re.M)]
+        return [(name, ids) for name, ids in found if ids]
+    cats, cats_ja = categories(en), categories(ja)
+    if [ids for _, ids in cats] != [ids for _, ids in cats_ja]:
+        sys.exit("RUBRIC.md and RUBRIC.ja.md list different rules; the assess scene cannot be derived.")
     weights = dict(re.findall(r"^\| (high|medium|low|info) \| (\d+) \|", en, re.M))
     if len(rules) < 10 or len(cats) < 3 or "high" not in weights:
         sys.exit("RUBRIC.md no longer parses; the assess scene cannot be derived.")
@@ -91,77 +62,62 @@ def rubric() -> dict:
             return m.group(0)
         b, bj = block(en), block(ja)
         sev = re.search(r"severity: (\w+) \(weight (\d+)\) · effort: (\d)", b)
-        full = re.search(r"^- full marks: (.+)$", b, re.M).group(1)
-        full_ja = re.search(r"^- 満点の条件: (.+)$", bj, re.M).group(1)
-        return {"id": rid, "slug": re.search(r"`([^`]+)`", b).group(1), "severity": sev.group(1),
-                "weight": int(sev.group(2)), "effort": int(sev.group(3)),
-                "full": full, "full_ja": full_ja}
 
-    return {"rules": len(rules), "categories": len(cats), "weight_high": int(weights["high"]),
-            "worklist": [rule(r) for r in WORKLIST]}
+        def field(label: str, src: str) -> str:
+            text = re.search(rf"^- {label}: (.+)$", src, re.M).group(1)
+            return text.replace("{name}", "reviewer").replace("{extra}", "Edit")
+        return {"id": rid, "severity": sev.group(1), "weight": int(sev.group(2)),
+                "effort": int(sev.group(3)),
+                "full": field("full marks", b), "full_ja": field("満点の条件", bj),
+                "finding": field("finding", b), "finding_ja": field("指摘", bj),
+                "fix": field("fix", b), "fix_ja": field("修正", bj)}
+
+    # The score of a harness with one finding of each worklist rule, by the published method: each
+    # category loses its weights, the overall is the integer mean, capped at Safety while a high
+    # Safety finding is open (assess.rs, overall_of).
+    work = [rule(r) for r in WORKLIST]
+    if cats[0][0] != "Safety":
+        sys.exit("RUBRIC.md no longer starts with Safety; the assess scene cannot be derived.")
+
+    # A freshly built harness has no tasks yet, so Board health reads n/a and is left out of the mean.
+    na = next(i for i, (n, _) in enumerate(cats) if n == "Board health")
+
+    def scores(items: list[dict]) -> tuple[list[int], int]:
+        per = [max(0, 100 - sum(w["weight"] for w in items if w["id"] in ids)) for _, ids in cats]
+        mean = (sum(per) - per[na]) // (len(per) - 1)
+        capped = any(w["id"] in cats[0][1] and w["severity"] == "high" for w in items)
+        return per, min(mean, per[0]) if capped else mean
+
+    per, overall = scores(work)
+    # Where the shipped reviewer states its tools: the place the first finding points at.
+    seat = (check_numbers.ASSETS / "agents/reviewer.md").read_text(encoding="utf-8").splitlines()
+    work[0]["line"] = next(i for i, x in enumerate(seat, 1) if x.startswith("tools:"))
+    front = {k: v for k, _, v in (x.partition(": ") for x in seat[1:12])}
+    for w in work:
+        w["after"] = scores([x for x in work if x is not w])[1]
+    return {"worklist": work, "overall": overall,
+            # The reviewer as shipped: what the two fixes restore.
+            "seat": {"tools": front["tools"], "denied": front["disallowedTools"], "model": front["model"]},
+            "steps": [scores([w for w in work if w["id"].startswith("COST")])[1], scores([])[1]],
+            "scores": [{"name": n, "name_ja": nj, "score": None if i == na else s,
+                        "findings": sum(w["id"] in ids for w in work)}
+                       for i, ((n, ids), (nj, _), s) in enumerate(zip(cats, cats_ja, per))]}
 
 
 def derive() -> dict:
-    lo, hi = check_numbers.roster_range()
-    core, optional = check_numbers.spec_sections()
-    assets = check_numbers.ASSETS
-    cap = json.loads((ROOT / "docs/assets/CAPTURED.json").read_text(encoding="utf-8"))
-    return {
-        "eval_cases": check_numbers._const("eval/guardrail_eval.py", "CASES_PER_FLAVOR"),
-        # canonical()["hooks"]: one hook per stem that ships a .sh or a .ps1.
-        "hooks": len({p.stem for p in (assets / "hooks").glob("*.*") if p.suffix in (".sh", ".ps1")}),
-        "roster_min": lo,
-        "roster_max": hi,
-        # Same rule as canonical()["agents"]: dev-agent is a per-module template, not a seat.
-        "seats": len([p for p in (assets / "agents").glob("*.md") if p.stem != "dev-agent"]),
-        "review_rounds": check_numbers._const("harness-bootstrap/assets/scripts/verify-plan.py",
-                                              "REVIEW_ROUNDS"),
-        "spawn_depth": settings_env("CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"),
-        "max_subagents": settings_env("CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS"),
-        "spec_core": core,
-        "spec_optional": optional,
-        "rubric": rubric(),
-        "cap_nodes": cap["nodes"],
-        "cap_edges": cap["edges"],
-        "cap_score": cap["score"],
-        "profiles": profiles(),
-        "tiers": tiers(),
-    }
+    return {"rubric": rubric()}
 
 
 def block(f: dict, lang: str) -> str:
     r = f["rubric"]
-    n = f["eval_cases"]
+    ids = ", ".join(x["id"] for x in r["worklist"])
+    path = [r["overall"], *r["steps"]]
     if lang == "ja":
-        tier_line = "、".join(t["name"] for t in f["tiers"])
-        lines = [
-            f"- team: {f['seats']} 席のうち 1 回の実行で入るのは {f['roster_min']} から "
-            f"{f['roster_max']} 席。目的プロファイル: {', '.join(f['profiles'])}",
-            f"- safe: フックは全 {f['hooks']} 本。ガードレール評価は厳格な構成で、"
-            f"フックの系統ごとに {n}/{n}",
-            f"- lean: レビューは {f['review_rounds']} ラウンドまで。サブエージェントの起動の深さは "
-            f"{f['spawn_depth']}、同時実行は {f['max_subagents']}",
-            f"- loop: ティア {tier_line}",
-            f"- spec: コア {f['spec_core']} セクションと、最大{f['spec_optional']}セクションは任意",
-            f"- assess: 採点表のルール {r['rules']} 件、カテゴリ {r['categories']} 個、"
-            f"high の重み {r['weight_high']}。作業リストの例: {', '.join(x['id'] for x in r['worklist'])}",
-        ]
+        lines = [f"- score: レビュアーの編集権限と未指定のモデルを直す例。{ids}。総合は "
+                 + " から ".join(str(x) for x in path) + " へ"]
     else:
-        tier_line = ", ".join(f"{t['name']} ({t['who']})" for t in f["tiers"])
-        lines = [
-            f"- team scene: a run installs {f['roster_min']} to {f['roster_max']} of the "
-            f"{f['seats']} seats; purpose profiles {', '.join(f['profiles'])}",
-            f"- safe scene: {f['hooks']} hooks; guardrail eval {n}/{n} per hook flavour, "
-            f"on a strict scaffold",
-            f"- lean scene: review bounded at {f['review_rounds']} rounds; spawn depth "
-            f"{f['spawn_depth']}, at most {f['max_subagents']} concurrent subagents",
-            f"- loop scene: tiers {tier_line}",
-            f"- spec scene: {f['spec_core']} core sections, up to {f['spec_optional']} optional",
-            f"- assess scene: {r['rules']} rubric rules in {r['categories']} categories, a high "
-            f"finding weighs {r['weight_high']}; worklist shows "
-            f"{', '.join(x['id'] for x in r['worklist'])}; a real harness, {f['cap_nodes']} nodes, "
-            f"{f['cap_edges']} edges, scored {f['cap_score']}/100",
-        ]
+        lines = [f"- score scene: a reviewer that may edit and pins no model, then fixed: {ids}; overall "
+                 + " to ".join(str(x) for x in path)]
     return "\n".join([BEGIN, *lines, END])
 
 

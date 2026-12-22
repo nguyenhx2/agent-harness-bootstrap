@@ -161,7 +161,7 @@ and reports `WHAT | WHERE | SUGGESTED ACTION`, ending with `BOARD CLEAN` or a fi
 Next: reconcile TASK-014 first, it blocks the master-plan row above it.
 ```
 
-**Never** fixes anything. The orchestrator or the user reconciles.
+**Never** fixes anything. The main session or the user reconciles (the orchestrator, with the team pack).
 
 ### `/code-graph`
 
@@ -174,7 +174,7 @@ declares a boundary policy. `--force` writes it anyway. With no map, every mode 
 - `docs/context/code-graph.md`, **committed** - one row per module (owner, depends on, used by). That
   list *is* the set of allowed cross-module edges.
 - `.claude/state/code-graph.json`, gitignored - modules, files, edges with counts and owners, read by
-  `guard-agent-scope`, `/new-task` and the harness graph.
+  `guard-agent-scope`, `/new-task` and harness-view.
 
 The non-blocking `graph-stale` hook names an unlisted cross-module import on the edit that adds it. It
 ships parked in `.claude/disabled/hooks/`, so a repo with no map pays nothing per edit; once a map
@@ -199,7 +199,7 @@ git diff docs/context/code-graph.md
 (`package.json`, `go.mod`, `Cargo.toml`), Python modules on disk, and the `@/` and `~/` aliases.
 Runtime-built imports, other aliases and C# `using` are not seen, so a missing edge is not proof of
 isolation. The default engine is the stdlib extractor; a code-index MCP server may replace it without
-changing the file contract. A rebuild refreshes the harness graph, since module owners feed it.
+changing the file contract.
 
 ### `/docs-graph`
 
@@ -209,7 +209,7 @@ and writes `.claude/state/docs-graph.json`. It writes no Markdown and is not reb
 `docs/` holds no requirement ID there is nothing to trace: it writes nothing, says why and exits 0
 (`--force` writes anyway).
 
-**Use it** after a spec edit, when `spec-guardian` checks a diff's claimed IDs, or to list
+**Use it** after a spec edit, when the spec check of `/review-changes` looks up a diff's claimed IDs, or to list
 requirements nothing schedules yet.
 
 ```text
@@ -236,7 +236,7 @@ proved. Evidence (a missing source is a line in the report, not a stop):
 - **Retry and attempt caps** - loops the caps caught.
 - **Verification** - `verify-plan.py` log lines: gates that always run and never find anything, or were
   skipped on changes that later broke.
-- **Structure** - `harness-view assess . --json` when on PATH, otherwise `harness-graph.py` and `board-check.py`.
+- **Structure** - `harness-view assess . --json` when on PATH, otherwise `harness-check.py` and `board-check.py`.
 - **Recorded intent** - `tool-changelog.md` and `.claude/disabled.json`. A recorded decision is never
   undone silently.
 
@@ -270,7 +270,7 @@ Proposed: agent-with-approval (fly deploy moves from permissions.deny to permiss
 ```
 
 **Proves each change.** A permission entry is parsed and one payload it should stop is piped through
-its hook; a seat, cap, model or effort edit goes through `harness-graph.py`; a gate change through
+its hook; a seat, cap, model or effort edit goes through `harness-check.py`; a gate change through
 `verify-plan.py --files`. A failing check reverts that one change. It ends with `harness-check.py`
 (exit 0 required) and one `tool-changelog.md` entry per change.
 
@@ -299,7 +299,7 @@ entry without naming its replacement, and to edit hook logic. Raising a cap, or 
 **Does.** Turns one rule, command, hook or agent seat off or back on, reversibly.
 `python .claude/scripts/harness-toggle.py` is the only mutator: it moves the file under
 `.claude/disabled/`, removes or restores the `settings.json` registration, records the change in
-`.claude/disabled.json`, and regenerates the harness graph so the item shows greyed out.
+`.claude/disabled.json`. harness-view shows the item greyed out.
 
 **Use it** when a control does not fit this repo and you want it off without losing the file, or
 when a re-scaffold or a merge brought back something the team had disabled (`harness-toggle.py reapply`).
@@ -313,8 +313,8 @@ disabled hook/protect-adr (1 registration(s) removed)
 
 | Tier | Items | To disable |
 |---|---|---|
-| HARD | hooks `protect-secrets`, `guard-agent-spawn`; rules `security-privacy`, `agent-guardrails`; command `/review-changes`; seats `orchestrator`, `code-reviewer`, `security-reviewer`, `reviewer`, `spec-guardian` | exit 2 unless `--confirm "disable <name>"` carries that exact phrase in the user's own words |
-| SOFT | hooks `guard-main-commit`, `check-commit-msg`, `protect-adr`; rule `ai-governance`; every other agent seat | `--yes`, after the user confirmed |
+| HARD | hooks `protect-secrets`, `guard-agent-spawn`, `protect-harness`; rules `security-privacy`, `agent-guardrails`; commands `/review-changes`, `/spec-lock`; seats `orchestrator`, `code-reviewer`, `security-reviewer`, `reviewer`, `checker`, `spec-guardian` | exit 2 unless `--confirm "disable <name>"` carries that exact phrase in the user's own words |
+| SOFT | hooks `guard-main-commit`, `check-commit-msg`, `protect-adr`; rules `ai-governance`, `ci`; every other agent seat | `--yes`, after the user confirmed |
 
 `.claude/disabled.json` is committed, and both `/harness-update` and `scaffold.py` read it, so a
 disabled item does not come back on a re-run. Parking a seat is a toggle; adding or retiring one is
@@ -337,7 +337,7 @@ Apply? [y/N]
 **Refuses, with no override prompt:**
 
 - `Edit` or `Write` on a review seat (`code-reviewer`, `security-reviewer`, `reviewer`, `spec-guardian`,
-  `checker`). An auto-applied finding is a task for a dev agent.
+  `checker`). An auto-applied finding is a task for whoever writes the code.
 - `Agent` on any seat but the orchestrator. The scaffolder fails the build on a second spawner too.
 - Wildcard grants. A seat lists exact tools.
 - `model:` and `effort:` are not permissions: it points at the roster file and `cost-model.md`.
@@ -416,16 +416,19 @@ Presets per stack: [`gate-presets.md`](../harness-bootstrap/reference/gate-prese
 **Does.** Re-runs the scaffolder on a bootstrapped repo, safely and any number of times:
 
 1. Re-reads the code for changed areas and updates the module-to-seat mapping.
-2. Re-scaffolds with the existing `vars.json` (update it first for a flag change). A file you edited
-   comes back as `CONFLICT` and is never overwritten. `settings.json` is the one additive exception:
+2. Re-scaffolds with the existing `vars.json` (update it first for a flag change; a harness from
+   before 2.0 gets one run with the file unchanged before that). A file nobody
+   edited gets the new text (`UPDATED`); one you edited comes back as `CONFLICT` and is not
+   overwritten. The scaffolder tells them apart by its record, `.claude/harness.json`, which you
+   commit. `settings.json` is the one additive exception:
    hooks this version ships but the file lacks are registered (`MERGED`), nothing you wrote changes,
    nothing in `.claude/disabled.json` comes back, and a second run adds nothing.
 3. Runs `harness-toggle.py reapply` if anything is disabled.
 4. Re-ports to the targets intake recorded (`target_cursor`, `target_codex`) with `port.py`, without
    asking again. A `.cursor/` or `.codex/` file without the `generated by port.py` marker is a human's
    and stays a `CONFLICT`.
-5. Checks the spawn boundary, the routing table and a known-bad hook payload, regenerates the harness
-   graph, and ends with `harness-check.py` (exit 0 required).
+5. Checks the spawn boundary, the routing table and a known-bad hook payload, and ends with
+   `harness-check.py` (exit 0 required).
 
 ```text
 /harness-update
@@ -436,6 +439,13 @@ Presets per stack: [`gate-presets.md`](../harness-bootstrap/reference/gate-prese
   MERGED    .claude/settings.json: registered guard-board
 Suggested: a dev-agent seat scoped to src/billing/, plus its routing row in the same change.
 ```
+
+**Rosters.** A harness built before the lean roster keeps every seat it has: the run prints
+`Roster kept` and changes none of them. The command then offers the move to one `reviewer`
+(`--prune team_pack`, shown as a dry run first), and leaves it undone unless you say yes. The move
+happens whole or not at all: when an edited file or a row of `vars.json` stands in the way, nothing
+is written and the run lists what to resolve, each with its command. Opting in later is `team_pack`
+in `vars.json` and a re-run; `split_review` alone decides between one reviewer and two.
 
 A seat and its routing row land together, or neither does. Retiring a seat runs `/board-audit` first,
 so no Active task still names it. **Never touches** `tech-stack.md`, `coding-standards.md`, scopes or
@@ -498,8 +508,8 @@ source went away.
 
 Whatever the route - a command or a reviewed hand edit - three things do not move:
 
-1. **Reviewers never gain write access.** `code-reviewer`, `security-reviewer` (or `reviewer` under
-   `solo_review`), `spec-guardian` and `checker` stay read-only.
+1. **Reviewers never gain write access.** `reviewer`, or `code-reviewer` and
+   `security-reviewer`, and `spec-guardian` and `checker` where installed, stay read-only.
 2. **Only the orchestrator spawns.** Enforced by the scaffolder and by `guard-agent-spawn`.
 3. **The review gate cannot be removed**, only rescoped to the paths that trigger it.
 

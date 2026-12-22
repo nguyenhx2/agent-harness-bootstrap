@@ -24,7 +24,7 @@ Collect each source if it exists; a missing source is a line in the report, not 
 | Blocks and denials | `BLOCKED:` and "denied" lines in the run archive and in task session logs | a guard that fires on legitimate work (false blocks), or a deny entry routed around by hand |
 | Retry and attempt caps | `.claude/state/retry-budget`; `python .claude/scripts/task.py check`; `attempts:` and `Blocked` notes in `docs/tasks/active/` | loops the caps caught; tasks blocked by the cap rather than by a real blocker |
 | Verification | the `log:` lines `verify-plan.py` wrote into task logs (`docs/tasks/**`) | gates that always run and never find anything; gates skipped on changes that later broke |
-| Structure | `harness-view assess . --json` when the binary is on PATH; otherwise `python .claude/scripts/harness-graph.py` and `python .claude/scripts/board-check.py` | high and medium findings: orphan seats, unregistered hooks, unscoped rules |
+| Structure | `harness-view assess . --json` when the binary is on PATH; otherwise `python .claude/scripts/harness-check.py` and `python .claude/scripts/board-check.py` | high and medium findings: orphan seats, unregistered hooks, unscoped rules |
 | Recorded intent | `docs/context/tool-changelog.md`, `.claude/disabled.json` | what was tuned or switched off before, and why - never undo a recorded decision silently |
 
 ## 2. Propose at most four changes, ranked
@@ -72,7 +72,7 @@ the whole eval.
 | Change | Check |
 |---|---|
 | a deny/ask/allow entry | parse `.claude/settings.json` as JSON, then pipe one payload the entry should stop through the hook that guards it and read the exit code |
-| spawn allowlist, caps, model or effort | `python .claude/scripts/harness-graph.py` (it refuses a malformed seat); for a tier change, re-read the tier row and the seat line together |
+| spawn allowlist, caps, model or effort | `python .claude/scripts/harness-check.py` (it reports a malformed seat); for a tier change, re-read the tier row and the seat line together |
 | review-gate triggers | `python .claude/scripts/verify-plan.py --files <a path from the evidence>` and confirm it now routes as intended |
 | history level | the file's two lines read back as written |
 

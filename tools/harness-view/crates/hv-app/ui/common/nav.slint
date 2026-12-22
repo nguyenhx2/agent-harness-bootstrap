@@ -1,0 +1,118 @@
+// Adapted from ccsk (MIT), ui/app.slint.
+
+import { Palette } from "std-widgets.slint";
+import { Theme, InputMode } from "theme.slint";
+import { Icon } from "icon.slint";
+import { TipHost, TipTrigger } from "tip.slint";
+
+// Left navigation item (NavigationView-style): selection pill, hover fill, keyboard.
+// `compact` (the icons-only pane, from 640 px up to 1008 px): the icon alone, centred, with the
+// name in the tooltip and still read out.
+export component NavItem inherits Rectangle {
+    in property <image> icon;
+    in property <string> text;
+    // A count after the name, such as the number of findings.
+    in property <string> badge;
+    // A mark such as BETA: a coloured pill after the count.
+    in property <string> mark;
+    in property <bool> selected;
+    in property <bool> compact;
+    callback clicked;
+
+    height: 36px;
+    min-width: lay.preferred-width;
+    border-radius: 4px;
+    background: selected ? Theme.selected-fill : touch.pressed ? Theme.subtle-pressed : touch.has-hover ? Theme.subtle-hover : transparent;
+    accessible-role: tab;
+    accessible-label: badge != "" ? text + " " + badge : text;
+    accessible-item-selected: selected;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    if selected: Rectangle {
+        x: 0;
+        width: 3px;
+        height: 16px;
+        border-radius: 1.5px;
+        background: Palette.accent-background;
+    }
+
+    lay := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 12px;
+        // The name takes the room, so counts and marks line up on the right.
+        alignment: compact ? center : stretch;
+        Icon {
+            source: icon;
+            cross-axis-self-alignment: center;
+        }
+        if !compact: Text {
+            text: root.text;
+            font-size: 14px;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            accessible-role: none;
+        }
+        if !compact && badge != "": Text {
+            text: badge;
+            font-size: 12px;
+            color: Theme.muted-text;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        if !compact && mark != "": Rectangle {
+            cross-axis-self-alignment: center;
+            // Sized from the text: fonts differ in height between systems.
+            height: max(18px, mark-text.preferred-height + 6px);
+            width: mark-text.preferred-width + 14px;
+            border-radius: self.height / 2;
+            background: Theme.info-caution-bg;
+            border-width: 1px;
+            border-color: Theme.caution;
+            mark-text := Text {
+                text: mark;
+                font-size: 11px;
+                font-weight: 700;
+                color: Theme.caution;
+                accessible-role: none;
+            }
+        }
+    }
+
+    focus := FocusScope {
+        key-pressed(e) => {
+            InputMode.keyboard = true;
+            if (e.text == " " || e.text == "\n") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            InputMode.keyboard = false;
+            TipHost.shown = false;
+            root.clicked();
+        }
+    }
+
+    // Fluent focus visual, keyboard only.
+    if focus.has-focus && InputMode.keyboard: Rectangle {
+        border-width: Theme.focus-ring-width;
+        border-radius: 4px;
+        border-color: Theme.focus-ring;
+    }
+
+    TipTrigger {
+        tip: root.compact ? (root.badge != "" ? root.text + " (" + root.badge + ")" : root.text) : "";
+        hovered: touch.has-hover;
+        ax: root.absolute-position.x;
+        ay: root.absolute-position.y;
+        ah: root.height;
+    }
+}
