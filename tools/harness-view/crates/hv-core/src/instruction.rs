@@ -29,8 +29,8 @@
 //! An instruction file sits at a known relative path, so nothing here is ever
 //! built out of request bytes. `build()` takes a `key` that must match an entry
 //! in `FILES` exactly, plus - for the directory-shaped entries - a BARE name
-//! that passes the same character check `serve::resolve_command` uses. `..`, a
-//! separator and a drive letter all fail before a path exists. `from_rel()` is
+//! that passes `bare_name_ok`, the character check every name-taking writer
+//! uses. `..`, a separator and a drive letter all fail before a path exists. `from_rel()` is
 //! the read side of the same rule: it recognises a repo-relative path and then
 //! rebuilds it from the table rather than trusting the string it matched.
 
@@ -210,16 +210,17 @@ pub const FILES: &[Spec] = &[
 
 /// Largest instruction file the editor will write back. Two orders of magnitude
 /// above the biggest one this repository ships, and small enough that a runaway
-/// page cannot fill a disk. Same reasoning as `serve::COMMAND_CAP`.
+/// page cannot fill a disk. The other editors cap at the same size
+/// (`view::editors::EDIT_CAP`, `agentedit::AGENT_CAP`).
 pub const EDIT_CAP: usize = 512 * 1024;
 
 pub fn spec(key: &str) -> Option<&'static Spec> {
     FILES.iter().find(|s| s.key == key)
 }
 
-/// The character check every leaf name must pass. Identical in spirit to
-/// `serve::resolve_command`: a name, never a path, so there is no traversal to
-/// contain rather than a traversal that is contained.
+/// The character check every leaf name must pass: a name, never a path, so
+/// there is no traversal to contain rather than a traversal that is contained.
+/// The step editor and `agentedit::resolve_agent` apply the same rule.
 pub fn bare_name_ok(n: &str) -> bool {
     !n.is_empty()
         && n.chars()

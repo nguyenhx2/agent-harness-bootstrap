@@ -6,7 +6,7 @@
 //! plan this view hands over (`View::plan_ref`), and its progress comes back as `Env::operation`.
 
 use super::{Env, PageView, Placeholder};
-use crate::i18n::{tr, trf};
+use crate::i18n::{n_, tr, trf};
 use crate::ops::{self, ArgType, Catalog, Confirm, Kind, Plan, RunState};
 use crate::snapshot::Snapshot;
 use std::collections::BTreeMap;
@@ -138,7 +138,12 @@ fn confirm_name(c: Confirm) -> &'static str {
     }
 }
 
-const GROUPS: &[(&str, &str)] = &[("check", "Checks"), ("maps", "Maps"), ("board", "Board and spec"), ("handoff", "Needs a person")];
+const GROUPS: &[(&str, &str)] = &[
+    ("check", n_("Checks")),
+    ("maps", n_("Maps")),
+    ("board", n_("Board and spec")),
+    ("handoff", n_("Needs a person")),
+];
 
 fn groups(catalog: &Catalog, root: Option<&std::path::Path>) -> Vec<Group> {
     GROUPS
@@ -232,7 +237,7 @@ fn run_view(e: &ops::Event) -> RunView {
 }
 
 fn seconds(ms: u64) -> String {
-    format!("{:.1} s", ms as f64 / 1000.0)
+    trf("{} s", &[&format!("{:.1}", ms as f64 / 1000.0)])
 }
 
 fn log_rows(root: &std::path::Path) -> Vec<LogRow> {
@@ -311,7 +316,7 @@ impl PageView for Page {
                     confirm: "soft".into(),
                     writes: vec!["docs/tasks/**".into()],
                     args: arg_rows(Catalog::embedded().get("task-move").expect("task-move"), &BTreeMap::from([("task".to_string(), "-h".to_string())])),
-                    problem: "Task: a value that starts with - is refused.".into(),
+                    problem: trf("{}: a value that starts with - is refused.", &[&tr("Task")]),
                     ..PlanView::default()
                 });
                 v

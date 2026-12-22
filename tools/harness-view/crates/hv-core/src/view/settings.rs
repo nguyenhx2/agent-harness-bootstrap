@@ -4,7 +4,7 @@
 
 use super::{Env, PageView, Placeholder};
 use crate::config::Config;
-use crate::i18n::{self, tr};
+use crate::i18n::{self, n_, tr};
 use crate::snapshot::Snapshot;
 
 pub enum Msg {
@@ -46,9 +46,9 @@ fn view(config: &Config, data_dir: String) -> View {
     View {
         languages,
         language: config.language.clone(),
-        themes: choices(&[("system", "Same as the system"), ("light", "Light"), ("dark", "Dark")]),
+        themes: choices(&[("system", n_("Same as the system")), ("light", n_("Light")), ("dark", n_("Dark"))]),
         theme: config.theme.clone(),
-        renderers: choices(&[("default", "Default (GPU)"), ("software", "Software (no GPU needed)")]),
+        renderers: choices(&[("default", n_("Default (GPU)")), ("software", n_("Software (no GPU needed)"))]),
         renderer: config.renderer.clone(),
         data_dir,
         problem: String::new(),

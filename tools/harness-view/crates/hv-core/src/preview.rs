@@ -1,7 +1,8 @@
 //! A file of the repository, read for the detail pane and the Plan page (IMPLEMENTATION.md
 //! section 3.2, slice B1), inside the access boundary and under a size cap.
 //!
-//! The boundary is the 1.x preview's (`serve::resolve_file`), moved here so the app keeps it:
+//! The boundary is the 1.x web preview's, moved here when `serve` went (ADR 0008), so the app
+//! keeps it:
 //!
 //! - only `.claude/`, `docs/`, `.agent-base/` and the known instruction files are readable - an
 //!   allow-list, because it stays right when the graph gains a node type, where widening it to the

@@ -206,3 +206,89 @@ fn a_reference_change_is_shown_then_written_to_the_overlay() {
     let ids: Vec<&str> = merged["vendors"]["claude-code"]["models"].as_array().unwrap().iter().filter_map(|m| m["id"].as_str()).collect();
     assert!(ids.contains(&"sonnet-next"), "{ids:?}");
 }
+
+// The roster editor's model, in Rust since 2.0.0. These carry over what the 1.x page's
+// ui-agent.js tests checked under node (removed with `serve`, 0f07e7c), for the parts the app's
+// editor has: the seat's tools read in file order and kept when the reference does not know them,
+// the vendor inferred from the model, the vendor's own effort levels, the tool order a save keeps,
+// and only the changed keys written. (The page's vendor picker and provenance marks have no
+// counterpart in the app.)
+
+fn roster_of(root: &Path, front: &str) -> (State, Arc<Snapshot>, hv_core::view::editors::View) {
+    let path = root.join(".claude/agents/app-dev.md");
+    let text = fs::read_to_string(&path).unwrap().replace('\r', "");
+    let body = text.splitn(3, "---\n").nth(2).unwrap().to_string();
+    fs::write(&path, format!("---\nname: app-dev\ndescription: d\n{front}---\n{body}")).unwrap();
+    let s = snap(root);
+    let mut st = State::default();
+    let v = send(&mut st, &s, Msg::OpenRoster("agent:app-dev".into()));
+    assert_eq!(v.open, Open::Roster, "{}", v.problem);
+    assert!(!v.changed, "opening the editor must not propose a change: {:?}", v.diff);
+    (st, s, v)
+}
+
+fn on(list: &[hv_core::view::editors::Choice]) -> Vec<&str> {
+    list.iter().filter(|c| c.on).map(|c| c.value.as_str()).collect()
+}
+
+#[test]
+fn the_roster_reads_the_seats_tools_in_file_order_and_keeps_unknown_ones() {
+    let sb = Sandbox::new();
+    let root = sb.repo("fixture");
+    let (_, _, v) = roster_of(&root, "model: sonnet\neffort: high\ntools: Bash, Read, Mystery\n");
+    assert_eq!(v.roster.vendor, "claude-code", "the vendor is inferred from the model");
+    assert_eq!(on(&v.roster.models), ["sonnet"]);
+    assert_eq!(on(&v.roster.efforts), ["high"]);
+    // Ticked exactly what the file named, in its order; a tool the reference has never heard of
+    // is kept, not silently stripped.
+    assert_eq!(on(&v.roster.tools), ["Bash", "Read", "Mystery"]);
+    assert_eq!(v.roster.tools.iter().take(3).map(|c| c.value.as_str()).collect::<Vec<_>>(), ["Bash", "Read", "Mystery"]);
+    assert!(v.roster.tools.iter().any(|c| c.value == "Agent" && !c.on), "the rest of the catalogue is offered, unticked");
+
+    let (_, _, v) = roster_of(&root, "model: sonnet\ntools: [Read, Grep]\n");
+    assert_eq!(on(&v.roster.tools), ["Read", "Grep"], "a YAML list reads the same as a string");
+    let (_, _, v) = roster_of(&root, "model: sonnet\n");
+    assert!(on(&v.roster.tools).is_empty() && on(&v.roster.efforts).is_empty());
+}
+
+#[test]
+fn the_vendor_follows_the_model_and_offers_its_own_effort_levels() {
+    let sb = Sandbox::new();
+    let root = sb.repo("fixture");
+    let (_, _, v) = roster_of(&root, "model: glm-4.5-air\ntools: Read\n");
+    assert_eq!(v.roster.vendor, "zai-glm");
+    assert!(v.roster.efforts.is_empty(), "a vendor with no efforts does not offer the field");
+    assert_eq!(on(&v.roster.models), ["glm-4.5-air"]);
+    // A model no vendor lists: Claude Code, with the seat's model kept as its own option.
+    let (_, _, v) = roster_of(&root, "model: who-knows\n");
+    assert_eq!(v.roster.vendor, "claude-code");
+    assert_eq!(on(&v.roster.models), ["who-knows"]);
+    // `fable` and `max` (#66): recognised, preselected, offered.
+    let (mut st, s, v) = roster_of(&root, "model: fable\neffort: max\n");
+    assert_eq!((on(&v.roster.models), on(&v.roster.efforts)), (vec!["fable"], vec!["max"]));
+    send(&mut st, &s, Msg::RosterModel("opus".into()));
+    let v = send(&mut st, &s, Msg::RosterEffort("high".into()));
+    let changed: Vec<&str> = v.diff.iter().filter(|l| l.kind == DiffKind::Added).map(|l| l.text.as_str()).collect();
+    assert_eq!(changed, ["model: opus", "effort: high"], "{:?}", v.diff);
+}
+
+#[test]
+fn a_tool_edit_keeps_the_seats_order_and_sends_only_what_changed() {
+    let sb = Sandbox::new();
+    let root = sb.repo("fixture");
+    let path = root.join(".claude/agents/app-dev.md");
+    let (mut st, s, _) = roster_of(&root, "model: sonnet\neffort: high\ntools: Bash, Read\n");
+    // Picking the model the seat already has changes nothing.
+    let v = send(&mut st, &s, Msg::RosterModel("sonnet".into()));
+    assert!(!v.changed && v.diff.is_empty());
+    // A new pick appends after the seat's own tools; unticking removes only what was unticked.
+    send(&mut st, &s, Msg::RosterTool { name: "Agent".into(), on: true });
+    let v = send(&mut st, &s, Msg::RosterTool { name: "Bash".into(), on: false });
+    assert!(v.changed);
+    let v = send(&mut st, &s, Msg::Save);
+    assert!(v.problem.is_empty(), "{}", v.problem);
+    let after = fs::read_to_string(&path).unwrap();
+    let tools_line = after.lines().find(|l| l.starts_with("tools:")).unwrap();
+    assert_eq!(tools_line, "tools: Read, Agent", "{after}");
+    assert!(after.contains("\nmodel: sonnet\n") && after.contains("\neffort: high\n"), "an untouched key moved: {after}");
+}

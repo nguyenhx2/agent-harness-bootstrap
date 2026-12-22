@@ -371,8 +371,9 @@ pub fn apply_frontmatter(text: &str, changes: &Map<String, Value>) -> Result<Str
 
 /// Resolve the agent file a write is allowed to touch.
 ///
-/// This takes a NAME, never a path - the same rule `resolve_command` follows in
-/// serve.rs and for the same reason. Building the path from a validated bare
+/// This takes a NAME, never a path - the same rule the step editor's command
+/// lookup follows (`view::editors`, `open_steps`) and for the same reason.
+/// Building the path from a validated bare
 /// name means there is no traversal to contain: `..`, a separator, a drive
 /// letter or a URL fail the character check before any path exists, so the
 /// refusal cannot depend on getting a canonicalization right on two operating

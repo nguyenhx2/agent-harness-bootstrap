@@ -148,6 +148,64 @@ fn pick(v: &Value, key: &str) -> String {
     s.and_then(Value::as_str).unwrap_or_default().to_string()
 }
 
+/// `pick`, with the rubric's inline code shown as quoted text (`text::code_quoted`): the page
+/// draws plain text, where a backtick would show as itself.
+fn prose(v: &Value, key: &str) -> String {
+    super::text::code_quoted(&pick(v, key), ja())
+}
+
+/// The scoring method as the page shows it. `rubric::METHOD` is published byte for byte (RUBRIC.md,
+/// `assess --json`), and its source lines carry runs of spaces and, in Japanese, the English
+/// severity names; the page draws one space and the severity words of its own pills.
+fn method_shown(method: &str) -> String {
+    let mut out = method.split_whitespace().collect::<Vec<_>>().join(" ");
+    for sev in ["high", "medium", "low", "info"] {
+        let word = tr(sev);
+        if word != sev {
+            out = replace_word(&out, sev, &word);
+        }
+    }
+    // A Japanese comma carries its own space.
+    out.replace("\u{3001} ", "\u{3001}")
+}
+
+/// `text` with every whole-word `word` (not inside a longer ASCII word) replaced by `with`.
+fn replace_word(text: &str, word: &str, with: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(k) = rest.find(word) {
+        let before = rest[..k].chars().next_back();
+        let after = rest[k + word.len()..].chars().next();
+        let letter = |c: Option<char>| c.is_some_and(|c| c.is_ascii_alphanumeric());
+        out.push_str(&rest[..k]);
+        out.push_str(if letter(before) || letter(after) { word } else { with });
+        rest = &rest[k + word.len()..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// A repository purpose (`assess::purposes`) in the UI language.
+fn purpose_name(p: &str) -> String {
+    match p {
+        "code" => tr("code"),
+        "research" => tr("research"),
+        "strategy" => tr("strategy"),
+        "docs" => tr("docs"),
+        other => other.to_string(),
+    }
+}
+
+/// Where the purposes came from (`assess::purposes`), in the UI language.
+fn purpose_source(s: &str) -> String {
+    match s {
+        "roster" => tr("read from the roster"),
+        "vars.json" => tr("recorded in vars.json"),
+        "default" => tr("the default"),
+        other => other.to_string(),
+    }
+}
+
 fn text(v: &Value, key: &str) -> String {
     v.get(key).and_then(Value::as_str).unwrap_or_default().to_string()
 }
@@ -161,9 +219,9 @@ fn finding(f: &Value) -> Finding {
         severity: text(f, "severity"),
         rubric: text(f, "rubric"),
         category: pick(f, "category"),
-        title: pick(f, "title"),
-        why: pick(f, "why"),
-        fix: pick(f, "fix"),
+        title: prose(f, "title"),
+        why: prose(f, "why"),
+        fix: prose(f, "fix"),
         evidence: text(f, "evidence"),
         node: text(f, "node"),
     }
@@ -199,7 +257,7 @@ pub fn from_assessment(a: &Value, state: &State) -> View {
                 .take(FIX_FIRST)
                 .map(|x| FixItem {
                     rubric: text(x, "rubric"),
-                    text: pick(x, "full"),
+                    text: prose(x, "full"),
                     count: int(x, "count"),
                     effort: int(x, "effort"),
                     overall_after: int(x, "overall_after"),
@@ -220,7 +278,7 @@ pub fn from_assessment(a: &Value, state: &State) -> View {
         let mut items = Vec::new();
         for (kind, key) in [("new", "new"), ("fixed", "fixed")] {
             for f in d.get(key).and_then(Value::as_array).into_iter().flatten() {
-                items.push(Change { kind: kind.into(), rubric: text(f, "rubric"), title: pick(f, "title") });
+                items.push(Change { kind: kind.into(), rubric: text(f, "rubric"), title: prose(f, "title") });
             }
         }
         let show = |v: Option<&Value>| v.map(|v| v.to_string()).unwrap_or_default();
@@ -241,14 +299,14 @@ pub fn from_assessment(a: &Value, state: &State) -> View {
         message: String::new(),
         overall: scores.get("overall").and_then(Value::as_i64),
         capped_by_safety: scores.get("capped_by_safety").and_then(Value::as_bool).unwrap_or(false),
-        purposes: format!("{} ({})", list.join(", "), text(&purposes, "source")),
+        purposes: trf("{} ({})", &[&list.iter().map(|p| purpose_name(p)).collect::<Vec<_>>().join(", "), &purpose_source(&text(&purposes, "source"))]),
         counts: Counts { high: int(&counts, "high"), medium: int(&counts, "medium"), low: int(&counts, "low"), info: int(&counts, "info") },
         categories,
         fix_first,
         findings,
         total_findings,
         filter: state.filter.clone(),
-        method: pick(&scores, "method"),
+        method: method_shown(&pick(&scores, "method")),
         not_measured: scores
             .get(if ja() { "not_measured_ja" } else { "not_measured" })
             .and_then(Value::as_array)
@@ -273,7 +331,7 @@ fn rubric_rows() -> Vec<RubricRow> {
                     category: pick(x, "category"),
                     severity: text(x, "severity"),
                     weight: int(x, "weight"),
-                    text: pick(x, "full"),
+                    text: prose(x, "full"),
                 })
                 .collect()
         })
@@ -369,4 +427,22 @@ const KIT_FIXTURE: &str = include_str!("../../../../tests/golden/kit-fixture/ass
 
 fn preset_assessment(json: &str) -> Value {
     serde_json::from_str(json).unwrap_or(Value::Null)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{method_shown, replace_word};
+    use crate::rubric;
+
+    #[test]
+    fn the_method_reads_as_one_paragraph_with_the_pages_severity_words() {
+        for m in rubric::METHOD {
+            let shown = method_shown(m);
+            assert!(!shown.contains("  "), "a run of spaces is left: {shown}");
+            assert!(!shown.contains("\u{3001} "), "a space after a Japanese comma: {shown}");
+            assert_eq!(shown.split_whitespace().collect::<String>().replace('\u{3001}', ""), m.split_whitespace().collect::<String>().replace('\u{3001}', ""));
+        }
+        assert_eq!(replace_word("(high 12, medium 5) a highway", "high", "\u{9ad8}"), "(\u{9ad8} 12, medium 5) a highway");
+        assert_eq!(replace_word("info 0, information", "info", "\u{60c5}\u{5831}"), "\u{60c5}\u{5831} 0, information");
+    }
 }

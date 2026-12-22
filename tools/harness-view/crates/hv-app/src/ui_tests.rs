@@ -148,3 +148,16 @@ fn the_plan_entry_follows_has_plan() {
     crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "assess", "normal")));
     assert!(shown(&ui, AccessibleRole::Tab, "Plan"), "a preset hides the Plan entry the fixture has");
 }
+
+#[test]
+fn the_bundled_japanese_catalogue_wraps_between_phrases() {
+    let (ui, _rx) = window();
+    slint::select_bundled_translation("ja").unwrap();
+    // build.rs bundles the catalogue through hv-core's phrase pass: the nav entry's @tr text
+    // is the katakana word held together, exactly as hv-core's `tr` would give it.
+    let held = hv_core::view::cjk::join("\u{30cf}\u{30fc}\u{30cd}\u{30b9}");
+    assert!(held.contains('\u{2060}'));
+    let found = shown(&ui, AccessibleRole::Tab, &held);
+    slint::select_bundled_translation("").unwrap();
+    assert!(found, "the Harness entry is not {held:?} in the Japanese window");
+}

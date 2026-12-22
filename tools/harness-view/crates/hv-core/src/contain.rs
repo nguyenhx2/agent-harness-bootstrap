@@ -1,13 +1,14 @@
 //! Write containment: a path the viewer is about to create, replace, move or
 //! delete must resolve inside the repository it was asked to change.
 //!
-//! The write endpoints never take a path - they take a NAME and build the path
-//! from the root (`resolve_command`, `agentedit::resolve_agent`,
-//! `instruction::build`, the toggle quarantine). That stops `..` and absolute
+//! The writers never take a path - they take a NAME and build the path from the
+//! root (the step editor's command lookup in `view::editors`,
+//! `agentedit::resolve_agent`, `instruction::build`, the toggle quarantine).
+//! That stops `..` and absolute
 //! paths before a path exists, but not a link: a `.claude/commands` that is a
 //! symlink (or a Windows junction) to somewhere else makes a perfectly valid
 //! name land outside the repository. The read side already canonicalises before
-//! its prefix check (`serve::resolve_file`); this is the same rule for writes.
+//! its prefix check (`preview::resolve`); this is the same rule for writes.
 //!
 //! The target usually exists, but not always - a toggle's quarantine folder and
 //! the reference overlay are created on first use - so the check resolves the

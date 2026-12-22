@@ -193,6 +193,42 @@ pub fn kind_label(kind: &str) -> String {
     }
 }
 
+/// The label of node `id` as the page shows it. The scanner adds two anchors of its own to every
+/// graph, `human` and `gate:merge-request`, with English labels (the scan output is byte-stable,
+/// ADR 0003); the page shows them in the UI language. Every other label is the repository's.
+pub fn node_label(id: &str, label: &str) -> String {
+    match (id, label) {
+        ("human", "Human") => tr("Human"),
+        ("gate:merge-request", "Merge request") => tr("Merge request"),
+        _ => label.to_string(),
+    }
+}
+
+/// The name of an edge type in the UI language.
+pub fn edge_label(edge: &str) -> String {
+    match edge {
+        "briefs" => tr("briefs"),
+        "cites" => tr("cites"),
+        "delegates" => tr("delegates"),
+        "enforces" => tr("enforces"),
+        "escalates" => tr("escalates"),
+        "gates" => tr("gates"),
+        "imports" => tr("imports"),
+        "invokes" => tr("invokes"),
+        "owns" => tr("owns"),
+        "references" => tr("references"),
+        "refers" => tr("refers"),
+        "reviews" => tr("reviews"),
+        "routes" => tr("routes"),
+        "runs" => tr("runs"),
+        "sources" => tr("sources"),
+        "spawns" => tr("spawns"),
+        "triggers" => tr("triggers"),
+        "uses" => tr("uses"),
+        other => other.to_string(),
+    }
+}
+
 /// Hook event to its short badge (1.x `EVENT_BADGE`): the node is too small for the full name.
 pub fn event_badge(event: &str) -> String {
     let short = match event {
@@ -320,7 +356,7 @@ pub fn input_from(v: &Value, model: &Graph, hidden: &BTreeSet<String>) -> GraphI
         if hidden.contains(kind) || at.contains_key(n.id.as_str()) {
             continue;
         }
-        let (label, full) = node_text(&n.kind, &n.label);
+        let (label, full) = node_text(&n.kind, &node_label(&n.id, &n.label));
         let (badge, tone) = badge(&n.kind, &n.meta, n.disabled, tiers.contains(n.id.as_str())).unwrap_or_default();
         let is_task = n.kind == NodeKind::Task;
         let order = if is_task {
