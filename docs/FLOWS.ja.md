@@ -42,7 +42,7 @@ flowchart TD
     Q{"docs/specs/ に仕様あり?"}
     SB["spec-builder"]
     SPECS[/"要件の契約書"/]
-    NOSPEC["app-dev 1 つ、<br/>後で分割"]
+    NOSPEC["メインセッションで着手"]
     HB["harness-bootstrap"]
     HARNESS[/"ハーネス"/]
     RUN["/task-resume"]
@@ -143,8 +143,9 @@ flowchart TD
 ### 2b. 作る: 編成、スキャフォールド、記述
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
 flowchart TD
-    ROSTER["編成を選ぶ"]
+    ROSTER{"どの編成を使う?"}
     SK["スキル (希望時)"]
     OS["開発 OS を検出"]
     VARS[/"vars.json"/]
@@ -158,7 +159,11 @@ flowchart TD
     GAP["判断が要るファイルを記述"]
     WIRE["ボードを種まき"]
 
-    ROSTER --> SK --> OS --> PY["Python を検出"] --> VARS --> DRY --> SC
+    ROSTER -->|"コード開発の既定"| LEAN["読み取り専用の reviewer のみ"] --> SK
+    ROSTER -->|"split_review"| SPLIT["code-reviewer +<br/>security-reviewer"] --> SK
+    ROSTER -->|"team_pack"| PACK["orchestrator、<br/>spec-guardian、<br/>開発・専門<br/>エージェントを追加"] --> SK
+    ROSTER -->|"コード開発以外"| OTHER["目的別の担当と checker"] --> SK
+    SK --> OS --> PY["Python を検出"] --> VARS --> DRY --> SC
     SC --> ADDED
     SC --> KEPT
     SC --> CONF
@@ -179,7 +184,7 @@ flowchart TD
     classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
     classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
 
-    class ROSTER,SK,OS,REC,GAP,WIRE mod
+    class ROSTER,LEAN,SPLIT,PACK,OTHER,SK,OS,REC,GAP,WIRE mod
     class DRY,SC,PY,LA,SH,PS det
     class MISS gate
     class VARS,ADDED,KEPT,CONF,MERGED art
@@ -254,6 +259,40 @@ Go、Rust のうち該当するスタックの検査に、シークレット検�
 仕込んだ欠陥を検出して失敗すれば PROVEN、見逃せば DEAD です。RED と DEAD は修正して
 再検証します。ツールやプロジェクトファイルがない SKIP はセットアップを止めませんが、未検証として名前を挙げて
 報告します。CI を選んだ場合は、週次の実行がそこで検証します。
+
+### 2d. harness-view の導入、更新、ロールバック
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
+flowchart TD
+    GET{"配布形式を選択"}
+    GET -->|"Windows"| WIN["ユーザー単位で<br/>インストール"]
+    GET -->|"全対応 OS"| ZIP["通常版または<br/>ポータブル版を展開"]
+    WIN --> RUN["デスクトップ:<br/>harness-view-app<br/>CLI:<br/>harness-view"]
+    ZIP --> RUN
+    RUN --> CHECK["harness-view<br/>update --check"]
+    CHECK --> OFFER{"署名が有効で、<br/>取り下げられていない<br/>この OS 向けの<br/>新版がある?"}
+    OFFER -->|"いいえ"| KEEP["現在の版を維持"]
+    OFFER -->|"利用者が更新を承認"| APPLY["harness-view<br/>update --apply"]
+    APPLY --> VERIFY{"署名、サイズ、<br/>SHA-256、<br/>ファイル構成、<br/>展開後の版が<br/>すべて一致?"}
+    VERIFY -->|"いいえ"| KEEP
+    VERIFY -->|"はい"| SWAP["アプリと CLI を<br/>入れ替え、<br/>ポータブル設定を維持"]
+    SWAP -->|"入れ替え失敗"| UNDO["元のファイルを<br/>復元"]
+    SWAP -->|"成功"| NEW["更新済みの<br/>アプリと CLI"]
+    NEW -->|"希望する場合"| BACK["harness-view<br/>update --rollback"]
+    BACK --> VALID{"旧版の控えがあり、<br/>SHA-256 が<br/>一致?"}
+    VALID -->|"いいえ"| KEEP
+    VALID -->|"はい"| OLD["保存していた<br/>旧版に戻す"]
+
+    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
+    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
+    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
+    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    class GET,WIN,ZIP,APPLY,BACK hum
+    class CHECK,SWAP,UNDO,OLD det
+    class OFFER,VERIFY,VALID gate
+    class RUN,KEEP,NEW art
+```
 
 ### 各成果物がどこから来るか
 
@@ -443,12 +482,17 @@ sequenceDiagram
     actor User as 利用者
     participant Main as メインセッション
     participant Board as タスクボード
-    participant Spec as spec-guardian
+    participant Spec as spec-guardian (team_pack)
 
     User->>Main: /implement-fr FR-07
-    Main->>Spec: 範囲と基準を固める
-    Note over Spec: 読み取り専用、Bash なし
-    Spec-->>Main: 契約確定、またはずれ
+    alt 既定の構成
+        Main->>Main: /spec-lock FR-07 - 範囲と受け入れ基準を確定
+    else team_pack を選択した場合
+        Main->>Spec: 範囲と基準を固める
+        Note over Spec: 読み取り専用、Bash なし
+        Spec-->>Main: 契約確定、またはずれ
+    end
+    Note over Main: 受け入れ基準がない場合や検証できない場合は中断
     Main->>Board: /new-task - Planned
     Main->>Board: task.py move - Active
 ```
@@ -469,6 +513,9 @@ sequenceDiagram
     participant Board as タスクボード
 
     Note over Main: モジュールの CLAUDE.md を読み、設計が先
+    opt team_pack で委任する場合
+        Note over Main: モジュールの実装を開発エージェントに委任
+    end
     Main->>Hooks: Edit / Write
     Hooks-->>Main: 許可 - 終了 0
     Main->>Hooks: main で git commit
@@ -478,6 +525,9 @@ sequenceDiagram
     Main->>Plan: /test で差分を確認
     Plan-->>Main: 影響を受けるテストまたは全件とその理由
     Note over Main: Guarded では全件を実行
+    opt team_pack を使わない場合
+        Main->>Main: /spec-lock FR-07 - 各基準と差分を照合
+    end
     Main->>Board: task.py checkpoint
 ```
 
@@ -500,7 +550,7 @@ sequenceDiagram
     autonumber
     participant Main as メインセッション
     participant Plan as verify-plan.py
-    participant Rev as レビュアー
+    participant Rev as 読み取り専用レビュー
     participant Board as タスクボード
     actor Human as 人
 
@@ -508,7 +558,14 @@ sequenceDiagram
     Plan-->>Main: 必須かスキップか
     Note over Main: /secret-scan、常に
     Note over Main: HEAD の合格記録を引用、なければ全件実行
-    Main->>Rev: 必要な担当者に読み取り専用で依頼
+    alt 既定の reviewer
+        Main->>Rev: reviewer - コード、安全性、受け入れ基準
+    else split_review
+        Main->>Rev: code-reviewer + security-reviewer
+    else team_pack
+        Main->>Rev: solo_review 以外は分担してレビュー
+        Main->>Rev: spec-guardian - 関連する FR と差分を照合
+    end
     Note over Rev: 差分の前に .claude/review/ を読む
     Rev-->>Main: 合格か指摘
     Note over Main,Rev: 最大 2 ラウンド

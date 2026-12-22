@@ -44,7 +44,7 @@ flowchart TD
     Q{"Specs in docs/specs/?"}
     SB["spec-builder"]
     SPECS[/"Requirements contract"/]
-    NOSPEC["One app-dev,<br/>split later"]
+    NOSPEC["Start in the main session"]
     HB["harness-bootstrap"]
     HARNESS[/"The harness"/]
     RUN["/task-resume"]
@@ -148,8 +148,9 @@ flowchart TD
 ### 2b. Build: roster, scaffold, authoring
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
 flowchart TD
-    ROSTER["Pick the roster"]
+    ROSTER{"Which roster?"}
     SK["Skills, if asked"]
     OS["Detect the dev OS"]
     VARS[/"vars.json"/]
@@ -163,7 +164,11 @@ flowchart TD
     GAP["Author judgment files"]
     WIRE["Seed the board"]
 
-    ROSTER --> SK --> OS --> PY["Detect Python"] --> VARS --> DRY --> SC
+    ROSTER -->|"Code default"| LEAN["One read-only reviewer"] --> SK
+    ROSTER -->|"split_review"| SPLIT["code-reviewer +<br/>security-reviewer"] --> SK
+    ROSTER -->|"team_pack"| PACK["Add orchestrator,<br/>spec-guardian,<br/>dev agents<br/>and specialists"] --> SK
+    ROSTER -->|"Non-code"| OTHER["Purpose-specific seats with checker"] --> SK
+    SK --> OS --> PY["Detect Python"] --> VARS --> DRY --> SC
     SC --> ADDED
     SC --> KEPT
     SC --> CONF
@@ -184,7 +189,7 @@ flowchart TD
     classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
     classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
 
-    class ROSTER,SK,OS,REC,GAP,WIRE mod
+    class ROSTER,LEAN,SPLIT,PACK,OTHER,SK,OS,REC,GAP,WIRE mod
     class DRY,SC,PY,LA,SH,PS det
     class MISS gate
     class VARS,ADDED,KEPT,CONF,MERGED art
@@ -259,6 +264,40 @@ GitHub Actions or GitLab CI. Both use `.claude/gates.json`.
 failure that identifies the planted defect is PROVEN. Missing the defect is DEAD. Fix a RED or DEAD
 gate and prove it again. A SKIP (missing tool or project file) does not stop setup, but it is named
 to the user as unproven. When you chose CI, its weekly run proves it there.
+
+### 2d. Install, update and roll back harness-view
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
+flowchart TD
+    GET{"Choose a download"}
+    GET -->|"Windows"| WIN["Run the<br/>per-user installer"]
+    GET -->|"All platforms"| ZIP["Extract the plain<br/>or portable archive"]
+    WIN --> RUN["Desktop app:<br/>harness-view-app<br/>CLI:<br/>harness-view"]
+    ZIP --> RUN
+    RUN --> CHECK["harness-view<br/>update --check"]
+    CHECK --> OFFER{"Signed, newer,<br/>not withdrawn,<br/>for this platform?"}
+    OFFER -->|"No"| KEEP["Keep current version"]
+    OFFER -->|"User approves"| APPLY["harness-view<br/>update --apply"]
+    APPLY --> VERIFY{"Signature, size,<br/>SHA-256, files<br/>and staged version<br/>all pass?"}
+    VERIFY -->|"No"| KEEP
+    VERIFY -->|"Yes"| SWAP["Replace app and CLI in place<br/>Keep portable mode"]
+    SWAP -->|"Swap fails"| UNDO["Restore original files"]
+    SWAP -->|"Success"| NEW["Updated app and CLI"]
+    NEW -->|"On request"| BACK["harness-view<br/>update --rollback"]
+    BACK --> VALID{"Previous copy<br/>kept and its<br/>SHA-256 matches?"}
+    VALID -->|"No"| KEEP
+    VALID -->|"Yes"| OLD["Swap the saved version back"]
+
+    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
+    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
+    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
+    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    class GET,WIN,ZIP,APPLY,BACK hum
+    class CHECK,SWAP,UNDO,OLD det
+    class OFFER,VERIFY,VALID gate
+    class RUN,KEEP,NEW art
+```
 
 ### Where each artifact comes from
 
@@ -455,12 +494,17 @@ sequenceDiagram
     actor User
     participant Main as main session
     participant Board as task board
-    participant Spec as spec-guardian
+    participant Spec as spec-guardian (team_pack)
 
     User->>Main: /implement-fr FR-07
-    Main->>Spec: Lock scope and criteria
-    Note over Spec: Read-only, no Bash
-    Spec-->>Main: Contract locked, or drift
+    alt Lean default
+        Main->>Main: /spec-lock FR-07 - Lock scope and acceptance criteria
+    else Optional team_pack
+        Main->>Spec: Lock scope and criteria
+        Note over Spec: Read-only, no Bash
+        Spec-->>Main: Contract locked, or drift
+    end
+    Note over Main: Stop if criteria are missing or untestable
     Main->>Board: /new-task - status Planned
     Main->>Board: task.py move - Active
 ```
@@ -481,6 +525,9 @@ sequenceDiagram
     participant Board as task board
 
     Note over Main: Read the module CLAUDE.md, design first
+    opt Delegation with team_pack
+        Note over Main: Assign module work to a dev agent
+    end
     Main->>Hooks: Edit / Write
     Hooks-->>Main: Allowed - exit 0
     Main->>Hooks: git commit on main
@@ -490,6 +537,9 @@ sequenceDiagram
     Main->>Plan: /test on this diff
     Plan-->>Main: Affected tests or full suite with reason
     Note over Main: Guarded requires the full suite
+    opt Without team_pack
+        Main->>Main: /spec-lock FR-07 - Check the diff against each criterion
+    end
     Main->>Board: task.py checkpoint
 ```
 
@@ -513,7 +563,7 @@ sequenceDiagram
     autonumber
     participant Main as main session
     participant Plan as verify-plan.py
-    participant Rev as reviewers
+    participant Rev as Read-only review
     participant Board as task board
     actor Human
 
@@ -521,7 +571,14 @@ sequenceDiagram
     Plan-->>Main: Required or skipped
     Note over Main: /secret-scan, always
     Note over Main: Cite green HEAD or run full suite
-    Main->>Rev: Required read-only reviewers
+    alt Default reviewer
+        Main->>Rev: reviewer - Code, security and criteria
+    else split_review
+        Main->>Rev: code-reviewer + security-reviewer
+    else team_pack
+        Main->>Rev: Split review unless solo_review
+        Main->>Rev: spec-guardian - Check the linked FR
+    end
     Note over Rev: Read .claude/review/ before the diff
     Rev-->>Main: Pass or findings
     Note over Main,Rev: Two rounds at most
