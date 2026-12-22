@@ -23,11 +23,17 @@ git describe --tags --abbrev=0 2>/dev/null || echo "no tags yet"
 git log $(git describe --tags --abbrev=0 2>/dev/null)..HEAD --oneline
 ```
 
-- Breaking change to an asset, a `manifest.json` key, or the scaffolder contract: **MAJOR**.
-- New assets, rules, agents, or commands: **MINOR**.
-- Fixes, docs, CI: **PATCH**.
+- A skill or `harness-view` behaves differently or gains a feature - new assets, rules, agents or
+  commands, a changed default: **MINOR**.
+- Nothing behaves differently - fixes that restore the intended behaviour, CI, and a round that
+  touches only media, the site or docs: **PATCH**.
+- **MAJOR** is the owner's call, never yours. A breaking change to an asset, a `manifest.json` key
+  or the scaffolder contract is the case for one: stop, say what breaks, and go on only when the
+  owner has asked for that major version explicitly.
 
-Ask the user to confirm the number before proceeding. Do not guess a MAJOR bump on their behalf.
+Pick the number yourself by these rules and carry on; a MINOR or PATCH bump needs no confirmation.
+State the number and the reason for it (what changed, and which rule that makes it) when you
+start and again in the final report.
 
 **Then bump the version inside each skill.** Set `version: X.Y.Z` in the frontmatter of every
 `SKILL.md` (`harness-bootstrap/SKILL.md`, `spec-builder/SKILL.md`). This is what makes an installed
@@ -36,30 +42,43 @@ step 3 fails the release if a `SKILL.md` version does not match the tag.
 
 **And bump the tool.** `tools/harness-view/Cargo.toml`, then `cargo update -p harness-view` to
 carry the number into `Cargo.lock`. The release workflow builds with `--locked`, which refuses to
-update the lockfile, so bumping the manifest alone fails all four platform builds after the tag is
-already pushed - a published release with no binaries. `validate_release.py` checks both.
+update the lockfile, so bumping the manifest alone stops the release workflow after the tag is
+already pushed - a tag with no release behind it. `validate_release.py` checks both.
 
-**2. Write the CHANGELOG entries - per skill first.** The release body is CHANGELOG-driven: CI
-assembles it from the two skills' own CHANGELOGs with `scripts/release_notes.py`, not from a
-hand-written summary.
+**And the other carriers.** "Where the version lives" in
+[`docs/RELEASING.md`](../../../docs/RELEASING.md) is the full list.
+`.claude-plugin/marketplace.json` is bumped by hand; without it plugin users never receive the
+release. `docs/assets/CAPTURED.json` is not typed: it records which version the UI screenshots were
+captured from, so retake the screenshots from a build of X.Y.Z with
+`scripts/capture/capture-screens.mjs` and let that script write the file. `plugins/` and each
+skill's `.claude-plugin/plugin.json` are generated in step 2.
 
-- Add `## [X.Y.Z] - YYYY-MM-DD` at the top of **`harness-bootstrap/CHANGELOG.md`** and
-  **`spec-builder/CHANGELOG.md`** (Keep a Changelog format, newest first). Cover only what touched
-  that skill; a skill with no functional change still gets a one-line no-op entry so the versions
-  stay in sync.
+**2. Write the CHANGELOG entries, then rebuild the plugin tree.** The release body is
+CHANGELOG-driven: CI assembles it with `scripts/release_notes.py` from the two skills' CHANGELOGs
+and the tool's, not from a hand-written summary.
+
+- Add `## [X.Y.Z] - YYYY-MM-DD` at the top of **`harness-bootstrap/CHANGELOG.md`**,
+  **`spec-builder/CHANGELOG.md`** and **`tools/harness-view/CHANGELOG.md`** (Keep a Changelog
+  format, newest first). Cover only what touched that part; one with no functional change still
+  gets a one-line no-op entry, because `validate_release.py X.Y.Z` requires the entry in all three.
 - Also add a `## vX.Y.Z` section to the repo-root `CHANGELOG.md` - the separate narrative
   changelog that `package.py --check` gates on.
-- Then validate the whole set: `python scripts/validate_release.py X.Y.Z` must pass.
+- Regenerate the plugin tree: `python scripts/build_plugins.py`. It writes `plugins/`,
+  `.agents/plugins/marketplace.json` and each skill's `.claude-plugin/plugin.json` with the bumped
+  version; never edit any of them by hand. It stops if `.claude-plugin/marketplace.json` and
+  `harness-bootstrap/SKILL.md` name different versions.
+- Then validate the whole set: `python scripts/validate_release.py X.Y.Z` and
+  `python scripts/build_plugins.py --check` must both pass.
 
 Group under **Added / Changed / Fixed / Removed** and use only the headings that apply. Write it
-for someone deciding whether to upgrade: max 5 bullets per heading, max 2 lines per bullet,
-breaking changes in their own section first (see [`docs/RELEASING.md`](../../../docs/RELEASING.md)).
+for someone deciding whether to upgrade: what changed and why it matters to them, with breaking
+changes in their own section first.
 
 - One line per item. What it is, not how you feel about it, plus the one-clause why.
 - For a **Fixed** entry, name the **failure mode**, not just the patch. "Fixed a bug in the hooks"
   tells a reader nothing; "hooks failed OPEN under WSL, so the guardrails silently stopped guarding"
   tells them whether they were exposed.
-- If an item needs more than 2 lines to explain, link to the relevant doc instead of expanding it.
+- If an item needs a long explanation, link to the relevant doc instead of expanding it.
 - No em-dashes. No hype. No unsourced numbers - every figure must trace to a script in this repo, and
   a modelled figure says it is modelled. Include a count only when it changed (e.g. `15 -> 21 cases`).
 
@@ -107,7 +126,7 @@ The CI release workflow does this automatically on a tag; do it by hand only for
 **6. Tag and publish.** Generate the notes from the CHANGELOGs; never hand-write the body.
 
 ```bash
-python scripts/release_notes.py X.Y.Z -o notes.md   # exits non-zero if no skill has an entry
+python scripts/release_notes.py X.Y.Z -o notes.md   # exits non-zero if no CHANGELOG has an entry
 git tag -a vX.Y.Z -m "vX.Y.Z"
 git push origin vX.Y.Z
 ```
@@ -143,10 +162,13 @@ Then record it in the affected skill's `CHANGELOG.md` under **Removed**, with th
 
 ## Quality gate
 
-- [ ] Version is semver and the user confirmed the bump level.
+- [ ] Version is semver and chosen by the rules in step 1, and the number and its reason were
+      stated. A MAJOR bump only on the owner's explicit request.
 - [ ] `version:` in every `SKILL.md` frontmatter matches the tag.
-- [ ] Each skill's `CHANGELOG.md` has a `## [X.Y.Z] - YYYY-MM-DD` entry (no-op note allowed), the
-      root `CHANGELOG.md` has its `## vX.Y.Z` section, and `validate_release.py X.Y.Z` passes.
+- [ ] Each skill's `CHANGELOG.md` and `tools/harness-view/CHANGELOG.md` have a
+      `## [X.Y.Z] - YYYY-MM-DD` entry (no-op note allowed), the root `CHANGELOG.md` has its
+      `## vX.Y.Z` section, and `validate_release.py X.Y.Z` passes.
+- [ ] `marketplace.json` and `CAPTURED.json` carry X.Y.Z, and `build_plugins.py --check` passes.
 - [ ] `package.py --version X.Y.Z --check` passes.
 - [ ] `guardrail_eval.py` is fully green (the count is derived, never hardcoded), `benchmark.py`
       exits 0, `port.py --self-test` is 34/34, `check_numbers.py` and `check_mermaid.py` pass.
@@ -154,7 +176,6 @@ Then record it in the affected skill's `CHANGELOG.md` under **Removed**, with th
       `eval-results.md` + `benchmark-results.md` for this version.
 - [ ] Each zip carries `VERSION` inside the skill directory (the packager prints this - check it).
 - [ ] `gh release view` lists the attached assets. A release with no assets is not done.
-- [ ] Notes were generated by `release_notes.py` from the per-skill CHANGELOGs (see
-      [`docs/RELEASING.md`](../../../docs/RELEASING.md)): breaking changes (if any) first, max 5
-      bullets per heading, max 2 lines per bullet, whole body ~40 lines or less.
+- [ ] Notes were generated by `release_notes.py` from the skills' and the tool's CHANGELOGs (see
+      [`docs/RELEASING.md`](../../../docs/RELEASING.md)), breaking changes (if any) first.
 - [ ] No em-dashes anywhere in the notes.
