@@ -5,7 +5,7 @@ import { defineConfig } from 'vite';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const repoAssets = join(here, '..', 'docs', 'assets');
-const TYPES = { '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp' };
+const TYPES = { '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
 
 // GitHub Pages serves the whole repository, so the built pages sit beside docs/ and
 // reference the figures with plain relative URLs. Only the dev server needs the map.

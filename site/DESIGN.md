@@ -10,6 +10,11 @@ surface makes each claim something you step through rather than something you re
 authored SVG nets on ultramarine plates, three of them driven by a radio group and energizing
 segment by segment as the visitor moves along one.
 
+The first screen is the one picture: a paper-cut horse in a harness, a hand on the reins, the reins
+running as circuit traces. The horse is the model, the harness is what this project builds, the hand
+is the person who decides. `docs/assets/hero/README.md` says where it comes from and how each cut is
+made; the README banner, the deck cover and the social preview use the same one.
+
 What it refuses: the developer-tool arrangement of a gradient hero over three identical feature
 cards; static exported figures dropped in as pictures; and a kicker above any heading. There is no
 card in this system, no gradient, no glass, and no shadow.
@@ -68,7 +73,7 @@ Every surface paints its background explicitly, so the page holds on any host.
 | `--line` | `#ccd4dc` | `#232b39` | hairlines |
 | `--edge` | `#6c7885` | `#7e8996` | control boundaries and scrollbars |
 | `--accent-text` | `#22318c` | `#93a4ee` | the field colour used as ink |
-| `--block-text` | `#a8351a` | `#ff8f74` | the refusal word, on film |
+| `--block-text` | `#a8351a` | `#ff8f74` | a refusal said on film, in a readout |
 | `--field` | `#182a7a` | `#131f5e` | the plate |
 | `--field-lit` | `#2c3f9e` | `#24358c` | an energized node |
 | `--field-line` | `#7a8ad4` | `#6f7ecb` | route metal |
@@ -76,10 +81,16 @@ Every surface paints its background explicitly, so the page holds on any host.
 | `--on-field-2` | `#b3bee9` | `#a5b2e2` | secondary text on the plate |
 | `--live` | `#ffc94d` | `#ffc94d` | a live signal |
 | `--block` | `#ff7a5c` | `#ff7f61` | a refusal |
+| `--night` | `#09162f` | same | the ground of the key visual |
+| `--night-lit` | `#1b2c5c` | same | an action under the pointer, on the night |
+| `--on-night` | `#eef1fb` | same | the claim and the actions on the night |
+| `--on-night-2` | `#c9d4e2` | same | the lede on the night |
+| `--block-night` | `#ff8f74` | same | the refusal word in the headline |
 
 Two laws hold the world together. Inside a plate, gold means a live signal and coral means a
-refusal; nothing else may use either. Outside a plate, the field colour is the only accent, and the
-only coral is the refusal word in the headline.
+refusal; nothing else may use either. The key visual's plate carries no signals: its gold is part of
+the picture, and its only coral is the refusal word in the headline. Outside a plate, the field
+colour is the only accent.
 
 Every text pair clears WCAG AA against its own ground (lowest measured: 4.9:1, `--ink-3` on
 `--paper-3`). `--edge`, `--field-line` and the plate's route metal clear 3:1 as non-text
@@ -137,8 +148,11 @@ link and the copy controls are never cut off.
   behind does not scroll while it is open, and widening past 64rem closes it.
 - **`.masthead`** - sticky, hairline-bottomed, opaque. The outbound links never break mid-word; the
   product name may, because at 360px something has to give and it should not be the page width.
-- **`.hero__grid`** - the claim and its lede on the left, the four actions and the four-field
-  document register on the right, from 56rem up.
+- **`.hero__plate`** - the key visual on its own indigo (`--night`), the same by day and at night.
+  From 48rem the claim, the lede and the four actions take the left half and the picture stands on
+  the bottom right; below that the picture is cut wider and sits above the words. Text never runs
+  over the picture. The box has its height before the picture loads, so nothing shifts.
+- **`.record`** - the four-field register under the plate, on the film: one row, or two and two.
 - **`.plate`** - the ultramarine field a net is drawn on: a mono head carrying the net's designator,
   the picker, then the diagram.
 - **`.pick`** - a `<fieldset>` of radios with styled labels. This is the whole interaction layer:

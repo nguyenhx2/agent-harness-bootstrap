@@ -72,6 +72,13 @@
   --block: #ff7a5c;       /*  5.0:1 on the field - a refusal, nothing else */
   --on-live: #241a00;     /* 10.9:1 on the gold */
 
+  /* The ground of the key visual: its own indigo, the same by day and at night. */
+  --night: #09162f;
+  --night-lit: #1b2c5c;
+  --on-night: #eef1fb;    /* 15.9:1 on the night */
+  --on-night-2: #c9d4e2;  /* 12.0:1 */
+  --block-night: #ff8f74; /*  8.1:1 - the refusal word in the headline */
+
   /* The highlighter. One pale tint of the field, used only to bind a question to
      its answer in the symptoms list - the page's third background after film and
      plate, and the only one that carries body ink rather than plate ink. */
@@ -390,66 +397,93 @@ html:not(.js) .toc { border-bottom: 1px solid var(--line); padding-bottom: 0.5re
 
 /* ---------------------------------------------------------------- hero */
 
-.hero { padding-block: var(--s-3) var(--s-1); }
-.hero__grid { display: grid; gap: var(--s-2); align-items: start; }
-.hero__do { display: grid; gap: var(--s-2); }
-/* Two columns the moment there is room: the claim on the left, the net that
-   proves it on the right. The mechanism belongs in the first viewport. */
-@media (min-width: 56rem) {
-  .hero__grid { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: var(--s-2) var(--s-3); }
-  .hero__do { align-content: end; }
-  .hero__do .actions { display: grid; grid-template-columns: 1fr 1fr; }
-  .hero__do .act { justify-content: center; }
-}
 .net-lead { margin-bottom: var(--s-2); color: var(--ink-2); font-size: var(--t--1); }
+/* The key visual is one more plate: the indigo of the picture, the page's own type and plate inks.
+   The picture always sits beside or above the words, never under them. */
+.hero { padding-bottom: var(--s-1); }
+.hero__plate { position: relative; overflow: hidden; background: var(--night); color: var(--on-night); }
+.hero__art { display: block; }
+.hero__art img { display: block; width: 100%; height: 100%; }
+.hero__copy { position: relative; padding-block: var(--s-2); }
 .hero .lede {
   margin-top: var(--s-1);
-  font-size: var(--t-1);
-  color: var(--ink-2);
- 
+  font-size: clamp(1.06rem, 1rem + 0.25vw, 1.2rem);
+  line-height: 1.6;
+  color: var(--on-night-2);
 }
-.hero .sub { margin-top: var(--s-1); color: var(--ink-3); }
 /* The refusal word is one unit. Japanese breaks between characters, so without
    this the verb splits across two lines and stops reading as a word. */
-.block-word { color: var(--block-text); white-space: nowrap; }
+.block-word { color: var(--block-night); white-space: nowrap; }
+.hero .sub { margin-top: var(--s-1); color: var(--ink-2); }
+.hero h1:lang(ja) { font-size: 1.55rem; line-height: 1.35; }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  margin-top: var(--s-2);
+@media (max-width: 47.99rem) {
+  .hero__art { height: clamp(11rem, 68vw, 27rem); }
+  .hero__art img { object-fit: cover; object-position: 0 0; }
+  .hero__copy { padding-top: 1.1rem; }
 }
+@media (min-width: 26rem) { .hero h1:lang(ja) { font-size: 1.7rem; } }
+@media (min-width: 48rem) {
+  .hero__plate { display: grid; align-items: center; min-height: 27rem; }
+  /* The short fade hides the seam between the picture's paper and the flat field. */
+  .hero__art {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 50%;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 3%);
+    mask-image: linear-gradient(90deg, transparent, #000 3%);
+  }
+  .hero__art img { object-fit: contain; object-position: 100% 100%; }
+  .hero__copy > * { width: calc(50% - 1rem); }
+}
+@media (min-width: 48rem) and (max-width: 79.99rem) {
+  .hero h1 { font-size: 2.35rem; }
+  .hero h1:lang(ja) { font-size: 1.7rem; }
+}
+@media (min-width: 80rem) {
+  .hero__plate { min-height: 33rem; }
+  .hero h1 { font-size: 3.1rem; }
+  .hero h1:lang(ja) { font-size: 2.5rem; }
+}
+
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-top: 1.35rem; }
 .act {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.4rem;
   min-height: 46px;
-  padding: 0.6rem 1.1rem;
-  border: 1px solid var(--edge);
+  padding: 0.6rem 0.5rem;
+  border: 1px solid var(--field-line);
   border-radius: var(--radius);
-  background: transparent;
-  color: var(--ink);
+  color: var(--on-night);
   font-family: var(--mono);
   font-size: var(--t--1);
   letter-spacing: 0.02em;
   text-decoration: none;
   transition: transform 140ms var(--ease), border-color 140ms ease, background-color 140ms ease;
 }
-.act:hover { border-color: var(--accent-text); background: var(--paper-2); transform: translateY(-1px); }
+.act:hover { border-color: var(--on-night); background: var(--night-lit); transform: translateY(-1px); }
 .act:active { transform: translateY(0) scale(0.985); }
-.act--go { background: var(--field); border-color: var(--field); color: var(--on-field); }
-.act--go:hover { background: var(--field-lit); border-color: var(--field-lit); }
+.act:focus-visible { outline-color: var(--on-night); }
+.act--go { background: var(--on-night); border-color: var(--on-night); color: var(--night); }
+.act--go:hover { background: #ffffff; border-color: #ffffff; }
 
 .record {
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--s-2);
-  margin-top: var(--s-2);
-  padding-top: var(--s-1);
+  margin-top: var(--s-1);
+  padding-top: 0.65rem;
   border-top: 1px solid var(--line);
   font-family: var(--mono);
   font-size: var(--t--1);
 }
+/* Four fields in one row, or two and two: never three and one. */
+@media (min-width: 48rem) and (max-width: 79.99rem) {
+  .record { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 0 var(--s-3); }
+}
+@media (min-width: 80rem) { .record { justify-content: space-between; } }
 .record > div { padding-block: 0.35rem; }
 .record dt { font-size: var(--t--2); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); }
 .record dd { margin: 0; color: var(--ink-2); }

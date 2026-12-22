@@ -21,14 +21,15 @@
 <meta property="og:url" content="https://nguyenhx2.github.io/agent-harness-bootstrap/">
 <meta property="og:title" content="Agent Harness Bootstrap - an introduction">
 <meta property="og:description" content="Give an AI agent a repo it can actually understand, and a harness it cannot escape. One contract, a roster sized to the repo's purpose, process sized to each change, hooks that block rather than advise, and a viewer that scores what was built.">
-<meta property="og:image" content="https://nguyenhx2.github.io/agent-harness-bootstrap/docs/assets/readme-banner.png">
-<meta property="og:image:width" content="1600">
-<meta property="og:image:height" content="400">
+<meta property="og:image" content="https://nguyenhx2.github.io/agent-harness-bootstrap/docs/assets/social-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Agent Harness Bootstrap - the frame that lets AI agents operate autonomously, and safely">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Agent Harness Bootstrap - an introduction">
 <meta name="twitter:description" content="Give an AI agent a repo it can actually understand, and a harness it cannot escape. One contract, a roster sized to the repo's purpose, process sized to each change, hooks that block rather than advise, and a viewer that scores what was built.">
-<meta name="twitter:image" content="https://nguyenhx2.github.io/agent-harness-bootstrap/docs/assets/readme-banner.png">
+<meta name="twitter:image" content="https://nguyenhx2.github.io/agent-harness-bootstrap/docs/assets/social-preview.png">
+<meta name="twitter:image:alt" content="Agent Harness Bootstrap - the frame that lets AI agents operate autonomously, and safely">
 <link rel="preload" href="./src/fonts/andadapro-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="./src/style.css">
 <script type="application/ld+json">
@@ -40,7 +41,7 @@
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "Windows, macOS, Linux",
   "url": "https://nguyenhx2.github.io/agent-harness-bootstrap/",
-  "image": "https://nguyenhx2.github.io/agent-harness-bootstrap/docs/assets/readme-banner.png",
+  "image": "https://nguyenhx2.github.io/agent-harness-bootstrap/docs/assets/social-preview.png",
   "license": "https://www.gnu.org/licenses/agpl-3.0.html",
   "isAccessibleForFree": true,
   "inLanguage": ["en", "ja"],
@@ -59,9 +60,10 @@
   OWN-WORLD: drafting film for the page, deep ultramarine plates for the nets,
   Andada Pro over a mono data face. Inside a plate exactly two signal inks by
   law - gold is a live signal, coral is a refusal - and nothing else uses them.
-  FIRST VIEWPORT: the claim at display scale with the refusal phrase in coral,
-  the lede, four actions with install filled in the field ink, a ruled register
-  of four verified fields.
+  FIRST VIEWPORT: the key visual, a horse in its harness with a hand on the
+  reins, on its own indigo; beside it (above it on a phone) the claim with the
+  refusal phrase in coral, the lede and four actions with install filled. Under
+  it, on the film, a ruled register of four verified fields.
   FORM: schematic capture and net routing; five authored nets, N1 to N5.
   FINISH: every figure on this page is derived by a script and gated by
   scripts/check_numbers.py; every shipping raster carries its provenance in
@@ -147,32 +149,36 @@
 <main id="main">
 
   <div class="hero">
-    <div class="wrap hero__grid">
-      <div class="hero__copy">
+    <div class="hero__plate">
+      <picture class="hero__art">
+        <source media="(max-width: 47.99rem)" type="image/webp" srcset="docs/assets/hero/hero-phone.webp" width="900" height="648">
+        <source media="(max-width: 47.99rem)" srcset="docs/assets/hero/hero-phone.jpg" width="900" height="648">
+        <source type="image/webp" srcset="docs/assets/hero/hero.webp">
+        <img src="docs/assets/hero/hero.jpg" width="1096" height="1024" alt="A cobalt-blue paper-cut horse in a gold and white harness. A hand holds its reins, which run as gold circuit traces, under a pale moon." fetchpriority="high">
+      </picture>
+      <div class="wrap hero__copy">
         <h1>A repo your agent can read. A harness it <span class="block-word">cannot escape</span>.</h1>
         <p class="lede">Two skills and a viewer. One turns whatever you have into a single contract. One
           reads the repo and builds the <code>.claude/</code> harness it justifies: the seats its purpose
           needs, rules on paths that exist, hooks that refuse rather than advise. The viewer reads it all
           back off disk and scores it.</p>
-        <p class="sub">For code, research, strategy or docs repos. The floor is shell scripts and exit
-          codes, so swapping the model does not move it.</p>
-      </div>
-
-      <div class="hero__do">
         <div class="actions">
           <a class="act act--go" href="#install">Install it</a>
           <a class="act" href="#watch">Watch the intro</a>
           <a class="act" href="#orchestrator">How work is routed</a>
           <a class="act" href="presentation/">Open the deck</a>
         </div>
-
-        <dl class="record">
-          <div><dt>Guardrail eval</dt><dd><b>569/569</b> <span class="u-quiet">per hook flavour, strict hooks on</span></dd></div>
-          <div><dt>Licence</dt><dd><b>AGPL-3.0</b> <span class="u-quiet">free for any use</span></dd></div>
-          <div><dt>Latest</dt><dd><b>v2.0.0</b> <span class="u-quiet">binaries attached</span></dd></div>
-          <div><dt>Port adapter</dt><dd><b>34/34</b> <span class="u-quiet">Cursor and Codex</span></dd></div>
-        </dl>
       </div>
+    </div>
+    <div class="wrap">
+      <p class="sub">For code, research, strategy or docs repos. The floor is shell scripts and exit
+        codes, so swapping the model does not move it.</p>
+      <dl class="record">
+        <div><dt>Guardrail eval</dt><dd><b>569/569</b> <span class="u-quiet">per hook flavour, strict hooks on</span></dd></div>
+        <div><dt>Licence</dt><dd><b>AGPL-3.0</b> <span class="u-quiet">free for any use</span></dd></div>
+        <div><dt>Latest</dt><dd><b>v2.0.0</b> <span class="u-quiet">binaries attached</span></dd></div>
+        <div><dt>Port adapter</dt><dd><b>34/34</b> <span class="u-quiet">Cursor and Codex</span></dd></div>
+      </dl>
     </div>
   </div>
 
