@@ -6,6 +6,42 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 This skill is released together with `spec-builder` under one repo version - see
 [`docs/RELEASING.md`](../docs/RELEASING.md).
 
+## [2.0.2] - 2026-12-23
+
+A hook works from every directory of the project (#110).
+
+### Fixed
+
+- **Every registration starts from the project root.** Claude Code runs a hook in the session's current
+  directory, and all 14 commands of both `registration.*.json` files, like every one `settings.json`
+  rendered, named the script by a relative path. In a subfolder it was not found (bash: exit 127): a hook
+  with `onFailure: "block"` refused correct work, any other did nothing. The forms are now
+  `bash "${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/x.sh"`, `powershell ... -File
+  "${CLAUDE_PROJECT_DIR}/.claude/hooks/x.ps1"` and, for `mixed_os`, `launcher.bash` from the root; the
+  launcher runs the hook beside itself. Derived as `HOOK_START` and `HOOK_END`; a `vars.json` that holds
+  `HOOK_RUNNER` still works.
+- **An update repairs an installed harness.** `scaffold.py` replaces exactly the three relative commands
+  older versions wrote, for shipped hooks only, in an edited `settings.json` and in the registrations
+  `.claude/disabled.json` keeps for parked hooks. Nothing else in either file changes.
+- **Hooks that keep state find the project from a subfolder.** `agent-history` started a second
+  `.claude/state/` there, and `agent-trace`, `compact-checkpoint`, `session-context`, `retry-budget`,
+  `guard-agent-scope` and `graph-stale` did nothing. They climb from the payload's `cwd` as the guards do.
+  With the session outside the project, they and `guard-agent-spawn`, `guard-config` and `guard-egress`
+  use the tree the script is in.
+- **`port.py`: Codex and Cursor from a subfolder.** Codex runs a hook in the session's `cwd`, so its
+  commands climb to the git root first. The Cursor adapter looked for the hooks under the payload's
+  `cwd`, found none and answered allow; it now starts from its own place in the project. Re-port to get
+  it: a file an older version wrote is reported as `CONFLICT`, and `--force` takes the new one.
+
+### Added
+
+- **`harness-check` warns with `hook-cwd`** about a hook command in `settings.json`,
+  `settings.local.json` or a seat's `hooks:` that depends on the current directory, with the path to
+  write. The scaffolder now prints each warning, not only their number.
+- **`eval/registered_commands.py`,** part of every eval run: each command exactly as `settings.json`
+  holds it, through the shells Claude Code uses, from a subfolder of a path with a space and non-ASCII
+  letters. Reported apart from the published case count.
+
 ## [2.0.1] - 2026-12-23
 
 No change to the skill. The version moves with the Harness View release.

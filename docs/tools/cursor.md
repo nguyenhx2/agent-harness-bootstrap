@@ -47,6 +47,9 @@ flowchart TD
 | `beforeReadFile` | `protect-adr`, `protect-secrets` |
 | `afterFileEdit` | `protect-adr`, `protect-secrets` (observational: Cursor cannot undo the edit) |
 
+Cursor runs a project hook from the project root. The adapter finds the hooks from its own place in the
+project, so a session that works in a subfolder is guarded too.
+
 A guard that cannot execute answers **deny**, never allow: it does not know the answer.
 
 ## What lands

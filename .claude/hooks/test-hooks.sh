@@ -110,6 +110,74 @@ echo "--- guard-pr-merge judges only gh pr merge ---"
 run "an unrelated command" 0 "$MERGE" "$(bash_payload 'git status')"
 run "reading a PR is not merging one" 0 "$MERGE" "$(bash_payload 'gh pr view 18')"
 
+# Everything above starts a hook file. What Claude Code starts is the `command` string of
+# settings.json, in the session's CURRENT directory, through `sh -c` (macOS, Linux) or Git Bash
+# (Windows), with CLAUDE_PROJECT_DIR set. A relative path in that string is "not found" once the
+# session has moved into a subfolder (issue #110), so each registered command runs here exactly as
+# the file holds it, from a subfolder of a copy whose path has a space and non-ASCII letters.
+echo "--- every registered command runs from a subfolder, as settings.json holds it ---"
+COPY=$(mktemp -d)
+trap 'rm -rf "$COPY"' EXIT
+P="$COPY/with space - Tiếng Việt 日本"
+DEEP="$P/scripts/deep folder"
+mkdir -p "$DEEP" "$P/.claude"
+cp -R .claude/hooks "$P/.claude/hooks"
+cp .claude/settings.json "$P/.claude/settings.json"
+cp scripts/build_plugins.py "$P/scripts/"
+PROJ=$P
+SHELL_C="sh -c"
+if command -v cygpath >/dev/null 2>&1; then
+  PROJ=$(cygpath -w "$P")   # Claude Code hands Windows hooks a native path, backslashes included
+  SHELL_C="bash -c"
+fi
+WIN=${PROJ//\\//}
+
+registered() {  # registered <hook> -> its command string(s), exactly as in settings.json
+  python3 -X utf8 -c 'import json, sys
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+for groups in data["hooks"].values():
+    for g in groups:
+        for h in g["hooks"]:
+            if "/" + sys.argv[2] + ".sh" in h["command"]: sys.stdout.write(h["command"])' \
+    "$P/.claude/settings.json" "$1"
+}
+
+run_registered() {  # run_registered <label> <want-exit> <hook> <payload>
+  local label="$1" want="$2" cmd got out
+  cmd=$(registered "$3")
+  # shellcheck disable=SC2086
+  out=$(cd "$DEEP" && printf '%s' "$4" | CLAUDE_PROJECT_DIR="$PROJ" $SHELL_C "$cmd" 2>&1)
+  got=$?
+  if [ -n "$cmd" ] && [ "$got" = "$want" ]; then
+    pass=$((pass + 1))
+    printf '  ok    %-50s (exit %s)\n' "$label" "$got"
+  else
+    fail=$((fail + 1))
+    printf '  FAIL  %-50s want exit %s, got %s\n        %s\n' "$label" "$want" "$got" "$(printf '%s' "$out" | head -2)"
+  fi
+}
+for hook in .claude/hooks/*.sh; do
+  hook=$(basename "$hook" .sh)
+  [ "$hook" = test-hooks ] && continue
+  run_registered "$hook lets work through" 0 "$hook" "$(bash_payload 'git status')"
+done
+run_registered "guard-stdlib-only refuses a dependency" 2 guard-stdlib-only \
+  "$(edit_payload Edit "$WIN/scripts/x.py" 'import requests')"
+run_registered "guard-stdlib-only knows the repository's modules" 0 guard-stdlib-only \
+  "$(edit_payload Edit "$WIN/scripts/x.py" 'from build_plugins import same_content')"
+run_registered "guard-no-ai-trailer refuses a trailer" 2 guard-no-ai-trailer \
+  "$(bash_payload 'git commit -m "x
+
+Co-Authored-By: Claude <x>"')"
+# A guard that cannot run must refuse, or a wrong path is an open door nobody sees.
+if python3 -X utf8 -c 'import json, sys
+hooks = [h for g in json.load(open(sys.argv[1], encoding="utf-8"))["hooks"]["PreToolUse"] for h in g["hooks"]]
+sys.exit(0 if len(hooks) == 3 and all(h.get("onFailure") == "block" for h in hooks) else 1)' .claude/settings.json; then
+  pass=$((pass + 1)); echo '  ok    the three guards have "onFailure": "block"'
+else
+  fail=$((fail + 1)); echo '  FAIL  a guard in settings.json has no "onFailure": "block"'
+fi
+
 if gh auth status >/dev/null 2>&1; then
   echo "--- guard-pr-merge against real pull requests ---"
   # #18 is the external contribution that arrived with no pipeline at all - the case this hook

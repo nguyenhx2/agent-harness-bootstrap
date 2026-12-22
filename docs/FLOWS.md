@@ -375,7 +375,7 @@ flowchart TD
 | `UPDATED` | Differs from the new text and still matches the hash recorded in `.claude/harness.json`: nobody edited it, so it gets the new text. |
 | `YOURS` | Edited, and this version ships the same text as the one that wrote it: nothing to merge. |
 | `CONFLICT` | Edited, or there is no record of what was written: not replaced unless `--force`. |
-| `MERGED` | `settings.json` only: hook registrations this version ships are added, nothing is removed. |
+| `MERGED` | Hook registrations only (`settings.json`, and the ones parked in `disabled.json`): missing ones this version ships are added, and a relative path an older version wrote is made to start from the project root. Nothing is removed. |
 
 Before the loop it derives what follows from the flags: no purpose means `purpose_code`, any non-code
 purpose adds `checker`, and the detected interpreter fills `{{PY}}`. With `mixed_os`, the launcher selects the hook at runtime.

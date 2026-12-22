@@ -115,6 +115,8 @@ while ($root -and -not (Test-Path -LiteralPath (Join-Path $root '.claude/hooks/e
     $up = [System.IO.Path]::GetDirectoryName($root)
     $root = if ($up -and $up -ne $root) { $up } else { $null }
 }
+# The cwd is outside the project (a session that moved to another folder): this file's own tree.
+if (-not $root) { $root = [IO.Path]::GetDirectoryName([IO.Path]::GetDirectoryName($PSScriptRoot)) }
 if ($root) { $baseCwd = $root }
 $allowFile = Join-Path $baseCwd '.claude/hooks/egress-allowlist'
 

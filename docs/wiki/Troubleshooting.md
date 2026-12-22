@@ -44,6 +44,15 @@ guards, the Windows PowerShell 5.1 payload carried a byte-order mark that switch
 ledger off, a guard that timed out let its command run, and `protect-secrets` did not see the
 PowerShell tool.
 
+## "PreToolUse hook failed ... exit 127", or calls refused only in a subfolder
+
+A harness older than v2.0.2 registered its hooks with a relative path (`bash .claude/hooks/...`).
+Claude Code runs a hook in the session's current directory, so the script was not found once the
+session had moved into a subfolder: a blocking guard refused correct work, any other hook did nothing.
+Run `/harness-update` and start a new session. It repairs the commands this harness shipped, also in a
+`settings.json` you edited, and leaves your own hooks alone. `harness-check.py` warns (`hook-cwd`) about
+each of yours that has the same problem and prints the path to use.
+
 ## Every call is refused
 
 The blocking hooks carry `onFailure: "block"` and a 30 s timeout: a guard that cannot run refuses

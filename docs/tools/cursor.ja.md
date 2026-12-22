@@ -47,6 +47,9 @@ flowchart TD
 | `beforeReadFile` | `protect-adr`、`protect-secrets` |
 | `afterFileEdit` | `protect-adr`、`protect-secrets` (観察のみ: Cursor は編集を取り消せない) |
 
+Cursor はプロジェクトのフックをプロジェクトのルートから実行します。アダプターは自分のある場所からフックを
+見つけるので、サブフォルダで作業するセッションも守られます。
+
 実行できないガードは allow ではなく **deny** と答えます。答えを知らないからです。
 
 ## 配置されるもの
