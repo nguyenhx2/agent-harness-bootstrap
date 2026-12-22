@@ -13,7 +13,7 @@ paths:
 **Never edit CI to make a check pass.** If a check is failing, the check is doing its job - the fix is
 upstream, in the code. Disabling, skipping, or `continue-on-error`-ing a gate changes the project's
 safety posture, and that is a human decision, not a way to get a green build. Find the cause with the
-`debug` skill.
+`root-cause` skill (`.claude/skills/root-cause/SKILL.md`).
 
 **Deploy only via the gated deploy command, only after {{PR_OR_MR}} approval.** Never straight from a
 branch, never to route around a red pipeline.
