@@ -1076,7 +1076,8 @@ cp -r agent-harness-bootstrap/plugins/harness-bootstrap ~/.cursor/plugins/local/
           <div class="scroller scroller--code" tabindex="0" role="region" aria-label="Zip install commands"><pre><code><span class="cmt"># both skills, pinned to whatever you downloaded</span>
 unzip agent-harness-bootstrap.zip -d ~/.claude/skills/</code></pre></div>
         </div>
-        <p>Requires Python 3. Each release attaches <code>SHA256SUMS</code> to verify the archive.</p>
+        <p>Requires Python 3. One skill alone is <code class="tok">harness-bootstrap.zip</code> or
+          <code class="tok">spec-builder.zip</code>. Each release attaches <code>SHA256SUMS</code> to verify the archive.</p>
       </div>
 
       <div class="step">
@@ -1087,13 +1088,17 @@ unzip agent-harness-bootstrap.zip -d ~/.claude/skills/</code></pre></div>
         <p>Each <a href="https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest">release</a> attaches
           the desktop app and the command line for Windows, macOS and Linux, in English and Japanese. Nothing in the
           harness requires it.</p>
-        <dl class="states">
-          <div><dt>Installer</dt><dd>Windows, per user, no administrator rights: <code class="tok">...-setup.exe</code>.</dd></div>
-          <div><dt>Portable</dt><dd>One <code class="tok">-portable</code> archive per platform. Unpack it and start
-            <code class="tok">harness-view-app</code>; settings and data stay beside the program.</dd></div>
+        <dl class="states states--files">
+          <div><dt>Windows installer</dt><dd><code class="tok">harness-view-windows-x64-setup</code><wbr><code class="tok">.exe</code>, per user, no administrator rights</dd></div>
+          <div><dt>Windows, portable</dt><dd><code class="tok">harness-view-windows-x64-portable</code><wbr><code class="tok">.zip</code></dd></div>
+          <div><dt>macOS, Apple silicon</dt><dd><code class="tok">harness-view-macos-apple-silicon-portable</code><wbr><code class="tok">.tar.gz</code></dd></div>
+          <div><dt>macOS, Intel</dt><dd><code class="tok">harness-view-macos-intel-portable</code><wbr><code class="tok">.tar.gz</code></dd></div>
+          <div><dt>Linux x64</dt><dd><code class="tok">harness-view-linux-x64-portable</code><wbr><code class="tok">.tar.gz</code></dd></div>
           <div><dt>Update</dt><dd>In the app or with <code class="tok">harness-view update --apply</code>. The release manifest is
             signed and checked first, and <code class="tok">--rollback</code> restores the previous version.</dd></div>
         </dl>
+        <p>Every archive is a portable copy: unpack it and start <code class="tok">harness-view-app</code>. Settings and
+          data stay beside the program.</p>
         <p>The programs are not code-signed, so Windows and macOS warn on the first start. The
           <a href="https://github.com/nguyenhx2/agent-harness-bootstrap/blob/main/tools/harness-view/README.md#the-first-start-windows-and-macos-warn">README</a>
           says how to check a download. There is no macOS <code>.app</code> bundle and no Linux AppImage.</p>

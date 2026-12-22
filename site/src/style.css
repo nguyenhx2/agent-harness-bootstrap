@@ -1096,6 +1096,7 @@ html:not(.js) .toc { border-bottom: 1px solid var(--line); padding-bottom: 0.5re
   border-top: 1px solid var(--line);
 }
 @media (min-width: 44rem) { .states > div { grid-template-columns: 9rem 1fr; align-items: baseline; } }
+@media (min-width: 44rem) { .states--files > div { grid-template-columns: 12.5rem 1fr; } }
 .states dt {
   font-family: var(--mono);
   font-size: var(--t--1);
