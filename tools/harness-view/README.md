@@ -275,10 +275,9 @@ Every finding is action-oriented. It names:
 - the **evidence**: `file:line` - the key's own line, or the closing `---` where a
   missing key belongs
 - **why** it matters, and the concrete **fix**: a command or an exact edit
-- where it is safe, a **one-click fix** through the roster editor's write path
-  (pin a model, set an effort, give a seat an explicit tool list, strip write
-  tools from a reviewer, drop a bare `Agent`). It is offered only when the agent
-  editor would accept the edit, and the app asks before it writes.
+- the **place**: "Show in the harness" opens the node in the graph. A seat's model,
+  effort and tools can be changed there in the roster editor, which asks before it
+  writes. With `--json`, a fix that editor would accept is also in the finding's `action`.
 
 ```
 $ harness-view assess tools/harness-view/tests/fixture
@@ -308,15 +307,14 @@ harness assessment: .../tools/harness-view/tests/fixture
 ### Fix these first
 
 The worklist groups findings by rule and orders the rules by **weight x count /
-effort** (effort 1 = one click or one line, 2 = a small edit, 3 = a decision or a
-new file). Each card says what full marks means, how to get there, how many
-one-click fixes it has, and what the overall score would be with that rule
+effort** (effort 1 = one line, 2 = a small edit, 3 = a decision or a
+new file). Each card says what full marks means, how to get there, and what the overall score would be with that rule
 cleared. The Assess page shows the top three and folds the rest.
 
 ### What changed since the last check
 
-The app keeps the previous assessment of each root in memory. Re-checking -
-after a one-click fix, or after you edited files by hand - shows the score
+The app keeps the previous assessment of each root in memory. Re-checking after
+an edit shows the score
 before and after, the findings fixed, the findings new, and the graph nodes added
 or removed. Nothing is written into the repository. In CI, `--since` does the
 same with a saved JSON file.
