@@ -16,8 +16,7 @@ its spawn allowlist - is read as well. What it reads from each file is listed in
 any event from settings.json and from a seat's own `hooks:`, `skills:` preloads
 and `Agent(a, b)` spawn grants as edges.
 
-The skill's own HTML output (`docs/context/harness-graph.html`) needs nothing
-but Python and a browser; this tool is the power version: a desktop app
+This tool is the only writer of the harness graph. It is a desktop app
 (`harness-view-app`) with a live-refreshing graph, file watching and safe
 runtime toggles, plus a command-line tool (`harness-view`) for scripts and CI.
 
@@ -221,8 +220,7 @@ harness-view: rebuilt (219 nodes, 655 edges)
 `scan` writes a file and exits, which is the form to use in a script or a hook.
 `watch` stays in the foreground until interrupted.
 
-- `scan` emits the graph described in [SCHEMA.md](SCHEMA.md) (schema version 1,
-  shared with the skill's Python scanner). Output is byte-stable: sorted nodes,
+- `scan` emits the graph described in [SCHEMA.md](SCHEMA.md) (schema version 1). Output is byte-stable: sorted nodes,
   sorted edges, sorted keys, no timestamps.
 - The app renders two views of the same graph on its Harness page: **Flow**
   (layered left to right: rules -> hooks and settings -> agents -> merge-request

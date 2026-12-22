@@ -101,9 +101,8 @@ harness-view rubric      # すべての採点の根拠になるルーブリッ�
 
 ## データの出どころ
 
-実行が書く `.claude/state/harness-graph.json` です。スキーマはバージョン付きで共有されており、
-スキルの Python スキャナと Rust のツールは同じリポジトリでバイト単位で同一の出力を出します。
-`scripts/check_graph_parity.py` がそれを確かめます。
+実行が書く `.claude/state/harness-graph.json` です。スキーマはバージョン付きで、このファイルを書くのは
+harness-view だけです。生成されたハーネスは書き込みも読み取りもしません。
 
 このファイルは実行への入力ではなく、実行が残したものです。概要図で `state` が入口ではなく下に
 あるのはそのためです。

@@ -2,8 +2,8 @@
 
 **English** · [日本語](SCHEMA.ja.md)
 
-Written to `.claude/state/harness-graph.json` by both this tool (`harness-view
-scan`) and the skill's Python scanner (`.claude/scripts/harness-graph.py`).
+Written to `.claude/state/harness-graph.json` by this tool (`harness-view
+scan` and `watch`), its only writer since 2.0.0.
 Byte-stable: sorted keys, nodes sorted by id, edges sorted by (from, to, type),
 two-space indent, trailing newline, never a timestamp.
 
@@ -94,8 +94,7 @@ entry saying so.
 The only nodes that live outside `.claude/`. They are the contract each AI
 coding tool reads, so the set is a closed, sourced allow-list rather than a
 scan of the repository root - `instruction::FILES` in
-`tools/harness-view/src/instruction.rs` and `INSTRUCTION_FILES` in
-`harness-graph.py`, which must stay equal (`scripts/check_graph_parity.py`).
+`crates/hv-core/src/instruction.rs`.
 
 | key | path | read by | evidence |
 |---|---|---|---|
@@ -160,16 +159,14 @@ code-graph.json. The type enum is closed:
 
 `invokes`, `cites` and `runs` are also emitted from any file that names a command, rule or
 script. Everything content-derived follows the rules in `docs/HARNESS-GRAPH-SCHEMA.md`
-("Content references"), implemented by `src/refs.rs` and its twin `references()` in
-`harness-graph.py`: a path, a `/command`, an exact code or bold span, or a hyphenated slug
+("Content references"), implemented by `crates/hv-core/src/refs.rs`: a path, a `/command`, an exact code or bold span, or a hyphenated slug
 counts; a single word in prose never does.
 
-### Parity
+### Golden files
 
-`scripts/check_graph_parity.py` runs both scanners on `tests/fixture`,
-`tests/kit-fixture` (every subagent field, seat-registered hooks, the task
-board), a generated edge-case tree and two fresh scaffolds, and fails on any
-byte of difference. Every field on this page is emitted by both.
+`tests/golden/` holds the expected graph for `tests/fixture`, `tests/kit-fixture` (every subagent
+field, seat-registered hooks, the task board) and the edge-case tree written by
+`crates/hv-cli/tests/edge_golden_test.rs`; `cargo test` fails on any byte of difference.
 
 ## disabled.json (toggle record)
 

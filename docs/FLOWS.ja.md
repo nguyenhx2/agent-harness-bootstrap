@@ -244,7 +244,7 @@ flowchart TD
 | `harness-check.py` | すべての席、ティア、ルート、フック、引用、スキルのリンクが解決する。 |
 | フック | このマシンでサンプルの入力に対して発火する: ブロックは終了コード 2、通過は 0。 |
 | 試験 | 本物のタスクを 1 つ登録し、記録し、`/task-resume` で再開し、`board-check.py` が 0 で終わる。 |
-| マップ | 必要に応じて `/code-graph` でモジュール境界を、`/docs-graph` で孤立 ID を調べます。セットアップ時に `docs-graph.py --check` を実行するのは仕様を管理する場合だけです。`harness-graph.py` が書く構成グラフは harness-view で表示します。 |
+| マップ | 必要に応じて `/code-graph` でモジュール境界を、`/docs-graph` で孤立 ID を調べます。セットアップ時に `docs-graph.py --check` を実行するのは仕様を管理する場合だけです。構成グラフは `harness-view scan` が書き、harness-view が表示します。エージェントは読みません。 |
 | 移植 | 記録された対象だけ: `port.py --tool cursor`、`codex`、`all`。移植できないものを表示します。 |
 
 質問 12b の既定値は「いいえ」で、簡易設定でも無効です。`ci` を選ぶと、TypeScript/JavaScript、Python、

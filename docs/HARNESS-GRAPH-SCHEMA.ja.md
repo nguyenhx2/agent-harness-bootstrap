@@ -8,8 +8,7 @@
 
 ```mermaid
 flowchart LR
-    HG["harness-graph.py"] --> J[/"harness-graph.json"/]
-    HV["harness-view scan"] --> J
+    HV["harness-view scan"] --> J[/"harness-graph.json"/]
     J --> V["harness-view"]
 
     classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
@@ -17,16 +16,19 @@ flowchart LR
     classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
     classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
     classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
-    class HG,HV det
+    class HV det
     class J art
     class V hum
 ```
 
-- **書くもの**: `.claude/scripts/harness-graph.py` と `harness-view scan`。出力はバイト単位で同一で、
-  `scripts/check_graph_parity.py` がそれを保証します。
-- **読むもの**: `harness-view` ビューアが直接読み込みます (Flow ビューと Graph ビュー)。単体の
-  `graph-html.py` ページ生成は 1.24.0 で削除されました。`harness-graph.py` は `--html` を受け付けて
-  無視するので、以前に書かれたフックはそのまま動きます。
+- **書くもの**: `harness-view` だけです (`scan`、`watch`、アプリの「Write the harness graph」操作)。
+  ハーネスが以前同梱していた Python のスキャナーは 2.0.0 で削除されました。残ったコピーはスキャフォルダが
+  報告するだけで、削除はしません。期待されるグラフは `tools/harness-view/tests/golden/` にコミットされ、
+  `cargo test` がバイト単位で比較します。
+- **読むもの**: `harness-view` ビューア (Flow ビューと Graph ビュー) です。生成されたハーネスのエージェント、
+  フック、コマンドはこのファイルを読みません。そのため harness-view がないマシンでも必要なものは失われません。
+  エージェントは元のファイル (`AGENTS.md`、席のフロントマター、`.claude/settings.json`) を読み、
+  解決しないリンクは `harness-check.py` が報告します。
 - **契約**: 読むものは未知の追加キーを許容し、書くものは下記の保証をすべて守ります。
 
 Flow ビューが描く、最も意味のあるエッジは次のとおりです。
@@ -224,7 +226,5 @@ flowchart TD
 
 ## 鮮度
 
-任意の `graph-stale` PostToolUse フックを有効にしていれば、ハーネスのファイルが編集されるたびにこのファイルを
-再生成します。このフックは停止した状態で入ります。`harness-toggle.py` は自分で再生成しますが、フックを通らない
-その他の変更 (スキャフォルダの再実行、外部ツール) と、フックが停止している間の変更は、
-`python .claude/scripts/harness-graph.py` を手で実行します。
+このファイルの新しさは、最後に `harness-view scan` を実行した時点のものです。`harness-view watch` の実行中は
+最新に保たれます。生成されたハーネスの中でこれを再生成するものはありません。

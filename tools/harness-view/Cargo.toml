@@ -1,9 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
-# `cargo run` and a bare `cargo build` mean the CLI, as they did before the split: the parity gate
-# (`scripts/check_graph_parity.py`) runs `cargo run -- scan` here. CI and the release name the
-# packages they build explicitly.
+# `cargo run` and a bare `cargo build` mean the CLI, as they did before the split. CI and the
+# release name the packages they build explicitly.
 default-members = ["crates/hv-cli"]
 
 # One version for every crate. Tracks the repo release version (the two skills' SKILL.md
