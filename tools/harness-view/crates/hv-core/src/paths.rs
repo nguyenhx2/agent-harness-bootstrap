@@ -211,7 +211,9 @@ pub fn root_id(root: &Path) -> String {
 
 /// The folder of the running executable (for the update and the bundled scripts).
 pub fn exe_dir() -> Option<PathBuf> {
-    std::env::current_exe().ok()?.parent().map(Path::to_path_buf)
+    // Through a link, like the data folder: macOS answers the link itself, and the updater would
+    // then look for the program files beside it.
+    real_exe()?.parent().map(Path::to_path_buf)
 }
 
 pub fn config_file() -> PathBuf {
