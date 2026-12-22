@@ -38,6 +38,7 @@ reviewer agent instead of a whole team.
 
 ### Changed
 
+- A new logo and app icon.
 - The full agent team, and a second reviewer, are now choices you make during setup.
 - `/spec-lock` now only records what you agreed to build. Run `/implement-fr` to start building it.
 - Changing the team either works completely or changes nothing and tells you what to fix first.
