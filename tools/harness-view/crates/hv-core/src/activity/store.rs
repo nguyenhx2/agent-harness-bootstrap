@@ -40,7 +40,7 @@ pub fn delete_cache(root: &Path) {
     let p = cache_file(root);
     if let Err(e) = std::fs::remove_file(&p) {
         if e.kind() != std::io::ErrorKind::NotFound {
-            crate::log::warn(format!("activity: could not delete {}: {e}", p.display()));
+            crate::log::warn(format!("activity: could not delete {}: {e}", crate::paths::shown(&p)));
         }
     }
 }
@@ -49,8 +49,8 @@ pub fn delete_cache(root: &Path) {
 /// the root's folder and those of folders below it. Whether a transcript belongs is decided by the
 /// cwd recorded inside it, never by the folder name.
 fn transcripts_of(root: &Path) -> Vec<(String, PathBuf, (u64, Millis))> {
-    let shown = root.to_string_lossy();
-    let slug = crate::paths::encode_project_dir(shown.trim_start_matches(r"\\?\").trim_end_matches(['/', '\\']));
+    let shown = crate::paths::shown(root);
+    let slug = crate::paths::encode_project_dir(shown.trim_end_matches(['/', '\\']));
     let projects = crate::paths::claude_projects_dir();
     let Ok(rd) = fs::read_dir(&projects) else { return Vec::new() };
     let mut out = Vec::new();

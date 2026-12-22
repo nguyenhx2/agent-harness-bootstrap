@@ -1,5 +1,5 @@
 //! harness-view: deterministic analyzer for a repo bootstrapped with the
-//! harness-bootstrap skill. Subcommands: scan, watch, assess, rubric, update. No AI involved;
+//! harness-bootstrap skill. Subcommands: scan, watch, assess, compare, rubric, update. No AI involved;
 //! it only reads files and reports relationships.
 
 // No `unwrap()` outside tests: repository text reaches almost every function
@@ -15,6 +15,7 @@ use hv_core::{assess, rubric, scan, watch, VERSION};
 use std::path::PathBuf;
 use std::process::exit;
 
+mod compare_cmd;
 mod update_cmd;
 
 fn usage() -> ! {
@@ -25,6 +26,8 @@ fn usage() -> ! {
          harness-view watch [path]                 rebuild the graph when a scanner input changes\n  \
          harness-view assess [path] [--json] [--lang ja] [--since prev.json] [--purpose code,docs]\n  \
                                                    score the harness; exit 1 on a high finding\n  \
+         harness-view compare <folder A> <folder B> [--json]\n  \
+                                                   show what differs between two harnesses\n  \
          harness-view rubric [--lang ja]           print the rubric every score comes from\n  \
          harness-view update [--check | --apply | --rollback]\n  \
                                                    check for, install or undo a verified update\n  \
@@ -40,7 +43,7 @@ fn usage() -> ! {
 fn open_app() -> i32 {
     let app = hv_core::paths::exe_dir().unwrap_or_default().join(format!("harness-view-app{}", std::env::consts::EXE_SUFFIX));
     let Err(e) = std::process::Command::new(&app).spawn() else { return 0 };
-    eprintln!("harness-view: this is the command line program. The window is harness-view-app, which could not be started: {}: {e}", app.display());
+    eprintln!("harness-view: this is the command line program. The window is harness-view-app, which could not be started: {}: {e}", hv_core::paths::shown(&app));
     eprintln!("Press Enter to close.");
     let _ = std::io::stdin().read_line(&mut String::new());
     2
@@ -60,6 +63,11 @@ fn main() {
     // ADR 0004: the verified self-update; its own arguments, its own exit codes.
     if args.first().map(String::as_str) == Some("update") {
         exit(update_cmd::run(&args[1..]));
+    }
+
+    // Two folders and flags of its own.
+    if args.first().map(String::as_str) == Some("compare") {
+        exit(compare_cmd::run(&args[1..]).unwrap_or_else(|| usage()));
     }
 
     // ADR 0008: `serve` and a bare launch used to start a web server. Neither starts anything
@@ -131,7 +139,7 @@ fn main() {
     if needs_harness && !path.join(".claude").is_dir() {
         eprintln!(
             "harness-view: {} has no .claude/ directory - point it at a repo that ran harness-bootstrap",
-            path.display()
+            hv_core::paths::shown(&path)
         );
         exit(1);
     }

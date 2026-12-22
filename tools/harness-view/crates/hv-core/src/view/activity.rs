@@ -209,7 +209,7 @@ fn session_row(s: &SessionActivity, selected: bool, now: Millis) -> SessionRow {
 }
 
 pub fn sources(root: &Path) -> Vec<Source> {
-    let src = |label: String, p: PathBuf| Source { label, path: p.display().to_string() };
+    let src = |label: String, p: PathBuf| Source { label, path: crate::paths::shown(&p) };
     vec![
         src(tr("Hook verdicts written by this harness"), hooklog::path(root)),
         src(tr("Harness state: the verification ledger"), act::state::ledger_path(root)),
@@ -224,7 +224,7 @@ fn enabled_repos(config: &Config, root: &Path) -> Vec<RepoRow> {
         .repos
         .iter()
         .filter(|(_, r)| r.activity)
-        .map(|(id, r)| RepoRow { id: id.clone(), path: r.path.display().to_string(), current: *id == here })
+        .map(|(id, r)| RepoRow { id: id.clone(), path: crate::paths::shown(&r.path), current: *id == here })
         .collect()
 }
 

@@ -39,6 +39,7 @@ pub mod toggle;
 pub mod watch;
 
 // The 2.0 foundations (slice S1).
+pub mod compare;
 pub mod config;
 pub mod console;
 pub mod i18n;

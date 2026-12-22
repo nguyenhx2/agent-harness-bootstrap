@@ -188,7 +188,7 @@ pub(crate) fn handle(ui: &AppWindow, out: Out) {
             let repo = ui.global::<Repo>();
             repo.set_open(true);
             repo.set_name(txt(&name));
-            repo.set_root(txt(root.display().to_string()));
+            repo.set_root(txt(hv_core::paths::shown(&root)));
             repo.set_busy(false);
             ui.global::<Nav>().set_has_plan(has_plan);
             let dlg = ui.global::<RepoDialogState>();
@@ -210,9 +210,9 @@ pub(crate) fn handle(ui: &AppWindow, out: Out) {
             ui.global::<DataFolder>().set_problem(txt(hv_core::paths::data_problem().unwrap_or_default()));
         }
         Out::Recent(list) => crate::state::with(|st| {
-            st.recent.sync(list.iter().map(|p| s(p.display().to_string())).collect());
+            st.recent.sync(list.iter().map(|p| s(hv_core::paths::shown(p))).collect());
             ui.global::<RepoDialogState>().set_recent(st.recent.model());
-            let shown: Vec<_> = list.iter().map(|p| txt(p.display().to_string())).collect();
+            let shown: Vec<_> = list.iter().map(|p| txt(hv_core::paths::shown(p))).collect();
             ui.global::<RepoDialogState>().set_recent_shown(slint::ModelRc::new(slint::VecModel::from(shown)));
         }),
     }

@@ -232,6 +232,8 @@ harness-view scan   [path] [-o out.json]  # write .claude/state/harness-graph.js
 harness-view watch  [path]                # rebuild on .claude/, docs/ or .agent-base/ changes
 harness-view assess [path] [--json] [--lang ja] [--since prev.json]
                                           # score the harness; exit 1 on a high finding
+harness-view compare <folder A> <folder B> [--json]
+                                          # show what differs between two harnesses
 harness-view rubric [--lang ja]           # print the rubric every score comes from
 harness-view update [--check | --apply | --rollback]
                                           # check for, install or undo a verified update
@@ -283,6 +285,41 @@ harness-view: rebuilt (219 nodes, 655 edges)
   `.claude/state/harness-graph.json` on every change burst (500 ms debounce).
   Events under `.claude/state/` are ignored so the rebuild never re-triggers
   itself.
+
+## Compare two harnesses
+
+`compare` shows what differs between the harnesses of two folders. It reads both and writes to
+neither, and the same two folders always give the same bytes.
+
+```
+$ harness-view compare tools/harness-view/tests/fixture tools/harness-view/tests/kit-fixture
+harness comparison
+  A: .../tools/harness-view/tests/fixture
+  B: .../tools/harness-view/tests/kit-fixture
+  score: 97 -> 99 (+2)
+  ...
+seats
+  app-dev
+    only in A: sonnet, medium, 6 tools
+  ...
+```
+
+It covers the scores, seats, rules, hooks, gates, commands, skills, the settings that guard,
+instruction files, review checklists, scripts and findings. Objects are paired by their id, and files
+by their content with CRLF read as LF. A finding is paired by its rule and what it is about, never by
+its line. Tasks and modules are the project's work, not its harness, and are left out.
+
+| State | Means |
+|---|---|
+| `identical` | both folders have the same value (only `--json` lists these) |
+| `changed` | both have it, with different values; a list shows what was added (`+`) and removed (`-`) in B |
+| `only in A`, `only in B` | the other folder was read and does not have it |
+| `not assessed` | the rule or category does not apply to one of the repositories |
+| `unavailable` | a file it comes from, such as a broken `settings.json`, could not be read |
+| `ambiguous` | several inline hook commands differ, and which became which cannot be told |
+
+Exit 0: both folders were compared, whatever differs. Exit 1: one of them has no `.claude/` or could
+not be scanned, and nothing is printed to stdout. Exit 2: wrong arguments.
 
 ## Assessment
 

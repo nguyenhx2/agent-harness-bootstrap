@@ -213,7 +213,7 @@ fn save_disabled(root: &Path, mut entries: Vec<Value>) -> Result<(), ToggleError
 fn refuse_occupied(root: &Path, to: &Path) -> Result<(), ToggleError> {
     // symlink_metadata, not exists(): a dangling link is still in the way.
     if fs::symlink_metadata(to).is_ok() {
-        let shown = crate::journal::rel(root, to).unwrap_or_else(|_| to.display().to_string());
+        let shown = crate::journal::rel(root, to).unwrap_or_else(|_| crate::paths::shown(to));
         return Err(err(
             409,
             format!(
@@ -234,7 +234,7 @@ fn move_file(root: &Path, from: &Path, to: &Path) -> Result<(), ToggleError> {
     if let Some(parent) = to.parent() {
         fs::create_dir_all(parent).map_err(|e| err(500, format!("mkdir: {e}")))?;
     }
-    fs::rename(from, to).map_err(|e| err(500, format!("move {from:?} -> {to:?}: {e}")))
+    fs::rename(from, to).map_err(|e| err(500, format!("move {} -> {}: {e}", crate::paths::shown(from), crate::paths::shown(to))))
 }
 
 /// Files belonging to an item on the given side, in harness-toggle.py's order:

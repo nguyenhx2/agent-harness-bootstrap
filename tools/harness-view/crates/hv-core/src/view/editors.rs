@@ -405,11 +405,11 @@ pub fn diff(old: &str, new: &str, context: usize) -> Vec<DiffLine> {
 
 /// Read a file an editor opens, under the cap.
 fn read_capped(path: &Path) -> Result<String, String> {
-    let len = std::fs::metadata(path).map_err(|e| trf("could not read {}: {}", &[&path.display(), &e]))?.len();
+    let len = std::fs::metadata(path).map_err(|e| trf("could not read {}: {}", &[&crate::paths::shown(path), &e]))?.len();
     if len > EDIT_CAP {
         return Err(trf("This file is larger than the {} KB an editor opens.", &[&(EDIT_CAP / 1024)]));
     }
-    std::fs::read_to_string(path).map_err(|e| trf("could not read {}: {}", &[&path.display(), &e]))
+    std::fs::read_to_string(path).map_err(|e| trf("could not read {}: {}", &[&crate::paths::shown(path), &e]))
 }
 
 /// The tool categories of the reference, in the order the editors show them.

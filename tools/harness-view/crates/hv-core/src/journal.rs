@@ -215,7 +215,7 @@ pub fn rel(root: &Path, path: &Path) -> Result<String, String> {
     let path_c = crate::contain::entry_within_root(root, path)?;
     let r = path_c
         .strip_prefix(&root_c)
-        .map_err(|_| format!("{} is outside the repository", path.display()))?;
+        .map_err(|_| format!("{} is outside the repository", crate::paths::shown(path)))?;
     let parts: Vec<String> = r.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
     let joined = parts.join("/");
     // A mutation never journals a path its own recovery would refuse.

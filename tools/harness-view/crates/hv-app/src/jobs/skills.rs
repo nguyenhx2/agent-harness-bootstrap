@@ -95,8 +95,8 @@ impl Runner {
         p.plan.replace_local = replace_local;
         let r = skills::apply_install(&p.plan, &p.top, &p.zip);
         match &r {
-            Ok(n) => hv_core::log::log(format!("skills: installed {} {} in {} ({n} files)", p.plan.skill, p.plan.version, p.plan.dir.display())),
-            Err(e) => hv_core::log::warn(format!("skills: {} not installed: {e:?}", p.plan.dir.display())),
+            Ok(n) => hv_core::log::log(format!("skills: installed {} {} in {} ({n} files)", p.plan.skill, p.plan.version, hv_core::paths::shown(&p.plan.dir))),
+            Err(e) => hv_core::log::warn(format!("skills: {} not installed: {e:?}", hv_core::paths::shown(&p.plan.dir))),
         }
         self.post(Msg::Done(r));
         self.detect();
@@ -117,12 +117,12 @@ impl Runner {
                 Ok(p) if p.plan.local_changes() == 0 => match skills::apply_install(&p.plan, &p.top, &p.zip) {
                     Ok(n) => {
                         changed = true;
-                        hv_core::log::log(format!("skills: updated {} to {} ({n} files)", dir.display(), hv_core::VERSION));
+                        hv_core::log::log(format!("skills: updated {} to {} ({n} files)", hv_core::paths::shown(&dir), hv_core::VERSION));
                     }
-                    Err(e) => hv_core::log::warn(format!("skills: auto-update of {}: {e:?}", dir.display())),
+                    Err(e) => hv_core::log::warn(format!("skills: auto-update of {}: {e:?}", hv_core::paths::shown(&dir))),
                 },
-                Ok(_) => hv_core::log::log(format!("skills: {} has local changes; left for review", dir.display())),
-                Err(e) => hv_core::log::warn(format!("skills: auto-update of {}: {e:?}", dir.display())),
+                Ok(_) => hv_core::log::log(format!("skills: {} has local changes; left for review", hv_core::paths::shown(&dir))),
+                Err(e) => hv_core::log::warn(format!("skills: auto-update of {}: {e:?}", hv_core::paths::shown(&dir))),
             }
         }
         if changed {

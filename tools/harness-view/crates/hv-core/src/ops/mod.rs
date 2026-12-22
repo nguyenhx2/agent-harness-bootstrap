@@ -355,7 +355,7 @@ pub fn plan(catalog: &Catalog, root: &Path, id: &str, args: &BTreeMap<String, St
         check_arg(&root, a, v)?;
         given.insert(a.name.clone(), v.to_string());
     }
-    let root_s = root.to_string_lossy().trim_start_matches(r"\\?\").to_string();
+    let root_s = crate::paths::shown(&root);
     let mut argv = Vec::new();
     for group in &op.argv {
         let mut parts = Vec::new();
