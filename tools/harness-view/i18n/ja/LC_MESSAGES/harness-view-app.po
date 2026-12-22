@@ -48,7 +48,7 @@ msgstr "フック。イベントが起きると自動で実行されるスクリ
 msgid "A link: the arrow goes from the one that names, runs or starts something to that thing"
 msgstr "リンク。矢印は、参照・実行・開始する側から、される側へ向かいます"
 
-#: crates/hv-core/src/view/skills.rs:122
+#: crates/hv-core/src/view/skills.rs:124
 msgid "A linked folder; harness-view does not write through links."
 msgstr "リンクされたフォルダーです。harness-view はリンク先には書き込みません。"
 
@@ -136,7 +136,7 @@ msgstr "追加または変更"
 msgid "Add the new step here"
 msgstr "ここに新しいステップを追加"
 
-#: crates/hv-core/src/view/skills.rs:162
+#: crates/hv-core/src/view/skills.rs:166
 msgid "Added"
 msgstr "追加"
 
@@ -156,11 +156,11 @@ msgstr "ツールを使った後"
 msgid "All"
 msgstr "すべて"
 
-#: crates/hv-core/src/view/skills.rs:104
+#: crates/hv-core/src/view/skills.rs:106
 msgid "All repositories"
 msgstr "すべてのリポジトリ"
 
-#: crates/hv-core/src/view/skills.rs:166
+#: crates/hv-core/src/view/skills.rs:170
 msgid "Already this version"
 msgstr "このバージョンと同じ"
 
@@ -544,7 +544,7 @@ msgstr "完了"
 msgid "Download progress"
 msgstr "ダウンロードの進行状況"
 
-#: crates/hv-core/src/view/skills.rs:275
+#: crates/hv-core/src/view/skills.rs:279
 msgid "Downloading and verifying harness-bootstrap..."
 msgstr "harness-bootstrap をダウンロードして検証しています..."
 
@@ -848,7 +848,7 @@ msgstr "バージョン {} をインストール"
 msgid "Install {}"
 msgstr "{} をインストール"
 
-#: crates/hv-core/src/view/skills.rs:178
+#: crates/hv-core/src/view/skills.rs:182
 msgid "Install {} {}"
 msgstr "{} {} をインストール"
 
@@ -864,7 +864,7 @@ msgstr "インストールに失敗しました"
 msgid "Installed"
 msgstr "インストール済み"
 
-#: crates/hv-core/src/view/skills.rs:248
+#: crates/hv-core/src/view/skills.rs:252
 msgid "Installed {}: {} files written."
 msgstr "{} をインストールしました: {}件のファイルを書き込みました。"
 
@@ -1080,7 +1080,7 @@ msgstr "この種類は表示しない"
 msgid "New step"
 msgstr "新しいステップ"
 
-#: crates/hv-core/src/view/skills.rs:113
+#: crates/hv-core/src/view/skills.rs:115
 msgid "Newer than this app"
 msgstr "このアプリより新しい"
 
@@ -1172,7 +1172,7 @@ msgstr "変更されませんでした"
 msgid "Not checked yet."
 msgstr "まだ確認していません。"
 
-#: crates/hv-core/src/view/skills.rs:150
+#: crates/hv-core/src/view/skills.rs:154
 msgid "Not installed"
 msgstr "未インストール"
 
@@ -1212,7 +1212,7 @@ msgstr "表示するものはありません"
 msgid "Nothing to write"
 msgstr "書き込むものはありません"
 
-#: crates/hv-core/src/view/skills.rs:173
+#: crates/hv-core/src/view/skills.rs:177
 msgid "Nothing to write: every file is already this version or kept as you changed it."
 msgstr "書き込むものはありません。すべてのファイルが既にこのバージョンか、変更したまま保持されています。"
 
@@ -1224,7 +1224,7 @@ msgstr "なし (読み取りのみ)"
 msgid "OFF"
 msgstr "無効"
 
-#: crates/hv-core/src/view/skills.rs:114
+#: crates/hv-core/src/view/skills.rs:116
 msgid "Older than {}"
 msgstr "{} より古い"
 
@@ -1352,7 +1352,7 @@ msgstr "検証を計画"
 msgid "Planned"
 msgstr "予定"
 
-#: crates/hv-core/src/view/skills.rs:105
+#: crates/hv-core/src/view/skills.rs:107
 msgid "Plugin"
 msgstr "プラグイン"
 
@@ -1480,7 +1480,7 @@ msgstr "コマンドのステップを並べ替え、オフにし、見出しを
 msgid "Replace my changes too"
 msgstr "自分の変更も置き換える"
 
-#: crates/hv-core/src/view/skills.rs:163
+#: crates/hv-core/src/view/skills.rs:167
 msgid "Replaced"
 msgstr "置き換え"
 
@@ -2064,7 +2064,7 @@ msgstr "人の判断が必要なため、アプリは何も実行しません。
 msgid "This portable copy cannot write its data folder {} ({}). Settings, logs and caches are not saved, and nothing is saved elsewhere. Move the whole folder to a place you can write to, or set HV_HOME."
 msgstr "このポータブル版はデータフォルダー {} に書き込めません ({})。設定、ログ、キャッシュは保存されず、ほかの場所にも保存しません。フォルダーごと書き込める場所に移すか、HV_HOME を設定してください。"
 
-#: crates/hv-core/src/view/skills.rs:103
+#: crates/hv-core/src/view/skills.rs:105
 msgid "This repository"
 msgstr "このリポジトリ"
 
@@ -2172,7 +2172,7 @@ msgstr "不明"
 msgid "Until restart"
 msgstr "再起動まで"
 
-#: crates/hv-core/src/view/skills.rs:112
+#: crates/hv-core/src/view/skills.rs:114
 msgid "Up to date"
 msgstr "最新"
 
@@ -2184,7 +2184,7 @@ msgstr "更新の確認はオフです。"
 msgid "Update installed skills automatically"
 msgstr "インストール済みのスキルを自動で更新"
 
-#: crates/hv-core/src/view/skills.rs:121
+#: crates/hv-core/src/view/skills.rs:123
 msgid "Update it in {}: {}"
 msgstr "{} で更新してください: {}"
 
@@ -2196,7 +2196,7 @@ msgstr "更新の状態"
 msgid "Update the harness"
 msgstr "ハーネスを更新"
 
-#: crates/hv-core/src/view/skills.rs:124
+#: crates/hv-core/src/view/skills.rs:126
 msgid "Update to {}"
 msgstr "{} に更新"
 
@@ -2236,7 +2236,7 @@ msgstr "バージョン {} を検証してインストールしています..."
 msgid "Version"
 msgstr "バージョン"
 
-#: crates/hv-core/src/view/skills.rs:111
+#: crates/hv-core/src/view/skills.rs:113
 msgid "Version unknown"
 msgstr "バージョン不明"
 
@@ -2417,11 +2417,11 @@ msgstr "このバージョンはスキップしました。より新しいバー
 msgid "You: the one who approves the merge and starts the commands"
 msgstr "あなた自身。マージを承認し、コマンドを開始します"
 
-#: crates/hv-core/src/view/skills.rs:165
+#: crates/hv-core/src/view/skills.rs:169
 msgid "Your change is kept"
 msgstr "変更を保持"
 
-#: crates/hv-core/src/view/skills.rs:164
+#: crates/hv-core/src/view/skills.rs:168
 msgid "Your change is replaced"
 msgstr "変更を置き換え"
 
@@ -2919,7 +2919,7 @@ msgstr "それより前の{}行は保持していません。"
 msgid "{} files there now were fingerprinted. If any changes before the run, it is refused."
 msgstr "現在そこにある{}件のファイルのハッシュを記録しました。実行前にどれかが変わると、実行は拒否されます。"
 
-#: crates/hv-core/src/view/skills.rs:175
+#: crates/hv-core/src/view/skills.rs:179
 msgid "{} files will be written. Nothing is deleted."
 msgstr "{}件のファイルを書き込みます。削除は行いません。"
 

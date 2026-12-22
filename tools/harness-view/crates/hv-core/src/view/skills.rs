@@ -52,6 +52,8 @@ pub struct Row {
     pub tool: String,
     pub scope: String,
     pub path: String,
+    /// The skill as its folder names it: what an install is asked for, whatever `skill` shows.
+    pub skill_id: String,
     pub version: String,
     pub status: Status,
     pub status_text: String,
@@ -129,6 +131,7 @@ fn install_row(n: usize, i: &Install, app: &str) -> Row {
         tool: i.tool.label().to_string(),
         scope: scope_text(i.scope),
         path: i.path.display().to_string(),
+        skill_id: i.skill.clone(),
         // No version: the status says so ("Version unknown"); the version column stays empty.
         version: i.version.clone().unwrap_or_default(),
         status,
@@ -145,6 +148,7 @@ fn target_row(n: usize, t: &Target, app: &str) -> Row {
         tool: t.tool.label().to_string(),
         scope: scope_text(t.scope),
         path: t.path.display().to_string(),
+        skill_id: t.skill.clone(),
         version: String::new(),
         status: Status::Unknown,
         status_text: tr("Not installed"),

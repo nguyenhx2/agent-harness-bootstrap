@@ -139,7 +139,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         l.targets.sync(v.targets.iter().map(row).collect());
         l.files.sync(plan.files.iter().map(|f| SkillPlanFile { rel: txt(&f.rel), kind: f.kind, change: txt(&f.change) }).collect());
         l.kept.sync(plan.kept.iter().map(txt).collect());
-        l.places = v.installs.iter().chain(&v.targets).map(|r| (r.key.clone(), (PathBuf::from(&r.path), r.skill.clone()))).collect();
+        l.places = v.installs.iter().chain(&v.targets).map(|r| (r.key.clone(), (PathBuf::from(&r.path), r.skill_id.clone()))).collect();
         l.plan = v.plan.as_ref().map(|p| PathBuf::from(&p.dir));
         // Look again when the open repository changed, also for a new tab of the same one: what was
         // found went to the old tab.

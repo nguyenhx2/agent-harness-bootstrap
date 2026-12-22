@@ -46,7 +46,7 @@ msgstr ""
 msgid "A link: the arrow goes from the one that names, runs or starts something to that thing"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:122
+#: crates/hv-core/src/view/skills.rs:124
 msgid "A linked folder; harness-view does not write through links."
 msgstr ""
 
@@ -134,7 +134,7 @@ msgstr ""
 msgid "Add the new step here"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:162
+#: crates/hv-core/src/view/skills.rs:166
 msgid "Added"
 msgstr ""
 
@@ -154,11 +154,11 @@ msgstr ""
 msgid "All"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:104
+#: crates/hv-core/src/view/skills.rs:106
 msgid "All repositories"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:166
+#: crates/hv-core/src/view/skills.rs:170
 msgid "Already this version"
 msgstr ""
 
@@ -542,7 +542,7 @@ msgstr ""
 msgid "Download progress"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:275
+#: crates/hv-core/src/view/skills.rs:279
 msgid "Downloading and verifying harness-bootstrap..."
 msgstr ""
 
@@ -846,7 +846,7 @@ msgstr ""
 msgid "Install {}"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:178
+#: crates/hv-core/src/view/skills.rs:182
 msgid "Install {} {}"
 msgstr ""
 
@@ -862,7 +862,7 @@ msgstr ""
 msgid "Installed"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:248
+#: crates/hv-core/src/view/skills.rs:252
 msgid "Installed {}: {} files written."
 msgstr ""
 
@@ -1078,7 +1078,7 @@ msgstr ""
 msgid "New step"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:113
+#: crates/hv-core/src/view/skills.rs:115
 msgid "Newer than this app"
 msgstr ""
 
@@ -1170,7 +1170,7 @@ msgstr ""
 msgid "Not checked yet."
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:150
+#: crates/hv-core/src/view/skills.rs:154
 msgid "Not installed"
 msgstr ""
 
@@ -1210,7 +1210,7 @@ msgstr ""
 msgid "Nothing to write"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:173
+#: crates/hv-core/src/view/skills.rs:177
 msgid "Nothing to write: every file is already this version or kept as you changed it."
 msgstr ""
 
@@ -1222,7 +1222,7 @@ msgstr ""
 msgid "OFF"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:114
+#: crates/hv-core/src/view/skills.rs:116
 msgid "Older than {}"
 msgstr ""
 
@@ -1350,7 +1350,7 @@ msgstr ""
 msgid "Planned"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:105
+#: crates/hv-core/src/view/skills.rs:107
 msgid "Plugin"
 msgstr ""
 
@@ -1478,7 +1478,7 @@ msgstr ""
 msgid "Replace my changes too"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:163
+#: crates/hv-core/src/view/skills.rs:167
 msgid "Replaced"
 msgstr ""
 
@@ -2062,7 +2062,7 @@ msgstr ""
 msgid "This portable copy cannot write its data folder {} ({}). Settings, logs and caches are not saved, and nothing is saved elsewhere. Move the whole folder to a place you can write to, or set HV_HOME."
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:103
+#: crates/hv-core/src/view/skills.rs:105
 msgid "This repository"
 msgstr ""
 
@@ -2170,7 +2170,7 @@ msgstr ""
 msgid "Until restart"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:112
+#: crates/hv-core/src/view/skills.rs:114
 msgid "Up to date"
 msgstr ""
 
@@ -2182,7 +2182,7 @@ msgstr ""
 msgid "Update installed skills automatically"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:121
+#: crates/hv-core/src/view/skills.rs:123
 msgid "Update it in {}: {}"
 msgstr ""
 
@@ -2194,7 +2194,7 @@ msgstr ""
 msgid "Update the harness"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:124
+#: crates/hv-core/src/view/skills.rs:126
 msgid "Update to {}"
 msgstr ""
 
@@ -2234,7 +2234,7 @@ msgstr ""
 msgid "Version"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:111
+#: crates/hv-core/src/view/skills.rs:113
 msgid "Version unknown"
 msgstr ""
 
@@ -2415,11 +2415,11 @@ msgstr ""
 msgid "You: the one who approves the merge and starts the commands"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:165
+#: crates/hv-core/src/view/skills.rs:169
 msgid "Your change is kept"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:164
+#: crates/hv-core/src/view/skills.rs:168
 msgid "Your change is replaced"
 msgstr ""
 
@@ -2917,7 +2917,7 @@ msgstr ""
 msgid "{} files there now were fingerprinted. If any changes before the run, it is refused."
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:175
+#: crates/hv-core/src/view/skills.rs:179
 msgid "{} files will be written. Nothing is deleted."
 msgstr ""
 
