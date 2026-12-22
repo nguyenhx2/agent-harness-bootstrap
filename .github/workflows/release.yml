@@ -583,6 +583,9 @@ jobs:
               --title "${GITHUB_REF_NAME}" \
               --notes-file collected/notes/notes.md
             gh release upload "${GITHUB_REF_NAME}" release/* --clobber
+            # After the files: a release left as a draft (by hand, or by a run that stopped during
+            # the upload) is published only once it holds everything.
+            gh release edit "${GITHUB_REF_NAME}" --draft=false
           else
             gh release create "${GITHUB_REF_NAME}" \
               --title "${GITHUB_REF_NAME}" \
@@ -594,3 +597,9 @@ jobs:
           # A release published by hand earlier may hold files this run did not make.
           find release -maxdepth 1 -type f -printf '%f\n' | sort | diff - "$RUNNER_TEMP/attached" \
             || { echo "::error::the release page holds other files than the ones checked above"; exit 1; }
+          # A draft is visible to maintainers only, and the update check never sees it.
+          DRAFT=$(gh release view "${GITHUB_REF_NAME}" --json isDraft -q .isDraft)
+          if [ "$DRAFT" != "false" ]; then
+            echo "::error::the release is still a draft, so nobody can download it"
+            exit 1
+          fi
