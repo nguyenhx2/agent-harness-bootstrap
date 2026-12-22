@@ -728,3 +728,87 @@ fn the_window_stays_open_over_a_draft_in_any_folder() {
     assert!(!ui.window().is_visible());
     assert_eq!(rx.try_iter().count(), 0);
 }
+
+#[test]
+fn several_copies_are_ticked_reviewed_and_confirmed_together() {
+    use crate::jobs::skills::Job;
+    use hv_core::view::skills::Msg as Skills;
+    let (_sb, ui, rx) = window();
+    let jobs = pages::skills::jobs_asked_for();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 2400.0));
+    let show = |state: &str| crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "skills", state)));
+    // Without what the job started by the window found by itself, which comes whenever it is done.
+    let asked = || {
+        let sent = rx.try_iter().filter_map(|m| if let Cmd::Page(PageMsg::Skills(m)) = m.cmd { Some(m) } else { None });
+        sent.filter(|m| !matches!(m, Skills::Detected(_) | Skills::Busy(_))).collect::<Vec<_>>()
+    };
+    show("selected");
+    asked();
+    // The two ticked copies go to the job, not every one that could be updated.
+    labelled(&ui, AccessibleRole::Button, "Update 2 copies").invoke_accessible_default_action();
+    let Some(Job::Plan { copies, .. }) = jobs.try_iter().find(|j| matches!(j, Job::Plan { .. })) else { panic!("no plan was asked for") };
+    assert_eq!(copies.len(), 2);
+    let boxes = || ElementHandle::find_by_element_type_name(&ui, "Tick").collect::<Vec<_>>();
+    let of = |label: &str| boxes().into_iter().find(|b| b.accessible_label().unwrap_or_default().contains(label)).unwrap_or_else(|| panic!("no box for {label}"));
+    assert_eq!(of("Plugin").accessible_enabled(), Some(false), "a plugin copy can be ticked");
+    let one = of("Cursor");
+    let was = one.accessible_checked().unwrap();
+    one.invoke_accessible_default_action();
+    assert!(matches!(&asked()[..], [Skills::Select(dir, on)] if dir.to_string_lossy().contains(".cursor") && *on != was));
+    labelled(&ui, AccessibleRole::Checkbox, "Select all that can be updated").invoke_accessible_default_action();
+    assert!(matches!(&asked()[..], [Skills::SelectAll(true)]));
+    // A box that was clicked still follows the list.
+    let tick = || i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+    let mut views = hv_core::view::preset("skills", "selected").unwrap();
+    for v in &mut views {
+        if let Built::Skills(v) = v {
+            v.installs.iter_mut().for_each(|r| r.selected = false);
+        }
+    }
+    crate::state::with(|st| pages::apply(&ui, st, u64::MAX, views));
+    tick();
+    assert_eq!(of("Cursor").accessible_checked(), Some(false));
+    show("selected");
+    tick();
+    assert_eq!(of("Cursor").accessible_checked(), Some(was));
+
+    // One review, one confirmation: only the copies that can be updated, each with its own choice.
+    show("review");
+    let g = ui.global::<crate::SkillsState>();
+    use slint::Model;
+    let copies: Vec<_> = g.get_plan_copies().iter().collect();
+    assert_eq!(copies.iter().map(|c| c.failed).collect::<Vec<_>>(), [false, false, true]);
+    g.invoke_set_replace_local(1, true);
+    g.invoke_set_replace_local(2, true);
+    assert!(matches!(&asked()[..], [Skills::ReplaceLocal(_, true)]), "a copy that cannot be updated has no choice");
+    g.invoke_confirm_plan();
+    let Some(Job::Apply(confirmed)) = jobs.try_iter().find(|j| matches!(j, Job::Apply(_))) else { panic!("nothing was confirmed") };
+    let confirmed: Vec<_> = confirmed.iter().map(|(d, r)| (hv_core::paths::shown(d), *r)).collect();
+    assert_eq!(confirmed, [(copies[0].path.replace('\u{2011}', "-"), false), (copies[1].path.replace('\u{2011}', "-"), true)]);
+    show("results");
+    for r in g.get_results().iter() {
+        assert!(shown(&ui, AccessibleRole::Groupbox, &r.name), "no result for {}", r.name);
+    }
+    assert_eq!(g.get_results().row_count(), 3);
+}
+
+/// A folder is shown without its `\\?\` form, and asked for as it is.
+#[test]
+fn a_skill_is_asked_for_by_its_folder_and_not_by_the_path_shown() {
+    use crate::jobs::skills::Job;
+    let (_sb, ui, _rx) = window();
+    let jobs = pages::skills::jobs_asked_for();
+    let mut views = hv_core::view::preset("skills", "normal").unwrap();
+    let mut row = None;
+    for v in &mut views {
+        if let hv_core::view::Built::Skills(v) = v {
+            v.targets[0].place = std::path::PathBuf::from(r"\\?\C:\work\alpha\.claude\skills\spec-builder");
+            row = Some(v.targets[0].clone());
+        }
+    }
+    let row = row.unwrap();
+    crate::state::with(|st| pages::apply(&ui, st, u64::MAX, views));
+    ui.global::<crate::SkillsState>().invoke_act(row.key.as_str().into());
+    let Some(Job::Plan { copies, .. }) = jobs.try_iter().find(|j| matches!(j, Job::Plan { .. })) else { panic!("no plan was asked for") };
+    assert_eq!(copies, [(row.place, row.skill_id)]);
+}

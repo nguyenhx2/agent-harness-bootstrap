@@ -7,7 +7,7 @@ use crate::convert::{s, txt};
 use crate::jobs::skills::{self as job, Job};
 use crate::state::{Rows, UiState};
 use crate::worker::Cmd;
-use crate::{AppWindow, SettingsSkillsState, PlanChip, SkillRow, SkillsState, TableLine};
+use crate::{AppWindow, CopyResult, PlanChip, PlanCopy, SettingsSkillsState, SkillRow, SkillsState, TableLine};
 use hv_core::table;
 use hv_core::view::skills::{Msg, Row, Status, View};
 use hv_core::view::Msg as PageMsg;
@@ -25,12 +25,17 @@ struct Local {
     lines: Rows<TableLine>,
     chips: Rows<PlanChip>,
     widest: Rows<slint::SharedString>,
+    copies: Rows<PlanCopy>,
+    results: Rows<CopyResult>,
     job: Option<Sender<Job>>,
     /// The tab the job last looked for and its repository; `None` until the first page build.
     root: Option<(Option<TabId>, PathBuf)>,
-    /// The folder and skill of each row on screen, by its key, and of the plan on screen.
+    /// The folder and skill of each row on screen, by its key, and of the ticked ones.
     places: HashMap<String, (PathBuf, String)>,
-    plan: Option<PathBuf>,
+    ticked: Vec<(PathBuf, String)>,
+    /// The copies of the review on screen, and whether each one's local changes are replaced.
+    /// `None` for one that cannot be updated.
+    review: Vec<Option<(PathBuf, bool)>>,
 }
 
 thread_local! {
@@ -43,6 +48,14 @@ fn send(j: Job) {
             let _ = tx.send(j);
         }
     });
+}
+
+/// The jobs the page's buttons ask for, instead of running them.
+#[cfg(test)]
+pub fn jobs_asked_for() -> std::sync::mpsc::Receiver<Job> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    LOCAL.with(|l| l.borrow_mut().job = Some(tx));
+    rx
 }
 
 /// The repository whose rows are on screen.
@@ -59,21 +72,48 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
         g.set_table_lines(l.lines.model());
         g.set_plan_chips(l.chips.model());
         g.set_table_widest(l.widest.model());
+        g.set_plan_copies(l.copies.model());
+        g.set_results(l.results.model());
     });
     g.on_act(|key| {
         let place = LOCAL.with(|l| l.borrow().places.get(key.as_str()).cloned());
-        if let Some((dir, skill)) = place {
-            send(Job::Plan { root: listed_for(), dir, skill });
+        if let Some(copy) = place {
+            send(Job::Plan { root: listed_for(), copies: vec![copy] });
         }
     });
+    g.on_update_selected(|| {
+        let copies = LOCAL.with(|l| l.borrow().ticked.clone());
+        if !copies.is_empty() {
+            send(Job::Plan { root: listed_for(), copies });
+        }
+    });
+    let c = ctx.clone();
+    g.on_pick(move |key, on| {
+        let place = LOCAL.with(|l| l.borrow().places.get(key.as_str()).cloned());
+        if let Some((dir, _)) = place {
+            c.send(Cmd::Page(PageMsg::Skills(Msg::Select(dir, on))));
+        }
+    });
+    let c = ctx.clone();
+    g.on_pick_all(move |on| c.send(Cmd::Page(PageMsg::Skills(Msg::SelectAll(on)))));
     g.on_refresh(|| send(Job::Detect { tab: crate::state::shown(), root: listed_for() }));
     let c = ctx.clone();
-    g.on_set_replace_local(move |on| c.send(Cmd::Page(PageMsg::Skills(Msg::ReplaceLocal(on)))));
-    let weak = ui.as_weak();
-    g.on_confirm_plan(move || {
-        let replace_local = weak.upgrade().map(|ui| ui.global::<SkillsState>().get_plan_replace_local()).unwrap_or(false);
-        if let Some(dir) = LOCAL.with(|l| l.borrow().plan.clone()) {
-            send(Job::Apply { dir, replace_local });
+    g.on_set_replace_local(move |n, on| {
+        // Kept here at once: the confirmation may come before the review is drawn again.
+        let dir = LOCAL.with(|l| {
+            let mut l = l.borrow_mut();
+            let (dir, replace) = l.review.get_mut(usize::try_from(n).ok()?)?.as_mut()?;
+            *replace = on;
+            Some(dir.clone())
+        });
+        if let Some(dir) = dir {
+            c.send(Cmd::Page(PageMsg::Skills(Msg::ReplaceLocal(dir, on))));
+        }
+    });
+    g.on_confirm_plan(|| {
+        let confirmed: Vec<_> = LOCAL.with(|l| l.borrow().review.iter().flatten().cloned().collect());
+        if !confirmed.is_empty() {
+            send(Job::Apply(confirmed));
         }
     });
     let c = ctx.clone();
@@ -131,6 +171,8 @@ fn row(r: &Row) -> SkillRow {
         status_text: txt(&r.status_text),
         action: txt(&r.action),
         note: txt(&r.note),
+        selectable: r.selectable,
+        selected: r.selected,
     }
 }
 
@@ -154,6 +196,9 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_app_version(txt(&v.app_version));
     g.set_busy(txt(&v.busy));
     g.set_message(txt(&v.message));
+    g.set_message_title(txt(&v.message_title));
+    g.set_selectable(v.selectable as i32);
+    g.set_selected(v.selected as i32);
     g.set_message_error(v.message_error);
     g.set_can_act(v.can_act);
     // The search box keeps what is typed in it; another plan starts with an empty one.
@@ -166,7 +211,6 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_plan_dir(txt(&plan.dir));
     g.set_plan_summary(txt(&plan.summary));
     g.set_plan_local_changes(plan.local_changes as i32);
-    g.set_plan_replace_local(plan.replace_local);
     g.set_plan_writes(plan.writes as i32);
     let tv = &plan.table;
     g.set_table_grouped(tv.grouped);
@@ -189,7 +233,22 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         l.chips.sync(plan.chips.iter().map(|c| PlanChip { key: s(&c.key), label: txt(&c.label), count: c.count as i32, on: c.on }).collect());
         l.widest.sync(tv.widest.iter().map(txt).collect());
         l.places = v.installs.iter().chain(&v.targets).map(|r| (r.key.clone(), (r.place.clone(), r.skill_id.clone()))).collect();
-        l.plan = v.plan.as_ref().map(|p| p.place.clone());
+        l.ticked = v.installs.iter().filter(|r| r.selected).map(|r| (r.place.clone(), r.skill_id.clone())).collect();
+        l.review = plan.copies.iter().map(|c| (!c.failed).then(|| (c.place.clone(), c.replace_local))).collect();
+        l.copies.sync(
+            plan.copies
+                .iter()
+                .map(|c| PlanCopy {
+                    name: txt(&c.name),
+                    path: txt(&c.path),
+                    summary: txt(&c.summary),
+                    failed: c.failed,
+                    local_changes: c.local_changes as i32,
+                    replace_local: c.replace_local,
+                })
+                .collect(),
+        );
+        l.results.sync(v.outcomes.iter().map(|o| CopyResult { name: txt(&o.name), path: txt(&o.path), text: txt(&o.text), failed: o.failed }).collect());
         // Look again when the open repository changed, also for a new tab of the same one: what was
         // found went to the old tab.
         let now = Some((crate::state::shown(), v.root.clone()));

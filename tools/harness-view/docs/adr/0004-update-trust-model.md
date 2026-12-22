@@ -174,6 +174,12 @@ copy the updater's work folder (`state.json`) is in `harness-view-data/update/`.
   It posts Skills page messages (`Msg::Detected`, `Planned`, `Done`) rather than
   `Feed::Skills`, which the worker does not route; the inventory lives in the page's state.
   Automatic update (off by default) runs once at start and skips any copy with a local change.
+- **Several copies (2.1).** The ticked copies share one review and one confirmation. Each copy has
+  its own plan, its own "Replace my changes too" and its own result; each skill is downloaded once.
+  The job writes only when the confirmed folders are exactly the planned ones, in order. A copy that
+  cannot be planned or fails while it is written says so and the others go on: a copy is a folder of
+  its own, so nothing in one depends on another. Only a copy the app may write, at an older or
+  unknown version, can be ticked, and every other row says why it cannot.
 
 ## Note (security review of C1, 2026-12-22): what changed, and what remains
 

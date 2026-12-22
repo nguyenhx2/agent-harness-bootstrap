@@ -567,7 +567,7 @@ impl<P: Fn(Out)> Loop<P> {
                 w.stale = Stale::All;
             }
             let found = w.inventory.clone();
-            self.app.skills.inventory = found;
+            self.app.skills.list(found);
         }
         self.start_scan();
         self.show();

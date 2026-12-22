@@ -203,7 +203,7 @@ a new `VecModel` on a refresh.
 | Maps | code-graph and docs-graph on the shared canvas, clustered when large, stale notice with the command that rebuilds it | `graphs`, `layout` | replaces `graph-html.py` | A2 |
 | Activity | the opt-in screen; then live sessions, agents by seat, model and effort, tools, tokens and estimated cost, context fill, gate and hook verdicts, a timeline with lanes | `activity`, `usage`, `costs`, `timeline` | new | C3 |
 | Operations | the catalogue grouped by purpose, each with what it writes; the plan before a run; live output, exit code, cancel; the log | `ops` | new | B3 |
-| Skills | per tool and scope: installed version of each skill against the app's version, install or update with the plan shown | `skills`, `update` | new | C2 |
+| Skills | per tool and scope: installed version of each skill against the app's version, install or update with the plan shown, several copies at once | `skills`, `update` | new | C2 |
 | Settings | General (language, theme, renderer, data folder), Updates, Activity (enabled repositories, revoke, text switch), Skills (auto-update) | `Config` | new | S1 + C1, C3, C2 sections |
 | About | version, update status and notes, withdrawn notice, rollback, licences and credits (ccsk, Slint, Heroicons) | `update` | version footer | C1 |
 

@@ -46,7 +46,7 @@ msgstr ""
 msgid "A link: the arrow goes from the one that names, runs or starts something to that thing"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:146
+#: crates/hv-core/src/view/skills.rs:248
 msgid "A linked folder; Harness View does not write through links."
 msgstr ""
 
@@ -70,7 +70,7 @@ msgstr ""
 msgid "A script that a hook or a command runs"
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:368
+#: crates/hv-app/ui/pages/skills.slint:544
 msgid "A skill is installed only at this app's version, from the release's signed manifest. The plan lists every file before anything is written; nothing is deleted."
 msgstr ""
 
@@ -138,7 +138,7 @@ msgstr ""
 msgid "Add the new step here"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:214
+#: crates/hv-core/src/view/skills.rs:320
 msgid "Added"
 msgstr ""
 
@@ -170,16 +170,20 @@ msgstr ""
 msgid "All"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:211
+#: crates/hv-core/src/view/skills.rs:317
 msgid "All files"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:128
+#: crates/hv-core/src/view/skills.rs:230
 msgid "All repositories"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:216
+#: crates/hv-core/src/view/skills.rs:322
 msgid "Already this version"
+msgstr ""
+
+#: crates/hv-core/src/view/skills.rs:249
+msgid "Already this version, so there is nothing to update."
 msgstr ""
 
 #: crates/hv-core/src/view/key.rs:58
@@ -202,7 +206,7 @@ msgstr ""
 msgid "An instruction file, such as AGENTS.md: read at the start of every session"
 msgstr ""
 
-#: crates/hv-app/src/worker.rs:588
+#: crates/hv-app/src/worker.rs:589
 msgid "An operation"
 msgstr ""
 
@@ -328,6 +332,10 @@ msgstr ""
 
 #: crates/hv-app/src/pages/plan.rs:34
 msgid "Canceled"
+msgstr ""
+
+#: crates/hv-app/ui/pages/skills.slint:394
+msgid "Cannot be updated"
 msgstr ""
 
 #: crates/hv-app/ui/pages/assess.slint:353
@@ -598,7 +606,7 @@ msgstr ""
 msgid "Docs graph"
 msgstr ""
 
-#: crates/hv-app/src/pages/plan.rs:33
+#: crates/hv-app/ui/pages/skills.slint:506
 msgid "Done"
 msgstr ""
 
@@ -606,11 +614,11 @@ msgstr ""
 msgid "Download progress"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:355
+#: crates/hv-core/src/view/skills.rs:578
 msgid "Downloading and verifying Harness Bootstrap..."
 msgstr ""
 
-#: crates/hv-app/src/jobs/skills.rs:94
+#: crates/hv-app/src/jobs/skills.rs:106
 msgid "Downloading and verifying {}..."
 msgstr ""
 
@@ -750,7 +758,7 @@ msgstr ""
 msgid "Fainter: not a link of the selected node"
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:252
+#: crates/hv-app/ui/pages/skills.slint:432
 msgid "File"
 msgstr ""
 
@@ -758,7 +766,7 @@ msgstr ""
 msgid "Files it changes"
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:251
+#: crates/hv-app/ui/pages/skills.slint:431
 msgid "Files of the plan"
 msgstr ""
 
@@ -846,7 +854,11 @@ msgstr ""
 msgid "Group"
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:244
+#: crates/hv-app/ui/pages/skills.slint:424
+msgid "Group by copy"
+msgstr ""
+
+#: crates/hv-app/ui/pages/skills.slint:424
 msgid "Group by folder"
 msgstr ""
 
@@ -926,7 +938,7 @@ msgstr ""
 msgid "Install {}"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:255
+#: crates/hv-core/src/view/skills.rs:407
 msgid "Install {} {}"
 msgstr ""
 
@@ -934,15 +946,15 @@ msgstr ""
 msgid "Install, skip or go back on the About page."
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:333
+#: crates/hv-core/src/view/skills.rs:443
 msgid "Installation failed"
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:333
+#: crates/hv-app/ui/pages/skills.slint:519
 msgid "Installed"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:328
+#: crates/hv-core/src/view/skills.rs:491
 msgid "Installed {}: {} files written."
 msgstr ""
 
@@ -1054,11 +1066,11 @@ msgstr ""
 msgid "Loading..."
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:296
+#: crates/hv-app/ui/pages/skills.slint:459
 msgid "Look again"
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:341
+#: crates/hv-app/ui/pages/skills.slint:515
 msgid "Looking for installed skills..."
 msgstr ""
 
@@ -1154,7 +1166,7 @@ msgstr ""
 msgid "Needs a person"
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:347
+#: crates/hv-app/ui/pages/skills.slint:521
 msgid "Neither skill is installed in any tool {} knows."
 msgstr ""
 
@@ -1174,8 +1186,12 @@ msgstr ""
 msgid "New tool"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:137
+#: crates/hv-core/src/view/skills.rs:239
 msgid "Newer than this app"
+msgstr ""
+
+#: crates/hv-core/src/view/skills.rs:250
+msgid "Newer than this app, so it is left as it is."
 msgstr ""
 
 #: crates/hv-app/ui/common/table.slint:402
@@ -1274,11 +1290,11 @@ msgstr ""
 msgid "Not checked yet."
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:178
+#: crates/hv-core/src/view/skills.rs:283
 msgid "Not installed"
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:359
+#: crates/hv-app/ui/pages/skills.slint:535
 msgid "Not installed yet"
 msgstr ""
 
@@ -1286,11 +1302,11 @@ msgstr ""
 msgid "Not measured:"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:215
+#: crates/hv-core/src/view/skills.rs:321
 msgid "Not part of this version"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:201
+#: crates/hv-core/src/view/skills.rs:307
 msgid "Not part of this version, stays"
 msgstr ""
 
@@ -1304,6 +1320,14 @@ msgstr ""
 
 #: crates/hv-app/ui/dialogs/roster.slint:31
 msgid "Not set"
+msgstr ""
+
+#: crates/hv-app/ui/pages/skills.slint:506
+msgid "Not updated"
+msgstr ""
+
+#: crates/hv-core/src/view/skills.rs:424
+msgid "Not written: no answer came for this copy. Look again, then update it by itself."
 msgstr ""
 
 #: crates/hv-app/ui/dialogs/reference.slint:98
@@ -1330,12 +1354,16 @@ msgstr ""
 msgid "Nothing to show"
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:280
+#: crates/hv-app/ui/pages/skills.slint:321
 msgid "Nothing to write"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:247
+#: crates/hv-core/src/view/skills.rs:363
 msgid "Nothing to write: every file is already this version or kept as you changed it."
+msgstr ""
+
+#: crates/hv-core/src/view/skills.rs:421
+msgid "Nothing was written: every file is already this version or kept as you changed it."
 msgstr ""
 
 #: crates/hv-app/ui/dialogs/reference.slint:125
@@ -1350,7 +1378,7 @@ msgstr ""
 msgid "OFF"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:138
+#: crates/hv-core/src/view/skills.rs:240
 msgid "Older than {}"
 msgstr ""
 
@@ -1494,7 +1522,7 @@ msgstr ""
 msgid "Planned"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:129
+#: crates/hv-core/src/view/skills.rs:231
 msgid "Plugin"
 msgstr ""
 
@@ -1566,6 +1594,10 @@ msgstr ""
 msgid "Reads only."
 msgstr ""
 
+#: crates/hv-app/ui/pages/skills.slint:394
+msgid "Ready"
+msgstr ""
+
 #: crates/hv-app/src/pages/editors.rs:373
 msgid "Reason (kept in disabled.json)"
 msgstr ""
@@ -1634,11 +1666,11 @@ msgstr ""
 msgid "Reorder, switch off or retitle the command's steps"
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:216
+#: crates/hv-app/ui/pages/skills.slint:118
 msgid "Replace my changes too"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:213
+#: crates/hv-core/src/view/skills.rs:319
 msgid "Replaced"
 msgstr ""
 
@@ -1698,7 +1730,7 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
-#: crates/hv-app/src/worker.rs:534
+#: crates/hv-app/src/worker.rs:535
 msgid "Save or close the open editor first. The folder stays the same until then."
 msgstr ""
 
@@ -1718,7 +1750,7 @@ msgstr ""
 msgid "Search"
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:238
+#: crates/hv-app/ui/pages/skills.slint:418
 msgid "Search the files"
 msgstr ""
 
@@ -1746,8 +1778,16 @@ msgstr ""
 msgid "Select a node in the graph to see its details here."
 msgstr ""
 
+#: crates/hv-app/ui/pages/skills.slint:231
+msgid "Select all that can be updated"
+msgstr ""
+
 #: crates/hv-core/src/view/key.rs:212
 msgid "Select it and show its details. A click on the background clears that"
+msgstr ""
+
+#: crates/hv-app/ui/pages/skills.slint:148
+msgid "Select {}"
 msgstr ""
 
 #: crates/hv-app/ui/common/checklist.slint:62
@@ -1862,6 +1902,10 @@ msgstr ""
 msgid "Software drawing works without a GPU driver. Takes effect the next time the app starts."
 msgstr ""
 
+#: crates/hv-core/src/view/skills.rs:442
+msgid "Some copies were not updated"
+msgstr ""
+
 #: ../../harness-bootstrap/assets/operations.json:harness-check
 msgid "Stage"
 msgstr ""
@@ -1966,7 +2010,7 @@ msgstr ""
 msgid "The command"
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:291
+#: crates/hv-app/ui/pages/skills.slint:454
 msgid "The copies of both skills in each tool, against this app's version {}"
 msgstr ""
 
@@ -2166,7 +2210,7 @@ msgstr ""
 msgid "The version before this one is still running. Close it and try again."
 msgstr ""
 
-#: crates/hv-app/src/main.rs:49
+#: crates/hv-app/src/main.rs:44
 msgid "The window could not open: {}"
 msgstr ""
 
@@ -2182,7 +2226,7 @@ msgstr ""
 msgid "There is no docs graph yet"
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:209
+#: crates/hv-app/ui/pages/skills.slint:376
 msgid "They differ from this version and from what {} installed, so they may hold your own edits. They are kept unless you choose otherwise."
 msgstr ""
 
@@ -2266,7 +2310,7 @@ msgstr ""
 msgid "This portable copy cannot write its data folder {} ({}). Settings, logs and caches are not saved, and nothing is saved elsewhere. Move the whole folder to a place you can write to, or set HV_HOME."
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:127
+#: crates/hv-core/src/view/skills.rs:229
 msgid "This repository"
 msgstr ""
 
@@ -2314,7 +2358,7 @@ msgstr ""
 msgid "This vendor has none yet: fill in the fields below."
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:262
+#: crates/hv-app/ui/pages/skills.slint:442
 msgid "This version has no files."
 msgstr ""
 
@@ -2350,7 +2394,7 @@ msgstr ""
 msgid "Tools"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:197
+#: crates/hv-core/src/view/skills.rs:303
 msgid "Top folder"
 msgstr ""
 
@@ -2386,7 +2430,7 @@ msgstr ""
 msgid "Until restart"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:136
+#: crates/hv-core/src/view/skills.rs:238
 msgid "Up to date"
 msgstr ""
 
@@ -2398,8 +2442,12 @@ msgstr ""
 msgid "Update installed skills automatically"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:145
+#: crates/hv-core/src/view/skills.rs:247
 msgid "Update it in {}: {}"
+msgstr ""
+
+#: crates/hv-app/ui/pages/skills.slint:244
+msgid "Update selected"
 msgstr ""
 
 #: crates/hv-app/ui/settings/updates.slint:48
@@ -2410,12 +2458,25 @@ msgstr ""
 msgid "Update the harness"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:148
+#: crates/hv-core/src/view/skills.rs:251
 msgid "Update to {}"
 msgstr ""
 
+#: crates/hv-app/ui/pages/skills.slint:244
+msgid "Update {n} copy"
+msgid_plural "Update {n} copies"
+msgstr[0] ""
+
 #: crates/hv-app/ui/common/status.slint:96
 msgid "Update {} available"
+msgstr ""
+
+#: crates/hv-core/src/view/skills.rs:406
+msgid "Update {} copies to {}"
+msgstr ""
+
+#: crates/hv-core/src/view/skills.rs:444
+msgid "Updated"
 msgstr ""
 
 #: crates/hv-app/ui/pages/about.slint:66
@@ -2450,7 +2511,7 @@ msgstr ""
 msgid "Version"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:135
+#: crates/hv-core/src/view/skills.rs:237
 msgid "Version unknown"
 msgstr ""
 
@@ -2518,7 +2579,11 @@ msgstr ""
 msgid "Web"
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:252
+#: crates/hv-app/ui/pages/skills.slint:500
+msgid "What came of each copy"
+msgstr ""
+
+#: crates/hv-app/ui/pages/skills.slint:432
 msgid "What happens"
 msgstr ""
 
@@ -2618,7 +2683,7 @@ msgstr ""
 msgid "Write the harness graph"
 msgstr ""
 
-#: crates/hv-app/ui/pages/skills.slint:280
+#: crates/hv-app/ui/pages/skills.slint:321
 msgid "Write {n} file"
 msgid_plural "Write {n} files"
 msgstr[0] ""
@@ -2629,6 +2694,10 @@ msgstr ""
 
 #: crates/hv-core/src/view/editors.rs:422
 msgid "Writing"
+msgstr ""
+
+#: crates/hv-app/src/jobs/skills.rs:135
+msgid "Writing copy {} of {}..."
 msgstr ""
 
 #: crates/hv-core/src/view/settings.rs:56
@@ -2647,15 +2716,15 @@ msgstr ""
 msgid "You: the one who approves the merge and starts the commands"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:239
+#: crates/hv-core/src/view/skills.rs:345
 msgid "Your change is kept"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:238
+#: crates/hv-core/src/view/skills.rs:344
 msgid "Your change is replaced"
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:212
+#: crates/hv-core/src/view/skills.rs:318
 msgid "Your changes"
 msgstr ""
 
@@ -2771,7 +2840,7 @@ msgstr ""
 msgid "gates"
 msgstr ""
 
-#: crates/hv-app/src/main.rs:49
+#: crates/hv-app/src/main.rs:44
 msgid "harness-view scan and harness-view assess work without a window."
 msgstr ""
 
@@ -3064,7 +3133,7 @@ msgid "{n} file"
 msgid_plural "{n} files"
 msgstr[0] ""
 
-#: crates/hv-app/ui/pages/skills.slint:208
+#: crates/hv-app/ui/pages/skills.slint:375
 msgid "{n} file changed here"
 msgid_plural "{n} files changed here"
 msgstr[0] ""
@@ -3154,8 +3223,12 @@ msgstr ""
 msgid "{} files there now were fingerprinted. If any changes before the run, it is refused."
 msgstr ""
 
-#: crates/hv-core/src/view/skills.rs:249
+#: crates/hv-core/src/view/skills.rs:365
 msgid "{} files will be written. Nothing is deleted."
+msgstr ""
+
+#: crates/hv-core/src/view/skills.rs:422
+msgid "{} files written."
 msgstr ""
 
 #: crates/hv-core/src/view/activity.rs:161
@@ -3234,7 +3307,11 @@ msgstr ""
 msgid "{} nodes, {} edges written to {}"
 msgstr ""
 
-#: crates/hv-app/src/pages/editors.rs:241
+#: crates/hv-core/src/view/skills.rs:503
+msgid "{} of {} copies are done. The list below says what came of each."
+msgstr ""
+
+#: crates/hv-app/ui/pages/skills.slint:237
 msgid "{} of {} selected"
 msgstr ""
 
