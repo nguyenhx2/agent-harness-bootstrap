@@ -22,7 +22,7 @@
 | ガバナンス: モデルの主権 | データには強制、ルーティングには助言 | Gap 1。 |
 | 多数のモデル、一つのシステム | 未提供 | Gap 2。ベンダーは一社。階層は差し替えられるが、ベンダーは差し替えられない。 |
 | 企業のコンテキスト | 部分的 | 仕様、ADR、用語集、ビジネスルール、タスクボード、モジュール境界マップがエージェントに配線されている。チケット管理、SSO、CMDB、社内レジストリとの連携はない。 |
-| ワークフロー連携 | 部分的 | スラッシュコマンド、フック、圧縮後も残るボード、保守層 (`/harness-update`、`/harness-tune`、`/board-audit`、`/harness-toggle`、`/agent-permissions`、`/skill-wire`、`/new-skill`)。CI テンプレート、PR の自動化、チケット同期はない。 |
+| ワークフロー連携 | 部分的 | スラッシュコマンド、フック、圧縮後も残るボード、保守層 (`/harness-update`、`/harness-tune`、`/board-audit`、`/harness-toggle`、`/agent-permissions`、`/skill-wire`、`/new-skill`)。GitHub と GitLab 向けの CI ゲートのワークフローと、GitHub Projects との同期は任意機能で、どちらも既定はオフ。PR の自動化と、他のトラッカーとの同期はない。 |
 
 ## 強制と助言
 
@@ -197,6 +197,8 @@ flowchart TD
 5. **`protect-secrets` をインタプリタのワンライナーまで広げる。** さもなければ、`env-read.py` は既定であって強制された
    経路ではないと、あらゆる箇所で明記する (Gap 4)。
 6. **`tech-presets.md` の定期的な鮮度確認** (Gap 5)。
-7. **CI テンプレートと `devops` のパイプライン。** ワークフロー連携が保守コマンドの先まで届くように。
+7. **CI ゲートの追加。** 任意のプリセットが扱うのは TypeScript、Python、Go、Rust と、秘密走査、SAST です。Java、
+   Kotlin、.NET、PHP、Ruby のゲート、依存の監査、ライセンス確認、コンテナと IaC の走査、E2E テストは、失敗させる
+   フィクスチャがまだないので出荷していません ([`gate-presets.md`](../harness-bootstrap/reference/gate-presets.md))。
 8. **ここでは対応できない:** 遮断するモジュール範囲のフックは、Claude Code が `Edit`/`Write` のペイロードに呼び出し元を
    載せるのを待つ (Gap 4)。

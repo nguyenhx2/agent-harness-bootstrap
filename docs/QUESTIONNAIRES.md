@@ -48,6 +48,7 @@ flowchart LR
     C2 -.-> C3["Call 3"]
     C3 -.-> CH["Chat"]
     C2 -.->|"GitHub + pr_cli"| SY["12a · GitHub Projects"] --> CH
+    C2 -.->|"code repo"| GT["12b · Pipeline and gates"] -.-> CH
     C2 --> CH
     CH --> PL{"Plan OK?"}
     PL -->|"no"| C1
@@ -57,7 +58,7 @@ flowchart LR
     classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
     classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
     class AN mod
-    class C1,C2,C3,SY,CH,PL hum
+    class C1,C2,C3,SY,GT,CH,PL hum
     class SC det
 ```
 
@@ -75,6 +76,29 @@ Strategy and Documentation. Without Code, the stack, testing, methodology and da
 are skipped and no code-only flag is set; the scaffolder refuses one that slips through. A non-code
 repo's whole questionnaire is six questions.
 
+#### Pipeline and gates (12b)
+
+Asked in code repositories only, with "No" first and recommended: *"Generate this repo's pipeline
+gates? Lint, format, typecheck, tests, a secret scan and SAST, each proven to fail on a planted
+defect before it counts as installed."*
+
+| Answer | What is installed |
+|---|---|
+| No (default) | Nothing: no gate file, no script, no workflow |
+| Gates in CI (offered with GitHub or GitLab) | `.claude/gates.json`, its runner, `/gates`, and `.github/workflows/gates.yml` or `.gitlab-ci.yml` with a weekly run that re-proves every gate (on GitLab, you add the pipeline schedule) |
+| Gates as local commands only | The gate file, the runner and `/gates`, with no workflow |
+
+Unless the answer is No, two follow-ups come next. **Stacks** (the detected ones are ticked):
+TypeScript or JavaScript, Python, Go, Rust; you confirm each stack's folder and, for TypeScript and
+Python, the install command. Any other stack gets the secret scan and SAST only. **Manual deploy
+workflow** (GitHub with a deploy command, default No): a job that only a person can start, behind the
+`production` environment.
+
+An existing pipeline file is reported `CONFLICT` and never overwritten. The scaffold ends by proving
+the gates: one that cannot be made to fail stops the run, and one whose tool is not installed on
+this machine is reported as skipped. Presets and limits:
+[`gate-presets.md`](../harness-bootstrap/reference/gate-presets.md).
+
 ### Express intake
 
 "Use defaults" takes the confirmed finding or the recommended option for everything that has one,
@@ -84,6 +108,9 @@ and prints the assumed values as one table to confirm. Four things are never def
 - deployment rights (half of Q18);
 - Batch G, audit scope;
 - Batch H, governance.
+
+Q12a (GitHub Projects sync) and Q12b (pipeline and gates) default to No: express intake never turns
+either on.
 
 ### The batches
 
@@ -138,6 +165,10 @@ flowchart TD
 - **An unreadable source becomes an open issue** (`OI-nn`) naming the file and the fix.
 - **Questions come in batches** of at most 4 per `AskUserQuestion` call, grouped so one person can
   answer a batch in one sitting.
+- **Nothing is asked twice.** Each question and how it was settled (answered, assumed or open) is
+  recorded in `docs/specs/.elicitation.json`, read before the first question of any later run;
+  `spec-check.py --elicitation` prints answers against assumptions. A later source that contradicts
+  an answer is raised as a conflict.
 - **The setup batch** picks the output language, the optional sections the material justifies, and
   the standards profile. The choice is written to `docs/specs/.sections.json`, and the scaffolder
   refuses to run without it.

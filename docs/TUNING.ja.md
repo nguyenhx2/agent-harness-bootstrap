@@ -17,12 +17,13 @@
 ## コマンド一覧
 
 全リポジトリに 9 つが入ります (`/code-graph` はコード目的のときのみ)。さらに 2 つが `spec-builder` の仕様セットと
-一緒に届きます。
+一緒に届きます。任意のフラグを選んだときだけ存在するコマンドがさらに 2 つあります: [`/gates`](#gates)
+(フラグ `ci`) と `/board-sync` (フラグ `gh_sync`) です。
 
 | コマンド | 使うとき | 変えるもの |
 |---|---|---|
 | [`/board-audit`](#board-audit) | タスクの状態が古そう、クラッシュや長い中断のあと、リリースの前 | なし - 報告のみ |
-| [`/code-graph`](#code-graph) | `code-graph.py --check` が失敗した、タスクがモジュールの境界をまたぐ | コミットされたモジュールマップ |
+| [`/code-graph`](#code-graph) | モジュールマップがほしい、`code-graph.py --check` が失敗した、タスクがモジュールの境界をまたぐ | コミットされたモジュールマップ |
 | [`/docs-graph`](#docs-graph) | 仕様を編集したあと、孤立した ID や参照切れを探す | `.claude/state/docs-graph.json` のみ |
 | [`/harness-tune`](#harness-tune) | 実行記録に摩擦がある: ガードの誤検知、何も見つけないゲート、上限到達、デプロイの信頼の変化 | 最大 4 つのダイヤル。それぞれをチェックで証明 |
 | [`/harness-toggle`](#harness-toggle) | ルール、コマンド、フック、席の 1 つがこのリポジトリに合わず、戻せる形でオフにしたい | `.claude/disabled.json` と移動したファイル |
@@ -32,6 +33,7 @@
 | [`/harness-update`](#harness-update) | スキルの新バージョン、新しいモジュール、フラグの変更、席の追加や廃止 | 再スキャフォールド。編集済みのファイルは `CONFLICT` |
 | [`/spec-ingest`](#spec-ingest) | 新しい情報源 (メモ、文字起こし、見つかった文書) を仕様に取り込む | 仕様のセクションとその波及先 |
 | [`/spec-retract`](#spec-retract) | 仕様の元になった情報源が誤り、または古いと分かった | ID を取り下げるか `OI-nn` に変える |
+| [`/gates`](#gates) (フラグ `ci`) | CI のゲートを手元で走らせる、または各ゲートがまだ失敗できるか確かめる | なし (その後 `.claude/gates.json` を編集する場合を除く) |
 
 プラグインとして導入すると、`harness-bootstrap` は `/new-skill` 以外の 8 つのハーネス用コマンドを
 `/harness-bootstrap:<command>` としても提供します。このコピーにはプロジェクト固有の値がないため、提案の前に
@@ -54,6 +56,7 @@ flowchart LR
     S6["タスクの状態が古い"]
     S7["境界マップが古い"]
     S8["タスクのない FR がある"]
+    S9["CI ゲートが DEAD か RED"]
 
     TUNE["/harness-tune"]
     TOG["/harness-toggle"]
@@ -61,6 +64,7 @@ flowchart LR
     BOARD["/board-audit"]
     CG["/code-graph"]
     DG["/docs-graph"]
+    GATES["/gates prove"]
 
     S2 --> TUNE
     S3 --> TUNE
@@ -71,14 +75,15 @@ flowchart LR
     S6 --> BOARD
     S7 --> CG
     S8 --> DG
+    S9 --> GATES
 
     classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
     classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
     classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
 
-    class S1,S2,S3,S4,S5,S6,S7,S8 hum
+    class S1,S2,S3,S4,S5,S6,S7,S8,S9 hum
     class TUNE,PERM mod
-    class TOG,BOARD,CG,DG det
+    class TOG,BOARD,CG,DG,GATES det
 ```
 
 正しい作業を止めるガードは、まずリストの問題です。`/harness-tune` が証拠をもとに deny や allow の項目を絞ります。
@@ -111,6 +116,7 @@ flowchart LR
     W3 --> UPD
     W4 --> UPD
     SY["Projects 同期の切り替え"] --> TUNE
+    CI["CI ゲートの追加や撤去"] --> TUNE
     W5 --> TUNE
     W8 --> ING
     W9 --> RET
@@ -122,7 +128,7 @@ flowchart LR
     classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
     classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
 
-    class SY,W1,W2,W3,W4,W5,W6,W7,W8,W9 hum
+    class SY,CI,W1,W2,W3,W4,W5,W6,W7,W8,W9 hum
     class UPD,TUNE,WIRE,NEW,ING,RET mod
 ```
 
@@ -160,7 +166,10 @@ Next: reconcile TASK-014 first, it blocks the master-plan row above it.
 ### `/code-graph`
 
 **何をするか。** モジュール境界のマップを保守します。答える問いは 1 つ: 誰も合意していないモジュールの境界を
-またいで import していないか。ファイルは 2 つです:
+またいで import していないか。マップは依頼されたときに、意味がある場合にだけ作ります。リポジトリが 2 つ以上の
+モジュールを宣言していて (ワークスペースのマニフェストか、ルートの `code-map.json`)、モジュール間の辺が 1 本以上
+ある場合、または `code-map.json` が境界の方針を宣言している場合以外は、何も書かず理由を述べて 0 で終わります。
+`--force` ならそれでも書きます。マップがなければ、どのモードも 0 で終わります。ファイルは 2 つです:
 
 - `docs/context/code-graph.md` は **コミットされる** - モジュールごとに 1 行 (担当、依存先、利用元)。この一覧が
   そのまま、許されたモジュール間の辺の集合です。
@@ -168,7 +177,9 @@ Next: reconcile TASK-014 first, it blocks the master-plan row above it.
   `guard-agent-scope`、`/new-task`、ハーネスのグラフが読みます。
 
 ブロックしない `graph-stale` フックが、マップにないモジュール間の import を、それを足した編集の時点で指摘します。
-`code-graph.py --check` はそれがあると 1 で終わります (レビューや CI で実行)。コード目的のときに入ります。
+このフックは `.claude/disabled/hooks/` に停止した状態で入るので、マップのないリポジトリは編集ごとの負担が
+ありません。マップができたら `/code-graph` が有効にします。`code-graph.py --check` はマップにない import が
+あると 1 で終わります (レビューや CI で実行)。コマンドはコード目的のときに入ります。
 
 **使うとき:** `--check` が失敗したとき、モジュールの境界をまたぐタスクを割り当てる前、ツリー全体を読まずに
 「このモジュールを他に誰が使うか」を知りたいとき。
@@ -194,7 +205,8 @@ git diff docs/context/code-graph.md
 
 **何をするか。** ドキュメントのトレーサビリティを調べます。要求、決定、タスクの各 ID をどの文書が定義し、どの
 文書が引用し、どの ID が孤立しているか。件数と孤立した ID の一覧を出力し、`.claude/state/docs-graph.json` を
-書きます。Markdown は書かず、自動では再構築されません。
+書きます。Markdown は書かず、自動では再構築されません。`docs/` に要求の ID が一つもなければ追うものがないので、
+何も書かず理由を述べて 0 で終わります (`--force` ならそれでも書きます)。
 
 **使うとき:** 仕様を編集したあと、`spec-guardian` が差分の主張する ID を確かめるとき、まだ何も計画していない
 要求を一覧したいとき。
@@ -225,7 +237,7 @@ docs-graph: 42 docs, 118 IDs, 96 edges, 3 orphan(s) -> .claude/state/docs-graph.
 - **構造** - PATH にあれば `harness-view assess . --json`、なければ `harness-graph.py` と `board-check.py`。
 - **記録された意図** - `tool-changelog.md` と `.claude/disabled.json`。記録された判断を黙って覆すことはしません。
 
-**ダイヤルは次の 7 つだけです:**
+**ダイヤルは次のものだけです** (7 つは調整、残り 2 つは任意機能の切り替えで、頼まれたときだけ提案します):
 
 | ダイヤル | 置き場所 |
 |---|---|
@@ -236,6 +248,10 @@ docs-graph: 42 docs, 118 IDs, 96 edges, 3 orphan(s) -> .claude/state/docs-graph.
 | モデルと effort | 席の `effort:`、または `model-tiers.md` の段階、そのあと席の `model:` |
 | レビューのゲート | `verify-plan.py` が `.claude/verify-map.json` から読む起動条件 |
 | 履歴の詳しさ | `.claude/state/history-level` |
+| GitHub Projects との同期 (頼まれたときのみ) | `vars.json` の `gh_sync` 系フラグ。そのあと再スキャフォールドか prune |
+| パイプラインとゲート (頼まれたときのみ) | `vars.json` の `ci` と `ci_*` のフラグ。そのあと再スキャフォールドか prune |
+
+プラグイン版の `/harness-bootstrap:harness-tune` にあるのは最初の 7 つです。
 
 証拠がなければ何も提案しません。「調整することはない」も結果で、それを示す数字と一緒に報告します。
 `/harness-tune cost` のような引数は証拠の重みを変えますが、読み取りを省きはしません。
@@ -255,6 +271,22 @@ Proposed: agent-with-approval (fly deploy moves from permissions.deny to permiss
 チェックはその変更だけを戻します。最後に `harness-check.py` (終了コード 0 が必須) を実行し、変更ごとに
 `tool-changelog.md` に 1 件記録します。
 
+**ゲートのオンとオフ。** オンにするときはインテークの質問
+([12b](QUESTIONNAIRES.ja.md#パイプラインとゲート-12b)) と追加の質問をし、`vars.json` にフラグを足して
+再スキャフォールドします。実行の最後に全ゲートを証明し、DEAD があれば止まります。既存のパイプラインの
+ファイルは `CONFLICT` になるので、ジョブは手で統合します。オフにするときはフラグを外し、それを指定して
+`scaffold.py --prune` を実行します。手で編集したゲートのファイルは残して名前を示すので、自分で削除します。
+
+**変更に対して走るテスト。** `verify-plan.py` は `tests-affected` を出力します。変更したパスに対応するテストを、
+`affected_cmd` (スタック自身の影響範囲テストのコマンド)、次に `test_map` と `test_cmd`、次にコードマップの順で
+決めます。コードマップ以外は `.claude/verify-map.json` に書きます。差分に含まれるテストファイルは必ず走ります。
+どれにも対応しないパスがあれば全テストになり、Guarded の変更、変更モジュールが 3 を超える場合、PR ゲート
+(`--pr`) も同様です。
+
+```json
+{"test_map": {"src/pricing/**": ["tests/pricing/**"]}, "test_cmd": "pytest {tests}"}
+```
+
 **拒否すること:** レビューのゲートを丸ごと外すこと (起動条件を絞るだけ)、置き換える統制を示さずに deny の項目を
 消すこと、フックのロジックの編集。上限を上げるときや履歴を `full` (プロンプト全体、個人情報を含めてディスクに
 残る) にするときは、そのコストを明示します。
@@ -271,10 +303,7 @@ Proposed: agent-with-approval (fly deploy moves from permissions.deny to permiss
 
 ```text
 python .claude/scripts/harness-toggle.py disable hook/protect-adr --yes --reason "no docs/adr/ yet"
-  moved .claude/hooks/protect-adr.sh -> .claude/disabled/hooks/protect-adr.sh
-  removed settings.json PreToolUse registration
-  recorded in .claude/disabled.json
-  regenerated harness-graph.json + harness-graph.html
+disabled hook/protect-adr (1 registration(s) removed)
 ```
 
 **安全の段階 (スクリプト自身が強制):**
@@ -353,6 +382,26 @@ Evidence it recurs: 4 release-note rewrites in the session logs. Create it? [yes
 (毎セッション説明文の分だけかかる)。スキルの削除もこのコマンドの仕事です: 結び付けを外し、削除し、理由を
 記録します。作らないことも普通の結果です。
 
+## パイプラインのゲート (フラグ `ci`)
+
+### `/gates`
+
+**何をするか。** CI が走らせるゲートを実行します。ゲートは `.claude/gates.json` に一度だけ書き、
+`.claude/scripts/gates.py` が実行します。`/gates` (または `run`) は全部を走らせ、`changed <ref>` はその ref 以降に
+変わったファイルを対象パスに含むゲートだけを走らせます。`prove` は各ゲートをまずそのままのツリーで走らせ、
+次に既知の悪い欠陥を仕込んで走らせます。
+
+| 判定 | 意味 |
+|---|---|
+| `PROVEN` | ツリーでは通り、仕込んだ欠陥で失敗する |
+| `DEAD` | 欠陥を仕込んでも通った。コマンド、`cwd`、仕込み先のパスを直す |
+| `RED` | 仕込む前から失敗する。先にツリーかゲートを直す |
+| `SKIP` | ここにはツールかプロジェクトのファイルがない。合格ではない |
+
+`.claude/gates.json` を編集したら、`gates.py check` (どのスタックにも CI のジョブがある) と `prove` を再実行
+します。ゲートを通すために弱めるのは、あなた自身の指示と `tool-changelog.md` の 1 行があるときだけです。
+スタックごとのプリセットは [`gate-presets.md`](../harness-bootstrap/reference/gate-presets.md) にあります。
+
 ## 再同期: 構造の変更
 
 ### `/harness-update`
@@ -399,6 +448,10 @@ Suggested: a dev-agent seat scoped to src/billing/, plus its routing row in the 
 - 同じ事実の繰り返しは追加せず、裏付けとして記す。
 - プロジェクトが選んでいないセクション向けの記述は指摘として挙げる。
 
+最初に記録済みの回答を読むので (`spec-check.py --elicitation`)、回答と食い違う情報源は矛盾として扱います。
+最後に `spec-check.py --impact HEAD` を実行し、内容が変わった FR と、それを引用する基準、タスク、テストを
+一覧にします。
+
 ```text
 /spec-ingest meeting-notes-2026-08-12.txt
 Mapped 6 statements: 2 to 05, 1 to 07, 3 to 03.
@@ -414,8 +467,8 @@ Applied: FR-22 added, NFR-09 updated, 3 glossary terms. docs-graph --check: 0 ne
 ### `/spec-retract`
 
 **何をするか。** 情報源が仕様に入れたものを取り除くか直します:
-`/spec-retract <source-name | ID | quoted-claim>`。まず影響範囲 (セクション、`docs-graph.json` で引用している
-文書、タスク) を示し、誤った値はその場で直し、出典がなくなった主張は消さずに未解決事項 (`OI-nn`) に変えます。
+`/spec-retract <source-name | ID | quoted-claim>`。まず影響範囲 (セクション、`docs-graph.json` があればそこで引用している
+文書、タスク。`spec-check.py --impact HEAD` は変更が触れた範囲を一覧にする) を示し、誤った値はその場で直し、出典がなくなった主張は消さずに未解決事項 (`OI-nn`) に変えます。
 黙って消した要求は、最初からなかった要求と見分けがつかないからです。
 
 ```text

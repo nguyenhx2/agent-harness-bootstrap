@@ -18,8 +18,9 @@ written by `scripts/scaffold.py`, not by hand.
 |---|---|
 | `.claude/agents/` | 3 to 17 of the 18 seats, picked by the repo's purpose and flags, each with an explicit `model`, `effort`, `tools` and `maxTurns` |
 | `.claude/rules/*.md` | Up to 17 rules (7 unconditional, 10 path-scoped, with every flag on); `paths:` frontmatter makes a rule load lazily |
-| `.claude/hooks/` | Up to 26 hook scripts (`.sh` on macOS/Linux, `.ps1` on Windows) plus a README; the flags decide which are installed and registered |
-| `.claude/scripts/` | Stdlib Python the harness runs on itself: `task.py`, `verify-plan.py`, `board-check.py`, `harness-check.py`, `harness-graph.py`, `code-graph.py`, `docs-graph.py`, `skill-check.py`, `harness-toggle.py`, `env-read.py` |
+| `.claude/hooks/` | Up to 27 hook scripts (`.sh` on macOS/Linux, `.ps1` on Windows) plus a README; the flags decide which are installed and registered |
+| `.claude/scripts/` | Stdlib Python the harness runs on itself: `task.py`, `verify-plan.py`, `board-check.py`, `harness-check.py`, `harness-graph.py`, `code-graph.py`, `docs-graph.py`, `skill-check.py`, `harness-toggle.py`, `env-read.py`; with the `ci` flag `gates.py`, with `gh_sync` `gh-sync.py` |
+| `.claude/review/` | Three review checklists (code quality, security, performance), read by the reviewing seats only, never loaded into the writing session |
 | `.claude/settings.json` | Permission allow/deny list, the spawn caps in `env`, and the hook registrations |
 | per-module `CLAUDE.md` | One per module, 40 lines at most, loaded only when files there are read |
 | `AGENTS.md` + `CLAUDE.md` | The vendor-neutral contract; `CLAUDE.md` is a thin `@AGENTS.md` import plus Claude-only bits |
@@ -76,7 +77,7 @@ flowchart TD
 | `guard-task-scope` | PreToolUse (edits) | Blocks a task file with no recorded request or fewer than two real criteria |
 | `guard-agent-scope` | PreToolUse (edits) | Advisory only: the payload names no calling subagent, so it nudges and cannot block |
 | `specs-reminder` | PostToolUse | Reminds after the fact |
-| `graph-stale` | PostToolUse | Refreshes the harness graph on a `.claude/` edit and names a new cross-module import; never blocks |
+| `graph-stale` | PostToolUse | Opt-in, ships parked until `/code-graph` enables it. Refreshes the harness graph on a `.claude/` edit and names a new cross-module import; never blocks |
 | `agent-history` | SubagentStop | Records subagent history; observational |
 | `hooks_strict` guards | various | Opt-in: large files, egress, unpinned dependencies, secrets in prompts and output, config changes, evidence-free "done". See `.claude/hooks/README.md` |
 | `settings.json` `permissions.deny` | Every tool call | Blocks force push, `rm -rf`, prod deploy, secret reads, DB reset (prefix match) |

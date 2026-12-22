@@ -17,12 +17,13 @@ goes stale. The commands below handle that drift.
 ## The commands at a glance
 
 Nine ship into every bootstrapped repo (`/code-graph` only with the code purpose). Two more arrive
-with a `spec-builder` spec set.
+with a `spec-builder` spec set. Two further commands exist only behind an opt-in flag: [`/gates`](#gates)
+(flag `ci`) and `/board-sync` (flag `gh_sync`).
 
 | Command | Use it when | Changes |
 |---|---|---|
 | [`/board-audit`](#board-audit) | Task status feels stale, after a crash or a long gap, before a release | Nothing - reports only |
-| [`/code-graph`](#code-graph) | `code-graph.py --check` fails, or a task crosses a module line | The committed module map |
+| [`/code-graph`](#code-graph) | You want a module map, `code-graph.py --check` fails, or a task crosses a module line | The committed module map |
 | [`/docs-graph`](#docs-graph) | After a spec edit, to find orphan or dead IDs | `.claude/state/docs-graph.json` only |
 | [`/harness-tune`](#harness-tune) | The run record shows friction: a guard misfires, a gate finds nothing, a cap is hit, deploy trust changed | Up to four dials, each proved by a check |
 | [`/harness-toggle`](#harness-toggle) | One rule, command, hook or seat does not fit this repo and should be off, reversibly | `.claude/disabled.json` and the moved file |
@@ -32,6 +33,7 @@ with a `spec-builder` spec set.
 | [`/harness-update`](#harness-update) | A new skill version, a new module, a flag change, a seat to add or retire | Re-scaffolds; your edits come back as `CONFLICT` |
 | [`/spec-ingest`](#spec-ingest) | A new source (notes, a transcript, a found document) must be folded into the specs | Spec sections and their ripples |
 | [`/spec-retract`](#spec-retract) | A source the specs were built from proves wrong or superseded | Withdraws IDs or turns them into `OI-nn` |
+| [`/gates`](#gates) (flag `ci`) | Run the CI gates locally, or check that each can still fail | Nothing, unless you then edit `.claude/gates.json` |
 
 Installed as a plugin, `harness-bootstrap` also exposes the eight harness commands other than
 `/new-skill` as `/harness-bootstrap:<command>`. Those copies carry no project values: they read the
@@ -54,6 +56,7 @@ flowchart LR
     S6["Task status looks stale"]
     S7["Boundary map is stale"]
     S8["An FR has no task"]
+    S9["A CI gate is DEAD or RED"]
 
     TUNE["/harness-tune"]
     TOG["/harness-toggle"]
@@ -61,6 +64,7 @@ flowchart LR
     BOARD["/board-audit"]
     CG["/code-graph"]
     DG["/docs-graph"]
+    GATES["/gates prove"]
 
     S2 --> TUNE
     S3 --> TUNE
@@ -71,14 +75,15 @@ flowchart LR
     S6 --> BOARD
     S7 --> CG
     S8 --> DG
+    S9 --> GATES
 
     classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
     classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
     classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
 
-    class S1,S2,S3,S4,S5,S6,S7,S8 hum
+    class S1,S2,S3,S4,S5,S6,S7,S8,S9 hum
     class TUNE,PERM mod
-    class TOG,BOARD,CG,DG det
+    class TOG,BOARD,CG,DG,GATES det
 ```
 
 A guard that blocks legitimate work is a list problem first: `/harness-tune` narrows the deny or
@@ -111,6 +116,7 @@ flowchart LR
     W3 --> UPD
     W4 --> UPD
     SY["Toggle Projects sync"] --> TUNE
+    CI["Add or remove CI gates"] --> TUNE
     W5 --> TUNE
     W8 --> ING
     W9 --> RET
@@ -122,7 +128,7 @@ flowchart LR
     classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
     classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
 
-    class SY,W1,W2,W3,W4,W5,W6,W7,W8,W9 hum
+    class SY,CI,W1,W2,W3,W4,W5,W6,W7,W8,W9 hum
     class UPD,TUNE,WIRE,NEW,ING,RET mod
 ```
 
@@ -160,15 +166,20 @@ Next: reconcile TASK-014 first, it blocks the master-plan row above it.
 ### `/code-graph`
 
 **Does.** Maintains the module-boundary map, which answers one question: does the code import across
-a module line nobody agreed to? Two files:
+a module line nobody agreed to? The map is built on request, and only where it has something to say: a
+build writes nothing, says why and exits 0 unless the repo declares at least 2 modules (a workspace
+manifest, or a `code-map.json` at the root) and has at least 1 cross-module edge, or `code-map.json`
+declares a boundary policy. `--force` writes it anyway. With no map, every mode exits 0. Two files:
 
 - `docs/context/code-graph.md`, **committed** - one row per module (owner, depends on, used by). That
   list *is* the set of allowed cross-module edges.
 - `.claude/state/code-graph.json`, gitignored - modules, files, edges with counts and owners, read by
   `guard-agent-scope`, `/new-task` and the harness graph.
 
-The non-blocking `graph-stale` hook names an unlisted cross-module import on the edit that adds it, and
-`code-graph.py --check` exits 1 on one (run it in review or CI). Ships with the code purpose.
+The non-blocking `graph-stale` hook names an unlisted cross-module import on the edit that adds it. It
+ships parked in `.claude/disabled/hooks/`, so a repo with no map pays nothing per edit; once a map
+exists, `/code-graph` turns it on. `code-graph.py --check` exits 1 on an unlisted import (run it in
+review or CI). The command ships with the code purpose.
 
 **Use it** when `--check` fails, before dispatching a task that crosses a module line, or to answer
 "what else uses this module" without reading the whole tree.
@@ -194,7 +205,9 @@ changing the file contract. A rebuild refreshes the harness graph, since module 
 
 **Does.** Checks documentation traceability: which document defines each requirement, decision or
 task ID, which documents cite it, and which IDs are orphans. It prints the counts and the orphan list
-and writes `.claude/state/docs-graph.json`. It writes no Markdown and is not rebuilt automatically.
+and writes `.claude/state/docs-graph.json`. It writes no Markdown and is not rebuilt automatically. When
+`docs/` holds no requirement ID there is nothing to trace: it writes nothing, says why and exits 0
+(`--force` writes anyway).
 
 **Use it** after a spec edit, when `spec-guardian` checks a diff's claimed IDs, or to list
 requirements nothing schedules yet.
@@ -227,7 +240,7 @@ proved. Evidence (a missing source is a line in the report, not a stop):
 - **Recorded intent** - `tool-changelog.md` and `.claude/disabled.json`. A recorded decision is never
   undone silently.
 
-**The seven dials, and only these:**
+**The dials, and only these** (seven tune; two more switch an opt-in, and only when you ask):
 
 | Dial | Where it lives |
 |---|---|
@@ -238,6 +251,10 @@ proved. Evidence (a missing source is a line in the report, not a stop):
 | Model and effort | a seat's `effort:`, or its tier in `model-tiers.md` and then its `model:` |
 | Review gates | the triggers `verify-plan.py` reads from `.claude/verify-map.json` |
 | History detail | `.claude/state/history-level` |
+| GitHub Projects sync (only when asked) | the `gh_sync` flags in `vars.json`, then a re-scaffold or a prune |
+| Pipeline and gates (only when asked) | the `ci` and `ci_*` flags in `vars.json`, then a re-scaffold or a prune |
+
+The plugin copy, `/harness-bootstrap:harness-tune`, has the first seven.
 
 With no evidence it proposes nothing; "nothing to tune" is a result, with the numbers that show it.
 An argument such as `/harness-tune cost` weights the evidence but never skips the read.
@@ -257,6 +274,22 @@ its hook; a seat, cap, model or effort edit goes through `harness-graph.py`; a g
 `verify-plan.py --files`. A failing check reverts that one change. It ends with `harness-check.py`
 (exit 0 required) and one `tool-changelog.md` entry per change.
 
+**Turning the gates on or off.** On, it asks the intake question
+([12b](QUESTIONNAIRES.md#pipeline-and-gates-12b)) and its follow-ups, adds the flags to `vars.json`
+and re-scaffolds; the run ends by proving every gate, and a DEAD one stops it. An existing pipeline
+file is a `CONFLICT` whose jobs you merge by hand. Off, it removes the flags and runs
+`scaffold.py --prune` with them; a gate file you edited is kept and named for you to delete.
+
+**What tests a change gets.** `verify-plan.py` prints `tests-affected`: the tests the changed paths map
+to, through `affected_cmd` (the stack's own affected-test command), then `test_map` with `test_cmd`,
+then the code map, all set in `.claude/verify-map.json` except the map itself. A test file in the diff
+always runs. A path nothing maps falls back to the full suite, as do a Guarded change, more than 3
+changed modules and the PR gate (`--pr`).
+
+```json
+{"test_map": {"src/pricing/**": ["tests/pricing/**"]}, "test_cmd": "pytest {tests}"}
+```
+
 **Refuses** to remove a review gate entirely (it can only narrow what triggers it), to drop a deny
 entry without naming its replacement, and to edit hook logic. Raising a cap, or history to `full`
 (whole prompts, PII included, on disk), states its cost.
@@ -273,10 +306,7 @@ when a re-scaffold or a merge brought back something the team had disabled (`har
 
 ```text
 python .claude/scripts/harness-toggle.py disable hook/protect-adr --yes --reason "no docs/adr/ yet"
-  moved .claude/hooks/protect-adr.sh -> .claude/disabled/hooks/protect-adr.sh
-  removed settings.json PreToolUse registration
-  recorded in .claude/disabled.json
-  regenerated harness-graph.json + harness-graph.html
+disabled hook/protect-adr (1 registration(s) removed)
 ```
 
 **Safety tiers, enforced by the script:**
@@ -359,6 +389,26 @@ Evidence it recurs: 4 release-note rewrites in the session logs. Create it? [yes
 behind (it costs its description in every session). Removing a skill is also its job: unwire, delete,
 record why. Refusing to create one is a normal outcome.
 
+## Pipeline gates (flag `ci`)
+
+### `/gates`
+
+**Does.** Runs the gates CI runs, written once in `.claude/gates.json` and executed by
+`.claude/scripts/gates.py`. `/gates` (or `run`) runs them, `changed <ref>` runs only the gates whose
+paths cover a file changed since that ref, and `prove` runs each gate on the tree and then with its
+known-bad fixture planted.
+
+| Verdict | Meaning |
+|---|---|
+| `PROVEN` | Passes on the tree and fails on the plant |
+| `DEAD` | Passed with the defect planted: fix the command, its `cwd` or the plant path |
+| `RED` | Already fails on the clean tree: fix the tree or the gate first |
+| `SKIP` | The tool or project file is missing here, which is not a pass |
+
+After editing `.claude/gates.json`, run `gates.py check` (every stack still has a CI job) and `prove`
+again. Never weaken a gate to make it pass without your own say-so and a `tool-changelog.md` line.
+Presets per stack: [`gate-presets.md`](../harness-bootstrap/reference/gate-presets.md).
+
 ## Re-sync: structural change
 
 ### `/harness-update`
@@ -407,6 +457,10 @@ against it:
 - a restated fact is skipped and the corroboration noted;
 - a statement for a section the project never selected becomes a finding.
 
+It reads the recorded answers first (`spec-check.py --elicitation`), so a source that contradicts an
+answer is a conflict, and it ends with `spec-check.py --impact HEAD`: the FRs whose content moved, with
+the criteria, tasks and tests that cite them.
+
 ```text
 /spec-ingest meeting-notes-2026-08-12.txt
 Mapped 6 statements: 2 to 05, 1 to 07, 3 to 03.
@@ -424,7 +478,8 @@ ID, or to let the raw source replace the spec.
 
 **Does.** Removes or corrects what a source put into the specs:
 `/spec-retract <source-name | ID | quoted-claim>`. It shows the blast radius first (sections, citing
-documents from `docs-graph.json`, tasks), then fixes a wrong value in place, and turns a claim left
+documents from `docs-graph.json` where it has been built, tasks; `spec-check.py --impact HEAD` lists
+what the change touched), then fixes a wrong value in place, and turns a claim left
 with no source into an open issue (`OI-nn`) rather than deleting it - a silently deleted requirement
 looks like one that never existed.
 

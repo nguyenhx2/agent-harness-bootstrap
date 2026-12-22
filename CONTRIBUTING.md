@@ -47,9 +47,15 @@ py -3.13 harness-bootstrap/scripts/port.py --self-test  # the Cursor/Codex adapt
 CI runs more than these four, and each is stdlib Python you can run locally: `check_workflows.py
 --require` (no `${{ }}` expression inside a `run:` block, only a tag push may publish),
 `check_sections.py`, `check_media.py` (renders pinned in `video/RENDERED.json`),
-`check_gh_sync_absent.py` (a harness scaffolded without `gh_sync` carries none of the sync),
-`build_plugins.py --check` (the generated `plugins/` tree and the shared scaffold engine copies
-match their sources) and `validate_release.py`. `scripts/measure_context.py` prints what a generated
+`check_gh_sync_absent.py` and `check_ci_absent.py` (a harness scaffolded without `gh_sync` or `ci`
+carries none of it), `check_gates_prove.py` (every generated CI gate goes red on its planted defect;
+a stack whose tools you do not have is a named SKIP), `check_integration.py` (every scaffold
+combination hangs together), `check_js.py`, `check_svg.py`, `check_id_table.py`, `check_spec_cli.py`,
+`build_wiki.py`, `make_icons.py --check`, `build_plugins.py --check` (the generated `plugins/` tree
+and the shared scaffold engine copies match their sources) and `validate_release.py`. It also runs
+spec-builder's checks (`spec-builder/evals/golden_eval.py`, `spec-builder/evals/test_spec_check.py`)
+and the `--self-test` of `ci_scope.py`, `spec-check.py`, `route_sources.py`, `docs-graph.py`,
+`gates.py` and `gh-sync.py`. `scripts/measure_context.py` prints what a generated
 harness loads at session start; its figures are gated by `check_numbers.py`.
 
 The hooks also run on the oldest shells they claim: CI proves them on bash 3.2, on Windows
