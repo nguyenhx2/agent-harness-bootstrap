@@ -22,7 +22,7 @@ card in this system, no gradient, no glass, and no shadow.
 ## The argument
 
 The page leads with the idea - give an AI agent a repo it can actually understand, and a harness
-it cannot escape - and lets the intro clip carry it before anything is explained. Then it earns
+that sets its direction - and lets the intro clip carry it before anything is explained. Then it earns
 the claim, mechanism first, and only then asks the visitor to install:
 
 1. **The idea, in one clip** - `00-intro.mp4` inline, with a link to the intro's own page at `/video/`.
@@ -85,11 +85,10 @@ Every surface paints its background explicitly, so the page holds on any host.
 | `--night-lit` | `#1b2c5c` | same | an action under the pointer, on the night |
 | `--on-night` | `#eef1fb` | same | the claim and the actions on the night |
 | `--on-night-2` | `#c9d4e2` | same | the lede on the night |
-| `--block-night` | `#ff8f74` | same | the refusal word in the headline |
 
 Two laws hold the world together. Inside a plate, gold means a live signal and coral means a
 refusal; nothing else may use either. The key visual's plate carries no signals: its gold is part of
-the picture, and its only coral is the refusal word in the headline. Outside a plate, the field
+the picture, and its gold phrase in the headline is the claim itself. Outside a plate, the field
 colour is the only accent.
 
 Every text pair clears WCAG AA against its own ground (lowest measured: 4.9:1, `--ink-3` on

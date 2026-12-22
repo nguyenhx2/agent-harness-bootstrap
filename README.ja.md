@@ -2,7 +2,7 @@
   <img src="docs/assets/readme-banner.ja.png" alt="Agent Harness Bootstrap - AIエージェントが自律的かつ安全に動くための枠組み" width="100%">
 </p>
 
-<p align="center"><b>AIエージェントに、本当に理解できるリポジトリと、抜け出せないハーネスを与える。</b></p>
+<p align="center"><b>AIエージェントに、本当に理解できるリポジトリと、正しい方向へ導くハーネスを与える。</b></p>
 
 <p align="center"><a href="README.md">English</a> · <b>日本語</b></p>
 
