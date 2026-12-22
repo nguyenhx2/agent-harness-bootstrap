@@ -52,28 +52,74 @@ pub fn read() -> Dev {
 }
 
 /// Show `page` in its preset `state`. Returns false when there is no such preset.
+///
+/// Besides the page presets of hv-core:
+/// - `detail:<state>` opens that detail view in the pane beside the harness graph, with its node
+///   selected;
+/// - `harness:toggle` / `harness:toggle-hard` open the disable confirmation over a selected node;
+/// - `dialog:<name>` opens a dialog filled as a user would see it: `repo` (recent repositories),
+///   `confirm` (a hard toggle with its typed phrase), `op-plan` (a planned operation), `op-run`
+///   (a finished run's output) and `update` (an offered update).
 pub fn apply_preset(ui: &AppWindow, st: &mut UiState, page: &str, state: &str) -> bool {
     if page == "dialog" {
-        if state == "repo" {
-            let recent = ["/home/user/work/example-repo", "/home/user/work/docs-site"];
-            st.recent.sync(recent.iter().map(s).collect());
-            ui.global::<RepoDialogState>().set_recent(st.recent.model());
-            let shown: Vec<_> = recent.iter().map(txt).collect();
-            ui.global::<RepoDialogState>().set_recent_shown(slint::ModelRc::new(slint::VecModel::from(shown)));
+        let (page, state, open) = match state {
+            "confirm" => ("harness", "toggle-hard", None),
+            "op-plan" => ("operations", "plan", None),
+            "op-run" => ("operations", "done", Some("op-run")),
+            "update" => ("about", "available", Some("update")),
+            _ => {
+                if state == "repo" {
+                    let recent = ["/home/user/work/example-repo", "/home/user/work/docs-site"];
+                    st.recent.sync(recent.iter().map(s).collect());
+                    ui.global::<RepoDialogState>().set_recent(st.recent.model());
+                    let shown: Vec<_> = recent.iter().map(txt).collect();
+                    ui.global::<RepoDialogState>().set_recent_shown(slint::ModelRc::new(slint::VecModel::from(shown)));
+                }
+                ui.global::<Dialogs>().set_open(s(state));
+                return true;
+            }
+        };
+        let ok = apply_preset(ui, st, page, state);
+        if let Some(open) = open {
+            ui.global::<Dialogs>().set_open(s(open));
         }
-        ui.global::<Dialogs>().set_open(s(state));
-        return true;
+        return ok;
     }
-    let graph = if page == "harness" && state == "toggle" { "selected" } else { state };
-    let Some(mut views) = hv_core::view::preset(page, graph) else { return false };
+    let toggle = match (page, state) {
+        ("harness", "toggle") => Some("toggle-soft"),
+        ("harness", "toggle-hard") => Some("toggle-hard"),
+        _ => None,
+    };
+    let graph = if toggle.is_some() { "selected" } else { state };
+    let Some(mut views) = (if page == "detail" {
+        // The pane beside the graph: the harness in its normal preset, the detail state over it.
+        let mut v = hv_core::view::preset("harness", "normal").unwrap_or_default();
+        hv_core::view::preset("detail", state).map(|d| {
+            v.extend(d);
+            v
+        })
+    } else {
+        hv_core::view::preset(page, graph)
+    }) else {
+        return false;
+    };
     // `harness:selected`: the graph with a node selected and the detail pane open beside it;
     // `harness:toggle`: the same with the disable confirmation open over it.
-    let selected = (page == "harness" && matches!(state, "selected" | "toggle")).then_some("agent:app-dev");
+    let mut selected = (page == "harness" && (state == "selected" || toggle.is_some())).then(|| "agent:app-dev".to_string());
     if selected.is_some() {
         views.extend(hv_core::view::preset("detail", "normal").unwrap_or_default());
     }
-    if page == "harness" && state == "toggle" {
-        views.extend(hv_core::view::preset("editors", "toggle-soft").unwrap_or_default());
+    if page == "detail" {
+        // The detail view's node; a state without one (loading, error, unselected) is shown in
+        // the pane beside the fixture's agent, as it would be while that node loads or fails.
+        let id = views.iter().find_map(|b| match b {
+            hv_core::view::Built::Detail(d) if !d.id.is_empty() => Some(d.id.clone()),
+            _ => None,
+        });
+        selected = Some(id.unwrap_or_else(|| "agent:app-dev".to_string()));
+    }
+    if let Some(t) = toggle {
+        views.extend(hv_core::view::preset("editors", t).unwrap_or_default());
     }
     let id = match page {
         "detail" | "editors" => PageId::Harness,
@@ -92,10 +138,19 @@ pub fn apply_preset(ui: &AppWindow, st: &mut UiState, page: &str, state: &str) -
     }
     crate::pages::apply(ui, st, u64::MAX, views);
     if let Some(id) = selected {
-        ui.global::<Selection>().set_node(s(id));
+        ui.global::<Selection>().set_node(s(&id));
+        // The graph's own selection: the pane shows only beside a selected node.
+        ui.global::<HarnessState>().set_selected(s(&id));
+    }
+    if selected_pane(page, state, toggle) {
         ui.global::<HarnessState>().set_pane_open(true);
     }
     true
+}
+
+/// Whether the preset shows the detail pane.
+fn selected_pane(page: &str, state: &str, toggle: Option<&str>) -> bool {
+    page == "detail" || (page == "harness" && (state == "selected" || toggle.is_some()))
 }
 
 /// Write the window to `out` once it has been drawn, then quit.
