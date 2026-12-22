@@ -28,19 +28,32 @@ suits you. Nothing needs Python, Node or any runtime install.
 
 ### 1. Download a prebuilt build (no toolchain)
 
-Every release attaches one archive per platform, each built on that platform's
-own runner:
+Every release attaches these, each built and started on that platform's own
+runner:
 
 | Platform | Asset |
 |---|---|
+| Windows x86_64, installer | `harness-view-<version>-x86_64-pc-windows-msvc-setup.exe` |
 | Windows x86_64 | `harness-view-<version>-x86_64-pc-windows-msvc.zip` |
 | macOS Apple Silicon | `harness-view-<version>-aarch64-apple-darwin.tar.gz` |
 | macOS Intel | `harness-view-<version>-x86_64-apple-darwin.tar.gz` |
 | Linux x86_64 | `harness-view-<version>-x86_64-unknown-linux-gnu.tar.gz` |
+| Any of them, [portable](#portable-copy) | the archive's name ending in `-portable` |
 
 Each archive contains `harness-view` (the command line), `harness-view-app` (the
-window), this README and `THIRD-PARTY.md`, and a `.sha256` sits beside it on the
-release page.
+window), this README, `SCHEMA.md`, `LICENSE`, `THIRD-PARTY.md` and `VERSION`. Every
+download is listed in `SHA256SUMS` and in the signed `manifest.json` on the release
+page.
+
+**The Windows installer** needs no administrator rights. It installs both programs
+into `%LOCALAPPDATA%\Programs\harness-view` with a Start menu entry, and puts that
+folder on your PATH only if you tick the box. The app updates itself there like any
+other copy, and a newer installer upgrades it in place, whichever way it got its
+current version; an installer older than the installed version changes nothing and
+says so. After a self-update, the Windows list of installed apps still shows the
+version the installer wrote; About shows the one that runs. Uninstalling removes the
+programs, the PATH entry and what updates left behind, and never your settings, which
+stay in `%LOCALAPPDATA%\harness-view`.
 
 Windows (PowerShell):
 
@@ -58,9 +71,63 @@ cd harness-view-<version>-x86_64-unknown-linux-gnu
 ./harness-view-app ~/projects/my-repo
 ```
 
-On macOS the binary is unsigned, so Gatekeeper quarantines a downloaded file.
-Clear it once with `xattr -d com.apple.quarantine ./harness-view-app ./harness-view`,
-or build from source instead.
+#### The first start: Windows and macOS warn
+
+**The programs and the installer are not code-signed by a certificate Windows
+trusts, and not notarised by Apple.** Both systems therefore warn about them, and the
+warning is correct: the system cannot tell who made the file. Check the download
+first (below), or build from source instead.
+
+- **Windows.** SmartScreen shows "Windows protected your PC" for a file downloaded
+  with a browser: choose **More info**, then **Run anyway**. Where Smart App Control
+  is on, Windows may block unsigned programs with no way to allow a single one.
+- **macOS.** Gatekeeper refuses the first start of a file downloaded with a browser.
+  Either open **System Settings > Privacy & Security** after the refusal and choose
+  **Open Anyway** for each program (Control-click no longer skips the check since
+  macOS 15), or clear the mark in the unpacked folder:
+  `xattr -d com.apple.quarantine ./harness-view-app ./harness-view`. The Apple
+  silicon programs carry only the ad-hoc signature that system needs to run them at
+  all; it does not say who made them.
+
+**Check a download by hand.** The release's `manifest.json` lists the size and SHA-256
+of every download and is signed with the project's release key. With
+[minisign](https://jedisct1.github.io/minisign/):
+
+```
+minisign -Vm manifest.json -P RWSCdi5ohOiHzi32Z4WzXDLAPPyHrl5G3PIe/tma6lPoV7QWc0t243GD
+```
+
+Then compare the file's SHA-256 with its entry in `manifest.json`: `Get-FileHash <file>`
+on Windows, `shasum -a 256 <file>` on macOS, `sha256sum <file>` on Linux. `SHA256SUMS`
+lists the same values but is not signed. The app's own updates run this check by
+themselves.
+
+#### Portable copy
+
+A download whose name ends in `-portable` keeps everything beside the program: its
+settings, log, caches, activity data and update state go into the folder
+`harness-view-data` next to it, and nothing is written to your user folder. What it
+reads is the same as ever: the repositories you open, and Claude Code's own folder
+(`~/.claude`) when you turn the activity view on.
+
+- **Use it**: unpack it somewhere you can write (a USB drive, a folder in your home)
+  and start `harness-view-app` from there. Settings shows **Portable copy: Yes** and
+  the full path of the data folder.
+- **Move it**: close the app and copy the whole folder, `harness-view-data` included,
+  to the other machine. It must be the same system and processor as the download; for
+  another one, unpack that system's portable download and copy `harness-view-data`
+  into it. Recently opened repositories are remembered by their full path, so one that
+  sits elsewhere on the new machine has to be opened again.
+- **Update it** in the app or with `harness-view update --apply`. An update keeps the
+  mode it finds: a portable copy keeps its marker and its data, and an ordinary or
+  installed copy never becomes portable.
+- **What decides it** is the file `harness-view.portable` beside the programs. Add an
+  empty file of that name to make an unpacked copy portable, or delete it to go back
+  to your user folder; the data already saved is not moved. `HV_HOME`, when set, names
+  the data folder whatever the copy is.
+- **If the folder cannot be written** the app says so at the top of the window, and
+  `harness-view update` stops with the same message. Nothing is saved then, and
+  nothing is written to your user folder instead.
 
 ### 2. Open the app
 

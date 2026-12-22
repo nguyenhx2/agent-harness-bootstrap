@@ -86,7 +86,8 @@ reaches the user.
 6. **CI publishes.** The `release` workflow re-runs the eval, the benchmark, `package.py --check`
    and `validate_release.py X.Y.Z`, builds the zips, generates the body with
    `release_notes.py X.Y.Z` (each CHANGELOG's section becomes its own block), and publishes. The
-   `binaries` job then builds and attaches the `harness-view` executables, the `manifest` job
+   `binaries` job then builds the `harness-view` programs, packs a plain and a portable archive per
+   target and the Windows installer, and starts each of them; the `manifest` job
    writes and checks `manifest.json`, and the `sign` job signs it with the release key (see
    [The update manifest](#the-update-manifest)).
 7. **Check what was published**: `gh release view vX.Y.Z --json assets -q '.assets[].name'`. A
@@ -107,7 +108,10 @@ reaches the user.
 | A re-run does not fail on an existing release | `gh release edit` and `gh release upload --clobber` |
 | The application icons are complete | `make_icons.py --check` (`eval.yml`) |
 | No em dashes in the notes | convention, checked in review |
-| `manifest.json` lists every target's archive and both skill zips, with size and SHA-256 | `hv-release manifest` in the `manifest` job; refuses a missing target |
+| `manifest.json` lists every download with size and SHA-256: each target's plain and portable archive, the installer, every zip | `hv-release manifest` in the `manifest` job; refuses a missing or an unknown file |
+| What is published, what the signed manifest lists and what `SHA256SUMS` lists are the same set | `check_release_assets.py`, in the `manifest` job (dry runs too) and again in `publish` before anything is uploaded |
+| Every app archive starts from the unpacked copy, and only the portable one keeps its data beside it | `package_app.py --check` in the `binaries` job and on three systems in `eval.yml` |
+| The Windows installer is per user, deletes only its own files, and survives install, upgrade, a refused downgrade and uninstall | `check_installer.py`: the script on every push (`eval.yml`), the compiled installer in the `binaries` job and the Windows leg of `eval.yml` |
 | Every app archive holds both executables and nothing the updater refuses | `hv-release verify --dir` runs the client's own archive rules on each one |
 | The withdrawn list never drops a version the last published manifest withdrew | `hv-release manifest --previous` |
 | The manifest is signed and the shipped app can verify it | `hv-release sign` in the `sign` job, then `hv-release verify` with the key compiled into `hv-core` |
@@ -136,9 +140,25 @@ GitHub's asset digests, the `.sha256` files and the release notes are never cons
   it runs the `hv-release` the `manifest` job built, passes the two secrets to the one sign step,
   and verifies the result with the public keys compiled into `hv-core`.
 
-`publish` needs `sign`, so a release whose manifest is missing a target, holds an archive the
+`publish` needs `sign`, so a release whose manifest is missing a download, holds an archive the
 updater would refuse, drops a withdrawn version, is not signed, or does not verify under the key
 compiled into the app is never published.
+
+### What a release holds for harness-view
+
+| Asset | Manifest kind | Who installs it |
+|---|---|---|
+| `harness-view-X.Y.Z-<target>.zip` or `.tar.gz`, four targets | `app` | the self-update, or a person |
+| the same name ending in `-portable`, four targets | `portable` | a person; the self-update never picks it |
+| `harness-view-X.Y.Z-x86_64-pc-windows-msvc-setup.exe` | `installer` | a person |
+
+The programs and the installer are not code-signed for Windows and not notarised by Apple; the
+tool's README tells the user what each system shows. The installer is compiled by the Inno Setup
+that the `windows-2025` runner image carries; nothing installs it. When a new image drops it or
+moves to version 7, the build fails with a message rather than producing a different installer.
+
+To rehearse all of it, start the `release` workflow by hand with a version: it builds, packs,
+installs and uninstalls, and lays out the release folder, and it signs only with a throwaway key.
 
 ### The signing key
 

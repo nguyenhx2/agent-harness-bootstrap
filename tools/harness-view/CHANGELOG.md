@@ -9,6 +9,24 @@ that number, so the binary can never report a version the release does not carry
 
 ## [Unreleased] - 2.0.0
 
+### Added: installer and portable copy
+
+- **A Windows installer** (`...-setup.exe`), per user, with no administrator rights: a Start menu
+  entry, PATH only when ticked, and an uninstall that keeps your settings. The self-update and a
+  newer installer both upgrade the same folder; an older installer changes nothing.
+- **A portable download for every platform** (`...-portable`): settings, log, caches and update
+  state stay in `harness-view-data` beside the program and nothing goes to the user folder. An
+  update keeps the mode of the copy it updates. Settings shows the mode and the full data path, and
+  a folder that cannot be written is reported on every page instead of falling back.
+- **Every download is in the signed `manifest.json` and in `SHA256SUMS`**, the installer and the
+  unversioned zips included.
+
+### Fixed
+
+- **The update dialog spread the release notes over blank gaps** when they were shorter than its
+  scroll area, and kept the changelog's own line breaks inside a paragraph.
+- **The archives lacked `LICENSE` and `THIRD-PARTY.md`**, which the README said they hold.
+
 ### Removed: `harness-view serve` (migration)
 
 `serve`, the local web page and everything behind it are gone (ADR 0008). Read this first if you

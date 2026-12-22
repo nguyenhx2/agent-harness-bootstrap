@@ -106,6 +106,14 @@ now, with Windows code signing and Apple notarisation later.
   copy, and requires the installed copy to be byte-identical and still starting afterwards.
   Disabling the signature check fails three of its tests and the `hv-release` test.
 
+## Note (slice F1, 2026-12-22): more kinds in the manifest
+
+Point 1 names two kinds. There are five: `app` and `skill`, which the client installs, and
+`portable`, `installer` and `bundle`, which it never does; they are listed so that every published
+download has a signed digest to check by hand. The app archive for a target is still the only thing
+an update installs, and check 8 refuses the portable marker in it (ADR 0010 point 11). In a portable
+copy the updater's work folder (`state.json`, `update.lock`) is in `harness-view-data/update/`.
+
 ## Note (slice C2, 2026-12-22): skills
 
 - **Where.** `hv-core/src/skills.rs` searches Claude Code (`<repo>/.claude/skills`,
