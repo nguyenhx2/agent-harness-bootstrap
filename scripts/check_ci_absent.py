@@ -51,7 +51,8 @@ from check_integration import CI_VARS
 # Every other opt-in at once, in two rosters: a sentence inside a file or a block that only ships
 # with `tests` or `solo_review` leaks just as much, and the bare profiles never render it.
 FULL = ("purpose_code", "ui", "db", "db_engineer", "db_seeder", "ai", "tdd", "ddd", "tests", "unit",
-        "e2e", "long", "merge_gate", "terse", "rtk", "hooks_strict", "gh_sync", "gh_sync_ci")
+        "e2e", "long", "team_pack", "merge_gate", "terse", "rtk", "hooks_strict", "gh_sync",
+        "gh_sync_ci")
 OFF = (*((prof, (prof,)) for prof in PROFILES), ("everything else on", FULL),
        ("solo, mixed purposes", ("purpose_code", "purpose_docs", "solo_review", "tests", "unit",
                                  "deploy_ask", "light", "audit")))
@@ -82,9 +83,11 @@ CI_RE = re.compile(
 TUNE = ".claude/commands/harness-tune.md"
 DIAL = "9. **Pipeline and gates**"
 ROWS = ("| gates on", "| gates off")
-# Lines that name the same tools for another purpose and shipped before the gates did: the
-# reviewer's list of scanners, and the infrastructure paths verify-plan.py classifies.
+# Lines that name the same tools for another purpose: the reviewer's list of scanners, the
+# infrastructure paths verify-plan.py classifies, and the path glob that loads ci.md for whatever
+# pipeline file the repository already has.
 PREDATES = {".claude/review/security-review.md": ("| Semgrep |", "| Gitleaks / TruffleHog |"),
+            ".claude/rules/ci.md": ('- ".gitlab-ci.yml"',),
             ".claude/scripts/verify-plan.py": ('r"\\.gitlab-ci\\.yml|azure-pipelines',)}
 CATALOG = ".claude/scripts/harness-check.py"   # lists every command the skill can ship
 
@@ -345,7 +348,9 @@ def self_test(work: pathlib.Path) -> list[str]:
         a, t = d / "assets", d / "off"
         shutil.copytree(ASSETS, a)
         change(a)
-        scaffold(a, t, list(FULL))
+        rc, log = scaffold(a, t, list(FULL))
+        if not (t / ".claude").is_dir():  # refused flags write nothing: no mutant to look at
+            raise RuntimeError(f"the self-test scaffold exited {rc}: {log[-300:]}")
         return t
 
     def append(rel: str, line: str):

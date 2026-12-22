@@ -59,6 +59,7 @@ RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("eval/*", ("guardrails", "parity")),           # parity loads the eval's scaffold vars
     ("benchmark/*", ("guardrails",)),
     ("scripts/check_integration.py", ("guardrails",)),
+    ("scripts/check_roster.py", ("guardrails",)),
     ("tools/harness-view/*.md", ()),                # the viewer's README, SCHEMA, CHANGELOG
     ("tools/harness-view/*", ("rust", "parity")),
     ("scripts/check_graph_parity.py", ("parity",)),

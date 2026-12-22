@@ -96,9 +96,9 @@ def roster_counts() -> dict[frozenset, int]:
 
     Only flag sets the scaffolder would accept are counted, and each is counted as the scaffolder
     acts on it: `validate_flags` refuses a contradictory set (a code-only flag with no code
-    purpose, `unit` without `tests`), and `effective_flags` adds the default purpose and the
-    derived `checker`. Counting raw combinations reported a one-seat minimum - the empty set with
-    no purpose at all, which no real run can produce.
+    purpose, `unit` without `tests`), and `effective_flags` adds the default purpose, the derived
+    `checker` and the merged reviewer. Counting raw combinations would report a zero-seat
+    minimum - the empty set with no purpose at all, which no real run can produce.
     """
     import itertools
 
@@ -169,9 +169,9 @@ def flag_sync() -> list[str]:
     # Each source states the set once, in its own shape. Search the enumeration rather than the
     # whole file: a flag mentioned in passing elsewhere is not the same as being on the list.
     sources = {
-        "manifest.json _comment": window(comment, "Flags:", 800),
-        "SKILL.md": window(skill, "Flags gate conditional assets", 700),
-        "intake.md": window(intake, "Flags are exactly:", 520),
+        "manifest.json _comment": window(comment, "Flags:", 1000),
+        "SKILL.md": window(skill, "Flags gate conditional assets", 800),
+        "intake.md": window(intake, "Flags are exactly:", 600),
     }
 
     problems = []
@@ -643,9 +643,9 @@ def self_test(c: dict[str, int]) -> list[str]:
         lines["media " + n] = probe
     dead = []
     # roster_range is a computation, not a pattern, so it proves itself differently: every purpose
-    # a real run can scaffold fields at least one working seat beside the orchestrator. A minimum
-    # of 1 means it counted a flag set the scaffolder refuses or never produces.
-    if c["roster_min"] < 2:
+    # a real run can scaffold fields at least one seat, the independent check of its work. A
+    # minimum of 0 means it counted a flag set the scaffolder refuses or never produces.
+    if c["roster_min"] < 1:
         dead.append(f"roster_range: minimum {c['roster_min']} counts a flag set no real run "
                     "produces - it must expand flags the way scaffold.py does")
     sys.path.insert(0, str(ROOT / "harness-bootstrap" / "scripts"))

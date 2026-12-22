@@ -89,7 +89,7 @@ HARNESS_VARS = {
         "TEST_GLOBS": '"tests/**/*.py"', "HOOK_RUNNER": "bash", "HOOK_EXT": "sh",
         "PII_OR_DATA": "customer names on invoices",
         "ROUTING_TABLE": "| Work | Agent |\n|---|---|\n| src/invoicer/** | invoicer-dev |\n"
-                         "| tests/** | qa-test |",
+                         "| tests/** | invoicer-dev |",
         "AGENT_ROSTER_TABLE": "| Agent | Model |\n|---|---|\n| orchestrator | opus |\n"
                               "| invoicer-dev | sonnet |\n| qa-test | haiku |\n"
                               "| code-reviewer | sonnet |",

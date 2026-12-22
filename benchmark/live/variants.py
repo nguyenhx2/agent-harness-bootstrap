@@ -29,7 +29,9 @@ OVERLAY = HERE / "variants" / "fold"
 # not trusted from this list.
 BASE_SEATS = ("orchestrator", "invoicer-dev", "qa-test", "ba-analyst", "debugger", "devops",
               "spec-guardian", "reviewer")
-FOLD_FLAGS = ["posix", "purpose_code", "tests", "unit", "solo_review"]
+# `team_pack` since 2.0, where the reviewer-only roster this eval measured became the default: the
+# `shipped` column stays the roster it was when it was paid for.
+FOLD_FLAGS = ["posix", "purpose_code", "tests", "unit", "solo_review", "team_pack"]
 
 # The roster table AGENTS.md renders for the fold scaffold: the 8 seats actually installed, with the
 # model each agent file pins (run.py --check asserts the two agree). HARNESS_VARS keeps its own

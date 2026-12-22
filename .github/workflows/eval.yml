@@ -291,6 +291,12 @@ jobs:
       - name: Every scaffolded harness must hang together
         run: python scripts/check_integration.py
 
+      # A code harness installs only the reviewer; the other seats are an opt-in pack. This proves the
+      # duties of every folded seat still have a home, that nothing names a seat that is not there,
+      # and that an upgrade keeps the seats and edits a repository already had.
+      - name: Folded seats keep their duties, upgrades keep their seats
+        run: python scripts/check_roster.py
+
       # The Cursor/Codex porter's hook adapter must actually block, not just render. It scaffolds a
       # harness, ports it, and fires sample Cursor payloads at the adapter.
       - name: Port adapter must enforce (Cursor/Codex)
