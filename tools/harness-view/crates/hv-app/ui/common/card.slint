@@ -179,8 +179,12 @@ export component UpdateNotesView inherits VerticalLayout {
     // The font for the notes' text; empty: the window's.
     in property <string> note-font;
     spacing: 12px;
+    // Taller than its text (a ScrollView stretches short content to its own height), the room is
+    // left below: shared out, it opened a gap under every heading and paragraph.
+    alignment: start;
     for n in notes: VerticalLayout {
         spacing: 4px;
+        alignment: start;
         if n.heading != "": Text {
             text: n.heading;
             font-size: 14px;

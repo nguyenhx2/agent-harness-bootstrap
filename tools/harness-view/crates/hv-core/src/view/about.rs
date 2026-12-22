@@ -46,8 +46,37 @@ pub struct Note {
     pub text: String,
 }
 
+/// Whether a line starts a block of its own in Markdown: a list item, a quote, a table row or a
+/// code fence. Any other line after text continues the paragraph or item above it.
+fn starts_block(line: &str) -> bool {
+    let l = line.trim_start();
+    let digits = l.bytes().take_while(u8::is_ascii_digit).count();
+    ["- ", "* ", "+ ", "> ", "|", "```"].iter().any(|m| l.starts_with(m))
+        || digits > 0 && l.get(digits..).is_some_and(|r| r.starts_with(". ") || r.starts_with(") "))
+}
+
+/// The text of one block as it reads: the CHANGELOG's own line breaks inside a paragraph are not
+/// breaks (the window wraps to its width), and blank lines in a row are one.
+fn reflow(text: &str) -> String {
+    let mut out: Vec<String> = Vec::new();
+    let mut fenced = false;
+    for line in text.trim().lines().map(str::trim_end) {
+        let fence = line.trim_start().starts_with("```");
+        match out.last_mut() {
+            Some(last) if !fenced && !fence && !line.is_empty() && !last.is_empty() && !starts_block(line) && !last.trim_start().starts_with("```") => {
+                last.push(' ');
+                last.push_str(line.trim_start());
+            }
+            Some(last) if !fenced && line.is_empty() && last.is_empty() => {}
+            _ => out.push(line.to_string()),
+        }
+        fenced ^= fence;
+    }
+    out.join("\n")
+}
+
 /// Release notes are Markdown written by the release script. They are shown as plain text; only
-/// `#` headings are lifted out so the blocks read as sections.
+/// `#` headings are lifted out so the blocks read as sections, and hard-wrapped lines are joined.
 pub fn split_notes(notes: &str) -> Vec<Note> {
     let mut out: Vec<Note> = Vec::new();
     let mut cur = Note { heading: String::new(), text: String::new() };
@@ -66,7 +95,7 @@ pub fn split_notes(notes: &str) -> Vec<Note> {
         out.push(cur);
     }
     for n in &mut out {
-        n.text = n.text.trim().to_string();
+        n.text = reflow(&n.text);
     }
     out
 }
@@ -344,6 +373,15 @@ mod tests {
         assert!(v.skipped && v.status_bar.is_empty());
         let v = build_view(Some(&status(Phase::Available(sample_offer(true)), true)), &c, false);
         assert!(!v.skipped && v.withdrawn && v.status_bar == "available" && !v.detail.is_empty());
+    }
+
+    #[test]
+    fn hard_wrapped_notes_are_joined_and_lists_and_code_are_not() {
+        let n = split_notes("- **A long item**, wrapped in the\n  CHANGELOG at 100 columns\n- two\n\n\n\nA paragraph\nover two lines.\n\n```\nas is\nhere\n```\nafter\n1. one\n2. two\n");
+        assert_eq!(
+            n[0].text,
+            "- **A long item**, wrapped in the CHANGELOG at 100 columns\n- two\n\nA paragraph over two lines.\n\n```\nas is\nhere\n```\nafter\n1. one\n2. two"
+        );
     }
 
     #[test]
