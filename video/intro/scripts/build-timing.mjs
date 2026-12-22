@@ -102,7 +102,7 @@ function build(lang) {
   const made = manifest.narration[lang].assembled;
   const own = made && {i: made.line - 1, file: made.file, length: seconds(path.join(AUDIO, made.file)), ...made.margins};
   if (own) lines[own.i] = [own.lead, own.length - own.tail];
-  const t = place(scenes, lines.map(([s, e]) => e - s));
+  const t = place(scenes, lines.map(([s, e]) => e - s), lang);
   const gain = r(Math.pow(10, (VOICE_LUFS - lufs(file)) / 20));
   const length = seconds(file);
   const segments = t.cues.map((c, i) => {

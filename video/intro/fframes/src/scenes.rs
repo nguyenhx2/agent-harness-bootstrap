@@ -7,7 +7,7 @@
 
 use crate::anim::{lerp_clamped, ramp};
 use crate::app;
-use crate::data::{Figures, Timing};
+use crate::data::{Figures, Timing, WorkItem};
 use crate::space::{Cam, FLOOR, V3, floor, glow, glow_defs, hash, v};
 use crate::strings::{Lang, Strings};
 use crate::ui::*;
@@ -1042,29 +1042,34 @@ fn score(p: &mut Pen) {
     const F: f32 = 34.0;
     let ch = line_width(Fam::Mono, F, 400, "0");
     let mono = |x: String, c: &str| text(x).mono().size(F).color(c).nowrap();
-    let head = |id: String, sev: &str, k: f32| {
-        let (word, col_) = match sev {
-            "high" => (cx.s.app.severity[0], "#f87171"),
-            _ => (cx.s.app.severity[1], "#fbbf24"),
-        };
-        let (word, col_) = if k > 0.5 { (cx.s.fixed, GREEN) } else { (word, col_) };
-        row()
-            .items(AlignItems::CENTER)
-            .gap(18.0)
-            .kid(if k > 0.0 {
-                tick(44.0, k, GREEN)
-            } else {
-                div().w(44.0).h(44.0).circle().border(3.0, LINE)
-            })
-            .kid(
-                text(id)
+    // A tick, then each finding with its own severity.
+    let head = |found: &[&WorkItem], k: f32| {
+        let mut line = row().items(AlignItems::CENTER).gap(18.0).kid(if k > 0.0 {
+            tick(44.0, k, GREEN)
+        } else {
+            div().w(44.0).h(44.0).circle().border(3.0, LINE)
+        });
+        for (i, f) in found.iter().enumerate() {
+            let (word, col_) = match f.severity.as_str() {
+                _ if k > 0.5 => (cx.s.fixed, GREEN),
+                "high" => (cx.s.app.severity[0], "#f87171"),
+                "medium" => (cx.s.app.severity[1], "#fbbf24"),
+                _ => (cx.s.app.severity[2], DIM),
+            };
+            line = line.kid(
+                text(f.id.clone())
+                    .ml(if i > 0 { 10.0 } else { 0.0 })
                     .mono()
                     .size(40.0)
                     .weight(600)
                     .color(if k > 0.5 { GREEN } else { TEXT })
                     .nowrap(),
-            )
-            .kid(
+            );
+            // Fixed together, by one edit: one badge after the last of them.
+            if k > 0.5 && i + 1 < found.len() {
+                continue;
+            }
+            line = line.kid(
                 text(word)
                     .size(31.0)
                     .color(col_)
@@ -1072,7 +1077,9 @@ fn score(p: &mut Pen) {
                     .radius(9.0)
                     .border(2.0, col_)
                     .nowrap(),
-            )
+            );
+        }
+        line
     };
     let code = || {
         row()
@@ -1112,36 +1119,29 @@ fn score(p: &mut Pen) {
         .pad(28.0, 34.0)
         .gap(20.0)
         .kid(
-            row()
-                .items(AlignItems::CENTER)
-                .kid(head(format!("{}, {}", item.id, twin.id), &item.severity, done))
-                .kid(
-                    text(format!("reviewer.md:{}", item.line))
-                        .mono()
-                        .size(F)
-                        .color(DIM)
-                        .ml_auto()
-                        .nowrap(),
-                ),
+            row().items(AlignItems::CENTER).kid(head(&[item, twin], done)).kid(
+                text(format!("reviewer.md:{}", item.line))
+                    .mono()
+                    .size(F)
+                    .color(DIM)
+                    .ml_auto()
+                    .nowrap(),
+            ),
         )
         .kid(lines);
     let slide = 70.0 * (1.0 - on);
     let tone = |k: f32| if k > 0.5 { GREEN } else { RED };
     p.slab(APP.add(350.0 + slide, -92.0, z), 1010.0, 270.0, tone(done), on, card);
     let back = ramp(t, cx.b("fix2"), 0.4);
-    let el = col()
-        .pad(24.0, 34.0)
-        .gap(18.0)
-        .kid(head(other.id.clone(), &other.severity, done2))
-        .kid(
-            code().h(72.0).kid(mono("model:".into(), DIM)).kid(
-                mono(format!(" {}", r.seat.model), GREEN)
-                    .weight(600)
-                    .ml(ch)
-                    .op(back)
-                    .tx(24.0 * (1.0 - back)),
-            ),
-        );
+    let el = col().pad(24.0, 34.0).gap(18.0).kid(head(&[other], done2)).kid(
+        code().h(72.0).kid(mono("model:".into(), DIM)).kid(
+            mono(format!(" {}", r.seat.model), GREEN)
+                .weight(600)
+                .ml(ch)
+                .op(back)
+                .tx(24.0 * (1.0 - back)),
+        ),
+    );
     p.slab(
         APP.add(350.0 + slide * 2.0, 164.0, z),
         1010.0,
@@ -1196,10 +1196,10 @@ fn update(p: &mut Pen) {
         )
         .kid(checks(true));
     // The versions: the new one takes the slot, the old one is kept one step behind it.
-    let ins = between(t, cx.b("install") + 0.2, cx.b("install") + 1.0);
+    let ins = between(t, cx.b("install") + 0.1, cx.b("install") + 0.6);
     let back = between(t, cx.b("back") + 0.35, cx.b("back") + 1.1);
     // The old one steps down first, so the slot is free when the new one arrives.
-    let down = between(t, cx.b("install"), cx.b("install") + 0.4) * (1.0 - back);
+    let down = between(t, cx.b("install") - 0.1, cx.b("install") + 0.25) * (1.0 - back);
     let front = ins * (1.0 - back);
     let slot = APP.add(440.0, y, z);
     let slab_of = |name: &str, active: f32, ic: &str| {

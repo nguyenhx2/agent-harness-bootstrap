@@ -8,11 +8,11 @@ const PAUSE = 0.35; // between two lines of a scene
 const GAP = 1.15; // between scenes: the camera travels
 const SCENE_LEAD = 0.7; // a scene's picture starts this long before its first word
 const TAIL = 2.6; // the end card holds
-const PAUSE_AFTER = {'stop.0': 0.5, 'build.1': 0.6, 'work.1': 0.7, 'graph.0': 0.7, 'score.0': 0.5, 'score.1': 0.5, 'update.0': 0.9};
+const PAUSE_AFTER = {'stop.0': 0.5, 'build.1': 1.2, 'work.1': 0.7, 'graph.0': 0.7, 'score.0': 0.5, 'score.1': 0.5, 'update.0': 1.15};
 
 const r = (x) => Math.round(x * 1000) / 1000;
 
-export function place(scenes, lengths) {
+export function place(scenes, lengths, lang) {
   const cues = [];
   const starts = [];
   let t = LEAD_IN;
@@ -38,7 +38,8 @@ export function place(scenes, lengths) {
     const s = placed.find((x) => x.id === scene);
     const c = cue < 0 ? {start: s?.start, end: s?.start} : cues.filter((x) => x.scene === scene)[cue];
     if (!s || !c) throw new Error(`beats.json: ${name} hangs off ${scene} line ${cue}, which the script does not have`);
-    beats[name] = r(c.start + (c.end - c.start) * frac + plus);
+    const part = typeof frac === 'object' ? frac[lang] : frac;
+    beats[name] = r(c.start + (c.end - c.start) * part + plus);
   }
   return {total, scenes: placed, cues, beats};
 }

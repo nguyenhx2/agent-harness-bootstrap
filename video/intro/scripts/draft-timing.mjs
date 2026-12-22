@@ -33,7 +33,7 @@ for (const lang of want.length ? want : LANGS) {
   const lines = scenes.flatMap((s) => s.cues);
   const spoken = lang === 'en' ? windowsSpeech(lines) : null;
   const len = spoken ?? lines.map((l) => (lang === 'ja' ? [...l].length / JA_CHARS_PER_S : l.split(' ').length / EN_WORDS_PER_S));
-  const t = place(scenes, len);
+  const t = place(scenes, len, lang);
   writeFileSync(path.join(HERE, 'data', `timing.${lang}.json`), JSON.stringify({
     comment: 'A DRAFT by scripts/draft-timing.mjs: estimated line lengths, no narration. Do not edit.',
     lang, draft: true, ...t, segments: [], speech: t.cues.map((c) => [c.start, c.end]),
