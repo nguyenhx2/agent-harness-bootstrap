@@ -24,8 +24,9 @@ pub struct App {
     pub repo: &'static str,
     pub nav: [&'static str; 9],
     pub reload: &'static str,
-    pub flow: &'static str,
-    pub force: &'static str,
+    pub graph: &'static str,
+    /// The toolbar's button that explains the colours, badges and lines.
+    pub key: &'static str,
     pub list: &'static str,
     pub find: &'static str,
     /// instruction, agent, rule, command, hook, module
@@ -117,8 +118,8 @@ pub static EN: Strings = Strings {
             "About",
         ],
         reload: "Reload",
-        flow: "Flow",
-        force: "Force",
+        graph: "Graph",
+        key: "Key",
         list: "List",
         find: "Find a node by name",
         kinds: [
@@ -193,8 +194,8 @@ pub static JA: Strings = Strings {
             "バージョン情報",
         ],
         reload: "再読み込み",
-        flow: "Flow",
-        force: "Force",
+        graph: "グラフ",
+        key: "図の見方",
         list: "一覧",
         find: "名前でノードを検索",
         kinds: [

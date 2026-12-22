@@ -167,7 +167,7 @@ Every file on the page has a reader, and one name that never changes, so
 A new file is added to `release_files.py`, to `hv-release` and to this table, or the release fails:
 `check_release_assets.py` compares the folder with the list before anything is uploaded. Ask first who
 downloads it. Test output is on the workflow run. The intro clips are on the one release that
-`video/RENDERED.json` names (now `v1.25.0`, so do not delete that release); `video/README.md` says how
+`video/RENDERED.json` names (so do not delete that release); `video/README.md` says how
 to move them.
 
 ## What enforces this

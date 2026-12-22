@@ -10,7 +10,28 @@
         "similarity_boost": 0.75,
         "use_speaker_boost": true
       },
-      "text_sha256": "525b6f846b3859db8b2557623e60c612e6768d2d3442aa91cc65201fb9ebb8bc"
+      "text_sha256": "525b6f846b3859db8b2557623e60c612e6768d2d3442aa91cc65201fb9ebb8bc",
+      "assembled": {
+        "line": 13,
+        "file": "narration.en.start.flac",
+        "why": "the recorded ending says \"harness dash boot...\" and trails off; no second take was made",
+        "how": "scripts/assemble-line.py: the line up to \"and run\", then \"Harness Bootstrap\" from line 4 of the same recording, matched in level, over the recording's own room tone",
+        "from_seconds": [
+          [
+            52.498,
+            55.926
+          ],
+          [
+            12.964,
+            13.918
+          ]
+        ],
+        "gain_db": -0.47,
+        "margins": {
+          "lead": 0.04,
+          "tail": 0.12
+        }
+      }
     },
     "ja": {
       "endpoint": "POST /v1/text-to-speech/{voice_id}/with-timestamps",

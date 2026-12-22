@@ -43,6 +43,9 @@ struct IntroArgs {
     /// Render one layer of the soundtrack alone (scripts/measure-mix.mjs reads the two stems).
     #[arg(long, value_enum, default_value = "all", global = true)]
     stem: Stem,
+    /// Put the project's mark in the corner: for a still that stands on its own, such as the poster.
+    #[arg(long, global = true)]
+    mark: bool,
 }
 
 const FPS: usize = 30;
@@ -54,6 +57,7 @@ struct Intro {
     tm: data::Timing,
     figures: data::Figures,
     stem: Stem,
+    mark: bool,
     score: Option<String>,
 }
 
@@ -73,7 +77,10 @@ impl Intro {
             s: self.strings(),
             f: &self.figures,
         };
-        let body = scenes::frame(&cx, t);
+        let mut body = scenes::frame(&cx, t);
+        if self.mark {
+            body += &scenes::corner_mark();
+        }
         format!(
             "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width}\" height=\"{height}\" viewBox=\"0 0 {W} {H}\">{body}</svg>"
         )
@@ -141,6 +148,7 @@ fn main() -> ExitCode {
         tm,
         figures,
         stem: args.app.stem,
+        mark: args.app.mark,
         score,
     };
     let tmp =

@@ -54,6 +54,14 @@ export function lufs(file) {
   return Number(m[1]);
 }
 
+/** Length of a file in seconds. */
+function seconds(file) {
+  const out = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], {encoding: 'utf8'});
+  const n = Number(out.stdout);
+  if (!(n > 0)) throw new Error(`no length reading for ${file}`);
+  return n;
+}
+
 function build(lang) {
   const scenes = readScript(lang);
   const text = narrationText(scenes);
@@ -90,14 +98,18 @@ function build(lang) {
     lines[i - 1][1] = gap[0];
     lines[i][0] = gap[1];
   }
+  // A line rebuilt from the same recording (scripts/assemble-line.py) plays from a file of its own.
+  const made = manifest.narration[lang].assembled;
+  const own = made && {i: made.line - 1, file: made.file, length: seconds(path.join(AUDIO, made.file)), ...made.margins};
+  if (own) lines[own.i] = [own.lead, own.length - own.tail];
   const t = place(scenes, lines.map(([s, e]) => e - s));
   const gain = r(Math.pow(10, (VOICE_LUFS - lufs(file)) / 20));
-  const length = Number(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], {encoding: 'utf8'}).stdout);
-  if (!(length > 0)) throw new Error(`no length reading for ${file}`);
+  const length = seconds(file);
   const segments = t.cues.map((c, i) => {
+    if (own?.i === i) return {file: own.file, from: 0, to: r(own.length), at: r(c.start - own.lead), gain};
     // A little of the silence on either side, never into the next word.
     const lead = Math.min(0.04, i ? Math.max(0, (lines[i][0] - lines[i - 1][1]) / 2) : lines[i][0]);
-    const tail = Math.min(0.12, i + 1 < lines.length ? Math.max(0, (lines[i + 1][0] - lines[i][1]) / 2) : 0.12);
+    const tail = Math.min(0.12, i + 1 < lines.length && own?.i !== i + 1 ? Math.max(0, (lines[i + 1][0] - lines[i][1]) / 2) : 0.12);
     return {file: path.basename(file), from: r(lines[i][0] - lead), to: r(Math.min(length, lines[i][1] + tail)), at: r(c.start - lead), gain};
   });
   writeFileSync(path.join(HERE, 'data', `timing.${lang}.json`), JSON.stringify({

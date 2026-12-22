@@ -223,7 +223,7 @@ const fn node(label: &'static str, kind: usize, x: f32, y: f32, badge: &'static 
 }
 
 // Part of the graph `harness-view scan` writes for a freshly scaffolded default harness: 14 of its
-// nodes, laid out in the columns of the app's Flow. Every edge below is in that scan, in this
+// nodes, placed in columns along the links, as its Free arrangement lets you. Every edge below is in that scan, in this
 // direction. The counts the page shows are counted from this list.
 const NODES: [Node; 14] = [
     node("settings.json", 5, 88.0, 122.0, ""),
@@ -304,6 +304,43 @@ pub struct HarnessBeats {
     pub light: f32,
     /// The hook is selected: its neighbours stay lit, the rest fades, as in the app.
     pub select: f32,
+}
+
+fn toolbar(s: &App) -> El {
+    let button = |name: &str| centred_row().w(37.0).h(37.0).no_shrink().kid(icon(name, 21.0, FG));
+    let sep = || div().w(1.0).h(23.0).no_shrink().bg(&white("24"));
+    centred_row()
+        .h(46.0)
+        .pad(0.0, 5.0)
+        .gap(4.0)
+        .radius(9.0)
+        .bg("#2c2c2c")
+        .border(1.0, &white("24"))
+        .kid(
+            vcenter(row())
+                .h(37.0)
+                .pad(0.0, 9.0)
+                .gap(7.0)
+                .kid(icon("question-mark-circle", 21.0, FG))
+                .kid(text(s.key).size(15.0).weight(600).color(FG).nowrap()),
+        )
+        .kid(sep())
+        .kid(button("magnifying-glass-minus"))
+        .kid(text("100%").pad(0.0, 6.0).size(15.0).weight(600).color(FG).nowrap())
+        .kid(button("magnifying-glass-plus"))
+        .kid(button("arrows-pointing-out"))
+        .kid(sep())
+        .kid(button("layout"))
+        .kid(button("lines"))
+        .kid(button("arrange"))
+        .kid(sep())
+        // Every card is open: there is nothing left to expand.
+        .kid(button("chevron-double-down").op(0.4))
+        .kid(button("chevron-double-up"))
+}
+
+fn centred_row() -> El {
+    vcenter(row()).justify(JustifyContent::CENTER)
 }
 
 pub fn harness(s: &App, t: f32, w: f32, h: f32, b: &HarnessBeats) -> El {
@@ -425,7 +462,7 @@ pub fn harness(s: &App, t: f32, w: f32, h: f32, b: &HarnessBeats) -> El {
         }))
     });
     // The legend: a chip per kind, in the app's order, with the number of nodes drawn above.
-    let legend = [0usize, 1, 2, 3, 4, 5, 6, 7].map(|k| {
+    let legend = [0usize, 1, 2, 3, 4, 6, 7, 5].map(|k| {
         let n = NODES.iter().filter(|x| x.kind == k).count();
         vcenter(row())
             .h(32.0)
@@ -453,12 +490,11 @@ pub fn harness(s: &App, t: f32, w: f32, h: f32, b: &HarnessBeats) -> El {
         .kid(
             vcenter(row())
                 .gap(3.0)
-                .kid(choice(s.flow, None, None, true))
-                .kid(choice(s.force, None, None, false))
+                .kid(choice(s.graph, None, None, true))
                 .kid(choice(s.list, None, None, false))
                 .kid(
                     vcenter(row())
-                        .grow()
+                        .w(253.0)
                         .h(38.0)
                         .ml(12.0)
                         .pad(0.0, 14.0)
@@ -478,7 +514,9 @@ pub fn harness(s: &App, t: f32, w: f32, h: f32, b: &HarnessBeats) -> El {
                 .border(1.0, "#2a2a2a")
                 .clip()
                 .kid(svg(GRAPH_W, 340.0, g).abs(Some(0.0), None, None, Some(dx)))
-                .kids(nodes),
+                .kids(nodes)
+                // Out of the picture once the camera is in on the hook: only its corner would be left.
+                .kid(toolbar(s).abs(None, Some(9.0), Some(9.0), None).op(1.0 - picked)),
         );
     window(s, w, h, 0, page)
 }

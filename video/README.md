@@ -67,7 +67,7 @@ not the one that was rendered.
 After a re-render, in this order:
 
 ```bash
-py -3.13 scripts/check_media.py --update --release media-N <the six paths under video/>   # pin the new bytes
+MEDIA_RELEASE=media-N bash video/intro/render.sh                                         # render, and pin the new bytes
 py -3.13 scripts/check_media.py --stage out/media                                         # flat release names
 gh release create media-N --prerelease --latest=false --title "Intro clips" \
   --notes "The clips the README and the web site show. Nothing to install." out/media/*   # before merging the pin
@@ -75,7 +75,7 @@ gh release create media-N --prerelease --latest=false --title "Intro clips" \
 
 A new render gets a new release, so an older commit still finds its own. It is a pre-release and never
 the latest one: the app asks GitHub for the latest release to find its updates. Up to 1.25.0 every software
-release carried the clips; the current ones are still fetched from there. The Pages deploy downloads
+release carried the clips. The Pages deploy downloads
 them (`check_media.py --fetch-tree`) before it uploads the site, and the release workflow checks that it
 can. Nothing here needs the files to be committed.
 
@@ -147,6 +147,11 @@ when asked for (`--generate`, below); a render never calls an API. `out/` and th
   and sets the lines out with the pauses the picture needs. The build refuses to run if a script no
   longer matches the recorded narration. `scripts/draft-timing.mjs` estimates the timing without a
   recording, to look at the picture first; a draft is never a release.
+- **One line is assembled.** The English recording ends on "harness dash boot..." and trails off. No
+  second take was made: `scripts/assemble-line.py` keeps the line up to "and run" and takes "Harness
+  Bootstrap" from line 4 of the same recording, matched in level, over the recording's own room tone.
+  It writes `audio/narration.en.start.flac` and a note under `assembled` in `audio/ASSETS.json`; the
+  recording itself is unchanged, and a new recording drops the note and the line with it.
 - **The score is code.** `scripts/score.py` synthesises the music and every effect from the timing,
   the same way every time and at no cost, into `audio/score.<lang>.wav` (gitignored).
 - **The voice stays in front.** The crate lowers the score under each line, and `render.sh`
@@ -155,9 +160,9 @@ when asked for (`--generate`, below); a render never calls an API. `out/` and th
   for every line and for the closest 400 ms in it; it fails when an effect comes near a word.
 
 ```bash
-bash video/intro/render.sh                               # figures, timing, score, render; no API call
+MEDIA_RELEASE=media-N bash video/intro/render.sh         # figures, timing, score, render; no API call
 node video/intro/scripts/generate-audio.mjs --plan       # what a recording would send; no API call
-bash video/intro/render.sh --generate en --force         # record a changed script again (costs credit)
+node video/intro/scripts/generate-audio.mjs en --force   # record a changed script again (costs credit)
 node video/intro/scripts/draft-timing.mjs                # estimated timing, before a voice exists
 node video/intro/scripts/measure-mix.mjs                 # the score against the voice, line by line
 ```

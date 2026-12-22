@@ -151,7 +151,7 @@ gh release edit vX.Y.Z --notes-file notes.md
 | `SHA256SUMS` | - | ダウンロードを確認する人 |
 | `manifest.json`、`manifest.json.minisig` | - | 自己更新 |
 
-新しいファイルは `release_files.py`、`hv-release`、この表に加えます。加えなければリリースは失敗します。`check_release_assets.py` がアップロードの前にフォルダーと一覧を比べるためです。先に、誰がダウンロードするのかを考えてください。テストの出力はワークフローの実行にあります。紹介動画は、`video/RENDERED.json` が示す一つのリリースにあります (今は `v1.25.0` なので、そのリリースは削除しないでください)。移し方は `video/README.md` にあります。
+新しいファイルは `release_files.py`、`hv-release`、この表に加えます。加えなければリリースは失敗します。`check_release_assets.py` がアップロードの前にフォルダーと一覧を比べるためです。先に、誰がダウンロードするのかを考えてください。テストの出力はワークフローの実行にあります。紹介動画は、`video/RENDERED.json` が示す一つのリリースにあります (そのリリースは削除しないでください)。移し方は `video/README.md` にあります。
 
 ## 何がこれを強制しているか
 

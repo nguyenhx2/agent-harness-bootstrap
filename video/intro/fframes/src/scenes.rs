@@ -126,7 +126,7 @@ fn camera(cx: &Cx, t: f32) -> Cam {
     let guard = node_world(cx, app::GUARD);
     let graph = APP.add(
         app::nav_offset(&cx.s.app) * APP_SCALE,
-        if cx.ja() { 160.0 } else { 140.0 },
+        if cx.ja() { 118.0 } else { 146.0 },
         0.0,
     );
     let near = if cx.ja() { 100.0 } else { 84.0 };
@@ -180,8 +180,8 @@ fn camera(cx: &Cx, t: f32) -> Cam {
         ),
         (b("node") + 0.75, Cam::turned(guard.add(0.0, 50.0, 0.0), 2.5, 0.0, 0.0)),
         (b("light") + 0.2, Cam::turned(guard.lerp(graph, 0.1), 2.35, 0.0, 0.0)),
-        (b("light") + 1.5, Cam::at(graph, 1.30)),
-        (b("select") - 0.5, Cam::at(graph, 1.315)),
+        (b("light") + 1.5, Cam::at(graph, 1.09)),
+        (b("select") - 0.5, Cam::at(graph, 1.10)),
         // Then in on the hook, with what triggers it on one side and the rule it holds on the other.
         (b("select") + 0.6, Cam::at(guard.add(0.0, near, 0.0), 1.98)),
         (
@@ -1571,5 +1571,16 @@ pub fn captions(cx: &Cx, t: f32) -> Option<El> {
                     .color(TEXT)
                     .kids(lines.into_iter().map(|l| text(l).nowrap())),
             ),
+    )
+}
+
+/// The project's mark, small, in the top left corner of a still.
+pub fn corner_mark() -> String {
+    let el = mark(112.0, 1.0).abs(Some(56.0), None, None, Some(64.0));
+    render(
+        &div().relative().w(1920.0).h(1080.0).kid(el),
+        1920.0,
+        1080.0,
+        &Tc::root(TEXT),
     )
 }
