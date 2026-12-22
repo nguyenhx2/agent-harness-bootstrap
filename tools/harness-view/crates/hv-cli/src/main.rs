@@ -1,5 +1,5 @@
 //! harness-view: deterministic analyzer for a repo bootstrapped with the
-//! harness-bootstrap skill. Subcommands: scan, watch, assess, prompt, compare, rubric, update. No AI involved;
+//! harness-bootstrap skill. Subcommands: scan, watch, assess, prompt, compare, tools, rubric, update. No AI involved;
 //! it only reads files and reports relationships.
 
 // No `unwrap()` outside tests: repository text reaches almost every function
@@ -17,6 +17,7 @@ use std::process::exit;
 
 mod compare_cmd;
 mod prompt_cmd;
+mod tools_cmd;
 mod update_cmd;
 
 fn usage() -> ! {
@@ -32,6 +33,8 @@ fn usage() -> ! {
                                                    print a prompt that has an AI agent fix the findings\n  \
          harness-view compare <folder A> <folder B> [--json]\n  \
                                                    show what differs between two harnesses\n  \
+         harness-view tools [path] [--json] [--lang ja]\n  \
+                                                   show which AI tools the harness works with\n  \
          harness-view rubric [--lang ja]           print the rubric every score comes from\n  \
          harness-view update [--check | --apply | --rollback]\n  \
                                                    check for, install or undo a verified update\n  \
@@ -89,6 +92,11 @@ fn main() {
     // Flags of its own; nothing is printed on standard output when there is nothing to fix.
     if args.first().map(String::as_str) == Some("prompt") {
         exit(prompt_cmd::run(&args[1..]).unwrap_or_else(|| usage()));
+    }
+
+    // A report with exit codes of its own: it is never a gate.
+    if args.first().map(String::as_str) == Some("tools") {
+        exit(tools_cmd::run(&args[1..]).unwrap_or_else(|| usage()));
     }
 
     // ADR 0008: `serve` and a bare launch used to start a web server. Neither starts anything

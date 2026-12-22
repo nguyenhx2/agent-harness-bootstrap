@@ -47,7 +47,8 @@ py -3.13 harness-bootstrap/scripts/port.py --self-test  # the Cursor/Codex adapt
 CI runs more than these four, and each is stdlib Python you can run locally: `check_workflows.py
 --require` (no `${{ }}` expression inside a `run:` block, only a tag push may publish),
 `release_notes.py --check` (the notes stay short and plain), `check_release_assets.py --self-test` (a
-release holds the files of `release_files.py` and no other), `check_sections.py`, `check_media.py` (renders pinned in `video/RENDERED.json`),
+release holds the files of `release_files.py` and no other), `check_tools_table.py` (the table of what each AI tool
+reads agrees with the porter and `docs/tools/`), `check_sections.py`, `check_media.py` (renders pinned in `video/RENDERED.json`),
 `check_gh_sync_absent.py` and `check_ci_absent.py` (a harness scaffolded without `gh_sync` or `ci`
 carries none of it), `check_gates_prove.py` (every generated CI gate goes red on its planted defect;
 a stack whose tools you do not have is a named SKIP), `check_integration.py` (every scaffold
