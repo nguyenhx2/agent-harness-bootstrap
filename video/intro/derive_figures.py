@@ -3,7 +3,7 @@
 
 Writes three things, none carrying a timestamp:
 
-  - video/intro/src/figures.json   what the Remotion composition reads at render time
+  - video/intro/data/figures.json  what the fframes crate (video/intro/fframes/) reads at render time
   - the generated block at the foot of video/intro/SCRIPT.md and of SCRIPT.ja.md, in the same
     phrasings scripts/check_numbers.py already polices, so a figure that drifts in the repo makes
     that gate name these files, and a re-derived figure changes the scene source
@@ -27,7 +27,7 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-FIGURES = HERE / "src" / "figures.json"
+FIGURES = HERE / "data" / "figures.json"
 SCRIPTS = {"en": HERE / "SCRIPT.md", "ja": HERE / "SCRIPT.ja.md"}
 BEGIN, END = "[//]: # (figures:begin)", "[//]: # (figures:end)"
 RUBRIC = ROOT / "tools/harness-view/RUBRIC.md"

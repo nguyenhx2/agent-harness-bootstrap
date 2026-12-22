@@ -58,6 +58,11 @@ reads its prices and model ids from one file.
 - **Video moved out of the tree.** The rendered clips are release assets and are served from GitHub
   Pages. `video/RENDERED.json` pins each file's hash and the scene source it came from, and
   `check_media.py` fails when a figure moves and the clip has not been re-rendered.
+- **The intro video renders with fframes.** The Remotion composition is ported scene for scene to a
+  Rust crate on [fframes](https://github.com/dmtrkovalenko/fframes) (MIT) in `video/intro/fframes/`,
+  and `package.json` is gone: node now runs only the timing build and the audio scripts, with no
+  dependencies. The scripts, the timing and the cached audio are unchanged, so no voice was
+  regenerated; the re-render brings the figures on screen up to this release.
 - **`graph-stale` is opt-in.** It ships parked, so a default install spawns nothing per edit;
   `/code-graph` turns it on once a module map exists, and `code-graph.py --check` with no map is
   not a failure. `graph-html.py` is removed; `harness-view` renders the graph.
