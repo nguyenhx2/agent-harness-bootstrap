@@ -397,6 +397,9 @@ jobs:
             macOS-*)     T=x86_64-apple-darwin ;;
             *)           T=x86_64-unknown-linux-gnu ;;
           esac
+          # `cargo test --workspace` left programs built with hv-core's `testkit` feature, which
+          # refuse the real per-user folder. Build the ones a user gets.
+          (cd tools/harness-view && cargo build --locked -p harness-view -p harness-view-app)
           RUN=()
           if [ "$RUNNER_OS" = "Linux" ]; then RUN=(xvfb-run -a); fi
           "${RUN[@]}" python scripts/package_app.py --pack --check --bin tools/harness-view/target/debug \
