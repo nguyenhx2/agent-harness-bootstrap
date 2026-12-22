@@ -12,9 +12,11 @@
 //!    fails, every new file is removed and every old one renamed back, so the installed copy is
 //!    left as it was; a file that cannot be put back is named in the error and left as
 //!    `.<name>.hv-old`, which the next start restores (`remove_old_copies`).
-//! 5. The old files are then copied to `update/previous/<old version>/` for `rollback`, and their
-//!    SHA-256 recorded in `state.json`. A rollback copies them into a fresh stage and installs
-//!    them only when every copy matches its recorded digest.
+//! 5. The old files are then copied to `.hv-previous/<old version>/` in the install folder for
+//!    `rollback`, and their SHA-256 recorded in `state.json`. They sit beside the executables, not
+//!    in the user's data folder, for the same reason as the stage: an elevated rollback must not
+//!    install files a less privileged process could have written. A rollback copies them into a
+//!    fresh stage and installs them only when every copy matches its recorded digest.
 
 use super::Refusal;
 use sha2::{Digest, Sha256};
@@ -27,18 +29,19 @@ use std::time::{Duration, Instant};
 pub struct Layout {
     /// The folder holding both executables.
     pub install: PathBuf,
-    /// `<data folder>/update`: `previous/<version>/`, `state.json`, `update.lock`.
+    /// `<data folder>/update`: `state.json`, `update.lock`.
     pub work: PathBuf,
 }
 
 const ASIDE: &str = ".hv-old";
 const STAGE: &str = ".hv-stage-";
+const PREVIOUS: &str = ".hv-previous";
 
 impl Layout {
     /// The kept copy of `version`, or `None` when `version` is not `X.Y.Z`: a value read from
     /// `state.json` never becomes a path component unchecked.
     pub fn previous(&self, version: &str) -> Option<PathBuf> {
-        super::manifest::is_semver(version).then(|| self.work.join("previous").join(version))
+        super::manifest::is_semver(version).then(|| self.install.join(PREVIOUS).join(version))
     }
     pub fn state_file(&self) -> PathBuf {
         self.work.join("state.json")
@@ -255,8 +258,8 @@ pub fn apply(layout: &Layout, staged: &Path, names: &[String], version: &str, cu
     Ok(keep(layout, &aside, current))
 }
 
-/// Put `update/previous/<previous>/` back in place of the installed files, keeping the replaced
-/// ones as `update/previous/<current>/` so the rollback itself can be undone. Only the files in
+/// Put `.hv-previous/<previous>/` back in place of the installed files, keeping the replaced
+/// ones as `.hv-previous/<current>/` so the rollback itself can be undone. Only the files in
 /// `want` are installed, and only when each copy matches its recorded SHA-256. Returns the
 /// digests of the files kept for `current`.
 pub fn rollback(layout: &Layout, previous: &str, current: &str, want: &BTreeMap<String, String>) -> Result<BTreeMap<String, String>, Refusal> {
@@ -271,8 +274,8 @@ pub fn rollback(layout: &Layout, previous: &str, current: &str, want: &BTreeMap<
         }
     }
     let names: Vec<String> = want.keys().cloned().collect();
-    // Copy out of the user's data folder first, then check the copies: what is checked is what
-    // gets installed. The swap moves files, and the kept folder must survive a failed swap.
+    // Copy first, then check the copies: what is checked is what gets installed. The swap moves
+    // files, and the kept folder must survive a failed swap.
     let stage = layout.new_stage().map_err(|e| Refusal::Io(e.to_string()))?;
     let result = (|| {
         for n in &names {

@@ -170,6 +170,7 @@ impl World {
         std::fs::read_dir(&self.layout.install)
             .unwrap()
             .map(|e| e.unwrap())
+            .filter(|e| e.path().is_file())
             .map(|e| (e.file_name().to_string_lossy().into_owned(), std::fs::read(e.path()).unwrap()))
             .collect()
     }
@@ -503,7 +504,7 @@ fn a_rollback_refuses_a_kept_copy_that_changed() {
 fn a_previous_that_is_not_a_version_is_never_a_path() {
     let w = World::new();
     let fetch = FolderFetch::new(&w.rel);
-    let escape = w.layout.work.join("elsewhere");
+    let escape = w.layout.install.join("elsewhere");
     std::fs::create_dir_all(&escape).unwrap();
     for f in [exe("harness-view"), exe("harness-view-app")] {
         std::fs::write(escape.join(&f), b"x").unwrap();
