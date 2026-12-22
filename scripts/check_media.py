@@ -15,12 +15,13 @@ scene source changed after the artifact was last produced from it. This records 
 in `video/RENDERED.json` at render time and compares it here.
 
 THE RENDERS ARE NOT IN THE TREE. About 30 MB of mp4 and gif used to be committed, and every clone
-carried them. They are now published, not versioned: as assets of every GitHub release (flat names,
-under `releases/latest/download/`) and on GitHub Pages at the same paths the tree used to serve
+carried them. They are now published, not versioned: as assets of ONE GitHub release (flat names),
+which `video/RENDERED.json` names in `release`, and on GitHub Pages at the paths the tree used to serve
 (`https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/00-intro.mp4`). Pages is the one
 URL scheme every reference uses, so a link that worked before still works. `video/RENDERED.json`
 pins each file's sha256 and size next to the scene hash, which is what makes that safe: a Pages
-deploy or a release downloads the assets and refuses any whose bytes differ from the pin.
+deploy downloads the assets and refuses any whose bytes differ from the pin, and so does the release
+workflow, as a check. A software release does not carry them: nobody opens its page for a clip.
 
 So this gate has two jobs on the files themselves. When a local render is present (after
 `render.sh`) its bytes must match the pin. When it is not (a clone, CI) the pin is all there is,
@@ -48,13 +49,11 @@ It runs at the start of every verification invocation, before any real artifact 
 
 Usage:
     python scripts/check_media.py            # verify (CI)
-    python scripts/check_media.py --update <artifact> [<artifact> ...]   # after a render
+    python scripts/check_media.py --update --release <tag> <artifact> [<artifact> ...]
+                                             # after a render; <tag> is the release that holds it
     python scripts/check_media.py --stage <dir>      # local renders -> <dir>, flat release names
     python scripts/check_media.py --fetch <dir>      # published assets -> <dir>, pins verified
     python scripts/check_media.py --fetch-tree       # the same, into video/ where Pages serves it
-
-`--fetch*` take `--optional`: an absent asset (the very first deploy, before anyone attached the
-renders) is a warning and not an error. A present asset whose bytes differ from the pin never is.
 
 Exit 0 = every artifact matches its source and its pin and every reference is published, 1 = not.
 """
@@ -74,8 +73,10 @@ MANIFEST = ROOT / "video/RENDERED.json"
 
 # The ONE scheme every reference uses. Pages serves the renders at the paths the tree used to.
 PAGES = "https://nguyenhx2.github.io/agent-harness-bootstrap/video/"
-# Where the same bytes live as release assets: the source Pages is deployed from.
-RELEASES = "https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest/download/"
+# Where the same bytes live as release assets: the source Pages is deployed from. A fixed tag, never
+# `latest`: the newest release is the software's.
+RELEASES = "https://github.com/nguyenhx2/agent-harness-bootstrap/releases/download/{tag}/"
+TAG = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
 # Every file that names a render. A path into the tree here is a defect: the tree no longer has it.
 REF_FILES = ("README.md", "README.ja.md", "site/index.html", "site/index.ja.html",
@@ -124,19 +125,26 @@ def load() -> dict[str, dict]:
     return json.loads(MANIFEST.read_text(encoding="utf-8")).get("files", {})
 
 
-def save(data: dict[str, dict]) -> None:
+def release_tag(manifest: pathlib.Path = MANIFEST) -> str:
+    """The release that holds the pinned files; "" when RENDERED.json names none it could fetch."""
+    tag = json.loads(manifest.read_text(encoding="utf-8")).get("release") if manifest.is_file() else ""
+    return tag if isinstance(tag, str) and TAG.fullmatch(tag) and tag != "latest" else ""
+
+
+def save(data: dict[str, dict], tag: str) -> None:
     body = {
         "comment": "Each shipped render: the sha256 of the scene source it was rendered from, and "
                    "the sha256 and size of the file itself. The files are not in the tree; they "
-                   "are release assets and are served by GitHub Pages. Written by "
+                   "are assets of the release named in `release` and are served by GitHub Pages. Written by "
                    "scripts/check_media.py --update, verified by the same script.",
         "version": 2,
+        "release": tag,
         "files": dict(sorted(data.items())),
     }
     MANIFEST.write_text(json.dumps(body, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
-def update(targets: list[str]) -> int:
+def update(targets: list[str], tag: str) -> int:
     known = pairs()
     data = load()
     bad = [t for t in targets if t.replace("\\", "/") not in known]
@@ -152,7 +160,7 @@ def update(targets: list[str]) -> int:
         data[rel] = {"asset": asset_name(rel), "rendered_from": digest(known[rel]),
                      "sha256": hashlib.sha256(raw).hexdigest(), "size": len(raw)}
         print(f"  recorded  {rel}  <-  {known[rel]}  ({len(raw)} bytes)")
-    save(data)
+    save(data, tag)
     return 0
 
 
@@ -232,24 +240,20 @@ def _download(url: str) -> bytes | None:
         raise
 
 
-def fetch(dest: pathlib.Path, recorded: dict[str, dict], tree: bool, optional: bool,
-          base: str = RELEASES) -> int:
+def fetch(dest: pathlib.Path, recorded: dict[str, dict], tree: bool, tag: str) -> int:
     """Download every pinned asset, verify it against the pin, write it under `dest`.
 
     `tree` writes each at its artifact path (`dest/video/mp4/00-intro.mp4`, where Pages serves it);
     otherwise flat by asset name, which is how a release carries them.
     """
-    if not recorded:
-        print("  FAIL  video/RENDERED.json pins no render")
+    if not recorded or not tag:
+        print("  FAIL  video/RENDERED.json pins no render, or no release that holds them")
         return 1
     failed = 0
     for artifact, entry in sorted(recorded.items()):
-        data = _download(base + entry["asset"])
+        data = _download(RELEASES.format(tag=tag) + entry["asset"])
         if data is None:
-            if optional:
-                print(f"  warn  {entry['asset']} is not on the latest release yet; skipped")
-                continue
-            print(f"  FAIL  {entry['asset']} is not on the latest release")
+            print(f"  FAIL  {entry['asset']} is not on the release {tag}")
             failed += 1
             continue
         if hashlib.sha256(data).hexdigest() != entry["sha256"] or len(data) != entry["size"]:
@@ -354,6 +358,12 @@ def self_test() -> list[str]:
             problems.append("DEAD CHECK: (f) a relative src to mp4/ is not reported")
         if not any("not a file listed" in p for p in got["unknown.md"]):
             problems.append("DEAD CHECK: (h) a name RENDERED.json does not list is not reported")
+    with tempfile.TemporaryDirectory() as td:
+        f = pathlib.Path(td) / "RENDERED.json"
+        for body, want in (({"release": "media-1"}, "media-1"), ({"release": "latest"}, ""), ({}, "")):
+            f.write_text(json.dumps(body), encoding="utf-8")
+            if release_tag(f) != want:
+                problems.append(f"DEAD CHECK: (i) the release named by {body} is read as {release_tag(f)!r}")
     if asset_name("video/mp4/ja/00-intro.mp4") != "intro-ja.mp4" \
             or asset_name("video/gif/00-intro-poster.png") != "intro-en-poster.png":
         problems.append("the flat asset name is not what the release and Pages workflows expect")
@@ -362,10 +372,11 @@ def self_test() -> list[str]:
 
 def main(argv: list[str]) -> int:
     if argv and argv[0] == "--update":
-        if len(argv) < 2:
-            print("  FAIL  --update needs at least one artifact path")
+        if len(argv) < 4 or argv[1] != "--release" or not TAG.fullmatch(argv[2]) or argv[2] == "latest":
+            print("  FAIL  --update needs --release <the tag that holds the files> and at least one "
+                  "artifact path")
             return 1
-        return update(argv[1:])
+        return update(argv[3:], argv[2])
 
     dead = self_test()
     if dead:
@@ -375,14 +386,12 @@ def main(argv: list[str]) -> int:
             print(f"    {d}")
         return 1
 
-    optional = "--optional" in argv
-    argv = [a for a in argv if a != "--optional"]
     if argv and argv[0] == "--stage":
         return stage(pathlib.Path(argv[1]), load()) if len(argv) == 2 else 1
     if argv and argv[0] == "--fetch":
-        return fetch(pathlib.Path(argv[1]), load(), False, optional) if len(argv) == 2 else 1
+        return fetch(pathlib.Path(argv[1]), load(), False, release_tag()) if len(argv) == 2 else 1
     if argv and argv[0] == "--fetch-tree":
-        return fetch(ROOT, load(), True, optional)
+        return fetch(ROOT, load(), True, release_tag())
 
     known = pairs()
     recorded = load()
@@ -393,17 +402,20 @@ def main(argv: list[str]) -> int:
         print(f"  FAIL  {artifact}")
         print(f"        {source} changed after this clip was last rendered, so any figure")
         print("        burned into it may now contradict the source. Re-render, then:")
-        print(f"        python scripts/check_media.py --update {artifact}")
+        print(f"        python scripts/check_media.py --update --release <tag> {artifact}")
     for m in missing:
         print(f"  FAIL  {m}")
     for d in drifted:
         print(f"  FAIL  {d}")
         print("        the local render is not the file RENDERED.json pins. If it is a new "
               "render:")
-        print(f"        python scripts/check_media.py --update {d}")
+        print(f"        python scripts/check_media.py --update --release <tag> {d}")
     for r in refs:
         print(f"  FAIL  {r}")
 
+    if not release_tag():
+        refs.append("video/RENDERED.json: `release` names no fixed tag to fetch the renders from")
+        print(f"  FAIL  {refs[-1]}")
     n = len(stale) + len(missing) + len(drifted) + len(refs)
     if n:
         print(f"\n  {n} problem(s), {ok} current.")
