@@ -13,6 +13,10 @@ in. The two graphs answer different questions and neither substitutes for the ot
 **Preflight.** Needs `.claude/scripts/docs-graph.py` and a `docs/` tree. If either is missing, say
 which one and stop.
 
+Built on request, for a repo that runs a spec workflow: when `docs/` holds no requirement ID there is
+nothing to trace, so the script writes nothing, says why, and exits 0 (`--force` writes it anyway). An
+absent `docs-graph.json` is normal; no hook, gate or agent fails because of it.
+
 What a run produces:
 
 - stdout - the doc/ID/edge counts and the orphan-ID list. That list is the result; nothing is drawn.
@@ -23,7 +27,8 @@ What a run produces:
 Procedure:
 
 1. Run: `python .claude/scripts/docs-graph.py --check`. It is not rebuilt automatically; run it
-   after editing documents that define or cite IDs.
+   after editing documents that define or cite IDs. "No spec workflow to trace here" is a
+   complete answer: report it and stop.
 2. Report each orphan by name and say which it is: unstarted work (a requirement no task or other
    document references yet) or a dead reference (an ID cited once, defined nowhere). An ID whose
    defining document changed usually means a requirement got rewritten in place - check the

@@ -18,7 +18,9 @@ Procedure:
    the claim's key terms. An ID with a module segment names its own folder: `FR-BLG-02` is defined
    in the module whose code is `BLG` in the root `README.md` table, and grepping only that folder
    is not enough - other modules and the root sections may reference it. Then check
-   `.claude/state/docs-graph.json` for every document referencing the affected IDs, and the task
+   `.claude/state/docs-graph.json` for every document referencing the affected IDs (it is
+   built on request and may be absent; the grep above is then the trace, and
+   `python .claude/scripts/docs-graph.py` builds it once the docs hold IDs), and the task
    board for tasks naming them. Show the full list BEFORE changing anything.
 2. **Correct, do not vaporize:**
    - A wrong VALUE (a limit, a rate, a name): fix it in the defining section, one revision-history
