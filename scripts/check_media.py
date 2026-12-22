@@ -35,8 +35,8 @@ v1.21.0 and 07 in v1.21.1, and with them the shared Manim theme this script used
 
 What this does NOT catch, stated plainly rather than implied: a figure that is wrong in the SOURCE
 too. That is `check_numbers.py`'s job, and it reads both scripts like any other markdown file. Nor
-does it hash the composition (`video/intro/src/*.tsx`) or the cached audio: a layout or voice change
-cannot make a published number false, which is the failure this gate exists to stop.
+does it hash the fframes crate (`video/intro/fframes/src/*.rs`) or the cached audio: a layout or
+voice change cannot make a published number false, which is the failure this gate exists to stop.
 
 This script had no self-test: its ability to fail was proven once by hand, then never again -
 the "green and useless" failure mode `check_numbers.py` and `check_svg.py` both guard against,
@@ -90,7 +90,7 @@ FILE_REF = re.compile(r"(?<![\w.-])((?:mp4|gif)/(?:ja/)?[\w.-]+\.(?:mp4|gif|png)
 def pairs() -> dict[str, str]:
     """Every shipped artifact mapped to the scene source that produces it."""
     out: dict[str, str] = {}
-    # The Remotion intro. Its scene source is SCRIPT.md, not the .tsx: the script carries every
+    # The intro (fframes). Its scene source is SCRIPT.md, not the .rs: the script carries every
     # spoken line, every caption, and the generated block of on-screen figures that
     # video/intro/derive_figures.py writes - so a figure that moves in the repo moves this file,
     # and the clip reads stale until `bash video/intro/render.sh` re-renders it.

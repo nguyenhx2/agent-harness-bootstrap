@@ -305,7 +305,8 @@ function build(lang, music) {
   for (const g of segments) g.gain = g.gain === 1 ? 1 : db(voiceLufs - g.gain);
   const peak = Math.max(high * db(Math.max(0, ...musicTrim)), ...segments.map((g) => g.gain));
   if (peak > 1) {
-    // Remotion's volume tops out at 1; turn the voice down instead. The final loudnorm restores level.
+    // Keep every gain at or under 1 (no track clips before the mix); turn the voice down instead.
+    // The final loudnorm restores level.
     voiceGain = 1 / peak;
     low /= peak;
     high /= peak;
@@ -340,7 +341,7 @@ function build(lang, music) {
     segments,
     speech: speech.map(([s, e]) => [r(s), r(e)]),
   };
-  writeFileSync(path.join(HERE, 'src', `timing.${lang}.json`), JSON.stringify(out, null, 2) + '\n');
+  writeFileSync(path.join(HERE, 'data', `timing.${lang}.json`), JSON.stringify(out, null, 2) + '\n');
   const cut = cuts.reduce((t, [c0, c1]) => t + c1 - c0, 0);
   console.log(
     `  timing  ${lang}: ${cues.length} cues, ${sceneTimes.length} scenes, ${segments.length} audio pieces, ` +

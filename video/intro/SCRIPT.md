@@ -21,7 +21,7 @@ up; `scripts/build-timing.mjs` only shortens long pauses and opens a short gap b
 the music can come up.
 
 `scripts/build-timing.mjs` reads this file together with the character alignment the voice came
-back with and the silences in the cached audio, and writes `src/timing.en.json`: one start and end per cue, one start per scene. Edit a
+back with and the silences in the cached audio, and writes `data/timing.en.json`: one start and end per cue, one start per scene. Edit a
 cue and the cached narration no longer matches; the timing build refuses to run until the voice is
 regenerated (`bash render.sh --generate voice --force`).
 
@@ -114,7 +114,7 @@ hand: re-run the deriver, then re-render. Because this file is the scene source 
 
 [//]: # (figures:begin)
 - team scene: a run installs 3 to 17 of the 18 seats; purpose profiles code, research, strategy, docs
-- safe scene: 27 hooks; guardrail eval 314/314 per hook flavour, on a strict scaffold
+- safe scene: 27 hooks; guardrail eval 569/569 per hook flavour, on a strict scaffold
 - lean scene: review bounded at 2 rounds; spawn depth 2, at most 4 concurrent subagents
 - loop scene: tiers Inline (main session), Direct (main session), Standard (main session), Guarded (main session)
 - spec scene: 6 core sections, up to 8 optional
