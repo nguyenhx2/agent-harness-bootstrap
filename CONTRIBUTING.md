@@ -51,7 +51,7 @@ CI runs more than these four, and each is stdlib Python you can run locally: `ch
 carries none of it), `check_gates_prove.py` (every generated CI gate goes red on its planted defect;
 a stack whose tools you do not have is a named SKIP), `check_integration.py` (every scaffold
 combination hangs together), `check_roster.py` (a lean roster keeps every folded seat's duties, and an
-upgrade keeps its seats), `check_js.py`, `check_svg.py`, `check_id_table.py`, `check_spec_cli.py`,
+upgrade of a harness built by the real 1.25.0, frozen by `freeze_baseline.py`, keeps its seats and edits), `check_js.py`, `check_svg.py`, `check_id_table.py`, `check_spec_cli.py`,
 `build_wiki.py`, `make_icons.py --check`, `build_plugins.py --check` (the generated `plugins/` tree
 and the shared scaffold engine copies match their sources) and `validate_release.py`. It also runs
 spec-builder's checks (`spec-builder/evals/golden_eval.py`, `spec-builder/evals/test_spec_check.py`)

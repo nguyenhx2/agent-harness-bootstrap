@@ -58,6 +58,7 @@ RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("benchmark/*", ("guardrails",)),
     ("scripts/check_integration.py", ("guardrails",)),
     ("scripts/check_roster.py", ("guardrails",)),
+    ("scripts/roster_upgrade.py", ("guardrails",)),
     ("tools/harness-view/*.md", ()),                # the viewer's README, SCHEMA, CHANGELOG
     ("tools/harness-view/*", ("rust",)),
     ("scripts/package_app.py", ("rust",)),          # packs and starts the built programs there
