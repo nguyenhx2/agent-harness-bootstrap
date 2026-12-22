@@ -383,9 +383,14 @@ purpose adds `checker`, and the detected interpreter fills `{{PY}}`. With `mixed
 **The record.** Each run writes `.claude/harness.json`: per skill, its version, the flags it ran with,
 and the path and SHA-256 (line endings normalised) of every file it wrote. Commit it. It has no
 timestamp and its keys are sorted. If a merge breaks it, the run says so, treats every difference as
-an edit, and leaves the file alone until you delete or repair it. A harness from before 2.0 has no
-record: the scaffolder compares its files with what 1.25.0 would have written from the same
-`vars.json` instead.
+an edit, and leaves the file alone until you delete or repair it. A skill older than the one that
+wrote the record refuses to run: update the skill. A recorded file that you deleted comes back as
+`RESTORED`; use `/harness-toggle` to keep a control off.
+
+**A harness from before 2.0 has no record.** The scaffolder compares its files with what 1.25.0 would
+have written from the same `vars.json` instead. So make the first run with `vars.json` unchanged, and
+change values after it. Otherwise each file with an old value is a `CONFLICT`, and the run names the
+values that differ.
 
 **A roster change is whole or nothing.** Adding or pruning `team_pack` or `split_review` is first
 tried on a copy, and `harness-check.py` runs there. If it finds a file that would name a seat that is
@@ -419,6 +424,10 @@ flowchart TD
     class DONE,MOD,MISS,WR,AP,RE,RB,COH,OK det
     class FAIL,BAD gate
 ```
+
+`--recover` puts every file back as it was before the interrupted run. A file changed since then stays
+as it is, and the version from before the run goes beside it as `<name>.orig`. It refuses a journal
+that names a path outside the repository or inside `.git`.
 
 "Coherent" means three checks pass: no more than one seat holds the `Agent` tool, every control that
 was installed is wired, and `harness-check.py --stage scaffold` resolves every link. A missing

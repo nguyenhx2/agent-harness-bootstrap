@@ -209,8 +209,11 @@ resource, so `Properties -> Details` shows the product name, description and fil
 version, and Explorer shows the application icon. `--version` and the app's About
 page report the same string.
 
-The icon is generated from the project mark (`docs/assets/logo-mark.svg`) by
-`scripts/make_icons.py`; regenerate it rather than editing the binaries by hand.
+The icon is an eye whose opening is a switch: this tool shows a harness and turns its parts on and
+off. The eye comes from the project mark. Its source is `assets/icon.svg`, with `assets/icon-<N>.svg` fitted to the
+pixels of the small Windows sizes. `scripts/make_icons.py` draws every PNG, `icon.ico` and
+`icon.icns` from them with the standard library alone, and its `--check` fails when one is missing
+or no longer matches; edit the SVG, never the binaries.
 
 ## Commands
 

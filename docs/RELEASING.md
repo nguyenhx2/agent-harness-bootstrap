@@ -119,7 +119,7 @@ reaches the user.
 | Every archive carries a `VERSION` file matching the tag | `release.yml`, "Assert VERSION is inside every archive" |
 | The built binary reports the release version | the `binaries` job runs `harness-view --version` and checks the exe metadata |
 | A re-run does not fail on an existing release | `gh release edit` and `gh release upload --clobber` |
-| The application icons are complete | `make_icons.py --check` (`eval.yml`) |
+| The application icons are complete and match their SVG source | `make_icons.py --check` (`eval.yml`) |
 | No em dashes in the notes | convention, checked in review |
 | `manifest.json` lists every download with size and SHA-256: each target's plain and portable archive, the installer, every zip | `hv-release manifest` in the `manifest` job; refuses a missing or an unknown file |
 | What is published, what the signed manifest lists and what `SHA256SUMS` lists are the same set | `check_release_assets.py`, in the `manifest` job (dry runs too) and again in `publish` before anything is uploaded |
@@ -130,6 +130,20 @@ reaches the user.
 | The withdrawn list never drops a version the last published manifest withdrew | `hv-release manifest --previous` |
 | The manifest is signed and the shipped app can verify it | `hv-release sign` in the `sign` job, then `hv-release verify` with the key compiled into `hv-core` |
 | Only a tag push signs with the release key, in the `release-signing` environment, with no build in that job and no secret beside any build | `check_workflows.py` |
+
+## Frozen text of an earlier release
+
+`harness-bootstrap/assets/baseline/1.25.0.json.gz` is how the scaffolder tells an edit in a harness
+that has no `.claude/harness.json`. Since 2.0 every harness carries that record, so a 2.x minor
+freezes nothing by default. Freeze the release before it (`VERSION` in `scripts/freeze_baseline.py`,
+keeping the 1.25.0 file) when the record alone does not cover the upgrade:
+
+- the record's format or its hash changes, so that an existing record cannot be read;
+- an existing record is known to be wrong or missing for files the release wrote.
+
+Inside format version 1, a release may add keys and may write a file entry as an object with a
+`sha256` key: the 2.0 reader accepts and keeps both. Anything else needs a higher `RECORD_VERSION`,
+which every older skill refuses.
 
 ## The update manifest
 

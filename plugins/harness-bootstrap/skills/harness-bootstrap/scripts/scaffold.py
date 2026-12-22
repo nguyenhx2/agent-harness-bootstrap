@@ -486,11 +486,30 @@ def teardown(entry: dict, dest: Path, target: Path, dry_run: bool) -> bool:
     return r.returncode == 0
 
 
+def values_hint(was: dict[str, str], now: dict, files: set[str]) -> str:
+    """What to do about files that differ from the old release's text only in a value."""
+    if not files:
+        return ""
+    def say(v: str) -> str:
+        return f"a block of {len(v.splitlines())} lines" if "\n" in v else f"`{v}`"
+    return "\n".join(
+        ["  Nobody needs to have edited these files. They are what the earlier release wrote, with",
+         "  other values than vars.json holds now:"]
+        + [f"    {k}: {say(v)} in the files, {say(str(now.get(k, '')))} in vars.json"
+           for k, v in sorted(was.items())]
+        + [f"    in {f}" for f in sorted(files)]
+        + ["  If you changed vars.json since the last run: put the old values back, run once so the",
+           "  files get a record, then change them and run again. If you changed the files by hand,",
+           "  change vars.json to match. Delete none of them for this."])
+
+
 def refuse_move(found: list, rows: list[str], leaving: list[str], edited: dict[str, str],
-                command: str, recorded: bool) -> None:
+                command: str, recorded: bool, hint: str) -> None:
     """The plan would not end in a harness that hangs together: say what to resolve, in order."""
     print("\nNOTHING CHANGED. This move would leave a harness whose parts do not agree. Resolve "
           "these, then run the same command again:")
+    if hint:
+        print(f"\n  First, before anything below:\n{hint}")
     if rows:
         print("\n  Rows in vars.json (ROUTING_TABLE / AGENT_ROSTER_TABLE) that name a seat the new "
               "roster does not have. Name who does the work now:")
@@ -569,7 +588,10 @@ def main() -> int:
         raise ScaffoldError(f'{args.vars}: "flags" must be a list of strings')
     raw_flags: set[str] = {f.lower() for f in raw}
     target = args.target.resolve()
-    record = Record(target, SKILL)
+    record = Record(target, SKILL, skill_version(assets))
+    if record.refusal():
+        print(record.refusal(), file=sys.stderr)
+        return 1
     if record.unreadable:
         print(f"WARNING: {record.note()}")
     # The roster the harness was built with. A roster flag it has and vars.json lacks is kept:
@@ -650,8 +672,9 @@ def main() -> int:
 
     shipped = {Path(e["src"]).stem: e for e in manifest if e["src"].startswith("claude/agents/")}
     have = roster.seat_files(target)
-    # A seat that was already on this roster and is not there was retired by the team.
-    retired_seats = {s for s, e in shipped.items() if wanted(e, flags) and wanted(e, old_flags)
+    # A seat that was already on this roster and is not there was retired by the team. With no seat
+    # at all the folder was lost, and leaving everything out would leave no review gate.
+    retired_seats = {s for s, e in shipped.items() if have and wanted(e, flags) and wanted(e, old_flags)
                      and s not in have and args.only != e["src"]}
     absent = {s for s, e in shipped.items()
               if s in retired_seats or not wanted(e, flags) and (s not in have or leaves(e))}
@@ -748,10 +771,14 @@ def main() -> int:
     parked: list[str] = []
     park_entries: list[dict] = []
     added: list[str] = []
+    restored: list[str] = []            # written before, deleted since
     updated: list[str] = []
     removed: list[str] = []
     yours: list[str] = []
     left_behind: dict[str, str] = {}
+    unparked: set[str] = set()          # parked files that go, with their ledger entry
+    stays_parked: set[str] = set()      # parked and edited: it stays where it is
+    undecided: dict[str, bytes] = {}    # every conflict, as it is on disk
     leaving: list[str] = []             # edited, and the flags no longer install it
     edited: dict[str, str] = {}         # every other conflict -> its asset
     torn_down: list[tuple[dict, Path]] = []
@@ -770,6 +797,9 @@ def main() -> int:
             skipped.append(src_rel)
             rel, missing = substitute(entry["dest"], variables, src_rel)
             dest = target / rel
+            parked_at = target / rel.replace(".claude/", ".claude/disabled/", 1)
+            if not missing and not dest.is_file() and rel in disabled_dests and leaves(entry):
+                dest = parked_at
             if missing or not within(dest, target) or not dest.is_file():
                 continue
             if not leaves(entry):
@@ -778,10 +808,16 @@ def main() -> int:
                 continue
             if dest.is_symlink() or not ours(entry, rel, dest.read_bytes()):
                 leaving.append(rel)
+                if dest == parked_at:            # out of use, so it stands in nobody's way
+                    stays_parked.add(rel)
                 conflicts.append(rel)
+                undecided[rel] = dest.read_bytes()
+                continue
             else:
                 plan.append(Planned(rel, dest, None, False))
-                removed.append(rel)
+                removed.append(rel + (" (parked)" if dest == parked_at else ""))
+                if dest == parked_at:
+                    unparked.add(rel)
                 if entry.get("teardown"):
                     torn_down.append((entry, dest))
             record.drop(rel)
@@ -844,23 +880,25 @@ def main() -> int:
                 else:
                     conflicts.append(dest_rel)
                     edited[dest_rel] = src_rel
+                    undecided[dest_rel] = existing
                 continue
             (updated if mine else conflicts).append(dest_rel)
             plan.append(Planned(dest_rel, dest, payload, bool(entry.get("exec"))))
             record.put(dest_rel, payload)
             continue
 
+        (added if record.wrote(dest_rel, b"") is None else restored).append(dest_rel)
         record.put(dest_rel, payload)
         plan.append(Planned(dest_rel, dest, payload, bool(entry.get("exec"))))
-        added.append(dest_rel)
 
     # ---- opt-in hooks: the ledger entry harness-toggle.py enables them from ----
-    if park_entries:
+    if park_entries or unparked:
         ledger = json.loads(dj.read_text(encoding="utf-8")) if dj.is_file() else {}
-        entries = [e for e in ledger.get("disabled", []) if isinstance(e, dict)]
+        entries = [e for e in ledger.get("disabled", []) if isinstance(e, dict)
+                   and str(e.get("from")).replace("\\", "/") not in unparked]
         have = {(e.get("kind"), e.get("name")) for e in entries}
         new = [e for e in park_entries if (e["kind"], e["name"]) not in have]
-        if new:
+        if new or unparked:
             entries = sorted(entries + new, key=lambda e: (str(e.get("kind")), str(e.get("name"))))
             body = json.dumps({"disabled": entries, "version": 1}, indent=2, sort_keys=True) + "\n"
             # Planned like every other file: staged and applied in the same transaction, so a
@@ -901,6 +939,15 @@ def main() -> int:
         print("Nothing was written.", file=sys.stderr)
         return 1
 
+    # ---- files nobody edited, written from other values than vars.json holds now ----
+    same: set[str] = set()
+    hint = ""
+    unknown = {k: v for k, v in undecided.items() if record.wrote(k, b"") is None}
+    if unknown and not args.force:
+        was, same = roster.other_values(assets, given | pruning | (before or set()), as_given,
+                                        target, wanted, finish, unknown)
+        hint = values_hint(was, as_given, same)
+
     # ---- a change of roster: try the plan on a copy before touching the harness ----
     if moving and not all_missing and not plan_problems:
         shown = " ".join(f'"{a}"' if " " in a else a for a in (
@@ -909,7 +956,10 @@ def main() -> int:
         found = sorted(roster.findings_after(plan, target, assets),
                        key=lambda f: (f.file or "", f.line or 0))
         if table_rows or found:
-            refuse_move(found, table_rows, leaving, edited, shown, record.flags is not None)
+            refuse_move([f for f in found if f.file not in same], table_rows,
+                        [r for r in leaving if r not in same | stays_parked],
+                        {k: v for k, v in edited.items() if k not in same}, shown,
+                        record.flags is not None, hint)
             return 1
 
     # ---- report -------------------------------------------------------------
@@ -922,6 +972,8 @@ def main() -> int:
 
     verb = "WOULD ADD" if args.dry_run else "ADDED"
     show(verb, added)
+    show(("WOULD RESTORE" if args.dry_run else "RESTORED")
+         + " (it was deleted; to keep a rule, command or hook off, use harness-toggle.py)", restored)
     show(("WOULD UPDATE" if args.dry_run else "UPDATED")
          + " (still as the scaffolder wrote it, so nothing of yours was in it)", updated)
     show("WOULD REMOVE" if args.dry_run else "REMOVED (unedited; the flags no longer install it)",
@@ -961,13 +1013,15 @@ def main() -> int:
             print(f"  {src_rel}: {', '.join(sorted(keys))}")
 
     print(
-        f"\nSummary: {len(added)} written, {len(updated)} updated, {len(removed)} removed, "
+        f"\nSummary: {len(added) + len(restored)} written, {len(updated)} updated, {len(removed)} removed, "
         f"{len(kept) + len(yours)} kept, "
         f"{len(conflicts)} conflict, {len(skipped)} skipped by flags"
         + (f", {len(disabled_skips)} disabled (respected)." if disabled_skips
            else ".")
     )
 
+    if hint:
+        print(f"\nOTHER VALUES ({len(same)} of the conflicts):\n{hint}")
     if conflicts and not args.force:
         print(
             "\nCONFLICTS are not an error. Brownfield rule: reconcile them by hand\n"
@@ -992,12 +1046,8 @@ def main() -> int:
             return 1
 
     # ---- the record goes in with the files it describes: one transaction ----
-    if not args.only:
-        shipped_paths = {record_key(substitute(e["dest"], variables, e["src"])[0])
-                         for e in manifest}
-        record.files = {k: v for k, v in record.files.items() if k in shipped_paths}
     # A partial run says nothing about the flags the rest of the harness was installed under.
-    recorded = record.planned(skill_version(assets), record.flags if args.only else flags)
+    recorded = record.planned(record.flags if args.only else raw_flags)
     if recorded:
         plan.append(recorded)
 

@@ -25,6 +25,9 @@ Procedure:
 1. **Re-read reality first.** If the codebase changed since bootstrap (new modules, renamed paths,
    new integrations), re-run the codebase analysis for the changed areas and update the module→agent
    mapping. A dev agent scoped to a path that no longer exists is a seat pointing at nothing.
+   With no `.claude/harness.json` yet (a harness from before 2.0), do step 2 once with `vars.json`
+   exactly as it is, before you change a value in it: that run records the files. Changed first, every
+   file holding the old value comes back as a `CONFLICT`.
 2. **Re-run the scaffolder** with the existing `vars.json` (update variables first if intake answers
    changed). Read the report: `ADDED` are new assets from a newer skill version, `UPDATED` had not
    been edited and got the new text, `KEPT` are unchanged, `YOURS` are edits with nothing new to

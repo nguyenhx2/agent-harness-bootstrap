@@ -13,10 +13,13 @@ The version moves with the repo release. The skill follows the leaner `harness-b
 ### Added
 
 - **`.claude/harness.json`,** shared with `harness-bootstrap`: an unedited file is updated on a re-run,
-  and only an edited one can be a `CONFLICT`. Commit it.
+  and only an edited one can be a `CONFLICT`. Commit it. A skill older than the one that wrote it
+  refuses to run.
 
 ### Changed
 
+- **`--recover` keeps what you changed after the crash,** with the earlier version beside it as
+  `<name>.orig`. It refuses a journal that names a path outside the repository or in `.git`.
 - **The handoff and the BA standards describe a module map and a spec check,** not dev agents and
   `spec-guardian`. Dev agents apply only where the harness opted into `team_pack`.
 - **`/spec-ingest` updates the `AGENTS.md` routing row** of a changed requirement, and the dev

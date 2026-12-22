@@ -116,7 +116,7 @@ flowchart TD
 | すべてのアーカイブに、タグと一致する `VERSION` ファイルがある | `release.yml` の "Assert VERSION is inside every archive" |
 | ビルドしたバイナリがリリースの版を名乗る | `binaries` ジョブが `harness-view --version` と exe のメタデータを確認 |
 | 再実行しても既存のリリースで失敗しない | `gh release edit` と `gh release upload --clobber` |
-| アプリケーションのアイコンがそろっている | `make_icons.py --check` (`eval.yml`) |
+| アプリケーションのアイコンがそろい、元の SVG と一致している | `make_icons.py --check` (`eval.yml`) |
 | 本文に em ダッシュがない | 慣習。レビューで確認 |
 | `manifest.json` がすべてのダウンロード (各ターゲットの通常版とポータブル版のアーカイブ、インストーラー、すべての zip) を、サイズと SHA-256 付きで列挙する | `manifest` ジョブの `hv-release manifest`。欠けたファイルや知らないファイルがあれば拒否 |
 | 公開するもの、署名されたマニフェストが挙げるもの、`SHA256SUMS` が挙げるものが同じ集合である | `check_release_assets.py`。`manifest` ジョブ (ドライランでも) と、`publish` のアップロード前にもう一度 |
@@ -127,6 +127,20 @@ flowchart TD
 | 取り下げ一覧が、最後に公開したマニフェストの取り下げた版を落とさない | `hv-release manifest --previous` |
 | マニフェストが署名され、配布するアプリがそれを検証できる | `sign` ジョブの `hv-release sign` のあと、`hv-core` に組み込まれた鍵で `hv-release verify` |
 | リリース鍵で署名するのはタグの push だけで、`release-signing` 環境の中、そのジョブにビルドはなく、どのビルドの横にもシークレットがない | `check_workflows.py` |
+
+## 以前のリリースの内容の凍結
+
+`harness-bootstrap/assets/baseline/1.25.0.json.gz` は、`.claude/harness.json` のないハーネスで編集を見分けるためのものです。
+2.0 以降のハーネスはすべてその記録を持つので、2.x のマイナーリリースは既定では何も凍結しません。記録だけでは
+アップグレードを扱えないときに限り、直前のリリースを凍結します (`scripts/freeze_baseline.py` の `VERSION`。1.25.0 の
+ファイルは残します)。
+
+- 記録の形式かハッシュが変わり、既存の記録を読めなくなるとき
+- リリースが書いたファイルについて、既存の記録が誤っているか欠けていると分かっているとき
+
+形式バージョン 1 の中では、キーの追加と、ファイルの項目を `sha256` キーを持つオブジェクトとして書くことができます。
+2.0 の読み取り側はどちらも受け入れて保ちます。それ以外の変更には、古いスキルがすべて拒む、より大きい
+`RECORD_VERSION` が必要です。
 
 ## 更新マニフェスト
 
