@@ -208,7 +208,7 @@ Written by Harness View only; no timestamp. Every text field has a `_ja` twin.
 | `scores` | `{"overall", "categories": {<name>: {"score", "findings", "penalty", "label_ja", "derivation": [{"rubric", "count", "weight", "points"}]}}, "method", "not_measured"}` |
 | `worklist` | rules with findings, best value first: `{"rubric", "check", "severity", "category", "title", "full", "fix", "names", "count", "effort", "points", "priority", "one_click", "overall_after", "gain", "keys"}` |
 | `statistics` | node, edge, model, status, rule and hook counts |
-| `findings` | worst first: `{"rubric", "check", "category", "severity", "weight", "effort", "title", "why", "fix", "node", "file", "line", "evidence", "key", "action"?}` |
+| `findings` | worst first: `{"rubric", "check", "category", "severity", "weight", "effort", "title", "why", "fix", "name", "extra", "node", "file", "line", "evidence", "key", "action"?}` |
 | `since` | only with a previous assessment: `{"fixed", "new", "unchanged", "overall": {"from", "to"}, "categories", "graph"?}` |
 
 - `evidence` is `file:line`. For a missing frontmatter key the line is the
@@ -219,6 +219,9 @@ Written by Harness View only; no timestamp. Every text field has a `_ja` twin.
 - `key` identifies a finding across two runs (`check|node|name|extra`); `since`
   matches on it. `since.graph` (the app only) lists `nodes_added`,
   `nodes_removed`, `edges_added` and `edges_removed`.
+- `name` is what the finding is about (a seat, a rule, a task, a file) and `extra` its second value
+  (a tool, a line, a count): the two that `title`, `why` and `fix` are written with. Either may be
+  empty. Read them from here, not out of `key`, whose parts may themselves hold a `|` (2.1.0).
 - `action` is `{"endpoint": "agent", "label", "label_ja", "body"}`: the roster edit
   to make, in the form the 1.x `POST /agent` took (the field is kept so the
   output stays byte-stable; the app applies it through the same write path). It

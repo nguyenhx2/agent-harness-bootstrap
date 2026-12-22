@@ -205,7 +205,7 @@ Harness View のみが書き出す。タイムスタンプは含まない。す�
 | `scores` | `{"overall", "categories": {<name>: {"score", "findings", "penalty", "label_ja", "derivation": [{"rubric", "count", "weight", "points"}]}}, "method", "not_measured"}` |
 | `worklist` | 検出結果のあるルールを価値の高い順に: `{"rubric", "check", "severity", "category", "title", "full", "fix", "names", "count", "effort", "points", "priority", "one_click", "overall_after", "gain", "keys"}` |
 | `statistics` | ノード、エッジ、モデル、ステータス、ルール、フックの件数 |
-| `findings` | 深刻な順に: `{"rubric", "check", "category", "severity", "weight", "effort", "title", "why", "fix", "node", "file", "line", "evidence", "key", "action"?}` |
+| `findings` | 深刻な順に: `{"rubric", "check", "category", "severity", "weight", "effort", "title", "why", "fix", "name", "extra", "node", "file", "line", "evidence", "key", "action"?}` |
 | `since` | 前回の評価がある場合のみ: `{"fixed", "new", "unchanged", "overall": {"from", "to"}, "categories", "graph"?}` |
 
 - `evidence` は `file:line` である。frontmatter のキーが欠けている場合、行はそのキーが
@@ -216,6 +216,9 @@ Harness View のみが書き出す。タイムスタンプは含まない。す�
 - `key` は 2 回の実行をまたいで検出結果を識別する (`check|node|name|extra`)。`since` は
   これで照合する。`since.graph` (アプリのみ) は `nodes_added`、
   `nodes_removed`、`edges_added`、`edges_removed` を列挙する。
+- `name` は検出結果の対象 (担当、ルール、タスク、ファイル)、`extra` は 2 つ目の値 (ツール、行、件数)
+  で、`title`、`why`、`fix` の文はこの 2 つから作られる。どちらも空のことがある。`key` の各部分は
+  それ自体が `|` を含みうるため、`key` から切り出さずにここから読む (2.1.0)。
 - `action` は `{"endpoint": "agent", "label", "label_ja", "body"}` で、行うべきロースター
   編集を 1.x の `POST /agent` と同じ形で表す (出力をバイト単位で安定させるためフィールドは残してあり、
   アプリは同じ書き込み経路でこれを適用する)。エージェントエディターが `body` のすべての値を
