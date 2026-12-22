@@ -1,4 +1,4 @@
-# harness-view rubric
+# Harness View rubric
 
 <!-- Generated: `harness-view rubric > RUBRIC.md`. Do not edit by hand. src/rubric.rs is the source; tests/rubric_test.rs keeps the two equal. -->
 
