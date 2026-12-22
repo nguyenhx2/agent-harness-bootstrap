@@ -2,7 +2,7 @@
 //! This file only dispatches; a page slice edits its own module and never this one.
 
 use crate::state::UiState;
-use crate::worker::Cmd;
+use crate::worker::{Cmd, Mail, Post};
 use crate::{AppWindow, ChoiceItem, Pick};
 use hv_core::view::Built;
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
@@ -20,15 +20,26 @@ pub mod plan;
 pub mod settings;
 pub mod skills;
 
-/// What a page's callbacks need: the way to the worker.
+/// What a page's callbacks need: the way to the worker, for the tab on screen when they fire.
 #[derive(Clone)]
 pub struct Ctx {
-    pub tx: Sender<Cmd>,
+    pub tx: Sender<Mail>,
 }
 
 impl Ctx {
     pub fn send(&self, cmd: Cmd) {
-        let _ = self.tx.send(cmd);
+        self.here().send(cmd);
+    }
+
+    /// The way to the worker for the tab on screen now, whichever is when it is used: for a job
+    /// this tab starts, and across a file dialog.
+    pub fn here(&self) -> Post {
+        Post { tx: self.tx.clone(), tab: crate::state::shown() }
+    }
+
+    /// The way to the worker for a job that belongs to the app and not to a folder.
+    pub fn app(&self) -> Post {
+        Post { tx: self.tx.clone(), tab: None }
     }
 }
 
@@ -61,6 +72,7 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     skills::wire(ui, ctx);
     settings::wire(ui, ctx);
     about::wire(ui, ctx);
+    crate::tabs::wire(ui, ctx);
 }
 
 /// Apply views built at `generation`; a view older than what its part last showed is dropped.

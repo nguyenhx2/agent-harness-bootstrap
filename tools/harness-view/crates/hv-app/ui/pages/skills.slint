@@ -24,6 +24,27 @@ export struct SkillRow {
     status-text: string,
     action: string,
     note: string,
+    // Whether it can be ticked for an update of several copies, and whether it is.
+    selectable: bool,
+    selected: bool,
+}
+
+// One copy of the review.
+export struct PlanCopy {
+    name: string,
+    path: string,
+    summary: string,
+    failed: bool,
+    local-changes: int,
+    replace-local: bool,
+}
+
+// What came of one copy.
+export struct CopyResult {
+    name: string,
+    path: string,
+    text: string,
+    failed: bool,
 }
 
 export struct PlanChip {
@@ -40,6 +61,7 @@ export global SkillsState {
     in property <[SkillRow]> installs;
     in property <[SkillRow]> targets;
     in property <string> busy;
+    in property <string> message-title;
     in property <string> message;
     in property <bool> message-error;
     in property <bool> can-act: true;
@@ -48,11 +70,18 @@ export global SkillsState {
     in property <string> plan-dir;
     in property <string> plan-summary;
     in property <int> plan-local-changes;
-    in-out property <bool> plan-replace-local;
+    in property <[PlanCopy]> plan-copies;
     in property <int> plan-writes;
     callback act(string);
     callback refresh();
-    callback set-replace-local(bool);
+    // The copies that can be ticked, and how many are.
+    in property <int> selectable;
+    in property <int> selected;
+    in property <[CopyResult]> results;
+    callback pick(string, bool);
+    callback pick-all(bool);
+    callback update-selected();
+    callback set-replace-local(int, bool);
     callback confirm-plan();
     callback cancel-plan();
     // The plan's table of files (hv_core::table::View), and the counts that filter it.
@@ -76,6 +105,21 @@ export global SkillsState {
     callback table-clear();
 }
 
+// A check box and a switch that keep following `on` after a click, which ends a plain binding of
+// `checked`.
+component Tick inherits CheckBox {
+    in property <bool> on;
+    checked: on;
+    changed on => { self.checked = self.on; }
+}
+
+component ReplaceSwitch inherits Switch {
+    in property <bool> on;
+    text: @tr("Replace my changes too");
+    checked: on;
+    changed on => { self.checked = self.on; }
+}
+
 // One copy, or one place a copy could go. Name, tool and scope on one line; the path below in the
 // monospace face, wrapping only between path parts; the status and the button on the right, or
 // under the text when the window is narrow, where they wrap between each other.
@@ -83,6 +127,8 @@ component SkillItem inherits Rectangle {
     in property <SkillRow> item;
     in property <bool> stack;
     in property <bool> can-act;
+    // An installed copy, which has a check box.
+    in property <bool> pickable;
     callback act(string);
     border-radius: Theme.radius-card;
     background: Theme.card;
@@ -93,12 +139,22 @@ component SkillItem inherits Rectangle {
         spacing: 8px;
         HorizontalLayout {
             spacing: 12px;
+            if root.pickable: VerticalLayout {
+                alignment: start;
+                horizontal-stretch: 0;
+                Tick {
+                    on: root.item.selected;
+                    enabled: root.item.selectable && root.can-act;
+                    accessible-label: @tr("Select {}", root.item.skill + " · " + root.item.tool + " · " + root.item.scope);
+                    toggled => { SkillsState.pick(root.item.key, self.checked); }
+                }
+            }
             VerticalLayout {
                 spacing: 4px;
                 horizontal-stretch: 1;
-                HorizontalLayout {
-                    spacing: 8px;
-                    alignment: start;
+                FlexboxLayout {
+                    spacing-horizontal: 8px;
+                    cross-axis-alignment: center;
                     Text {
                         text: root.item.skill;
                         font-size: Theme.text-body;
@@ -167,6 +223,108 @@ component SkillItem inherits Rectangle {
     }
 }
 
+// The check box for all copies that can be updated, the count and the button for the ticked ones.
+component PickBar inherits FlexboxLayout {
+    spacing: Theme.space-4;
+    cross-axis-alignment: center;
+    Tick {
+        text: @tr("Select all that can be updated");
+        on: SkillsState.selected == SkillsState.selectable;
+        enabled: SkillsState.can-act;
+        toggled => { SkillsState.pick-all(self.checked); }
+    }
+    Text {
+        text: @tr("{} of {} selected", SkillsState.selected, SkillsState.selectable);
+        color: Theme.muted-text;
+        vertical-alignment: center;
+    }
+    Btn {
+        primary: true;
+        icon: @image-url("../icons/arrow-down-tray.svg");
+        text: SkillsState.selected == 0 ? @tr("Update selected") : @tr("Update {n} copy" | "Update {n} copies" % SkillsState.selected);
+        enabled: SkillsState.selected > 0 && SkillsState.can-act;
+        clicked => { SkillsState.update-selected(); }
+    }
+}
+
+// One copy in a list of several: its name and folder on one line where they fit, then what happens
+// or happened to it.
+component CopyRow inherits Rectangle {
+    in property <string> name;
+    in property <string> path;
+    in property <string> status;
+    in property <string> status-text;
+    in property <string> text;
+    in property <bool> has-switch;
+    in property <bool> on;
+    callback switched(bool);
+    border-radius: Theme.radius-card;
+    background: Theme.card;
+    border-width: 1px;
+    border-color: Theme.card-border;
+    accessible-role: groupbox;
+    accessible-label: root.name;
+    VerticalLayout {
+        padding: Theme.space-3;
+        spacing: Theme.space-1;
+        FlexboxLayout {
+            spacing-horizontal: Theme.space-3;
+            spacing-vertical: Theme.space-1;
+            cross-axis-alignment: center;
+            Text {
+                text: root.name;
+                font-weight: Theme.weight-strong;
+                wrap: word-wrap;
+            }
+            Text {
+                text: root.path;
+                font-size: Theme.text-caption;
+                font-family: Theme.mono-font;
+                color: Theme.muted-text;
+                wrap: word-wrap;
+            }
+        }
+        FlexboxLayout {
+            spacing-horizontal: Theme.space-3;
+            spacing-vertical: Theme.space-1;
+            cross-axis-alignment: center;
+            StatusPill {
+                status: root.status;
+                label: root.status-text;
+                font-family: "";
+                min-width: self.preferred-width;
+            }
+            Text {
+                text: root.text;
+                wrap: word-wrap;
+            }
+            if root.has-switch: ReplaceSwitch {
+                on: root.on;
+                toggled => { root.switched(self.checked); }
+            }
+        }
+    }
+}
+
+component PlanActions inherits HorizontalLayout {
+    vertical-stretch: 0;
+    alignment: end;
+    spacing: Theme.space-2;
+    Btn {
+        text: @tr("Cancel");
+        enabled: SkillsState.busy == "";
+        clicked => { SkillsState.cancel-plan(); }
+    }
+    Btn {
+        primary: true;
+        icon: @image-url("../icons/arrow-down-tray.svg");
+        text: SkillsState.plan-writes == 0 ? @tr("Nothing to write") : @tr("Write {n} file" | "Write {n} files" % SkillsState.plan-writes);
+        enabled: SkillsState.plan-writes > 0 && SkillsState.busy == "";
+        busy: SkillsState.busy != "";
+        clicked => { SkillsState.confirm-plan(); }
+    }
+}
+
 // The plan of an install (ADR 0004 point 8): every file and what happens to it, before anything is
 // written. Your own changed files come first, the counts filter the table, and the button that
 // writes stays in sight. It takes the page until it is answered.
@@ -177,19 +335,28 @@ component PlanPanel inherits Rectangle {
     background: Theme.surface;
     accessible-role: groupbox;
     accessible-label: SkillsState.plan-title;
+    in property <bool> stack;
+    property <bool> several: SkillsState.plan-copies.length > 1;
     VerticalLayout {
         padding: Theme.space-4;
         spacing: Theme.space-3;
         VerticalLayout {
             vertical-stretch: 0;
             spacing: Theme.space-1;
-            Text {
-                text: SkillsState.plan-title;
-                font-size: Theme.text-subtitle;
-                font-weight: Theme.weight-strong;
-                wrap: word-wrap;
+            // Several copies make a long page: their buttons stay in sight beside the title.
+            HorizontalLayout {
+                spacing: Theme.space-4;
+                Text {
+                    text: SkillsState.plan-title;
+                    font-size: Theme.text-subtitle;
+                    font-weight: Theme.weight-strong;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                }
+                if root.several && !root.stack: PlanActions { horizontal-stretch: 0; }
             }
-            Text {
+            if !root.several: Text {
                 text: SkillsState.plan-dir;
                 font-size: Theme.text-caption;
                 color: Theme.muted-text;
@@ -208,13 +375,26 @@ component PlanPanel inherits Rectangle {
             title: @tr("{n} file changed here" | "{n} files changed here" % SkillsState.plan-local-changes);
             message: @tr("They differ from this version and from what {} installed, so they may hold your own edits. They are kept unless you choose otherwise.", Product.name);
         }
-        if SkillsState.plan-local-changes > 0: HorizontalLayout {
+        if SkillsState.plan-local-changes > 0 && !root.several: HorizontalLayout {
             vertical-stretch: 0;
             alignment: start;
-            Switch {
-                checked <=> SkillsState.plan-replace-local;
-                text: @tr("Replace my changes too");
-                toggled => { SkillsState.set-replace-local(self.checked); }
+            ReplaceSwitch {
+                on: SkillsState.plan-copies[0].replace-local;
+                toggled => { SkillsState.set-replace-local(0, self.checked); }
+            }
+        }
+        if root.several: VerticalLayout {
+            vertical-stretch: 0;
+            spacing: Theme.space-2;
+            for c[i] in SkillsState.plan-copies: CopyRow {
+                name: c.name;
+                path: c.path;
+                text: c.summary;
+                status: c.failed ? "critical" : c.local-changes > 0 ? "caution" : "success";
+                status-text: c.failed ? @tr("Cannot be updated") : c.local-changes > 0 ? @tr("{n} file changed here" | "{n} files changed here" % c.local-changes) : @tr("Ready");
+                has-switch: c.local-changes > 0;
+                on: c.replace-local;
+                switched(on) => { SkillsState.set-replace-local(i, on); }
             }
         }
         VerticalLayout {
@@ -241,7 +421,7 @@ component PlanPanel inherits Rectangle {
             }
             CheckBox {
                 horizontal-stretch: 0;
-                text: @tr("Group by folder");
+                text: root.several ? @tr("Group by copy") : @tr("Group by folder");
                 checked: SkillsState.table-grouped;
                 toggled => { SkillsState.table-group(self.checked); }
             }
@@ -265,24 +445,7 @@ component PlanPanel inherits Rectangle {
             show-page(n) => { SkillsState.table-show-page(n); }
             clear => { SkillsState.table-clear(); }
         }
-        HorizontalLayout {
-            vertical-stretch: 0;
-            alignment: end;
-            spacing: Theme.space-2;
-            Btn {
-                text: @tr("Cancel");
-                enabled: SkillsState.busy == "";
-                clicked => { SkillsState.cancel-plan(); }
-            }
-            Btn {
-                primary: true;
-                icon: @image-url("../icons/arrow-down-tray.svg");
-                text: SkillsState.plan-writes == 0 ? @tr("Nothing to write") : @tr("Write {n} file" | "Write {n} files" % SkillsState.plan-writes);
-                enabled: SkillsState.plan-writes > 0 && SkillsState.busy == "";
-                busy: SkillsState.busy != "";
-                clicked => { SkillsState.confirm-plan(); }
-            }
-            }
+        if !root.several || root.stack: PlanActions { }
     }
 }
 
@@ -330,11 +493,22 @@ export component SkillsPage inherits Rectangle {
             if SkillsState.message != "": InfoBar {
                 stacked: root.stack;
                 severity: SkillsState.message-error ? "critical" : "success";
-                title: SkillsState.message-error ? @tr("Installation failed") : @tr("Installed");
+                title: SkillsState.message-title;
                 message: SkillsState.message;
+            }
+            if SkillsState.results.length > 0 && !SkillsState.has-plan: AboutCard {
+                title: @tr("What came of each copy");
+                for r in SkillsState.results: CopyRow {
+                    name: r.name;
+                    path: r.path;
+                    text: r.text;
+                    status: r.failed ? "critical" : "success";
+                    status-text: r.failed ? @tr("Not updated") : @tr("Done");
+                }
             }
             // As tall as what is left of the page; a low window scrolls to the buttons.
             if SkillsState.has-plan: PlanPanel {
+                stack: root.stack;
                 vertical-stretch: 1;
             }
             if SkillsState.loading && !SkillsState.has-plan: Text {
@@ -348,8 +522,10 @@ export component SkillsPage inherits Rectangle {
                     color: Theme.muted-text;
                     wrap: word-wrap;
                 }
+                if SkillsState.selectable > 0: PickBar { }
                 for r in SkillsState.installs: SkillItem {
                     item: r;
+                    pickable: true;
                     stack: root.stack;
                     can-act: SkillsState.can-act;
                     act(k) => { SkillsState.act(k); }

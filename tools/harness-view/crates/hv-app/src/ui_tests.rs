@@ -3,11 +3,12 @@
 //! the way a user or the worker would and checks what reached hv-core or the screen.
 
 use crate::pages::{self, editors, Ctx};
-use crate::worker::{Cmd, Out};
+use crate::worker::{Activated, Cmd, Mail, Out};
 use crate::{AppWindow, ChoiceItem, ConfirmDialogState, Dialogs, EditorState, Pick};
 use hv_core::view::editors::{Msg, Open, View};
 use hv_core::view::text::unbroken;
-use hv_core::view::{Built, Msg as PageMsg};
+use hv_core::view::tabs::{Tab, TabId};
+use hv_core::view::{Built, Canvas, HarnessLook, Msg as PageMsg, PageId, Placeholder};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use slint::platform::{Key, WindowEvent};
 use slint::{ComponentHandle, Model};
@@ -21,7 +22,7 @@ thread_local! {
 /// The window, wired as app.rs wires it, and what it sends to the worker. Wiring reads the
 /// config (the Skills page does), so the window lives in a sandbox: without one, the test passed
 /// only while another test happened to hold a sandbox. Bind the sandbox first so it drops last.
-fn window() -> (hv_core::testkit::Sandbox, AppWindow, Receiver<Cmd>) {
+fn window() -> (hv_core::testkit::Sandbox, AppWindow, Receiver<Mail>) {
     let sb = hv_core::testkit::Sandbox::new();
     if !BACKEND.with(|b| b.replace(true)) {
         i_slint_backend_testing::init_no_event_loop();
@@ -32,6 +33,46 @@ fn window() -> (hv_core::testkit::Sandbox, AppWindow, Receiver<Cmd>) {
     crate::confirm::wire(&ui);
     ui.show().unwrap();
     (sb, ui, rx)
+}
+
+fn tab(id: u64, name: &str) -> Tab {
+    Tab {
+        id: TabId(id),
+        name: name.into(),
+        path: format!("/work/{name}"),
+        changed: false,
+        busy: false,
+        running: false,
+        draft: false,
+        failed: String::new(),
+        has_plan: false,
+    }
+}
+
+/// Show a tab the way the worker does, on the Harness page with the fixture's graph.
+fn activate(ui: &AppWindow, id: u64, harness: HarnessLook, fit_key: u64) {
+    let mut views: Vec<Built> = PageId::ALL.into_iter().filter(|p| p.of_folder()).flat_map(|p| hv_core::view::placeholder(p, Placeholder::Loading)).collect();
+    for mut v in hv_core::view::preset("harness", "normal").unwrap() {
+        if let Built::Harness(h) = &mut v {
+            h.fit_key = fit_key;
+            h.selected = String::new();
+        }
+        views.push(v);
+    }
+    thread_local!(static BUILT: Cell<u64> = const { Cell::new(1000) });
+    BUILT.set(BUILT.get() + 1);
+    let a = Activated {
+        tab: Some(TabId(id)),
+        page: PageId::Harness,
+        generation: BUILT.get(),
+        views,
+        harness,
+        maps: Canvas::default(),
+        selected: String::new(),
+        node: String::new(),
+    };
+    crate::app::handle(ui, Out::Activated(Box::new(a)));
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(50));
 }
 
 fn editors_preset(name: &str) -> View {
@@ -45,9 +86,9 @@ fn apply(ui: &AppWindow, v: View) {
     crate::state::with(|st| editors::apply(ui, st, v));
 }
 
-fn editor_msgs(rx: &Receiver<Cmd>) -> Vec<Msg> {
+fn editor_msgs(rx: &Receiver<Mail>) -> Vec<Msg> {
     rx.try_iter()
-        .filter_map(|c| match c {
+        .filter_map(|m| match m.cmd {
             Cmd::Page(PageMsg::Editors(m)) => Some(m),
             _ => None,
         })
@@ -166,9 +207,9 @@ fn the_plan_table_sorts_folds_and_filters_through_hv_core() {
     let v = presets.iter().find(|(n, _)| *n == "plan").unwrap().1();
     ui.global::<crate::Nav>().set_page(6);
     crate::state::with(|st| crate::pages::skills::apply(&ui, st, v));
-    let sent = |rx: &Receiver<Cmd>| -> Vec<String> {
+    let sent = |rx: &Receiver<Mail>| -> Vec<String> {
         rx.try_iter()
-            .filter_map(|c| match c {
+            .filter_map(|m| match m.cmd {
                 Cmd::Page(PageMsg::Skills(hv_core::view::skills::Msg::PlanTable(m))) => Some(format!("{m:?}")),
                 _ => None,
             })
@@ -247,7 +288,7 @@ fn a_cancelled_toggle_is_not_reopened_by_a_view_built_before_the_cancel() {
 #[test]
 fn the_plan_entry_follows_has_plan() {
     let (_sb, ui, _rx) = window();
-    let opened = |has_plan| Out::Opened { root: "/work/example".into(), name: "example".into(), has_plan };
+    let opened = |has_plan| Out::Tabs { tabs: vec![Tab { has_plan, ..tab(1, "example") }], active: Some(TabId(1)) };
     crate::app::handle(&ui, opened(true));
     assert!(shown(&ui, AccessibleRole::Tab, "Plan"), "a repository with a plan shows no Plan entry");
     crate::app::handle(&ui, opened(false));
@@ -319,7 +360,7 @@ fn settings_shows_a_portable_copy_and_every_page_its_problem() {
 fn the_bundled_japanese_catalogue_wraps_between_phrases() {
     let (_sb, ui, _rx) = window();
     slint::select_bundled_translation("ja").unwrap();
-    // build.rs bundles the catalogue through hv-core's phrase pass: the nav entry's @tr text
+    // hv-ui's build.rs bundles the catalogue through hv-core's phrase pass: the nav entry's @tr text
     // is the katakana word held together, exactly as hv-core's `tr` would give it.
     let held = hv_core::view::cjk::join("\u{30cf}\u{30fc}\u{30cd}\u{30b9}");
     assert!(held.contains('\u{2060}'));
@@ -460,9 +501,9 @@ fn message_bars_and_scroll_thumbs_can_be_read_in_both_themes() {
     }
 }
 
-fn harness_msgs(rx: &Receiver<Cmd>) -> Vec<hv_core::view::harness::Msg> {
+fn harness_msgs(rx: &Receiver<Mail>) -> Vec<hv_core::view::harness::Msg> {
     rx.try_iter()
-        .filter_map(|c| match c {
+        .filter_map(|m| match m.cmd {
             Cmd::Page(PageMsg::Harness(m)) => Some(m),
             _ => None,
         })
@@ -559,4 +600,215 @@ fn the_key_shows_every_row_in_full() {
         labelled(&ui, AccessibleRole::Button, "Close the Key").invoke_accessible_default_action();
         assert!(!shown(&ui, AccessibleRole::Groupbox, "Key"));
     }
+}
+
+#[test]
+fn each_folder_gets_its_own_zoom_pan_and_pane_back() {
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    activate(&ui, 1, HarnessLook::default(), 11);
+    let g = ui.global::<crate::HarnessState>();
+    let fitted = g.get_zoom();
+    // The user zooms, moves and widens the pane in the first folder, then leaves it.
+    labelled(&ui, AccessibleRole::Button, "Zoom in (+)").invoke_accessible_default_action();
+    g.set_pan_x(-33.0);
+    g.set_pane_w(500.0);
+    let zoom = g.get_zoom();
+    assert!(zoom > fitted);
+    ui.global::<crate::TabsState>().invoke_activate("2".into());
+    let sent: Vec<Mail> = rx.try_iter().collect();
+    let look = sent.iter().find_map(|m| match &m.cmd {
+        Cmd::Look { harness, .. } => Some((m.tab, *harness)),
+        _ => None,
+    });
+    let (of, look) = look.expect("how the folder looks was not kept");
+    assert_eq!(of, Some(TabId(1)));
+    assert_eq!((look.canvas.zoom, look.canvas.pan_x, look.pane_w, look.canvas.touched), (zoom, -33.0, 500.0, true));
+    assert!(matches!(sent.last().unwrap().cmd, Cmd::Activate(TabId(2))));
+
+    // The second folder's graph is fitted: it takes nothing over from the first.
+    activate(&ui, 2, HarnessLook::default(), 22);
+    assert_eq!((g.get_zoom(), g.get_pane_w(), g.get_touched()), (fitted, 380.0, false));
+    // Back: as it was. A picture that changed meanwhile is fitted instead.
+    activate(&ui, 1, look, 11);
+    assert_eq!((g.get_zoom(), g.get_pan_x(), g.get_pane_w()), (zoom, -33.0, 500.0));
+    activate(&ui, 2, HarnessLook::default(), 22);
+    activate(&ui, 1, look, 12);
+    assert_eq!((g.get_zoom(), g.get_touched()), (fitted, false));
+}
+
+#[test]
+fn what_the_window_sends_and_shows_belongs_to_the_tab_on_screen() {
+    let (_sb, ui, rx) = window();
+    activate(&ui, 1, HarnessLook::default(), 11);
+    rx.try_iter().count();
+    // Asked for, not yet there: a click still means the folder that is on screen.
+    ui.global::<crate::TabsState>().invoke_activate("2".into());
+    ui.global::<crate::HarnessState>().invoke_select("agent:x".into());
+    let of: Vec<_> = rx.try_iter().filter(|m| matches!(m.cmd, Cmd::Page(PageMsg::Harness(_)))).map(|m| m.tab).collect();
+    assert_eq!(of, [Some(TabId(1))]);
+    activate(&ui, 2, HarnessLook::default(), 22);
+    rx.try_iter().count();
+    ui.global::<crate::HarnessState>().invoke_select("agent:x".into());
+    assert!(rx.try_iter().all(|m| m.tab == Some(TabId(2))));
+    // A view of the first folder that was still on its way is not shown.
+    let key = ui.global::<crate::HarnessState>().get_fit_key();
+    let mut late = hv_core::view::preset("harness", "normal").unwrap();
+    if let Some(Built::Harness(h)) = late.first_mut() {
+        h.fit_key = 77;
+    }
+    crate::app::handle(&ui, Out::Built { tab: Some(TabId(1)), generation: 9999, views: late });
+    assert_eq!(ui.global::<crate::HarnessState>().get_fit_key(), key, "a late view of another folder was shown");
+}
+
+#[test]
+fn the_folder_stays_under_an_open_dialog_and_closing_a_running_one_asks() {
+    let (_sb, ui, rx) = window();
+    activate(&ui, 1, HarnessLook::default(), 11);
+    let running = Tab { running: true, ..tab(1, "example") };
+    crate::app::handle(&ui, Out::Tabs { tabs: vec![running, tab(2, "other")], active: Some(TabId(1)) });
+    assert!(shown(&ui, AccessibleRole::Button, "example (running)"), "the strip does not name its tabs");
+    rx.try_iter().count();
+    ui.global::<Dialogs>().set_open("steps".into());
+    ui.global::<crate::TabsState>().invoke_activate("2".into());
+    assert_eq!(rx.try_iter().count(), 0, "the folder changed under an open editor");
+    assert_ne!(ui.global::<crate::TabsState>().get_notice(), "");
+    ui.global::<Dialogs>().set_open("".into());
+
+    let ask = || Out::AskClose { tab: TabId(1), name: "example".into(), running: Some("Harness graph".into()), draft: false };
+    crate::app::handle(&ui, ask());
+    let c = ui.global::<ConfirmDialogState>();
+    assert!(c.get_message().contains("Harness graph"));
+    c.invoke_cancelled();
+    assert_eq!((ui.global::<Dialogs>().get_open().as_str(), rx.try_iter().count()), ("", 0));
+    crate::app::handle(&ui, ask());
+    c.invoke_accepted();
+    assert_eq!(ui.global::<Dialogs>().get_open(), "");
+    assert!(rx.try_iter().any(|m| matches!(m.cmd, Cmd::Close { tab: TabId(1), sure: true })));
+}
+
+/// The plan dialog runs the plan it shows, in the folder it was made in.
+#[test]
+fn a_folder_change_closes_the_plan_of_the_folder_before() {
+    let (_sb, ui, _rx) = window();
+    activate(&ui, 1, HarnessLook::default(), 11);
+    ui.global::<Dialogs>().set_open("op-plan".into());
+    activate(&ui, 2, HarnessLook::default(), 22);
+    assert_eq!(ui.global::<Dialogs>().get_open(), "");
+}
+
+#[test]
+fn the_window_stays_open_over_a_draft_in_any_folder() {
+    let (_sb, ui, rx) = window();
+    activate(&ui, 1, HarnessLook::default(), 11);
+    let strip = |one: bool, two: bool| Out::Tabs {
+        tabs: vec![Tab { draft: one, ..tab(1, "example") }, Tab { draft: two, ..tab(2, "other") }],
+        active: Some(TabId(1)),
+    };
+    let close = |m: &Mail| matches!(m.cmd, Cmd::Page(PageMsg::Editors(Msg::Close)));
+    // In the background: that folder comes on screen, and its editor is asked to close.
+    crate::app::handle(&ui, strip(false, true));
+    assert!(shown(&ui, AccessibleRole::Button, "other (not saved)"));
+    rx.try_iter().count();
+    ui.window().dispatch_event(WindowEvent::CloseRequested);
+    assert!(ui.window().is_visible(), "the window closed over a draft in the background");
+    let sent: Vec<Mail> = rx.try_iter().collect();
+    let show = sent.iter().position(|m| matches!(m.cmd, Cmd::Activate(TabId(2)))).expect("the folder with the draft is shown");
+    assert!(sent[show + 1..].iter().any(|m| m.tab == Some(TabId(2)) && close(m)), "its editor is not asked");
+    assert!(ui.global::<crate::TabsState>().get_notice().contains("other"));
+    // In the folder on screen, also when only hv-core knows of it (a seat behind another editor).
+    crate::app::handle(&ui, strip(true, true));
+    ui.window().dispatch_event(WindowEvent::CloseRequested);
+    assert!(ui.window().is_visible());
+    let sent: Vec<Mail> = rx.try_iter().collect();
+    assert!(sent.len() == 1 && sent[0].tab == Some(TabId(1)) && close(&sent[0]));
+    // Nothing unsaved anywhere: it closes.
+    crate::app::handle(&ui, strip(false, false));
+    ui.window().dispatch_event(WindowEvent::CloseRequested);
+    assert!(!ui.window().is_visible());
+    assert_eq!(rx.try_iter().count(), 0);
+}
+
+#[test]
+fn several_copies_are_ticked_reviewed_and_confirmed_together() {
+    use crate::jobs::skills::Job;
+    use hv_core::view::skills::Msg as Skills;
+    let (_sb, ui, rx) = window();
+    let jobs = pages::skills::jobs_asked_for();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 2400.0));
+    let show = |state: &str| crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "skills", state)));
+    // Without what the job started by the window found by itself, which comes whenever it is done.
+    let asked = || {
+        let sent = rx.try_iter().filter_map(|m| if let Cmd::Page(PageMsg::Skills(m)) = m.cmd { Some(m) } else { None });
+        sent.filter(|m| !matches!(m, Skills::Detected(_) | Skills::Busy(_))).collect::<Vec<_>>()
+    };
+    show("selected");
+    asked();
+    // The two ticked copies go to the job, not every one that could be updated.
+    labelled(&ui, AccessibleRole::Button, "Update 2 copies").invoke_accessible_default_action();
+    let Some(Job::Plan { copies, .. }) = jobs.try_iter().find(|j| matches!(j, Job::Plan { .. })) else { panic!("no plan was asked for") };
+    assert_eq!(copies.len(), 2);
+    let boxes = || ElementHandle::find_by_element_type_name(&ui, "Tick").collect::<Vec<_>>();
+    let of = |label: &str| boxes().into_iter().find(|b| b.accessible_label().unwrap_or_default().contains(label)).unwrap_or_else(|| panic!("no box for {label}"));
+    assert_eq!(of("Plugin").accessible_enabled(), Some(false), "a plugin copy can be ticked");
+    let one = of("Cursor");
+    let was = one.accessible_checked().unwrap();
+    one.invoke_accessible_default_action();
+    assert!(matches!(&asked()[..], [Skills::Select(dir, on)] if dir.to_string_lossy().contains(".cursor") && *on != was));
+    labelled(&ui, AccessibleRole::Checkbox, "Select all that can be updated").invoke_accessible_default_action();
+    assert!(matches!(&asked()[..], [Skills::SelectAll(true)]));
+    // A box that was clicked still follows the list.
+    let tick = || i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+    let mut views = hv_core::view::preset("skills", "selected").unwrap();
+    for v in &mut views {
+        if let Built::Skills(v) = v {
+            v.installs.iter_mut().for_each(|r| r.selected = false);
+        }
+    }
+    crate::state::with(|st| pages::apply(&ui, st, u64::MAX, views));
+    tick();
+    assert_eq!(of("Cursor").accessible_checked(), Some(false));
+    show("selected");
+    tick();
+    assert_eq!(of("Cursor").accessible_checked(), Some(was));
+
+    // One review, one confirmation: only the copies that can be updated, each with its own choice.
+    show("review");
+    let g = ui.global::<crate::SkillsState>();
+    use slint::Model;
+    let copies: Vec<_> = g.get_plan_copies().iter().collect();
+    assert_eq!(copies.iter().map(|c| c.failed).collect::<Vec<_>>(), [false, false, true]);
+    g.invoke_set_replace_local(1, true);
+    g.invoke_set_replace_local(2, true);
+    assert!(matches!(&asked()[..], [Skills::ReplaceLocal(_, true)]), "a copy that cannot be updated has no choice");
+    g.invoke_confirm_plan();
+    let Some(Job::Apply(confirmed)) = jobs.try_iter().find(|j| matches!(j, Job::Apply(_))) else { panic!("nothing was confirmed") };
+    let confirmed: Vec<_> = confirmed.iter().map(|(d, r)| (hv_core::paths::shown(d), *r)).collect();
+    assert_eq!(confirmed, [(copies[0].path.replace('\u{2011}', "-"), false), (copies[1].path.replace('\u{2011}', "-"), true)]);
+    show("results");
+    for r in g.get_results().iter() {
+        assert!(shown(&ui, AccessibleRole::Groupbox, &r.name), "no result for {}", r.name);
+    }
+    assert_eq!(g.get_results().row_count(), 3);
+}
+
+/// A folder is shown without its `\\?\` form, and asked for as it is.
+#[test]
+fn a_skill_is_asked_for_by_its_folder_and_not_by_the_path_shown() {
+    use crate::jobs::skills::Job;
+    let (_sb, ui, _rx) = window();
+    let jobs = pages::skills::jobs_asked_for();
+    let mut views = hv_core::view::preset("skills", "normal").unwrap();
+    let mut row = None;
+    for v in &mut views {
+        if let hv_core::view::Built::Skills(v) = v {
+            v.targets[0].place = std::path::PathBuf::from(r"\\?\C:\work\alpha\.claude\skills\spec-builder");
+            row = Some(v.targets[0].clone());
+        }
+    }
+    let row = row.unwrap();
+    crate::state::with(|st| pages::apply(&ui, st, u64::MAX, views));
+    ui.global::<crate::SkillsState>().invoke_act(row.key.as_str().into());
+    let Some(Job::Plan { copies, .. }) = jobs.try_iter().find(|j| matches!(j, Job::Plan { .. })) else { panic!("no plan was asked for") };
+    assert_eq!(copies, [(row.place, row.skill_id)]);
 }

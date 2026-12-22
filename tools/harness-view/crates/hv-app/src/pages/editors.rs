@@ -182,15 +182,6 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     // the view says so, or the view asks "Discard changes?".
     let c = ctx.clone();
     g.on_close(move || send(&c, Msg::Close));
-    // Closing the window over a draft is closing its editor: the window stays, with the question.
-    let (c, w) = (ctx.clone(), ui.as_weak());
-    ui.window().on_close_requested(move || match w.upgrade() {
-        Some(ui) if ui.global::<EditorState>().get_dirty() => {
-            send(&c, Msg::Close);
-            slint::CloseRequestResponse::KeepWindowShown
-        }
-        _ => slint::CloseRequestResponse::HideWindow,
-    });
     let c = ctx.clone();
     g.on_dismiss(move || send(&c, Msg::Dismiss));
 }

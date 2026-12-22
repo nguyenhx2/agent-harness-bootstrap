@@ -70,6 +70,18 @@ impl std::fmt::Display for CoreError {
 
 impl std::error::Error for CoreError {}
 
+/// The canonical form of `root` when it can be opened: a folder that is there and holds `.claude/`.
+pub fn check_root(root: &Path) -> Result<PathBuf, CoreError> {
+    let real = root.canonicalize().map_err(|_| CoreError::NotFound(root.to_path_buf()))?;
+    if !real.is_dir() {
+        return Err(CoreError::NotFound(root.to_path_buf()));
+    }
+    if !real.join(".claude").is_dir() {
+        return Err(CoreError::NoHarness(root.to_path_buf()));
+    }
+    Ok(real)
+}
+
 pub struct SnapshotService {
     root: PathBuf,
     current: Arc<Snapshot>,

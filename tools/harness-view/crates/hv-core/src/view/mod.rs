@@ -4,9 +4,10 @@
 //! its callbacks send, and a `View` of plain data that `hv-app` maps to Slint without deciding
 //! anything. `build` is pure: snapshot and state in, view out.
 //!
-//! This file is written once, by the skeleton slice, with an entry for every planned page. A page
-//! slice fills its own `view/<page>.rs` (adds `Msg` variants, `State` fields, `View` fields,
-//! presets) and never edits this file or the worker.
+//! This file has an entry for every page. A page slice fills its own `view/<page>.rs` (adds `Msg`
+//! variants, `State` fields, `View` fields, presets) and never edits this file or the worker.
+//! The state comes in two parts (ADR 0012): `States`, one per open folder, and `AppStates`, one
+//! for the app.
 
 use crate::config::Config;
 use crate::snapshot::Snapshot;
@@ -26,6 +27,7 @@ pub mod operations;
 pub mod plan;
 pub mod settings;
 pub mod skills;
+pub mod tabs;
 pub mod text;
 
 /// The four states every page can show, and the preset names a page must register for them
@@ -77,8 +79,10 @@ pub struct Env {
     pub config: Arc<Config>,
     /// The latest activity snapshot, when activity is on (lane C).
     pub activity: Option<Arc<crate::activity::Snapshot>>,
-    /// The running operation, if any (lane B).
+    /// The last operation of this folder and how far it got, if any (lane B).
     pub operation: Option<crate::ops::Event>,
+    /// An operation is running in any open folder: skills and the app itself are not replaced now.
+    pub operations_running: bool,
     /// The latest update check result (lane C).
     pub update: Option<crate::update::Status>,
     /// The graph canvas viewport (lane A).
@@ -91,9 +95,43 @@ impl Env {
             config,
             activity: None,
             operation: None,
+            operations_running: false,
             update: None,
             viewport: crate::layout::Viewport::default(),
         }
+    }
+}
+
+/// What part of a graph was on screen, in logical pixels. Kept per folder (ADR 0012).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Canvas {
+    pub zoom: f32,
+    pub pan_x: f32,
+    pub pan_y: f32,
+    /// The user moved it since the last fit; an untouched view is simply fitted again.
+    pub touched: bool,
+    /// The `fit_key` (as the page holds it) of the picture this view is of.
+    pub fitted: i32,
+}
+
+impl Default for Canvas {
+    fn default() -> Self {
+        Canvas { zoom: 1.0, pan_x: 0.0, pan_y: 0.0, touched: false, fitted: 0 }
+    }
+}
+
+/// How the Harness page looked besides its graph's position.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HarnessLook {
+    pub canvas: Canvas,
+    pub key_open: bool,
+    pub pane_open: bool,
+    pub pane_w: f32,
+}
+
+impl Default for HarnessLook {
+    fn default() -> Self {
+        HarnessLook { canvas: Canvas::default(), key_open: false, pane_open: false, pane_w: 380.0 }
     }
 }
 
@@ -140,6 +178,11 @@ impl PageId {
         }
     }
 
+    /// Whether the page shows the open folder; the others are the app's own, whatever is open.
+    pub fn of_folder(self) -> bool {
+        !matches!(self, PageId::Skills | PageId::Settings | PageId::About)
+    }
+
     pub fn parse(s: &str) -> Option<PageId> {
         PageId::ALL.into_iter().find(|p| p.as_str() == s)
     }
@@ -177,7 +220,7 @@ pub enum Feed {
     Skills(crate::skills::Inventory),
 }
 
-/// Every page's worker-side state.
+/// The worker-side state of one open folder's pages.
 #[derive(Default)]
 pub struct States {
     pub harness: harness::State,
@@ -188,6 +231,11 @@ pub struct States {
     pub maps: maps::State,
     pub activity: activity::State,
     pub operations: operations::State,
+}
+
+/// The state of the pages that belong to the app, not to a folder.
+#[derive(Default)]
+pub struct AppStates {
     pub skills: skills::State,
     pub settings: settings::State,
     pub about: about::State,
@@ -212,8 +260,15 @@ pub enum Built {
 }
 
 impl States {
+    /// Forget everything that can be made again from the folder, and nothing the user chose or typed.
+    pub fn shed(&mut self) {
+        self.harness.shed();
+        self.maps.shed();
+        self.detail.shed();
+    }
+
     /// Hand a message to its page. Returns the page whose view should be rebuilt.
-    pub fn update(&mut self, msg: Msg, snap: &Snapshot, env: &Env) -> PageId {
+    pub fn update(&mut self, app: &mut AppStates, msg: Msg, snap: &Snapshot, env: &Env) -> PageId {
         match msg {
             Msg::Harness(m) => {
                 harness::Page::update(&mut self.harness, m, snap, env);
@@ -250,22 +305,22 @@ impl States {
                 PageId::Operations
             }
             Msg::Skills(m) => {
-                skills::Page::update(&mut self.skills, m, snap, env);
+                skills::Page::update(&mut app.skills, m, snap, env);
                 PageId::Skills
             }
             Msg::Settings(m) => {
-                settings::Page::update(&mut self.settings, m, snap, env);
+                settings::Page::update(&mut app.settings, m, snap, env);
                 PageId::Settings
             }
             Msg::About(m) => {
-                about::Page::update(&mut self.about, m, snap, env);
+                about::Page::update(&mut app.about, m, snap, env);
                 PageId::About
             }
         }
     }
 
     /// Build what `page` shows. The Harness page also carries its detail pane and editors.
-    pub fn build(&self, page: PageId, snap: &Snapshot, env: &Env) -> Vec<Built> {
+    pub fn build(&self, app: &AppStates, page: PageId, snap: &Snapshot, env: &Env) -> Vec<Built> {
         match page {
             PageId::Harness => vec![
                 Built::Harness(harness::Page::build(snap, &self.harness, env)),
@@ -279,16 +334,16 @@ impl States {
             PageId::Operations => {
                 vec![Built::Operations(operations::Page::build(snap, &self.operations, env))]
             }
-            PageId::Skills => vec![Built::Skills(skills::Page::build(snap, &self.skills, env))],
+            PageId::Skills => vec![Built::Skills(skills::Page::build(snap, &app.skills, env))],
             // The Updates, Activity and Skills sections of Settings show the views of their own
             // pages (lane C), so those are built with it (ADR 0002 note).
             PageId::Settings => vec![
-                Built::Settings(settings::Page::build(snap, &self.settings, env)),
-                Built::About(about::Page::build(snap, &self.about, env)),
-                Built::Skills(skills::Page::build(snap, &self.skills, env)),
+                Built::Settings(settings::Page::build(snap, &app.settings, env)),
+                Built::About(about::Page::build(snap, &app.about, env)),
+                Built::Skills(skills::Page::build(snap, &app.skills, env)),
                 Built::Activity(activity::Page::build(snap, &self.activity, env)),
             ],
-            PageId::About => vec![Built::About(about::Page::build(snap, &self.about, env))],
+            PageId::About => vec![Built::About(about::Page::build(snap, &app.about, env))],
         }
     }
 }
@@ -296,12 +351,12 @@ impl States {
 impl States {
     /// What `page` shows: built from `snap`, or, with no repository open, either built from an
     /// empty snapshot (a page that does not need one) or the page's placeholder.
-    pub fn show(&self, page: PageId, snap: Option<&Snapshot>, none: Placeholder, env: &Env) -> Vec<Built> {
+    pub fn show(&self, app: &AppStates, page: PageId, snap: Option<&Snapshot>, none: Placeholder, env: &Env) -> Vec<Built> {
         if let Some(s) = snap {
-            return self.build(page, s, env);
+            return self.build(app, page, s, env);
         }
         if !needs_repository(page) {
-            return self.build(page, &Snapshot::empty(), env);
+            return self.build(app, page, &Snapshot::empty(), env);
         }
         placeholder(page, none)
     }

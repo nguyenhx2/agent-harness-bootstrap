@@ -1,0 +1,76 @@
+// The open folders (ADR 0012): the state every tab strip needs, and the smallest strip that works.
+// The names, marks and rules come from hv_core::view::tabs through src/tabs.rs.
+
+import { Theme } from "common/theme.slint";
+import { ActBtn } from "common/button.slint";
+
+export struct TabItem {
+    id: string,
+    // The folder's name, with a parent when two have the same.
+    name: string,
+    path: string,
+    active: bool,
+    // Changed on disk while it was not on screen.
+    changed: bool,
+    // Being read from nothing.
+    busy: bool,
+    // An operation runs in it.
+    running: bool,
+    // Something typed in it is not saved.
+    draft: bool,
+    // Why it cannot be read; "" when it can.
+    failed: string,
+}
+
+export global TabsState {
+    in property <[TabItem]> tabs;
+    // The id of the active one, "" for none.
+    in property <string> active;
+    // The active folder's `failed`, for the page area.
+    in property <string> problem;
+    // Why the tab did not change, until dismissed or until the next change.
+    in property <string> notice;
+    // Choose a folder.
+    callback open();
+    callback activate(string);
+    callback close(string);
+    // To this place in the order, from 0.
+    callback move(string, int);
+    callback reopen();
+    // Read the active folder again.
+    callback retry();
+    callback dismiss();
+}
+
+export component TabStrip inherits Rectangle {
+    background: Theme.surface;
+    FlexboxLayout {
+        padding: 4px;
+        spacing: 4px;
+        for t in TabsState.tabs: HorizontalLayout {
+            spacing: 0px;
+            ActBtn {
+                kind: t.active ? "primary" : "subtle";
+                text: t.failed != "" ? @tr("{} (cannot be read)", t.name)
+                    : t.running ? @tr("{} (running)", t.name)
+                    : t.draft ? @tr("{} (not saved)", t.name)
+                    : t.busy ? @tr("{} (reading)", t.name)
+                    : t.changed ? @tr("{} (changed)", t.name) : t.name;
+                tip: t.failed != "" ? t.failed : t.path;
+                clicked => { TabsState.activate(t.id); }
+            }
+            ActBtn {
+                kind: "subtle";
+                icon: @image-url("icons/x-mark.svg");
+                tip: @tr("Close {}", t.name);
+                clicked => { TabsState.close(t.id); }
+            }
+        }
+        ActBtn {
+            kind: "subtle";
+            icon: @image-url("icons/folder-open.svg");
+            tip: @tr("Open another folder");
+            clicked => { TabsState.open(); }
+        }
+    }
+}

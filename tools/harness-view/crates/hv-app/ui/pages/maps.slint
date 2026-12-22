@@ -54,6 +54,9 @@ export global MapsState {
     in-out property <float> zoom: 1;
     in-out property <length> pan-x;
     in-out property <length> pan-y;
+    // The user moved it, and the fit-key of the picture it was moved over (GraphCanvas).
+    in-out property <bool> touched;
+    in-out property <int> fitted;
     in-out property <string> drag-id;
     in-out property <length> drag-dx;
     in-out property <length> drag-dy;
@@ -356,6 +359,8 @@ export component MapsPage inherits Rectangle {
             zoom <=> MapsState.zoom;
             pan-x <=> MapsState.pan-x;
             pan-y <=> MapsState.pan-y;
+            touched <=> MapsState.touched;
+            fitted <=> MapsState.fitted;
             drag-id <=> MapsState.drag-id;
             drag-dx <=> MapsState.drag-dx;
             drag-dy <=> MapsState.drag-dy;

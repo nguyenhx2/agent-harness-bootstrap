@@ -19,6 +19,7 @@ repository = "https://github.com/nguyenhx2/agent-harness-bootstrap"
 # a later slice uses `name.workspace = true` in its own crate and never edits this file.
 [workspace.dependencies]
 hv-core = { path = "crates/hv-core" }
+hv-ui = { path = "crates/hv-ui" }
 anyhow = "1.0.105"
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
 # Slint's own headless backend, for the app's UI behaviour tests only (a dev-dependency); the

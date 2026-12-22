@@ -11,6 +11,7 @@ import { TipHost, TipLayer } from "common/tip.slint";
 import { Toast } from "common/toast.slint";
 import { StatusBar } from "common/status.slint";
 import { InfoBar } from "common/infobar.slint";
+import { TabsState, TabStrip } from "tabs.slint";
 import { Product, Nav, Repo, Selection, Dialogs, Toasts, StatusBarState, WindowSize, DataFolder } from "globals.slint";
 
 import { HarnessPage, HarnessState } from "pages/harness.slint";
@@ -46,6 +47,7 @@ export { Theme, Motion, Nav, Repo, Selection, Dialogs, Toasts, StatusBarState, D
 export { HarnessState, AssessState, PlanState, MapsState, ActivityState, OperationsState, SkillsState, SettingsState, AboutState }
 export { SettingsGeneralState, SettingsUpdatesState, SettingsActivityState, SettingsSkillsState, DetailState, EditorState }
 export { GraphFit, GraphFrame }
+export { TabsState }
 export { RepoDialogState, ConfirmDialogState, Pick }
 export { UpdateDialogState, OpPlanDialogState, OpRunDialogState }
 
@@ -169,6 +171,7 @@ export component AppWindow inherits Window {
             }
             VerticalLayout {
                 horizontal-stretch: 1;
+                if TabsState.tabs.length > 0: TabStrip { }
                 // The title row: the repository picker on every page.
                 Rectangle {
                     background: Theme.surface;
@@ -204,6 +207,25 @@ export component AppWindow inherits Window {
                         severity: "critical";
                         title: @tr("Nothing can be saved");
                         message: DataFolder.problem;
+                    }
+                }
+                if TabsState.notice != "" || TabsState.problem != "": VerticalLayout {
+                    padding: 8px;
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    spacing: 8px;
+                    if TabsState.notice != "": InfoBar {
+                        severity: "caution";
+                        title: TabsState.notice;
+                        closable: true;
+                        close => { TabsState.dismiss(); }
+                    }
+                    if TabsState.problem != "": InfoBar {
+                        severity: "critical";
+                        title: @tr("This folder cannot be read");
+                        message: TabsState.problem;
+                        action-text: @tr("Try again");
+                        action => { TabsState.retry(); }
                     }
                 }
                 Rectangle {

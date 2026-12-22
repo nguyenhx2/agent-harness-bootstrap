@@ -67,6 +67,9 @@ export global HarnessState {
     in-out property <float> zoom: 1;
     in-out property <length> pan-x;
     in-out property <length> pan-y;
+    // The user moved it, and the fit-key of the picture it was moved over (GraphCanvas).
+    in-out property <bool> touched;
+    in-out property <int> fitted;
     in-out property <string> drag-id;
     in-out property <length> drag-dx;
     in-out property <length> drag-dy;
@@ -424,6 +427,8 @@ export component HarnessPage inherits Rectangle {
                     zoom <=> HarnessState.zoom;
                     pan-x <=> HarnessState.pan-x;
                     pan-y <=> HarnessState.pan-y;
+                    touched <=> HarnessState.touched;
+                    fitted <=> HarnessState.fitted;
                     drag-id <=> HarnessState.drag-id;
                     drag-dx <=> HarnessState.drag-dx;
                     drag-dy <=> HarnessState.drag-dy;

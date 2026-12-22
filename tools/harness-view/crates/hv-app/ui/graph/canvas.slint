@@ -69,6 +69,11 @@ export component GraphCanvas inherits Rectangle {
     in-out property <float> zoom: 1;
     in-out property <length> pan-x;
     in-out property <length> pan-y;
+    // The user panned or zoomed since the last fit: a resize, another page or another folder then
+    // keeps their view, as long as it is of the same picture.
+    in-out property <bool> touched;
+    // The fit-key of the picture `zoom` and the pan belong to.
+    in-out property <int> fitted;
     // The node being dragged and how far; the page clears `drag-id` when the moved layout arrives.
     in-out property <string> drag-id;
     in-out property <length> drag-dx;
@@ -93,8 +98,6 @@ export component GraphCanvas inherits Rectangle {
     // Enter: open what is selected.
     callback enter();
 
-    // The user panned or zoomed since the last fit: a resize then keeps their view.
-    property <bool> touched;
     property <bool> dragging;
     property <length> start-x;
     property <length> start-y;
@@ -135,7 +138,16 @@ export component GraphCanvas inherits Rectangle {
         root.pan-x = f.pan-x * 1px;
         root.pan-y = f.pan-y * 1px;
         root.touched = false;
+        root.fitted = root.fit-key;
         root.notify();
+    }
+
+    function settle() {
+        if (root.touched && root.fitted == root.fit-key) {
+            root.notify();
+        } else {
+            root.fit();
+        }
     }
 
     // One panel to the right (-1) or back (1), never past an end of the picture.
@@ -163,10 +175,10 @@ export component GraphCanvas inherits Rectangle {
     }
 
     init => {
-        root.fit();
+        root.settle();
     }
     changed fit-key => {
-        root.fit();
+        root.settle();
     }
     changed width => {
         if (!root.touched) {
