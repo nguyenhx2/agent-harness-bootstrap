@@ -274,7 +274,7 @@ msgstr ""
 msgid "Assess"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:626
+#: crates/hv-app/ui/pages/assess.slint:646
 msgid "Assessing the harness..."
 msgstr ""
 
@@ -302,7 +302,7 @@ msgstr ""
 msgid "Back to the left"
 msgstr ""
 
-#: crates/hv-app/ui/common/tablepane.slint:197
+#: crates/hv-app/ui/common/tablepane.slint:217
 msgid "Back to the list"
 msgstr ""
 
@@ -342,7 +342,7 @@ msgstr ""
 msgid "Board and spec"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:199
+#: crates/hv-app/ui/pages/plan.slint:204
 msgid "Board check"
 msgstr ""
 
@@ -366,19 +366,19 @@ msgstr ""
 msgid "Cannot be updated"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:230
+#: crates/hv-app/ui/pages/assess.slint:233
 msgid "Capped at the Safety score while a high Safety finding is open."
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:294
+#: crates/hv-app/ui/pages/assess.slint:304
 msgid "Categories"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:409
+#: crates/hv-app/ui/pages/assess.slint:429
 msgid "Category"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:524
+#: crates/hv-app/ui/pages/assess.slint:544
 msgid "Change"
 msgstr ""
 
@@ -394,7 +394,7 @@ msgstr ""
 msgid "Changes in {}: +{} -{}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:520
+#: crates/hv-app/ui/pages/assess.slint:540
 msgid "Changes since the report"
 msgstr ""
 
@@ -478,7 +478,7 @@ msgstr ""
 msgid "Claude Session Keeper, by the same owner: the update, activity and interface parts are adapted from it."
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:454
+#: crates/hv-app/ui/pages/assess.slint:474
 msgid "Clear the selection"
 msgstr ""
 
@@ -514,7 +514,7 @@ msgstr ""
 msgid "Close the detail pane (Esc)"
 msgstr ""
 
-#: crates/hv-app/ui/common/tablepane.slint:212
+#: crates/hv-app/ui/common/tablepane.slint:232
 msgid "Close the details"
 msgstr ""
 
@@ -570,19 +570,19 @@ msgstr ""
 msgid "Compactions"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:660
+#: crates/hv-app/ui/pages/assess.slint:680
 msgid "Compare with a report"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:484
+#: crates/hv-app/ui/pages/assess.slint:504
 msgid "Compare with a saved report"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:502
+#: crates/hv-app/ui/pages/assess.slint:522
 msgid "Compare with another report"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:495
+#: crates/hv-app/ui/pages/assess.slint:515
 msgid "Compared with {}: overall {} before, {} now"
 msgstr ""
 
@@ -610,11 +610,11 @@ msgstr ""
 msgid "Copy a prompt that fixes it"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:369
+#: crates/hv-app/ui/pages/assess.slint:377
 msgid "Copy a prompt that fixes this finding"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:286
+#: crates/hv-app/ui/pages/assess.slint:295
 msgid "Copy a prompt that fixes {}"
 msgstr ""
 
@@ -622,21 +622,21 @@ msgstr ""
 msgid "Copy prompt"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:374
+#: crates/hv-app/ui/pages/assess.slint:382
 msgid "Copy prompt for all {0} of {1}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:610
+#: crates/hv-app/ui/pages/assess.slint:630
 msgid "Copy prompt for the {n} finding"
 msgid_plural "Copy prompt for all {n} findings"
 msgstr[0] ""
 
-#: crates/hv-app/ui/pages/assess.slint:442
+#: crates/hv-app/ui/pages/assess.slint:462
 msgid "Copy prompt for the {n} selected"
 msgid_plural "Copy prompt for the {n} selected"
 msgstr[0] ""
 
-#: crates/hv-app/ui/pages/assess.slint:246
+#: crates/hv-app/ui/pages/assess.slint:249
 msgid "Copy prompt writes the findings, where they are and what each fix must reach as one text. Paste it into your AI agent, opened in this repository, and it can fix them."
 msgstr ""
 
@@ -752,7 +752,7 @@ msgstr ""
 msgid "Done"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:391
+#: crates/hv-app/ui/pages/assess.slint:399
 msgid "Done when"
 msgstr ""
 
@@ -940,15 +940,15 @@ msgstr ""
 msgid "Find a node by name"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:407
+#: crates/hv-app/ui/pages/assess.slint:427
 msgid "Finding"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:352
+#: crates/hv-app/ui/pages/assess.slint:360
 msgid "Finding {}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:401
+#: crates/hv-app/ui/pages/assess.slint:421
 msgid "Findings"
 msgstr ""
 
@@ -960,11 +960,11 @@ msgstr ""
 msgid "Fit the graph to the panel, with labels you can read (0)"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:390
+#: crates/hv-app/ui/pages/assess.slint:398
 msgid "Fix"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:252
+#: crates/hv-app/ui/pages/assess.slint:255
 msgid "Fix these first"
 msgstr ""
 
@@ -1044,11 +1044,11 @@ msgstr ""
 msgid "Group by folder"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:403
+#: crates/hv-app/ui/pages/assess.slint:423
 msgid "Group by rule"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:148
+#: crates/hv-app/ui/pages/plan.slint:153
 msgid "Group by status"
 msgstr ""
 
@@ -1108,11 +1108,11 @@ msgstr ""
 msgid "How a node is drawn"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:661
+#: crates/hv-app/ui/pages/assess.slint:681
 msgid "How it is scored"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:540
+#: crates/hv-app/ui/pages/assess.slint:560
 msgid "How the score is computed"
 msgstr ""
 
@@ -1124,7 +1124,7 @@ msgstr ""
 msgid "Id"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:120
+#: crates/hv-app/ui/pages/plan.slint:122
 msgid "In the plan"
 msgstr ""
 
@@ -1264,7 +1264,7 @@ msgstr ""
 msgid "Language"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:116
+#: crates/hv-app/ui/pages/assess.slint:119
 msgid "Language of the prompt"
 msgstr ""
 
@@ -1480,7 +1480,7 @@ msgstr ""
 msgid "No"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:193
+#: crates/hv-app/ui/pages/plan.slint:198
 msgid "No Board health finding: every task has a status, and the board agrees with its files."
 msgstr ""
 
@@ -1496,7 +1496,7 @@ msgstr ""
 msgid "No clipboard program was found (wl-copy, xclip or xsel)."
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:513
+#: crates/hv-app/ui/pages/assess.slint:533
 msgid "No comparison"
 msgstr ""
 
@@ -1508,11 +1508,11 @@ msgstr ""
 msgid "No file of this task was found in docs/tasks, so there is only what the plan says."
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:202
+#: crates/hv-app/ui/pages/assess.slint:205
 msgid "No finding"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:243
+#: crates/hv-app/ui/pages/assess.slint:246
 msgid "No findings. Every rule that applies passes."
 msgstr ""
 
@@ -1552,7 +1552,7 @@ msgstr ""
 msgid "No status"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:125
+#: crates/hv-app/ui/pages/plan.slint:127
 msgid "No task file to show"
 msgstr ""
 
@@ -1596,7 +1596,7 @@ msgstr ""
 msgid "Not installed yet"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:547
+#: crates/hv-app/ui/pages/assess.slint:567
 msgid "Not measured"
 msgstr ""
 
@@ -1636,7 +1636,7 @@ msgstr ""
 msgid "Nothing can be saved"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:522
+#: crates/hv-app/ui/pages/assess.slint:542
 msgid "Nothing changed since the report."
 msgstr ""
 
@@ -1708,7 +1708,7 @@ msgstr ""
 msgid "One straight line from side to side"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:611
+#: crates/hv-app/ui/pages/assess.slint:631
 msgid "One text that tells an AI agent what to fix in this repository and how to check it"
 msgstr ""
 
@@ -1760,7 +1760,7 @@ msgstr ""
 msgid "Open another folder"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:647
+#: crates/hv-app/ui/pages/assess.slint:667
 msgid "Open another repository"
 msgstr ""
 
@@ -1776,7 +1776,7 @@ msgstr ""
 msgid "Open the download page"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:225
+#: crates/hv-app/ui/pages/plan.slint:230
 msgid "Open them on the Assess page"
 msgstr ""
 
@@ -1808,15 +1808,15 @@ msgstr ""
 msgid "Output"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:221
+#: crates/hv-app/ui/pages/assess.slint:224
 msgid "Overall score {} out of 100"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:658
+#: crates/hv-app/ui/pages/assess.slint:678
 msgid "Overview"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:154
+#: crates/hv-app/ui/pages/plan.slint:159
 msgid "Owner"
 msgstr ""
 
@@ -1844,7 +1844,7 @@ msgstr ""
 msgid "Pending"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:155
+#: crates/hv-app/ui/pages/plan.slint:160
 msgid "Phase"
 msgstr ""
 
@@ -1876,7 +1876,7 @@ msgstr ""
 msgid "Portable copy"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:379
+#: crates/hv-app/ui/pages/assess.slint:387
 msgid "Preview"
 msgstr ""
 
@@ -1888,7 +1888,7 @@ msgstr ""
 msgid "Previous page"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:156
+#: crates/hv-app/ui/pages/plan.slint:161
 msgid "Priority"
 msgstr ""
 
@@ -1904,7 +1904,7 @@ msgstr ""
 msgid "Prompt for an AI agent"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:600
+#: crates/hv-app/ui/pages/assess.slint:620
 msgid "Purposes: {}"
 msgstr ""
 
@@ -1932,7 +1932,7 @@ msgstr ""
 msgid "Read from the transcript just now; not kept anywhere."
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:380
+#: crates/hv-app/ui/pages/assess.slint:388
 msgid "Read the prompt before it is copied"
 msgstr ""
 
@@ -1944,7 +1944,7 @@ msgstr ""
 msgid "Reading the maps..."
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:265
+#: crates/hv-app/ui/pages/plan.slint:270
 msgid "Reading the plan..."
 msgstr ""
 
@@ -2064,7 +2064,7 @@ msgstr ""
 msgid "Rows from the top down, each node above those it leads to"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:408
+#: crates/hv-app/ui/pages/assess.slint:428
 msgid "Rule"
 msgstr ""
 
@@ -2100,7 +2100,7 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:478
+#: crates/hv-app/ui/pages/assess.slint:498
 msgid "Save a report with harness‑view assess ‑‑json, fix some findings, then choose the file here: the page shows the score before and now, which findings are new and which are fixed. The file is only read."
 msgstr ""
 
@@ -2116,7 +2116,7 @@ msgstr ""
 msgid "Scan the repository again"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:212
+#: crates/hv-app/ui/pages/assess.slint:215
 msgid "Score"
 msgstr ""
 
@@ -2128,7 +2128,7 @@ msgstr ""
 msgid "Search"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:521
+#: crates/hv-app/ui/pages/assess.slint:541
 msgid "Search the changes"
 msgstr ""
 
@@ -2136,7 +2136,7 @@ msgstr ""
 msgid "Search the files"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:402
+#: crates/hv-app/ui/pages/assess.slint:422
 msgid "Search the findings"
 msgstr ""
 
@@ -2148,7 +2148,7 @@ msgstr ""
 msgid "Search the sessions"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:147
+#: crates/hv-app/ui/pages/plan.slint:152
 msgid "Search the tasks"
 msgstr ""
 
@@ -2172,7 +2172,7 @@ msgstr ""
 msgid "See exactly what it runs and writes before it runs"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:477
+#: crates/hv-app/ui/pages/assess.slint:497
 msgid "See what changed since an earlier assessment"
 msgstr ""
 
@@ -2184,7 +2184,7 @@ msgstr ""
 msgid "Select all that can be updated"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:429
+#: crates/hv-app/ui/pages/assess.slint:449
 msgid "Select all {} shown"
 msgstr ""
 
@@ -2240,11 +2240,11 @@ msgstr ""
 msgid "Settings, caches and the log. Set HV_HOME to move it."
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:406
+#: crates/hv-app/ui/pages/assess.slint:426
 msgid "Severity"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:182
+#: crates/hv-app/ui/pages/plan.slint:187
 msgid "Show"
 msgstr ""
 
@@ -2268,7 +2268,7 @@ msgstr ""
 msgid "Show in the file manager"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:385
+#: crates/hv-app/ui/pages/assess.slint:393
 msgid "Show in the harness"
 msgstr ""
 
@@ -2304,7 +2304,7 @@ msgstr ""
 msgid "Show the file's text as it is"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:198
+#: crates/hv-app/ui/pages/assess.slint:201
 msgid "Show the findings of {}"
 msgstr ""
 
@@ -2360,7 +2360,7 @@ msgstr ""
 msgid "State"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:153
+#: crates/hv-app/ui/pages/plan.slint:158
 msgid "Status"
 msgstr ""
 
@@ -2376,7 +2376,7 @@ msgstr ""
 msgid "Steps of /{}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:507
+#: crates/hv-app/ui/pages/assess.slint:527
 msgid "Stop comparing"
 msgstr ""
 
@@ -2400,7 +2400,7 @@ msgstr ""
 msgid "TIERS"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:151
+#: crates/hv-app/ui/pages/plan.slint:156
 msgid "Task"
 msgstr ""
 
@@ -2408,7 +2408,7 @@ msgstr ""
 msgid "Task of {}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:146
+#: crates/hv-app/ui/pages/plan.slint:151
 msgid "Tasks"
 msgstr ""
 
@@ -2444,7 +2444,7 @@ msgstr ""
 msgid "The archive holds an unexpected entry: {}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:186
+#: crates/hv-app/ui/pages/plan.slint:191
 msgid "The assessment has no finding about the board."
 msgstr ""
 
@@ -2452,7 +2452,7 @@ msgstr ""
 msgid "The board disagrees with itself about this task"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:192
+#: crates/hv-app/ui/pages/plan.slint:197
 msgid "The board is consistent"
 msgstr ""
 
@@ -2532,7 +2532,7 @@ msgstr ""
 msgid "The last hour"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:653
+#: crates/hv-app/ui/pages/assess.slint:673
 msgid "The last rebuild failed"
 msgstr ""
 
@@ -2576,19 +2576,19 @@ msgstr ""
 msgid "The new version starts the next time you open {}."
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:107
+#: crates/hv-app/ui/pages/plan.slint:109
 msgid "The plan and the task file disagree"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:297
+#: crates/hv-app/ui/pages/plan.slint:302
 msgid "The plan as written"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:284
+#: crates/hv-app/ui/pages/plan.slint:289
 msgid "The plan cannot be shown"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:149
+#: crates/hv-app/ui/pages/plan.slint:154
 msgid "The plan has no task index with a Task and a Status column."
 msgstr ""
 
@@ -2628,7 +2628,7 @@ msgstr ""
 msgid "The rule limits what the agent may do"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:555
+#: crates/hv-app/ui/pages/assess.slint:575
 msgid "The rules"
 msgstr ""
 
@@ -2816,7 +2816,7 @@ msgstr ""
 msgid "This repository"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:645
+#: crates/hv-app/ui/pages/assess.slint:665
 msgid "This repository cannot be assessed"
 msgstr ""
 
@@ -2872,7 +2872,7 @@ msgstr ""
 msgid "This version was withdrawn"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:152
+#: crates/hv-app/ui/pages/plan.slint:157
 msgid "Title"
 msgstr ""
 
@@ -3065,7 +3065,7 @@ msgstr ""
 msgid "Waiting for output."
 msgstr ""
 
-#: crates/hv-app/src/pages/plan.rs:122
+#: crates/hv-app/src/pages/plan.rs:123
 msgid "Waits for"
 msgstr ""
 
@@ -3161,7 +3161,7 @@ msgstr ""
 msgid "When you turn it on, this app reads these files while this page is on screen. It keeps ids, agent types, models, tool names, token counts and times; never prompts, replies or tool output. The choice is stored in this app's own settings, not in the repository."
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:392
+#: crates/hv-app/ui/pages/assess.slint:403
 msgid "Where"
 msgstr ""
 
@@ -3169,7 +3169,7 @@ msgstr ""
 msgid "Which gates the change on this branch needs, from its diff and, given a task, the task's acceptance criteria."
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:389
+#: crates/hv-app/ui/pages/assess.slint:397
 msgid "Why it matters"
 msgstr ""
 
@@ -3318,7 +3318,7 @@ msgstr ""
 msgid "done"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:268
+#: crates/hv-app/ui/pages/assess.slint:277
 msgid "effort {}"
 msgstr ""
 
@@ -3362,7 +3362,7 @@ msgstr ""
 msgid "harness-view {} (in process)"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:132
+#: crates/hv-app/ui/pages/assess.slint:135
 msgid "high"
 msgstr ""
 
@@ -3378,7 +3378,7 @@ msgstr ""
 msgid "imports"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:133
+#: crates/hv-app/ui/pages/assess.slint:136
 msgid "info"
 msgstr ""
 
@@ -3394,11 +3394,11 @@ msgstr ""
 msgid "just now"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:133
+#: crates/hv-app/ui/pages/assess.slint:136
 msgid "low"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:132
+#: crates/hv-app/ui/pages/assess.slint:135
 msgid "medium"
 msgstr ""
 
@@ -3414,7 +3414,7 @@ msgstr ""
 msgid "move {} to {}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:184
+#: crates/hv-app/ui/pages/assess.slint:187
 msgid "n/a"
 msgstr ""
 
@@ -3434,7 +3434,7 @@ msgstr ""
 msgid "not saved"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:202
+#: crates/hv-app/ui/pages/assess.slint:205
 msgid "nothing to assess"
 msgstr ""
 
@@ -3446,7 +3446,7 @@ msgstr ""
 msgid "out of date"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:224
+#: crates/hv-app/ui/pages/assess.slint:227
 msgid "overall, out of 100"
 msgstr ""
 
@@ -3530,7 +3530,7 @@ msgstr ""
 msgid "runs"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:268
+#: crates/hv-app/ui/pages/assess.slint:277
 msgid "score after it {}"
 msgstr ""
 
@@ -3671,7 +3671,7 @@ msgid "{n} session is running"
 msgid_plural "{n} sessions are running"
 msgstr[0] ""
 
-#: crates/hv-app/ui/pages/plan.slint:181
+#: crates/hv-app/ui/pages/plan.slint:186
 msgid "{n} task has another status in its own file"
 msgid_plural "{n} tasks have another status in their own file"
 msgstr[0] ""
@@ -3828,11 +3828,11 @@ msgstr ""
 msgid "{} s"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:436
+#: crates/hv-app/ui/pages/assess.slint:456
 msgid "{} selected"
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:436
+#: crates/hv-app/ui/pages/assess.slint:456
 msgid "{} selected, {} of them not shown"
 msgstr ""
 
@@ -3864,7 +3864,7 @@ msgstr ""
 msgid "{}. Build it again with the command below."
 msgstr ""
 
-#: crates/hv-app/ui/pages/assess.slint:184
+#: crates/hv-app/ui/pages/assess.slint:187
 msgid "{}/100"
 msgstr ""
 
