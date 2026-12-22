@@ -14,16 +14,9 @@ import {HERE, AUDIO, LANGS, readScript, narrationText, sha, narrationFile, align
 
 const API = 'https://api.elevenlabs.io/v1';
 
-// The most natural model first. The key has no models_read scope, so availability cannot be asked
-// for: each model is tried in turn, and an error (no access, no timestamps) falls through to the
-// next. The model that answered is recorded in audio/ASSETS.json.
-//   eleven_v3: stability is a mode, not a dial: 0 creative, 0.5 natural, 1 robust.
-//   eleven_multilingual_v2: lower stability and a little style read as spoken, not recited.
-const MODELS = [
-  {model_id: 'eleven_v3', voice_settings: {stability: 0.5, similarity_boost: 0.75, use_speaker_boost: true}},
-  {model_id: 'eleven_multilingual_v2',
-    voice_settings: {stability: 0.4, similarity_boost: 0.75, style: 0.25, use_speaker_boost: true}},
-];
+// One model, one call per language, no fallback and no retry: a second attempt is a second charge,
+// and that is a person's decision. eleven_v3's stability is a mode, not a dial: 0.5 is "natural".
+const MODEL = {model_id: 'eleven_v3', voice_settings: {stability: 0.5, similarity_boost: 0.75, use_speaker_boost: true}};
 
 const VOICES = {
   // The narrator has to sound like someone who knows the subject, not a friendly host.
@@ -95,31 +88,29 @@ async function voice(key, lang, force) {
     return;
   }
   const v = VOICES[lang];
-  let j = null;
-  let used = null;
-  for (const m of MODELS) {
-    try {
-      const res = await post(
-        `${API}/text-to-speech/${v.voice_id}/with-timestamps?output_format=mp3_44100_128`,
-        {text, model_id: m.model_id, voice_settings: m.voice_settings},
-        key,
-      );
-      const body = await res.json();
-      if (!body.alignment?.characters?.length) throw new Error(`${m.model_id}: no character alignment`);
-      j = body;
-      used = m;
-      break;
-    } catch (e) {
-      console.log(`  ${m.model_id} unavailable for ${lang}: ${String(e.message).slice(0, 160)}`);
-    }
+  const raw = path.join(HERE, 'out', 'raw', `narration.${lang}.${sha(text).slice(0, 12)}.json`);
+  if (existsSync(raw)) {
+    console.log(`  raw reply for this text is already here, nothing sent: ${path.basename(raw)}`);
+  } else {
+    const res = await post(
+      `${API}/text-to-speech/${v.voice_id}/with-timestamps?output_format=mp3_44100_128`,
+      {text, model_id: MODEL.model_id, voice_settings: MODEL.voice_settings},
+      key,
+    );
+    const body = await res.text();
+    // What was paid for is on disk before anything looks at it.
+    mkdirSync(path.dirname(raw), {recursive: true});
+    writeFileSync(raw, body);
+    console.log(`  saved   ${path.basename(raw)}, characters billed: ${res.headers.get('character-cost') ?? 'not reported'}`);
   }
-  if (!j) throw new Error(`no model produced a ${lang} narration`);
+  const j = JSON.parse(readFileSync(raw, 'utf8'));
+  if (!j.alignment?.characters?.length) throw new Error(`${lang}: no character alignment in the reply (kept in out/raw)`);
   writeFileSync(out, audioBytes(Buffer.from(String(j.audio_base64 ?? ''), 'base64'), 'narration'));
   writeFileSync(alignmentFile(lang), JSON.stringify({alignment: j.alignment}, null, 0) + '\n');
   const m2 = loadManifest();
   m2.narration = m2.narration && !m2.narration.voice_id ? m2.narration : {};
   m2.narration[lang] = {endpoint: 'POST /v1/text-to-speech/{voice_id}/with-timestamps',
-    voice_id: v.voice_id, voice_name: v.name, model_id: used.model_id, voice_settings: used.voice_settings,
+    voice_id: v.voice_id, voice_name: v.name, model_id: MODEL.model_id, voice_settings: MODEL.voice_settings,
     text_sha256: sha(text)};
   saveManifest(m2);
   console.log(`  wrote   ${path.basename(out)} + ${path.basename(alignmentFile(lang))}`);
