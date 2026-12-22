@@ -23,6 +23,9 @@ tags: [specs, requirements, {{PROJECT_SLUG}}]
      node. A module scaffold arrives with these samples already seeded with the code; keep the
      discipline for every ID you add. See reference/writing-rules.md. -->
 
+<!-- Optional per FR, one line under **Status**: `**Issue**: #12` (or owner/repo#12, or the issue's
+     URL) links the FR to its tracker issue. spec-check.py copies it into index.json. -->
+
 ## Summary
 
 | ID | Requirement | Priority (MoSCoW) | Actor |{{#IF_FLOWS}} Flow |{{/IF_FLOWS}}{{#IF_FEASIBILITY}} Feasibility |{{/IF_FEASIBILITY}}

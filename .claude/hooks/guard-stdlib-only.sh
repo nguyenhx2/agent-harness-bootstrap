@@ -15,8 +15,8 @@
 # So: an import added to a gate script must be stdlib, or a module that lives in this repository.
 # Blocking - exit 2 - because the alternative is a green review and a red pipeline.
 #
-# The single documented exception is scripts/check_mermaid.py, which shells out to
-# `npx @mermaid-js/mermaid-cli`. That is a subprocess, not an import, so it never reaches here.
+# Some gates run an external tool, such as check_mermaid.py (npx) or check_shell.py (shellcheck).
+# That is a subprocess, not an import, so it never reaches here.
 set -u
 
 payload=$(cat)

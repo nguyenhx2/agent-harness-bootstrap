@@ -143,7 +143,9 @@ Codex、Cursor、VS Code、Copilot、Kiro は [`docs/PLUGIN.ja.md`](docs/PLUGIN.
 | 仕組み | 何をするか | 場所 |
 |---|---|---|
 | シェルでブロックするフック | 終了コード 2 で、実行前に拒否する。常時有効: シークレット、既定ブランチへのコミット、承認済み ADR、ロースター外の起動、ボードの手編集、そして `guard-destructive` (リポジトリへの `rm -rf`、main への force push、`reset --hard`)。より厳しい停止 (大きなファイル、外部送信、固定されていないインストール、根拠のない「完了」) は `hooks_strict` で追加する | [フックの README](harness-bootstrap/assets/claude/hooks/README.md) |
-| 過不足のない検証 | `verify-plan.py` が差分を読み、必要なテストとレビューを決め、省いたゲートには理由を記録する。README の編集にセキュリティレビューは付かない | [`verify-plan.py`](harness-bootstrap/assets/scripts/verify-plan.py) |
+| 過不足のない検証 | `verify-plan.py` が差分を読み、必要なテストとレビューを決め、省いたゲートには理由を記録する。作業中に指定するのは変更に対応するテストだけで、全テストは PR ゲートか Guarded の変更で一度だけ走る。README の編集にセキュリティレビューは付かない | [`verify-plan.py`](harness-bootstrap/assets/scripts/verify-plan.py) |
+| レビュアーが持つチェックリスト | コード品質、セキュリティ、性能のチェックリストは `.claude/review/` にあり、読むのはレビュー席だけ。コードを書くセッションは、代わりに短い執筆時のルールを読み込む | [`assets/claude/review/`](harness-bootstrap/assets/claude/review/) |
+| CI ゲート (任意、既定は No) | TypeScript、Python、Go、Rust の lint、format、型検査、テストと、秘密走査、SAST。`.claude/gates.json` に一度だけ書き、手元でも GitHub や GitLab でも走る。仕込んだ欠陥で失敗するのを確認して初めて導入済みになる | [`gate-presets.md`](harness-bootstrap/reference/gate-presets.md) |
 | 検証台帳とスポーンガード | `guard-agent-spawn` は、通過済みの内容へのレビューやテストの再実行、同一の指示、タスク予算を超える起動を拒否する。上書きできるのは人間だけで、指示に `REVERIFY: <理由>` を書くと一回だけ通る | [台帳の上書き](harness-bootstrap/assets/claude/hooks/README.md#overriding-the-verification-ledger-for-the-user-not-the-agent) |
 | レビューは二巡まで | 同じ内容への三巡目のレビューは拒否され、エージェントは止まって人に尋ねる | 同上 |
 | 席ごとの effort と上限 | 全席が `model`、`effort`、`tools`、`maxTurns` を明示する。メインセッションは新しいコンテキストに見合う大きさの仕事だけを委任し、`settings.json` が起動の深さを 2、同時実行を 4 に制限する | [`cost-model.md`](harness-bootstrap/reference/cost-model.md)、[`control-surfaces.md`](harness-bootstrap/reference/control-surfaces.md) |
@@ -193,6 +195,11 @@ Codex、Cursor、VS Code、Copilot、Kiro は [`docs/PLUGIN.ja.md`](docs/PLUGIN.
 - **明示された前提**: 何もでっち上げない。不明点は `AS-nn` (外れたときの影響付き) か `OI-nn` (担当者付き) になる。
   スキャン PDF (1 ページ 80文字未満) はビジョン読取へ回され、読めないファイルは名前付きの未解決課題になる。
 - **`spec-check.py`**: シートとインデックスを再生成し、どちらかが仕様より遅れていれば失敗する。
+  `--impact <ref>` は git の ref 以降に変わった FR と、それを引用する基準、タスク、テストを一覧にし、
+  `--evidence` は完了した確定済み FR の各基準がテストかタスクの証拠に名指しされているかを確かめる。
+- **Markdown を編集しない顧客向け**: `--write --html` は はい / いいえ / 変更 を選べる単体の HTML を作り、
+  `--replies` は貼り戻された回答をシートに取り込む。
+- **同じ質問はしない**: 質問とその決着は `docs/specs/.elicitation.json` に記録し、次の実行で最初に読む。
 
 拠り所の標準は [`spec-builder/SKILL.md`](spec-builder/SKILL.md) と
 [`ba-standards.md`](spec-builder/reference/ba-standards.md) を参照してください。

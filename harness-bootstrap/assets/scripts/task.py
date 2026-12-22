@@ -589,7 +589,7 @@ def ledger_record(board: Board, gate: str, result: str, code: str,
     return f"ledger line {vp.record(board.root, gate, result, code, files)}"
 
 
-GATES = ("full-suite", "tests-scoped", "e2e", "code-review", "security-review", "spec-check",
+GATES = ("full-suite", "tests-affected", "e2e", "code-review", "security-review", "spec-check",
          "content-check", "spec-validate")
 
 

@@ -6,6 +6,28 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 This skill is released together with `harness-bootstrap` under one repo version - see
 [`docs/RELEASING.md`](../docs/RELEASING.md).
 
+## [1.25.0] - 2026-12-22
+
+### Added
+
+- **`spec-check.py --impact REF`** lists the requirements, criteria, tasks and tests a spec change
+  reaches; `/spec-ingest` and `/spec-retract` use it.
+- **`spec-check.py --evidence`** checks each done task of a confirmed requirement against its
+  acceptance criteria. Opt-in.
+- **`spec-check.py --write --html`** writes a standalone confirmation form, in Japanese with
+  `--lang ja`; `--replies FILE` folds the answers back into `confirmation.md`.
+- **Warnings for vague wording and for an NFR target nobody can measure.** They never fail a run.
+- **Ten golden eval cases** with expected facts and a stdlib scorer, `evals/golden_eval.py`.
+
+### Changed
+
+- **Answers are recorded in `docs/specs/.elicitation.json`** and read first on a re-run, so a question
+  already settled is not asked again.
+- **Independent sections may be written in parallel** after the requirements are confirmed; 05, 07 and
+  12 stay in the main session.
+- **`index.json` carries a content hash per requirement.**
+- **An unreadable source comes with the install command** for the reader it needs.
+
 ## [1.24.0] - 2026-12-22
 
 ### Added

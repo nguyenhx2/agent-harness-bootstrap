@@ -7,7 +7,7 @@ allowed-tools: Bash(git diff:*), Bash(git status), Bash(git log:*), Bash(git rev
 Review the current changes before opening or merging a {{PR_OR_MR}}. Run this once, when the work
 is complete - not after each step.
 
-1. **Plan the gate.** `{{PY}} .claude/scripts/verify-plan.py --base {{DEFAULT_BRANCH}}`, adding
+1. **Plan the gate.** `{{PY}} .claude/scripts/verify-plan.py --base {{DEFAULT_BRANCH}} --pr`, adding
    `--task $1` when a task is linked. It reads the branch diff (three dots, merge-base to tip) and
    prints each gate as REQUIRED or skip, with the reason. It reads the verification ledger
    (`.claude/state/verify-ledger.jsonl`): a gate that already passed on these exact bytes is
@@ -20,7 +20,7 @@ is complete - not after each step.
    | spec validation | `docs/specs/`, when `.claude/scripts/spec-check.py` exists: run it with `--write` | - |
 {{#IF_PURPOSE_CODE}}   | code review | code, tests, schema, dependencies, infrastructure | {{#IF_SOLO_REVIEW}}`reviewer`{{/IF_SOLO_REVIEW}}{{^IF_SOLO_REVIEW}}`code-reviewer`{{/IF_SOLO_REVIEW}} |
    | security review | auth, payment, personal data, secrets, input parsing, data handling, AI tool calls, dependencies, infrastructure, hooks | {{#IF_SOLO_REVIEW}}`reviewer`{{/IF_SOLO_REVIEW}}{{^IF_SOLO_REVIEW}}`security-reviewer`{{/IF_SOLO_REVIEW}} |
-{{#IF_TESTS}}   | scoped tests, then the full suite once | behavior: code or schema, not docs or config | - |
+{{#IF_TESTS}}   | the full suite, once (`--pr`: this is the PR gate) | behavior: code or schema, not docs or config | - |
    | end to end | a critical flow named in `.claude/verify-map.json` | - |
 {{/IF_TESTS}}   | spec check | a linked task, or a spec | `spec-guardian` |
 {{/IF_PURPOSE_CODE}}{{#IF_CHECKER}}   | content check | prose whose claims changed - wording, numbers, sources, links, negations; a typo-class edit (spelling, punctuation, reflow) needs none | `checker` |

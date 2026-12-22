@@ -166,7 +166,7 @@
         <dl class="record">
           <div><dt>ガードレール評価</dt><dd><b>569/569</b> <span class="u-quiet">フック形式ごと、厳格フック有効</span></dd></div>
           <div><dt>ライセンス</dt><dd><b>AGPL-3.0</b> <span class="u-quiet">商用含め無償</span></dd></div>
-          <div><dt>最新版</dt><dd><b>v1.24.0</b> <span class="u-quiet">バイナリ同梱</span></dd></div>
+          <div><dt>最新版</dt><dd><b>v1.25.0</b> <span class="u-quiet">バイナリ同梱</span></dd></div>
           <div><dt>移植アダプタ</dt><dd><b>34/34</b> <span class="u-quiet">Cursor と Codex</span></dd></div>
         </dl>
       </div>
@@ -393,6 +393,7 @@
           <ul>
             <li>安定した要件 ID により、後のすべての変更が発端まで遡れる</li>
             <li>ISO/IEC/IEEE 29148、ISO 25010、BABOK v3、C4、arc42 に沿って記述</li>
+            <li>顧客が はい / いいえ / 変更 で答える確認ページ。Markdown か単体の HTML フォーム</li>
           </ul>
           <p class="rd__out"><span>書き出し</span> docs/specs/ - FR-014、NFR-003、BR-002</p>
         </div>
@@ -402,7 +403,7 @@
           <ul>
             <li>18 のエージェントから目的と証拠で席を選び、それぞれに完全なフロントマター - model、effort、tools、disallowedTools、ターン上限、memory、isolation、事前読み込みのスキル、席固有のフック</li>
             <li>17 のルール、うち 10 は対象パスでのみ読み込み</li>
-            <li>27 のフックと 24 のコマンド。より厳格なフックは任意で有効化</li>
+            <li>27 のフックと 25 のコマンド。より厳格なフックと CI ゲートは任意で有効化</li>
           </ul>
           <p class="rd__out"><span>書き出し</span> .claude/ - エージェント、ルール、フック、コマンド、スクリプト、設定</p>
         </div>
@@ -606,7 +607,7 @@
       <ul class="layers">
         <li>
           <h3><svg aria-hidden="true"><use href="#i-sliders"/></svg>検証は差分から計画される</h3>
-          <p><code>.claude/scripts/verify-plan.py</code> が変更の触れるパスを読み、どのテストとレビューが要るか、省いたゲートはなぜ省いたかを示します。秘密情報の走査は常に走ります。セキュリティレビューは危険なパスだけ。E2E は名前の付いたフローのパスが変わったときだけ。ドキュメントだけの変更にレビュアーの席は付きません。同じ内容ですでに通ったレビューやテストは起動フックが拒否し、やり直しを求められるのは人間だけです。</p>
+          <p><code>.claude/scripts/verify-plan.py</code> が変更の触れるパスを読み、どのテストとレビューが要るか、省いたゲートはなぜ省いたかを示します。秘密情報の走査は常に走ります。セキュリティレビューは危険なパスだけ。E2E は名前の付いたフローのパスが変わったときだけ。ドキュメントだけの変更にレビュアーの席は付きません。同じ内容ですでに通ったレビューやテストは起動フックが拒否し、やり直しを求められるのは人間だけです。作業中に走るのは変更に対応するテストだけで、全テストはプルリクエストの時点で一度だけ走ります。</p>
         </li>
         <li>
           <h3><svg aria-hidden="true"><use href="#i-route"/></svg>委任には上限がある</h3>
@@ -725,7 +726,7 @@
             </li>
             <li>
               <h3>実行が導入するのは 18 席のうち 3〜17 席</h3>
-              <p>ルールは実在するパスにスコープされるため、ルール本文の 79% が既定セッションの外に出ます。</p>
+              <p>ルールは実在するパスにスコープされるため、ルール本文の 66% が既定セッションの外に出ます。</p>
               <p class="src"><code>scripts/check_numbers.py</code> と <code>benchmark/benchmark.py --json</code> による算出</p>
             </li>
           </ul>
@@ -1132,7 +1133,7 @@ unzip agent-harness-bootstrap.zip -d ~/.claude/skills/</code></pre></div>
         </li>
         <li>
           <h3><svg aria-hidden="true"><use href="#i-route"/></svg>/code-graph</h3>
-          <p>コミットされるモジュール境界マップ。どのモジュールがどれを import してよいか、モジュールごとの担当つき。モジュールをまたぐ新しい import は、それを加えた編集の時点で指摘される。</p>
+          <p>コミットされるモジュール境界マップ。どのモジュールがどれを import してよいか、モジュールごとの担当つき。依頼されたときに作る。マップができたあとは、モジュールをまたぐ新しい import が、それを加えた編集の時点で指摘される。</p>
         </li>
         <li>
           <h3><svg aria-hidden="true"><use href="#i-doc"/></svg>/docs-graph</h3>

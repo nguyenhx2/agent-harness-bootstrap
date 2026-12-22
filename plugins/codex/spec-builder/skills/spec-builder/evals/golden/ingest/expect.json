@@ -1,0 +1,22 @@
+{
+ "description": "A new source folded into an existing spec: IDs appended never renumbered, one revision row per ingest.",
+ "fr_count": [
+  3,
+  3
+ ],
+ "spec_check_exit": 0,
+ "ids_present": [
+  "FR-01",
+  "FR-02",
+  "FR-03"
+ ],
+ "statuses": {
+  "FR-01": "Confirmed",
+  "FR-02": "Confirmed",
+  "FR-03": "Draft"
+ },
+ "revision_rows_min": 2,
+ "assumption_naming": [
+  "print"
+ ]
+}

@@ -43,6 +43,7 @@ Hooks in `.claude/hooks/`, registered in `.claude/settings.json`:
 |---|---|---|
 | `guard-stdlib-only.sh` | PreToolUse `Edit\|Write` | **blocks** a third-party import into `scripts/`, `eval/`, `benchmark/` - it would end that CI job with an `ImportError` |
 | `guard-pr-merge.sh` | PreToolUse `Bash` | **blocks** `gh pr merge` when the PR's checks are missing or not green |
+| `guard-no-ai-trailer.sh` | PreToolUse `Bash` | **blocks** a `git commit` or `git tag` whose message carries AI attribution or an emoji (invariants 7 and 8) |
 | `media-sync-reminder.sh` | PostToolUse `Edit\|Write` | reminds that the deck and videos bake skill content; never blocks |
 
 `bash .claude/hooks/test-hooks.sh` proves all of them still fire, and still let good work through.

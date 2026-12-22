@@ -44,6 +44,7 @@ flowchart LR
     C2 -.-> C3["3 回目"]
     C3 -.-> CH["chat"]
     C2 -.->|"GitHub + pr_cli"| SY["12a · GitHub Projects"] --> CH
+    C2 -.->|"コードのリポジトリ"| GT["12b · パイプラインとゲート"] -.-> CH
     C2 --> CH
     CH --> PL{"計画 OK?"}
     PL -->|"いいえ"| C1
@@ -53,7 +54,7 @@ flowchart LR
     classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
     classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
     class AN mod
-    class C1,C2,C3,SY,CH,PL hum
+    class C1,C2,C3,SY,GT,CH,PL hum
     class SC det
 ```
 
@@ -82,6 +83,27 @@ flowchart TD
     class OFF,R,G art
 ```
 
+#### パイプラインとゲート (12b)
+
+コードのリポジトリでだけ尋ねます。先頭の推奨は「No」です。問いは「このリポジトリのパイプラインのゲートを
+生成しますか。lint、format、型検査、テスト、秘密走査、SAST を、仕込んだ欠陥で失敗すると確認してから導入済みと
+します」という趣旨です。
+
+| 回答 | 導入されるもの |
+|---|---|
+| No (既定) | 何もなし。ゲートのファイルも、スクリプトも、ワークフローも入らない |
+| CI でゲートを走らせる (GitHub か GitLab のときだけ選択肢に出る) | `.claude/gates.json`、その実行スクリプト、`/gates`、そして `.github/workflows/gates.yml` か `.gitlab-ci.yml`。週 1 回の実行で全ゲートを証明し直す (GitLab ではパイプラインスケジュールを自分で追加する) |
+| ローカルのコマンドとしてのゲートだけ | ゲートのファイル、実行スクリプト、`/gates`。ワークフローはなし |
+
+No 以外なら続けて 2 問あります。**スタック** (検出したものにチェック済み): TypeScript か JavaScript、Python、
+Go、Rust。各スタックのフォルダと、TypeScript と Python ではインストールコマンドも確認します。それ以外の
+スタックに入るのは秘密走査と SAST だけです。**手動デプロイのワークフロー** (GitHub でデプロイコマンドがある
+場合のみ、既定は No): 人だけが起動でき、`production` 環境の承認を通るジョブです。
+
+既存のパイプラインのファイルは `CONFLICT` と報告し、上書きしません。足場生成の最後にゲートを証明します。
+失敗させられないゲートがあれば実行は止まり、このマシンにツールがないゲートはスキップとして報告します。
+プリセットと限界は [`gate-presets.md`](../harness-bootstrap/reference/gate-presets.md) にあります。
+
 #### 質問のまとめ方
 
 選択式の質問は、**最大 2 回の `AskUserQuestion` 呼び出し**からなる一つの質問票にまとめ、3 回目は残った空白だけに
@@ -106,6 +128,9 @@ flowchart TD
 - デプロイ権限 (Q18 の半分)
 - バッチ G、監査の範囲
 - バッチ H、ガバナンス
+
+Q12a (GitHub Projects との同期) と Q12b (パイプラインとゲート) の既定は No で、エクスプレスのインテークが
+どちらかを有効にすることはありません。
 
 ### バッチ
 
@@ -159,6 +184,9 @@ flowchart TD
 
 - **読めないソースは未決事項 (`OI-nn`) になります。** ファイル名と直し方を記録します。
 - **質問はバッチで尋ねます。** `AskUserQuestion` 1 回につき最大 4 つで、一人が一度に答えられるようにまとめます。
+- **同じことは二度尋ねません。** 質問とその決着 (回答済み、仮定、未決) を `docs/specs/.elicitation.json` に
+  記録し、後の実行では最初の質問の前に読みます。`spec-check.py --elicitation` は回答と仮定を並べて表示します。
+  後から来たソースが回答と食い違う場合は、矛盾として示します。
 - **セットアップのバッチ**で、出力の言語、素材が裏付ける任意のセクション、標準のプロファイルを選びます。選択は
   `docs/specs/.sections.json` に書かれ、これがないと scaffolder は動きません。
 - **書く前のゲートは一つです。** MoSCoW の優先度案つきの FR 一覧、役割、ここまでの未決事項を確認します。

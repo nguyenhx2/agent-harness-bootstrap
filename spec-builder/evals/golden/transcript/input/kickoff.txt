@@ -1,0 +1,4 @@
+Mina (ops lead): Requesters file a purchase request. An approver rejects or approves it. A rejection needs a reason.
+Mina: The requester gets told the outcome.
+Ken (finance): Over 1000 euro goes to a second approver. I do not know yet who that is.
+Mina: Login is whatever the company directory does, I never looked.

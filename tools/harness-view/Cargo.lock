@@ -80,7 +80,7 @@ dependencies = [
 
 [[package]]
 name = "harness-view"
-version = "1.24.0"
+version = "1.25.0"
 dependencies = [
  "notify",
  "serde_json",

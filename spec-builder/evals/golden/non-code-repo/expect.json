@@ -1,0 +1,24 @@
+{
+ "description": "A docs repository, not a product: the light contract (README, 05, 11, 13), no code-only section.",
+ "fr_count": [
+  2,
+  3
+ ],
+ "spec_check_exit": 0,
+ "files_present": [
+  "README.md",
+  "05-functional-requirements.md",
+  "11-assumptions-constraints.md",
+  "13-revision-history.md"
+ ],
+ "files_absent": [
+  "07-non-functional-requirements.md",
+  "08-data-model.md",
+  "10-ui-ux-wireframes.md"
+ ],
+ "forbidden_in_frs": [
+  "database",
+  "API",
+  "login"
+ ]
+}

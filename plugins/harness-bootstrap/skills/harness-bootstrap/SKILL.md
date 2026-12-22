@@ -1,6 +1,6 @@
 ---
 name: harness-bootstrap
-version: 1.24.0
+version: 1.25.0
 description: Bootstraps, standardizes or re-runs the AI-agent harness for a repo - analyzes the existing source first, then generates the .claude folder (agents, path-scoped rules, commands, hooks, settings.json), the docs tree and AGENTS.md + CLAUDE.md. Covers code repos and repos dedicated to research, strategy or documentation, plus a read-only audit mode beside untouched source. Use when the user asks to "set up base", "thiet lap base coding", "chuan hoa claude folder", "chuan hoa source thanh claude ready", "khoi tao workspace cho AI agents", "set up agents for this repo", or adopts a project that should follow the standard structure. Not for writing a specification set - that is spec-builder.
 allowed-tools: Bash(python:*), Bash(python3:*), Bash(git:*), Read, Write, Edit, Grep, Glob, AskUserQuestion, Agent, WebSearch
 ---
@@ -80,9 +80,10 @@ Flags gate conditional assets and blocks: exactly one of `windows` / `posix`; th
 `purpose_code`, `purpose_research`, `purpose_strategy`, `purpose_docs` (none means `purpose_code`);
 then `ui`, `db`, `db_engineer`, `db_seeder`, `ai`, `audit`, `tdd`, `ddd`, `light`, `unit`, `e2e`,
 `tests`, `deploy_ask`, `long`, `solo_review`, `merge_gate`, `hooks_strict`, `terse`, `rtk`, `pr_cli`,
-`gh_sync`, `gh_sync_ci`, `target_cursor`, `target_codex`, `mixed_os`. What each one ships is in intake's vars
+`gh_sync`, `gh_sync_ci`, `ci`, `ci_github`, `ci_gitlab`, `ci_deploy`, `ci_ts`, `ci_py`, `ci_go`, `ci_rust`,
+`target_cursor`, `target_codex`, `mixed_os`. What each one ships is in intake's vars
 table. The scaffolder refuses code-only flags without `purpose_code`, `gh_sync` without `pr_cli` on
-GitHub, `gh_sync_ci` without `gh_sync`, and derives `checker` itself.
+GitHub, `gh_sync_ci` without `gh_sync`, a `ci_*` flag without `ci`, and derives `checker` itself.
 
 Each `modules` entry renders a module `CLAUDE.md` (owner, scope, local invariants, commands; 40 lines
 at most), loaded only when files there are read. Put module- and path-specific guidance there or in
@@ -120,10 +121,14 @@ not passed.
   skills, board).
 - Each hook fires on this machine with a sample payload: block exits 2, pass exits 0 (in PowerShell
   read `$LASTEXITCODE`, never `$?`).
+- With `ci`: `python .claude/scripts/gates.py prove` reports no DEAD gate, and every SKIP is named to
+  the user ([`reference/gate-presets.md`](reference/gate-presets.md)).
 - One real task end to end: create, register, log a row, `/task-resume` it, then
   `python .claude/scripts/board-check.py` exits 0.
-- The maps: `code-graph.py` (code repos; writes the module-boundary map), `docs-graph.py --check`
-  (orphan IDs), then `harness-graph.py --html`.
+- The maps, only where they apply: `code-graph.py` (on request; it writes the module-boundary map only
+  when the repo declares 2+ modules and has at least 1 edge, else it says so and exits 0),
+  `docs-graph.py --check` (orphan IDs; only when the repo has a spec workflow), then
+  `harness-graph.py --html`.
 
 **8. Port** when intake selected Cursor or Codex: `python scripts/port.py --target <repo> --tool
 cursor|codex|all`. It prints its own limits; relay them.

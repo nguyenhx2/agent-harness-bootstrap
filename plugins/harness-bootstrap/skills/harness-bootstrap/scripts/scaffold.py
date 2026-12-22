@@ -29,6 +29,12 @@ Usage:
     python scaffold.py --target <repo> --vars vars.json --prune gh_sync,gh_sync_ci
         # turn flags off in an existing harness (the flags already removed from vars.json)
 
+Pipeline gates (flag `ci`): after the files are written and harness-check passes, the installed
+.claude/scripts/gates.py runs `check` (every stack in .claude/gates.json has a CI job) and
+`prove --fail-on dead` (each gate passes on the tree and fails with its known-bad fixture planted).
+A gate that cannot be made to fail is DEAD and fails the run; a gate whose tool is not installed
+here is reported SKIP, and the weekly prove job in CI proves it instead.
+
 vars.json shape:
     {
       "vars":  { "PROJECT_NAME": "acme", "DEFAULT_BRANCH": "main", ... },
@@ -148,6 +154,7 @@ KNOWN_FLAGS = {
     "windows", "posix", "terse", "rtk", "hooks_strict", "pr_cli", "target_cursor",
     "target_codex", "purpose_code", "purpose_research", "purpose_strategy", "purpose_docs",
     "merge_gate", "gh_sync", "gh_sync_ci", "mixed_os",
+    "ci", "ci_github", "ci_gitlab", "ci_deploy", "ci_ts", "ci_py", "ci_go", "ci_rust",
 }
 
 # Purpose profiles. A profile is an ordinary flag, so it gates manifest entries and template blocks
@@ -160,7 +167,10 @@ PURPOSE_FLAGS = ("purpose_code", "purpose_research", "purpose_strategy", "purpos
 # seat. On a repo with no `purpose_code` they would field seats with nothing to work on, so they
 # are refused rather than ignored. `ui` is not here: a docs repo can have a brand and a site.
 CODE_ONLY = {"db", "db_engineer", "db_seeder", "ai", "tdd", "ddd", "light", "unit", "e2e",
-             "tests", "solo_review", "merge_gate"}
+             "tests", "solo_review", "merge_gate",
+             "ci", "ci_github", "ci_gitlab", "ci_deploy", "ci_ts", "ci_py", "ci_go", "ci_rust"}
+# Pipeline gates (`ci`): the CI renderings and the per-stack gate sets need the gates themselves.
+CI_PARTS = ("ci_github", "ci_gitlab", "ci_deploy", "ci_ts", "ci_py", "ci_go", "ci_rust")
 # Derived, never written in vars.json: `checker` is set whenever a non-code purpose is, because
 # every non-code purpose shares the one read-only `checker` seat. Deriving it keeps "is a checker
 # fielded" a single question for the manifest and the templates instead of an OR over three flags.
@@ -315,6 +325,16 @@ def validate_flags(raw: set[str]) -> list[str]:
                         "GitHub with gh installed and authenticated.")
     if "gh_sync_ci" in flags and "gh_sync" not in flags:
         problems.append("'gh_sync_ci' requires 'gh_sync'.")
+    stray = [f for f in CI_PARTS if f in flags and "ci" not in flags]
+    if stray:
+        problems.append(f"{', '.join(stray)} require 'ci' (the pipeline gates they render or "
+                        "extend).")
+    if {"ci_github", "ci_gitlab"} <= flags:
+        problems.append("'ci_github' and 'ci_gitlab' are exclusive: the gates are rendered for "
+                        "the one platform the repository is on.")
+    if "ci_deploy" in flags and "ci_github" not in flags:
+        problems.append("'ci_deploy' requires 'ci_github': the manual deploy workflow is a "
+                        "GitHub Actions workflow_dispatch job.")
     return problems
 
 
@@ -550,6 +570,15 @@ def main() -> int:
     if "gh_sync" in flags and variables.get("GIT_PLATFORM", "GitHub") != "GitHub":
         print(f"FAIL: 'gh_sync' mirrors the board to GitHub Projects, but GIT_PLATFORM is "
               f"{variables.get('GIT_PLATFORM')!r}.", file=sys.stderr)
+        return 1
+    for flag, platform in (("ci_github", "GitHub"), ("ci_gitlab", "GitLab")):
+        if flag in flags and variables.get("GIT_PLATFORM") != platform:
+            print(f"FAIL: '{flag}' renders the gates for {platform}, but GIT_PLATFORM is "
+                  f"{variables.get('GIT_PLATFORM')!r}.", file=sys.stderr)
+            return 1
+    if "ci_deploy" in flags and UNSET_CMD.match(str(variables.get("DEPLOY_CMD", ""))):
+        print("FAIL: 'ci_deploy' renders a manual deploy workflow, but DEPLOY_CMD is unset "
+              f"({variables.get('DEPLOY_CMD')!r}).", file=sys.stderr)
         return 1
     if args.prune:
         return prune(args, assets, manifest, variables, raw_flags, target)
@@ -847,6 +876,30 @@ def main() -> int:
         if r.returncode:
             print("\nFAIL: harness-check found links that do not resolve (file:line and the fix "
                   "are above). The files are written; fix the links before relying on them.")
+            return 1
+    if "ci" in flags and not args.dry_run and not args.only:
+        return prove_gates(target)
+    return 0
+
+
+def prove_gates(target: Path) -> int:
+    """Invariant 2 exported: a gate is not installed until it has been seen to fail. Runs the
+    installed gates.py, so this is exactly what the repository will run later."""
+    gates = target / ".claude" / "scripts" / "gates.py"
+    if not gates.is_file():
+        print("\nFAIL: 'ci' is set but .claude/scripts/gates.py was not written (kept as a "
+              "conflict, or disabled); the gates cannot be proven.")
+        return 1
+    print("\nPipeline gates: checking .claude/gates.json, then proving each gate fails on its "
+          "planted fixture (every gate runs twice).")
+    for verb in (["check"], ["prove", "--fail-on", "dead"]):
+        r = subprocess.run([sys.executable, str(gates), *verb, "--target", str(target)],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        print((r.stdout + r.stderr).rstrip())
+        if r.returncode:
+            print(f"\nFAIL: `gates.py {verb[0]}` failed. A DEAD gate passes whatever the code "
+                  "does; fix its command, directory or plant path in .claude/gates.json and run "
+                  f"`gates.py {' '.join(verb)}` again. The files are written.")
             return 1
     return 0
 

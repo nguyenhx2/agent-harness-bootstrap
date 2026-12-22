@@ -229,6 +229,7 @@ and a `since` block that diffs two assessments. Its shape is in "Assessment" in
 
 ## Freshness
 
-The `graph-stale` PostToolUse hook regenerates this file (and the HTML) on every edit to a
-harness file. Mutations that bypass Edit/Write hooks - scaffold re-runs, toggle scripts,
-external tools - must re-run `python .claude/scripts/harness-graph.py --html` themselves.
+Where the opt-in `graph-stale` PostToolUse hook is enabled, it regenerates this file on every edit
+to a harness file. It ships parked. `harness-toggle.py` regenerates the file itself; other changes
+that bypass the hook - scaffold re-runs, external tools - and every change while the hook is parked
+need `python .claude/scripts/harness-graph.py` run by hand.

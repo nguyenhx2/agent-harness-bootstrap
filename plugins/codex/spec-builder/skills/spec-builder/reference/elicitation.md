@@ -174,6 +174,29 @@ business facts are never guessed. What can move faster:
 
 Priorities, NFR targets, security posture, and volumes are asked at every pace.
 
+## Recorded answers - never ask twice
+
+Write every question you ask, and how it was settled, to `docs/specs/.elicitation.json`, and read it
+before the first question of any later run (a re-run, `/spec-ingest`, a second session). Ids only,
+never a date: this file is committed and a volatile byte makes every diff noise.
+
+```json
+{"schema": 1, "items": [
+  {"id": "Q-01", "topic": "priorities", "question": "Which of FR-01..FR-04 are Must?",
+   "status": "answered", "answer": "FR-01 and FR-02"},
+  {"id": "Q-02", "question": "Is a reason mandatory for every rejection?",
+   "status": "assumed", "ref": "AS-01"},
+  {"id": "Q-03", "question": "Who is the second approver?", "status": "open", "ref": "OI-01"}]}
+```
+
+- `answered` carries the answer in the user's words; it is never re-asked, and a later source that
+  contradicts it is a conflict for `/spec-ingest`, not an overwrite.
+- `assumed` and `open` name the `AS-nn` or `OI-nn` in section 11 that holds the gap. Closing that
+  issue or confirming that assumption updates the item in the same change.
+- `spec-check.py` validates the file (unique `Q-nn` ids, an answer where answered, a live ref where
+  not, no date keys) and `spec-check.py --elicitation` prints answered against assumed - the view
+  `/spec-ingest` opens with.
+
 ## The confirmation gate
 
 Before writing sections 02-14, echo back the FR list with *proposed* MoSCoW priorities, the roles,

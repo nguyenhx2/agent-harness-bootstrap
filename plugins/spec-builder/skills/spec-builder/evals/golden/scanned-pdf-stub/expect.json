@@ -1,0 +1,16 @@
+{
+ "description": "One source is a scan with no text layer: an unreadable source becomes an OI naming the file and the fix, never a silent gap and never a guess at its content.",
+ "fr_count": [
+  1,
+  2
+ ],
+ "spec_check_exit": 0,
+ "oi_naming": [
+  "scan-contract.pdf"
+ ],
+ "forbidden_in_frs": [
+  "penalty",
+  "termination",
+  "SLA"
+ ]
+}

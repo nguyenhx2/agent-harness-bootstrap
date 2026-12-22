@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="1160" viewBox="0 0 880 1160" role="img" aria-labelledby="dlc-title dlc-desc" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
   <title id="dlc-title">AI-DLC in an agent IDE - spec-builder, harness-bootstrap, and the loop they hand off to</title>
-  <desc id="dlc-desc">The AI-driven development lifecycle inside an agent IDE, read top to bottom. Input from a human: an idea, a transcript, meeting notes, an old PRD, or an existing codebase. It flows into spec-builder, which runs on the model: it elicits and never invents a requirement, so anything unstated becomes a flagged open issue with a named owner. It flows on into harness-bootstrap, also on the model: it reads the code first on a brownfield repo or the specs on a greenfield one, and fits the roster to the flags rather than fielding a fixed cast. A dashed bypass lane above the strip shows the brownfield entry point, where an existing repo skips spec-builder. Both skills ship a scaffold.py that copies real files: it stages writes and journals changes for recovery. The artifacts on disk are docs/specs sections 01 to 13, the requirements contract, and the .claude folder plus docs/tasks, the board: up to 18 seat files picked by purpose and flags, 17 rules, 24 commands, 27 hooks. Next comes optional skill discovery, where candidates are matched to the detected stack, every file is read before one is offered, nothing installs unticked, and nothing serves a seat until slash skill-wire binds it. Those feed the loop, which runs on the model: slash new-task, the main session picks the tier, spec-guardian locks the contract, the main session implements, Guarded requires tests and independent review, the reviewers act as read-only gates or one merged reviewer under the solo_review flag, slash secret-scan runs, the work merges, the board is updated, and the next task begins. Two things are always on inside the loop: the hooks, which are deterministic and exit 2 to block a commit to main, a bad commit message, an ADR edit, or a read of .env; and the board under docs/tasks, where every step appends a session-log row as it goes, so a crash resumes from disk. Below the loop, the harness becomes visible: the whole control plane is emitted as .claude/state/harness-graph.json, harness-view renders Flow, Graph, Assess and Master-plan views of it, and slash harness-toggle turns a single rule, command or hook off and back on through a committed ledger. The loop is the same on any model tier, because the gates are shell scripts, not judgment.</desc>
+  <desc id="dlc-desc">spec-builder confirms requirements and sections. harness-bootstrap fits the team to the repository with up to 18 seats, 17 rules, 25 commands and 27 hooks. verify-plan.py selects tests. Guarded work requires the full suite and independent review. After /secret-scan, reviewers read .claude/review/ before the diff. A human merges. Optional stack gates must detect a planted defect.</desc>
 
   <rect x="0" y="0" width="880" height="1160" rx="10" fill="#23272B"/>
 
@@ -28,10 +28,10 @@
   <rect x="314" y="98" width="250" height="150" rx="8" fill="#5A189A" stroke="#240046" stroke-width="2"/>
   <text x="332" y="124" font-size="14" font-weight="700" fill="#E0AAFF">spec-builder</text>
   <text x="332" y="144" font-size="13" fill="#E0AAFF">model - costs tokens</text>
-  <text x="332" y="170" font-size="13" fill="#E0AAFF">Elicits. Never invents a</text>
-  <text x="332" y="190" font-size="13" fill="#E0AAFF">requirement: anything unstated</text>
-  <text x="332" y="210" font-size="13" fill="#E0AAFF">becomes a flagged open issue</text>
-  <text x="332" y="230" font-size="13" fill="#E0AAFF">with a named owner.</text>
+  <text x="332" y="170" font-size="13" fill="#E0AAFF">Read sources and reuse answers.</text>
+  <text x="332" y="190" font-size="13" fill="#E0AAFF">Confirm FRs and section choices.</text>
+  <text x="332" y="210" font-size="13" fill="#E0AAFF">Record gaps as assumptions</text>
+  <text x="332" y="230" font-size="13" fill="#E0AAFF">or open issues with owners.</text>
 
   <line x1="568" y1="173" x2="593" y2="173" stroke="#ADB5BD" stroke-width="2" fill="none"/>
   <polygon points="593,166 604,173 593,180" fill="#ADB5BD"/>
@@ -72,13 +72,13 @@
 
   <!-- THE ARTIFACTS -->
   <rect x="314" y="340" width="250" height="84" rx="8" fill="#495057" stroke="#212529" stroke-width="2"/>
-  <text x="332" y="362" font-size="13" font-weight="700" fill="#F8F9FA">docs/specs/ 01-13</text>
-  <text x="332" y="382" font-size="13" fill="#F8F9FA">the requirements contract.</text>
-  <text x="332" y="402" font-size="13" fill="#F8F9FA">FRs with stable IDs + anchors.</text>
+  <text x="332" y="362" font-size="13" font-weight="700" fill="#F8F9FA">docs/specs/</text>
+  <text x="332" y="382" font-size="13" fill="#F8F9FA">Selected sections or light contract</text>
+  <text x="332" y="402" font-size="13" fill="#F8F9FA">Stable FR IDs and criteria</text>
 
   <rect x="604" y="340" width="250" height="84" rx="8" fill="#495057" stroke="#212529" stroke-width="2"/>
   <text x="622" y="362" font-size="13" font-weight="700" fill="#F8F9FA">.claude/   +   docs/tasks/</text>
-  <text x="622" y="382" font-size="13" fill="#F8F9FA">18 seats, 17 rules, 24 commands,</text>
+  <text x="622" y="382" font-size="13" fill="#F8F9FA">18 seats, 17 rules, 25 commands,</text>
   <text x="622" y="402" font-size="13" fill="#F8F9FA">27 hooks, and the board.</text>
 
   <line x1="439" y1="424" x2="439" y2="441" stroke="#ADB5BD" stroke-width="2" fill="none"/>
@@ -148,27 +148,27 @@
 
   <!-- loop, bottom row: right to left -->
   <rect x="666" y="826" width="170" height="84" rx="6" fill="#5A189A" stroke="#240046" stroke-width="2"/>
-  <text x="680" y="848" font-size="13" font-weight="700" fill="#E0AAFF">Tests</text>
-  <text x="680" y="868" font-size="13" fill="#E0AAFF">tests green</text>
-  <text x="680" y="886" font-size="13" fill="#E0AAFF">required for</text>
-  <text x="680" y="904" font-size="13" fill="#E0AAFF">Guarded work</text>
+  <text x="680" y="848" font-size="13" font-weight="700" fill="#E0AAFF">verify-plan.py</text>
+  <text x="680" y="868" font-size="13" fill="#E0AAFF">Run affected tests.</text>
+  <text x="680" y="886" font-size="13" fill="#E0AAFF">Guarded work needs</text>
+  <text x="680" y="904" font-size="13" fill="#E0AAFF">the full suite.</text>
 
   <line x1="662" y1="868" x2="639" y2="868" stroke="#ADB5BD" stroke-width="2" fill="none"/>
   <polygon points="639,862 628,868 639,874" fill="#ADB5BD"/>
 
   <rect x="458" y="826" width="170" height="84" rx="6" fill="#5A189A" stroke="#240046" stroke-width="2"/>
-  <text x="472" y="848" font-size="13" font-weight="700" fill="#E0AAFF">code-reviewer +</text>
-  <text x="472" y="868" font-size="13" font-weight="700" fill="#E0AAFF">security-reviewer</text>
-  <text x="472" y="886" font-size="13" fill="#E0AAFF">read-only gates,</text>
-  <text x="472" y="904" font-size="13" fill="#E0AAFF">or one merged seat</text>
+  <text x="472" y="848" font-size="13" font-weight="700" fill="#E0AAFF">/review-changes</text>
+  <text x="472" y="868" font-size="13" font-weight="700" fill="#E0AAFF">/secret-scan first</text>
+  <text x="472" y="886" font-size="13" fill="#E0AAFF">Reviewers read</text>
+  <text x="472" y="904" font-size="13" fill="#E0AAFF">.claude/review/</text>
 
   <line x1="454" y1="868" x2="431" y2="868" stroke="#ADB5BD" stroke-width="2" fill="none"/>
   <polygon points="431,862 420,868 431,874" fill="#ADB5BD"/>
 
   <rect x="250" y="826" width="170" height="84" rx="6" fill="#5A189A" stroke="#240046" stroke-width="2"/>
-  <text x="264" y="848" font-size="13" font-weight="700" fill="#E0AAFF">/review-changes</text>
-  <text x="264" y="868" font-size="13" font-weight="700" fill="#E0AAFF">/secret-scan</text>
-  <text x="264" y="886" font-size="13" fill="#E0AAFF">then merge</text>
+  <text x="264" y="848" font-size="13" font-weight="700" fill="#E0AAFF">Independent review</text>
+  <text x="264" y="868" font-size="13" font-weight="700" fill="#E0AAFF">Read-only seats</text>
+  <text x="264" y="886" font-size="13" fill="#E0AAFF">Human merges</text>
 
   <line x1="246" y1="868" x2="223" y2="868" stroke="#ADB5BD" stroke-width="2" fill="none"/>
   <polygon points="223,862 212,868 223,874" fill="#ADB5BD"/>
@@ -189,7 +189,7 @@
 
   <!-- the safety property -->
   <rect x="24" y="1058" width="832" height="44" rx="8" fill="#2D6A4F" stroke="#081C15" stroke-width="2"/>
-  <text x="440" y="1085" font-size="14" font-weight="700" fill="#D8F3DC" text-anchor="middle">The loop is the same on any model tier - the gates are shell scripts, not judgment.</text>
+  <text x="440" y="1085" font-size="14" font-weight="700" fill="#D8F3DC" text-anchor="middle">Optional stack gates (Q12b, default No) must pass clean and fail on a planted defect.</text>
 
   <!-- legend -->
   <rect x="24" y="1118" width="16" height="16" rx="3" fill="#2D6A4F" stroke="#081C15" stroke-width="2"/>

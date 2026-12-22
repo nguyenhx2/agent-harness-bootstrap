@@ -54,7 +54,9 @@ reaches the user.
 
 ## Procedure
 
-1. **Bump the version** in every file in the table above except `plugins/`, which is generated.
+1. **Bump the version** in every file in the table above except `plugins/`, which is generated,
+   and `docs/assets/CAPTURED.json`, which the capture script writes: retake the UI screenshots from
+   a build of X.Y.Z instead of typing the number.
 2. **Write the CHANGELOG entries.**
    - Each skill's own `CHANGELOG.md` and `tools/harness-view/CHANGELOG.md` get
      `## [X.Y.Z] - YYYY-MM-DD` at the top ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
@@ -85,8 +87,8 @@ reaches the user.
 
 6. **CI publishes.** The `release` workflow re-runs the eval, the benchmark, `package.py --check`
    and `validate_release.py X.Y.Z`, builds the zips, generates the body with
-   `release_notes.py X.Y.Z` (each CHANGELOG's section becomes its own block), and publishes. The
-   `binaries` job then builds and attaches the `harness-view` executables.
+   `release_notes.py X.Y.Z` (each CHANGELOG's section becomes its own block). Once the `binaries`
+   job has built the `harness-view` executables, it publishes the release with them attached.
 7. **Check what was published**: `gh release view vX.Y.Z --json assets -q '.assets[].name'`. A
    release with no assets is a tag, not a release.
 

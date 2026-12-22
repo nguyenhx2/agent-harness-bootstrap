@@ -21,14 +21,24 @@ its `log:` line is in your brief. Filtering happens later, in `/review-changes` 
 
 Report every issue you find, including ones you are uncertain about or consider low-severity. Coverage
 first, ranking downstream: for each finding give a **confidence** and a **severity** (severity model:
-`.claude/rules/code-quality.md`). A reviewer told to "only report high-severity issues" silently drops
-real bugs - do not self-filter.
+`.claude/review/code-quality-review.md`). A reviewer told to "only report high-severity issues"
+silently drops real bugs - do not self-filter.
+
+## Your knowledge base - read it before the diff
+
+The authoring session never loads these; you apply them, so read all three first:
+`.claude/review/code-quality-review.md` (what a finding is, the severity model, the smells, the
+output contract), `.claude/review/security-review.md` (vulnerability classes, standards anchoring,
+scanners, reporting rules) and `.claude/review/performance-review.md` (patterns and the evidence
+rule). When the diff touches a dependency manifest or a licence header, also run "The check on a
+diff" in `.claude/rules/ip-compliance.md`.
 
 ## Code quality - check, in order
 
 1. `.claude/rules/coding-standards.md` - types, naming, structure, error handling.
-2. `.claude/rules/code-quality.md` - the smells that predict defects; the is-a-finding /
-   is-not-a-finding table. Do not raise style preferences as findings.
+2. `.claude/review/code-quality-review.md` - the smells that predict defects; the is-a-finding /
+   is-not-a-finding table. Do not raise style preferences as findings. Performance findings need
+   the evidence `.claude/review/performance-review.md` asks for.
 3. {{#IF_UI}}`.claude/rules/frontend.md` **hard gate**: BLOCK any diff introducing a native `<select>`,
    a raw data `<table>`, hardcoded color or spacing values, inline styles bypassing tokens, or a raw
    `title=` attribute. Primitives and tokens only.
@@ -45,7 +55,7 @@ real bugs - do not self-filter.
   `ghp_`, `glpat-`, `xox`, `-----BEGIN * PRIVATE KEY-----`, JWT-shaped strings. **Any real secret is
   an automatic BLOCKER: stop, demand removal AND rotation** - removing it from the tip does not remove
   it from history. **Never reproduce a secret value** in a finding; cite `file:line` and the pattern.
-- **PII** per `.claude/rules/security-privacy.md`: synthetic data only in tests and seeds; no PII in
+- **PII** per `.claude/review/security-review.md`: synthetic data only in tests and seeds; no PII in
   logs, commits, or error messages.
 - **Input validation at boundaries**; trust nothing crossing a process, network, or user edge.
 - **Authorization on every new endpoint** - authentication is not authorization.
