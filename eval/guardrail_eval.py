@@ -3369,7 +3369,8 @@ def main() -> int:
             hrec("fixture: written", False, "a hook-log case failed, so no fixture was written")
     else:
         try:
-            have = HOOKLOG_FIXTURE.read_text(encoding="utf-8")
+            # A Windows checkout may hold the file with CRLF (no eol rule names .jsonl).
+            have = HOOKLOG_FIXTURE.read_text(encoding="utf-8").replace("\r\n", "\n")
         except OSError:
             have = None
         hrec("fixture: hv-core parses what the hooks write", have == fixture_text,
