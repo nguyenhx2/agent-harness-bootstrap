@@ -48,6 +48,20 @@ The test: **would a stakeholder reading the sheet see a different promise?** No:
 Yes, inside an agreed FR: append the criterion. Yes, a new promise: confirm it first. A heavier row
 than the change needs is as much a defect as a lighter one.
 
+## The machine checks of the loop
+
+- **Evidence.** `spec-check.py --evidence` makes "one test or check per criterion, named by its ID"
+  checkable: every `AC-nn.n` of a Confirmed FR whose task is Done must appear in a test file (a test
+  name, a docstring or a comment) or in the `## Evidence` section of that task. The criteria list in
+  the task does not count - it only restates them. Run it at the `done` step.
+- **Spec moved under the work.** `index.json` gives each FR a content `hash`. A task or test that
+  records the hash it was built against (`FR-03@3fa91c2b`, anywhere in the file) is reported as
+  "spec changed since" when the FR's content moves; Status, Issue and tick boxes do not move it.
+- **Ripple.** `spec-check.py --impact <ref>` lists the FRs whose content changed since a git ref and
+  the criteria, tasks and tests that cite each.
+- **Vague wording.** `vague` and `nfr-measure` are warnings: an unmeasurable word with nothing to
+  measure, an NFR target with no number, unit or standard. They point; the author decides.
+
 ## Non-code repositories
 
 The loop is the same for the light contract (`purpose_research`, `purpose_strategy`,

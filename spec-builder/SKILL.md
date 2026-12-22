@@ -35,12 +35,16 @@ final summary. Why, and the tell that you are about to do it:
 -o plan.json` picks a reader per source; `scripts/ingest.py` executes the plan. Show the plan first -
 one line per source (file -> reader, or UNREADABLE -> why and the fix) - then read; report nothing
 else until the final summary. **An unreadable source becomes an `OI-nn` in section 11** naming the
-file and the fix, never a silent gap. Readers, overrides and limits:
+file and the fix, never a silent gap. A missing optional reader is printed with its `pip install`
+line and the route the source takes instead. Readers, overrides and limits:
 [`reference/source-routing.md`](reference/source-routing.md).
 
 **2. Elicit** - [`reference/elicitation.md`](reference/elicitation.md). Infer *structure*, ask for
 *decisions*: priorities, permission scope, NFR targets, volumes and security posture are always
 asked. One `AskUserQuestion` call per batch; skip anything the user or the sources already answered.
+Record every question and how it was settled in `docs/specs/.elicitation.json` (ids, never a date;
+shape in [`reference/elicitation.md`](reference/elicitation.md)) and read it first on a re-run, so
+nothing is asked twice.
 
 **3. Confirm the FR list and the sections** - one gate, before writing anything else. Show the FR
 list with proposed MoSCoW priorities, the roles, and the open issues so far. Full contract only:
@@ -86,9 +90,11 @@ and ID rules: [`reference/writing-rules.md`](reference/writing-rules.md).
 
 **5. Fill**, section by section, following the inline `<!-- -->` notes and
 [`reference/writing-rules.md`](reference/writing-rules.md) (read it first; it has the folder split
-rule). Once 05 is confirmed, independent sections (02, 04, 09, 10) may go to agents dispatched in
-ONE message; check their IDs and links against 05 before accepting. 05, 07 and 12 stay in the main
-session - they carry the judgment and are the three most often thinned out:
+rule). Fill in the main session. Fan out only when the sources are larger than the session should
+hold: then, once 05 is confirmed, the independent sections (02, 04, 09, 10) may go to agents
+dispatched in ONE message, each given only the slice of source it needs, and you check their IDs
+and links against 05 before accepting. 05, 07 and 12 stay in the main session either way - they
+carry the judgment and are the three most often thinned out:
 
 - **05** - every FR observable, anchored `{#fr-nn}`, with input/output, business rules (`BR-nn` with
   a source) and acceptance criteria including a negative case; then UC-xx, US-xx and the
@@ -101,11 +107,20 @@ session - they carry the judgment and are the three most often thinned out:
   valuable output of this skill.
 
 **6. Verify and confirm.** `python .claude/scripts/spec-check.py --write` (add `--lang ja` for a
-Japanese reader) regenerates `docs/specs/confirmation.md` (the page the PO answers yes / no /
-change) and `docs/specs/index.json` (what agents read first), then checks IDs, criteria, open
-issues and staleness. Fix every FAIL, then the quality gate below. Hand the sheet over with the open
-issues. When it comes back, re-run `--write` (replies are kept), fold each `change` in through
-`/spec-ingest`, and set **Status**: Confirmed on each yes with one revision row.
+Japanese reader; any other code reads `docs/specs/labels/<lang>.json`) regenerates
+`docs/specs/confirmation.md` (the page the PO answers yes / no / change) and `docs/specs/index.json`
+(what agents read first, with a content `hash` per FR), then checks IDs, criteria, open issues and
+staleness. Fix every FAIL, then the quality gate below. Its warnings are heuristics that never
+block: `vague` (an unmeasurable word with nothing to measure), `nfr-measure` (a Target with no
+number, unit or standard), `fr-hash` (a task or test built against an older FR). Fix the ones that
+point at a real gap; do not rewrite a sentence just to silence a word.
+
+Hand the sheet over with the open issues. A client who will not edit Markdown gets
+`--write --html`: one self-contained `confirmation.html` with yes / no / change controls that ends
+in a block to paste back; `--replies <file>` (or `-`) folds that block into `confirmation.md`,
+which stays the source of replies. When the sheet comes back, re-run `--write` (replies are kept),
+fold each `change` in through `/spec-ingest`, and set **Status**: Confirmed on each yes with one
+revision row. An FR may carry `**Issue**: #12`; it goes to `index.json` for the board.
 
 Then, if the harness scripts are installed, `python .claude/scripts/docs-graph.py --check` lists
 orphan IDs - name each as unstarted work or a dead reference.
@@ -123,14 +138,17 @@ the source of truth.
 
 - **`/spec-ingest <source>`** folds new input into existing sections: statement-by-statement diff,
   conflicts surfaced never overwritten, IDs appended never renumbered, one revision row. Follow it
-  even when the command file is not installed.
+  even when the command file is not installed. It ends with `spec-check.py --impact <ref>`, which
+  lists the FRs whose content moved since a git ref and the criteria, tasks and tests that cite
+  them - the ripple, computed, not described.
 - **`/spec-retract <source|ID|claim>`** traces what a bad source touched, converts unsupported
   statements to `OI-nn`, marks withdrawn IDs in place, and blocks affected tasks.
 - To add a section later, move it from `excluded` to `selected` in `.sections.json` with the reason
   that changed, set its flag, and re-run `scaffold.py`.
 
 A confirmed FR then enters the agentic loop with its criteria as the oracle; most changes need no
-spec work at all. The step table and the proportion rule:
+spec work at all. `spec-check.py --evidence` is the machine check of that loop: every criterion of a
+Confirmed FR whose task is Done is named in a test or in the task's evidence section. The step table and the proportion rule:
 [`reference/agentic-loop.md`](reference/agentic-loop.md). The standards this synthesizes (ISO/IEC/IEEE
 29148, ISO/IEC 25010, BABOK, OWASP ASVS and LLM Top 10) and their limits: `ba-standards.md`.
 
