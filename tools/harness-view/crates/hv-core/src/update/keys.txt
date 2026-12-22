@@ -8,3 +8,4 @@
 # key"). With no key here every update is refused, and the release job's `hv-release verify` step
 # fails, so no 2.0 release can ship unsigned.
 RWSCdi5ohOiHzi32Z4WzXDLAPPyHrl5G3PIe/tma6lPoV7QWc0t243GD
+RWSvF99OgxyQ2T+Idb5SAGONZ0KJpB1HHIzM+f50EGLazP+8AWWDGqVW
