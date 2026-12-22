@@ -58,9 +58,14 @@ export global Menus {
         }
     }
 
+    // The key that asks for a menu.
+    pure public function is-key(e: KeyEvent) -> bool {
+        return e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift);
+    }
+
     // From a FocusScope's key-pressed; true when it was the key for a menu.
     public function key(e: KeyEvent, kind: string, key: string, x: length, y: length) -> bool {
-        if (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) {
+        if (root.is-key(e)) {
             InputMode.keyboard = true;
             TipHost.shown = false;
             root.open(kind, key, x, y);
