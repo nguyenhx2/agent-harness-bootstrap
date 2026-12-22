@@ -77,8 +77,12 @@ Claude Code versions. #54: monitoring is off until enabled per repository.
 - **Cost (point 8).** `pricing.json` has no cache-write price, so cache writes are counted but not
   priced, and such a cost is shown with a trailing `+`. A `cache_write` field in the pricing file
   is read when it appears. A model the file does not name makes the cost unknown.
-- **Not done here.** The harness hooks do not yet write `hook-log.jsonl`. Every hook is a
-  `.sh`/`.ps1` pair under a parity contract, with no shared prelude, so adding the log line is a
-  change to every hook of the shipped skill and to the generated `plugins/` tree; it is left to its
-  own change. Until then the page says that no hook log exists, and the reader is ready for the
-  format documented in `hooklog.rs`.
+- **The hooks' side (H24, #90).** Every shipped hook, both flavors, calls one shared prelude
+  (`.claude/hooks/lib/hook-log.sh` / `.ps1`), which appends one line per decision while
+  `.claude/state/hook-log.on` exists. That switch is the only file Activity writes into a
+  repository: `set_enabled` creates it (only where `.claude/hooks/` exists) and deletes it with the
+  setting. It sits in `.claude/state/`, which the harness keeps out of git, so point 1 holds: the
+  choice does not travel. A record holds hook, event, decision, a reason code and times, never
+  command text; the reader also accepts the prelude's `warn` and `error`. The guardrail eval proves
+  off-writes-nothing, one-line-per-decision and logging-never-changes-a-decision for both flavors,
+  and writes `tests/hook-log/hook-log.jsonl`, the lines `hooklog`'s test parses.

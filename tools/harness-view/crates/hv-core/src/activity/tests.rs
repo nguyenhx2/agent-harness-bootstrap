@@ -202,6 +202,22 @@ fn hook_verdicts_and_the_ledger_are_read_from_the_repository() {
 }
 
 #[test]
+fn the_activity_setting_turns_the_hook_log_switch_on_and_off() {
+    let w = World::new();
+    let switch = hooklog::switch_path(&w.root);
+    set_enabled(&w.root, true).unwrap();
+    assert!(!switch.exists(), "no .claude/hooks/: nothing reads a switch, so none is written");
+    std::fs::create_dir_all(w.root.join(".claude/hooks")).unwrap();
+    set_enabled(&w.root, true).unwrap();
+    assert!(switch.is_file(), "on: the hooks log");
+    std::fs::write(hooklog::path(&w.root), "{}\n").unwrap();
+    set_enabled(&w.root, false).unwrap();
+    assert!(!switch.exists(), "off: the hooks stop logging");
+    assert!(hooklog::path(&w.root).is_file(), "the log the hooks wrote is theirs to keep");
+    set_enabled(&w.root, false).unwrap();
+}
+
+#[test]
 fn an_unpriced_model_costs_unknown() {
     let w = World::new();
     set_enabled(&w.root, true).unwrap();
