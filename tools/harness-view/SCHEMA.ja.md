@@ -179,7 +179,7 @@ type の列挙は閉じている。
      "reason": "...",
      "registration": [{"event": "PostToolUse", "matcher": "Edit|Write",
                        "group_index": 0, "hook_index": 0,
-                       "hook": {"command": "bash .claude/hooks/specs-reminder.sh", "type": "command"}}]}
+                       "hook": {"command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/specs-reminder.sh\"", "type": "command"}}]}
   ]
 }
 ```

@@ -69,7 +69,7 @@ Each category starts at 100 and loses the weight of every finding in it (high 12
 - full marks: Every hook file is registered in settings.json or a seat's frontmatter, or is a library another hook sources.
 - finding: hook `{name}` exists but is not registered
 - why: A hook nothing invokes is inert; it looks like a control and enforces nothing.
-- fix: Register it in `.claude/settings.json`, e.g. `"PreToolUse": [{"matcher": "Edit|Write", "hooks": [{"type": "command", "command": "bash .claude/hooks/{name}.sh"}]}]`, or disable it in the viewer.
+- fix: Register it in `.claude/settings.json`, e.g. `"PreToolUse": [{"matcher": "Edit|Write", "hooks": [{"type": "command", "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/{name}.sh\""}]}]`, or disable it in the viewer.
 
 ### SAF-07 `deny-list`
 
