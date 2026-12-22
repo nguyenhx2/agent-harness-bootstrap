@@ -75,7 +75,8 @@ flowchart TD
 2. **It asks what code cannot decide.** The first question is the repo's purpose (code, research,
    strategy, docs, in any combination); later questions are asked only where that purpose needs
    them. The closed choices come as one pre-answered questionnaire of at most two calls, in your
-   language. Anything the analysis already answered is not asked again.
+   language. Anything the analysis already answered is not asked again. In a code repo it also offers pipeline
+   gates (default No).
 3. **It shows the plan.** Files created, kept and modified, and the roster with each seat's model
    and effort. You confirm or change it.
 4. **It scaffolds.** The scaffolder **never overwrites a file**. Each one is `ADDED`, `KEPT`

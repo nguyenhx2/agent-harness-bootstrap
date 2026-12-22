@@ -1,0 +1,14 @@
+{
+ "description": "Real module boundaries: every ID carries its module code, a bare ID inside a module folder is forbidden.",
+ "fr_count": [
+  2,
+  3
+ ],
+ "spec_check_exit": 0,
+ "forbidden_patterns": [
+  "\\bFR-\\d",
+  "\\bAC-\\d",
+  "\\bOI-\\d"
+ ],
+ "id_module": "BLG"
+}

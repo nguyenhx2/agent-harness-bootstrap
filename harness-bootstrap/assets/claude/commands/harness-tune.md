@@ -57,6 +57,8 @@ Each candidate maps to one of these dials, and only these:
    PII included, on disk; say so.
 {{^IF_PLUGIN}}8. **GitHub Projects sync** - off unless the `gh_sync` flag is set. Proposed only when the user
    asks for it; turning it on or off is the flag change in the apply table.
+9. **Pipeline and gates** - off unless the `ci` flag is set. Proposed only when the user asks for
+   it; turning it on or off, or adding a stack, is the flag change in the apply table.
 {{/IF_PLUGIN}}
 {{^IF_PLUGIN}}Switching a whole rule, command, hook or seat off or on is `/harness-toggle`; adding or retiring a
 seat, or a flag change, is `/harness-update`. Name the right command instead of doing it here.
@@ -84,6 +86,8 @@ the whole eval.
 | history level | the file's two lines read back as written |
 {{^IF_PLUGIN}}| sync on (dial 8): ask the owner, project, repository, status winner and CI follow-ups of the intake sync question; add `gh_sync` (and `gh_sync_ci`) to `vars.json`; re-run the scaffolder as `/harness-update` does, which installs the sync script; run its `setup`, then `plan`; ask before the first `push` | the sync script's `--self-test` and `check` exit 0 (a task not pushed yet is `info`, not a finding) |
 | sync off (dial 8): ask "strip the markers from the issues first with `gh-sync.py unlink --all`?" (default: no); remove the flags from `vars.json`; `scaffold.py --prune gh_sync,gh_sync_ci`, which also deletes the sync config, map and outbox and names any it kept because it was edited by hand (the map stays in git history); tell the user to delete the CI token secret themselves | `scaffold.py --prune` reports no `CONFLICT` and no `KEPT`, and no file outside this command names sync |
+| gates on (dial 9): ask the pipeline-and-gates question of the intake and its follow-ups; add `ci` and the chosen `ci_*` flags and their variables to `vars.json`; re-run the scaffolder as `/harness-update` does. An existing pipeline file is a `CONFLICT`: merge the jobs by hand | the scaffolder exits 0: it ends by running `gates.py check` and `gates.py prove`, and a gate that cannot be made to fail is DEAD and stops it. Report each SKIP by name |
+| gates off (dial 9): remove the `ci` and `ci_*` flags from `vars.json`; run `scaffold.py --prune` with the removed flags, comma separated | `scaffold.py --prune` reports no `CONFLICT`; a gate file edited by hand is kept and named, for the user to delete |
 {{/IF_PLUGIN}}
 A check that fails reverts that one change and is reported; the others stand.
 

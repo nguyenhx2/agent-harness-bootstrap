@@ -54,6 +54,8 @@ flowchart TD
 ## 手順
 
 1. **バージョンを上げます。** 上の表のファイルすべてです。ただし `plugins/` は生成物なので除きます。
+   `docs/assets/CAPTURED.json` も手では書き換えません。X.Y.Z のビルドで UI のスクリーンショットを
+   撮り直すと、キャプチャのスクリプトが書き込みます。
 2. **CHANGELOG のエントリを書きます。**
    - 各スキルの `CHANGELOG.md` と `tools/harness-view/CHANGELOG.md` の先頭に `## [X.Y.Z] - YYYY-MM-DD` を追加
      します ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 形式、新しいものが先)。機能上の変更がない
@@ -84,9 +86,10 @@ flowchart TD
 
 6. **CI が公開します。** `release` ワークフローが eval、ベンチマーク、`package.py --check`、
    `validate_release.py X.Y.Z` を再実行し、zip を作り、`release_notes.py X.Y.Z` で本文を生成して (各 CHANGELOG の
-   節がそれぞれのブロックになる) 公開します。続いて `binaries` ジョブが `harness-view` のプログラムをビルドし、
+   節がそれぞれのブロックになる) 用意します。`binaries` ジョブが `harness-view` のプログラムをビルドし、
    ターゲットごとの通常版とポータブル版のアーカイブと Windows のインストーラーを作り、それぞれを起動して確認します。
-   さらに `manifest` ジョブが `manifest.json` を書き出して確認し、`sign` ジョブがリリース鍵で署名します([更新マニフェスト](#更新マニフェスト)を参照)。
+   `manifest` ジョブが `manifest.json` を書き出して確認し、`sign` ジョブがリリース鍵で署名します([更新マニフェスト](#更新マニフェスト)を参照)。
+   最後に、すべてを添付してリリースを公開します。
 7. **公開されたものを確認します**: `gh release view vX.Y.Z --json assets -q '.assets[].name'`。アセットのない
    リリースは、ただのタグです。
 

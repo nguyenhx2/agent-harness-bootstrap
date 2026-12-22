@@ -78,9 +78,15 @@ COMBOS = (
     # Audit mode fields seats authored at audit time; this combo once failed only outside the matrix.
     ("audit", ["purpose_code", "audit", "tests", "unit"]),
     ("code-extras", ["purpose_code", "ui", "ai", "terse", "rtk", "pr_cli", "deploy_ask", "tdd", "tests", "unit"]),
+    # Pipeline gates: every stack, rendered for GitHub, with the manual deploy workflow.
+    ("code-ci", ["purpose_code", "pr_cli", "ci", "ci_github", "ci_deploy", "ci_ts", "ci_py",
+                 "ci_go", "ci_rust"]),
     # A mixed-OS team: both hook flavors installed, every hook registered through the launcher.
     ("mixed-os", ["purpose_code", "mixed_os", "hooks_strict", "long", "db", "tests", "unit"]),
 )
+CI_VARS = {"CI_TS_DIR": ".", "CI_PY_DIR": ".", "CI_GO_DIR": ".", "CI_RUST_DIR": ".",
+           "CI_TS_INSTALL": "npm ci", "CI_PY_INSTALL": "python -m pip install -e .",
+           "GITLEAKS_VERSION": "8.30.1", "SEMGREP_VERSION": "1.190.0"}
 QUICK = ("code-full", "all-noncode")
 FLAVORS = ("posix", "windows")
 
@@ -157,6 +163,8 @@ def scaffold(target: pathlib.Path, vars_: dict, flags: list[str], flavor: str) -
     # Audit mode needs the workspace layout it protects; the other combos ignore these.
     v["vars"].setdefault("REPO_DIR_LIST", "repos/app")
     v["vars"].setdefault("WORKSPACE_ROOT", ".")
+    for name, value in CI_VARS.items():     # only a `ci` combo renders these
+        v["vars"].setdefault(name, value)
     if "mixed_os" in flags:       # derived from the flags alone: the launcher runs every hook
         v["vars"].pop("HOOK_RUNNER", None)
         v["vars"].pop("HOOK_EXT", None)

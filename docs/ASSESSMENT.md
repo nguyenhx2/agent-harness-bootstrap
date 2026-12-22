@@ -23,7 +23,7 @@ when a file or a runnable script in this repo backs it. Anything else is marked 
 | Governance: model sovereignty | Enforced on data, advisory on routing | Gap 1. |
 | Many models, one system | Not delivered | Gap 2. One vendor; tier is swappable, vendor is not. |
 | Enterprise context | Partial | Specs, ADRs, glossary, business rules, the task board and a module-boundary map are wired into the agents. No integration with ticketing, SSO, a CMDB or an internal registry. |
-| Workflow integration | Partial | Slash commands, hooks, a board that survives compaction, and a maintenance layer (`/harness-update`, `/harness-tune`, `/board-audit`, `/harness-toggle`, `/agent-permissions`, `/skill-wire`, `/new-skill`). No CI templates, PR automation or ticket sync. |
+| Workflow integration | Partial | Slash commands, hooks, a board that survives compaction, and a maintenance layer (`/harness-update`, `/harness-tune`, `/board-audit`, `/harness-toggle`, `/agent-permissions`, `/skill-wire`, `/new-skill`). CI gate workflows for GitHub and GitLab and a sync with GitHub Projects ship as opt-ins, both off by default. No PR automation, and no sync with other trackers. |
 
 ## Enforced versus advised
 
@@ -183,7 +183,7 @@ and fails past a drift threshold. Not the bootstrap itself, which must not need 
    `claude -p` and fixed the four holes that only showed up there. The eval now runs the `ps1`
    flavour under the same Windows PowerShell the settings call, and `.sh` hooks through Git Bash.
 3. **The harness is cheap to carry.** Measured against the predecessor skill:
-   bytes the model must write -90%, and 79% of rule content kept out of the default session.
+   bytes the model must write -90%, and 66% of rule content kept out of the default session.
    Read-path figures are in `benchmark/RESULTS.md`.
 4. **Cost is a decision.** Every seat carries an explicit `model:` and `effort:`. The default roster
    spends more than sonnet-only on Opus review gates. That is a stated bet, and the cost table lets
@@ -209,7 +209,9 @@ and fails past a drift threshold. Not the bootstrap itself, which must not need 
 5. **Widen `protect-secrets`** to interpreter one-liners, or say everywhere that `env-read.py` is a
    default, not an enforced path (Gap 4).
 6. **A scheduled currency check** for `tech-presets.md` (Gap 5).
-7. **CI templates and a `devops` pipeline**, so workflow integration reaches past the maintenance
-   commands.
+7. **More CI gates.** The opt-in presets cover TypeScript, Python, Go and Rust plus a secret scan and
+   SAST. Java, Kotlin, .NET, PHP and Ruby gates, dependency audits, licence checks, container and
+   IaC scans and end-to-end tests ship none, because no fixture has made one fail yet
+   ([`gate-presets.md`](../harness-bootstrap/reference/gate-presets.md)).
 8. **Not actionable here:** a blocking module-scope hook waits on Claude Code exposing caller
    identity on `Edit`/`Write` payloads (Gap 4).

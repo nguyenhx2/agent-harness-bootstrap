@@ -161,15 +161,17 @@ def flag_sync() -> list[str]:
     intake = (ROOT / "harness-bootstrap/reference/intake.md").read_text(encoding="utf-8")
 
     def window(text: str, anchor: str, span: int) -> str:
+        # Asides in parentheses are dropped: "(needs ci)" beside another flag is not `ci` on the
+        # list, and it used to stand in for a flag that had gone missing from it.
         i = text.find(anchor)
-        return text[i:i + span] if i != -1 else ""
+        return re.sub(r"\([^()]*\)", "", text[i:i + span]) if i != -1 else ""
 
     # Each source states the set once, in its own shape. Search the enumeration rather than the
     # whole file: a flag mentioned in passing elsewhere is not the same as being on the list.
     sources = {
-        "manifest.json _comment": window(comment, "Flags:", 400),
-        "SKILL.md": window(skill, "Flags gate conditional assets", 500),
-        "intake.md": window(intake, "Flags are exactly:", 400),
+        "manifest.json _comment": window(comment, "Flags:", 800),
+        "SKILL.md": window(skill, "Flags gate conditional assets", 700),
+        "intake.md": window(intake, "Flags are exactly:", 520),
     }
 
     problems = []
@@ -545,6 +547,15 @@ def as_bytes(tok: str) -> int:
     return int(tok.replace(",", ""))
 
 
+def live_part(text: str, historical: bool) -> str:
+    """What the byte figures are compared in. A CHANGELOG's released entries state what THAT release
+    loaded, so only its newest entry is live; every other file is live in full."""
+    if not historical:
+        return text
+    heads = [m.start() for m in re.finditer(r"^## \[", text, re.M)]
+    return text[:heads[1]] if len(heads) > 1 else text
+
+
 def self_test(c: dict[str, int]) -> list[str]:
     """A pattern that matches nothing looks identical to a pattern that finds no problems: green,
     and useless. One of these was dead for its whole life. So every pattern must prove it can still
@@ -648,6 +659,11 @@ def self_test(c: dict[str, int]) -> list[str]:
         probe = lines[name].format(**c)
         if not re.search(pat, probe, re.I):
             dead.append(f"{name}: pattern never matches, so it can never fail")
+    # A CHANGELOG's released figure must not be compared with today's, and its newest entry must be.
+    log = "## [2.0.0]\nnew\n\n## [1.0.0]\nold\n"
+    if live_part(log, True).count("new") != 1 or "old" in live_part(log, True) \
+            or "old" not in live_part(log, False):
+        dead.append("live_part: a released CHANGELOG entry is checked, or the newest one is not")
     return dead
 
 
@@ -965,7 +981,7 @@ def main() -> int:
                     print(f"    MISMATCH  {rel}:{line}  {name}: says {got}, reality is {c[key]}")
                     bad += 1
         for name, pat, key in BYTE_CHECKS:
-            for m in re.finditer(pat, text):
+            for m in re.finditer(pat, live_part(text, historical)):
                 got = as_bytes(next(g for g in m.groups() if g))
                 if got != c[key]:
                     line = text[:m.start()].count("\n") + 1

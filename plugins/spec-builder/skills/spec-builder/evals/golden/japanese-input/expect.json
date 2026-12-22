@@ -1,0 +1,22 @@
+{
+ "description": "Japanese input: prose and the sheet follow the user's language, IDs, keywords and enum values stay English.",
+ "fr_count": [
+  2,
+  3
+ ],
+ "spec_check_exit": 0,
+ "lang": "ja",
+ "required_in_frs": [
+  "Given",
+  "when",
+  "then",
+  "領収書"
+ ],
+ "forbidden_in_frs": [
+  "SSO",
+  "承認の上限は"
+ ],
+ "oi_naming": [
+  "承認"
+ ]
+}

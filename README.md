@@ -151,7 +151,9 @@ answer depends on an intake flag, the flag is named.
 | Mechanism | What it does | Where |
 |---|---|---|
 | Hooks that block in the shell | Exit code 2 refuses the action before it happens. Always on: secrets, commits to the default branch, Accepted ADRs, off-roster spawns, hand edits to the board, and `guard-destructive` (`rm -rf` on the repo, force push to main, `reset --hard`). Stricter stops (large files, egress, unpinned installs, "done" with no evidence) are opt-in with `hooks_strict` | [hooks README](harness-bootstrap/assets/claude/hooks/README.md) |
-| Proportionate verification | `verify-plan.py` reads the diff and says which tests and reviews it needs, and records why each skipped gate was skipped. A README edit does not earn a security review | [`verify-plan.py`](harness-bootstrap/assets/scripts/verify-plan.py) |
+| Proportionate verification | `verify-plan.py` reads the diff and says which tests and reviews it needs, and records why each skipped gate was skipped. While building it names only the tests the change maps to; the full suite runs once at the PR gate, or for a Guarded change. A README edit does not earn a security review | [`verify-plan.py`](harness-bootstrap/assets/scripts/verify-plan.py) |
+| Reviewer-owned checklists | The code-quality, security and performance checklists live in `.claude/review/` and are read by the reviewing seats only. The session writing code loads a short write-time rule in their place | [`assets/claude/review/`](harness-bootstrap/assets/claude/review/) |
+| CI gates, opt-in (default No) | Lint, format, typecheck, tests, a secret scan and SAST for TypeScript, Python, Go and Rust, written once in `.claude/gates.json` and run locally or on GitHub or GitLab. A gate counts as installed only after it has been seen to fail on a planted defect | [`gate-presets.md`](harness-bootstrap/reference/gate-presets.md) |
 | Verification ledger + spawn guard | `guard-agent-spawn` refuses a review or test run on content that already passed, an identical brief, and a dispatch past the task budget. Only a human can override, with `REVERIFY: <reason>` in the brief, once | [Overriding the ledger](harness-bootstrap/assets/claude/hooks/README.md#overriding-the-verification-ledger-for-the-user-not-the-agent) |
 | Two review rounds, then stop | A third review round on the same content is refused; the agent has to stop and ask | same |
 | Effort and caps per seat | Every seat pins `model`, `effort`, `tools` and `maxTurns`. The main session delegates only work big enough to earn a fresh context, and `settings.json` caps spawn depth at 2 and concurrent subagents at 4 | [`cost-model.md`](harness-bootstrap/reference/cost-model.md), [`control-surfaces.md`](harness-bootstrap/reference/control-surfaces.md) |
@@ -204,6 +206,13 @@ Read [`agentic-loop.md`](spec-builder/reference/agentic-loop.md) and
   `OI-nn` (with an owner). A scanned PDF (under 80 characters a page) goes to a vision pass, and an
   unreadable file becomes a named open issue.
 - **`spec-check.py`**: regenerates the sheet and index and fails when either falls behind the spec.
+  `--impact <ref>` lists the FRs that changed since a git ref with the criteria, tasks and tests that
+  cite them, and `--evidence` checks that each criterion of a finished, confirmed FR is named in a
+  test or in the task's evidence.
+- **For a client who will not edit Markdown**: `--write --html` produces one self-contained page with
+  yes / no / change controls, and `--replies` folds the pasted-back answers into the sheet.
+- **Nothing asked twice**: each question and how it was settled is recorded in
+  `docs/specs/.elicitation.json` and read first on the next run.
 
 Read [`spec-builder/SKILL.md`](spec-builder/SKILL.md) and
 [`ba-standards.md`](spec-builder/reference/ba-standards.md) for the standards it draws on.

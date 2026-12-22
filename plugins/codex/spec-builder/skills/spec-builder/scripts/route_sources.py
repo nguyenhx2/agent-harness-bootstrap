@@ -78,6 +78,34 @@ def detect_caps() -> dict[str, bool]:
             "markitdown": have_markitdown()}
 
 
+# What each optional reader is for: (install command, a format it reads, that format's family, who
+# it serves). The fallback is not typed here: it is asked of the routing policy with the machine's
+# real capabilities, so the line can never promise a route the policy would not take.
+READERS = {
+    "pymupdf": ("pip install pymupdf", "pdf", "office", "PDF text layers and scan detection"),
+    "docx": ("pip install python-docx", "docx", "office", "Word (.docx) structure"),
+    "pptx": ("pip install python-pptx", "pptx", "office", "PowerPoint (.pptx) slides"),
+    "openpyxl": ("pip install openpyxl", "xlsx", "office", "Excel (.xlsx) sheets"),
+    "anydoc": ("pip install firecrawl-anydoc", "doc", "legacy",
+               "legacy Office and OpenDocument files"),
+    "markitdown": ("pip install 'markitdown[all]'", "html", "markitdown",
+                   "HTML, CSV, JSON, XML, MSG, EPUB, ZIP and URLs"),
+}
+
+
+def missing_reader_lines(caps: dict[str, bool]) -> list[str]:
+    """One line per missing optional reader: the exact install command, and the route its formats
+    take on THIS machine until it is installed."""
+    lines = []
+    for lib, (install, fmt, family, serves) in READERS.items():
+        if caps.get(lib):
+            continue
+        strategy, reason = choose_text_strategy(fmt, family, {}, caps)
+        lines.append(f"MISSING {lib}: {install}  (reads {serves}) | without it: {fmt} -> "
+                     f"{strategy} - {reason}")
+    return lines
+
+
 # ------------------------------------------------------------------ classify
 def classify(path: str) -> tuple[str, str]:
     """-> (format id, family) where family is office | legacy | image | markitdown |
@@ -287,6 +315,24 @@ def self_test() -> int:
         problems.append("DEAD CHECK: nothing routes to `unreadable`, so a source no "
                         "installed reader can open would be silently skipped")
 
+    # DEAD CHECK 4. The install hints are what a user acts on. With nothing installed every reader
+    # must be listed with its pip command and a stated route; with everything installed, none.
+    # A fallback that is itself installed keeps the policy's own reason from repeating the command,
+    # so each hint has to come from the table, not from a reason string that happens to contain it.
+    for label, caps_on in (("only markitdown", {"markitdown": True}), ("nothing", {})):
+        caps = dict(NO_CAPS, **caps_on)
+        lines = missing_reader_lines(caps)
+        for lib, (install, _f, _fam, _s) in READERS.items():
+            hit = next((ln for ln in lines if ln.startswith(f"MISSING {lib}:")), "")
+            if caps[lib]:
+                if hit:
+                    problems.append(f"DEAD CHECK: an installed {lib} is reported as missing")
+            elif f"MISSING {lib}: {install}" not in hit or "| without it:" not in hit:
+                problems.append(f"DEAD CHECK ({label}): a missing {lib} is not reported with "
+                                f"{install!r} and its fallback ({hit!r})")
+    if missing_reader_lines({k: True for k in NO_CAPS}):
+        problems.append("DEAD CHECK: an installed reader is reported as missing")
+
     if problems:
         print("\n  routing policy is broken:")
         for p in problems:
@@ -396,6 +442,8 @@ def main() -> int:
     caps = detect_caps()
     print("\n  readers installed: " + ", ".join(
         f"{'ok' if v else 'MISSING'} {k}" for k, v in sorted(caps.items())))
+    for line in missing_reader_lines(caps):
+        print(f"    {line}")
 
     files = expand(a.sources, a.recursive)
     if not files:

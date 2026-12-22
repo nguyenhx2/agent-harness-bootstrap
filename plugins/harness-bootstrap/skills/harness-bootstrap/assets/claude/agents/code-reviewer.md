@@ -21,13 +21,22 @@ its `log:` line is in your brief. Filtering happens later, in `/review-changes` 
 
 Report every issue you find, including ones you are uncertain about or consider low-severity - do
 not self-filter. For each give a **confidence** and a **severity** (the model in
-`.claude/rules/code-quality.md`) so the caller can rank them.
+`.claude/review/code-quality-review.md`) so the caller can rank them.
+
+## Your knowledge base - read it before the diff
+
+The authoring session never loads these; you apply them, so read both first:
+`.claude/review/code-quality-review.md` (what a finding is, the severity model, the smells, the
+output contract) and `.claude/review/performance-review.md` (patterns and the evidence rule). When
+the diff touches a dependency manifest or a licence header, also run "The check on a diff" in
+`.claude/rules/ip-compliance.md`.
 
 ## Check, in order
 
 1. `.claude/rules/coding-standards.md` - types, naming, structure, error handling.
-2. `.claude/rules/code-quality.md` - the smells that predict defects; the is-a-finding / is-not-a-finding
-   table. Do not raise style preferences as findings.
+2. `.claude/review/code-quality-review.md` - the smells that predict defects; the is-a-finding /
+   is-not-a-finding table. Do not raise style preferences as findings. Performance findings need
+   the evidence `.claude/review/performance-review.md` asks for.
 3. {{#IF_UI}}`.claude/rules/frontend.md` **hard gate**: BLOCK any diff introducing a native `<select>`,
    a raw data `<table>`, hardcoded color or spacing values, inline styles bypassing tokens, or a raw
    `title=` attribute. Primitives and tokens only.

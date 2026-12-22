@@ -110,7 +110,11 @@ flowchart TD
     OK1 -->|"はい"| IN
     GF --> IN
     IN -.->|"仕様なし"| SBK -.-> IN
-    IN --> TT --> PLAN
+    IN -->|"コードあり"| CI{"質問 12b: ゲートを追加?"}
+    CI -->|"いいえ（既定）"| TT
+    CI -->|"ローカルのみ、または CI"| STACK["技術スタックを選択"] --> TT
+    IN -->|"コードなし"| TT
+    TT --> PLAN
     PLAN -->|"変更"| IN
     PLAN -->|"はい"| NEXT
 
@@ -120,7 +124,7 @@ flowchart TD
     classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
 
     class AN,IN,SBK,TT mod
-    class START,MODE,OK1,PLAN,UP,AU,BF,GF,NEXT hum
+    class CI,STACK,START,MODE,OK1,PLAN,UP,AU,BF,GF,NEXT hum
     class INV art
 ```
 
@@ -204,12 +208,20 @@ flowchart TD
     HC["harness-check.py"]
     HK["各フックを発火"]
     SM["タスク 1 つで試験"]
-    MAPS["マップを作る"]
+    CI{"ci が有効?"}
+    CI -->|"はい"| PROVE["gates.py prove"] --> OK{"RED か DEAD あり?"}
+    OK -->|"はい"| RETRY["原因を報告して修正"] --> PROVE
+    OK -->|"なし: SKIP を報告"| SM
+    CI -->|"いいえ"| SM
+    SM -.->|"依頼時"| CODE["/code-graph"]
+    SM -.->|"仕様管理あり"| DOC["/docs-graph"]
+    MAPS["harness-graph.py"]
     PORT["Cursor、Codex へ移植"]
     DONE(["ハーネス導入完了"])
 
     GATE -->|"不合格"| FIX --> GATE
-    GATE -->|"すべて合格"| HC --> HK --> SM --> MAPS --> PORT --> DONE
+    GATE -->|"すべて合格"| HC --> HK --> CI
+    SM --> MAPS --> PORT --> DONE
 
     classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
     classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
@@ -218,7 +230,9 @@ flowchart TD
 
     class GATE gate
     class FIX mod
-    class HC,HK,SM,MAPS,PORT det
+    class OK gate
+    class RETRY mod
+    class CI,PROVE,CODE,DOC,HC,HK,SM,MAPS,PORT det
     class DONE hum
 ```
 
@@ -230,8 +244,17 @@ flowchart TD
 | `harness-check.py` | すべての席、ティア、ルート、フック、引用、スキルのリンクが解決する。 |
 | フック | このマシンでサンプルの入力に対して発火する: ブロックは終了コード 2、通過は 0。 |
 | 試験 | 本物のタスクを 1 つ登録し、記録し、`/task-resume` で再開し、`board-check.py` が 0 で終わる。 |
-| マップ | `code-graph.py` (モジュール境界マップ、コードのリポジトリ)、`docs-graph.py --check` (孤立 ID)、`harness-graph.py --html` (配線)。 |
+| マップ | 必要に応じて `/code-graph` でモジュール境界を、`/docs-graph` で孤立 ID を調べます。セットアップ時に `docs-graph.py --check` を実行するのは仕様を管理する場合だけです。`harness-graph.py` が書く構成グラフは harness-view で表示します。 |
 | 移植 | 記録された対象だけ: `port.py --tool cursor`、`codex`、`all`。移植できないものを表示します。 |
+
+質問 12b の既定値は「いいえ」で、簡易設定でも無効です。`ci` を選ぶと、TypeScript/JavaScript、Python、
+Go、Rust のうち該当するスタックの検査に、シークレット検出と静的解析（SAST）が加わります。
+`/gates` でローカル実行でき、GitHub Actions や GitLab CI でも同じ `.claude/gates.json` を使えます。
+
+`/gates prove` は各ゲートを個別に検証します。欠陥を仕込む前に失敗すれば RED、正常時に通り、
+仕込んだ欠陥を検出して失敗すれば PROVEN、見逃せば DEAD です。RED と DEAD は修正して
+再検証します。ツールやプロジェクトファイルがない SKIP はセットアップを止めませんが、未検証として名前を挙げて
+報告します。CI を選んだ場合は、週次の実行がそこで検証します。
 
 ### 各成果物がどこから来るか
 
@@ -441,6 +464,7 @@ sequenceDiagram
 sequenceDiagram
     autonumber
     participant Main as メインセッション
+    participant Plan as verify-plan.py
     participant Hooks as フック
     participant Board as タスクボード
 
@@ -451,6 +475,9 @@ sequenceDiagram
     Hooks-->>Main: ブロック - 終了 2
     Main->>Hooks: ブランチを切ってコミット
     Hooks-->>Main: メッセージ有効 - 終了 0
+    Main->>Plan: /test で差分を確認
+    Plan-->>Main: 影響を受けるテストまたは全件とその理由
+    Note over Main: Guarded では全件を実行
     Main->>Board: task.py checkpoint
 ```
 
@@ -463,8 +490,8 @@ sequenceDiagram
 
 ブロックしてくるフックは、破ろうとしていたルールです。シェルの同等コマンドで回り道をしてはいけません。ルーティング
 表がその領域の担当を示します。メインセッションはそのモジュールの `CLAUDE.md` とそのパスのルールを読み、設計を
-タスクファイルに書き、テストをコードと一緒に出します。作っている間は変更に触れるテストだけを走らせ、完全な
-スイートはゲートで 1 回だけ走らせます。
+タスクファイルに書き、テストをコードと一緒に出します。スタック固有のコマンド、`test_map`、コードマップの順でテストを選びます。
+対応が不明なパスがある場合、対象が 3 モジュールを超える場合、Guarded の場合は全件を実行します。
 
 ### 4d. ゲートは 1 回、そして引き渡し
 
@@ -480,8 +507,9 @@ sequenceDiagram
     Main->>Plan: この差分のゲートは?
     Plan-->>Main: 必須かスキップか
     Note over Main: /secret-scan、常に
-    Note over Main: 完全なスイートを 1 回
-    Main->>Rev: コードとセキュリティ、並列、読み取り専用
+    Note over Main: HEAD の合格記録を引用、なければ全件実行
+    Main->>Rev: 必要な担当者に読み取り専用で依頼
+    Note over Rev: 差分の前に .claude/review/ を読む
     Rev-->>Main: 合格か指摘
     Note over Main,Rev: 最大 2 ラウンド
     Main->>Board: task.py gate
@@ -534,17 +562,24 @@ sequenceDiagram
     User->>SB: メモ、PRD、議事録、コード
     SB->>Route: ソースごとに読み手を選ぶ
     Route-->>SB: 計画、または UNREADABLE
-    SB->>User: 質問、1 回 4 つまで
+    SB->>User: 読み取り計画を提示
+    SB->>SB: ingest.py で資料を読み込む
+    SB->>Specs: 読めない資料は第 11 章に記録
+    Specs-->>SB: .elicitation.json の過去の回答
+    SB->>User: 未解決の点だけ質問
     User-->>SB: 回答
-    SB->>User: FR 一覧、優先度、セクション
-    User-->>SB: 確定または訂正
-    SB->>Specs: .sections.json に選択を記録
+    SB->>Specs: .elicitation.json を更新
+    SB->>User: FR、優先度、役割、課題、章構成を提示
+    User-->>SB: 確認または訂正
+    opt 通常版
+        SB->>Specs: .sections.json に選択と理由を記録
+    end
 ```
 
 - 読み取り計画は先に利用者に見せます。読めないソースは、直し方つきの `OI-nn` になります。
 - 質問はコードで決まらないことに限ります: 優先度、権限の範囲、NFR の目標値、量、セキュリティの姿勢、出力言語。
   答えのないものは `AS-nn` か `OI-nn` になります。
-- **何かを書く前の関門は 1 つ:** MoSCoW の優先度案つきの FR 一覧、ロール、未解決の問い、資料が裏付ける任意の
+- **ひな形を生成する前の関門は 1 つ:** MoSCoW の優先度案つきの FR 一覧、ロール、未解決の問い、資料が裏付ける任意の
   セクション。以降のすべてのセクションはこの一覧から導かれます。
 
 ### 5b. 骨組み、記入、検査
@@ -566,22 +601,26 @@ sequenceDiagram
         Scaffold->>Specs: 元に戻す
         SB->>Scaffold: 再実行
     end
-    Scaffold->>Specs: コアと選んだセクション
+    alt コードを含む場合
+        Scaffold->>Specs: 基本の章と選択した章
+    else 簡易版
+        Scaffold->>Specs: README、05、11、13
+    end
     Scaffold-->>SB: ADDED / KEPT / CONFLICT
-    SB->>Specs: 各セクションを順に記入
+    SB->>Specs: 各章を記入して参照を確認
     SB->>Check: spec-check.py --write
-    Check->>Specs: confirmation.md、index.json
-    Check-->>SB: 直すべき FAIL 一覧
+    Check->>Specs: confirmation.md と FR のハッシュ付き index.json
+    Check-->>SB: エラーを修正し、警告を精査
     Note over SB: トレーサビリティの確認
 ```
 
 | 手順 | 詳細 |
 |---|---|
-| 骨組み | コア (README、01、03、05、07、11、13) は常に、加えて関門で選んだ最大 8 つの任意のセクション。`.sections.json` がないか、フラグと矛盾すると拒みます。フラット、または `--module` でモジュールごと。 |
+| 骨組み | 通常版ではコア (README、01、03、05、07、11、13) は常に、加えて関門で選んだ最大 8 つの任意のセクション。`.sections.json` がないか、フラグと矛盾すると拒みます。フラット、または `--module` でモジュールごと。 |
 | 軽い契約 | コードが製品でないリポジトリ (リサーチ、戦略、ドキュメント) は README、05、11、13 だけで、各項目は `Done when` の基準を持つ `FR-nn`。harness-bootstrap と同じ `purpose_*` フラグで選ばれます。 |
-| 記入 | 順番どおり。各セクションは前のものに依存するからです。05: 否定の受け入れケースを持つ観察可能な FR。07: セキュリティ NFR、「TBD」は不可。12: すべての FR に Yes、Partial、No。 |
+| 記入 | 05、07、12 は該当する章をメインセッションで記入します。資料が多い場合は 05 の確定後に独立した章を並行して作成し、ID とリンクを 05 と照合します。05: 否定の受け入れケースを持つ観察可能な FR。07: セキュリティ NFR、「TBD」は不可。12: すべての FR に Yes、Partial、No。 |
 | `spec-check.py` | 一意な ID、生きた FR すべてに検査可能な基準、担当者のいる未解決の問い、派生ファイルの同期。`confirmation.md` (プロダクトオーナー向け) と `index.json` (エージェント向け) を書きます。 |
-| トレーサビリティ | 05 のすべての FR が 12 にある (両方を数える)、10 のすべての画面が FR を名指す、06 のすべてのロールとエンティティが 03 と 08 にある。 |
+| トレーサビリティ | 選択した章の間で対応を確認します。05 のすべての FR が 12 にあり、10 のすべての画面が FR を名指し、10 の各コンポーネントの `DS-nn` 行が 14 にあり、06 のロールとエンティティが 03 と 08 にあることです。 |
 
 ### 5c. 確認して引き渡す
 
@@ -593,22 +632,44 @@ sequenceDiagram
     participant Specs as docs/specs/
     participant HB as harness-bootstrap
 
-    SB->>User: 確認シート
-    User-->>SB: FR ごとに yes / no / 変更
-    SB->>Specs: /spec-ingest - Confirmed
-    opt docs ワークスペースあり
-        SB->>HB: PRD と用語集を種まき
+    alt Markdown
+        SB->>User: confirmation.md
+        User-->>SB: FR ごとに yes / no / change
+    else HTML
+        SB->>User: confirmation.html
+        User-->>SB: 回答ブロック
+        SB->>Specs: --replies で confirmation.md に反映
     end
-    SB-->>HB: Skill ツールで引き渡し
+    SB->>Specs: 回答を保持して --write で再生成
+    opt 変更依頼あり
+        SB->>Specs: /spec-ingest で取り込み、影響を確認
+    end
+    SB->>Specs: yes のみ Confirmed にして改訂を記録
+    opt docs 環境があり、03 と 05 が記入済み
+        SB->>Specs: PRD、用語集、業務ルールの初稿を作成
+    end
+    SB-->>HB: FR_LIST と GLOSSARY_SEED の引き渡しを提案
 ```
 
-- シートには、すべての `OI`、すべての `AS`、すべての Partial と No、受け取ったのではなく提案した NFR の目標値を
-  載せます。誰も知らされていない仮定を、プロダクトオーナーは訂正できません。
-- `/spec-ingest` は各回答を取り込み、yes ごとに `Status: Confirmed` を付け、改訂履歴に 1 行を加えます。シートの
-  約束をすべて守る変更には、仕様の作業は要りません。
-- 引き渡しは `FR_LIST` と `GLOSSARY_SEED` を事前に埋めるので、harness-bootstrap は FR 一覧から開発エージェントを
-  まとめます。次の手順は `/implement-fr` です。
-- `index.json` があるので、1 つの FR に触れるタスクはセクション全体ではなく 1 ブロックだけを読みます。
+単独で使える回答フォームは `spec-check.py --write --html` で作成します。日本語表示には `--lang ja` を指定します。
+回答の原本は Markdown です。未解決課題と仮定を責任者と確認してから引き渡します。
+
+### 5d. 仕様の更新と検証
+
+```mermaid
+flowchart TD
+    A["新しい資料"] --> B["/spec-ingest"] --> C["spec-check.py --impact REF"]
+    C --> D["影響を受ける FR、基準、タスク、テスト"]
+    E["誤りのある資料"] --> F["/spec-retract"] --> G["不明点を記録し、関連タスクを停止"]
+    H["確定した FR の完了タスク"] --> I["spec-check.py --evidence"]
+    I --> J["各基準をテストまたはタスクの証跡と照合"]
+    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
+    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
+    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    class A,D,E,H art
+    class B,F,G mod
+    class C,I,J det
+```
 
 ## 6. コンテキストの読み込み - ハーネスが安い理由
 
@@ -620,6 +681,7 @@ sequenceDiagram
 flowchart LR
     CM[/"CLAUDE.md、AGENTS.md"/]
     UR[/"無条件のルール"/]
+    REV[/".claude/review/"/] -->|"レビュー担当者が読む"| W
     BODY[/"エージェント本体"/]
     SCH[/"ツールのスキーマ"/]
     T{"触れたファイル"}
@@ -642,7 +704,7 @@ flowchart LR
     classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
 
     class CM,UR,DESC,SCH,W mod
-    class PR,MC,BODY art
+    class REV,PR,MC,BODY art
     class AS,T det
 ```
 
@@ -658,16 +720,20 @@ flowchart LR
 | `frontend` | UI のファイル | `ui` |
 | `data-model` | スキーマとマイグレーションのファイル | `db` |
 | `ddd` | ソースファイル | `ddd` |
-| `ip-compliance` | ソースと依存マニフェスト | コードのリポジトリ |
+| `ip-compliance` | 依存マニフェスト | コードのリポジトリ |
 | `docs-workflow` | `docs/**` | すべてのハーネス |
 | `model-tiers` | `.claude/agents/**`、`settings.json` | すべてのハーネス |
 
 `conventional-commits` が無条件なのは、ファイルではなくコミットメッセージを律するからで、どの glob でも範囲を
 限れません。`model-policy` は、どのファイルに触れるより前に、何をどこへ送ってよいかを決めます。
 
-無条件のルールが 7 つ、パス範囲のルールが 10 個: **ルール本文の 79% が既定のセッションの外に出ます**。
+無条件のルールが 7 つ、パス範囲のルールが 10 個: **ルール本文の 66% が既定のセッションの外に出ます**。
 データベースのエージェントはもうフロントエンドのルールを抱えず、UI のエージェントはもうマイグレーションの
 ルールを抱えません。
+
+ソース向けの 3 つのルールには、書くときに必要なことだけを残しています。完全なチェックリストは `.claude/review/`
+(`code-quality-review.md`、`security-review.md`、`performance-review.md`) にあります。自動では読み込まれず、
+`reviewer`、`code-reviewer`、`security-reviewer` が差分の前に読みます。
 
 ほかに 3 つのてこがあります。
 
@@ -701,7 +767,7 @@ flowchart LR
 |---|---|
 | 計画 | `/new-task`、`/new-adr`、`/new-spec-section`、`/scaffold-feature`、`/brainstorm` |
 | 実装 | `/implement-fr`、`/db-migration`、`/seed-db` |
-| ゲート | `/secret-scan`、`/test`、`/review-changes` |
+| ゲート | `/gates`、`/secret-scan`、`/test`、`/review-changes` |
 | 出荷 | `/deploy` - 人が入力したときだけ |
 | 記憶を保つ | `/sync-context`、`/task-resume` |
 | 監査モードのみ | `/security-scan`、`/triage-findings` |
@@ -787,9 +853,16 @@ upsert、テーブルごとの行数の確認。
 
 ### 品質ゲート
 
+#### `/gates`
+
+`ci` が有効な場合、設定したゲートをローカルで実行します。`/gates changed <ref>` で変更パスに
+該当するゲートに絞れます。設定変更後は `/gates prove` で検証します（2c 節）。
+
 #### `/test`
 
-lint と、`verify-plan.py` がこの変更に必要だというテスト層を走らせます。HEAD ですでに記録された合格は引用し、
+lint と、`verify-plan.py` がこの変更に対応づけたテストを走らせます。対応づけには、スタック自身の影響範囲コマンド、
+`.claude/verify-map.json` の `test_map`、コードマップを使います。どれにも当たらないパス、Guarded の変更、3 つを
+超えるモジュールにまたがる変更では完全なスイートを走らせ、計画に理由を示します。HEAD ですでに記録された合格は引用し、
 繰り返しません。エンドツーエンドは計画が名指すフローだけ。本物のネットワーク呼び出しをするテストは、通っても
 失敗です。カバレッジを目標と比べ、各失敗を担当エージェントと基準に対応させます。
 
@@ -815,7 +888,7 @@ lint と、`verify-plan.py` がこの変更に必要だというテスト層を�
 | 仕様の検証 | `docs/specs/` |
 | コードレビュー | コード、テスト、スキーマ、依存、インフラ |
 | セキュリティレビュー | 認証、秘密、入力の解析、データの扱い、依存、フック |
-| テスト | 振る舞い - まず範囲を絞り、完全なスイートは 1 回 |
+| テスト | 振る舞い - 作業中は影響を受けるテスト、完全なスイートはプルリクエストで |
 | エンドツーエンド | `.claude/verify-map.json` が名指すフロー |
 | 内容の確認 | 主張が変わった文章 |
 
@@ -913,6 +986,7 @@ JWT、秘密鍵のヘッダー、ハードコードされた `password=` など)
 | `/implement-fr` | ログの行、チェックポイント、メインセッション内のコード | `purpose_code` |
 | `/db-migration` | マイグレーション、ERD と辞書、シードスクリプト、tool-changelog | `db` |
 | `/seed-db` | ローカルのデータベースの行だけ | `db` + `db_seeder` |
+| `/gates` | ゲートの実行・検証 | `ci` |
 | `/test` | ログの行 (合否、カバレッジ) | `tests` |
 | `/review-changes` | ゲートごとに台帳の行とログの行 | 常に |
 | `/secret-scan` | なし - `file:line` とパターンの種類 | 常に |

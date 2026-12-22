@@ -57,6 +57,11 @@ used the browser UI.
   sections (`/toggle`, `/command`, `/agent`, `/file`, `/paths`, `/browse`) became descriptions of
   the same checks as the app applies them.
 
+## [1.25.0] - 2026-12-22
+
+No functional change. The version moves with the repo release, which moves the review checklists out
+of the rules and adds opt-in pipeline gates; the UI screenshots are retaken from this build.
+
 ## [1.24.0] - 2026-12-22
 
 ### Added

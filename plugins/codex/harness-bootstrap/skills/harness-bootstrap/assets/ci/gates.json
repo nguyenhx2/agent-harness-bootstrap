@@ -1,0 +1,194 @@
+{
+  "schema": 1,
+  "about": "The pipeline gates of this repository, in one place. .claude/scripts/gates.py runs them locally and in CI. Each gate carries a known-bad fixture under prove.plant: `gates.py prove` requires the gate to pass on the clean tree and fail with the fixture planted, or reports it DEAD. Edit a command, a directory or a plant path here, then run prove again.",
+  "gates": [
+{{#IF_CI_TS}}    {
+      "id": "ts-lint",
+      "stack": "ts",
+      "kind": "lint",
+      "cwd": "{{CI_TS_DIR}}",
+      "cmd": ["eslint", "."],
+      "paths": ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs", "eslint.config.*", "package.json"],
+      "needs": ["node_modules"],
+      "prove": {
+        "plant": [{"to": "src/gates-prove-lint.ts", "lines": ["export const gatesProve = 1;", "debugger;"]}],
+        "expect": "gates-prove-lint"
+      }
+    },
+    {
+      "id": "ts-typecheck",
+      "stack": "ts",
+      "kind": "typecheck",
+      "cwd": "{{CI_TS_DIR}}",
+      "cmd": ["tsc", "--noEmit"],
+      "paths": ["**/*.ts", "**/*.tsx", "tsconfig*.json", "package.json"],
+      "needs": ["node_modules", "tsconfig.json"],
+      "prove": {
+        "plant": [{"to": "src/gates-prove-type.ts", "lines": ["export const gatesProve: number = \"not a number\";"]}],
+        "expect": "gates-prove-type"
+      }
+    },
+    {
+      "id": "ts-test",
+      "stack": "ts",
+      "kind": "test",
+      "cwd": "{{CI_TS_DIR}}",
+      "cmd": ["npm", "test", "--silent"],
+      "paths": ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "package.json", "package-lock.json"],
+      "needs": ["node_modules", "package.json"],
+      "prove": {
+        "plant": [{"to": "src/gates-prove.test.ts", "lines": ["throw new Error(\"gates-prove: a failing test planted by gates.py prove\");", "export {};"]}],
+        "expect": "gates-prove"
+      }
+    },
+{{/IF_CI_TS}}{{#IF_CI_PY}}    {
+      "id": "py-lint",
+      "stack": "python",
+      "kind": "lint",
+      "cwd": "{{CI_PY_DIR}}",
+      "cmd": ["ruff", "check", "--extend-exclude", ".claude", "."],
+      "paths": ["**/*.py", "pyproject.toml", "ruff.toml", ".ruff.toml"],
+      "prove": {
+        "plant": [{"to": "gates_prove_lint.py", "lines": ["import os"]}],
+        "expect": "gates_prove_lint"
+      }
+    },
+    {
+      "id": "py-format",
+      "stack": "python",
+      "kind": "format",
+      "cwd": "{{CI_PY_DIR}}",
+      "cmd": ["ruff", "format", "--check", "--extend-exclude", ".claude", "."],
+      "paths": ["**/*.py", "pyproject.toml", "ruff.toml", ".ruff.toml"],
+      "prove": {
+        "plant": [{"to": "gates_prove_format.py", "lines": ["gates_prove = [1,2 ,3]"]}],
+        "expect": "gates_prove_format"
+      }
+    },
+    {
+      "id": "py-typecheck",
+      "stack": "python",
+      "kind": "typecheck",
+      "cwd": "{{CI_PY_DIR}}",
+      "cmd": ["mypy", "--exclude", "(^|/)\\.claude/", "."],
+      "paths": ["**/*.py", "pyproject.toml", "mypy.ini", "setup.cfg"],
+      "prove": {
+        "plant": [{"to": "gates_prove_type.py", "lines": ["gates_prove: int = \"not an int\""]}],
+        "expect": "gates_prove_type"
+      }
+    },
+    {
+      "id": "py-test",
+      "stack": "python",
+      "kind": "test",
+      "cwd": "{{CI_PY_DIR}}",
+      "cmd": ["pytest", "-q"],
+      "paths": ["**/*.py", "pyproject.toml", "pytest.ini", "setup.cfg", "conftest.py"],
+      "prove": {
+        "plant": [{"to": "test_gates_prove.py", "lines": ["def test_gates_prove():", "    assert False, \"a failing test planted by gates.py prove\""]}],
+        "expect": "test_gates_prove"
+      }
+    },
+{{/IF_CI_PY}}{{#IF_CI_GO}}    {
+      "id": "go-vet",
+      "stack": "go",
+      "kind": "lint",
+      "cwd": "{{CI_GO_DIR}}",
+      "cmd": ["go", "vet", "./..."],
+      "paths": ["**/*.go", "go.mod", "go.sum"],
+      "needs": ["go.mod"],
+      "prove": {
+        "plant": [{"to": "gatesprove/vet.go", "lines": ["package gatesprove", "", "import \"fmt\"", "", "// Planted by gates.py prove: a verb that does not match its argument.", "func Planted() string { return fmt.Sprintf(\"%d\", \"text\") }"]}],
+        "expect": "gatesprove"
+      }
+    },
+    {
+      "id": "go-format",
+      "stack": "go",
+      "kind": "format",
+      "cwd": "{{CI_GO_DIR}}",
+      "cmd": ["gofmt", "-l", "."],
+      "fail_on_output": true,
+      "paths": ["**/*.go"],
+      "needs": ["go.mod"],
+      "prove": {
+        "plant": [{"to": "gatesprove/format.go", "lines": ["package gatesprove", "func  Planted( )  {}"]}],
+        "expect": "gatesprove"
+      }
+    },
+    {
+      "id": "go-test",
+      "stack": "go",
+      "kind": "test",
+      "cwd": "{{CI_GO_DIR}}",
+      "cmd": ["go", "test", "./..."],
+      "paths": ["**/*.go", "go.mod", "go.sum"],
+      "needs": ["go.mod"],
+      "prove": {
+        "plant": [{"to": "gatesprove/prove_test.go", "lines": ["package gatesprove", "", "import \"testing\"", "", "func TestGatesProve(t *testing.T) { t.Fatal(\"a failing test planted by gates.py prove\") }"]}],
+        "expect": "TestGatesProve"
+      }
+    },
+{{/IF_CI_GO}}{{#IF_CI_RUST}}    {
+      "id": "rust-fmt",
+      "stack": "rust",
+      "kind": "format",
+      "cwd": "{{CI_RUST_DIR}}",
+      "cmd": ["cargo", "fmt", "--all", "--", "--check"],
+      "paths": ["**/*.rs", "rustfmt.toml", ".rustfmt.toml"],
+      "needs": ["Cargo.toml"],
+      "prove": {
+        "plant": [{"to": "tests/gates_prove_fmt.rs", "lines": ["fn  gates_prove( )  {}"]}],
+        "expect": "gates_prove_fmt"
+      }
+    },
+    {
+      "id": "rust-clippy",
+      "stack": "rust",
+      "kind": "lint",
+      "cwd": "{{CI_RUST_DIR}}",
+      "cmd": ["cargo", "clippy", "--all-targets", "--", "-D", "warnings"],
+      "paths": ["**/*.rs", "Cargo.toml", "Cargo.lock", "clippy.toml"],
+      "needs": ["Cargo.toml"],
+      "prove": {
+        "plant": [{"to": "tests/gates_prove_clippy.rs", "lines": ["#[test]", "fn gates_prove_clippy() {", "    let unused = 1;", "}"]}],
+        "expect": "gates_prove_clippy"
+      }
+    },
+    {
+      "id": "rust-test",
+      "stack": "rust",
+      "kind": "test",
+      "cwd": "{{CI_RUST_DIR}}",
+      "cmd": ["cargo", "test", "--all-targets"],
+      "paths": ["**/*.rs", "Cargo.toml", "Cargo.lock"],
+      "needs": ["Cargo.toml"],
+      "prove": {
+        "plant": [{"to": "tests/gates_prove_test.rs", "lines": ["#[test]", "fn gates_prove_test() {", "    panic!(\"a failing test planted by gates.py prove\");", "}"]}],
+        "expect": "gates_prove_test"
+      }
+    },
+{{/IF_CI_RUST}}    {
+      "id": "secret-scan",
+      "stack": "any",
+      "kind": "secrets",
+      "cmd": ["gitleaks", "dir", ".", "--redact", "--no-banner", "--verbose", "--exit-code", "1"],
+      "paths": ["**"],
+      "prove": {
+        "plant": [{"to": "gates_prove_secret.txt", "reversed": true, "lines": ["W5PKT2BMLR7JZ4XQAIKA = di_yek_ssecca_swa"]}],
+        "expect": "gates_prove_secret"
+      }
+    },
+    {
+      "id": "sast",
+      "stack": "any",
+      "kind": "sast",
+      "cmd": ["semgrep", "scan", "--config", "p/default", "--error", "--metrics", "off", "--disable-version-check", "--quiet", "--exclude", ".claude", "."],
+      "paths": ["**"],
+      "prove": {
+        "plant": [{"to": "gates_prove_sast.py", "lines": ["import subprocess", "", "", "def run(cmd):", "    return subprocess.call(cmd, shell=True)"]}],
+        "expect": "gates_prove_sast"
+      }
+    }
+  ]
+}

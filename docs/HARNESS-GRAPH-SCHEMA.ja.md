@@ -224,6 +224,7 @@ flowchart TD
 
 ## 鮮度
 
-`graph-stale` の PostToolUse フックは、ハーネスのファイルが編集されるたびにこのファイル (と HTML) を再生成
-します。Edit/Write のフックを通らない変更 - スキャフォルダの再実行、トグルのスクリプト、外部ツール - は、
-自分で `python .claude/scripts/harness-graph.py --html` を再実行しなければなりません。
+任意の `graph-stale` PostToolUse フックを有効にしていれば、ハーネスのファイルが編集されるたびにこのファイルを
+再生成します。このフックは停止した状態で入ります。`harness-toggle.py` は自分で再生成しますが、フックを通らない
+その他の変更 (スキャフォルダの再実行、外部ツール) と、フックが停止している間の変更は、
+`python .claude/scripts/harness-graph.py` を手で実行します。

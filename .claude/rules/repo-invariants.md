@@ -6,12 +6,12 @@ does not produce a test failure somewhere, it produces a guarantee that quietly 
 ## 1. Every gate runs from a bare clone
 
 `CONTRIBUTING.md`: *"Everything here runs on stdlib Python 3.13 - no `pip install` needed to run a
-gate."* No workflow in `.github/workflows/` installs anything, so this is enforced by absence: add a
-third-party import to a gate and that CI job ends with an `ImportError`.
+gate."* No workflow in `.github/workflows/` installs a Python package, so this is enforced by
+absence: add a third-party import to a gate and that CI job ends with an `ImportError`.
 
-The single documented exception is `scripts/check_mermaid.py`, which shells out to
-`npx @mermaid-js/mermaid-cli`. A subprocess is not an import - that is the escape hatch when a real
-dependency is unavoidable.
+Some gates run an external tool as a subprocess: `check_mermaid.py` (npx), `check_js.py` (node),
+`check_shell.py` (shellcheck), `check_ps.py` (PSScriptAnalyzer) and `check_graph_parity.py` (cargo).
+A subprocess is not an import - that is the escape hatch when a real dependency is unavoidable.
 
 Enforced by `.claude/hooks/guard-stdlib-only.sh`.
 

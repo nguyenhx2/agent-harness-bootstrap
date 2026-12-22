@@ -2,8 +2,8 @@
 """The workflows must not run a string nobody checked, only a tag push may publish, and a secret
 never sits beside a build.
 
-Five rules over .github/workflows/*.yml, each one a hole that existed in release.yml. Rules 1, 2
-and 4 also cover the workflow templates the harness-bootstrap skill ships
+Eight rules over .github/workflows/*.yml, most of them a hole that existed in release.yml. Every
+rule but 3 and 5 also covers the workflow templates the harness-bootstrap skill ships
 (harness-bootstrap/assets/**/*.yml.tmpl): a template becomes a workflow in someone else's repo.
 
   1. No `${{ ... }}` inside a `run:` block. GitHub expands an expression into the script text
@@ -31,6 +31,10 @@ and 4 also cover the workflow templates the harness-bootstrap skill ships
      release never published. So a step in a job that can run on Windows, or a step with
      `shell: pwsh|powershell`, must not write `$NAME` for a NAME its env declares, unless the step
      (or the job's or workflow's defaults) sets `shell: bash` or `shell: sh`.
+  7. Every remote `uses:` is pinned to a full 40-character commit SHA. A tag or a branch can be
+     moved to different code after it was reviewed. A local action (`./...`) needs no pin.
+  8. Every workflow states a top-level `permissions:` block, never `write-all`. Without one the
+     token gets the repository's default, which on older repositories can write everything.
 
 The YAML is read line by line - the gates are stdlib-only (repo-invariants.md section 1) and
 these workflows use one block style throughout. Rule 3 needs bash; locally a missing bash SKIPS
@@ -264,6 +268,37 @@ def rule_shell_env(rel: str, text: str) -> list[str]:
     return problems
 
 
+USES = re.compile(r"^\s*(?:-\s+)?uses:\s*[\"']?(?P<ref>[^\s\"'#]+)")
+PINNED = re.compile(r"@[0-9a-f]{40}$")
+
+
+def rule_pinned(rel: str, text: str) -> list[str]:
+    out = []
+    for n, line in enumerate(text.splitlines(), 1):
+        m = USES.match(line)
+        if m and not m.group("ref").startswith("./") and not PINNED.search(m.group("ref")):
+            out.append(f"{rel}:{n}: `{m.group('ref')}` is not pinned to a full commit SHA")
+    return out
+
+
+def rule_permissions(rel: str, text: str) -> list[str]:
+    if not re.search(r"(?m)^jobs:\s*$", text):
+        return []                       # a GitLab template: no GitHub token to restrict
+    out = []
+    if not re.search(r"(?m)^permissions:", text):
+        out.append(f"{rel}: no top-level `permissions:` block, so the token gets the "
+                   "repository's default rights")
+    if re.search(r"(?m)^\s*permissions:\s*write-all\b", text):
+        out.append(f"{rel}: `permissions: write-all` - name the scopes the job needs")
+    return out
+
+
+def rule_all(rel: str, text: str) -> list[str]:
+    """Every rule that reads one workflow's text (3 runs release.yml's own step; 5 is for this repo only)."""
+    return [p for rule in (rule_expressions, rule_publish, rule_secret_beside_build, rule_shell_env,
+                           rule_pinned, rule_permissions) for p in rule(rel, text)]
+
+
 def step_script(text: str, step_name: str) -> str | None:
     """The run script of the first step with this exact name."""
     lines = text.splitlines()
@@ -408,6 +443,16 @@ jobs:
 """
 WIN_BAD = WIN_GOOD.replace("        shell: bash\n", "", 1)
 PWSH_BAD = WIN_GOOD.replace('$($env:TARGET)', '$TARGET')
+PIN_GOOD = """on: push
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: ./.github/actions/local
+      - uses: actions/checkout@""" + "a" * 40 + """ # v5
+"""
 UNCHECKED_RESOLVE = ('V="${INPUT_VERSION:-$GITHUB_REF_NAME}"; V="${V#v}"\n'
                      'echo "version=$V" >> "$GITHUB_OUTPUT"\necho "V=$V" >> "$GITHUB_ENV"\n')
 
@@ -437,6 +482,15 @@ def self_test(bash: str | None) -> list[str]:
         problems.append("`$TARGET` in a Windows step with no shell was not flagged")
     if not rule_shell_env("bad", PWSH_BAD):
         problems.append("`$TARGET` in a `shell: pwsh` step was not flagged")
+    if rule_all("good", PIN_GOOD):
+        problems.append("a pinned workflow with a permissions block was flagged")
+    if not rule_pinned("bad", PIN_GOOD.replace("a" * 40, "v5")):
+        problems.append("an action referenced by tag was not flagged")
+    if not rule_permissions("bad", PIN_GOOD.replace("permissions:\n  contents: read\n", "")):
+        problems.append("a workflow with no permissions block was not flagged")
+    if not rule_permissions("bad", PIN_GOOD.replace("permissions:\n  contents: read",
+                                                    "permissions: write-all")):
+        problems.append("`permissions: write-all` was not flagged")
     if bash is not None and not rule_version(UNCHECKED_RESOLVE, bash):
         problems.append("a resolve step that exports any string was accepted")
     return problems
@@ -450,8 +504,8 @@ def main() -> int:
         for p in problems:
             print(f"  {p}")
         return 1
-    print("  self-test: the expression, publish, version, secret, signing and shell-env rules each "
-          "flag a planted defect")
+    print("  self-test: the expression, publish, version, secret, signing, shell-env, pin and "
+          "permissions rules each flag a planted defect")
     if "--self-test" in sys.argv[1:]:
         return 0
 
@@ -470,8 +524,7 @@ def main() -> int:
             found.append(f"{rel}: cannot be read as UTF-8 ({e})")
             continue
         blocks += len(run_blocks(text))
-        found += rule_expressions(rel, text) + rule_publish(rel, text) + \
-            rule_secret_beside_build(rel, text) + rule_shell_env(rel, text)
+        found += rule_all(rel, text)
         if f in files:
             found += rule_signing(rel, text)
 

@@ -91,6 +91,9 @@ paths:
 Only rules that bind before any file is touched stay unconditional: `00-overview.md`,
 `agent-guardrails.md`, `task-tracking.md`, `conventional-commits.md`, `model-policy.md`, and
 `ai-governance.md` with the `ai` flag. The seat-tier table lives in path-scoped `model-tiers.md`.
+Review checklists are not rules: `.claude/review/` (code quality and the severity model, security,
+performance) is read by the reviewer seats at the gate and never loads into an authoring session,
+whose source rules keep only the write-time half.
 
 **Grant tools narrowly.** Every tool in `tools:` ships its schema on every request. Reviewers need
 `Read, Grep, Glob, Bash`; `Edit`/`Write` costs tokens and their independence. Omitting `tools:`

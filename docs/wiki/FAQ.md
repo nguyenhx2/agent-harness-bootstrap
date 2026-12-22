@@ -89,6 +89,14 @@ No. `/harness-toggle` refuses agents outright, safety-critical controls need a p
 human, and every toggle is recorded in the committed `.claude/disabled.json`. With `hooks_strict`,
 `guard-config` also blocks a mid-session settings change that switches a guard off.
 
+## Does it set up CI?
+
+Only if you ask. Intake offers CI gates for TypeScript, Python, Go and Rust plus a secret scan and
+SAST, and the default is No, which installs nothing. A gate counts as installed only after it has
+passed on your tree and failed on a planted defect. The workflow is read-only; an optional deploy
+workflow runs only when a person starts it, never on a push. An existing pipeline file is reported
+`CONFLICT` and left as it is. See [[Command Reference]] for `/gates`.
+
 ## Do the hooks slow the session down?
 
 A little, and only on tool calls. Hooks on one event run in parallel, so the slowest decides the

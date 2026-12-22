@@ -78,7 +78,7 @@ Real, derived, and re-runnable by the visitor:
 - the guardrail suite splits into 123 must-block and 167 must-allow cases
 - Cursor and Codex port adapter self-test 34/34
 - a bare repository blocks 0/67 benchmark payloads; the same repository, harnessed, blocks all 67
-- 79% of rule content stays out of the default session, because 10 of 17 rules are path-scoped
+- 66% of rule content stays out of the default session, because 10 of 17 rules are path-scoped
 - a run installs 3 to 17 of the 18 seats (docs-only repo at the low end)
 - `harness-view` scored 98/100 on a real harness, over 219 nodes and 655 edges, with two findings
   worth one point each (SAF-02 and COST-06) (the two shipped screenshots; provenance in `docs/assets/CAPTURED.json`)

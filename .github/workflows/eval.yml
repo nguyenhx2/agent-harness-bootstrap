@@ -175,6 +175,24 @@ jobs:
       - name: spec-builder source routing policy must still route
         run: python spec-builder/scripts/route_sources.py --self-test
 
+      # The golden cases are what "spec-builder still produces a usable spec set" means in
+      # numbers: ten source shapes, each with the sections, IDs and warnings a correct run gives.
+      # CI scores the committed samples; a real model run is scored the same way with --produced.
+      - name: spec-builder golden cases still score
+        run: python spec-builder/evals/golden_eval.py
+
+      # The HTML confirmation sheet runs under node and --impact reads a real git history, so
+      # these tests need both; under CI=true a missing one fails instead of skipping.
+      - name: spec-check sheet, impact and recorded answers behave end to end
+        run: python spec-builder/evals/test_spec_check.py
+
+      # docs-graph writes nothing unless docs/ holds a requirement ID. Its self-test proves the
+      # gate refuses a tree without one, admits a traced spec, and still fails --check on an
+      # orphan ID. (code-graph's self-test runs inside the guardrail eval.)
+      - name: docs-graph gate and detectors must still fire
+        run: |
+          python harness-bootstrap/assets/scripts/docs-graph.py --self-test
+
       # check_numbers.py reads text, and every figure in a clip is burned into pixels at render
       # time, so it could never see them. The README's first moving image read "guardrail eval
       # 69/69" for three releases while its own scene source said 107/107 - the number moved
@@ -216,6 +234,22 @@ jobs:
       # sync off, then on, then on -> off with --prune, and checks what each one holds.
       - name: A harness without GitHub Projects sync carries none of it
         run: python scripts/check_gh_sync_absent.py
+
+      # The gate runner a harness ships decides PROVEN, DEAD, RED or SKIP for a user's pipeline.
+      # Its self-test drives each verdict with a stand-in tool, so it needs nothing installed.
+      - name: The generated gate runner must call a dead gate dead
+        run: python harness-bootstrap/assets/scripts/gates.py --self-test
+
+      # Pipeline gates are opt-in, and off means absent. On, a scaffold may differ from the same
+      # one without the flags by the CI files alone, and pruning must restore it byte for byte.
+      - name: A harness without pipeline gates carries none of them
+        run: python scripts/check_ci_absent.py
+
+      # Every generated gate must go red on its planted defect. The runner image carries Go and
+      # Rust, so those stacks are proven here; a stack whose linters are absent is a named SKIP,
+      # because no job in this repository installs a tool to run a gate.
+      - name: Generated gates must fail on a planted defect
+        run: python scripts/check_gates_prove.py
 
   guardrails:
     name: guardrail eval (both hook flavors)

@@ -53,12 +53,14 @@
       "Bash(git reset --hard:*)",
 {{#IF_DB}}      "Bash({{DB_RESET_CMD}}:*)",
 {{/IF_DB}}{{^IF_DEPLOY_ASK}}      "Bash({{DEPLOY_CMD}}:*)",
-{{/IF_DEPLOY_ASK}}      "Bash(rm -rf:*)"
+{{#IF_CI_DEPLOY}}      "Bash(gh workflow run:*)",
+{{/IF_CI_DEPLOY}}{{/IF_DEPLOY_ASK}}      "Bash(rm -rf:*)"
     ],
     "ask": [
 {{#IF_PR_CLI}}      "Bash({{PR_CLI}} create:*)",
       "Bash({{PR_CLI}} merge:*)"{{#IF_DEPLOY_ASK}},{{/IF_DEPLOY_ASK}}
-{{/IF_PR_CLI}}{{#IF_DEPLOY_ASK}}      "Bash({{DEPLOY_CMD}}:*)"
+{{/IF_PR_CLI}}{{#IF_DEPLOY_ASK}}      "Bash({{DEPLOY_CMD}}:*)"{{#IF_CI_DEPLOY}},
+      "Bash(gh workflow run:*)"{{/IF_CI_DEPLOY}}
 {{/IF_DEPLOY_ASK}}    ]
   },
   "hooks": {

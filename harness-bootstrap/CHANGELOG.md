@@ -6,6 +6,38 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 This skill is released together with `spec-builder` under one repo version - see
 [`docs/RELEASING.md`](../docs/RELEASING.md).
 
+## [1.25.0] - 2026-12-22
+
+Review knowledge moves to the reviewer, tests follow the diff, and pipeline gates are available to a
+project that turns them on.
+
+### Added
+
+- **Opt-in pipeline gates** (`ci`, `ci_ts`, `ci_py`, `ci_go`, `ci_rust`, `ci_github`, `ci_gitlab`,
+  `ci_deploy`): intake question 12b, default No. `gates.py` runs them, `gates.py prove` shows each
+  one failing on a planted defect, and the scaffold stops on a DEAD gate. `--prune` removes them.
+  See `reference/gate-presets.md`.
+- **`/gates`** brings the shipped commands to 25.
+
+### Changed
+
+- **Review checklists moved to `.claude/review/`** (`code-quality-review.md`, `security-review.md`,
+  `performance-review.md`). `code-reviewer`, `security-reviewer` and `reviewer` read them before the
+  diff; the source-scoped rules keep their names and hold only what the author applies.
+- **`verify-plan.py` selects affected tests.** `affected_cmd`, then `test_map` in
+  `.claude/verify-map.json`, then the code map. A path nothing maps, a Guarded change, more than
+  three changed modules and `--pr` require the full suite, and the plan says which reason applied.
+- **`code-graph.py` writes a map only for a repo with two or more modules and an edge**, or a declared
+  boundary policy; `docs-graph.py` only where `docs/` holds requirement IDs. Rust and Python import
+  resolution covers workspace crates, `crate::`/`super::` paths, multi-line imports and `sys.path`.
+- **`ip-compliance.md` loads for dependency manifests only**; the author's provenance rule moved to
+  `code-quality.md`.
+
+### Fixed
+
+- **`code-graph.py --check` treated a map it could not read as an empty or missing one.** It names the
+  map and fails now.
+
 ## [1.24.0] - 2026-12-22
 
 The harness fails closed, installs on the interpreter and shell the machine has, and loads about a

@@ -54,7 +54,9 @@ reaches the user.
 
 ## Procedure
 
-1. **Bump the version** in every file in the table above except `plugins/`, which is generated.
+1. **Bump the version** in every file in the table above except `plugins/`, which is generated,
+   and `docs/assets/CAPTURED.json`, which the capture script writes: retake the UI screenshots from
+   a build of X.Y.Z instead of typing the number.
 2. **Write the CHANGELOG entries.**
    - Each skill's own `CHANGELOG.md` and `tools/harness-view/CHANGELOG.md` get
      `## [X.Y.Z] - YYYY-MM-DD` at the top ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
@@ -85,11 +87,12 @@ reaches the user.
 
 6. **CI publishes.** The `release` workflow re-runs the eval, the benchmark, `package.py --check`
    and `validate_release.py X.Y.Z`, builds the zips, generates the body with
-   `release_notes.py X.Y.Z` (each CHANGELOG's section becomes its own block), and publishes. The
-   `binaries` job then builds the `harness-view` programs, packs a plain and a portable archive per
-   target and the Windows installer, and starts each of them; the `manifest` job
-   writes and checks `manifest.json`, and the `sign` job signs it with the release key (see
-   [The update manifest](#the-update-manifest)).
+   `release_notes.py X.Y.Z` (each CHANGELOG's section becomes its own block). The `binaries` job
+   builds the `harness-view` programs, packs a plain and a portable archive per target and the
+   Windows installer, and starts each of them; the `manifest` job writes and checks
+   `manifest.json`, and the `sign` job signs it with the release key (see
+   [The update manifest](#the-update-manifest)). The release is published last, with all of them
+   attached.
 7. **Check what was published**: `gh release view vX.Y.Z --json assets -q '.assets[].name'`. A
    release with no assets is a tag, not a release.
 

@@ -1,0 +1,20 @@
+{
+ "description": "A source was retracted: unsupported statements become an OI or are marked Withdrawn in place; the ID is never reused.",
+ "fr_count": [
+  2,
+  2
+ ],
+ "spec_check_exit": 0,
+ "statuses": {
+  "FR-01": "Confirmed",
+  "FR-02": "Withdrawn"
+ },
+ "ids_present": [
+  "FR-01",
+  "FR-02"
+ ],
+ "oi_naming": [
+  "retracted"
+ ],
+ "revision_rows_min": 2
+}

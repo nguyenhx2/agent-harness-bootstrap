@@ -18,9 +18,17 @@ An edge A -> B means document A mentions an ID that document B defines (defines 
 ID's heading or table row, or failing that the most occurrences). An ID mentioned once and
 referenced nowhere is an orphan: unstarted work, or a dead reference.
 
+On request only, and only for a repo that runs a spec workflow: a build writes nothing, says why,
+and exits 0 unless docs/ holds at least one requirement ID (FR-, NFR-, BR-, ADR-, TASK-, ...). A repo
+with no IDs has nothing to trace; `--force` writes the file anyway. An absent docs-graph.json is
+fine for every reader: spec-retract names the missing file instead of failing, the viewer shows the
+map as missing and offers this command, and nothing gates on the file existing.
+
 Usage:
   python .claude/scripts/docs-graph.py             # build the JSON, print orphans
   python .claude/scripts/docs-graph.py --check     # same, exit 1 if any orphan exists
+  python .claude/scripts/docs-graph.py --force     # write the JSON even with no IDs in docs/
+  python .claude/scripts/docs-graph.py --self-test # prove the gate and the check can fire
 """
 from __future__ import annotations
 
@@ -124,22 +132,95 @@ def write_outputs(root: pathlib.Path, graph: dict) -> None:
     (state / "docs-graph.json").write_text(json.dumps(graph, indent=2) + "\n", encoding="utf-8")
 
 
+def worth_building(graph: dict) -> tuple[bool, str]:
+    """A spec workflow leaves requirement IDs in docs/; without one there is nothing to trace."""
+    if graph["ids"]:
+        return True, f"{len(graph['ids'])} requirement ID(s) in {len(graph['docs'])} doc(s)"
+    if not graph["docs"]:
+        return False, "no docs/ tree with Markdown files"
+    return False, f"{len(graph['docs'])} doc(s) but no requirement ID (FR-, BR-, ADR-, TASK-, ...)"
+
+
+def run(root: pathlib.Path, check: bool, force: bool) -> tuple[int, list[str]]:
+    if not root.is_dir():
+        raise NotADirectoryError(f"--target {root} is not a directory")
+    graph = build(root)
+    ok, why = worth_building(graph)
+    if not (ok or force):
+        return 0, [f"docs-graph: no spec workflow to trace here ({why}); nothing written. "
+                   "It runs when docs/ defines requirement IDs, or with --force."]
+    write_outputs(root, graph)
+    lines = [f"docs-graph: {len(graph['docs'])} docs, {len(graph['ids'])} IDs, "
+             f"{len(graph['edges'])} edges, {len(graph['orphan_ids'])} orphan(s) "
+             f"-> .claude/state/docs-graph.json"]
+    lines += [f"  orphan {i}  (only in {graph['ids'][i]['defined_in']})" for i in graph["orphan_ids"]]
+    return (1 if check and graph["orphan_ids"] else 0), lines
+
+
+def self_test() -> list[str]:
+    """Build fixture repos and prove the gate and the orphan check can each fire."""
+    import tempfile
+    dead: list[str] = []
+
+    def case(files: dict[str, str], check: bool = False, force: bool = False):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            for rel, text in files.items():
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (root / rel).write_text(text, encoding="utf-8")
+            rc, lines = run(root, check, force)
+            out = root / ".claude" / "state" / "docs-graph.json"
+            return rc, "\n".join(lines), out.is_file() and json.loads(out.read_text(encoding="utf-8"))
+
+    spec = {"docs/spec.md": "## FR-01 Login\nDone by TASK-01.\n", "docs/tasks.md": "TASK-01 does FR-01\n"}
+    rc, _, g = case(spec)
+    if rc != 0 or not g or "FR-01" not in g["ids"] or not g["edges"]:
+        dead.append("a repo with spec IDs and a cross-reference was not traced")
+    rc, msg, g = case({"README.md": "x\n"})
+    if g or rc != 0 or "nothing written" not in msg or "no docs/ tree" not in msg:
+        dead.append("a repo with no docs/ was built, or its refusal failed or stayed silent")
+    rc, msg, g = case({"docs/notes.md": "# Notes\nFile counts are not a threshold, ids are. ABC-12\n"})
+    if g or rc != 0:
+        dead.append("docs/ without a requirement ID was built (no workflow to trace)")
+    if not case({"docs/notes.md": "# Notes\n"}, force=True)[2]:
+        dead.append("--force did not write below the threshold")
+    rc, msg, g = case({"docs/spec.md": "## FR-02 Lonely\n"}, check=True)
+    if rc != 1 or "FR-02" not in msg:
+        dead.append("--check passed an orphan ID")
+    rc, _, g = case(spec, check=True)
+    if rc != 0:
+        dead.append("--check failed a fully referenced ID")
+    rc, _, g = case({"docs/a.md": "FR-1 and FR-1 again\n"}, check=True)
+    if rc != 0:
+        dead.append("an ID mentioned twice in one doc was called an orphan")
+    with tempfile.TemporaryDirectory() as tmp:
+        f = pathlib.Path(tmp) / "settings.json"
+        f.write_text("{}", encoding="utf-8")
+        try:
+            run(f, False, False)
+            dead.append("--target a file exited 0 instead of failing")
+        except NotADirectoryError:
+            pass
+    return dead
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--target", type=pathlib.Path, default=pathlib.Path("."))
     ap.add_argument("--check", action="store_true", help="exit 1 if orphan IDs exist")
+    ap.add_argument("--force", action="store_true",
+                    help="write the JSON even when docs/ holds no requirement ID")
+    ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args()
-    root = args.target.resolve()
-    graph = build(root)
-    write_outputs(root, graph)
-    print(f"docs-graph: {len(graph['docs'])} docs, {len(graph['ids'])} IDs, "
-          f"{len(graph['edges'])} edges, {len(graph['orphan_ids'])} orphan(s) "
-          f"-> .claude/state/docs-graph.json")
-    for i in graph["orphan_ids"]:
-        print(f"  orphan {i}  (only in {graph['ids'][i]['defined_in']})")
-    if args.check and graph["orphan_ids"]:
-        return 1
-    return 0
+    if args.self_test:
+        dead = self_test()
+        for d in dead:
+            print(f"docs-graph self-test: DEAD - {d}")
+        print("docs-graph self-test: " + ("FAILED" if dead else "ok"))
+        return 1 if dead else 0
+    rc, lines = run(args.target.resolve(), args.check, args.force)
+    print("\n".join(lines))
+    return rc
 
 
 if __name__ == "__main__":
