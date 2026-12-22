@@ -3,6 +3,8 @@
 
 import { ScrollView } from "../common/scroll.slint";
 import { PageHeader } from "../common/card.slint";
+import { Theme } from "../common/theme.slint";
+import { WindowSize } from "../globals.slint";
 import { SettingsGeneralSection } from "../settings/general.slint";
 import { SettingsUpdatesSection } from "../settings/updates.slint";
 import { SettingsActivitySection } from "../settings/activity.slint";
@@ -15,16 +17,36 @@ export global SettingsState {
 export component SettingsPage inherits Rectangle {
     ScrollView {
         VerticalLayout {
-            padding: 24px;
-            spacing: 24px;
+            padding: WindowSize.page-pad;
+            spacing: Theme.space-4;
             alignment: start;
             PageHeader {
                 title: @tr("Settings");
             }
-            SettingsGeneralSection { }
-            SettingsUpdatesSection { }
-            SettingsActivitySection { }
-            SettingsSkillsSection { }
+            // One column, and two of the same width in a wide window.
+            GridLayout {
+                spacing-horizontal: Theme.space-5;
+                spacing-vertical: Theme.space-5;
+                VerticalLayout {
+                    row: 0;
+                    col: 0;
+                    preferred-width: 0px;
+                    horizontal-stretch: 1;
+                    alignment: start;
+                    SettingsGeneralSection { }
+                }
+                VerticalLayout {
+                    row: WindowSize.two-columns ? 0 : 1;
+                    col: WindowSize.two-columns ? 1 : 0;
+                    preferred-width: 0px;
+                    horizontal-stretch: 1;
+                    alignment: start;
+                    spacing: Theme.space-5;
+                    SettingsUpdatesSection { }
+                    SettingsActivitySection { }
+                    SettingsSkillsSection { }
+                }
+            }
         }
     }
 }

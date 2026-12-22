@@ -14,10 +14,11 @@
 
 use crate::workspace::{self, Scanned, Stale, Workspace};
 use hv_core::config::{Config, TabPrefs};
-use hv_core::i18n::{self, tr};
+use hv_core::i18n::{self, tr, trf};
 use hv_core::layout::Metrics;
 use hv_core::ops::RunState;
 use hv_core::snapshot::{CoreError, check_root};
+use hv_core::view::actions::{self, Act, Entry, Facts, Target};
 use hv_core::view::tabs::{self, Tab, TabId};
 use hv_core::view::{AppStates, Built, Canvas, Env, Feed, HarnessLook, Msg, PageId, PageView, Placeholder, editors, harness, maps, operations, placeholder, skills};
 use std::collections::HashSet;
@@ -47,8 +48,15 @@ pub enum Cmd {
     /// `sure`: the user knows what is lost (`Out::AskClose`).
     Close { tab: TabId, sure: bool },
     Move { tab: TabId, to: usize },
+    /// Close every other tab, or only those to the right of this one. What would lose something
+    /// stays open.
+    CloseOthers { keep: TabId, right: bool },
     /// Open the tab closed last again.
     Reopen,
+    /// The menu of a thing, to open at this place of the window.
+    Menu { target: Target, at: (f32, f32) },
+    /// Do one of the actions of a thing without its menu: a button or a key.
+    Act { target: Target, act: Act },
     /// A folder of the last run is not there any more.
     Missing(CoreError),
     Reload,
@@ -106,6 +114,10 @@ pub enum Out {
     OpenFailed { message: String },
     /// Closing this tab would lose something: ask, then send `Cmd::Close` again.
     AskClose { tab: TabId, name: String, running: Option<String>, draft: bool },
+    /// The actions of a thing of this tab; empty when it is not there any more.
+    Menu { tab: Option<TabId>, entries: Vec<Entry>, at: (f32, f32) },
+    /// The action asked for with `Cmd::Act`; not possible when it says why.
+    Act { tab: Option<TabId>, entry: Entry },
     /// The tab cannot change now, and why, in the UI language.
     Refused(String),
     /// The language now in use, for `slint::select_bundled_translation`.
@@ -278,6 +290,18 @@ impl<P: Fn(Out)> Loop<P> {
                     self.post_tabs();
                 }
             }
+            Cmd::CloseOthers { keep, right } => self.close_others(keep, right),
+            // Of a folder that left the screen since: its window is gone, and so is the thing.
+            Cmd::Menu { .. } | Cmd::Act { .. } if tab != self.active => {}
+            Cmd::Menu { target, at } => {
+                let entries = self.actions(&target);
+                (self.post)(Out::Menu { tab, entries, at });
+            }
+            Cmd::Act { target, act } => {
+                if let Some(entry) = self.actions(&target).into_iter().find(|e| e.act == act) {
+                    (self.post)(Out::Act { tab, entry });
+                }
+            }
             Cmd::Reopen => {
                 if let Some(t) = self.closed.pop() {
                     self.locate(t.root, PageId::parse(&t.page));
@@ -285,7 +309,7 @@ impl<P: Fn(Out)> Loop<P> {
             }
             Cmd::Missing(e) => {
                 if let Some(w) = self.of(tab).filter(|w| w.id.is_some() && !w.is_warm() && !w.scanning) {
-                    w.failed = workspace::problem(&e);
+                    w.fails(Some(&e));
                     self.post_tabs();
                 }
             }
@@ -591,7 +615,7 @@ impl<P: Fn(Out)> Loop<P> {
         if let Some(w) = self.of(tab) {
             if tab.is_some() && !w.is_warm() {
                 // What it could not be read for may be over.
-                w.failed.clear();
+                w.fails(None);
                 w.stale = Stale::All;
             }
             let found = w.inventory.clone();
@@ -636,6 +660,49 @@ impl<P: Fn(Out)> Loop<P> {
         workspace::drop_later(w);
     }
 
+    fn close_others(&mut self, keep: TabId, right: bool) {
+        let Some(at) = self.at(keep) else { return };
+        let from = if right { at + 1 } else { 0 };
+        let ids: Vec<TabId> = self.tabs[from..].iter().filter_map(|w| w.id).filter(|id| *id != keep).collect();
+        if self.active.is_some_and(|id| ids.contains(&id)) {
+            // Not possible under an open editor, and it said so.
+            self.activate(keep);
+            if self.active != Some(keep) {
+                return;
+            }
+        }
+        let mut stay = 0;
+        for id in ids {
+            let draft = self.at(id).is_some_and(|i| self.tabs[i].states.editors.has_draft());
+            if draft || self.operations.contains(&id) {
+                stay += 1;
+            } else {
+                self.close(id, false);
+            }
+        }
+        if stay > 0 {
+            (self.post)(Out::Refused(trf("Folders left open: {}. An operation runs there, or an edit is not saved.", &[&stay])));
+        }
+    }
+
+    /// The menu of `target` as things are now.
+    fn actions(&self, target: &Target) -> Vec<Entry> {
+        let w = self.shown();
+        actions::menu(
+            target,
+            &Facts {
+                tabs: &self.list(),
+                active: self.active,
+                can_reopen: !self.closed.is_empty(),
+                page: w.page,
+                snap: &w.snapshot(),
+                states: &w.states,
+                skills: &self.app.skills,
+                env: &w.env,
+            },
+        )
+    }
+
     /// Suspend the folders beyond the ones used last.
     fn make_room(&mut self) {
         let warm: Vec<usize> = (0..self.tabs.len()).filter(|i| self.tabs[*i].id != self.active && self.tabs[*i].is_warm()).collect();
@@ -653,9 +720,9 @@ impl<P: Fn(Out)> Loop<P> {
         tabs::names(&self.tabs.iter().map(|w| w.root.clone()).collect::<Vec<_>>())
     }
 
-    fn post_tabs(&self) {
-        let list = self
-            .tabs
+    /// The open folders as the strip shows them.
+    fn list(&self) -> Vec<Tab> {
+        self.tabs
             .iter()
             .zip(self.names())
             .filter_map(|(w, name)| {
@@ -669,11 +736,15 @@ impl<P: Fn(Out)> Loop<P> {
                     running: self.operations.contains(&id),
                     draft: w.states.editors.has_draft(),
                     failed: w.failed.clone(),
+                    missing: w.missing,
                     has_plan: w.has_plan,
                 })
             })
-            .collect();
-        (self.post)(Out::Tabs { tabs: list, active: self.active });
+            .collect()
+    }
+
+    fn post_tabs(&self) {
+        (self.post)(Out::Tabs { tabs: self.list(), active: self.active });
     }
 
     fn post_recent(&self) {

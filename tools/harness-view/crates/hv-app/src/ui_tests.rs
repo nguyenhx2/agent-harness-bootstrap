@@ -40,12 +40,7 @@ fn tab(id: u64, name: &str) -> Tab {
         id: TabId(id),
         name: name.into(),
         path: format!("/work/{name}"),
-        changed: false,
-        busy: false,
-        running: false,
-        draft: false,
-        failed: String::new(),
-        has_plan: false,
+        ..Tab::default()
     }
 }
 
@@ -869,10 +864,10 @@ fn a_comparison_is_narrowed_opened_and_followed_through_hv_core() {
     button("Back to the list");
     assert_eq!(sent(), ["show agent:app-dev in /home/user/work/docs-site", "select "]);
 
-    // The strip's button speaks for its own tab, and the page opens.
+    // The menu of a tab speaks for its own tab, and the page opens.
     crate::app::handle(&ui, Out::Tabs { tabs: vec![tab(1, "one"), tab(2, "two")], active: Some(TabId(2)) });
     ui.global::<crate::Nav>().set_page(0);
-    ui.global::<crate::TabsState>().invoke_compare("2".into());
+    crate::actions::run(&ui, &hv_core::view::actions::Entry::new(hv_core::view::actions::Act::CompareWith, "2"));
     let mail = rx.try_iter().find(|m| matches!(m.cmd, Cmd::Page(PageMsg::Compare(Msg::With)))).expect("the comparison is asked for");
     assert_eq!((mail.tab, ui.global::<crate::Nav>().get_page()), (Some(TabId(2)), PageId::Compare.index()));
 }

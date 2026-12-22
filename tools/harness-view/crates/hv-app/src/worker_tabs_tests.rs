@@ -48,6 +48,9 @@ struct Bench {
     last: Option<Box<Activated>>,
     asked: Option<(TabId, Option<String>, bool)>,
     refused: usize,
+    /// The last menu and the last action answered.
+    menu: Option<Vec<Entry>>,
+    act: Option<Entry>,
     /// Text that marks each folder's own content.
     marks: Vec<(PathBuf, String)>,
 }
@@ -65,7 +68,7 @@ impl Bench {
         let mut l = Loop::new(tx, Config::load(), true, Arc::new(Counters::default()), Some(gate), post);
         l.start();
         let (tabs, page, marks) = (Vec::new(), Vec::new(), Vec::new());
-        Bench { l, mail, out, hold, tabs, shown: None, listed: None, page, last: None, asked: None, refused: 0, marks }
+        Bench { l, mail, out, hold, tabs, shown: None, listed: None, page, last: None, asked: None, refused: 0, menu: None, act: None, marks }
     }
 
     /// Hand one mail to the worker, then show what it answers as the window does (app.rs).
@@ -86,6 +89,8 @@ impl Bench {
                 }
                 Out::AskClose { tab, running, draft, .. } => self.asked = Some((tab, running, draft)),
                 Out::Refused(_) => self.refused += 1,
+                Out::Menu { entries, .. } => self.menu = Some(entries),
+                Out::Act { entry, .. } => self.act = Some(entry),
                 _ => {}
             }
         }
@@ -692,4 +697,48 @@ fn a_difference_is_shown_in_its_own_folder_and_any_tab_can_be_compared() {
     b.cmd(None, show(&rb, "beta"));
     b.until("beta is looked at", |b| b.refused > 0);
     assert_eq!(b.shown, Some(one));
+}
+
+#[test]
+fn a_menu_is_answered_from_the_folder_on_screen_and_only_for_it() {
+    let sb = Sandbox::new();
+    let mut b = Bench::new();
+    let (ra, rb) = (folder(&sb, &mut b, "alpha"), folder(&sb, &mut b, "beta"));
+    let one = b.open_read(&ra);
+    let two = b.open_read(&rb);
+    let node = |name: &str| Cmd::Menu { target: Target::Node(format!("agent:{name}-seat")), at: (1.0, 2.0) };
+    b.cmd(Some(two), node("beta"));
+    assert!(b.menu.take().is_some_and(|m| m.iter().any(|e| e.act == Act::EditSeat && e.arg == "agent:beta-seat")));
+    // A thing of the other folder is not there, and a menu asked for just before the switch is not
+    // answered from the wrong folder.
+    b.cmd(Some(two), node("alpha"));
+    assert_eq!(b.menu.take().map(|m| m.len()), Some(0));
+    b.cmd(Some(one), node("alpha"));
+    assert!(b.menu.is_none() && b.act.is_none());
+    b.cmd(Some(one), Cmd::Act { target: Target::Node("agent:alpha-seat".into()), act: Act::SwitchOff });
+    assert!(b.act.is_none(), "an action for a folder in the background was answered");
+    b.cmd(Some(two), Cmd::Act { target: Target::Tab(two), act: Act::ReopenFolder });
+    assert!(b.act.take().is_some_and(|e| !e.enabled()), "nothing was closed yet");
+}
+
+#[test]
+fn closing_the_others_leaves_what_runs_or_is_not_saved() {
+    let sb = Sandbox::new();
+    let mut b = Bench::new();
+    let roots: Vec<PathBuf> = ["alpha", "beta", "gamma", "delta"].iter().map(|n| folder(&sb, &mut b, n)).collect();
+    let ids: Vec<TabId> = roots.iter().map(|r| b.open_read(r)).collect();
+    b.cmd(Some(ids[0]), Cmd::Operation(true));
+    let left = |b: &Bench| b.tabs.iter().map(|t| t.id).collect::<Vec<_>>();
+    // The one on screen is among those to close: the kept one comes on screen first.
+    b.cmd(None, Cmd::CloseOthers { keep: ids[2], right: true });
+    assert_eq!((left(&b), b.shown, b.refused), (ids[..3].to_vec(), Some(ids[2]), 0));
+    b.cmd(None, Cmd::CloseOthers { keep: ids[2], right: false });
+    assert_eq!((left(&b), b.refused), (vec![ids[0], ids[2]], 1), "the running one went, or nothing was said");
+    assert!(b.asked.is_none());
+    // An open editor holds its folder, whoever asks.
+    let node = instruction_node(&b, ids[2]);
+    b.editors(ids[2], editors::Msg::OpenInstruction(node));
+    b.cmd(Some(ids[0]), Cmd::Operation(false));
+    b.cmd(None, Cmd::CloseOthers { keep: ids[0], right: false });
+    assert_eq!((left(&b).len(), b.shown), (2, Some(ids[2])));
 }

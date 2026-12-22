@@ -5,7 +5,7 @@
 import { Palette, LineEdit, CheckBox, Spinner } from "std-widgets.slint";
 import { ScrollView } from "../common/scroll.slint";
 import { Theme, Motion } from "../common/theme.slint";
-import { PageHeader } from "../common/card.slint";
+import { PageHeader } from "../common/page.slint";
 import { Btn, ActBtn, RowAction } from "../common/button.slint";
 import { InfoBar } from "../common/infobar.slint";
 import { Icon } from "../common/icon.slint";
@@ -481,7 +481,7 @@ component Difference inherits VerticalLayout {
             alignment: start;
             horizontal-stretch: 0;
             RowAction {
-                icon: @image-url("../icons/clipboard-document-check.svg");
+                icon: @image-url("../icons/clipboard-document.svg");
                 label: @tr("Copy this difference as text");
                 clicked => { CompareState.copy(); }
             }
@@ -530,7 +530,7 @@ export component ComparePage inherits Rectangle {
     view := ScrollView {
         content-width: self.visible-width;
         VerticalLayout {
-            padding: root.stack ? Theme.space-4 : Theme.space-5;
+            padding: WindowSize.page-pad;
             spacing: Theme.space-4;
             alignment: root.compared && !root.alone ? stretch : start;
             if !root.alone: PageHeader {

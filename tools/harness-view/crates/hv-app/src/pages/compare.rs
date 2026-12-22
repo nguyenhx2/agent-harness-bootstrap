@@ -123,7 +123,12 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
             crate::tabs::ask(&ui, &c, Cmd::Show { root, node });
         }
     });
-    g.on_copy(|| crate::jobs::ops::copy(LOCAL.with(|l| l.borrow().copy.clone())));
+    let w = ui.as_weak();
+    g.on_copy(move || {
+        if let Some(ui) = w.upgrade() {
+            crate::actions::copy(&ui, &LOCAL.with(|l| l.borrow().copy.clone()));
+        }
+    });
 }
 
 /// Compare the folder of `tab` with another: the page opens on it.

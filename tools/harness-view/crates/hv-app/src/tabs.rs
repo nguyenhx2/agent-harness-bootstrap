@@ -76,12 +76,6 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     };
     g.on_activate(asking(Cmd::Activate));
     g.on_close(asking(|tab| Cmd::Close { tab, sure: false }));
-    let (c, w) = (ctx.clone(), ui.as_weak());
-    g.on_compare(move |tab| {
-        if let (Some(ui), Some(tab)) = (w.upgrade(), id(&tab)) {
-            pages::compare::with_tab(&ui, &Post { tab: Some(tab), ..c.here() });
-        }
-    });
     let c = ctx.clone();
     g.on_move(move |tab, to| {
         if let (Some(tab), Ok(to)) = (id(&tab), usize::try_from(to)) {

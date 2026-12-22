@@ -189,7 +189,7 @@ export component OperationsPage inherits Rectangle {
         }
     }
     if OperationsState.status == 1: VerticalLayout {
-        padding: 24px;
+        padding: WindowSize.page-pad;
         spacing: 12px;
         alignment: start;
         PageHeader { title: @tr("Operations"); }
@@ -209,7 +209,7 @@ export component OperationsPage inherits Rectangle {
     if OperationsState.status == 2: ScrollView {
         content-width: self.visible-width;
         VerticalLayout {
-            padding: WindowSize.width < Theme.narrow-below ? 16px : 24px;
+            padding: WindowSize.page-pad;
             spacing: 12px;
             alignment: start;
             PageHeader {

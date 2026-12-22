@@ -106,6 +106,34 @@ pub fn copy(text: String) {
     });
 }
 
+/// Show the file or folder at `path`, which is there, in the system's file manager. Never opens the
+/// file itself: a program among them would run.
+pub fn reveal(path: PathBuf) {
+    std::thread::spawn(move || {
+        let mut c;
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            // Explorer takes its own quoting, and a path here cannot hold a quote.
+            c = Command::new("explorer.exe");
+            c.raw_arg(format!("/select,\"{}\"", path.display()));
+        }
+        #[cfg(target_os = "macos")]
+        {
+            c = Command::new("open");
+            c.arg("-R").arg(&path);
+        }
+        #[cfg(not(any(windows, target_os = "macos")))]
+        {
+            c = Command::new("xdg-open");
+            c.arg(if path.is_dir() { path.as_path() } else { path.parent().unwrap_or(&path) });
+        }
+        if let Err(e) = c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() {
+            hv_core::log::error(format!("the file manager could not be opened: {e}"));
+        }
+    });
+}
+
 /// Open a terminal whose working folder is `root`. The path is the working folder, never part of
 /// a command line, so no character in it can be read as a command.
 pub fn terminal(root: PathBuf) {

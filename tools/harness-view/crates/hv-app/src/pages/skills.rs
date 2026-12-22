@@ -63,6 +63,14 @@ fn listed_for() -> Option<PathBuf> {
     LOCAL.with(|l| l.borrow().root.clone()).map(|(_, r)| r).filter(|r| !r.as_os_str().is_empty())
 }
 
+/// Look at what an install or update of the copy in `dir` would change, and ask.
+pub fn act_on(dir: &std::path::Path) {
+    let copy = LOCAL.with(|l| l.borrow().places.values().find(|(d, _)| d == dir).cloned());
+    if let Some(copy) = copy {
+        send(Job::Plan { root: listed_for(), copies: vec![copy] });
+    }
+}
+
 pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     let g = ui.global::<SkillsState>();
     LOCAL.with(|l| {

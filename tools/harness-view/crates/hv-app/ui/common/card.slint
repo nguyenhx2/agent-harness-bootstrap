@@ -4,6 +4,8 @@ import { Palette } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Icon } from "icon.slint";
 
+export { PageHeader, SectionTitle } from "page.slint";
+
 // A settings row: icon, header, description, and the control (the children) on the right.
 // `stacked` (narrow windows): the control sits under the text, as in Windows Settings.
 export component SettingsCard inherits Rectangle {
@@ -72,48 +74,6 @@ export component SettingsCard inherits Rectangle {
                 @children
             }
         }
-    }
-}
-
-// A page's title (Title 28/600), an optional mark after it (such as BETA) and a subtitle.
-export component PageHeader inherits VerticalLayout {
-    in property <string> title;
-    in property <string> subtitle;
-    // A short mark after the title, e.g. BETA.
-    in property <string> tag;
-    spacing: 4px;
-    HorizontalLayout {
-        spacing: 12px;
-        alignment: start;
-        Text {
-            text: title;
-            font-size: Theme.text-title;
-            font-weight: 600;
-            wrap: word-wrap;
-            accessible-role: none;
-        }
-        if tag != "": Rectangle {
-            cross-axis-self-alignment: center;
-            height: max(22px, tag-text.preferred-height + 6px);
-            width: tag-text.preferred-width + 16px;
-            border-radius: self.height / 2;
-            background: Theme.info-caution-bg;
-            border-width: 1px;
-            border-color: Theme.caution;
-            tag-text := Text {
-                text: tag;
-                font-size: Theme.text-caption;
-                font-weight: 700;
-                color: Theme.caution;
-                accessible-role: none;
-            }
-        }
-    }
-    if subtitle != "": Text {
-        text: subtitle;
-        font-size: Theme.text-body;
-        color: Theme.muted-text;
-        wrap: word-wrap;
     }
 }
 

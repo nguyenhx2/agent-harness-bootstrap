@@ -191,7 +191,8 @@ fn neighbours(g: &Graph, id: &str) -> Vec<Neighbour> {
     out
 }
 
-fn actions(n: &Node) -> Actions {
+/// What can be done to `n` from its pane and from its menu.
+pub(crate) fn actions(n: &Node) -> Actions {
     let in_dir = |dir: &str| n.file.as_deref().is_some_and(|f| f.starts_with(&format!(".claude/{dir}/")) || f.starts_with(&format!(".claude/disabled/{dir}/")));
     let toggleable = match n.kind {
         NodeKind::Rule => in_dir("rules"),
