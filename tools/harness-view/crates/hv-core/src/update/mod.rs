@@ -437,7 +437,9 @@ impl<'a> Updater<'a> {
         let stage = layout.staging();
         let _ = std::fs::remove_dir_all(&stage);
         std::fs::create_dir_all(&stage).map_err(io)?;
-        let result = archive::unpack(&archive, &offer.artifact.asset, &stage)
+        let result = std::fs::File::open(&archive)
+            .map_err(|e| Refusal::Io(e.to_string()))
+            .and_then(|f| archive::unpack(f, &offer.artifact.asset, &stage))
             .and_then(|names| apply::apply(layout, &stage, &names, &offer.version, &self.current));
         let _ = std::fs::remove_dir_all(&stage);
         let _ = std::fs::remove_file(&archive);
