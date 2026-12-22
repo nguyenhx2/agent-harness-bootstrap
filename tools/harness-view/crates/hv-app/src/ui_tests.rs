@@ -1014,7 +1014,6 @@ fn a_line_of_a_table_has_the_menu_of_what_it_shows() {
         assert!(rx.try_iter().any(|m| matches!(m.cmd, Cmd::CopyPrompt(w) if w == what)), "{arg}");
     }
 }
-}
 
 /// Press and release a mouse button in the middle of `e`.
 fn click(ui: &AppWindow, e: &ElementHandle, button: slint::platform::PointerEventButton) {
