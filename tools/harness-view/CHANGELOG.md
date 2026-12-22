@@ -7,6 +7,11 @@ This tool is versioned and released together with the two skills under one repo 
 [`docs/RELEASING.md`](../../docs/RELEASING.md). Its `Cargo.toml` version is gate-enforced against
 that number, so the binary can never report a version the release does not carry.
 
+## [1.25.0] - 2026-12-22
+
+No functional change. The version moves with the repo release, which moves the review checklists out
+of the rules and adds opt-in pipeline gates; the UI screenshots are retaken from this build.
+
 ## [1.24.0] - 2026-12-22
 
 ### Added

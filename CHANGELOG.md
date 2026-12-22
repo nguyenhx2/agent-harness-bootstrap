@@ -5,6 +5,44 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 Every release ships installable `.zip` artifacts with a `VERSION` file inside each skill. See
 [`docs/RELEASING.md`](docs/RELEASING.md).
 
+## v1.25.0
+
+Less loaded, less run, and gates that prove themselves. The review checklists move to the reviewer,
+so the first touch of a source file loads about a fifth of what it did. A one-line change runs the
+tests that cover it instead of the whole suite. Pipeline gates per stack are there for a project
+that asks for them, and none counts until it has gone red on a planted defect.
+
+### Added
+
+- **Opt-in pipeline gates.** Intake question 12b, default No, adds gates for TypeScript/JavaScript,
+  Python, Go and Rust plus secret scanning and SAST. `/gates` runs them locally, GitHub Actions or
+  GitLab CI runs the same `.claude/gates.json`, and a manual deploy workflow is a separate choice.
+  `gates.py prove` runs each gate clean and again with a planted defect; a gate that stays green is
+  reported DEAD and stops the scaffold. `/gates` brings the commands to 25.
+  [`gate-presets.md`](harness-bootstrap/reference/gate-presets.md).
+- **`spec-check.py` reads for quality, and answers "what does this change touch".** It warns on
+  vague wording and unmeasurable NFR targets, `--impact REF` lists the requirements, tasks and tests
+  a spec change reaches, `--evidence` checks done tasks against their acceptance criteria, and
+  `--html` writes a confirmation form whose replies fold back into the sheet with `--replies`.
+- **Ten golden cases for `spec-builder`**, each with hand-checked expected facts and a stdlib scorer
+  that runs in CI.
+- **`check_ci_absent.py` and `check_gates_prove.py`.** The first proves a harness without the `ci`
+  flags carries nothing of the gates; the second proves every preset fires on a fixture repo.
+  `check_workflows.py` now also requires actions pinned to a full SHA and stated permissions.
+
+### Changed
+
+- **Review checklists live in `.claude/review/`** and are read by the reviewer before the diff. The
+  author's rules keep only what applies while writing. First source touch in a default harness falls
+  from about 13,100 tokens to about 2,800.
+- **`/test` runs what the diff touches**: the stack's own affected-test command, then a `test_map`,
+  then the code map. An unmapped path, a Guarded change, more than three changed modules and the
+  pull-request gate still require the full suite.
+- **`/code-graph` and `/docs-graph` build on request**, and only where there is something to map: two
+  or more modules with an edge between them or a boundary policy, and requirement IDs in `docs/`.
+- **`spec-builder` may write independent sections in parallel** once the requirements are confirmed,
+  and asks only what an earlier run left unanswered.
+
 ## v1.24.0
 
 A harness that fails closed, installs on the machine you actually have, and loads less. The
