@@ -151,7 +151,7 @@ fn the_plan_entry_follows_has_plan() {
 
 #[test]
 fn the_bundled_japanese_catalogue_wraps_between_phrases() {
-    let (ui, _rx) = window();
+    let (_sb, ui, _rx) = window();
     slint::select_bundled_translation("ja").unwrap();
     // build.rs bundles the catalogue through hv-core's phrase pass: the nav entry's @tr text
     // is the katakana word held together, exactly as hv-core's `tr` would give it.
