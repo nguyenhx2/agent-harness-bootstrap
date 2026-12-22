@@ -62,6 +62,8 @@ RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("tools/harness-view/*.md", ()),                # the viewer's README, SCHEMA, CHANGELOG
     ("tools/harness-view/*", ("rust", "parity")),
     ("scripts/check_graph_parity.py", ("parity",)),
+    ("scripts/package_app.py", ("rust",)),          # packs and starts the built programs there
+    ("scripts/check_installer.py", ("rust",)),
     ("scripts/check_mermaid.py", ("mermaid",)),
     ("scripts/check_shell.py", ("hooks",)),
     ("scripts/check_ps.py", ("hooks",)),

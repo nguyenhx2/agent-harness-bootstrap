@@ -239,18 +239,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
+          # Named, not -latest: the installer needs the Inno Setup 6 this image carries
+          # (actions/runner-images, Windows2025 readme), and a label that moves could drop it.
+          - os: windows-2025
             target: x86_64-pc-windows-msvc
-            ext: ".exe"
           - os: macos-latest            # arm64
             target: aarch64-apple-darwin
-            ext: ""
           - os: macos-15-intel          # x86_64, so the Intel binary runs natively
             target: x86_64-apple-darwin
-            ext: ""
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            ext: ""
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -269,18 +267,23 @@ jobs:
           fi
           echo "crate version $CV matches the release"
 
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.13"
+
       - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable
         with:
           targets: ${{ matrix.target }}
 
-      # The same libraries eval.yml installs for the desktop app's window toolkit.
+      # The same libraries eval.yml installs for the desktop app's window toolkit, and a virtual
+      # display to open the packed app on.
       - name: Libraries the window needs (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends \
             libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
-            libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev
+            libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev xvfb
 
       # Both executables: the self-update refuses an archive without harness-view-app
       # (hv_core::update::archive), so a release that packed only the CLI could never be
@@ -336,80 +339,47 @@ jobs:
             exit 1
           }
 
+      # Two archives: the plain copy, which the self-update installs too, and the portable one with
+      # the marker that keeps its data beside it (ADR 0010 point 11). stage/ keeps the plain files
+      # for the installer.
       - name: Package
         shell: bash
         env:
           V: ${{ needs.gates.outputs.version }}
           TARGET: ${{ matrix.target }}
-          EXT: ${{ matrix.ext }}
-          OS: ${{ matrix.os }}
-          # macOS tar otherwise adds AppleDouble `._*` entries for extended attributes, which
-          # the updater refuses as unexpected entries.
-          COPYFILE_DISABLE: "1"
         run: |
-          NAME="harness-view-$V-$TARGET"
-          mkdir -p "stage/$NAME"
-          cp "tools/harness-view/target/$TARGET/release/harness-view$EXT" "stage/$NAME/"
-          cp "tools/harness-view/target/$TARGET/release/harness-view-app$EXT" "stage/$NAME/"
-          cp tools/harness-view/README.md tools/harness-view/SCHEMA.md "stage/$NAME/"
-          # Same convention as the skill zips: a VERSION file at the artifact root, so a
-          # binary sitting in a folder on disk stays identifiable after the archive name
-          # is gone. The skill zips have had this asserted since v1.5.0; the tool did not.
-          printf '%s\n' "$V" > "stage/$NAME/VERSION"
-          mkdir -p out
-          cd stage
-          if [ "$OS" = "windows-latest" ]; then
-            7z a -tzip "../out/$NAME.zip" "$NAME" >/dev/null
-          else
-            tar czf "../out/$NAME.tar.gz" "$NAME"
-          fi
-          cd ..
-          ls -la out/
+          python scripts/package_app.py --pack --bin "tools/harness-view/target/$TARGET/release" \
+            --target "$TARGET" --version "$V" --out out --stage stage
 
-      # Unpack the archive that will be published and run the binary FROM it, on this
-      # target's own OS and CPU. The staging folder and the target/ directory prove
-      # nothing about what was actually packed.
-      - name: Smoke-test the packaged binary natively
+      # Unpack each archive that will be published, as the README says, and start both programs
+      # FROM it, on this target's own OS and CPU: contents, executable bit, versions, a scan, an
+      # open window, and the data in the right place. The staging folder and target/ prove nothing
+      # about what was packed.
+      - name: Smoke-test the archives natively
         shell: bash
         env:
           V: ${{ needs.gates.outputs.version }}
           TARGET: ${{ matrix.target }}
-          EXT: ${{ matrix.ext }}
-          OS: ${{ matrix.os }}
         run: |
-          NAME="harness-view-$V-$TARGET"
-          SMOKE="$RUNNER_TEMP/smoke"
-          # Git Bash on Windows hands RUNNER_TEMP over as D:\a\_temp; normalise it once.
-          if command -v cygpath >/dev/null; then SMOKE=$(cygpath -u "$SMOKE"); fi
-          rm -rf "$SMOKE" && mkdir -p "$SMOKE"
-          if [ "$OS" = "windows-latest" ]; then
-            7z x -o"$SMOKE" "out/$NAME.zip" >/dev/null
-          else
-            tar -xzf "out/$NAME.tar.gz" -C "$SMOKE"
-          fi
+          RUN=()
+          if [ "$RUNNER_OS" = "Linux" ]; then RUN=(xvfb-run -a); fi
+          "${RUN[@]}" python scripts/package_app.py --check --target "$TARGET" --version "$V" --out out
 
-          GOT=$(tr -d '\r\n' < "$SMOKE/$NAME/VERSION")
-          echo "archive VERSION: $GOT"
-          [ "$GOT" = "$V" ] || { echo "::error::archive VERSION says '$GOT', expected '$V'"; exit 1; }
+      # The per-user installer over the same files, then the whole life of an installed copy:
+      # install, upgrade over a self-update, refused downgrade, uninstall with the data kept.
+      - name: Build the Windows installer
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          V: ${{ needs.gates.outputs.version }}
+        run: python scripts/check_installer.py --require --compile --stage stage --version "$V" --out out
 
-          # Exactly the files the updater accepts, both executables among them; no `._*` entry.
-          LIST=$(cd "$SMOKE/$NAME" && ls -A | sort | tr '\n' ' ')
-          echo "archive holds: $LIST"
-          [ -f "$SMOKE/$NAME/harness-view-app$EXT" ] || { echo "::error::the archive has no harness-view-app$EXT"; exit 1; }
-          if ls -A "$SMOKE/$NAME" | grep -q '^\._'; then echo "::error::the archive holds ._ entries"; exit 1; fi
-
-          BIN="$SMOKE/$NAME/harness-view$EXT"
-          if [ "$(uname -s)" = "Darwin" ]; then file "$BIN"; fi
-          OUT=$("$BIN" --version | tr -d '\r')
-          echo "$OUT"
-          [ "$OUT" = "harness-view $V" ] || { echo "::error::$TARGET prints '$OUT', expected 'harness-view $V'"; exit 1; }
-
-          # One real unit of work: scan the test fixture (copied, so the checkout is never
-          # written to) and require a graph with nodes in it.
-          cp -R tools/harness-view/tests/fixture "$SMOKE/fixture"
-          "$BIN" scan "$SMOKE/fixture" -o "$SMOKE/graph.json"
-          grep -q '"nodes"' "$SMOKE/graph.json" || { echo "::error::scan wrote no graph"; exit 1; }
-          echo "$TARGET: starts, reports $V, and scans"
+      - name: Install, upgrade and uninstall with it
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          V: ${{ needs.gates.outputs.version }}
+        run: python scripts/check_installer.py --require --version "$V" --cycle "out/harness-view-$V-x86_64-pc-windows-msvc-setup.exe"
 
       - name: Checksum
         shell: bash
@@ -430,9 +400,10 @@ jobs:
           if-no-files-found: error
 
   # The update manifest (ADR 0004): the one file of a release that harness-view's self-update
-  # trusts. It is written from the real files of this run, refused when any target's archive or a
-  # skill zip is missing, when an archive breaks the client's own entry rules, or when the withdrawn
-  # list drops a version the last published manifest withdrew.
+  # trusts. It is written from the real files of this run, with an entry for every download
+  # (archives, portable archives, installer, zips), refused when one is missing or unknown, when
+  # an archive breaks the client's own entry rules, or when the withdrawn list drops a version the
+  # last published manifest withdrew.
   #
   # Two jobs, so the release key is within reach of one step of one job on a tag push and nothing
   # else:
@@ -455,6 +426,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.13"
 
       - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable
 
@@ -511,6 +486,9 @@ jobs:
           "$HVR" keygen --out "$T/key"
           MINISIGN_SECRET_KEY=$(cat "$T/key") "$HVR" sign "$T/manifest.json"
           "$HVR" verify "$T/manifest.json" --version "$V" --key "$(sed -n 2p "$T/key.pub")" --dir files
+          # The release folder, laid out as the publish job lays it out: every download is in the
+          # manifest and in SHA256SUMS, and nothing else is there.
+          python scripts/check_release_assets.py --assemble collected --manifest-dir "$T" --dir "$T/release" --version "$V"
           rm -rf "$T"
 
       - name: Hand the unsigned manifest and hv-release to the sign job
@@ -574,25 +552,30 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.13"
+
       - name: Collect every artifact
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: collected
 
+      # The skills, the archives, the installer, the intro clips (pinned by video/RENDERED.json,
+      # not in the tree) and the signed manifest in one folder, with a SHA256SUMS over every
+      # download. Refused when a download is missing from the manifest, when the manifest names one
+      # that is not there, or when a file nobody listed is about to be published.
+      - name: Gate - what is published is what the signed manifest lists
+        env:
+          V: ${{ needs.gates.outputs.version }}
+        run: |
+          python scripts/check_release_assets.py --assemble collected --manifest-dir collected/manifest --dir release --version "$V"
+          ls -la release
+
       - name: Publish the release with all of its artifacts
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mkdir -p release
-          cp collected/skills/* release/
-          cp collected/bin-*/* release/
-          cp collected/manifest/manifest.json collected/manifest/manifest.json.minisig release/
-          # The six intro clips (flat asset names), verified against video/RENDERED.json by the
-          # gates job. They are not in the tree, so this is where a release acquires them.
-          cp collected/media/* release/
-          N=$(find release -maxdepth 1 -type f -name 'harness-view-*' ! -name '*.sha256' | wc -l)
-          [ "$N" -eq 4 ] || { echo "::error::expected 4 harness-view archives, found $N"; ls -la release; exit 1; }
-          ls -la release
           # notes.md is assembled per-skill (release_notes.py), so there is no single
           # hand-written theme line left to lift for the title - each skill's section says what
           # changed in it. The tag is the title.
@@ -610,4 +593,7 @@ jobs:
               release/*
           fi
           echo "attached:"
-          gh release view "${GITHUB_REF_NAME}" --json assets -q '.assets[].name'
+          gh release view "${GITHUB_REF_NAME}" --json assets -q '.assets[].name' | sort | tee "$RUNNER_TEMP/attached"
+          # A release published by hand earlier may hold files this run did not make.
+          find release -maxdepth 1 -type f -printf '%f\n' | sort | diff - "$RUNNER_TEMP/attached" \
+            || { echo "::error::the release page holds other files than the ones checked above"; exit 1; }
