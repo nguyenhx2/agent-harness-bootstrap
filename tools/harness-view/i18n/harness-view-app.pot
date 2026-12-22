@@ -238,7 +238,7 @@ msgstr ""
 msgid "All hooks off"
 msgstr ""
 
-#: crates/hv-app/ui/tabs.slint:259
+#: crates/hv-app/ui/tabs.slint:263
 msgid "All open folders"
 msgstr ""
 
@@ -598,7 +598,7 @@ msgstr ""
 msgid "Choose one to change it, or leave it empty to add a new one."
 msgstr ""
 
-#: crates/hv-app/ui/tabs.slint:271
+#: crates/hv-app/ui/tabs.slint:275
 msgid "Choose the repository to look at"
 msgstr ""
 
@@ -682,7 +682,7 @@ msgstr ""
 msgid "Close those to the right"
 msgstr ""
 
-#: crates/hv-app/ui/tabs.slint:134
+#: crates/hv-app/ui/tabs.slint:138
 msgid "Close {}"
 msgstr ""
 
@@ -992,7 +992,7 @@ msgstr ""
 msgid "Drawing the harness..."
 msgstr ""
 
-#: crates/hv-app/ui/pages/operations.slint:220
+#: crates/hv-app/ui/pages/operations.slint:217
 msgid "Each one is planned first: what runs and what it writes. Scripts run from the copies shipped inside this app, never from the repository."
 msgstr ""
 
@@ -1636,7 +1636,7 @@ msgstr ""
 msgid "Menu"
 msgstr ""
 
-#: crates/hv-app/ui/tabs.slint:299
+#: crates/hv-app/ui/tabs.slint:303
 msgid "Menu ({})"
 msgstr ""
 
@@ -2108,7 +2108,7 @@ msgstr ""
 msgid "Open another repository"
 msgstr ""
 
-#: crates/hv-app/ui/tabs.slint:220
+#: crates/hv-app/ui/tabs.slint:224
 msgid "Open folders"
 msgstr ""
 
@@ -2152,7 +2152,7 @@ msgstr ""
 msgid "Other tools"
 msgstr ""
 
-#: crates/hv-app/ui/pages/operations.slint:242
+#: crates/hv-app/ui/pages/operations.slint:239
 msgid "Output"
 msgstr ""
 
@@ -2344,7 +2344,7 @@ msgstr ""
 msgid "Reading this repository's activity..."
 msgstr ""
 
-#: crates/hv-app/ui/pages/operations.slint:125
+#: crates/hv-app/ui/pages/operations.slint:122
 msgid "Reads only."
 msgstr ""
 
@@ -2368,7 +2368,7 @@ msgstr ""
 msgid "Recent"
 msgstr ""
 
-#: crates/hv-app/ui/pages/operations.slint:261
+#: crates/hv-app/ui/pages/operations.slint:258
 msgid "Recent runs"
 msgstr ""
 
@@ -2492,7 +2492,7 @@ msgstr ""
 msgid "Running commands"
 msgstr ""
 
-#: crates/hv-app/ui/pages/operations.slint:124
+#: crates/hv-app/ui/pages/operations.slint:121
 msgid "Runs nothing here: it shows the command for you to run."
 msgstr ""
 
@@ -2600,7 +2600,7 @@ msgstr ""
 msgid "Seats"
 msgstr ""
 
-#: crates/hv-app/ui/pages/operations.slint:144
+#: crates/hv-app/ui/pages/operations.slint:141
 msgid "See exactly what it runs and writes before it runs"
 msgstr ""
 
@@ -2732,7 +2732,7 @@ msgstr ""
 msgid "Show the Key"
 msgstr ""
 
-#: crates/hv-app/ui/pages/operations.slint:143
+#: crates/hv-app/ui/pages/operations.slint:140
 msgid "Show the command"
 msgstr ""
 
@@ -3714,7 +3714,7 @@ msgid "Write {n} file"
 msgid_plural "Write {n} files"
 msgstr[0] ""
 
-#: crates/hv-app/ui/pages/operations.slint:126
+#: crates/hv-app/ui/pages/operations.slint:123
 msgid "Writes {}"
 msgstr ""
 
@@ -3858,7 +3858,7 @@ msgstr ""
 msgid "escalates"
 msgstr ""
 
-#: crates/hv-app/ui/pages/operations.slint:279
+#: crates/hv-app/ui/pages/operations.slint:276
 msgid "exit {}"
 msgstr ""
 

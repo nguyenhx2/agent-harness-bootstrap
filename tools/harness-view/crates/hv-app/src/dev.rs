@@ -238,6 +238,24 @@ fn show_tab(ui: &AppWindow, tab: &str) {
     }
 }
 
+fn snapshot_again(ui: &AppWindow, out: PathBuf) {
+    let weak = ui.as_weak();
+    let start = std::time::Instant::now();
+    let timer = std::rc::Rc::new(slint::Timer::default());
+    let kept = timer.clone();
+    timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(100), move || {
+        let Some(ui) = weak.upgrade() else { return };
+        if ui.global::<crate::Menus>().get_opened() > 0 {
+            eprintln!("harness-view-app: the menu came {} ms late", start.elapsed().as_millis());
+            kept.stop();
+            snapshot_later(&ui, out.clone());
+        } else if start.elapsed().as_secs() >= 30 {
+            eprintln!("harness-view-app: no snapshot, no menu opened");
+            std::process::exit(1);
+        }
+    });
+}
+
 /// Write the window to `out` once it has been drawn, then quit.
 pub fn snapshot_later(ui: &AppWindow, out: PathBuf) {
     if let Some(open) = var("HV_DEV_OPEN") {
@@ -270,6 +288,10 @@ pub fn snapshot_later(ui: &AppWindow, out: PathBuf) {
     let weak = ui.as_weak();
     slint::Timer::single_shot(std::time::Duration::from_millis(1500), move || {
         let Some(ui) = weak.upgrade() else { return };
+        // The worker answers with the menu, after what it was doing.
+        if var("HV_DEV_OPEN").is_some_and(|o| o.starts_with("context:")) && ui.global::<crate::Menus>().get_opened() == 0 {
+            return snapshot_again(&ui, out);
+        }
         match ui.window().take_snapshot() {
             Ok(shot) => {
                 if let Err(e) = write_png(&out, shot.width(), shot.height(), shot.as_bytes()) {

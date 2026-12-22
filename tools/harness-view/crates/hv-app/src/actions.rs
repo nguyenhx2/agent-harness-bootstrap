@@ -1,4 +1,4 @@
-//! The actions of the window (ADR 0013). What each is called and when it is possible is decided in
+//! The actions of the window (ADR 0014). What each is called and when it is possible is decided in
 //! `hv_core::view::actions`; here is what each one does, once, whichever menu, button or key asked
 //! for it (`run`), and the way from Slint (ui/common/menu.slint) to there.
 

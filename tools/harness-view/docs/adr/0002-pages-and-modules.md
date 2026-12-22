@@ -1,6 +1,6 @@
 # ADR 0002: One page, one `.slint` file, one global, one Rust module
 
-- Status: accepted; the navigation and the title row are now those of ADR 0013
+- Status: accepted; the navigation and the title row are now those of ADR 0014
 - Date: 2026-12-22
 
 ## Context
