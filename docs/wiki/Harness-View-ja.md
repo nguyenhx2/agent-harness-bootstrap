@@ -14,7 +14,8 @@ Windows、macOS、Linux 向けのビルド済みバイナリが、チェック�
 います。ソースからビルドすることもできます:
 
 ```bash
-cargo install --path tools/harness-view
+cargo install --locked --path tools/harness-view/crates/hv-cli   # harness-view
+cargo install --locked --path tools/harness-view/crates/hv-app   # harness-view-app
 ```
 
 各リリースにはプログラムが二つ入っています。デスクトップのウィンドウである `harness-view-app`

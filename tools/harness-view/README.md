@@ -141,14 +141,15 @@ as an empty graph.
 
 2.0.0 removed `serve`. `harness-view serve` and a bare `harness-view` now print
 one line (`serve was removed in 2.0.0 - start harness-view-app instead`) and
-exit 2. Remote use through a forwarded port (SSH, devcontainer, Codespaces) has
+exit 2; double-clicked on Windows, `harness-view` opens the app. Remote use through a forwarded port (SSH, devcontainer, Codespaces) has
 no replacement; the command line covers the headless cases. The full list is in
 the [changelog](CHANGELOG.md).
 
 ### 3. Build from source (needs Rust)
 
 ```
-cargo install --path tools/harness-view
+cargo install --locked --path tools/harness-view/crates/hv-cli   # harness-view
+cargo install --locked --path tools/harness-view/crates/hv-app   # harness-view-app
 ```
 
 ### Everyday invocations
@@ -519,7 +520,7 @@ remember that choice separately.
 ```
 cargo test --workspace --locked   # scanner fixtures, determinism, golden CLI output,
                                   # toggle round trips, step parser, the orchestrator-kit fixture
-cargo build --release
+cargo build --release -p harness-view -p harness-view-app
 ```
 
 Dependencies are deliberately small and auditable; the full list with licences

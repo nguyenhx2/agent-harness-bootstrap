@@ -14,7 +14,8 @@ Prebuilt binaries for Windows, macOS and Linux, with checksums, are attached to
 source:
 
 ```bash
-cargo install --path tools/harness-view
+cargo install --locked --path tools/harness-view/crates/hv-cli   # harness-view
+cargo install --locked --path tools/harness-view/crates/hv-app   # harness-view-app
 ```
 
 Each release carries two programs: `harness-view-app`, the desktop window (double-click it, or run
