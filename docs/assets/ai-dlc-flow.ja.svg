@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="1160" viewBox="0 0 880 1160" role="img" aria-labelledby="dlc-title dlc-desc" font-family="'Yu Gothic UI', 'Meiryo', ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
   <title id="dlc-title">エージェントIDEにおけるAI-DLC - spec-builder、harness-bootstrap、そしてその先で回るループ</title>
-  <desc id="dlc-desc">エージェントIDEの中で回るAI駆動開発ライフサイクル、上から下へ。入力は人間から: アイデア、書き起こし、議事録、古いPRD、または既存のコードベース。それはspec-builderに流れ込む、モデル上で動くスキルで、ヒアリングし要件を決して勝手に作らない、未記載のものは担当者付きの未解決の課題としてフラグが立つ。次にharness-bootstrapへ流れる、これもモデル上で動き、brownfieldリポジトリならまずコードを読み、greenfieldなら仕様を読み、固定の顔ぶれではなくフラグに合わせてロースターを組む。帯の上の破線バイパスはbrownfieldの起点を示し、既存リポジトリはspec-builderを飛ばす。両スキルとも実ファイルをコピーするscaffold.pyを同梱する: 変更を一時保存し、復旧用に記録する。ディスク上の成果物はdocs/specsのセクション01から13、要件の契約書、そして.claudeフォルダとdocs/tasks、ボード: 目的とフラグで選ばれる最大18席、17ルール、24コマンド、27フック。次は任意のスキル探索で、候補は検出したスタックに合わせて選ばれ、提示前に全ファイルを読み、チェックを入れないものは入らず、/skill-wireで席に紐付けるまでどのスキルも役に立たない。それらがループに供給される、モデル上で動くループで: スラッシュnew-task、メインセッションがティアを選び、spec-guardianが契約書をロックし、メインセッションが実装し、Guarded ではテストと独立レビューが必須で、code-reviewerとsecurity-reviewerが読み取り専用ゲートとして、あるいはsolo_reviewフラグ下では統合された1席として働き、スラッシュsecret-scanが走り、作業がマージされ、ボードが更新され、次のタスクが始まる。ループの内側では常に2つが働いている: フック、決定的でexit 2により、mainへのコミット、不正なコミットメッセージ、ADRの編集、.envの読み取りをブロックする。そしてdocs/tasks配下のボード、各ステップがセッションログの行を進みながら追記し、クラッシュしてもディスクから再開する。ループの下ではハーネス自体が可視化される: 制御面全体が.claude/state/harness-graph.jsonとして出力され、harness-viewがFlow・Graph・Assess・マスタープランの表示を描き、スラッシュharness-toggleがルール・コマンド・フックを1つずつ、コミット済みの台帳を通して無効化・再有効化する。ループはどのモデル階層でも同じ、ゲートは判断力ではなくシェルスクリプトだから。</desc>
+  <desc id="dlc-desc">spec-builder で要件と章構成を確認し、harness-bootstrap で最大18席、17ルール、25コマンド、27フックから必要なものを選ぶ。verify-plan.py が差分に応じてテストを選ぶ。Guarded では全件テストと独立レビューが必須。/secret-scan の後、レビュー担当者が .claude/review/ を読んでから差分を確認し、人がマージする。任意のスタック別ゲートは仕込んだ欠陥を検出できるか検証する。</desc>
 
   <rect x="0" y="0" width="880" height="1160" rx="10" fill="#23272B"/>
 
@@ -28,10 +28,10 @@
   <rect x="314" y="98" width="250" height="150" rx="8" fill="#5A189A" stroke="#240046" stroke-width="2"/>
   <text x="332" y="124" font-size="14" font-weight="700" fill="#E0AAFF">spec-builder</text>
   <text x="332" y="144" font-size="13" fill="#E0AAFF">モデル - トークンを消費</text>
-  <text x="332" y="170" font-size="13" fill="#E0AAFF">ヒアリングする。要件を</text>
-  <text x="332" y="190" font-size="13" fill="#E0AAFF">勝手に作らない: 未記載は</text>
-  <text x="332" y="210" font-size="13" fill="#E0AAFF">担当者付きの未解決の課題</text>
-  <text x="332" y="230" font-size="13" fill="#E0AAFF">としてフラグが立つ。</text>
+  <text x="332" y="170" font-size="13" fill="#E0AAFF">資料と過去の回答を確認し、</text>
+  <text x="332" y="190" font-size="13" fill="#E0AAFF">要件一覧と章構成を合意する。</text>
+  <text x="332" y="210" font-size="13" fill="#E0AAFF">不明点は仮定または担当者付きの</text>
+  <text x="332" y="230" font-size="13" fill="#E0AAFF">未解決課題として記録する。</text>
 
   <line x1="568" y1="173" x2="593" y2="173" stroke="#ADB5BD" stroke-width="2" fill="none"/>
   <polygon points="593,166 604,173 593,180" fill="#ADB5BD"/>
@@ -72,13 +72,13 @@
 
   <!-- THE ARTIFACTS -->
   <rect x="314" y="340" width="250" height="84" rx="8" fill="#495057" stroke="#212529" stroke-width="2"/>
-  <text x="332" y="362" font-size="13" font-weight="700" fill="#F8F9FA">docs/specs/ 01-13</text>
-  <text x="332" y="382" font-size="13" fill="#F8F9FA">要件の契約書。</text>
-  <text x="332" y="402" font-size="13" fill="#F8F9FA">安定したID + アンカー付きのFR。</text>
+  <text x="332" y="362" font-size="13" font-weight="700" fill="#F8F9FA">docs/specs/</text>
+  <text x="332" y="382" font-size="13" fill="#F8F9FA">選択した章で構成する仕様書か簡易版</text>
+  <text x="332" y="402" font-size="13" fill="#F8F9FA">固定の FR ID と受け入れ基準</text>
 
   <rect x="604" y="340" width="250" height="84" rx="8" fill="#495057" stroke="#212529" stroke-width="2"/>
   <text x="622" y="362" font-size="13" font-weight="700" fill="#F8F9FA">.claude/   +   docs/tasks/</text>
-  <text x="622" y="382" font-size="13" fill="#F8F9FA">18席、17ルール、24コマンド、</text>
+  <text x="622" y="382" font-size="13" fill="#F8F9FA">18席、17ルール、25コマンド、</text>
   <text x="622" y="402" font-size="13" fill="#F8F9FA">27フック、そしてボード。</text>
 
   <line x1="439" y1="424" x2="439" y2="441" stroke="#ADB5BD" stroke-width="2" fill="none"/>
@@ -148,27 +148,27 @@
 
   <!-- loop, bottom row: right to left -->
   <rect x="666" y="826" width="170" height="84" rx="6" fill="#5A189A" stroke="#240046" stroke-width="2"/>
-  <text x="680" y="848" font-size="13" font-weight="700" fill="#E0AAFF">テスト</text>
-  <text x="680" y="868" font-size="13" fill="#E0AAFF">テストがgreen</text>
+  <text x="680" y="848" font-size="13" font-weight="700" fill="#E0AAFF">verify-plan.py</text>
+  <text x="680" y="868" font-size="13" fill="#E0AAFF">差分に応じてテスト。</text>
   <text x="680" y="886" font-size="13" fill="#E0AAFF">Guarded では</text>
-  <text x="680" y="904" font-size="13" fill="#E0AAFF">必須</text>
+  <text x="680" y="904" font-size="13" fill="#E0AAFF">全件を実行する。</text>
 
   <line x1="662" y1="868" x2="639" y2="868" stroke="#ADB5BD" stroke-width="2" fill="none"/>
   <polygon points="639,862 628,868 639,874" fill="#ADB5BD"/>
 
   <rect x="458" y="826" width="170" height="84" rx="6" fill="#5A189A" stroke="#240046" stroke-width="2"/>
-  <text x="472" y="848" font-size="13" font-weight="700" fill="#E0AAFF">code-reviewer +</text>
-  <text x="472" y="868" font-size="13" font-weight="700" fill="#E0AAFF">security-reviewer</text>
-  <text x="472" y="886" font-size="13" fill="#E0AAFF">読み取り専用ゲート</text>
-  <text x="472" y="904" font-size="13" fill="#E0AAFF">または統合1席</text>
+  <text x="472" y="848" font-size="13" font-weight="700" fill="#E0AAFF">/review-changes</text>
+  <text x="472" y="868" font-size="13" font-weight="700" fill="#E0AAFF">まず /secret-scan</text>
+  <text x="472" y="886" font-size="13" fill="#E0AAFF">レビュー担当者が読む</text>
+  <text x="472" y="904" font-size="13" fill="#E0AAFF">.claude/review/</text>
 
   <line x1="454" y1="868" x2="431" y2="868" stroke="#ADB5BD" stroke-width="2" fill="none"/>
   <polygon points="431,862 420,868 431,874" fill="#ADB5BD"/>
 
   <rect x="250" y="826" width="170" height="84" rx="6" fill="#5A189A" stroke="#240046" stroke-width="2"/>
-  <text x="264" y="848" font-size="13" font-weight="700" fill="#E0AAFF">/review-changes</text>
-  <text x="264" y="868" font-size="13" font-weight="700" fill="#E0AAFF">/secret-scan</text>
-  <text x="264" y="886" font-size="13" fill="#E0AAFF">その後マージ</text>
+  <text x="264" y="848" font-size="13" font-weight="700" fill="#E0AAFF">独立レビュー</text>
+  <text x="264" y="868" font-size="13" font-weight="700" fill="#E0AAFF">読み取り専用の担当者</text>
+  <text x="264" y="886" font-size="13" fill="#E0AAFF">人がマージする</text>
 
   <line x1="246" y1="868" x2="223" y2="868" stroke="#ADB5BD" stroke-width="2" fill="none"/>
   <polygon points="223,862 212,868 223,874" fill="#ADB5BD"/>
@@ -189,7 +189,7 @@
 
   <!-- the safety property -->
   <rect x="24" y="1058" width="832" height="44" rx="8" fill="#2D6A4F" stroke="#081C15" stroke-width="2"/>
-  <text x="440" y="1085" font-size="14" font-weight="700" fill="#D8F3DC" text-anchor="middle">ループはどのモデル階層でも同じ - ゲートは判断力ではなくシェルスクリプトだから。</text>
+  <text x="440" y="1085" font-size="14" font-weight="700" fill="#D8F3DC" text-anchor="middle">スタック別ゲートは任意（質問 12b、既定は「いいえ」）。正常時に通り、欠陥を仕込むと失敗することを確認する。</text>
 
   <!-- legend -->
   <rect x="24" y="1118" width="16" height="16" rx="3" fill="#2D6A4F" stroke="#081C15" stroke-width="2"/>
