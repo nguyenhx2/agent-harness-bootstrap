@@ -547,6 +547,15 @@ def as_bytes(tok: str) -> int:
     return int(tok.replace(",", ""))
 
 
+def live_part(text: str, historical: bool) -> str:
+    """What the byte figures are compared in. A CHANGELOG's released entries state what THAT release
+    loaded, so only its newest entry is live; every other file is live in full."""
+    if not historical:
+        return text
+    heads = [m.start() for m in re.finditer(r"^## \[", text, re.M)]
+    return text[:heads[1]] if len(heads) > 1 else text
+
+
 def self_test(c: dict[str, int]) -> list[str]:
     """A pattern that matches nothing looks identical to a pattern that finds no problems: green,
     and useless. One of these was dead for its whole life. So every pattern must prove it can still
@@ -650,6 +659,11 @@ def self_test(c: dict[str, int]) -> list[str]:
         probe = lines[name].format(**c)
         if not re.search(pat, probe, re.I):
             dead.append(f"{name}: pattern never matches, so it can never fail")
+    # A CHANGELOG's released figure must not be compared with today's, and its newest entry must be.
+    log = "## [2.0.0]\nnew\n\n## [1.0.0]\nold\n"
+    if live_part(log, True).count("new") != 1 or "old" in live_part(log, True) \
+            or "old" not in live_part(log, False):
+        dead.append("live_part: a released CHANGELOG entry is checked, or the newest one is not")
     return dead
 
 
@@ -967,7 +981,7 @@ def main() -> int:
                     print(f"    MISMATCH  {rel}:{line}  {name}: says {got}, reality is {c[key]}")
                     bad += 1
         for name, pat, key in BYTE_CHECKS:
-            for m in re.finditer(pat, text):
+            for m in re.finditer(pat, live_part(text, historical)):
                 got = as_bytes(next(g for g in m.groups() if g))
                 if got != c[key]:
                     line = text[:m.start()].count("\n") + 1

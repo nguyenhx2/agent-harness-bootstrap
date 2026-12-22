@@ -1,17 +1,18 @@
 ---
-# {{SOURCE_GLOBS}} expands to one quoted glob per line, e.g. "src/**/*.{ts,tsx}"
 # {{DEP_MANIFEST_GLOBS}} expands to the dependency manifests and lockfiles, e.g. "package.json",
-# "package-lock.json", "pyproject.toml", "go.mod", "Cargo.toml"
+# "package-lock.json", "pyproject.toml", "go.mod", "Cargo.toml". Writing source does not load this
+# file: the write-time half (provenance, licence headers) is in code-quality.md, and the reviewer
+# runs "The check on a diff" below on every branch.
 paths:
-  - {{SOURCE_GLOBS}}
   - {{DEP_MANIFEST_GLOBS}}
 ---
 
 # Intellectual property
 
-Applies when adding a dependency or writing source. Severity comes from the shared model in
-code-quality.md; the output contract there applies here too. This file is about what the org is
-allowed to SHIP - licence obligations, provenance, and ownership. security-privacy.md is about what
+Applies when adding a dependency, and to every review. Severity comes from the shared model in
+`.claude/review/code-quality-review.md`; the output contract there applies here too. This file is
+about what the org is allowed to SHIP - licence obligations, provenance, and ownership.
+security-privacy.md is about what
 must not leak; model-policy.md is about where data may be processed.
 
 An IP defect does not fail a test, does not slow anything down, and does not show up in a scanner

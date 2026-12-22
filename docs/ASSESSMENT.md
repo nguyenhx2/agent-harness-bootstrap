@@ -183,7 +183,7 @@ and fails past a drift threshold. Not the bootstrap itself, which must not need 
    `claude -p` and fixed the four holes that only showed up there. The eval now runs the `ps1`
    flavour under the same Windows PowerShell the settings call, and `.sh` hooks through Git Bash.
 3. **The harness is cheap to carry.** Measured against the predecessor skill:
-   bytes the model must write -90%, and 79% of rule content kept out of the default session.
+   bytes the model must write -90%, and 66% of rule content kept out of the default session.
    Read-path figures are in `benchmark/RESULTS.md`.
 4. **Cost is a decision.** Every seat carries an explicit `model:` and `effort:`. The default roster
    spends more than sonnet-only on Opus review gates. That is a stated bet, and the cost table lets
