@@ -123,10 +123,12 @@ fn hard_protected_items_refuse() {
         ("rule", "security-privacy"),
         ("rule", "agent-guardrails"),
         ("command", "review-changes"),
+        ("command", "spec-lock"),
         // the seats the harness is built around are HARD too: only the
         // orchestrator spawns, and the review seats are the code-review gate
         ("agent", "orchestrator"),
         ("agent", "code-reviewer"),
+        ("agent", "checker"),
     ] {
         let e = toggle::toggle(&root, kind, name, false, "", false, "").unwrap_err();
         assert_eq!(e.code, 403, "{kind}/{name} must refuse with 403");

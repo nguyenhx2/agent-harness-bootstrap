@@ -6,7 +6,7 @@ Two halves:
 
   matrix    Scaffold a harness for each flag combination in COMBOS - the purpose profiles
             (purpose_code / research / strategy / docs) crossed with hooks_strict, long, db, tests
-            and solo_review, on both hook flavors - and validate each one with the checker the
+            and the roster flags (solo_review, split_review, team_pack), on both hook flavors - and validate each one with the checker the
             harness itself ships, `harness-bootstrap/assets/scripts/harness-check.py --stage
             scaffold`. A flag combination nobody scaffolds by hand is exactly where a command that
             names an unfielded seat, or a tier row for a seat that does not exist, hides. Every
@@ -64,9 +64,16 @@ EXCLUDED = {
 # (name, flags). The OS flag is added per flavor.
 COMBOS = (
     ("code-min", []),
-    ("code-full", ["purpose_code", "hooks_strict", "long", "db", "db_engineer", "db_seeder",
+    ("code-full", ["purpose_code", "team_pack", "hooks_strict", "long", "db", "db_engineer", "db_seeder",
                    "tests", "unit", "e2e", "merge_gate"]),
+    # The default roster is one reviewer; `team_pack` adds the previous seats, `split_review` is
+    # the two-reviewer gate without them.
+    ("code-lean", ["purpose_code", "hooks_strict", "long", "db", "db_engineer", "db_seeder",
+                   "tests", "unit", "e2e", "tdd", "ddd", "ai", "ui"]),
+    ("code-split", ["purpose_code", "split_review", "db", "tests", "unit"]),
     ("code-solo", ["purpose_code", "solo_review", "tests", "unit"]),
+    ("code-pack-solo", ["purpose_code", "team_pack", "solo_review", "tests", "unit"]),
+    ("noncode-pack", ["purpose_research", "purpose_docs", "team_pack"]),
     ("research", ["purpose_research"]),
     ("strategy", ["purpose_strategy", "long"]),
     ("docs", ["purpose_docs", "hooks_strict"]),

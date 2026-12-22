@@ -22,7 +22,7 @@ is complete - not after each step.
    | security review | auth, payment, personal data, secrets, input parsing, data handling, AI tool calls, dependencies, infrastructure, hooks | {{#IF_SOLO_REVIEW}}`reviewer`{{/IF_SOLO_REVIEW}}{{^IF_SOLO_REVIEW}}`security-reviewer`{{/IF_SOLO_REVIEW}} |
 {{#IF_TESTS}}   | the full suite, once (`--pr`: this is the PR gate) | behavior: code or schema, not docs or config | - |
    | end to end | a critical flow named in `.claude/verify-map.json` | - |
-{{/IF_TESTS}}   | spec check | a linked task, or a spec | `spec-guardian` |
+{{/IF_TESTS}}   | spec check | a linked task, or a spec | {{#IF_TEAM_PACK}}`spec-guardian`{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}{{#IF_SOLO_REVIEW}}`reviewer`{{/IF_SOLO_REVIEW}}{{^IF_SOLO_REVIEW}}`code-reviewer`{{/IF_SOLO_REVIEW}}, criterion by criterion{{/IF_TEAM_PACK}} |
 {{/IF_PURPOSE_CODE}}{{#IF_CHECKER}}   | content check | prose whose claims changed - wording, numbers, sources, links, negations; a typo-class edit (spelling, punctuation, reflow) needs none | `checker` |
 {{/IF_CHECKER}}
    {{#IF_PURPOSE_CODE}}Docs and config changes need the secret scan and nothing else{{#IF_CHECKER}}, unless their claims
@@ -37,7 +37,7 @@ is complete - not after each step.
      subjects (`git log origin/{{DEFAULT_BRANCH}}..HEAD --format=%s`) against Conventional Commits.
    - security review: Dispatch `security-reviewer` - secret handling, sensitive data, guardrails,
      the security non-functional requirements in `docs/specs/`.
-{{/IF_SOLO_REVIEW}}   - spec check: Dispatch `spec-guardian` - the acceptance criteria of the linked FR and task.
+{{/IF_SOLO_REVIEW}}   - spec check: {{#IF_TEAM_PACK}}Dispatch `spec-guardian`{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}{{#IF_SOLO_REVIEW}}`reviewer`{{/IF_SOLO_REVIEW}}{{^IF_SOLO_REVIEW}}`code-reviewer`{{/IF_SOLO_REVIEW}}, criterion by criterion, in the same dispatch{{/IF_TEAM_PACK}} - the acceptance criteria of the linked FR and task.
 {{/IF_PURPOSE_CODE}}{{#IF_CHECKER}}   - content check{{^IF_PURPOSE_CODE}}, or a spec check for a linked task{{/IF_PURPOSE_CODE}}: Dispatch `checker` - the changed
      claims against their sources, the reasoning, and the task's acceptance criteria.
 {{/IF_CHECKER}}
@@ -52,7 +52,7 @@ is complete - not after each step.
    session-log row - or `verify-plan.py --record <gate> --result pass|fail` when there is no
    task. A gate counts as passed only when that row exists.
 
-`guard-agent-spawn` enforces the same ledger at dispatch: it refuses a review seat{{#IF_TESTS}} or `qa-test`{{/IF_TESTS}}
+`guard-agent-spawn` enforces the same ledger at dispatch: it refuses a review seat{{#IF_TEAM_PACK}}{{#IF_TESTS}} or `qa-test`{{/IF_TESTS}}{{/IF_TEAM_PACK}}
 on content that already passed, a seat dispatched twice on the same content with no result
 recorded, a third review round on the same files, an identical brief with no code change
 since, and a dispatch past the task's budget. A block is the answer, not an obstacle: cite the

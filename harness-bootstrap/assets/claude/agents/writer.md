@@ -1,6 +1,6 @@
 ---
 name: writer
-description: Writes and edits this repository's documentation - new pages, restructures, corrections, style passes - from a stated source of truth. Use for any change to the documentation set.{{#IF_PURPOSE_CODE}} Not for specs or PRDs - that is ba-analyst.{{/IF_PURPOSE_CODE}} Not for judging a finished page - that is checker.
+description: Writes and edits this repository's documentation - new pages, restructures, corrections, style passes - from a stated source of truth. Use for any change to the documentation set.{{#IF_PURPOSE_CODE}} Not for specs or PRDs{{#IF_TEAM_PACK}} - that is ba-analyst{{/IF_TEAM_PACK}}.{{/IF_PURPOSE_CODE}} Not for judging a finished page - that is checker.
 tools: Read, Write, Edit, Grep, Glob
 model: sonnet
 effort: medium

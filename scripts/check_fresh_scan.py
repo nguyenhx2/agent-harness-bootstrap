@@ -2,7 +2,7 @@
 """`harness-view scan` must understand the harness this repo ships today.
 
 The scanner's golden files hold fixed trees. This gate scaffolds a fresh harness from the current
-assets, once per hook flavor, scans it, and compares the graph with the files on disk: every active
+assets, once per hook flavor with and without the team pack, scans it, and compares the graph with the files on disk: every active
 agent, rule, command and hook script is a node, every edge joins two nodes (a `runs` edge to a script
 that is not installed may dangle, SCHEMA.md), and at least one hook is wired. `assess` must also
 have nothing to report: a repository should not start out marked down for what was generated here. A new asset shape the scanner cannot read fails here instead of in a user's window.
@@ -112,9 +112,15 @@ def main() -> int:
     spec.loader.exec_module(ev)
     failed = False
     with tempfile.TemporaryDirectory() as tmp:
-        for flavor in ("sh", "ps1"):
-            target, vf = pathlib.Path(tmp) / flavor, pathlib.Path(tmp) / f"{flavor}.json"
-            vf.write_text(json.dumps(ev.base_vars(flavor)), encoding="utf-8")
+        # The eval's vars install the team pack; most users get the lean roster, so scan both.
+        for flavor, lean in (("sh", False), ("ps1", False), ("sh", True), ("ps1", True)):
+            name = f"{flavor}, lean" if lean else flavor
+            target = pathlib.Path(tmp) / name.replace(", ", "-")
+            vf = target.with_suffix(".json")
+            v = ev.base_vars(flavor)
+            if lean:
+                v["flags"] = [f for f in v["flags"] if f != "team_pack"]
+            vf.write_text(json.dumps(v), encoding="utf-8")
             run(sys.executable, str(SCAFFOLD), "--target", str(target), "--vars", str(vf))
             run(str(exe.resolve()), "scan", str(target))
             graph = json.loads((target / GRAPH).read_text(encoding="utf-8"))
@@ -122,9 +128,9 @@ def main() -> int:
             found = problems(graph, disk) + marked_down(
                 json.loads(run(str(exe.resolve()), "assess", str(target), "--json")))
             for f in found:
-                print(f"  FAIL  fresh scaffold ({flavor}): {f}")
+                print(f"  FAIL  fresh scaffold ({name}): {f}")
             if not found:
-                print(f"  ok    fresh scaffold ({flavor}): "
+                print(f"  ok    fresh scaffold ({name}): "
                       + ", ".join(f"{len(v)} {k}s" for k, v in disk.items())
                       + f" in the graph, {len(graph['edges'])} edges, nothing to report")
             failed |= bool(found)

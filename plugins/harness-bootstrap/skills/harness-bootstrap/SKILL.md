@@ -9,8 +9,9 @@ allowed-tools: Bash(python:*), Bash(python3:*), Bash(git:*), Read, Write, Edit, 
 
 Installs the standard operating harness: one main session that does the work, rules and module
 files that load only when relevant, read-only reviewers that gate the risky changes, hooks that
-fire, and a task board that survives context compaction. Writing seats and the orchestrator are
-installed but opt-in - a single agent loop is the default for every change inside one repository.
+fire, and a task board that survives context compaction. The orchestrator
+and the writing seats are an opt-in pack - a single agent loop is the default for every change inside
+one repository.
 
 **The assets are real files.** `scripts/scaffold.py` installs everything under `assets/`. Your job is
 the decisions - roster, scope, variables - never retyping hooks or commands. Read each reference
@@ -45,7 +46,8 @@ kept, modified, and the roster with each seat's model and effort - and get confi
 writing anything.
 
 **2. Pick the roster** - [`reference/roster.md`](reference/roster.md): purpose profiles, presets
-and the allocation table; [`reference/roster-detail.md`](reference/roster-detail.md) only to change a
+and the allocation table. A code repo gets one `reviewer` unless the user opts into `team_pack` or
+`split_review`; [`reference/roster-detail.md`](reference/roster-detail.md) only to change a
 seat's frontmatter, with `merge_gate`, or to grow the roster. Every seat gets an explicit `model:`, `effort:`,
 `tools:` and `maxTurns:`; unset `model:` silently bills mechanical work at the caller's tier. Read
 [`reference/cost-model.md`](reference/cost-model.md) only before deviating from the table.
@@ -72,18 +74,19 @@ python scripts/scaffold.py --target <repo> --vars vars.json
 {
   "vars":  { "PROJECT_NAME": "...", "DEFAULT_BRANCH": "main", "PR_OR_MR": "PR", "...": "..." },
   "flags": ["posix", "ui", "db", "ai", "ddd"],
-  "modules": [{"path": "src/billing", "owner": "billing-dev", "invariants": "- amounts are integer cents"}]
+  "modules": [{"path": "src/billing", "invariants": "- amounts are integer cents"}]
 }
 ```
 
 Flags gate conditional assets and blocks: exactly one of `windows` / `posix`; the purposes
 `purpose_code`, `purpose_research`, `purpose_strategy`, `purpose_docs` (none means `purpose_code`);
 then `ui`, `db`, `db_engineer`, `db_seeder`, `ai`, `audit`, `tdd`, `ddd`, `light`, `unit`, `e2e`,
-`tests`, `deploy_ask`, `long`, `solo_review`, `merge_gate`, `hooks_strict`, `terse`, `rtk`, `pr_cli`,
-`gh_sync`, `gh_sync_ci`, `ci`, `ci_github`, `ci_gitlab`, `ci_deploy`, `ci_ts`, `ci_py`, `ci_go`, `ci_rust`,
-`target_cursor`, `target_codex`, `mixed_os`. What each one ships is in intake's vars
-table. The scaffolder refuses code-only flags without `purpose_code`, `gh_sync` without `pr_cli` on
-GitHub, `gh_sync_ci` without `gh_sync`, a `ci_*` flag without `ci`, and derives `checker` itself.
+`tests`, `deploy_ask`, `long`, `team_pack`, `split_review`, `solo_review`, `merge_gate`,
+`hooks_strict`, `terse`, `rtk`, `pr_cli`, `gh_sync`, `gh_sync_ci`, `ci`, `ci_github`, `ci_gitlab`,
+`ci_deploy`, `ci_ts`, `ci_py`, `ci_go`, `ci_rust`, `target_cursor`, `target_codex`, `mixed_os`.
+What each one ships is in intake's vars table. The scaffolder refuses code-only flags without
+`purpose_code`, `gh_sync` without `pr_cli` on GitHub, `gh_sync_ci` without `gh_sync`, a `ci_*` flag
+without `ci`, `merge_gate` without `team_pack`, and derives `checker` itself.
 
 Each `modules` entry renders a module `CLAUDE.md` (owner, scope, local invariants, commands; 40 lines
 at most), loaded only when files there are read. Put module- and path-specific guidance there or in
@@ -99,7 +102,7 @@ copy the assets and substitute by hand, say so, and fix Python.
   owner. They live there once. The routing table says who owns an area - the main session reads
   that module's `CLAUDE.md` and does the work. Adapt the Guarded tier row to this project's real
   irreversible surfaces.
-- Each dev agent's **scope**, from real paths. `dev-agent.md` is copied per domain by hand, so
+- With `team_pack`, each dev agent's **scope**, from real paths. `dev-agent.md` is copied per domain by hand, so
   resolve its `{{#IF_...}}` blocks yourself.
 - The rules the scaffolder never ships - `tech-stack.md`, `coding-standards.md`, `git-workflow.md` -
   from the analysis, never invented; and this project's entities in the shipped `data-model.md`.
@@ -150,7 +153,7 @@ What `harness-check.py` cannot decide:
 - [ ] The deny list is adapted to the stack found (force push, `rm -rf`, prod deploy, secret reads,
       DB reset). Prefix matches are a speed bump; the hooks are the gate.
 - [ ] Hook flavor and settings registration match the detected OS; `.claude/.gitignore` exists.
-- [ ] Seats that need env values (devops, db, qa) use `.claude/scripts/env-read.py`, never `cat`.
+- [ ] Whoever needs env values (the main session, a db or qa seat) uses `.claude/scripts/env-read.py`, never `cat`.
       `.env.example` holds placeholders only.
 - [ ] `model-policy.md` has no `{{MODEL_*}}` left and a class with no approved model reads as an
       explicit STOP; `{{DATA_RESIDENCY}}` is answered in `model-tiers.md`; every Confidential+ provider has a retention

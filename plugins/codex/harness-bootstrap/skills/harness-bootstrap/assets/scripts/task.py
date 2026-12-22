@@ -289,9 +289,16 @@ def set_log_rows(text: str, rows: list[str]) -> str:
     return text[:span[0]] + "\n".join(new) + text[span[1]:]
 
 
-def append_log(board: Board, path: pathlib.Path, text: str, who: str, what: str,
+def default_who(board: Board) -> str:
+    """Who writes a row nobody signed: the seat that drives the board, if it is installed."""
+    seat = board.root / ".claude" / "agents" / "orchestrator.md"
+    return "orchestrator" if seat.is_file() else "main session"
+
+
+def append_log(board: Board, path: pathlib.Path, text: str, who: str | None, what: str,
                result: str) -> str:
     rows, _, _ = log_rows(text)
+    who = who or default_who(board)
     rows.append(f"| {today()} | {cell(who)} | {cell(what)} | {cell(result)} |")
     pointer = [r for r in rows if POINTER_MARK in r]
     rest = [r for r in rows if POINTER_MARK not in r]
@@ -891,7 +898,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="cmd")
 
     def who(sp):
-        sp.add_argument("--who", default="orchestrator", help="the agent writing the row")
+        sp.add_argument("--who", default=None,
+                        help="who writes the row (default: orchestrator where that seat is "
+                             "installed, otherwise main session)")
 
     s = sub.add_parser("new")
     s.add_argument("title")

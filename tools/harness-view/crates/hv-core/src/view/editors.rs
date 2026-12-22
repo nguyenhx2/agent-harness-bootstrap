@@ -228,10 +228,12 @@ pub const HARD: &[(&str, &str)] = &[
     ("rule", "security-privacy"),
     ("rule", "agent-guardrails"),
     ("command", "review-changes"),
+    ("command", "spec-lock"),
     ("agent", "orchestrator"),
     ("agent", "code-reviewer"),
     ("agent", "security-reviewer"),
     ("agent", "reviewer"),
+    ("agent", "checker"),
     ("agent", "spec-guardian"),
 ];
 

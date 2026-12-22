@@ -35,19 +35,20 @@ Procedure:
 {{/IF_PLUGIN}}
 Safety tiers the script enforces (do not try to route around them):
 
-- **HARD** (`protect-secrets`, `guard-agent-spawn`, `security-privacy`, `agent-guardrails`,
-  `review-changes`): the script exits 2 unless `--confirm "disable <name>"` carries that exact
-  phrase. Relay the phrase ONLY if the user typed it themselves in this conversation - never
+- **HARD** (`protect-secrets`, `guard-agent-spawn`, `protect-harness`, `security-privacy`,
+  `agent-guardrails`, `review-changes`, `spec-lock`): the script exits 2 unless
+  `--confirm "disable <name>"` carries that exact phrase. Relay the phrase ONLY if the user typed it themselves in this conversation - never
   compose it for them, never paraphrase it into the flag.
 - **SOFT** (`guard-main-commit`, `check-commit-msg`, `protect-adr`, `ai-governance`): pass
   `--yes` only after the user explicitly confirmed.
 {{^IF_PLUGIN}}- **Agents** park like anything else, but every seat is at least SOFT - the `AGENTS.md`
   routing table still lists it, so a parked seat leaves a dispatch pointing at nothing. Fix the
-  routing row in the same change. `orchestrator` and the review seats
-  ({{#IF_PURPOSE_CODE}}`code-reviewer`, `security-reviewer`, `reviewer`, `spec-guardian`{{/IF_PURPOSE_CODE}}{{#IF_CHECKER}}{{#IF_PURPOSE_CODE}}, {{/IF_PURPOSE_CODE}}`checker`{{/IF_CHECKER}}) are HARD: only the orchestrator spawns, and the review
-  seats ARE the review gate. Parking a seat is reversible; ADDING or RETIRING one
+  routing row in the same change. {{#IF_TEAM_PACK}}`orchestrator` and the review seats{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}The review seats{{/IF_TEAM_PACK}}
+  ({{#IF_PURPOSE_CODE}}{{#IF_TEAM_PACK}}`code-reviewer`, `security-reviewer`, `reviewer`, `spec-guardian`{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}{{#IF_SOLO_REVIEW}}`reviewer`{{/IF_SOLO_REVIEW}}{{^IF_SOLO_REVIEW}}`code-reviewer`, `security-reviewer`{{/IF_SOLO_REVIEW}}{{/IF_TEAM_PACK}}{{/IF_PURPOSE_CODE}}{{#IF_CHECKER}}{{#IF_PURPOSE_CODE}}, {{/IF_PURPOSE_CODE}}`checker`{{/IF_CHECKER}}) are HARD: {{#IF_TEAM_PACK}}only the orchestrator spawns, and the review
+  seats ARE the review gate.{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}the review
+  seats ARE the review gate.{{/IF_TEAM_PACK}} Parking a seat is reversible; ADDING or RETIRING one
   is still `/harness-update`.
-{{/IF_PLUGIN}}{{#IF_PLUGIN}}- **Agents** park like anything else, but every seat is at least SOFT: the orchestrator's routing
+{{/IF_PLUGIN}}{{#IF_PLUGIN}}- **Agents** park like anything else, but every seat is at least SOFT: the `AGENTS.md` routing
   table still lists it, so fix the routing row in the same change. `orchestrator` and the reviewer
   seats (`code-reviewer`, `security-reviewer`, `reviewer`, `spec-guardian`) are HARD. Parking is
   reversible; ADDING or RETIRING a seat is still `/harness-bootstrap:harness-update`, and tool

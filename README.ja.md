@@ -134,7 +134,7 @@ Codex、Cursor、VS Code、Copilot、Kiro は [`docs/PLUGIN.ja.md`](docs/PLUGIN.
 | 仕組み | 何をするか | 場所 |
 |---|---|---|
 | 目的プロファイル | 最初の質問は、リポジトリが*何のため*にあるか: コード、調査、戦略、ドキュメント、またはその組み合わせ。目的ごとに席とレビューが決まる。非コードの作業には `researcher`、`strategist`、`writer` と、読み取り専用の `checker` | [`roster.md`](harness-bootstrap/reference/roster.md#purpose-profiles---which-seats-a-repo-gets) |
-| 根拠に基づく規模 | ロースターは契約と実在するモジュールから導かれる。実在するモジュールごとに dev 席が一つ。一回の構築で入るのは 18 席のうち 3〜17 席で、既定で全部ということはない | [Tailored Build](docs/wiki/Tailored-Build-ja.md) |
+| 根拠に基づく規模 | コードのリポジトリに入るのは読み取り専用の `reviewer` 1 席。オーケストレーター、dev 席などの専門席はオプトインのチームパックにある。一回の構築で入るのは 18 席のうち 1〜17 席で、既定で全部ということはない | [Tailored Build](docs/wiki/Tailored-Build-ja.md) |
 | 回答済みの質問票 | 既存リポジトリでは先にコードベース解析が走り、答えられる項目はすべて埋まった状態で出てくる。入力するのではなく、確認するだけ。選択式の質問は多くて二回のまとめ聞きに収まる | [`intake.md`](harness-bootstrap/reference/intake.md)、[`QUESTIONNAIRES.ja.md`](docs/QUESTIONNAIRES.ja.md) |
 | モジュールごとの `CLAUDE.md` | 各モジュールに担当席、範囲、不変条件を書いた専用ファイル (40 行以内)。エージェントがそこを読むときにだけ読み込まれる | [`SKILL.md`](harness-bootstrap/SKILL.md) のステップ 4 |
 
@@ -173,7 +173,7 @@ Codex、Cursor、VS Code、Copilot、Kiro は [`docs/PLUGIN.ja.md`](docs/PLUGIN.
 | Guarded | スキーマ、認証、お金、公開契約、マイグレーション、デプロイ、個人データ | テストと独立した読み取り専用のレビュー。必須 |
 
 どのティアでもメインセッションが作業します。サブエージェントを使うのは、独立したレビュアー、要約だけを返す大きな
-読み取り、互いに独立した並列のバッチです。オーケストレーターは、利用者が求めたときだけ、複数のドメインや
+読み取り、互いに独立した並列のバッチです。オーケストレーターはオプトインのチームパックに入っていて、利用者が求めたときだけ、複数のドメインや
 リポジトリにまたがるミッションのために動きます。
 
 `task.py` はタスクのファイル、フォルダ、ボードの行を一つのコマンドで動かし、`task.py checkpoint` は

@@ -3,7 +3,7 @@
 ## Task files are the source of truth
 
 This covers registered work - {{#IF_PURPOSE_CODE}}an FR through `/implement-fr`, {{/IF_PURPOSE_CODE}}work that must survive a compacted
-session, a mission the orchestrator runs, and anything the user asked to track. Other work, at any
+session, {{#IF_TEAM_PACK}}a mission the orchestrator runs, {{/IF_TEAM_PACK}}and anything the user asked to track. Other work, at any
 tier of the `AGENTS.md` table, has no task file: its record is the commit, the gate results and the
 report.
 

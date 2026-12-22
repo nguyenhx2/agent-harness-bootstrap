@@ -96,9 +96,9 @@ def roster_counts() -> dict[frozenset, int]:
 
     Only flag sets the scaffolder would accept are counted, and each is counted as the scaffolder
     acts on it: `validate_flags` refuses a contradictory set (a code-only flag with no code
-    purpose, `unit` without `tests`), and `effective_flags` adds the default purpose and the
-    derived `checker`. Counting raw combinations reported a one-seat minimum - the empty set with
-    no purpose at all, which no real run can produce.
+    purpose, `unit` without `tests`), and `effective_flags` adds the default purpose, the derived
+    `checker` and the merged reviewer. Counting raw combinations would report a zero-seat
+    minimum - the empty set with no purpose at all, which no real run can produce.
     """
     import itertools
 
@@ -160,18 +160,23 @@ def flag_sync() -> list[str]:
     skill = (ROOT / "harness-bootstrap/SKILL.md").read_text(encoding="utf-8")
     intake = (ROOT / "harness-bootstrap/reference/intake.md").read_text(encoding="utf-8")
 
-    def window(text: str, anchor: str, span: int) -> str:
+    def window(text: str, anchor: str, span: int, end: str = "") -> str:
         # Asides in parentheses are dropped: "(needs ci)" beside another flag is not `ci` on the
         # list, and it used to stand in for a flag that had gone missing from it.
+        # `end` closes the list where the prose after it names flags again.
         i = text.find(anchor)
-        return re.sub(r"\([^()]*\)", "", text[i:i + span]) if i != -1 else ""
+        if i == -1:
+            return ""
+        found = text[i:i + span]
+        return re.sub(r"\([^()]*\)", "", found.split(end)[0] if end else found)
 
     # Each source states the set once, in its own shape. Search the enumeration rather than the
     # whole file: a flag mentioned in passing elsewhere is not the same as being on the list.
     sources = {
-        "manifest.json _comment": window(comment, "Flags:", 800),
-        "SKILL.md": window(skill, "Flags gate conditional assets", 700),
-        "intake.md": window(intake, "Flags are exactly:", 520),
+        "manifest.json _comment": window(comment, "Flags:", 1000),
+        "SKILL.md": window(skill, "Flags gate conditional assets", 800,
+                           end="The scaffolder refuses"),
+        "intake.md": window(intake, "Flags are exactly:", 600),
     }
 
     problems = []
@@ -643,9 +648,9 @@ def self_test(c: dict[str, int]) -> list[str]:
         lines["media " + n] = probe
     dead = []
     # roster_range is a computation, not a pattern, so it proves itself differently: every purpose
-    # a real run can scaffold fields at least one working seat beside the orchestrator. A minimum
-    # of 1 means it counted a flag set the scaffolder refuses or never produces.
-    if c["roster_min"] < 2:
+    # a real run can scaffold fields at least one seat, the independent check of its work. A
+    # minimum of 0 means it counted a flag set the scaffolder refuses or never produces.
+    if c["roster_min"] < 1:
         dead.append(f"roster_range: minimum {c['roster_min']} counts a flag set no real run "
                     "produces - it must expand flags the way scaffold.py does")
     sys.path.insert(0, str(ROOT / "harness-bootstrap" / "scripts"))

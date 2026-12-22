@@ -55,10 +55,10 @@ Procedure:
 
 How agents use it:
 
-- The **orchestrator** reads the target module's row before dispatch: its "Used by" list is the
-  blast radius the brief names and the review includes.
-- A **dev agent** does not need to read it: the hook speaks up when an edit crosses a line the map
-  does not list, and the agent then stops and reports instead of shipping the edge.
+- **Before a change to a module**, read its row: its "Used by" list is the blast radius the change
+  checks and the review brief names.
+- **While editing** there is no need to read it: the hook speaks up when an edit crosses a line the
+  map does not list. Stop there and settle the edge instead of shipping it.
 - `/harness-bootstrap:board-audit` treats a failing `--check` as a finding.
 
 Limits, stated honestly: edges are static imports resolved to repo paths - relative paths,

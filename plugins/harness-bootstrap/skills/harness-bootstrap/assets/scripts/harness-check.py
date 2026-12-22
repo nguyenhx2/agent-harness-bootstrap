@@ -107,7 +107,7 @@ CATALOG_COMMANDS = (
     "agent-permissions", "board-audit", "board-sync", "brainstorm", "code-graph", "db-migration", "deploy",
     "docs-graph", "gates", "harness-toggle", "harness-tune", "harness-update", "implement-fr",
     "new-adr", "new-skill", "new-spec-section", "new-task", "review-changes", "scaffold-feature",
-    "secret-scan", "security-scan", "seed-db", "skill-wire", "sync-context", "task-resume",
+    "secret-scan", "security-scan", "seed-db", "skill-wire", "spec-lock", "sync-context", "task-resume",
     "test", "triage-findings",
 )
 # Claude Code's tool names (references/models-and-tools.json in the skill repo, checked against
@@ -711,12 +711,13 @@ def check_purpose(h: Harness, out: list[Finding]) -> None:
             out.append(Finding("purpose", where, None,
                                "a code harness without its review gate: neither the "
                                "code-reviewer + security-reviewer pair nor the merged reviewer",
-                               "field the review gate (solo_review picks the merged reviewer)"))
+                               "field the review gate: reviewer (the default), or the pair "
+                               "(split_review)"))
         if "reviewer" in seats and seats & {"code-reviewer", "security-reviewer"}:
             out.append(Finding("purpose", f"{where}reviewer.md", 1,
                                "both the merged reviewer and the split reviewers are fielded - "
                                "two review gates disagree about who signs off",
-                               "keep one: reviewer (solo_review) or the split pair"))
+                               "keep one: reviewer (solo_review) or the pair (split_review)"))
     # `long` fields the strategist in a code harness too, so on its own it signals a strategy
     # purpose only where there is no code purpose to explain it.
     noncode = docs or research or (strategy and not code)

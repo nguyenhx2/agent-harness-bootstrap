@@ -355,8 +355,8 @@ roster change and goes through `/harness-bootstrap:harness-update`.
 
 Safety model, in two tiers:
 
-**HARD** - the `protect-secrets` and `guard-agent-spawn` hooks, the
-`security-privacy` and `agent-guardrails` rules, the `/review-changes` command,
+**HARD** - the `protect-secrets`, `guard-agent-spawn` and `protect-harness` hooks, the
+`security-privacy` and `agent-guardrails` rules, the `/review-changes` and `/spec-lock` commands,
 and the `orchestrator`, `code-reviewer`, `security-reviewer`, `reviewer` and
 `spec-guardian` seats. Refused unless the operation carries
 `confirm_hard` holding the literal phrase `disable <name>`. The app prompts for

@@ -110,7 +110,7 @@ their own extra field.
 4. **Severity** from the shared model, with the consequence that justifies it.
 5. **Suggested direction**: one line pointing at the fix ("extract the formula into one module and
    import it from both callers") - **NOT a patch**. A reviewer's diff is likely wrong about context
-   it cannot see, invites rubber-stamping, and blurs reviewing into authoring. The owning dev agent
+   it cannot see, invites rubber-stamping, and blurs reviewing into authoring. {{#IF_TEAM_PACK}}The owning dev agent{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}The authoring session{{/IF_TEAM_PACK}}
    implements it.
 
 No finding without a location. No severity without a consequence. No patch, ever.

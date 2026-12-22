@@ -67,7 +67,7 @@ only for gaps. Free text (identity, commit identity, governance) stays in chat.
 
 | Call | Questions |
 |---|---|
-| 1 - the shape | Purpose, team shape (Lean / Standard / Long-running / High-throughput), hook strictness, verification appetite |
+| 1 - the shape | Purpose, team shape (Lean / Split review / Long-running / Team pack), hook strictness, verification appetite |
 | 2 - policy | Deployment rights, methodology (DDD / TDD / both / Lightweight), skills to wire, effort profile |
 | 3 - only if needed | What detection could not settle: DB seats, data sensitivity, optional add-ons |
 
@@ -121,7 +121,7 @@ The questions are numbered Q1-Q27 in `intake.md`, grouped into batches:
 | A - identity | Name, domain, docs language, whether specs exist, target AI tools | Sets the vocabulary of every file. No specs means a handoff to `spec-builder`, carrying the purpose flags. The target-tools answer is recorded (`target_cursor`, `target_codex`), so `/harness-update` re-ports without asking again |
 | B - stack | Language and framework, DB and ORM, integrations and their fallback, product locales, authorization and tenancy, environments, dev OS | Decides which rules load, the `db` flag, and whether the Windows or POSIX hooks fire |
 | C - git and CI | Platform and CLI, commit identity, bots with merge rights, default branch, commit scopes | Feeds `guard-main-commit` and the PR/MR wording. An unflagged auto-merge bot bypasses the review gate |
-| D - quality and safety | Team shape, testing, methodology, data sensitivity and compliance regime, effort profile, history detail, operations posture, deploy rights | Sets roster size, whether `qa-test` and `/test` ship, guardrail strictness, and whether deploy sits in `deny` or `ask` |
+| D - quality and safety | Team shape, testing, methodology, data sensitivity and compliance regime, effort profile, history detail, operations posture, deploy rights | Sets roster size, whether `/test` ships (and `qa-test`, with the team pack), guardrail strictness, and whether deploy sits in `deny` or `ask` |
 | E - DB operations | DB seats, seed policy, the real destructive DB command | Turns the reset command into a `permissions.deny` entry instead of a guess |
 | F - branding | Brand assets, icon policy, accessibility target | Feeds `rules/frontend.md` |
 | G - audit mode | Repos in scope, standards, scanner strategy | Bounds a read-only control plane. Never express |

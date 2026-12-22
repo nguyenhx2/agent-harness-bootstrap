@@ -161,7 +161,7 @@ and reports `WHAT | WHERE | SUGGESTED ACTION`, ending with `BOARD CLEAN` or a fi
 Next: reconcile TASK-014 first, it blocks the master-plan row above it.
 ```
 
-**Never** fixes anything. The orchestrator or the user reconciles.
+**Never** fixes anything. The main session or the user reconciles (the orchestrator, with the team pack).
 
 ### `/code-graph`
 
@@ -209,7 +209,7 @@ and writes `.claude/state/docs-graph.json`. It writes no Markdown and is not reb
 `docs/` holds no requirement ID there is nothing to trace: it writes nothing, says why and exits 0
 (`--force` writes anyway).
 
-**Use it** after a spec edit, when `spec-guardian` checks a diff's claimed IDs, or to list
+**Use it** after a spec edit, when the spec check of `/review-changes` looks up a diff's claimed IDs, or to list
 requirements nothing schedules yet.
 
 ```text
@@ -313,7 +313,7 @@ disabled hook/protect-adr (1 registration(s) removed)
 
 | Tier | Items | To disable |
 |---|---|---|
-| HARD | hooks `protect-secrets`, `guard-agent-spawn`; rules `security-privacy`, `agent-guardrails`; command `/review-changes`; seats `orchestrator`, `code-reviewer`, `security-reviewer`, `reviewer`, `spec-guardian` | exit 2 unless `--confirm "disable <name>"` carries that exact phrase in the user's own words |
+| HARD | hooks `protect-secrets`, `guard-agent-spawn`, `protect-harness`; rules `security-privacy`, `agent-guardrails`; commands `/review-changes`, `/spec-lock`; seats `orchestrator`, `code-reviewer`, `security-reviewer`, `reviewer`, `checker`, `spec-guardian` | exit 2 unless `--confirm "disable <name>"` carries that exact phrase in the user's own words |
 | SOFT | hooks `guard-main-commit`, `check-commit-msg`, `protect-adr`; rule `ai-governance`; every other agent seat | `--yes`, after the user confirmed |
 
 `.claude/disabled.json` is committed, and both `/harness-update` and `scaffold.py` read it, so a
@@ -337,7 +337,7 @@ Apply? [y/N]
 **Refuses, with no override prompt:**
 
 - `Edit` or `Write` on a review seat (`code-reviewer`, `security-reviewer`, `reviewer`, `spec-guardian`,
-  `checker`). An auto-applied finding is a task for a dev agent.
+  `checker`). An auto-applied finding is a task for whoever writes the code.
 - `Agent` on any seat but the orchestrator. The scaffolder fails the build on a second spawner too.
 - Wildcard grants. A seat lists exact tools.
 - `model:` and `effort:` are not permissions: it points at the roster file and `cost-model.md`.
@@ -437,6 +437,11 @@ Presets per stack: [`gate-presets.md`](../harness-bootstrap/reference/gate-prese
 Suggested: a dev-agent seat scoped to src/billing/, plus its routing row in the same change.
 ```
 
+**Rosters.** A harness built before the lean roster keeps every seat it has: the run prints
+`Roster kept` and changes none of them. The command then offers the move to one `reviewer`
+(`--prune team_pack`, shown as a dry run first), and leaves it undone unless you say yes. Opting in
+later is `team_pack` in `vars.json` and a re-run.
+
 A seat and its routing row land together, or neither does. Retiring a seat runs `/board-audit` first,
 so no Active task still names it. **Never touches** `tech-stack.md`, `coding-standards.md`, scopes or
 anything derived from your code or intake answers - those go through the `CONFLICT` queue.
@@ -498,8 +503,8 @@ source went away.
 
 Whatever the route - a command or a reviewed hand edit - three things do not move:
 
-1. **Reviewers never gain write access.** `code-reviewer`, `security-reviewer` (or `reviewer` under
-   `solo_review`), `spec-guardian` and `checker` stay read-only.
+1. **Reviewers never gain write access.** `reviewer`, or `code-reviewer` and
+   `security-reviewer`, and `spec-guardian` and `checker` where installed, stay read-only.
 2. **Only the orchestrator spawns.** Enforced by the scaffolder and by `guard-agent-spawn`.
 3. **The review gate cannot be removed**, only rescoped to the paths that trigger it.
 

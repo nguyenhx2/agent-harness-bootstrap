@@ -150,7 +150,7 @@ def recover(target: Path) -> int:
 # .claude/ and CLAUDE.md natively.
 KNOWN_FLAGS = {
     "ui", "db", "db_engineer", "db_seeder", "ai", "audit", "tdd", "ddd",
-    "light", "unit", "e2e", "tests", "deploy_ask", "long", "solo_review",
+    "light", "unit", "e2e", "tests", "deploy_ask", "long", "solo_review", "split_review", "team_pack",
     "windows", "posix", "terse", "rtk", "hooks_strict", "pr_cli", "target_cursor",
     "target_codex", "purpose_code", "purpose_research", "purpose_strategy", "purpose_docs",
     "merge_gate", "gh_sync", "gh_sync_ci", "mixed_os",
@@ -167,7 +167,7 @@ PURPOSE_FLAGS = ("purpose_code", "purpose_research", "purpose_strategy", "purpos
 # seat. On a repo with no `purpose_code` they would field seats with nothing to work on, so they
 # are refused rather than ignored. `ui` is not here: a docs repo can have a brand and a site.
 CODE_ONLY = {"db", "db_engineer", "db_seeder", "ai", "tdd", "ddd", "light", "unit", "e2e",
-             "tests", "solo_review", "merge_gate",
+             "tests", "solo_review", "split_review", "merge_gate",
              "ci", "ci_github", "ci_gitlab", "ci_deploy", "ci_ts", "ci_py", "ci_go", "ci_rust"}
 # Pipeline gates (`ci`): the CI renderings and the per-stack gate sets need the gates themselves.
 CI_PARTS = ("ci_github", "ci_gitlab", "ci_deploy", "ci_ts", "ci_py", "ci_go", "ci_rust")
@@ -186,7 +186,52 @@ def effective_flags(flags: set[str]) -> set[str]:
         out.add("purpose_code")
     if out & {"purpose_research", "purpose_strategy", "purpose_docs"}:
         out.add("checker")
+    # The default code roster is one seat: the merged `reviewer`. `split_review` asks for the two
+    # separate review seats instead, and the opt-in `team_pack` keeps its split unless told not to.
+    if "purpose_code" in out and not out & {"team_pack", "split_review"}:
+        out.add("solo_review")
     return out
+
+
+# The seats that ship only with `team_pack` (each still needs its own flags: qa-test `tests`,
+# data-modeler `db`, merge-manager `merge_gate`). Before 2.0 they were installed by default.
+PACK_SEATS = ("orchestrator", "spec-guardian", "debugger", "devops", "ba-analyst", "qa-test",
+              "data-modeler", "merge-manager")
+# Installed only by a harness without the pack: proof that the lean roster was already chosen.
+LEAN_MARKER = ".claude/commands/spec-lock.md"
+# Installed by every harness, whatever its flags: without one, a seat file is the team's own.
+HARNESS_MARKERS = (".claude/rules/agent-guardrails.md", ".claude/hooks/guard-agent-spawn.sh",
+                   ".claude/hooks/guard-agent-spawn.ps1")
+
+
+def kept_pack_seats(target: Path, raw_flags: set[str]) -> list[str]:
+    """-> the pack seats of a harness bootstrapped before 2.0, when vars.json predates `team_pack`.
+
+    Those harnesses got these seats by default and their vars.json cannot say so. Reading it with
+    the 2.0 default would re-render every shared file for a roster the repository does not have,
+    so the caller keeps the pack for them; moving to the lean roster is `--prune team_pack`, a
+    step somebody asks for. A brownfield repo with its own `debugger.md` and no harness is not
+    one of these, and neither is a harness that already has the lean files."""
+    if raw_flags & {"team_pack", "split_review"} or (target / LEAN_MARKER).is_file():
+        return []
+    if not any((target / m).is_file() for m in HARNESS_MARKERS):
+        return []
+    return [s for s in PACK_SEATS if (target / ".claude/agents" / f"{s}.md").is_file()]
+
+
+def roster_rows(table: str, manifest: list[dict], flags: set[str]) -> str:
+    """-> AGENT_ROSTER_TABLE without the rows of shipped seats these flags do not install.
+
+    The table is written once, at intake; the flags change later (`--prune team_pack`). A row for
+    a seat with no file is a dispatch to nowhere. Seats this skill does not ship are left alone."""
+    absent = {Path(e["src"]).stem for e in manifest
+              if e["src"].startswith("claude/agents/") and not wanted(e, flags)}
+    out = []
+    for line in table.split("\n"):
+        m = re.match(r"\s*\|\s*`?([\w-]+)`?\s*\|", line)
+        if not (m and m.group(1) in absent):
+            out.append(line)
+    return "\n".join(out)
 
 # A per-module CLAUDE.md is read whenever a file in that module is, so it is paid for on every
 # such read. It carries the owner, the scope, local invariants and local commands - nothing the
@@ -199,12 +244,12 @@ def module_problems(modules: object) -> list[str]:
     if modules is None:
         return []
     if not isinstance(modules, list):
-        return ['"modules" must be a list of {"path", "owner", ...} objects']
+        return ['"modules" must be a list of {"path", ...} objects']
     out: list[str] = []
     for i, m in enumerate(modules):
         path = str(m.get("path", "")).replace("\\", "/").strip("/") if isinstance(m, dict) else ""
-        if not path or not m.get("owner"):
-            out.append(f"modules[{i}] needs a non-empty \"path\" and \"owner\"")
+        if not path:
+            out.append(f"modules[{i}] needs a non-empty \"path\"")
         elif path.startswith(("/", "~")) or ":" in path or ".." in path.split("/") \
                 or path.split("/")[0] in (".claude", ".git", "docs"):
             out.append(f"modules[{i}].path `{path}` must be a relative module path inside the repo, "
@@ -217,7 +262,7 @@ def render_module_claude(template: str, module: dict, flags: set[str]) -> str:
     values = {
         "MODULE_NAME": str(module.get("name") or path.rsplit("/", 1)[-1]),
         "MODULE_PATH": path + "/",
-        "MODULE_OWNER": str(module["owner"]),
+        "MODULE_OWNER": str(module.get("owner") or "main session"),  # no dev seat by default
         "MODULE_INVARIANTS": str(module.get("invariants") or "- None recorded yet. Add one when a "
                                  "rule holds here and nowhere else."),
         "MODULE_COMMANDS": str(module.get("commands") or "- The root commands apply unchanged."),
@@ -320,6 +365,13 @@ def validate_flags(raw: set[str]) -> list[str]:
             problems.append(f"{', '.join(stray)} describe code, but the purpose set "
                             f"({', '.join(sorted(flags & set(PURPOSE_FLAGS)))}) has no "
                             "'purpose_code'. Add 'purpose_code' for a mixed repo, or drop them.")
+    if {"solo_review", "split_review"} <= raw:
+        problems.append("'solo_review' and 'split_review' contradict: one merged reviewer, or "
+                        "two separate ones. Drop one.")
+    if "merge_gate" in flags and "team_pack" not in flags:
+        problems.append("'merge_gate' requires 'team_pack': merge-manager is a seat of the opt-in "
+                        "team pack. Add 'team_pack', or drop 'merge_gate' - without the seat the "
+                        "user merges.")
     if "gh_sync" in flags and "pr_cli" not in flags:
         problems.append("'gh_sync' requires 'pr_cli': GitHub Projects sync is offered only on "
                         "GitHub with gh installed and authenticated.")
@@ -403,8 +455,12 @@ def wanted(entry: dict, flags: set[str]) -> bool:
     return True
 
 
-def render_payload(entry: dict, assets: Path, flags: set[str], variables: dict) -> bytes:
+def render_payload(entry: dict, assets: Path, flags: set[str], variables: dict,
+                   manifest: list[dict]) -> bytes:
     """-> the bytes the scaffolder writes for `entry` under `flags` (the plan loop's rendering)."""
+    if "AGENT_ROSTER_TABLE" in variables:
+        variables = dict(variables, AGENT_ROSTER_TABLE=roster_rows(
+            str(variables["AGENT_ROSTER_TABLE"]), manifest, flags))
     src = assets / entry["src"]
     if not entry.get("subst", True):
         return verbatim_payload(src)
@@ -465,6 +521,8 @@ def prune(args: argparse.Namespace, assets: Path, manifest: list[dict], variable
     were removed from vars.json. A file only those flags installed is deleted when it is exactly
     what the scaffolder wrote; a file whose gated blocks change is re-rendered when it is exactly
     what the scaffolder wrote. Anything edited since is reported as CONFLICT and left alone.
+    A file that exists only without those flags (the lean files `team_pack` stands in for) is
+    added, so the harness is whole when this returns. One parked by harness-toggle stays parked.
     Honours --dry-run and --only."""
     listed = {f.strip().lower() for f in args.prune.split(",") if f.strip()}
     unknown = sorted(listed - KNOWN_FLAGS)
@@ -480,17 +538,31 @@ def prune(args: argparse.Namespace, assets: Path, manifest: list[dict], variable
     removed: list[str] = []
     updated: list[str] = []
     conflicts: list[str] = []
+    new_files: list[str] = []
     for entry in manifest:
         if args.only and not entry["src"].startswith(args.only):
             continue
         if not wanted(entry, on):
+            dest_rel, missing = substitute(entry["dest"], variables, entry["src"])
+            dest = target / dest_rel
+            parked = target / dest_rel.replace(".claude/", ".claude/disabled/", 1)
+            if (wanted(entry, off) and not entry.get("park") and not missing
+                    and within(dest, target) and not parked.exists()):
+                payload = render_payload(entry, assets, off, variables, manifest)
+                if not dest.exists():
+                    new_files.append(dest_rel)
+                    if not args.dry_run:
+                        dest.parent.mkdir(parents=True, exist_ok=True)
+                        dest.write_bytes(payload)
+                elif not same_content(dest.read_bytes(), payload):
+                    conflicts.append(dest_rel)
             continue
         dest_rel, missing = substitute(entry["dest"], variables, entry["src"])
         dest = target / dest_rel
         if missing or not within(dest, target) or not dest.is_file():
             continue
         existing = dest.read_bytes()
-        before = render_payload(entry, assets, on, variables)
+        before = render_payload(entry, assets, on, variables, manifest)
         if not wanted(entry, off):
             if same_content(existing, before):
                 if entry.get("teardown"):
@@ -509,7 +581,7 @@ def prune(args: argparse.Namespace, assets: Path, manifest: list[dict], variable
             else:
                 conflicts.append(dest_rel)
             continue
-        after = render_payload(entry, assets, off, variables)
+        after = render_payload(entry, assets, off, variables, manifest)
         if same_content(before, after) or same_content(existing, after):
             continue
         if same_content(existing, before):
@@ -523,11 +595,13 @@ def prune(args: argparse.Namespace, assets: Path, manifest: list[dict], variable
         else:
             conflicts.append(dest_rel)
     verb = "would be " if args.dry_run else ""
-    for label, items in (("REMOVED", removed), ("UPDATED", updated), ("CONFLICT", conflicts)):
+    for label, items in (("REMOVED", removed), ("UPDATED", updated), ("ADDED", new_files),
+                         ("CONFLICT", conflicts)):
         for rel in items:
             print(f"  {label:<8} {rel}")
     print(f"prune {', '.join(sorted(listed))}: {len(removed)} {verb}removed, {len(updated)} "
-          f"{verb}re-rendered, {len(conflicts)} conflict(s) left for you"
+          f"{verb}re-rendered, {len(new_files)} {verb}added, {len(conflicts)} conflict(s) left "
+          f"for you"
           + (" - each differs from what the scaffolder wrote" if conflicts else ""))
     return 0
 
@@ -579,6 +653,11 @@ def main() -> int:
     if not isinstance(raw, list) or not all(isinstance(f, str) for f in raw):
         raise ScaffoldError(f'{args.vars}: "flags" must be a list of strings')
     raw_flags: set[str] = {f.lower() for f in raw}
+    pruning = {f.strip().lower() for f in (args.prune or "").split(",")}
+    kept_seats = ([] if "team_pack" in pruning
+                  else kept_pack_seats(args.target.resolve(), raw_flags))
+    if kept_seats:
+        raw_flags.add("team_pack")
 
     problems = validate_flags(raw_flags)
     if problems:
@@ -590,6 +669,13 @@ def main() -> int:
 
     # HOOK_RUNNER / HOOK_EXT are derived from the OS flag (see docstring). The flag as written:
     # mixed_os adds the other one to `flags`, and the registration then goes through the launcher.
+    if kept_seats:
+        print(f"Roster kept: this harness has {', '.join(kept_seats)}, which 2.0 no longer "
+              "installs by default, so this run treats `team_pack` as set and changes no seat. "
+              "Add \"team_pack\" to the flags in vars.json to record that. To move to the lean "
+              "roster (one reviewer) instead, run again with `--prune team_pack`"
+              + (" after removing `merge_gate` from vars.json (`--prune team_pack,merge_gate`)"
+                 if "merge_gate" in raw_flags else "") + ".")
     os_flag = "windows" if "windows" in raw_flags else "posix"
     runner_flag = "mixed_os" if "mixed_os" in flags else os_flag
     for key, derived in OS_DERIVED[runner_flag].items():
@@ -626,6 +712,13 @@ def main() -> int:
         return 1
     if args.prune:
         return prune(args, assets, manifest, variables, raw_flags, target)
+
+    if "AGENT_ROSTER_TABLE" in variables:
+        given = str(variables["AGENT_ROSTER_TABLE"])
+        variables["AGENT_ROSTER_TABLE"] = roster_rows(given, manifest, flags)
+        if variables["AGENT_ROSTER_TABLE"] != given:
+            print("Roster table: left out the rows of AGENT_ROSTER_TABLE whose seat these flags "
+                  "do not install.")
 
     # harness-toggle.py quarantines items and lists them here; a re-run must
     # not resurrect them. The `from` paths are dest-relative by contract.

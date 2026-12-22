@@ -161,7 +161,7 @@ flowchart LR
 Next: reconcile TASK-014 first, it blocks the master-plan row above it.
 ```
 
-**しないこと:** 何も修正しません。突き合わせはオーケストレーターかユーザーが行います。
+**しないこと:** 何も修正しません。突き合わせはメインセッションかユーザー (チームパックがあればオーケストレーター) が行います。
 
 ### `/code-graph`
 
@@ -208,7 +208,7 @@ git diff docs/context/code-graph.md
 書きます。Markdown は書かず、自動では再構築されません。`docs/` に要求の ID が一つもなければ追うものがないので、
 何も書かず理由を述べて 0 で終わります (`--force` ならそれでも書きます)。
 
-**使うとき:** 仕様を編集したあと、`spec-guardian` が差分の主張する ID を確かめるとき、まだ何も計画していない
+**使うとき:** 仕様を編集したあと、`/review-changes` の仕様チェックが差分の主張する ID を確かめるとき、まだ何も計画していない
 要求を一覧したいとき。
 
 ```text
@@ -310,7 +310,7 @@ disabled hook/protect-adr (1 registration(s) removed)
 
 | 段階 | 対象 | 無効にするには |
 |---|---|---|
-| HARD | フック `protect-secrets`、`guard-agent-spawn`。ルール `security-privacy`、`agent-guardrails`。コマンド `/review-changes`。席 `orchestrator`、`code-reviewer`、`security-reviewer`、`reviewer`、`spec-guardian` | `--confirm "disable <name>"` にその語句そのものが、ユーザー自身の言葉として入っていなければ終了コード 2 |
+| HARD | フック `protect-secrets`、`guard-agent-spawn`、`protect-harness`。ルール `security-privacy`、`agent-guardrails`。コマンド `/review-changes`、`/spec-lock`。席 `orchestrator`、`code-reviewer`、`security-reviewer`、`reviewer`、`checker`、`spec-guardian` | `--confirm "disable <name>"` にその語句そのものが、ユーザー自身の言葉として入っていなければ終了コード 2 |
 | SOFT | フック `guard-main-commit`、`check-commit-msg`、`protect-adr`。ルール `ai-governance`。その他すべての席 | ユーザーが確認したあとの `--yes` |
 
 `.claude/disabled.json` はコミットされ、`/harness-update` と `scaffold.py` の両方が読むので、無効にした項目は
@@ -429,6 +429,10 @@ Evidence it recurs: 4 release-note rewrites in the session logs. Create it? [yes
 Suggested: a dev-agent seat scoped to src/billing/, plus its routing row in the same change.
 ```
 
+**編成。** 1 席の編成になる前に作られたハーネスは、持っている席をすべて保ちます。実行は `Roster kept` と表示し、
+どの席も変えません。そのうえでコマンドが `reviewer` 1 席への移行を提案し (`--prune team_pack`、先にドライランを
+表示)、承諾がなければ何もしません。あとから席を増やすには、`vars.json` に `team_pack` を加えて再実行します。
+
 席とそのルーティングの行は一緒に入るか、どちらも入らないかです。席を廃止するときは先に `/board-audit` を実行し、
 その席を担当とする Active のタスクが残っていないことを確かめます。**触らないもの:** `tech-stack.md`、
 `coding-standards.md`、範囲、そのほかコードや導入時の回答から導いたもの。これらは `CONFLICT` の列を通ります。
@@ -485,8 +489,8 @@ FR-14, FR-15 -> Withdrawn. TASK-031, TASK-033 -> Blocked, human_gate: requiremen
 
 コマンドでも、レビューを通した手作業の編集でも、次の 3 つは動きません:
 
-1. **レビュー担当は書き込みの権限を得ない。** `code-reviewer`、`security-reviewer` (`solo_review` では
-   `reviewer`)、`spec-guardian`、`checker` は読み取り専用のままです。
+1. **レビュー担当は書き込みの権限を得ない。** `reviewer`、または `code-reviewer` と
+   `security-reviewer`、入っていれば `spec-guardian` と `checker` は読み取り専用のままです。
 2. **起動するのはオーケストレーターだけ。** スキャフォルダーと `guard-agent-spawn` が強制します。
 3. **レビューのゲートは外せない。** 起動させるパスを絞れるだけです。
 

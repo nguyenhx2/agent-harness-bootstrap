@@ -192,13 +192,13 @@ flowchart LR
   F2["flag: ui"]:::deterministic
   F3["flag: ai"]:::deterministic
 
-  R1["Dev-agent roster + routing table"]:::artifact
-  R2["data-modeler"]:::artifact
-  R3["frontend-ui-dev seat"]:::artifact
+  R1["Module map + routing table"]:::artifact
+  R2["Data model rule + migrations"]:::artifact
+  R3["Frontend rule"]:::artifact
   R4["Prompt-injection guardrails"]:::artifact
   R5["settings.json deny + security-privacy strictness"]:::artifact
   R6["master-plan Phase 1 backlog"]:::artifact
-  R7["spec-guardian's contract"]:::artifact
+  R7["Spec check contract"]:::artifact
 
   S05 --> J1
   J1 --> R1
@@ -223,29 +223,30 @@ flowchart LR
   classDef artifact fill:#495057,color:#F8F9FA
 ```
 
-### 05 functional requirements to the dev-agent roster
+### 05 functional requirements to the module map
 
 The clustering key comes straight out of 05 and 08: FRs sharing data entities (the `Persistence`
 row and 08's ERD), a pipeline stage (04's flows), or an external provider (09's integrations)
-belong to one domain, one dev agent per cluster. A worked example:
+belong to one domain: one routing row per cluster, and one dev agent each where the harness opted
+into `team_pack`. A worked example:
 
-| FR cluster (from 05) | Feature domain | Dev agent | Scope |
+| FR cluster (from 05) | Feature domain | Dev agent (`team_pack`) | Scope |
 |---------------------|----------------|-----------|-------|
 | FR-01, FR-02, FR-05 - all write `Submission`, all in BF-01 | Submission and approval | `submission-dev` | `src/lib/submission/` |
 | FR-03, FR-04 - both call INT-01, neither persists | External sync | `sync-dev` | `src/lib/sync/` |
 | FR-06 - reporting reads across every entity | Reporting | `reporting-dev` | `src/lib/reporting/` |
 
-Downstream: the orchestrator's routing table, the commit scope list, and the roster preset
-(roughly one dev agent per 2-3 FRs; more than ~5 at bootstrap is speculative). Without 05, the
-fallback is a single `app-dev` owning everything.
+Downstream: the `AGENTS.md` routing table, the commit scope list, and with the pack the dev agents
+(roughly one per 2-3 FRs; more than ~5 at bootstrap is speculative). Without 05, the fallback is a
+single row (or `app-dev`) owning everything.
 
 ### 08 data model to the `db` flag; 10 UI/UX to the `ui` flag
 
-A real ERD in 08 sets `db`, which gates `rules/data-model.md`, `/db-migration`, and the DB seats;
+A real ERD in 08 sets `db`, which gates `rules/data-model.md`, `/db-migration`, and the optional DB seats;
 08's entity list is what fills the rule's entity section, and its volume column (with `NFR-SCA-01`)
-tells `data-modeler` whether indexing is a design concern. Screens in 10 set `ui`, gating
-`rules/frontend.md` and the frontend seat; `NFR-USE-02` pre-answers the accessibility intake
-question, and 10's "Serves" column is what lets `spec-guardian` tell an FR-implementing UI change
+says whether indexing is a design concern. Screens in 10 set `ui`, gating
+`rules/frontend.md`; `NFR-USE-02` pre-answers the accessibility intake
+question, and 10's "Serves" column is what lets the spec check tell an FR-implementing UI change
 from unreviewed scope.
 
 ### 07 security NFRs and data classification to settings and rule strictness
@@ -256,7 +257,7 @@ from unreviewed scope.
 | `NFR-SEC-08` (no secret in the repo, secrets live in a named store) | `settings.json` deny list | The shipped deny core already blocks `Read(**/.env*)`, `Read(**/*.pem)`, `Read(**/*.key)`, `Read(**/secrets/**)`. 07 is what tells you which **additional** paths in this project need a deny glob |
 | Permission matrix (06) with action **and** scope | `security-reviewer` | `review/security-review.md`'s "client-side-only authorization" check (`API1/API5:2023`, BOLA/BFLA) is a comparison between the handler and a matrix. Without 06 there is no matrix, and the check degrades to the reviewer's taste |
 | `NFR-SEC-05` and `NFR-SEC-06` (authorisation server-side; scope filters in the data layer) | `security-reviewer`, `code-reviewer` | These are the assertions the reviewers test the diff against |
-| `NFR-SEC-19` (retention and deletion) | `data-modeler`, `devops` | Soft-delete and archival design |
+| `NFR-SEC-19` (retention and deletion) | `rules/data-model.md`, `/db-migration` | Soft-delete and archival design |
 
 The boundary: `{{DB_RESET_CMD}}` and `{{DEPLOY_CMD}}` - the two templated deny rules - come from
 intake questions 19 and 6, **not** from the specs. The specs set *strictness* and *coverage*; they
@@ -284,11 +285,11 @@ Phase 1 backlog is manual, with this table as the checklist:
 | Every `R-nn` risk with a mitigation | A registered task owned by the named role |
 | Every `Yes` with **Low confidence** | A task to actually check. A low-confidence Yes means nobody looked |
 
-### spec-guardian - why the specs are load-bearing at runtime
+### The spec check - why the specs are load-bearing at runtime
 
-`spec-guardian` (Tier 0, every project, `Read/Grep/Glob` only) compares the diff against each
-written acceptance criterion and reports `met` / `not met` / `drifted`. **Without the specs it has
-nothing to guard** and degrades into a second code reviewer. The shipped `specs-reminder` hook
+`/spec-lock` locks the criteria before the code, and the read-only `reviewer` (`spec-guardian` with
+`team_pack`) compares the diff against each one and reports `met` / `not met` / `drifted`. **Without
+the specs it has nothing to guard** and the review covers code only. The shipped `specs-reminder` hook
 (fires on any edit under `docs/specs/`, names `13-revision-history.md`) assumes this layout too.
 
 ### What harness-bootstrap does not get from the specs

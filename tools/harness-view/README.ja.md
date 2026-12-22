@@ -325,9 +325,9 @@ deny リストも止めるフックもないハーネスは、ドキュメント
 
 安全モデルは二段階です:
 
-**HARD**: `protect-secrets` と `guard-agent-spawn` のフック、`security-privacy` と
-`agent-guardrails` のルール、`/review-changes` コマンド、そして `orchestrator`、`code-reviewer`、
-`security-reviewer`、`reviewer`、`spec-guardian` の席です。操作の `confirm_hard` に
+**HARD**: `protect-secrets`、`guard-agent-spawn`、`protect-harness` のフック、`security-privacy` と
+`agent-guardrails` のルール、`/review-changes` と `/spec-lock` のコマンド、そして `orchestrator`、`code-reviewer`、
+`security-reviewer`、`reviewer`、`checker`、`spec-guardian` の席です。操作の `confirm_hard` に
 文字どおりのフレーズ `disable <name>` が入っていない限り、拒否されます。アプリはその入力を
 求め、入力された内容をバイト単位でそのまま使います。トリムも大文字小文字の統一も行わないため、
 `Disable x` と `disable x ` はどちらも再び拒否されます。これは `/harness-bootstrap:harness-toggle` が

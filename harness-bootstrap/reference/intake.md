@@ -46,13 +46,14 @@ question the analysis settled with strong evidence is not asked** - it becomes a
 | # | Question | Options (2-4), evidence-ordered | Sets |
 |---|---|---|---|
 | 1 | **Purpose** (multi-select) - what does this repo produce? | Code / Research / Strategy / Documentation - pass 0 pre-selects | `purpose_*` - see Q0 below |
-| 2 | **Team shape** | code: Lean (one merged reviewer) / Standard (split reviewers) / Long-running (+ `strategist`, `researcher`, `history-tracker`) / High-throughput (Long-running + `merge-manager`). Non-code: Lean / Long-running | `solo_review`, `long`, `merge_gate` - replaces horizon, granularity and merging below |
+| 2 | **Team shape** | code: Lean (Recommended: one read-only `reviewer`, the main session does the work) / Split review (`code-reviewer` + `security-reviewer`) / Long-running (Lean + `strategist`, `researcher`, `history-tracker`) / Team pack (the opt-in seats: `orchestrator`, `spec-guardian`, `debugger`, `devops`, `ba-analyst`, `qa-test`, `data-modeler`, dev agents). Non-code: Lean / Long-running / Team pack (+ `orchestrator`) | nothing, `split_review`, `long`, `team_pack` - replaces horizon, granularity and merging below |
 | 3 | **Hook strictness** | Standard / Strict | `hooks_strict` - see Batch D |
 | 4 | **Verification appetite** | code: Unit + e2e / Unit only / E2e only / None (Q13). Non-code: check every finished deliverable / check only what leaves the repo | `tests`, `unit`, `e2e`; non-code: recorded in `tool-changelog.md` |
 
-Recommend from evidence: one module and one contributor is Lean; more than three modules or a CI
-matrix is Standard; several ADRs or a roadmap is Long-running; more than a few open PRs a day is
-High-throughput. Testing follows the test config found; with none, Unit + e2e for a product, None
+Recommend Lean, and say why: the seats of the team pack were folded into commands, a skill, a rule
+and the reviewer, and the fold eval found no loss. From evidence: a regulated or large codebase may
+want Split review; several ADRs or a roadmap is Long-running; the user asking for named seats, or a
+mission across several domains or repositories, is Team pack. Never pre-select the pack. Testing follows the test config found; with none, Unit + e2e for a product, None
 for a prototype.
 
 **Call 2 - policy, skills and only what Call 1 left open**
@@ -87,7 +88,7 @@ Which of these does this repository exist to produce? One or more.
 No answer means `purpose_code` (the express default when source exists); a repo with no source is
 asked, never defaulted. **The answer gates the interview:** without `purpose_code`, skip Batch B
 except Q10, skip Q13-14, Batch E and the DB half of Q18, and set no code-only flag (`db*`, `ai`,
-`tdd`, `ddd`, `light`, `unit`, `e2e`, `tests`, `solo_review`, `merge_gate`) - the scaffolder refuses
+`tdd`, `ddd`, `light`, `unit`, `e2e`, `tests`, `solo_review`, `split_review`, `merge_gate`) - the scaffolder refuses
 them. Their variables still need a value: `-` for every meaningless command, framework and glob
 (`{{TEST_CMD}}`, `{{UNIT_FRAMEWORK}}`, `{{ORM}}`, `{{SOURCE_GLOBS}}`...), the docs lint or build
 command in `{{LINT_CMD}}` / `{{BUILD_CMD}}` when one exists.
@@ -130,7 +131,7 @@ express default is the first row.
 - `maxTurns` has **no equivalent in either tool** - the circuit breaker on a looping agent is lost.
 - Per-seat `tools:` allowlists have **none either**; Cursor's `readonly` covers only the reviewer case.
 - Codex has **no path-scoped rules** - only nested `AGENTS.md`. The 7 unconditional rules survive as
-  prose; the 10 path-scoped ones become advice someone has to ask for.
+  prose; the 11 path-scoped ones become advice someone has to ask for.
 - `guard-agent-spawn` ports to neither; the roster becomes rules text, not an enforced control.
 - Cursor's ADR guard fires **after** the edit; Codex routes edits through `apply_patch`, so its ADR
   guard is best-effort.
@@ -232,10 +233,13 @@ non-managed hooks need a hash-pinned review through `/hooks`; until then the por
 set (not asked one by one); echo the resulting roster afterwards:
 - **Project horizon** - Short (Recommended below preset L) / Long-term, multi-week (flag `long`:
   adds `strategist` + `researcher` and `history-tracker`).
-- **Role granularity** (code only) - Split reviewers (Recommended for M/L: `code-reviewer` +
-  `security-reviewer`) / One merged `reviewer` (flag `solo_review`, for preset S and solo work).
-- **Merging** (code only) - The human merges (Recommended) / A delegated `merge-manager` (flag
-  `merge_gate`: a steady stream of parallel PRs, with the strict gate in `roster.md`).
+- **Role granularity** (code only) - One merged `reviewer` (Recommended, no flag) / Split reviewers
+  (flag `split_review`: `code-reviewer` + `security-reviewer`, two dispatches per review).
+- **Team pack** - No (Recommended) / Yes (flag `team_pack`). With it the review gate is split unless
+  `solo_review` is set, and dev agents are instantiated per domain.
+- **Merging** (only with the pack) - The human merges (Recommended) / A delegated `merge-manager`
+  (flag `merge_gate`, refused without `team_pack`: a steady stream of parallel PRs, with the strict
+  gate in `roster-detail.md`).
 - **Hook strictness** - Standard (Recommended) / Strict (flag `hooks_strict`: also blocks large or
   binary commits, uploads to hosts outside `.claude/hooks/egress-allowlist`, unpinned dependency
   installs, pasted secrets, mid-session settings changes that weaken the harness, and a "done" with
@@ -280,7 +284,7 @@ set (not asked one by one); echo the resulting roster afterwards:
 16. **[AQ, 3 options, "Default (Recommended)" first]** **Effort profile** - cost vs depth.
     - **Default (Recommended)** - the allocation in [`roster.md`](roster.md) as written.
     - **Economy** - non-gate seats one effort level down, mechanical seats at `haiku`+`low`. Never
-      the review, debug or orchestration gates.
+      the review gate, nor `debugger` and `orchestrator` with the pack.
     - **Thorough** - dev seats at `xhigh` for a known-hard codebase; gates unchanged.
 
     **[AQ, 4 options, batched with Q16]** **Agent-run history detail** - how much of each finished
@@ -293,7 +297,7 @@ set (not asked one by one); echo the resulting roster afterwards:
     Changed later with `/harness-tune` dial 6.
 17. **[chat]** **Operations posture.** Uptime target ("best effort" is honest); observability stack;
     feature-flag mechanism; incident severity ladder - who is paged, at what severity; any
-    cloud/infra budget ceiling bounding `devops`'s recommendations.
+    cloud/infra budget ceiling bounding infrastructure recommendations.
 18. **[AQ for deploy rights - no safe default even in express intake; chat for destructive commands, DB
     one CONFIRMED from Q20]** **Control level** - how much may agents do without a human in the loop?
     - **Deployment rights** - three answers:
@@ -324,9 +328,10 @@ set (not asked one by one); echo the resulting roster afterwards:
 Ask only if Batch B has a DB.
 
 19. **[AQ multi-select for the agent set; chat for seed sub-parts if `db-seeder` is chosen]** **DB
-    agents and seed policy.** `data-modeler` (schema design; the `db` flag alone ships only this),
-    `db-engineer` (migrations, query/index tuning, local docker), `db-seeder` + `/seed-db` (synthetic
-    data). Start with `data-modeler` alone unless migration or seed work already exists. If seeding:
+    agents and seed policy.** None (Recommended: the main session follows `data-model.md` and
+    `/db-migration`), `db-engineer` (migrations, query/index tuning, local docker), `db-seeder` +
+    `/seed-db` (synthetic data). `data-modeler` (schema design) comes with `db` in the team pack.
+    Add a seat only when migration or seed work already exists. If seeding:
     target environments (local docker / shared dev / staging), default scope (entities + volumes),
     locale mix. Real data never enters seeds; prod is never a target.
 20. **[CONFIRM if the ORM from Q5 has a known reset convention; chat otherwise, never guess]** The real
@@ -396,7 +401,7 @@ variable or flag; the remaining variables come from the analysis.
 | 12b pipeline and gates (code repos; default No) | flag `ci`, plus `ci_github` or `ci_gitlab` for the CI rendering; `{{GITLEAKS_VERSION}}` and `{{SEMGREP_VERSION}}` by the currency rule in [`gate-presets.md`](gate-presets.md), never from memory |
 | 12b-f stacks | flags `ci_ts`, `ci_py`, `ci_go`, `ci_rust`; per chosen stack its folder `{{CI_TS_DIR}}`, `{{CI_PY_DIR}}`, `{{CI_GO_DIR}}`, `{{CI_RUST_DIR}}` (`.` for the root), and `{{CI_TS_INSTALL}}` (`npm ci`) or `{{CI_PY_INSTALL}}` (e.g. `python -m pip install -e ".[dev]"`) for the CI install step |
 | 12b-d manual deploy workflow | flag `ci_deploy` (needs `ci_github` and a set `{{DEPLOY_CMD}}`); with it the harness denies `gh workflow run`, or asks under `deploy_ask` |
-| roster shape (asked with the preset step) | flags `long`, `solo_review`, `merge_gate`; priority answer steers Q16; `{{AGENT_ROSTER_TABLE}}` (the confirmed roster, rendered as the AGENTS.md table) |
+| roster shape (asked with the preset step) | flags `long`, `split_review`, `team_pack`, `solo_review` and `merge_gate` (both only useful with the pack); priority answer steers Q16; `{{AGENT_ROSTER_TABLE}}` (the confirmed roster, rendered as the AGENTS.md table; the scaffolder leaves out a shipped seat the flags do not install) |
 | 13 testing choice + frameworks + commands | flags `unit`, `e2e`, `tests`; `{{UNIT_FRAMEWORK}}`, `{{E2E_FRAMEWORK}}`, `{{TEST_CMD}}`, `{{LINT_CMD}}`, `{{BUILD_CMD}}`, `{{TEST_GLOBS}}` (framework vars only for selected kinds; unselected take `-`) |
 | 14 methodology | flags `tdd`/`ddd`/`light` - `ddd` ships `rules/ddd.md` plus the bounded-context blocks in `/implement-fr` and the dev agents; `tdd` ships NO file, only the tests-first blocks in `testing.md`, `00-overview.md`, `/implement-fr`, `qa-test`, `AGENTS.md` |
 | 15 data sensitivity + compliance regime + lifecycle + AI product | `{{PII_OR_DATA}}`; flag `ai`; regime/lifecycle - no var, into `security-privacy.md` or `known-issues.md` |
@@ -416,13 +421,13 @@ variable or flag; the remaining variables come from the analysis.
 | - dependency manifests (from analysis) | `{{DEP_MANIFEST_GLOBS}}` - EVERY manifest and lockfile found (pass 1 of [`codebase-analysis.md`](codebase-analysis.md)). It path-scopes `rules/ip-compliance.md`; a glob matching nothing means the licence rule never loads |
 | - deploy command (from analysis or Q6) | `{{DEPLOY_CMD}}` |
 | - glossary seed rows (from spec section 03 when spec-builder hands off; `-` if none) | `{{GLOSSARY_SEED}}` |
-| - module paths, routing, dev agents | `{{MODULE_PATHS}}`, `{{ROUTING_TABLE}}`, `{{DEV_AGENT_NAME}}` - from the analysis |
-| - per-module guidance (from the analysis, no question) | the `modules` list in `vars.json`: one `{path, owner, invariants, commands}` per module or large directory, rendered into `<path>/CLAUDE.md` (40 lines at most) |
+| - module paths, routing, dev agents (with `team_pack`) | `{{MODULE_PATHS}}`, `{{ROUTING_TABLE}}`, `{{DEV_AGENT_NAME}}` - from the analysis |
+| - per-module guidance (from the analysis, no question) | the `modules` list in `vars.json`: one `{path, owner, invariants, commands}` per module or large directory (`owner` only when a dev seat owns it), rendered into `<path>/CLAUDE.md` (40 lines at most) |
 
 Flags are exactly: `purpose_code`, `purpose_research`, `purpose_strategy`, `purpose_docs`, `ui`,
 `db`, `db_engineer`, `db_seeder`, `ai`, `audit`, `tdd`, `ddd`, `light`, `unit`, `e2e`, `tests`,
-`deploy_ask`, `long`, `solo_review`, `merge_gate`, `hooks_strict`, `terse`, `rtk`, `pr_cli`, `gh_sync`,
-`gh_sync_ci`, `ci`, `ci_github`, `ci_gitlab`, `ci_deploy`, `ci_ts`, `ci_py`, `ci_go`, `ci_rust`,
+`deploy_ask`, `long`, `team_pack`, `split_review`, `solo_review`, `merge_gate`,
+`hooks_strict`, `terse`, `rtk`, `pr_cli`, `gh_sync`, `gh_sync_ci`, `ci`, `ci_github`, `ci_gitlab`, `ci_deploy`, `ci_ts`, `ci_py`, `ci_go`, `ci_rust`,
 `target_cursor`, `target_codex`, `mixed_os`, and exactly one of `windows`/`posix`. `checker` is
 derived, never written.
 `ddd` is the default methodology; `tdd` is opt-in and `light` replaces both - never assumed. `tests`

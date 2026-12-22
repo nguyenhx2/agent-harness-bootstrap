@@ -81,11 +81,13 @@ DIRS = {"rule": "rules", "command": "commands", "hook": "hooks",
 
 HARD = {"hook/protect-secrets", "hook/guard-agent-spawn", "hook/protect-harness",
         "rule/security-privacy", "rule/agent-guardrails",
-        "command/review-changes",
+        # spec-lock does the scope lock where no spec-guardian seat is installed
+        "command/review-changes", "command/spec-lock",
         # the seats the rest of the harness assumes: only the orchestrator
         # spawns, and the review seats ARE the code-review gate
         "agent/orchestrator", "agent/code-reviewer",
-        "agent/security-reviewer", "agent/reviewer", "agent/spec-guardian"}
+        "agent/security-reviewer", "agent/reviewer", "agent/checker",
+        "agent/spec-guardian"}
 SOFT = {"hook/guard-main-commit", "hook/check-commit-msg",
         "hook/protect-adr", "rule/ai-governance"}
 

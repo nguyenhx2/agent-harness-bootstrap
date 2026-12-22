@@ -48,7 +48,7 @@ Four tiers. Arena's two are both RAM; the two below them hold the state of the w
 | Tier | What lives there | When it loads | After a compaction |
 |---|---|---|---|
 | **Always-RAM** | `CLAUDE.md` and `AGENTS.md`, the 7 unconditional rules, the agent's own body, its tool schemas | Every session, every agent, before any file is touched | The root `CLAUDE.md` is re-injected. A nested one returns only when a file in its folder is read again |
-| **Lazy-RAM** | The 10 path-scoped rules (`paths:` frontmatter), module `CLAUDE.md` files | Only when Claude touches a matching file | Gone, and reloaded on the next matching file |
+| **Lazy-RAM** | The 11 path-scoped rules (`paths:` frontmatter), module `CLAUDE.md` files | Only when Claude touches a matching file | Gone, and reloaded on the next matching file |
 | **Disk** | The board `docs/tasks/master-plan.md` and the task files | On demand, by an explicit read | Untouched. Committed markdown survives everything |
 | **Archive** | `.claude/state/history/`, one file per finished subagent run | Never, unless someone reads it | Untouched. A hook writes it after the fact |
 
@@ -83,17 +83,18 @@ paths:
 # Frontend
 ```
 
-`benchmark/RESULTS.md` measures the effect: **66% of the rule content is kept out of the default
+`benchmark/RESULTS.md` measures the effect: **67% of the rule content is kept out of the default
 session**. The database agent no longer carries the frontend rules, and the UI agent no longer
 carries the migration rules. It is Arena's test applied mechanically: *every time* is
 unconditional, *sometimes* gets a glob.
 
 What a session actually loads is measured, not estimated from rule counts: `scripts/measure_context.py`
 scaffolds a harness and adds up the bytes and tokens of what is read at session start. A default
-scaffold loads 22,930 bytes there, about 6,369 tokens, and v1.23.0 loaded ~8,421 tokens at session
-start. Session start fell by -24% against v1.23.0, because each rule now has one home, the hooks
-README is split from its reference, and command and agent descriptions are trimmed. First source touch
-adds ~2,798 tokens, down from ~13,100 in v1.24.0: the path-scoped rules keep only what an author needs
+scaffold loads 20,938 bytes there, about 5,816 tokens, and v1.23.0 loaded ~8,421 tokens at session
+start. Session start fell by -31% against v1.23.0, because each rule now has one home, the hooks
+README is split from its reference, command and agent descriptions are trimmed, and a code harness
+installs one seat by default. First source touch
+adds ~2,779 tokens, down from ~13,100 in v1.24.0: the path-scoped rules keep only what an author needs
 while writing, and the review checklists live in `.claude/review/`, which the reviewing seats read. The
 token counts are estimated from bytes; the byte counts are exact.
 

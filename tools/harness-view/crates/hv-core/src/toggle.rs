@@ -45,6 +45,7 @@ const HARD: &[(&str, &str)] = &[
     ("rule", "security-privacy"),
     ("rule", "agent-guardrails"),
     ("command", "review-changes"),
+    ("command", "spec-lock"),
     // The seats the rest of the harness is built around. Only the orchestrator
     // holds Agent, so parking it removes dispatch entirely; the review seats are
     // the code-review gate that /harness-tune may rescope but never remove.
@@ -52,6 +53,7 @@ const HARD: &[(&str, &str)] = &[
     ("agent", "code-reviewer"),
     ("agent", "security-reviewer"),
     ("agent", "reviewer"),
+    ("agent", "checker"),
     ("agent", "spec-guardian"),
 ];
 

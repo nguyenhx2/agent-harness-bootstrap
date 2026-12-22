@@ -133,7 +133,8 @@ VARS = {
         "HISTORY_LEVEL": "full", "HISTORY_KEEP": "200",
         "TARGET_TOOLS": "Claude Code, Cursor",
     }.items()},
-    # tests/unit/e2e keep qa-test on the roster (the spawn cases need the seat to exist);
+    # team_pack with tests/unit/e2e keeps qa-test, spec-guardian and the orchestrator on the roster
+    # (the spawn cases need the seats to exist; scripts/check_roster.py covers the lean default);
     # long keeps history-tracker on it (the model-escalation case names that seat).
     # target_cursor gates no asset - it is here so the valid-payload case proves the scaffolder
     # accepts a recorded target rather than only tolerating its absence.
@@ -143,6 +144,7 @@ VARS = {
     # purpose_research/purpose_docs hooks get their own scaffold in run_purpose_hook_suite,
     # because adding those purposes here would change the roster every other suite relies on.
     "flags": ["posix", "ui", "db", "ai", "ddd", "tests", "unit", "e2e", "long", "pr_cli", "rtk",
+              "team_pack",
               "target_cursor", "hooks_strict"],
 }
 
@@ -2233,8 +2235,8 @@ def run_profile_cases(workdir: pathlib.Path, flavor: str) -> list[dict]:
         r, t = run_scaffold(workdir, f"profile-{purpose}-{flavor}", v)
         got = seats(t) if r.returncode == 0 else set()
         rec(f"profile: {purpose} fields {producer} and checker, and no code seat",
-            r.returncode == 0 and {"orchestrator", producer, "checker"} <= got
-            and not got & code_seats, 0, r.returncode)
+            r.returncode == 0 and {producer, "checker"} <= got
+            and not got & (code_seats | {"orchestrator"}), 0, r.returncode)
 
     v = base_vars(flavor)
     v["flags"] = v["flags"] + ["purpose_code", "purpose_docs"]

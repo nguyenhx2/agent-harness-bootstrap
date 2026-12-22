@@ -580,6 +580,9 @@ SEAT_GATES = {"code-reviewer": ["code-review"], "security-reviewer": ["security-
               "reviewer": ["code-review", "security-review"], "checker": ["content-check"],
               "qa-test": ["full-suite"]}
 REVIEW_SEATS = {"code-reviewer", "security-reviewer", "reviewer", "checker"}
+# With no `spec-guardian` seat (the lean roster) the code reviewer reads the acceptance criteria in
+# the same dispatch, so a recorded code-review pass alone does not say the spec check ran.
+CRITERIA_SEATS = {"reviewer", "code-reviewer"}
 SUITE_SEATS = {"qa-test"}  # held to tests-affected instead when the plan needs no full suite
 REVIEW_ROUNDS = 2      # /review-changes: a third round goes to the user instead
 DEFAULT_BUDGET = 24    # dispatches per task; .claude/verify-map.json "dispatch_budget" overrides
@@ -751,6 +754,9 @@ def dispatch_check(root: pathlib.Path, payload: dict, vmap: dict) -> tuple[int, 
     if seat in SUITE_SEATS and not rows.get("full-suite", {}).get("required") \
             and rows.get("tests-affected", {}).get("required"):
         seat_gates = ["tests-affected"]  # the plan scoped the run: that is what this seat repeats
+    if seat in CRITERIA_SEATS and rows.get("spec-check", {}).get("required") \
+            and not (root / ".claude" / "agents" / "spec-guardian.md").is_file():
+        seat_gates = [*seat_gates, "spec-check"]
     for g in seat_gates:
         files = (rows.get(g) or {}).get("files") or []
         if named:
@@ -1095,6 +1101,9 @@ def ledger_self_test() -> list[str]:
         for seat in ("code-reviewer", "qa-test", "spec-guardian"):
             put(f".claude/agents/{seat}.md", "---\nname: x\n---\n")
         put("README.md", "x\n")
+        # Ignored, so the lean-roster case can remove the seat without that being a changed file:
+        # a deleted path never counts as passed, and would let the case go green for that reason.
+        put(".gitignore", ".claude/agents/spec-guardian.md\n")
         sh("init", "-q", "-b", "main")
         sh("add", "-A")
         sh("commit", "-qm", "init")
@@ -1157,6 +1166,25 @@ def ledger_self_test() -> list[str]:
             ("spec-guardian", "TASK-001 check unit A", 2),
             ("spec-guardian", "TASK-001 check unit B", 0),
             ("spec-guardian", "TASK-001 check unit C", 0)])
+        # Lean roster: a code-review pass does not stand in for the spec check a task still needs.
+        # With a spec-guardian seat the reviewer owes the code review only.
+        put("src/a.ts", "export const a = 1;\n")
+        for guardian, want in ((True, 2), (False, 0)):
+            if not guardian:
+                (root / ".claude/agents/spec-guardian.md").unlink()
+            fresh()
+            # The files the gate itself asks for, so only the spec check can tell the two apart.
+            record(root, "code-review", "pass", "TASK-005",
+                   gate_files(root, {}, "code-review", "TASK-005", default_base(root)))
+            got = go("code-reviewer", "TASK-005 review")
+            if got != want:
+                dead.append(f"lean spec check: with{'' if guardian else 'out'} spec-guardian, "
+                            f"want exit {want}, got {got}")
+        record(root, "spec-check", "pass", "TASK-005",
+               gate_files(root, {}, "spec-check", "TASK-005", default_base(root)))
+        if go("code-reviewer", "TASK-005 review again") != 2:
+            dead.append("lean spec check: both gates passed on this content, and it ran again")
+        put(".claude/agents/spec-guardian.md", "---\nname: x\n---\n")
         # 7. The budget is charged to the brief's own task, with the number normalised.
         fresh()
         tight = {"dispatch_budget": 3}

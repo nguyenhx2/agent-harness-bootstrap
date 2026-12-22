@@ -59,7 +59,7 @@ around. Removal is *recorded and graded* by `harness-toggle.py` and the viewer's
 
 | Tier | What is in it | What it costs to disable |
 |---|---|---|
-| **HARD** | `protect-secrets`, `guard-agent-spawn`, `protect-harness` hooks; `security-privacy`, `agent-guardrails` rules; `/review-changes`; the `orchestrator` and reviewer seats | the literal phrase `disable <name>`, compared byte for byte |
+| **HARD** | `protect-secrets`, `guard-agent-spawn`, `protect-harness` hooks; `security-privacy`, `agent-guardrails` rules; `/review-changes`; the reviewer seats, and the `orchestrator` and `spec-guardian` where installed | the literal phrase `disable <name>`, compared byte for byte |
 | **SOFT** | `guard-main-commit`, `check-commit-msg`, `protect-adr`; `ai-governance`; **every** agent seat | an explicit acknowledgement (`--yes` / `confirm_soft`) |
 | unlisted | everything else | nothing beyond the record |
 

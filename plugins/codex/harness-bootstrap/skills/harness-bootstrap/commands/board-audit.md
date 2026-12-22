@@ -38,4 +38,4 @@ Then run these sweeps and report each finding as `WHAT | WHERE | SUGGESTED ACTIO
 End with a one-line verdict: `BOARD CLEAN` or `N findings - board needs reconciliation`, and if
 findings exist, the single next action that clears the most of them.
 
-Fix nothing yourself. The orchestrator (or the user) reconciles; this command only sees.
+Fix nothing yourself. The user (or the orchestrator, where installed) reconciles; this command only sees.

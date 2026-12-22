@@ -16,8 +16,8 @@ written by `scripts/scaffold.py`, not by hand.
 
 | Path | What it does |
 |---|---|
-| `.claude/agents/` | 3 to 17 of the 18 seats, picked by the repo's purpose and flags, each with an explicit `model`, `effort`, `tools` and `maxTurns` |
-| `.claude/rules/*.md` | Up to 17 rules (7 unconditional, 10 path-scoped, with every flag on); `paths:` frontmatter makes a rule load lazily |
+| `.claude/agents/` | 1 to 17 of the 18 seats, picked by the repo's purpose and flags, each with an explicit `model`, `effort`, `tools` and `maxTurns` |
+| `.claude/rules/*.md` | Up to 18 rules (7 unconditional, 11 path-scoped, with every flag on); `paths:` frontmatter makes a rule load lazily |
 | `.claude/hooks/` | Up to 27 hook scripts (`.sh` on macOS/Linux, `.ps1` on Windows) plus a README; the flags decide which are installed and registered |
 | `.claude/scripts/` | Stdlib Python the harness runs on itself: `task.py`, `verify-plan.py`, `board-check.py`, `harness-check.py`, `code-graph.py`, `docs-graph.py`, `skill-check.py`, `harness-toggle.py`, `env-read.py`; with the `ci` flag `gates.py`, with `gh_sync` `gh-sync.py` |
 | `.claude/review/` | Three review checklists (code quality, security, performance), read by the reviewing seats only, never loaded into the writing session |

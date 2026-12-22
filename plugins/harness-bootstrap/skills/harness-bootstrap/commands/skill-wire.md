@@ -34,7 +34,7 @@ Procedure:
    auto-update for a plugin) can have changed the text since. A skill written here with `/new-skill`
    gets the same read: it is short, and the rule has no exceptions. Any hit: refuse, name the line.
 3. **Scope match.** The skill's stated purpose must serve this seat's role (a testing skill to
-   `qa-test`, a scaffolding skill to a dev seat). Mismatch: refuse and name the seat it does fit.
+   a test seat, a scaffolding skill to a dev seat). Mismatch: refuse and name the seat it does fit.
 4. Show the diff: the skill's name added to the seat's `skills:` frontmatter list (create the list
    if absent). A seat runs with an explicit `tools:` list that does not include `Skill`, so it
    cannot load a skill on demand; `skills:` preloads the skill's FULL content into the seat's
@@ -58,7 +58,7 @@ Invariants (refusals, not warnings):
 - **Reviewers get read-only skills only.** `code-reviewer`, `security-reviewer`, `reviewer`, `spec-guardian`:
   no skill whose instructions imply writing, even with `tools:` unchanged - write-shaped
   instructions get followed regardless of grants.
-- **Only the orchestrator may hold a skill that finds or installs other skills** (find-skills
+- **Only the orchestrator, where installed, may hold a skill that finds or installs other skills** (find-skills
   class). A second seat with install reach reopens the spawn-boundary problem.
 - **Workflow knowledge stays in the skill.** The wire adds a name to `skills:`; it never copies the
   skill's steps into the agent body. Two copies drift, and the agent's copy wins without anyone

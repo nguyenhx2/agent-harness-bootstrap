@@ -142,7 +142,7 @@ answer depends on an intake flag, the flag is named.
 | Mechanism | What it does | Where |
 |---|---|---|
 | Purpose profiles | The first question is what the repo is *for*: code, research, strategy, docs, or a mix. Each fields its own seats and its own review: `researcher`, `strategist`, `writer`, and a read-only `checker` for non-code work | [`roster.md`](harness-bootstrap/reference/roster.md#purpose-profiles---which-seats-a-repo-gets) |
-| Sizing from evidence | The roster is derived from the contract and the modules that exist: one dev seat per real module, and a run installs **3 to 17 of the 18 seats**, never all by default | [Tailored Build](docs/wiki/Tailored-Build.md) |
+| Sizing from evidence | A code repo gets one read-only `reviewer`; the orchestrator, dev seats and other specialists are an opt-in team pack. A run installs **1 to 17 of the 18 seats**, never all by default | [Tailored Build](docs/wiki/Tailored-Build.md) |
 | A pre-answered questionnaire | On an existing repo, codebase analysis runs first and pre-fills every answer it can; you confirm findings instead of typing them. The closed choices fit in at most two question batches | [`intake.md`](harness-bootstrap/reference/intake.md), [`QUESTIONNAIRES.md`](docs/QUESTIONNAIRES.md) |
 | Per-module `CLAUDE.md` | Each module gets its own owner, scope and invariants (at most 40 lines), loaded only when an agent reads files there | [`SKILL.md`](harness-bootstrap/SKILL.md) step 4 |
 
@@ -181,8 +181,8 @@ oracle at every step. Ceremony follows the change, not the calendar:
 | Guarded | Schema, auth, money, a public contract, migrations, deploys, personal data | Tests and the independent read-only review, required |
 
 The main session does the work at every tier. Subagents are for the independent reviewer, a large
-read that returns a summary, and independent parallel batches; the orchestrator runs only when you
-ask for it, for a mission across several domains or repositories.
+read that returns a summary, and independent parallel batches; the orchestrator is part of the opt-in
+team pack and runs only when you ask for it, for a mission across several domains or repositories.
 
 `task.py` moves a task's file, folder and board row in one command, and `task.py checkpoint` writes
 the next step and last green commit so a fresh session resumes where the last one stopped.

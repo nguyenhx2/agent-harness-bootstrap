@@ -72,8 +72,8 @@ weighing what landed.
 About 185,400 estimated tokens if a model authored it instead.
 
 - **This is the part you do not author, not the whole job.** You still write `tech-stack.md`,
-  `coding-standards.md`, `git-workflow.md`, the orchestrator's routing table and each dev agent's
-  scope. Those ship as no asset on purpose: they are decisions about your repo.
+  `coding-standards.md`, `git-workflow.md`, the routing table and, with the team pack, each dev
+  agent's scope. Those ship as no asset on purpose: they are decisions about your repo.
 - **The scripts row is the most arguable.** Those twelve are working tools (graph scanners, the
   task board CLI, the verification planner, the toggle, the checkers), not configuration. A team
   doing this by hand might not build them, which leaves 338,090 bytes.
@@ -91,17 +91,17 @@ xychart-beta horizontal
     title "Rule bytes, by when they load"
     x-axis ["Every session", "Only on a match"]
     y-axis "KB" 0 --> 65
-    bar [16.5, 32.1]
+    bar [16.7, 34.0]
 ```
 
 | | Rules | Bytes | Tokens (est.) |
 |---|---:|---:|---:|
 | Bare agent, no harness | 0 | 0 | 0 |
-| Unconditional, always loaded | 7 | 16,479 | ~4,578 |
-| Path-scoped, loaded on demand | 10 | 32,112 | ~8,920 |
+| Unconditional, always loaded | 7 | 16,727 | ~4,646 |
+| Path-scoped, loaded on demand | 11 | 34,043 | ~9,456 |
 | Review checklists, read by reviewers only | 3 files | 33,200 | ~9,222 |
 
-66% of rule content stays out of the default session. The share was 79% before v1.25.0: the scoped
+67% of rule content stays out of the default session. The share was 79% before v1.25.0: the scoped
 rules halved, because the review checklists left `.claude/rules/` for `.claude/review/`, which only the
 reviewing seats read. The seven that stay are the ones no glob can
 match: `00-overview`, `agent-guardrails`, `task-tracking`, `conventional-commits` (it governs commit
@@ -129,7 +129,7 @@ xychart-beta horizontal
   in 8 files with `ui`, `db`, `ai`, `ddd` and `tests` on, 17,629 bytes in 7 files with `tests` only.
 - **Who runs each tier:** the main session, at every tier. Standard adds a task file only when the
   work must survive a compaction; Guarded adds the required gate, the tests and the independent
-  reviewer. The orchestrator is opt-in, for a mission across several domains or repositories.
+  reviewer. The orchestrator is in the opt-in team pack, for a mission across several domains or repositories.
 - **The review gate per change class** (`verify-plan.py`): a docs-only or config-only diff needs no
   review seat and no test run; one source file earns code review and the full suite once; auth code
   and a dependency bump add security review. The secret scan always runs.

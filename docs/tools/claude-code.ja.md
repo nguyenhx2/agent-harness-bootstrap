@@ -17,8 +17,8 @@ Codex は同じハーネスの移植版を動かし、ここがその参照実�
 
 | パス | 役割 |
 |---|---|
-| `.claude/agents/` | リポジトリの目的とフラグで選ばれる **18席のうち3〜17席**。どれも明示的な `model`、`effort`、`tools`、`maxTurns` を持つ |
-| `.claude/rules/*.md` | 最大 17 のルール (全フラグ有効時、無条件 7、パス限定 10)。`paths:` フロントマターで遅延読み込みになる |
+| `.claude/agents/` | リポジトリの目的とフラグで選ばれる **18席のうち1〜17席**。どれも明示的な `model`、`effort`、`tools`、`maxTurns` を持つ |
+| `.claude/rules/*.md` | 最大 18 のルール (全フラグ有効時、無条件 7、パス限定 11)。`paths:` フロントマターで遅延読み込みになる |
 | `.claude/hooks/` | 最大 27 のフックスクリプト (macOS/Linux は `.sh`、Windows は `.ps1`) と README。どれを入れて登録するかはフラグが決める |
 | `.claude/scripts/` | ハーネスが自分自身に使う標準ライブラリのみの Python: `task.py`、`verify-plan.py`、`board-check.py`、`harness-check.py`、`code-graph.py`、`docs-graph.py`、`skill-check.py`、`harness-toggle.py`、`env-read.py`。`ci` フラグで `gates.py`、`gh_sync` で `gh-sync.py` が加わる |
 | `.claude/review/` | レビュー用のチェックリスト 3 件 (コード品質、セキュリティ、性能)。読むのはレビュー席だけで、コードを書くセッションには読み込まれない |
