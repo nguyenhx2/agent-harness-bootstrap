@@ -214,6 +214,8 @@ harness-view assess [path] [--json] [--lang ja] [--since prev.json]
                                           # score the harness; exit 1 on a high finding
 harness-view compare <folder A> <folder B> [--json]
                                           # show what differs between two harnesses
+harness-view tools [path] [--json] [--lang ja]
+                                          # show which AI tools the harness works with
 harness-view rubric [--lang ja]           # print the rubric every score comes from
 harness-view update [--check | --apply | --rollback]
                                           # check for, install or undo a verified update
@@ -260,6 +262,22 @@ harness-view: rebuilt (219 nodes, 655 edges)
 - `watch` は OS のファイル通知を使い、変更がまとまって起きるたびに(500 ms のデバウンス)
   `.claude/state/harness-graph.json` を書き直します。`.claude/state/` 配下のイベントは無視される
   ため、再構築が自分自身を再び引き起こすことはありません。
+
+## ハーネスが対応する AI ツール
+
+`tools` はリポジトリのファイルを読み、8 つの AI ツールそれぞれに、ハーネスのどの部分が届くかを表示します。対象は
+Claude Code、Codex、Antigravity、OpenCode、Cursor、GitHub Copilot、Gemini CLI、Devin (Windsurf) です。
+何も書き込みません。
+
+- 各ツールの状態は「設定済み」「一部設定済み」「未設定」のいずれかです。「設定済み」は、ツールが指示ファイルを
+  すべて読み、置き場所のある部分がすべてそのまま読まれるか、最新のコピーであることを意味します。設定済みでも
+  すべてを引き継げるとは限らないため、制限の件数を必ず状態の横に示します。
+- ファイルから証明できないことは、推測せずにそう書きます。マシン側の設定は条件として示し、ツール専用のファイルは
+  名前だけを示して内容は確認しません。
+- どの事実も各社のドキュメントに基づきます。`--json` には、そのページ、引用、確認した日が含まれ、ページに記載が
+  ないことはそのように示します。
+
+何が見つかっても終了コードは 0 です。検査ではなく報告です。各項目は [SCHEMA.ja.md](SCHEMA.ja.md) にあります。
 
 ## 2 つのハーネスの比較
 

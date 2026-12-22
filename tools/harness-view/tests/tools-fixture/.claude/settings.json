@@ -1,0 +1,9 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {"matcher": "Read", "hooks": [{"type": "command", "command": "bash .claude/hooks/protect-secrets.sh"}]},
+      {"matcher": "Bash", "hooks": [{"type": "command", "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/guard-main-commit.sh\""}]}
+    ]
+  },
+  "permissions": {"deny": ["Read(./**/.env)", "Bash(git push --force *)"]}
+}
