@@ -9,7 +9,7 @@
 mod digest;
 mod print;
 
-pub use digest::{finding_identity, HarnessDigest, Object};
+pub use digest::{finding_identity, line_check, HarnessDigest, Object};
 pub use print::{to_json, to_text};
 
 use serde_json::Value as Json;
