@@ -131,6 +131,20 @@ reaches the user.
 | The manifest is signed and the shipped app can verify it | `hv-release sign` in the `sign` job, then `hv-release verify` with the key compiled into `hv-core` |
 | Only a tag push signs with the release key, in the `release-signing` environment, with no build in that job and no secret beside any build | `check_workflows.py` |
 
+## Frozen text of an earlier release
+
+`harness-bootstrap/assets/baseline/1.25.0.json.gz` is how the scaffolder tells an edit in a harness
+that has no `.claude/harness.json`. Since 2.0 every harness carries that record, so a 2.x minor
+freezes nothing by default. Freeze the release before it (`VERSION` in `scripts/freeze_baseline.py`,
+keeping the 1.25.0 file) when the record alone does not cover the upgrade:
+
+- the record's format or its hash changes, so that an existing record cannot be read;
+- an existing record is known to be wrong or missing for files the release wrote.
+
+Inside format version 1, a release may add keys and may write a file entry as an object with a
+`sha256` key: the 2.0 reader accepts and keeps both. Anything else needs a higher `RECORD_VERSION`,
+which every older skill refuses.
+
 ## The update manifest
 
 From 2.0.0, `harness-view` updates itself, and it trusts exactly one file of a release:

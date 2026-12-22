@@ -416,7 +416,8 @@ Presets per stack: [`gate-presets.md`](../harness-bootstrap/reference/gate-prese
 **Does.** Re-runs the scaffolder on a bootstrapped repo, safely and any number of times:
 
 1. Re-reads the code for changed areas and updates the module-to-seat mapping.
-2. Re-scaffolds with the existing `vars.json` (update it first for a flag change). A file nobody
+2. Re-scaffolds with the existing `vars.json` (update it first for a flag change; a harness from
+   before 2.0 gets one run with the file unchanged before that). A file nobody
    edited gets the new text (`UPDATED`); one you edited comes back as `CONFLICT` and is not
    overwritten. The scaffolder tells them apart by its record, `.claude/harness.json`, which you
    commit. `settings.json` is the one additive exception:

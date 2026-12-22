@@ -20,7 +20,9 @@ One reviewer by default, the other seats opt-in, and `harness-view` as the only 
 - **`.claude/harness.json`,** the version, the flags and a hash of each file as written, for both
   skills. A re-run or a flag change updates every file that still matches (`UPDATED`), leaves an
   edited one alone (`YOURS`), and reports `CONFLICT` only when an edited file has new text to merge.
-  An unedited 1.25.0 file is recognised without a record.
+  An unedited 1.25.0 file is recognised without a record. A skill older than the one that wrote the
+  record refuses to run.
+- **`RESTORED` in the report:** a recorded file that was deleted comes back, and the run says so.
 - **`harness-check` reports `script-behind`:** a `verify-plan.py` or `harness-toggle.py` older than
   the commands that rely on it.
 - **An opt-in hook log.** Every hook appends its decision to `.claude/state/hook-log.jsonl` while
@@ -28,6 +30,8 @@ One reviewer by default, the other seats opt-in, and `harness-view` as the only 
 
 ### Changed
 
+- **`--recover` keeps what you changed after the crash,** with the earlier version beside it as
+  `<name>.orig`. It refuses a journal that names a path outside the repository or in `.git`.
 - **A code harness installs one seat, `reviewer`.** `spec-guardian`'s duty moved to `/spec-lock`
   and the reviewer's brief. See "Where a folded seat's work went" in `reference/roster.md`. The fold
   eval compared the two rosters: 36 of 39 passes against 35 of 39.
@@ -59,6 +63,8 @@ One reviewer by default, the other seats opt-in, and `harness-view` as the only 
 
 - **An existing harness keeps every seat.** To move to one reviewer, run `/harness-update` with `--prune team_pack`
   (`team_pack,merge_gate` when the merge gate is on), dry run first. Add `split_review` to keep two reviewers.
+- **Run once with `vars.json` unchanged,** and change values after that run. Changed first, every file
+  that holds an old value is a `CONFLICT`.
 - **Commit `.claude/harness.json`** with the update.
 - **A new scaffold has one seat.** Set `team_pack` or `split_review` in `vars.json` for more.
 - **`merge_gate` alone is refused.** Add `team_pack` or drop it.
