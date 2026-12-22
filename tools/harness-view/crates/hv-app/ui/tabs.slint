@@ -1,8 +1,14 @@
-// The open folders (ADR 0012): the state every tab strip needs, and the smallest strip that works.
-// The names, marks and rules come from hv_core::view::tabs through src/tabs.rs.
+// The open folders (ADR 0012, 0013). `TabsState` is their state; `TabStrip` shows them from 640 px
+// up, and `FolderBar` is the one line that takes its place, with the menu, in a narrower window.
+// The names, marks and rules come from hv_core::view::tabs and ::actions through src/tabs.rs.
 
-import { Theme } from "common/theme.slint";
-import { ActBtn } from "common/button.slint";
+import { Palette } from "std-widgets.slint";
+import { Theme, InputMode } from "common/theme.slint";
+import { ActBtn, Btn, RowAction } from "common/button.slint";
+import { Icon } from "common/icon.slint";
+import { TipTrigger, TipHost } from "common/tip.slint";
+import { Menus, ActionBtn } from "common/menu.slint";
+import { Nav, UpdateNews } from "globals.slint";
 
 export struct TabItem {
     id: string,
@@ -20,12 +26,17 @@ export struct TabItem {
     draft: bool,
     // Why it cannot be read; "" when it can.
     failed: string,
+    // The most pressing of these in one word, and all of them; "" for none.
+    mark: string,
+    state: string,
 }
 
 export global TabsState {
     in property <[TabItem]> tabs;
     // The id of the active one, "" for none.
     in property <string> active;
+    // That one, for a bar that shows only it.
+    in property <TabItem> now;
     // The active folder's `failed`, for the page area.
     in property <string> problem;
     // Why the tab did not change, until dismissed or until the next change.
@@ -42,35 +53,339 @@ export global TabsState {
     callback dismiss();
 }
 
-export component TabStrip inherits Rectangle {
-    background: Theme.surface;
-    FlexboxLayout {
-        padding: 4px;
-        spacing: 4px;
-        for t in TabsState.tabs: HorizontalLayout {
-            spacing: 0px;
-            ActBtn {
-                kind: t.active ? "primary" : "subtle";
-                text: t.failed != "" ? @tr("{} (cannot be read)", t.name)
-                    : t.running ? @tr("{} (running)", t.name)
-                    : t.draft ? @tr("{} (not saved)", t.name)
-                    : t.busy ? @tr("{} (reading)", t.name)
-                    : t.changed ? @tr("{} (changed)", t.name) : t.name;
-                tip: t.failed != "" ? t.failed : t.path;
-                clicked => { TabsState.activate(t.id); }
+// A folder's mark: an icon and a word, never a colour alone.
+component TabMark inherits HorizontalLayout {
+    in property <TabItem> tab;
+    property <color> tint: tab.failed != "" ? Theme.critical : tab.running ? Theme.attention : tab.draft ? Theme.caution : Theme.muted-text;
+    spacing: Theme.space-1;
+    Icon {
+        width: 12px;
+        height: 12px;
+        cross-axis-self-alignment: center;
+        source: tab.failed != "" ? @image-url("icons/x-circle.svg") : tab.running ? @image-url("icons/bolt.svg")
+            : tab.draft ? @image-url("icons/pencil-square.svg") : tab.busy ? @image-url("icons/arrow-path.svg")
+            : @image-url("icons/information-circle.svg");
+        tint: root.tint;
+    }
+    Text {
+        text: tab.mark;
+        font-size: Theme.text-caption;
+        color: root.tint;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}
+
+component FolderTab inherits Rectangle {
+    in property <TabItem> tab;
+    // The keyboard is on it.
+    in property <bool> focused;
+    callback menu(length, length);
+    callback scrolled(length);
+    // A name gives way down to this much; its whole path is in the tooltip. The active one keeps
+    // more of it.
+    property <length> name-min: tab.active ? 240px : 72px;
+    height: Theme.control-height;
+    min-width: lay.min-width;
+    preferred-width: lay.preferred-width;
+    border-radius: Theme.radius-control;
+    border-width: tab.active ? 1px : 0px;
+    border-color: Theme.control-border;
+    background: tab.active ? Theme.surface : touch.pressed ? Theme.subtle-pressed : touch.has-hover || shut.hovered ? Theme.selected-fill : transparent;
+    accessible-role: AccessibleRole.tab;
+    accessible-label: tab.state != "" ? @tr("{} ({})", tab.name, tab.state) : tab.name;
+    accessible-description: tab.path;
+    accessible-item-selected: tab.active;
+    accessible-action-default => { TabsState.activate(tab.id); }
+
+    touch := TouchArea {
+        clicked => {
+            InputMode.keyboard = false;
+            TipHost.shown = false;
+            TabsState.activate(tab.id);
+        }
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.middle && e.kind == PointerEventKind.up) {
+                TabsState.close(tab.id);
             }
-            ActBtn {
-                kind: "subtle";
-                icon: @image-url("icons/x-mark.svg");
-                tip: @tr("Close {}", t.name);
-                clicked => { TabsState.close(t.id); }
+            Menus.pointer(e, "tab", tab.id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+        }
+        scroll-event(e) => {
+            root.scrolled(e.delta-y + e.delta-x);
+            accept
+        }
+    }
+    lay := HorizontalLayout {
+        padding-left: Theme.space-3;
+        padding-right: 2px;
+        spacing: Theme.space-2;
+        Text {
+            horizontal-stretch: 1;
+            text: tab.name;
+            min-width: min(self.preferred-width, root.name-min);
+            font-weight: tab.active ? Theme.weight-strong : Theme.weight-normal;
+            overflow: elide;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        if tab.mark != "": TabMark {
+            tab: tab;
+            cross-axis-self-alignment: center;
+        }
+        shut := RowAction {
+            cross-axis-self-alignment: center;
+            icon: @image-url("icons/x-mark.svg");
+            label: @tr("Close {}", tab.name);
+            focusable: false;
+            clicked => { TabsState.close(tab.id); }
+        }
+    }
+    if tab.active: Rectangle {
+        y: root.height - self.height;
+        x: Theme.space-2;
+        width: root.width - 2 * Theme.space-2;
+        height: 2px;
+        background: Palette.accent-background;
+    }
+    if root.focused: Rectangle {
+        border-width: Theme.focus-ring-width;
+        border-radius: Theme.radius-control;
+        border-color: Theme.focus-ring;
+    }
+    TipTrigger {
+        tip: (tab.failed != "" ? tab.failed : tab.path) + (tab.state != "" && tab.failed == "" ? "\n" + tab.state : "");
+        hovered: touch.has-hover;
+        ax: root.absolute-position.x;
+        ay: root.absolute-position.y;
+        ah: root.height;
+    }
+}
+
+// Tabs keep their full names while there is room, then share what there is, then scroll. The list
+// of all of them is always one click away.
+export component TabStrip inherits Rectangle {
+    background: Theme.pane;
+    height: Theme.control-height + 2 * Theme.space-1;
+    // The tab the keyboard is on.
+    property <int> at;
+    property <int> count: TabsState.tabs.length;
+
+    function scroll-by(d: length) {
+        flick.content-x = clamp(flick.content-x + d, min(0px, flick.width - flick.content-width), 0px);
+    }
+    function reveal(x: length, w: length) {
+        if (x < -flick.content-x) {
+            flick.content-x = -x;
+        } else if (x + w > flick.width - flick.content-x) {
+            flick.content-x = flick.width - x - w;
+        }
+    }
+
+    // The empty part: every folder.
+    TouchArea {
+        pointer-event(e) => {
+            Menus.pointer(e, "folders", "", self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+        }
+    }
+    HorizontalLayout {
+        padding: Theme.space-1;
+        padding-left: Theme.space-2;
+        spacing: Theme.space-1;
+        keys := FocusScope {
+            visible: root.count > 0;
+            min-width: 0px;
+            preferred-width: root.count == 0 ? 0px : tabs.preferred-width;
+            horizontal-stretch: 0;
+            focus-on-tab-navigation: root.count > 0;
+            focus-on-click: false;
+            key-pressed(e) => {
+                InputMode.keyboard = true;
+                if (e.modifiers.control || e.modifiers.alt || e.modifiers.meta) {
+                    return reject;
+                }
+                if (e.text == Key.LeftArrow) { root.at = max(0, root.at - 1); return accept; }
+                if (e.text == Key.RightArrow) { root.at = min(root.count - 1, root.at + 1); return accept; }
+                if (e.text == Key.Home) { root.at = 0; return accept; }
+                if (e.text == Key.End) { root.at = root.count - 1; return accept; }
+                if (e.text == "\n" || e.text == " ") { TabsState.activate(TabsState.tabs[root.at].id); return accept; }
+                if (e.text == Key.Delete) { TabsState.close(TabsState.tabs[root.at].id); return accept; }
+                if (Menus.key(e, "tab", TabsState.tabs[root.at].id, self.absolute-position.x, self.absolute-position.y + self.height)) { return accept; }
+                reject
+            }
+            flick := Flickable {
+                interactive: false;
+                content-width: max(self.width, tabs.min-width);
+                content-height: self.height;
+                tabs := HorizontalLayout {
+                    width: flick.content-width;
+                    alignment: start;
+                    spacing: 2px;
+                    accessible-role: tab-list;
+                    accessible-label: @tr("Open folders");
+                    for t[i] in TabsState.tabs: item := FolderTab {
+                        property <bool> current: t.active;
+                        property <bool> pointed: keys.has-focus && root.at == i;
+                        tab: t;
+                        focused: self.pointed && InputMode.keyboard;
+                        scrolled(d) => { root.scroll-by(d); }
+                        // The active one, and the one the keyboard is on, are always in sight.
+                        init => {
+                            if (t.active) {
+                                root.at = i;
+                                root.reveal(self.x, self.width);
+                            }
+                        }
+                        changed current => {
+                            if (self.current) {
+                                root.at = i;
+                                root.reveal(self.x, self.width);
+                            }
+                        }
+                        changed x => {
+                            if (self.current) {
+                                root.reveal(self.x, self.width);
+                            }
+                        }
+                        changed pointed => {
+                            if (self.pointed) {
+                                root.reveal(self.x, self.width);
+                            }
+                        }
+                    }
+                }
             }
         }
+        more := HorizontalLayout {
+            spacing: 2px;
+            if root.count > 0: list := ActBtn {
+                kind: "subtle";
+                icon: @image-url("icons/chevron-down.svg");
+                tip: @tr("All open folders");
+                clicked => { Menus.open("folders", "", self.absolute-position.x, self.absolute-position.y + self.height + 4px); }
+            }
+            if root.count > 0: ActionBtn {
+                kind: "subtle";
+                compact: true;
+                act: "open-folder";
+            }
+            if root.count == 0: ActBtn {
+                kind: "subtle";
+                icon: @image-url("icons/folder-open.svg");
+                text: @tr("Open a repository");
+                tip: @tr("Choose the repository to look at");
+                clicked => { TabsState.open(); }
+            }
+        }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    Rectangle {
+        y: root.height - 1px;
+        height: 1px;
+        background: Theme.stroke;
+    }
+}
+
+// The bar of a window under 640 px: the menu with every page, and the folder on screen, which opens
+// the list of all of them.
+export component FolderBar inherits Rectangle {
+    property <TabItem> now: TabsState.now;
+    property <bool> open: TabsState.active != "";
+    background: Theme.pane;
+    height: Theme.control-height + 2 * Theme.space-1;
+    HorizontalLayout {
+        padding: Theme.space-1;
+        padding-left: Theme.space-2;
+        padding-right: Theme.space-2;
+        spacing: Theme.space-1;
         ActBtn {
             kind: "subtle";
+            icon: @image-url("icons/bars-3.svg");
+            tip: UpdateNews.mark != "" ? @tr("Menu ({})", UpdateNews.mark) : @tr("Menu");
+            dot: UpdateNews.mark != "";
+            clicked => { Nav.menus += 1; }
+        }
+        if !root.open: ActBtn {
+            kind: "subtle";
             icon: @image-url("icons/folder-open.svg");
-            tip: @tr("Open another folder");
+            text: @tr("Open a repository");
             clicked => { TabsState.open(); }
         }
+        if root.open: Rectangle {
+            preferred-width: here.preferred-width;
+            min-width: 0px;
+            border-radius: Theme.radius-control;
+            background: touch.pressed ? Theme.subtle-pressed : touch.has-hover ? Theme.selected-fill : transparent;
+            accessible-role: button;
+            accessible-label: root.now.state != "" ? @tr("{} ({})", root.now.name, root.now.state) : root.now.name;
+            accessible-description: @tr("All open folders");
+            accessible-action-default => { self.list(); }
+            function list() {
+                Menus.open("folders", "", self.absolute-position.x, self.absolute-position.y + self.height + 4px);
+            }
+            touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    InputMode.keyboard = false;
+                    TipHost.shown = false;
+                    parent.list();
+                }
+                pointer-event(e) => {
+                    Menus.pointer(e, "tab", TabsState.active, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                }
+            }
+            keys := FocusScope {
+                key-pressed(e) => {
+                    InputMode.keyboard = true;
+                    if (e.text == "\n" || e.text == " " || e.text == Key.DownArrow) {
+                        parent.list();
+                        return accept;
+                    }
+                    if (Menus.key(e, "tab", TabsState.active, self.absolute-position.x, self.absolute-position.y + self.height)) { return accept; }
+                    reject
+                }
+            }
+            here := HorizontalLayout {
+                padding-left: Theme.space-2;
+                padding-right: Theme.space-2;
+                spacing: Theme.space-2;
+                name := Text {
+                    text: root.now.name;
+                    font-weight: Theme.weight-strong;
+                    min-width: min(self.preferred-width, 72px);
+                    overflow: elide;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+                if root.now.mark != "": TabMark {
+                    tab: root.now;
+                    cross-axis-self-alignment: center;
+                }
+                Icon {
+                    width: 12px;
+                    height: 12px;
+                    cross-axis-self-alignment: center;
+                    tint: Theme.muted-text;
+                    source: @image-url("icons/chevron-down.svg");
+                }
+            }
+            if keys.has-focus && InputMode.keyboard: Rectangle {
+                border-width: Theme.focus-ring-width;
+                border-radius: Theme.radius-control;
+                border-color: Theme.focus-ring;
+            }
+            TipTrigger {
+                tip: root.now.path;
+                hovered: touch.has-hover;
+                ax: root.absolute-position.x;
+                ay: root.absolute-position.y;
+                ah: root.height;
+            }
+        }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    Rectangle {
+        y: root.height - 1px;
+        height: 1px;
+        background: Theme.stroke;
     }
 }

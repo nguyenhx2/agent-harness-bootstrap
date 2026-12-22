@@ -13,6 +13,8 @@ export global Nav {
     // The page shows the open folder; the others are the app's own (PageId::of_folder).
     out property <bool> of-folder: page >= 0 && page <= 5;
     callback navigate(int);
+    // Counts "Menu" in a window under 640 px: a change opens the navigation over the page.
+    in-out property <int> menus;
 }
 
 // The window's width, for a part that changes its arrangement with it. A part cannot read its
@@ -36,14 +38,13 @@ export global Product {
     out property <string> title: "Harness View";
 }
 
-// The open repository, shown in the title row of every page.
+// The open repository.
 export global Repo {
     in property <bool> open;
     in property <string> name;
     in property <string> root;
     // Set while a repository is being opened.
     in property <bool> busy;
-    callback reload();
 }
 
 // The node selected on the Harness page; the detail pane (B1) and the Assess page's "show the
@@ -72,9 +73,11 @@ export global DataFolder {
     in property <string> problem;
 }
 
-export global StatusBarState {
+// A newer version of the app, marked where the navigation leads to it (hv_core::view::about).
+export global UpdateNews {
+    // "" for none, else available, downloading or installing.
+    in property <string> state;
     in property <string> version;
-    in property <int> errors;
-    in property <string> update-state;
-    in property <string> update-version;
+    out property <string> mark: state == "available" ? @tr("Update") : state == "downloading" ? @tr("Downloading")
+        : state == "installing" ? @tr("Installing") : "";
 }

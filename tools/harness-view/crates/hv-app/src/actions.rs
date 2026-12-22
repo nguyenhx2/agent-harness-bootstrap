@@ -161,8 +161,8 @@ fn said(ui: &AppWindow, what: String) {
 fn hand(act: Act, arg: &str) {
     #[cfg(test)]
     HANDED.with(|h| h.borrow_mut().push((act, arg.to_string())));
-    #[cfg(not(test))]
     match act {
+        _ if cfg!(test) => {}
         Act::Reveal => jobs::ops::reveal(PathBuf::from(arg)),
         Act::Terminal => jobs::ops::terminal(PathBuf::from(arg)),
         _ => jobs::ops::copy(arg.to_string()),
