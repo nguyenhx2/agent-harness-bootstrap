@@ -364,6 +364,8 @@ def case_hand_made_seat(lab: Lab):
                             ROUTING_TABLE="| Work | Agent |\n|---|---|\n| Review | `reviewer` |")
     lab.flags = ["posix", *CODE]
     yield from lab.expect(lab.run() == 0, "the first run")
+    yield from lab.expect(lab.toggle("disable", "rule/ci", "--reason", "x") != 0,
+                          "rule/ci can be switched off without --yes")
     lab.write(".claude/agents/debugger.md", OWN_SEAT.format("debugger"))
     for lost in (False, True):
         if lost:
