@@ -360,7 +360,7 @@ fn settings_shows_a_portable_copy_and_every_page_its_problem() {
 fn the_bundled_japanese_catalogue_wraps_between_phrases() {
     let (_sb, ui, _rx) = window();
     slint::select_bundled_translation("ja").unwrap();
-    // build.rs bundles the catalogue through hv-core's phrase pass: the nav entry's @tr text
+    // hv-ui's build.rs bundles the catalogue through hv-core's phrase pass: the nav entry's @tr text
     // is the katakana word held together, exactly as hv-core's `tr` would give it.
     let held = hv_core::view::cjk::join("\u{30cf}\u{30fc}\u{30cd}\u{30b9}");
     assert!(held.contains('\u{2060}'));

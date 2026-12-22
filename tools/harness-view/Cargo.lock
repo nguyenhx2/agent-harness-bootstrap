@@ -1753,12 +1753,12 @@ name = "harness-view-app"
 version = "2.0.1"
 dependencies = [
  "hv-core",
+ "hv-ui",
  "i-slint-backend-testing",
  "png",
  "rfd",
  "serde_json",
  "slint",
- "slint-build",
  "windows-sys 0.61.2",
  "winresource",
 ]
@@ -1878,6 +1878,14 @@ dependencies = [
  "sha2",
  "tar",
  "zip",
+]
+
+[[package]]
+name = "hv-ui"
+version = "2.0.1"
+dependencies = [
+ "slint",
+ "slint-build",
 ]
 
 [[package]]

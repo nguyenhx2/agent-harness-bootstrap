@@ -6,13 +6,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 #![cfg_attr(not(test), deny(clippy::unwrap_used))]
 
-/// The code Slint generates from ui/app.slint. It unwraps internally, so the crate's lint
-/// against `unwrap` is lifted for it alone.
-mod ui {
-    #![allow(clippy::unwrap_used)]
-    slint::include_modules!();
-}
-pub use ui::*;
+/// The code Slint generates from ui/app.slint.
+pub use hv_ui::*;
 
 mod app;
 mod confirm;

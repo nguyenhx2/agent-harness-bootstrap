@@ -30,6 +30,11 @@ to split from day one.
    the release tool: it writes, signs and verifies the update manifest with the same verifier the
    client uses, so no workflow has to install a signing program (invariant 1).
 
+   A fifth crate, `hv-ui` (dir `crates/hv-ui`, `publish = false`, since 2.1), holds only the code
+   Slint generates from `crates/hv-app/ui`. That is by far the longest compile here, and it does
+   not depend on the app's Rust code: a change to the logic, and the app's test build, no longer
+   compile the window again. The icon and version resource stay with the executable.
+
 2. Rust edition 2024 for every crate. Slint 1.19 with the `fluent` style, pinned by `Cargo.lock`.
 3. **All logic lives in `hv-core`**, including graph layout, Markdown block parsing, step editing,
    timeline geometry and the per-page view models (`hv_core::view`). `hv-app` only maps view models

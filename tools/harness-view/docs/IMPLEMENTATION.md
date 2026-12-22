@@ -54,6 +54,7 @@ tools/harness-view/
     hv-core/      package hv-core,           lib hv_core
     hv-cli/       package harness-view,      bin harness-view
     hv-app/       package harness-view-app,  bin harness-view-app
+    hv-ui/        package hv-ui,             lib hv_ui (the compiled window, publish = false)
     hv-release/   package hv-release,        bin hv-release (publish = false, never shipped)
 ```
 
@@ -145,13 +146,14 @@ is the only new file. `build.rs` keeps the Windows resource.
 
 ## 5. harness-view-app
 
-Dependencies: `hv-core`, `slint` 1.19, `rfd` (xdg-portal, no GTK), `png`; build: `slint-build`,
-`winresource`.
+Dependencies: `hv-core`, `hv-ui`, `slint` 1.19, `rfd` (xdg-portal, no GTK), `png`; build:
+`winresource`. `hv-ui` holds only the code Slint generates from `crates/hv-app/ui`: its `build.rs`
+runs slint_build with style fluent, the translations of `../../i18n` bundled under the app's
+package name, and the default translation context None.
 
 ```text
 crates/hv-app/
-  build.rs                     slint_build with style fluent, bundled translations from ../../i18n,
-                               default translation context None; Windows resource
+  build.rs                     Windows resource
   src/
     main.rs                    args, sandbox and dev variables, renderer choice, run()
                                (`--version` attaches to the parent console on Windows and prints)
