@@ -40,7 +40,7 @@ export component Toast inherits Rectangle {
     property <color> tint: toast.severity == "caution" ? Theme.caution : Theme.critical;
 
     vertical-stretch: 0;
-    border-radius: 8px;
+    border-radius: Theme.radius-card;
     background: Palette.background;
     drop-shadow-blur: 16px;
     drop-shadow-offset-y: 4px;
@@ -50,7 +50,7 @@ export component Toast inherits Rectangle {
     accessible-description: toast.details;
 
     Rectangle {
-        border-radius: 8px;
+        border-radius: Theme.radius-card;
         border-width: 1px;
         border-color: Theme.card-border;
         background: toast.severity == "caution" ? Theme.info-caution-bg : Theme.info-critical-bg;
@@ -64,15 +64,15 @@ export component Toast inherits Rectangle {
         visible: false;
         m-action := Text {
             text: root.action-text;
-            font-size: 14px;
+            font-size: Theme.text-body;
         }
         m-snooze := Text {
             text: @tr("Snooze");
-            font-size: 14px;
+            font-size: Theme.text-body;
         }
         m-dismiss := Text {
             text: @tr("Dismiss");
-            font-size: 14px;
+            font-size: Theme.text-body;
         }
     }
     VerticalLayout {
@@ -89,7 +89,7 @@ export component Toast inherits Rectangle {
             Text {
                 text: toast.title;
                 font-weight: 600;
-                font-size: 14px;
+                font-size: Theme.text-body;
                 vertical-alignment: center;
                 wrap: word-wrap;
                 horizontal-stretch: 1;
@@ -107,7 +107,7 @@ export component Toast inherits Rectangle {
                     padding-bottom: 2px;
                     Text {
                         text: toast.count;
-                        font-size: 12px;
+                        font-size: Theme.text-caption;
                         font-weight: 600;
                         color: root.tint;
                         vertical-alignment: center;
@@ -121,7 +121,7 @@ export component Toast inherits Rectangle {
             padding-left: root.indent;
             msg := Text {
                 text: toast.message;
-                font-size: 14px;
+                font-size: Theme.text-body;
                 wrap: word-wrap;
                 horizontal-stretch: 1;
                 accessible-role: none;

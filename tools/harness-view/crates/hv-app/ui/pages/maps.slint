@@ -79,11 +79,11 @@ component SourceChip inherits Rectangle {
         : item.state == "stale" ? @tr("out of date") : "";
     property <color> tint: item.state == "missing" ? Theme.neutral : item.state == "broken" ? Theme.critical
         : item.state == "stale" ? Theme.caution : Theme.success;
-    height: 32px;
+    height: Theme.control-height;
     min-width: lay.preferred-width;
     preferred-width: lay.preferred-width;
     horizontal-stretch: 0;
-    border-radius: 4px;
+    border-radius: Theme.radius-control;
     background: item.selected ? Theme.selected-fill : touch.has-hover ? Theme.subtle-hover : transparent;
     accessible-role: tab;
     accessible-label: word != "" ? item.label + ", " + word : item.label;
@@ -98,20 +98,20 @@ component SourceChip inherits Rectangle {
         Rectangle {
             width: 8px;
             height: 8px;
-            border-radius: 4px;
+            border-radius: Theme.radius-control;
             cross-axis-self-alignment: center;
             background: tint;
         }
         Text {
             text: item.label;
-            font-size: 14px;
+            font-size: Theme.text-body;
             font-weight: item.selected ? 600 : 400;
             vertical-alignment: center;
             accessible-role: none;
         }
         if word != "": Text {
             text: word;
-            font-size: 12px;
+            font-size: Theme.text-caption;
             color: tint;
             vertical-alignment: center;
             accessible-role: none;
@@ -143,7 +143,7 @@ component SourceChip inherits Rectangle {
     }
     if focus.has-focus && InputMode.keyboard: Rectangle {
         border-width: Theme.focus-ring-width;
-        border-radius: 4px;
+        border-radius: Theme.radius-control;
         border-color: Theme.focus-ring;
     }
 }
@@ -152,7 +152,7 @@ component SourceChip inherits Rectangle {
 component CommandLine inherits Rectangle {
     in property <string> command;
     background: Theme.code-bg;
-    border-radius: 6px;
+    border-radius: Theme.radius-card;
     border-width: 1px;
     border-color: Theme.code-border;
     height: cmd.preferred-height + 16px;
@@ -205,21 +205,21 @@ export component MapsPage inherits Rectangle {
         clip: true;
         probe-latin := Text {
             text: "abcdeghknopqsuvxyz0123456789";
-            font-size: 11px;
+            font-size: Theme.text-caption;
             changed preferred-width => {
                 root.send-metrics();
             }
         }
         probe-upper := Text {
             text: "ABCDEFGHKLMNOPQRSTUVWXYZ";
-            font-size: 11px;
+            font-size: Theme.text-caption;
             changed preferred-width => {
                 root.send-metrics();
             }
         }
         probe-wide := Text {
             text: "設計書類を幅で測る";
-            font-size: 11px;
+            font-size: Theme.text-caption;
             changed preferred-width => {
                 root.send-metrics();
             }
@@ -232,7 +232,7 @@ export component MapsPage inherits Rectangle {
         Spinner {
             indeterminate: true;
             width: 32px;
-            height: 32px;
+            height: Theme.control-height;
             x: (parent.width - self.width) / 2;
         }
         Text {
@@ -417,7 +417,7 @@ export component MapsPage inherits Rectangle {
             }
             Text {
                 text: MapsState.notice-title;
-                font-size: 20px;
+                font-size: Theme.text-subtitle;
                 font-weight: 600;
                 horizontal-alignment: center;
                 wrap: word-wrap;

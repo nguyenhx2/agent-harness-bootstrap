@@ -14,7 +14,7 @@ export component CloseCountdown inherits Rectangle {
     in property <color> tint: Palette.foreground;
     callback clicked;
     width: 32px;
-    height: 32px;
+    height: Theme.control-height;
     // Round, with no fill or stroke of its own until hovered: only the ring shows.
     border-radius: self.width / 2;
     background: touch.pressed ? Theme.subtle-pressed : touch.has-hover ? Theme.subtle-hover : transparent;
@@ -128,7 +128,7 @@ export component InfoBar inherits Rectangle {
         }
     }
 
-    border-radius: 4px;
+    border-radius: Theme.radius-control;
     border-width: 1px;
     border-color: Theme.card-border;
     background: severity == "caution" ? Theme.info-caution-bg : severity == "success" ? Theme.info-success-bg : severity == "critical" ? Theme.info-critical-bg : Theme.info-neutral-bg;
@@ -169,13 +169,13 @@ export component InfoBar inherits Rectangle {
                             Text {
                                 text: title;
                                 font-weight: 600;
-                                font-size: 14px;
+                                font-size: Theme.text-body;
                                 wrap: word-wrap;
                                 accessible-role: none;
                             }
                             if message != "": Text {
                                 text: message;
-                                font-size: 14px;
+                                font-size: Theme.text-body;
                                 wrap: word-wrap;
                                 accessible-role: none;
                             }
@@ -214,7 +214,7 @@ export component InfoBar inherits Rectangle {
                     Text {
                         text: title;
                         font-weight: 600;
-                        font-size: 14px;
+                        font-size: Theme.text-body;
                         vertical-alignment: center;
                         wrap: word-wrap;
                         horizontal-stretch: 1;
@@ -236,7 +236,7 @@ export component InfoBar inherits Rectangle {
                         text: message;
                         // A long path in it must not make the window's content wider than the window.
                         min-width: 0px;
-                        font-size: 14px;
+                        font-size: Theme.text-body;
                         wrap: word-wrap;
                         horizontal-stretch: 1;
                         accessible-role: none;

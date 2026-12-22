@@ -2,14 +2,15 @@
 // per tool and scope against the app's version, the places they could still go, and the install
 // plan file by file before anything is written. Filled from hv_core::view::skills.
 
-import { Switch, Palette } from "std-widgets.slint";
 import { ScrollView } from "../common/scroll.slint";
 import { Theme } from "../common/theme.slint";
 import { PageHeader, AboutCard } from "../common/card.slint";
 import { Btn } from "../common/button.slint";
 import { InfoBar } from "../common/infobar.slint";
-import { StatusPill } from "../common/chip.slint";
-import { WindowSize } from "../globals.slint";
+import { CountChip, StatusPill } from "../common/chip.slint";
+import { Switch, LineEdit, CheckBox } from "std-widgets.slint";
+import { DataTable, TableLine } from "../common/table.slint";
+import { Product, WindowSize } from "../globals.slint";
 
 export struct SkillRow {
     key: string,
@@ -25,11 +26,11 @@ export struct SkillRow {
     note: string,
 }
 
-export struct SkillPlanFile {
-    rel: string,
-    // 0 added, 1 replaced, 2 local change, 3 already this version.
-    kind: int,
-    change: string,
+export struct PlanChip {
+    key: string,
+    label: string,
+    count: int,
+    on: bool,
 }
 
 export global SkillsState {
@@ -46,8 +47,6 @@ export global SkillsState {
     in property <string> plan-title;
     in property <string> plan-dir;
     in property <string> plan-summary;
-    in property <[SkillPlanFile]> plan-files;
-    in property <[string]> plan-kept;
     in property <int> plan-local-changes;
     in-out property <bool> plan-replace-local;
     in property <int> plan-writes;
@@ -56,6 +55,25 @@ export global SkillsState {
     callback set-replace-local(bool);
     callback confirm-plan();
     callback cancel-plan();
+    // The plan's table of files (hv_core::table::View), and the counts that filter it.
+    in property <[PlanChip]> plan-chips;
+    in property <[TableLine]> table-lines;
+    in property <[string]> table-widest;
+    in-out property <string> table-search;
+    in property <bool> table-grouped;
+    in property <int> table-sort: -1;
+    in property <bool> table-descending;
+    in property <int> table-page;
+    in property <int> table-pages: 1;
+    in property <int> table-total;
+    in property <int> table-matched;
+    callback table-filter(string);
+    callback table-searched(string);
+    callback table-group(bool);
+    callback table-sort-by(int);
+    callback table-fold(string);
+    callback table-show-page(int);
+    callback table-clear();
 }
 
 // One copy, or one place a copy could go. Name, tool and scope on one line; the path below in the
@@ -66,7 +84,7 @@ component SkillItem inherits Rectangle {
     in property <bool> stack;
     in property <bool> can-act;
     callback act(string);
-    border-radius: 6px;
+    border-radius: Theme.radius-card;
     background: Theme.card;
     border-width: 1px;
     border-color: Theme.card-border;
@@ -83,27 +101,27 @@ component SkillItem inherits Rectangle {
                     alignment: start;
                     Text {
                         text: root.item.skill;
-                        font-size: 14px;
+                        font-size: Theme.text-body;
                         font-weight: 600;
                         vertical-alignment: center;
                     }
                     Text {
                         text: root.item.tool + " · " + root.item.scope;
-                        font-size: 12px;
+                        font-size: Theme.text-caption;
                         color: Theme.muted-text;
                         vertical-alignment: center;
                     }
                 }
                 Text {
                     text: root.item.path;
-                    font-size: 12px;
+                    font-size: Theme.text-caption;
                     font-family: Theme.mono-font;
                     color: Theme.muted-text;
                     wrap: word-wrap;
                 }
                 if root.item.note != "": Text {
                     text: root.item.note;
-                    font-size: 12px;
+                    font-size: Theme.text-caption;
                     wrap: word-wrap;
                 }
             }
@@ -149,42 +167,49 @@ component SkillItem inherits Rectangle {
     }
 }
 
+// The plan of an install (ADR 0004 point 8): every file and what happens to it, before anything is
+// written. Your own changed files come first, the counts filter the table, and the button that
+// writes stays in sight. It takes the page until it is answered.
 component PlanPanel inherits Rectangle {
-    in property <bool> stack;
-    border-radius: 6px;
-    background: Theme.card;
     border-width: 1px;
-    border-color: Theme.attention;
+    border-color: Theme.stroke;
+    border-radius: Theme.radius-card;
+    background: Theme.surface;
+    accessible-role: groupbox;
+    accessible-label: SkillsState.plan-title;
     VerticalLayout {
-        padding: 16px;
-        spacing: 10px;
-        Text {
-            text: SkillsState.plan-title;
-            font-size: 16px;
-            font-weight: 600;
-            wrap: word-wrap;
-        }
-        Text {
-            text: SkillsState.plan-dir;
-            font-size: 12px;
-            font-family: Theme.mono-font;
-            color: Theme.muted-text;
-            wrap: word-wrap;
+        padding: Theme.space-4;
+        spacing: Theme.space-3;
+        VerticalLayout {
+            vertical-stretch: 0;
+            spacing: Theme.space-1;
+            Text {
+                text: SkillsState.plan-title;
+                font-size: Theme.text-subtitle;
+                font-weight: Theme.weight-strong;
+                wrap: word-wrap;
+            }
+            Text {
+                text: SkillsState.plan-dir;
+                font-size: Theme.text-caption;
+                color: Theme.muted-text;
+                wrap: word-wrap;
+            }
         }
         Text {
             text: SkillsState.plan-summary;
-            font-size: 14px;
             wrap: word-wrap;
+            vertical-stretch: 0;
         }
-        // Stacked at every width: the message is two sentences.
         if SkillsState.plan-local-changes > 0: InfoBar {
+            vertical-stretch: 0;
             stacked: true;
             severity: "caution";
             title: @tr("{n} file changed here" | "{n} files changed here" % SkillsState.plan-local-changes);
-            message: @tr("They differ from this version and from what Harness\u{a0}View installed, so they may hold your own edits. They are kept unless you choose otherwise.");
+            message: @tr("They differ from this version and from what {} installed, so they may hold your own edits. They are kept unless you choose otherwise.", Product.name);
         }
         if SkillsState.plan-local-changes > 0: HorizontalLayout {
-            spacing: 8px;
+            vertical-stretch: 0;
             alignment: start;
             Switch {
                 checked <=> SkillsState.plan-replace-local;
@@ -193,57 +218,71 @@ component PlanPanel inherits Rectangle {
             }
         }
         VerticalLayout {
-            spacing: 2px;
-            for f in SkillsState.plan-files: HorizontalLayout {
-                spacing: 12px;
-                Text {
-                    text: f.rel;
-                    font-size: 12px;
-                    font-family: Theme.mono-font;
-                    color: f.kind == 3 ? Theme.muted-text : Palette.foreground;
-                    wrap: word-wrap;
-                    horizontal-stretch: 1;
+            vertical-stretch: 0;
+            FlexboxLayout {
+                spacing: Theme.space-2;
+                for c in SkillsState.plan-chips: CountChip {
+                    text: c.label;
+                    count: c.count;
+                    on: c.on;
+                    clicked => { SkillsState.table-filter(c.key); }
                 }
-                Text {
-                    text: f.change;
-                    font-size: 12px;
-                    color: f.kind == 2 ? Theme.caution : Theme.muted-text;
-                    horizontal-alignment: right;
-                    min-width: self.preferred-width;
-                    horizontal-stretch: 0;
-                }
-            }
-        }
-        if SkillsState.plan-kept.length > 0: VerticalLayout {
-            spacing: 2px;
-            Text {
-                text: @tr("Kept: these files are not part of this version and are left where they are");
-                font-size: 12px;
-                color: Theme.muted-text;
-                wrap: word-wrap;
-            }
-            for k in SkillsState.plan-kept: Text {
-                text: k;
-                font-size: 12px;
-                font-family: Theme.mono-font;
-                wrap: word-wrap;
             }
         }
         HorizontalLayout {
-            spacing: 8px;
+            vertical-stretch: 0;
+            spacing: Theme.space-4;
+            LineEdit {
+                horizontal-stretch: 1;
+                text <=> SkillsState.table-search;
+                placeholder-text: @tr("Search the files");
+                accessible-label: @tr("Search the files");
+                edited(t) => { SkillsState.table-searched(t); }
+            }
+            CheckBox {
+                horizontal-stretch: 0;
+                text: @tr("Group by folder");
+                checked: SkillsState.table-grouped;
+                toggled => { SkillsState.table-group(self.checked); }
+            }
+        }
+        DataTable {
+            vertical-stretch: 1;
+            label: @tr("Files of the plan");
+            columns: [{ title: @tr("File"), status: false }, { title: @tr("What happens"), status: true }];
+            widest: SkillsState.table-widest;
+            lines: SkillsState.table-lines;
+            grouped: SkillsState.table-grouped;
+            sort: SkillsState.table-sort;
+            descending: SkillsState.table-descending;
+            page: SkillsState.table-page;
+            pages: SkillsState.table-pages;
+            total: SkillsState.table-total;
+            matched: SkillsState.table-matched;
+            empty-text: @tr("This version has no files.");
+            sort-by(i) => { SkillsState.table-sort-by(i); }
+            fold(k) => { SkillsState.table-fold(k); }
+            show-page(n) => { SkillsState.table-show-page(n); }
+            clear => { SkillsState.table-clear(); }
+        }
+        HorizontalLayout {
+            vertical-stretch: 0;
             alignment: end;
+            spacing: Theme.space-2;
             Btn {
                 text: @tr("Cancel");
+                enabled: SkillsState.busy == "";
                 clicked => { SkillsState.cancel-plan(); }
             }
             Btn {
                 primary: true;
                 icon: @image-url("../icons/arrow-down-tray.svg");
                 text: SkillsState.plan-writes == 0 ? @tr("Nothing to write") : @tr("Write {n} file" | "Write {n} files" % SkillsState.plan-writes);
-                enabled: SkillsState.plan-writes > 0;
+                enabled: SkillsState.plan-writes > 0 && SkillsState.busy == "";
+                busy: SkillsState.busy != "";
                 clicked => { SkillsState.confirm-plan(); }
             }
-        }
+            }
     }
 }
 
@@ -262,11 +301,12 @@ component LookAgainBtn inherits Btn {
 
 export component SkillsPage inherits Rectangle {
     property <bool> stack: WindowSize.width < 760px;
-    ScrollView {
-        VerticalLayout {
+    view := ScrollView {
+        content-width: self.visible-width;
+        page := VerticalLayout {
             padding: root.stack ? 16px : 24px;
             spacing: 16px;
-            alignment: start;
+            alignment: SkillsState.has-plan ? stretch : start;
             // Narrow: the button goes under the header, so the subtitle keeps the full width.
             if !root.stack: HorizontalLayout {
                 spacing: 12px;
@@ -293,17 +333,19 @@ export component SkillsPage inherits Rectangle {
                 title: SkillsState.message-error ? @tr("Installation failed") : @tr("Installed");
                 message: SkillsState.message;
             }
+            // As tall as what is left of the page; a low window scrolls to the buttons.
             if SkillsState.has-plan: PlanPanel {
-                stack: root.stack;
+                vertical-stretch: 1;
+                min-height: 480px;
             }
-            if SkillsState.loading: Text {
+            if SkillsState.loading && !SkillsState.has-plan: Text {
                 text: @tr("Looking for installed skills...");
                 color: Theme.muted-text;
             }
-            if !SkillsState.loading: AboutCard {
+            if !SkillsState.loading && !SkillsState.has-plan: AboutCard {
                 title: @tr("Installed");
                 if SkillsState.installs.length == 0: Text {
-                    text: @tr("Neither skill is installed in any tool Harness\u{a0}View knows.");
+                    text: @tr("Neither skill is installed in any tool {} knows.", Product.name);
                     color: Theme.muted-text;
                     wrap: word-wrap;
                 }
@@ -314,7 +356,7 @@ export component SkillsPage inherits Rectangle {
                     act(k) => { SkillsState.act(k); }
                 }
             }
-            if !SkillsState.loading && SkillsState.targets.length > 0: AboutCard {
+            if !SkillsState.loading && !SkillsState.has-plan && SkillsState.targets.length > 0: AboutCard {
                 title: @tr("Not installed yet");
                 for r in SkillsState.targets: SkillItem {
                     item: r;
@@ -323,9 +365,9 @@ export component SkillsPage inherits Rectangle {
                     act(k) => { SkillsState.act(k); }
                 }
             }
-            Text {
+            if !SkillsState.has-plan: Text {
                 text: @tr("A skill is installed only at this app's version, from the release's signed manifest. The plan lists every file before anything is written; nothing is deleted.");
-                font-size: 12px;
+                font-size: Theme.text-caption;
                 color: Theme.muted-text;
                 wrap: word-wrap;
             }

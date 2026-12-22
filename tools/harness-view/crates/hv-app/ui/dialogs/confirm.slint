@@ -7,7 +7,7 @@
 
 import { LineEdit } from "std-widgets.slint";
 import { Theme } from "../common/theme.slint";
-import { MetaDialog } from "../common/dialog.slint";
+import { MetaDialog, DialogBody, DialogFoot } from "../common/dialog.slint";
 import { Btn } from "../common/button.slint";
 import { InfoBar } from "../common/infobar.slint";
 
@@ -39,9 +39,7 @@ export global ConfirmDialogState {
 export component ConfirmDialog inherits MetaDialog {
     title: ConfirmDialogState.title;
     close => { ConfirmDialogState.cancelled(); }
-    // Nothing stretches: in a full-window dialog the space left over goes above the buttons.
-    VerticalLayout {
-        spacing: 12px;
+    DialogBody {
         Text {
             text: ConfirmDialogState.message;
             wrap: word-wrap;
@@ -53,12 +51,12 @@ export component ConfirmDialog inherits MetaDialog {
             Text {
                 text: ConfirmDialogState.items-label;
                 color: Theme.muted-text;
-                font-size: 12px;
+                font-size: Theme.text-caption;
             }
             for f in ConfirmDialogState.items: Text {
                 text: f;
                 font-family: Theme.mono-font;
-                font-size: 12px;
+                font-size: Theme.text-caption;
                 wrap: word-wrap;
             }
         }
@@ -67,7 +65,7 @@ export component ConfirmDialog inherits MetaDialog {
             spacing: 4px;
             Text {
                 text: ConfirmDialogState.note-label;
-                font-size: 12px;
+                font-size: Theme.text-caption;
                 color: Theme.muted-text;
                 wrap: word-wrap;
             }
@@ -94,22 +92,18 @@ export component ConfirmDialog inherits MetaDialog {
             message: ConfirmDialogState.problem;
             vertical-stretch: 0;
         }
-        Rectangle { vertical-stretch: 1; }
-        HorizontalLayout {
-            vertical-stretch: 0;
-            spacing: 8px;
-            alignment: end;
-            Btn {
-                text: @tr("Cancel");
-                clicked => { ConfirmDialogState.cancelled(); }
-            }
-            Btn {
-                primary: !ConfirmDialogState.danger;
-                danger: ConfirmDialogState.danger;
-                text: ConfirmDialogState.confirm-text;
-                enabled: ConfirmDialogState.phrase == "" || ConfirmDialogState.typed == ConfirmDialogState.phrase;
-                clicked => { ConfirmDialogState.accepted(); }
-            }
+    }
+    DialogFoot {
+        Btn {
+            text: @tr("Cancel");
+            clicked => { ConfirmDialogState.cancelled(); }
+        }
+        Btn {
+            primary: !ConfirmDialogState.danger;
+            danger: ConfirmDialogState.danger;
+            text: ConfirmDialogState.confirm-text;
+            enabled: ConfirmDialogState.phrase == "" || ConfirmDialogState.typed == ConfirmDialogState.phrase;
+            clicked => { ConfirmDialogState.accepted(); }
         }
     }
 }

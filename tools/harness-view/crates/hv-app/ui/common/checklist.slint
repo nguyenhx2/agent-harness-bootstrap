@@ -1,0 +1,115 @@
+// A list to tick from: a search, "Selected only", how many are ticked, and the choices in groups,
+// each group in columns as wide as the longest name. The rows come filtered from hv-core.
+
+import { CheckBox, LineEdit } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { ChoiceItem } from "picker.slint";
+
+export struct CheckGroup {
+    name: string,
+    items: [ChoiceItem],
+}
+
+export component CheckList inherits VerticalLayout {
+    in property <[CheckGroup]> groups;
+    // The longest label of all choices: the width of a column.
+    in property <string> widest;
+    in property <string> search-hint;
+    // "6 of 44 selected".
+    in property <string> count-text;
+    in property <string> empty-text;
+    in property <bool> chosen-only;
+    // The width the list has.
+    in property <length> room;
+    callback toggled(string, bool);
+    callback search(string);
+    callback show-chosen(bool);
+
+    property <bool> narrow: room < 560px;
+    property <length> line: 28px;
+    property <length> cell: label.preferred-width + 26px + Theme.space-5;
+    property <length> heads: narrow ? 0px : names.preferred-width + Theme.space-5;
+    property <int> cols: max(1, floor((room - heads) / cell));
+    spacing: Theme.space-3;
+
+    // Measures only.
+    Rectangle {
+        width: 0px;
+        height: 0px;
+        visible: false;
+        label := Text { text: root.widest; font-size: Theme.text-body; }
+        names := VerticalLayout {
+            for g in root.groups: Text { text: g.name; font-size: Theme.text-body; }
+        }
+    }
+    HorizontalLayout {
+        spacing: Theme.space-4;
+        LineEdit {
+            horizontal-stretch: 1;
+            placeholder-text: root.search-hint;
+            accessible-label: root.search-hint;
+            edited(t) => { root.search(t); }
+        }
+        if !root.narrow: CheckBox {
+            horizontal-stretch: 0;
+            text: @tr("Selected only");
+            checked: root.chosen-only;
+            toggled => { root.show-chosen(self.checked); }
+        }
+        if !root.narrow: Text {
+            text: root.count-text;
+            font-size: Theme.text-body;
+            color: Theme.muted-text;
+            vertical-alignment: center;
+            horizontal-stretch: 0;
+        }
+    }
+    if root.narrow: HorizontalLayout {
+        spacing: Theme.space-4;
+        alignment: space-between;
+        CheckBox {
+            horizontal-stretch: 0;
+            text: @tr("Selected only");
+            checked: root.chosen-only;
+            toggled => { root.show-chosen(self.checked); }
+        }
+        Text {
+            text: root.count-text;
+            font-size: Theme.text-body;
+            color: Theme.muted-text;
+            vertical-alignment: center;
+            horizontal-stretch: 0;
+        }
+    }
+    if root.groups.length == 0: Text {
+        text: root.empty-text;
+        font-size: Theme.text-body;
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+    for g in root.groups: Rectangle {
+        property <length> head-h: root.narrow ? root.line : 0px;
+        height: head-h + ceil(g.items.length / root.cols) * root.line;
+        accessible-role: groupbox;
+        accessible-label: g.name;
+        Text {
+            x: 0px;
+            y: 0px;
+            height: root.line;
+            text: g.name;
+            font-size: Theme.text-body;
+            color: Theme.muted-text;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        for it[i] in g.items: CheckBox {
+            x: root.heads + mod(i, root.cols) * root.cell;
+            y: parent.head-h + floor(i / root.cols) * root.line;
+            width: min(root.cell - Theme.space-2, root.room - root.heads);
+            height: root.line;
+            text: it.label;
+            checked: it.on;
+            toggled => { root.toggled(it.value, self.checked); }
+        }
+    }
+}

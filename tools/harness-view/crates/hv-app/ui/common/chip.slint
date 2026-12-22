@@ -19,11 +19,11 @@ export component FilterChip inherits Rectangle {
     in property <color> dot;
     callback clicked;
 
-    height: 32px;
+    height: Theme.control-height;
     min-width: lay.preferred-width;
     preferred-width: lay.preferred-width;
     horizontal-stretch: 0;
-    border-radius: 4px;
+    border-radius: Theme.radius-control;
     background: selected ? Theme.selected-fill : touch.has-hover ? Theme.subtle-hover : transparent;
     accessible-role: tab;
     accessible-label: no-count ? text : text + " " + count;
@@ -39,20 +39,20 @@ export component FilterChip inherits Rectangle {
         if has-dot: Rectangle {
             width: 8px;
             height: 8px;
-            border-radius: 4px;
+            border-radius: Theme.radius-control;
             background: dot;
             cross-axis-self-alignment: center;
         }
         Text {
             text: root.text;
-            font-size: 14px;
+            font-size: Theme.text-body;
             font-weight: selected ? 600 : 400;
             vertical-alignment: center;
             accessible-role: none;
         }
         if !no-count: Text {
             text: count;
-            font-size: 12px;
+            font-size: Theme.text-caption;
             color: Theme.muted-text;
             vertical-alignment: center;
             accessible-role: none;
@@ -89,7 +89,69 @@ export component FilterChip inherits Rectangle {
     // Fluent focus visual, keyboard only.
     if focus.has-focus && InputMode.keyboard: Rectangle {
         border-width: Theme.focus-ring-width;
-        border-radius: 4px;
+        border-radius: Theme.radius-control;
+        border-color: Theme.focus-ring;
+    }
+}
+
+// A count that filters the list under it when it is on ("Your changes 73"). A toggle button, not a
+// tab: `on` says whether the list is narrowed to it.
+export component CountChip inherits Rectangle {
+    in property <string> text;
+    in property <int> count;
+    in property <bool> on;
+    callback clicked;
+    height: Theme.control-height;
+    min-width: lay.preferred-width;
+    preferred-width: lay.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: self.height / 2;
+    border-width: 1px;
+    border-color: on ? Palette.accent-background : Theme.control-border;
+    background: on ? Palette.accent-background.with-alpha(0.14) : touch.pressed ? Theme.control-pressed : touch.has-hover ? Theme.control-hover : Theme.control-fill;
+    accessible-role: button;
+    accessible-label: text + " " + count;
+    accessible-checkable: true;
+    accessible-checked: on;
+    accessible-action-default => { root.clicked(); }
+    lay := HorizontalLayout {
+        padding-left: Theme.space-3;
+        padding-right: Theme.space-3;
+        spacing: Theme.space-2;
+        Text {
+            text: root.text;
+            font-size: Theme.text-body;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        Text {
+            text: root.count;
+            font-size: Theme.text-body;
+            font-weight: Theme.weight-strong;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    focus := FocusScope {
+        key-pressed(e) => {
+            InputMode.keyboard = true;
+            if (e.text == " " || e.text == "\n") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            InputMode.keyboard = false;
+            root.clicked();
+        }
+    }
+    if focus.has-focus && InputMode.keyboard: Rectangle {
+        border-width: Theme.focus-ring-width;
+        border-radius: root.border-radius;
         border-color: Theme.focus-ring;
     }
 }
@@ -132,7 +194,7 @@ export component StatusPill inherits Rectangle {
         Text {
             text: label;
             font-family: root.font-family;
-            font-size: 13px;
+            font-size: Theme.text-caption;
             font-weight: 600;
             color: tint;
             vertical-alignment: center;

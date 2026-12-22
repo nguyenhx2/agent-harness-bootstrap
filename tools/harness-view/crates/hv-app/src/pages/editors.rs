@@ -12,9 +12,9 @@ use super::Ctx;
 use crate::convert::{s, txt};
 use crate::state::{Rows, UiState};
 use crate::worker::Cmd;
-use crate::{AppWindow, ConfirmDialogState, DetailState, Dialogs, DiffRow, EditChoice, EditorState, StepItem};
+use crate::{AppWindow, ConfirmDialogState, DetailState, Dialogs, CheckGroup, ChoiceItem, DiffRow, EditorState, StepItem};
 use hv_core::i18n::{tr, trf};
-use hv_core::view::editors::{Choice, DiffKind, Msg, Open, Tier, ToggleView, View};
+use hv_core::view::editors::{category_name, Choice, CATEGORIES, DiffKind, Msg, Open, Tier, ToggleView, View};
 use hv_core::view::Msg as PageMsg;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
@@ -23,10 +23,10 @@ use std::cell::RefCell;
 struct EditorRows {
     diff: Rows<DiffRow>,
     steps: Rows<StepItem>,
-    models: Rows<EditChoice>,
-    efforts: Rows<EditChoice>,
-    tools: Rows<EditChoice>,
-    entries: Rows<EditChoice>,
+    models: Rows<ChoiceItem>,
+    efforts: Rows<ChoiceItem>,
+    entries: Rows<ChoiceItem>,
+    vendors: Rows<ChoiceItem>,
     files: Rows<SharedString>,
 }
 
@@ -37,6 +37,8 @@ struct EditorRows {
 struct Shown {
     open: Option<(Open, String)>,
     insert_from_core: bool,
+    /// The reference fields' revision last written (`ReferenceView::rev`).
+    ref_rev: u32,
     toggle: bool,
 }
 
@@ -67,8 +69,8 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
         g.set_steps(r.steps.model());
         g.set_models(r.models.model());
         g.set_efforts(r.efforts.model());
-        g.set_tools(r.tools.model());
         g.set_ref_entries(r.entries.model());
+        g.set_ref_vendors(r.vendors.model());
     });
     let send = |ctx: &Ctx, m: Msg| ctx.send(Cmd::Page(PageMsg::Editors(m)));
 
@@ -161,23 +163,49 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
         send(&c, Msg::ReferenceField { field: field.to_string(), value: value.to_string() });
     });
     let c = ctx.clone();
+    g.on_ref_pick(move |id| send(&c, Msg::ReferencePick(id.to_string())));
+    let c = ctx.clone();
+    g.on_tool_search(move |t| send(&c, Msg::RosterToolSearch(t.to_string())));
+    let c = ctx.clone();
+    g.on_tools_chosen(move |on| send(&c, Msg::RosterToolsChosen(on)));
+    let c = ctx.clone();
+    g.on_step_typing(move |group, index, on| send(&c, Msg::StepTyping { group: group as usize, index: index as usize, on }));
+    let c = ctx.clone();
+    g.on_discard(move || send(&c, Msg::Discard));
+    let c = ctx.clone();
+    g.on_keep_editing(move || send(&c, Msg::KeepEditing));
+    let c = ctx.clone();
     g.on_text_edited(move |t| send(&c, Msg::InstructionText(t.to_string())));
     let c = ctx.clone();
     g.on_save(move || send(&c, Msg::Save));
-    let (c, w) = (ctx.clone(), ui.as_weak());
-    g.on_close(move || {
-        if let Some(ui) = w.upgrade() {
-            ui.global::<Dialogs>().set_open(s(""));
-        }
-        sent(|sh| sh.open = None);
-        send(&c, Msg::Close);
-    });
+    // hv-core knows of every keystroke sent before this one, so it decides: the dialog goes when
+    // the view says so, or the view asks "Discard changes?".
+    let c = ctx.clone();
+    g.on_close(move || send(&c, Msg::Close));
     let c = ctx.clone();
     g.on_dismiss(move || send(&c, Msg::Dismiss));
 }
 
-fn choices(list: &[Choice]) -> Vec<EditChoice> {
-    list.iter().map(|c| EditChoice { value: s(&c.value), label: txt(&c.label), on: c.on }).collect()
+fn choices(list: &[Choice]) -> Vec<ChoiceItem> {
+    list.iter()
+        .map(|c| ChoiceItem {
+            value: s(&c.value),
+            label: txt(&c.label),
+            // The id beside a name that is not the id.
+            detail: if c.label == c.value { s("") } else { txt(&c.value) },
+            on: c.on,
+            ..ChoiceItem::default()
+        })
+        .collect()
+}
+
+fn chosen(list: &[Choice]) -> &str {
+    list.iter().find(|c| c.on).map_or("", |c| c.value.as_str())
+}
+
+/// The longest of these texts, which the check list measures for its columns.
+fn widest<'a>(texts: impl Iterator<Item = &'a str>) -> &'a str {
+    texts.max_by_key(|t| t.chars().count()).unwrap_or("")
 }
 
 pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
@@ -193,7 +221,26 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_ref_op(s(&r.op));
     g.set_ref_kind(s(&r.kind));
     g.set_ref_vendor(s(&r.vendor));
-    g.set_ref_vendors(ModelRc::new(VecModel::from(r.vendors.iter().map(s).collect::<Vec<_>>())));
+    g.set_ref_category(s(&r.category));
+    g.set_ref_exists(r.exists);
+    g.set_ref_id_problem(txt(&r.id_problem));
+    g.set_ref_summary(ModelRc::new(VecModel::from(r.summary.iter().map(txt).collect::<Vec<_>>())));
+    let groups: Vec<_> = CATEGORIES.iter().map(|c| ChoiceItem { value: s(c), label: txt(&category_name(c)), ..ChoiceItem::default() }).collect();
+    g.set_ref_categories(ModelRc::new(VecModel::from(groups)));
+    g.set_asking(v.asking);
+    g.set_nested(v.nested);
+    let seat = &v.roster;
+    g.set_model_value(s(chosen(&seat.models)));
+    g.set_effort_value(s(chosen(&seat.efforts)));
+    g.set_tools_chosen_only(seat.tools_chosen_only);
+    g.set_tool_widest(txt(widest(seat.tools.iter().map(|t| t.label.as_str()))));
+    g.set_tool_count(txt(&trf("{} of {} selected", &[&seat.tools_on, &seat.tools.len()])));
+    g.set_tool_groups(ModelRc::new(VecModel::from(
+        seat.tool_groups
+            .iter()
+            .map(|t| CheckGroup { name: txt(&t.name), items: ModelRc::new(VecModel::from(choices(&t.tools))) })
+            .collect::<Vec<_>>(),
+    )));
     g.set_ref_change(txt(&r.change));
 
     let mut steps = Vec::new();
@@ -231,17 +278,18 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
                 .collect(),
         );
         rows.steps.sync(steps);
-        rows.models.sync(choices(&v.roster.models));
-        rows.efforts.sync(choices(&v.roster.efforts));
-        rows.tools.sync(choices(&v.roster.tools));
+        rows.models.sync(choices(&seat.models).into_iter().map(|c| ChoiceItem { icon: s(&seat.vendor_icon), ..c }).collect());
+        rows.efforts.sync(choices(&seat.efforts));
+        rows.vendors.sync(
+            r.vendor_choices.iter().map(|x| ChoiceItem { value: s(&x.id), label: txt(&x.name), icon: s(&x.icon), ..ChoiceItem::default() }).collect(),
+        );
         rows.entries.sync(choices(&v.reference.entries));
         rows.files.sync(v.toggle.as_ref().map(|t| t.files.iter().map(txt).collect()).unwrap_or_default());
     });
 
     toggle(ui, v.toggle.as_ref());
 
-    // Free text: written when the editor opens (see the module header). A picked reference entry
-    // fills the id, so the reference fields follow hv-core whenever they differ from the field.
+    // Free text: written when the editor opens (see the module header).
     let key = (v.open != Open::None).then(|| (v.open, v.file.clone()));
     SHOWN.with(|sh| {
         let mut sh = sh.borrow_mut();
@@ -249,14 +297,17 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         if opened {
             g.set_description(s(&v.roster.description));
             g.set_text(s(&v.text));
+        }
+        // The reference fields follow hv-core only when it changed them itself (an entry picked,
+        // another vendor or kind), never a view built from an older keystroke.
+        if opened || sh.ref_rev != r.rev {
+            sh.ref_rev = r.rev;
+            g.set_ref_id(s(&r.id));
             g.set_ref_label(s(&r.label));
             g.set_ref_note(s(&r.note));
         }
         if opened || std::mem::take(&mut sh.insert_from_core) {
             g.set_insert_text(s(&v.steps.insert_text));
-        }
-        if opened || r.entries.iter().any(|e| e.on && e.value == r.id) {
-            g.set_ref_id(s(&r.id));
         }
         let dialogs = ui.global::<Dialogs>();
         let showing = dialogs.get_open();

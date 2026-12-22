@@ -11,7 +11,7 @@ import { TipHost, TipLayer } from "common/tip.slint";
 import { Toast } from "common/toast.slint";
 import { StatusBar } from "common/status.slint";
 import { InfoBar } from "common/infobar.slint";
-import { Nav, Repo, Selection, Dialogs, Toasts, StatusBarState, WindowSize, DataFolder } from "globals.slint";
+import { Product, Nav, Repo, Selection, Dialogs, Toasts, StatusBarState, WindowSize, DataFolder } from "globals.slint";
 
 import { HarnessPage, HarnessState } from "pages/harness.slint";
 import { AssessPage, AssessState } from "pages/assess.slint";
@@ -34,10 +34,11 @@ import { GraphFit, GraphFrame } from "graph/canvas.slint";
 import { RepoDialog, RepoDialogState } from "dialogs/repo.slint";
 import { ConfirmDialog, ConfirmDialogState } from "dialogs/confirm.slint";
 import { StepsDialog } from "dialogs/steps.slint";
-import { RosterDialog, RosterDialogState } from "dialogs/roster.slint";
-import { ReferenceDialog, ReferenceDialogState } from "dialogs/reference.slint";
-import { InstructionDialog, InstructionDialogState } from "dialogs/instruction.slint";
+import { RosterDialog } from "dialogs/roster.slint";
+import { ReferenceDialog } from "dialogs/reference.slint";
+import { InstructionDialog } from "dialogs/instruction.slint";
 import { UpdateDialog, UpdateDialogState } from "dialogs/update.slint";
+import { Pick } from "common/picker.slint";
 import { OpPlanDialog, OpPlanDialogState } from "dialogs/op-plan.slint";
 import { OpRunDialog, OpRunDialogState } from "dialogs/op-run.slint";
 
@@ -45,11 +46,11 @@ export { Theme, Motion, Nav, Repo, Selection, Dialogs, Toasts, StatusBarState, D
 export { HarnessState, AssessState, PlanState, MapsState, ActivityState, OperationsState, SkillsState, SettingsState, AboutState }
 export { SettingsGeneralState, SettingsUpdatesState, SettingsActivityState, SettingsSkillsState, DetailState, EditorState }
 export { GraphFit, GraphFrame }
-export { RepoDialogState, ConfirmDialogState, RosterDialogState, ReferenceDialogState }
-export { InstructionDialogState, UpdateDialogState, OpPlanDialogState, OpRunDialogState }
+export { RepoDialogState, ConfirmDialogState, Pick }
+export { UpdateDialogState, OpPlanDialogState, OpRunDialogState }
 
 export component AppWindow inherits Window {
-    title: Repo.open ? @tr("{} - Harness View", Repo.name) : "Harness View";
+    title: Repo.open ? @tr("{} - {}", Repo.name, Product.title) : Product.title;
     icon: @image-url("../../../assets/icon-64.png");
     preferred-width: 1280px;
     preferred-height: 800px;
@@ -60,14 +61,20 @@ export component AppWindow inherits Window {
     in property <string> theme: "system";
     in property <string> ui-font;
     default-font-family: ui-font;
+    // Every text without a size of its own, and every std-widgets control, is body text.
+    default-font-size: Theme.text-body;
     changed theme => {
         Palette.color-scheme = theme == "dark" ? ColorScheme.dark : theme == "light" ? ColorScheme.light : ColorScheme.unknown;
     }
     changed width => {
         WindowSize.width = root.width;
     }
+    changed height => {
+        WindowSize.height = root.height;
+    }
     init => {
         WindowSize.width = root.width;
+        WindowSize.height = root.height;
         Palette.color-scheme = theme == "dark" ? ColorScheme.dark : theme == "light" ? ColorScheme.light : ColorScheme.unknown;
     }
 

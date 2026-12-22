@@ -49,3 +49,23 @@ Only the icons the app uses are here.
 | arrange.svg | Graph toolbar: arrange again | ccsk |
 | chevron-double-down.svg | Graph toolbar: expand all | Heroicons |
 | chevron-double-up.svg | Graph toolbar: collapse all | Heroicons |
+| cpu-chip.svg | A vendor without an icon of its own | Heroicons |
+
+## Provider icons
+
+These four show which company a model comes from (`ui/common/provider.slint`). They are from
+[lobe-icons](https://github.com/lobehub/lobe-icons), package `@lobehub/icons-static-svg` 1.107.0, MIT
+licence, Copyright (c) 2023 LobeHub, taken from
+`https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/<name>.svg`. The paths are
+unchanged; `currentColor`, the `em` sizes and the `<title>` were removed, so Slint can tint them.
+
+| File | Provider | Name there |
+|---|---|---|
+| provider-claude.svg | Claude (Anthropic) | claude.svg |
+| provider-openai.svg | OpenAI | openai.svg |
+| provider-gemini.svg | Gemini (Google) | gemini.svg |
+| provider-glm.svg | GLM (Z.AI) | zai.svg |
+
+The licence covers the drawings, not the marks. The names and logos are trademarks of their owners;
+the app shows them only to name the provider of a model, and no owner endorses or sponsors it. A
+vendor that is not in this table gets the neutral chip, never a drawing that resembles its logo.

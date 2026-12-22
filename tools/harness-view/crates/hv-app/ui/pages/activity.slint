@@ -84,12 +84,12 @@ component Fact inherits VerticalLayout {
     spacing: 2px;
     Text {
         text: root.label;
-        font-size: 11px;
+        font-size: Theme.text-caption;
         color: Theme.muted-text;
     }
     Text {
         text: root.value;
-        font-size: 13px;
+        font-size: Theme.text-body;
         font-family: Theme.mono-font;
     }
 }
@@ -97,7 +97,7 @@ component Fact inherits VerticalLayout {
 component AgentItem inherits Rectangle {
     in property <ActAgent> item;
     in property <bool> show-text;
-    border-radius: 6px;
+    border-radius: Theme.radius-card;
     background: Theme.card;
     border-width: 1px;
     border-color: Theme.card-border;
@@ -108,13 +108,13 @@ component AgentItem inherits Rectangle {
             spacing: 8px;
             Text {
                 text: root.item.name;
-                font-size: 14px;
+                font-size: Theme.text-body;
                 font-weight: 600;
                 vertical-alignment: center;
             }
             if root.item.seat != "": Text {
                 text: @tr("seat {}", root.item.seat);
-                font-size: 12px;
+                font-size: Theme.text-caption;
                 color: Theme.muted-text;
                 vertical-alignment: center;
             }
@@ -137,7 +137,7 @@ component AgentItem inherits Rectangle {
         }
         Text {
             text: root.item.tools;
-            font-size: 12px;
+            font-size: Theme.text-caption;
             color: Theme.muted-text;
             wrap: word-wrap;
         }
@@ -165,13 +165,13 @@ component OptIn inherits VerticalLayout {
             spacing: 2px;
             Text {
                 text: s.label;
-                font-size: 13px;
+                font-size: Theme.text-body;
                 font-weight: 600;
                 wrap: word-wrap;
             }
             Text {
                 text: s.path;
-                font-size: 12px;
+                font-size: Theme.text-caption;
                 font-family: Theme.mono-font;
                 color: Theme.muted-text;
                 wrap: word-wrap;
@@ -243,7 +243,7 @@ export component ActivityPage inherits Rectangle {
                 spacing: 16px;
                 for n in ActivityState.notices: Text {
                     text: n;
-                    font-size: 12px;
+                    font-size: Theme.text-caption;
                     color: Theme.muted-text;
                     wrap: word-wrap;
                 }
@@ -270,7 +270,7 @@ export component ActivityPage inherits Rectangle {
                     title: ActivityState.session-title;
                     Text {
                         text: ActivityState.session-summary;
-                        font-size: 13px;
+                        font-size: Theme.text-body;
                         wrap: word-wrap;
                     }
                     if ActivityState.lanes.length > 0: Timeline {
@@ -293,7 +293,7 @@ export component ActivityPage inherits Rectangle {
                     }
                     Text {
                         text: @tr("Read from the transcript just now; not kept anywhere.");
-                        font-size: 12px;
+                        font-size: Theme.text-caption;
                         color: Theme.muted-text;
                         wrap: word-wrap;
                     }
@@ -309,7 +309,7 @@ export component ActivityPage inherits Rectangle {
                     title: @tr("Hook verdicts");
                     Text {
                         text: ActivityState.verdict-summary;
-                        font-size: 13px;
+                        font-size: Theme.text-body;
                         wrap: word-wrap;
                     }
                     for v in ActivityState.verdicts: HorizontalLayout {
@@ -321,7 +321,7 @@ export component ActivityPage inherits Rectangle {
                         }
                         Text {
                             text: v.hook;
-                            font-size: 13px;
+                            font-size: Theme.text-body;
                             font-family: Theme.mono-font;
                             vertical-alignment: center;
                             horizontal-stretch: 1;
@@ -329,7 +329,7 @@ export component ActivityPage inherits Rectangle {
                         }
                         Text {
                             text: v.when;
-                            font-size: 12px;
+                            font-size: Theme.text-caption;
                             color: Theme.muted-text;
                             vertical-alignment: center;
                             min-width: self.preferred-width;

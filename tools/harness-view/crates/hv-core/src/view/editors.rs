@@ -28,6 +28,7 @@ use crate::steps;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 
+#[derive(Debug)]
 pub enum Msg {
     /// Open the step editor for a command node.
     OpenSteps(String),
@@ -248,6 +249,8 @@ pub struct View {
     pub dirty: bool,
     /// "Discard changes?" is asked: a close was requested while `dirty`.
     pub asking: bool,
+    /// Opened from a seat; closing goes back to it.
+    pub nested: bool,
     /// Why the last action was refused, in the words of the function that refused it.
     pub problem: String,
     pub toggle: Option<ToggleView>,
@@ -1114,7 +1117,10 @@ impl PageView for Page {
                 state.root = snap.root.clone();
                 let r = state.open_reference(snap);
                 match r {
-                    Ok(()) => state.parent = Some(Box::new(seat)),
+                    Ok(()) => {
+                        state.parent = Some(Box::new(seat));
+                        state.view.nested = true;
+                    }
                     Err(e) => {
                         *state = seat;
                         state.view.problem = e;

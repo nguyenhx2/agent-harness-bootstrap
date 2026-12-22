@@ -2,8 +2,8 @@
 // message for a folder that has no .claude/. It replaces 1.x's path box and folder browser.
 
 import { Theme } from "../common/theme.slint";
-import { MetaDialog } from "../common/dialog.slint";
-import { Btn, ActBtn } from "../common/button.slint";
+import { MetaDialog, DialogBody } from "../common/dialog.slint";
+import { Btn } from "../common/button.slint";
 import { InfoBar } from "../common/infobar.slint";
 import { Icon } from "../common/icon.slint";
 import { TipTrigger } from "../common/tip.slint";
@@ -22,7 +22,7 @@ export global RepoDialogState {
 component RecentRow inherits Rectangle {
     in property <string> path;
     callback clicked;
-    border-radius: 4px;
+    border-radius: Theme.radius-control;
     background: touch.has-hover ? Theme.subtle-hover : transparent;
     accessible-role: button;
     accessible-label: path;
@@ -50,10 +50,8 @@ component RecentRow inherits Rectangle {
 export component RepoDialog inherits MetaDialog {
     title: @tr("Open a repository");
     subtitle: @tr("Choose the root folder of a repository that ran Harness\u{a0}Bootstrap: the folder that holds .claude/.");
-    VerticalLayout {
-        spacing: 12px;
-        // In a full-window dialog the recent list stays under the button, not at the bottom.
-        alignment: start;
+    DialogBody {
+        gap: Theme.space-3;
         if RepoDialogState.problem != "": InfoBar {
             severity: "caution";
             title: @tr("Not a harness");
