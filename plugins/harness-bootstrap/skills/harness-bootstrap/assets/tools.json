@@ -30,7 +30,7 @@
     },
     "deny-codex": {
       "en": "The deny list in .claude/settings.json is not carried over. Codex has command rules of its own in .codex/rules/, which its page calls experimental.",
-      "ja": "`.claude/settings.json` の拒否リストは引き継がれません。Codex には .codex/rules/ に独自のコマンドルールがあり、ページでは実験的とされています。"
+      "ja": ".claude/settings.json の拒否リストは引き継がれません。Codex には .codex/rules/ に独自のコマンドルールがあり、ページでは実験的とされています。"
     },
     "deny-cursor": {
       "en": "The page read describes lists of what may run without approval in .cursor/permissions.json, and no list of what is denied. The deny list is not carried over.",
