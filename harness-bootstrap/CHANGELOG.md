@@ -60,6 +60,10 @@ One reviewer by default, the other seats opt-in, and `harness-view` as the only 
 - **An existing harness keeps every seat.** To move to one reviewer, run `/harness-update` with `--prune team_pack`
   (`team_pack,merge_gate` when the merge gate is on), dry run first. Add `split_review` to keep two reviewers.
 - **Commit `.claude/harness.json`** with the update.
+- **A harness older than 1.25.0 has no record to compare with,** so unedited files may be reported as
+  conflicts. Updating to 1.25.0 first avoids most of them.
+- **The release zips have one name each,** without the version: `harness-bootstrap.zip`,
+  `spec-builder.zip` and `agent-harness-bootstrap.zip` for both.
 - **A new scaffold has one seat.** Set `team_pack` or `split_review` in `vars.json` for more.
 - **`merge_gate` alone is refused.** Add `team_pack` or drop it.
 - **A leftover `harness-graph.py` is RETIRED.** Move its callers to `harness-view scan`, then delete

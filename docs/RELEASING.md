@@ -3,8 +3,8 @@
 **English** · [日本語](RELEASING.ja.md)
 
 Both skills, `harness-bootstrap` and `spec-builder`, and the `harness-view` tool release together
-under one version (`vX.Y.Z`). The release is CHANGELOG-driven: the GitHub release body is assembled
-from the CHANGELOG files, never typed by hand. The `release` skill in `.claude/skills/release/` is
+under one version (`vX.Y.Z`). The release is CHANGELOG-driven: the GitHub release body is written from
+the CHANGELOG files, never typed by hand. The `release` skill in `.claude/skills/release/` is
 the executable form of this page.
 
 ```mermaid
@@ -22,7 +22,7 @@ flowchart TD
         G["Re-run gates"] --> X["Build and test binaries"]
         X --> Z["Build zips"]
         Z --> N["Write notes"]
-        N --> A["Collect zips, binaries and videos"] --> R(["Publish"])
+        N --> A["Collect zips and binaries"] --> R(["Publish"])
     end
     LOCAL -->|"push tag"| CI
     style LOCAL fill:transparent,stroke:#888
@@ -71,10 +71,11 @@ reaches the user.
    - Each skill's own `CHANGELOG.md` and `tools/harness-view/CHANGELOG.md` get
      `## [X.Y.Z] - YYYY-MM-DD` at the top ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
      newest first). A skill with no functional change still gets a one-line entry saying so.
-   - The repo-root `CHANGELOG.md` gets a `## vX.Y.Z` narrative section.
-   - Write for the person on the release page: what changed and why it matters to them, grouped
-     under Added, Changed, Fixed and Removed. A Fixed entry names the failure mode, not the patch.
-     No em dashes; every figure traces to a script.
+     These carry the detail: files, flags, reasons. Group under Added, Changed, Fixed and Removed. A
+     Fixed entry names the failure mode, not the patch, and only a bug that was in a release.
+   - The repo-root `CHANGELOG.md` gets a `## vX.Y.Z` section, which is the release page and the
+     update dialog of the app. Write it for a user, as [The release notes](#the-release-notes) says.
+   - No em dashes; every figure traces to a script.
 3. **Regenerate the plugin tree**: `py -3.13 scripts/build_plugins.py`.
 4. **Run the gates.** All must pass:
 
@@ -82,6 +83,8 @@ reaches the user.
    py -3.13 scripts/validate_release.py X.Y.Z
    py -3.13 scripts/build_plugins.py --check
    py -3.13 scripts/package.py --version X.Y.Z --check
+   py -3.13 scripts/release_notes.py --check
+   py -3.13 scripts/check_release_assets.py --self-test
    py -3.13 eval/guardrail_eval.py
    py -3.13 benchmark/benchmark.py
    py -3.13 scripts/check_numbers.py
@@ -96,15 +99,76 @@ reaches the user.
    ```
 
 6. **CI publishes.** The `release` workflow re-runs the eval, the benchmark, `package.py --check`
-   and `validate_release.py X.Y.Z`, builds the zips, generates the body with
-   `release_notes.py X.Y.Z` (each CHANGELOG's section becomes its own block). The `binaries` job
-   builds the `harness-view` programs, packs a plain and a portable archive per target and the
-   Windows installer, and starts each of them; the `manifest` job writes and checks
+   and `validate_release.py X.Y.Z`, builds the zips, and writes the body with
+   `release_notes.py X.Y.Z`. The output of the eval and the benchmark stays with the workflow run,
+   which the body links to. The `binaries` job builds the `harness-view` programs, packs one archive
+   per target and the Windows installer, and starts each of them; the `manifest` job writes and checks
    `manifest.json`, and the `sign` job signs it with the release key (see
    [The update manifest](#the-update-manifest)). The release is published last, with all of them
    attached.
 7. **Check what was published**: `gh release view vX.Y.Z --json assets -q '.assets[].name'`. A
    release with no assets is a tag, not a release.
+
+## The release notes
+
+Two styles, both written by `scripts/release_notes.py` from the CHANGELOGs:
+
+| Style | What it is | When |
+|---|---|---|
+| `concise` (default) | The `## vX.Y.Z` section of the root `CHANGELOG.md` | Every release; CI publishes this one |
+| `detailed` | The `## [X.Y.Z]` sections of both skills and the tool, one block each | Only when the owner asks for it |
+
+The concise section is for someone who uses the project and does not build it. One or two sentences of
+summary, then **Before you update** (what breaks, first), **Added**, **Changed**, **Fixed** and
+**Removed**, using only those that apply. Each bullet is one plain sentence with what the user
+notices, and one more when they have to do something. No file name, flag, rule id or internal name,
+unless the user has to type it. About one screen in all.
+
+Before:
+
+> - **`split_review` alone decides between one reviewer and two.** `solo_review` is accepted and does
+>   nothing; `team_pack` no longer splits the review.
+
+After:
+
+> - The full agent team, and a second reviewer, are now choices you make during setup.
+
+`release_notes.py` refuses a section that is too long or names internals (`--check`, on every push,
+and again before it writes the body). When it does, shorten the text; the detail belongs in the
+changelog of the part. Under either style it adds the table "Which file do I need?" and one link to
+the changelogs, below the line `<!-- end of notes -->`. The app's update dialog reads the release
+body from GitHub and shows only what is above that line, as plain text, so the notes hold no bold
+text, link or table. `manifest.json` carries no notes. The app reads at most 1 MiB of GitHub's answer.
+
+For the detailed style, publish as always and then replace the body:
+
+```bash
+py -3.13 scripts/release_notes.py X.Y.Z --style detailed --run-url <the release run> -o notes.md
+gh release edit vX.Y.Z --notes-file notes.md
+```
+
+## What a release holds
+
+Every file on the page has a reader, and one name that never changes, so
+`releases/latest/download/<name>` always works. `scripts/release_files.py` is the list.
+
+| File | Manifest kind | Who needs it |
+|---|---|---|
+| `harness-view-windows-x64-setup.exe` | `installer` | a Windows user |
+| `harness-view-windows-x64-portable.zip` | `app` | a Windows user who wants no installation; the self-update |
+| `harness-view-macos-apple-silicon-portable.tar.gz` | `app` | a Mac user; the self-update |
+| `harness-view-macos-intel-portable.tar.gz` | `app` | a Mac user; the self-update |
+| `harness-view-linux-x64-portable.tar.gz` | `app` | a Linux user; the self-update |
+| `agent-harness-bootstrap.zip` | `bundle` | someone who installs both skills by hand |
+| `harness-bootstrap.zip`, `spec-builder.zip` | `skill` | the Skills page of the app; someone who wants one skill |
+| `SHA256SUMS` | - | someone who checks a download |
+| `manifest.json`, `manifest.json.minisig` | - | the self-update |
+
+A new file is added to `release_files.py`, to `hv-release` and to this table, or the release fails:
+`check_release_assets.py` compares the folder with the list before anything is uploaded. Ask first who
+downloads it. Test output is on the workflow run. The intro clips are on the one release that
+`video/RENDERED.json` names (now `v1.25.0`, so do not delete that release); `video/README.md` says how
+to move them.
 
 ## What enforces this
 
@@ -116,16 +180,18 @@ reaches the user.
 | The plugin manifests state the licence in `LICENSE.md` | `validate_release.py` |
 | The generated `plugins/` tree matches the skills | `build_plugins.py --check` (`eval.yml`) |
 | The release body comes from the CHANGELOGs | `release_notes.py`, called by `release.yml`; exits non-zero when no entry exists |
+| The concise notes stay short and free of internals | `release_notes.py --check` (`eval.yml`), and again when the body is written |
+| Documents name only files a release carries | `check_release_assets.py --self-test` (`eval.yml`) |
 | Every archive carries a `VERSION` file matching the tag | `release.yml`, "Assert VERSION is inside every archive" |
 | The built binary reports the release version | the `binaries` job runs `harness-view --version` and checks the exe metadata |
 | A re-run does not fail on an existing release | `gh release edit` and `gh release upload --clobber` |
 | The application icons are complete | `make_icons.py --check` (`eval.yml`) |
 | No em dashes in the notes | convention, checked in review |
-| `manifest.json` lists every download with size and SHA-256: each target's plain and portable archive, the installer, every zip | `hv-release manifest` in the `manifest` job; refuses a missing or an unknown file |
-| What is published, what the signed manifest lists and what `SHA256SUMS` lists are the same set | `check_release_assets.py`, in the `manifest` job (dry runs too) and again in `publish` before anything is uploaded |
-| Every app archive starts from the unpacked copy, and only the portable one keeps its data beside it | `package_app.py --check` in the `binaries` job and on three systems in `eval.yml` |
+| `manifest.json` lists every download with size and SHA-256: each target's archive, the installer, every zip | `hv-release manifest` in the `manifest` job; refuses a missing or an unknown file |
+| A release holds the files of `release_files.py` and no other, and the signed manifest and `SHA256SUMS` list every download | `check_release_assets.py`, in the `manifest` job (dry runs too) and again in `publish` before anything is uploaded |
+| Every app archive starts from the unpacked copy and keeps its data beside it, and in the user folder once the marker is deleted | `package_app.py --check` in the `binaries` job and on three systems in `eval.yml` |
 | The Windows installer is per user, deletes only its own files, and survives install, upgrade, a refused downgrade and uninstall | `check_installer.py`: the script on every push (`eval.yml`), the compiled installer in the `binaries` job and the Windows leg of `eval.yml` |
-| Every app archive holds both executables and nothing the updater refuses | `hv-release verify --dir` runs the client's own archive rules on each one |
+| Every app archive holds both executables, the portable marker and nothing the updater refuses | `hv-release verify --dir` runs the client's own archive rules on each one |
 | A copy of 2.0.0 can still update to this release | `check_release_assets.py` runs `client_2_0.py`, a frozen copy of that client's rules, on the manifest and every app archive |
 | The withdrawn list never drops a version the last published manifest withdrew | `hv-release manifest --previous` |
 | The manifest is signed and the shipped app can verify it | `hv-release sign` in the `sign` job, then `hv-release verify` with the key compiled into `hv-core` |
@@ -135,7 +201,7 @@ reaches the user.
 
 From 2.0.0, `harness-view` updates itself, and it trusts exactly one file of a release:
 `manifest.json`, signed with minisign (`tools/harness-view/docs/adr/0004-update-trust-model.md`).
-GitHub's asset digests, the `.sha256` files and the release notes are never consulted. Two jobs of
+GitHub's asset digests, `SHA256SUMS` and the release notes are never consulted. Two jobs of
 `release.yml` make it, so the release key is in reach of one step of a tag push and nothing else:
 
 - **`manifest`**, on every run, with no secret anywhere in the job. It builds `hv-release`
@@ -169,13 +235,11 @@ it, and `check_release_assets.py` fails the release first. `scripts/client_2_0.p
 frozen; do not edit them to get a release out. The rule and the way out are in
 `tools/harness-view/docs/adr/0004-update-trust-model.md`, "Forward compatibility".
 
-### What a release holds for harness-view
+### The archives and the installer
 
-| Asset | Manifest kind | Who installs it |
-|---|---|---|
-| `harness-view-X.Y.Z-<target>.zip` or `.tar.gz`, four targets | `app` | the self-update, or a person |
-| the same name ending in `-portable`, four targets | `portable` | a person; the self-update never picks it |
-| `harness-view-X.Y.Z-x86_64-pc-windows-msvc-setup.exe` | `installer` | a person |
+The archive of a target is the portable download and what the self-update installs from. It carries
+the marker `harness-view.portable`, which the updater skips, so an update never changes where a copy
+keeps its data (ADR 0010 point 11).
 
 The programs and the installer are not code-signed for Windows and not notarised by Apple; the
 tool's README tells the user what each system shows. The installer is compiled by the Inno Setup
@@ -256,3 +320,5 @@ A 1.x release (no updater) can still be deleted outright:
 ```bash
 gh release delete vX.Y.Z --yes --cleanup-tag
 ```
+
+Except the release `video/RENDERED.json` names: the web site takes its clips from there.
