@@ -223,6 +223,18 @@
       ]
     },
     {
+      "src": "claude/review/code-quality-review.md",
+      "dest": ".claude/review/code-quality-review.md"
+    },
+    {
+      "src": "claude/review/performance-review.md",
+      "dest": ".claude/review/performance-review.md"
+    },
+    {
+      "src": "claude/review/security-review.md",
+      "dest": ".claude/review/security-review.md"
+    },
+    {
       "src": "claude/commands/brainstorm.md",
       "dest": ".claude/commands/brainstorm.md",
       "when": [

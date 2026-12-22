@@ -225,11 +225,11 @@ drifts.
 
 | Metric | Before | After | Change |
 |---|---:|---:|---:|
-| Read path (bytes pulled into context) | 234,196 | 159,443 | -32% |
+| Read path (bytes pulled into context) | 234,196 | 159,690 | -32% |
 | Read path (files read) | 24 | 12 | -50% |
 | Write path (bytes the model must author) | 95,064 | 9,456 | -90% |
 
-- 79% of rule content kept out of the default session
+- 66% of rule content kept out of the default session
 - 18 agents, 17 rules, 24 commands, 27 hooks; a run installs 3 to 17 of the 18 seats
 - Guardrail eval 569/569 per hook flavour
 
@@ -313,7 +313,7 @@ Never cut Section 0 or the human side of Section 1.
 Checked by `scripts/check_numbers.py`; re-run it rather than editing a figure by hand.
 
 - 18 agents (+1 dev-agent template), 17 rules, 24 commands, 27 hooks; a run installs 3 to 17 of the 18 seats
-- 7 unconditional rules, 10 path-scoped; 79% of rule content stays out of the default session
+- 7 unconditional rules, 10 path-scoped; 66% of rule content stays out of the default session
 - Guardrail eval 569/569 (326 must-block, 243 must-allow) per hook flavour with `hooks_strict`, `long` and `db` on, no model consulted; port adapter 34/34
 - spec-builder: 6 core sections, up to 8 optional
 - Four routing tiers: Inline, Direct, Standard, Guarded - the main session does the work at every tier, and the orchestrator is opt-in

@@ -30,8 +30,8 @@ normative text was **not** read, so clause-level detail is a summary, not a quot
 | OWASP ASVS | 5.0.0 (2025-05-30) | Current | Application security verification requirements |
 | OWASP Top 10 for LLM Applications | 2025 edition | Current | `LLM01:2025` Prompt Injection, `LLM05:2025` Improper Output Handling, `LLM06:2025` Excessive Agency, and the rest |
 
-For OWASP, `harness-bootstrap/assets/claude/rules/security-privacy.md` is the version of record; if
-the two disagree, that rule file wins.
+For OWASP, `harness-bootstrap/assets/claude/review/security-review.md` is the version of record; if
+the two disagree, that checklist wins.
 
 ## Part 1 - Which standard each section draws on
 
@@ -254,7 +254,7 @@ from unreviewed scope.
 |--------------|-------------|-----|
 | Data classification table (07, keyed to 08's fields) | Intake question 14 (`{{PII_OR_DATA}}`) | Decides how strict `rules/security-privacy.md` is, how aggressive the `/secret-scan` PII patterns are, and whether the synthetic-data rule is a hard blocker |
 | `NFR-SEC-08` (no secret in the repo, secrets live in a named store) | `settings.json` deny list | The shipped deny core already blocks `Read(**/.env*)`, `Read(**/*.pem)`, `Read(**/*.key)`, `Read(**/secrets/**)`. 07 is what tells you which **additional** paths in this project need a deny glob |
-| Permission matrix (06) with action **and** scope | `security-reviewer` | `security-privacy.md`'s "client-side-only authorization" check (`API1/API5:2023`, BOLA/BFLA) is a comparison between the handler and a matrix. Without 06 there is no matrix, and the check degrades to the reviewer's taste |
+| Permission matrix (06) with action **and** scope | `security-reviewer` | `review/security-review.md`'s "client-side-only authorization" check (`API1/API5:2023`, BOLA/BFLA) is a comparison between the handler and a matrix. Without 06 there is no matrix, and the check degrades to the reviewer's taste |
 | `NFR-SEC-05` and `NFR-SEC-06` (authorisation server-side; scope filters in the data layer) | `security-reviewer`, `code-reviewer` | These are the assertions the reviewers test the diff against |
 | `NFR-SEC-19` (retention and deletion) | `data-modeler`, `devops` | Soft-delete and archival design |
 
@@ -266,7 +266,7 @@ do not generate the deny list.
 
 User or third-party content reaching an LLM sets `ai`. The signal is in the specs: 01's "AI in this
 system" table, 05's model-versus-human boundary table, and above all `NFR-SEC-11`..`NFR-SEC-15`.
-The flag pulls in `security-privacy.md`'s prompt-injection section, the human-in-the-loop
+The flag pulls in `review/security-review.md`'s prompt-injection section, the human-in-the-loop
 guardrails, and 12's model-feasibility table. 05 names the actions that must not auto-execute,
 `NFR-SEC-13` requires the human step, the harness enforces it with deny rules and hooks.
 

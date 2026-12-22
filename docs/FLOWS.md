@@ -674,16 +674,20 @@ flowchart LR
 | `frontend` | UI files | `ui` |
 | `data-model` | Schema and migration files | `db` |
 | `ddd` | Source files | `ddd` |
-| `ip-compliance` | Source and dependency manifests | Code repos |
+| `ip-compliance` | Dependency manifests | Code repos |
 | `docs-workflow` | `docs/**` | Every harness |
 | `model-tiers` | `.claude/agents/**`, `settings.json` | Every harness |
 
 `conventional-commits` stays unconditional because it governs commit messages, not files - no glob
 can scope it. `model-policy` decides what may be sent where before any file is touched.
 
-7 unconditional rules, ten path-scoped ones: **79% of the rule content is kept out of the default
+7 unconditional rules, ten path-scoped ones: **66% of the rule content is kept out of the default
 session**, so the database agent no longer carries the frontend rules and the UI agent no longer
 carries the migration rules.
+
+The three source rules hold only what an author needs while writing. The full checklists are in
+`.claude/review/` (`code-quality-review.md`, `security-review.md`, `performance-review.md`): nothing
+loads them on its own, and `reviewer`, `code-reviewer` and `security-reviewer` read them before the diff.
 
 Three more levers:
 
@@ -815,7 +819,9 @@ production data. **Ships:** `db` and `db_seeder`.
 
 #### `/test`
 
-Runs lint and the test layers `verify-plan.py` says this change needs; a green run already logged at
+Runs lint and the tests `verify-plan.py` maps to this change: the stack's own affected-test command, a
+`test_map` in `.claude/verify-map.json`, or the code map. A path nothing maps, a Guarded change or more
+than three modules gets the full suite, and the plan says why. A green run already logged at
 HEAD is cited, not repeated. End-to-end runs only for the flows the plan names. A test that makes a
 real network call fails even when it passes. Reports coverage against the target and maps each
 failure to its owning agent and criterion.
@@ -843,7 +849,7 @@ The review gate on the current diff, optionally for a `TASK-NNN`.
 | Spec validation | `docs/specs/` |
 | Code review | Code, tests, schema, dependencies, infrastructure |
 | Security review | Auth, secrets, input parsing, data handling, dependencies, hooks |
-| Tests | Behaviour - scoped first, the full suite once |
+| Tests | Behaviour - the affected tests while working, the full suite at the pull request |
 | End-to-end | A flow named in `.claude/verify-map.json` |
 | Content check | Prose whose claims changed |
 

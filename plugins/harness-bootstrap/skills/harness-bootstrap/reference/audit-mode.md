@@ -56,7 +56,7 @@ boundaries define auditor scopes 1:1.
 ## Standards baseline - before any finding
 
 The standards-currency protocol (versioned table, `verified: YYYY-MM-DD` stamp, re-verification
-cadence, `UNVERIFIED` marking) lives in the generated `.claude/rules/security-privacy.md`. Two
+cadence, `UNVERIFIED` marking) lives in the generated `.claude/review/security-review.md`. Two
 audit-specific rules on top:
 
 - Verify the baseline with **WebSearch, dated, BEFORE the first finding is written** - a stale

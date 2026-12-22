@@ -91,16 +91,19 @@ xychart-beta horizontal
     title "Rule bytes, by when they load"
     x-axis ["Every session", "Only on a match"]
     y-axis "KB" 0 --> 65
-    bar [21.0, 62.4]
+    bar [16.5, 32.1]
 ```
 
 | | Rules | Bytes | Tokens (est.) |
 |---|---:|---:|---:|
 | Bare agent, no harness | 0 | 0 | 0 |
-| Unconditional, always loaded | 7 | 16,268 | ~4,519 |
-| Path-scoped, loaded on demand | 10 | 63,014 | ~17,504 |
+| Unconditional, always loaded | 7 | 16,479 | ~4,578 |
+| Path-scoped, loaded on demand | 10 | 32,112 | ~8,920 |
+| Review checklists, read by reviewers only | 3 files | 33,200 | ~9,222 |
 
-79% of rule content stays out of the default session. The seven that stay are the ones no glob can
+66% of rule content stays out of the default session. The share was 79% before v1.25.0: the scoped
+rules halved, because the review checklists left `.claude/rules/` for `.claude/review/`, which only the
+reviewing seats read. The seven that stay are the ones no glob can
 match: `00-overview`, `agent-guardrails`, `task-tracking`, `conventional-commits` (it governs commit
 *messages*, not files), `output-style` (how the agent writes), and `model-policy` and
 `ai-governance`, which decide what may be sent where before any file is touched. The table counts
