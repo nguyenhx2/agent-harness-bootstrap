@@ -80,9 +80,10 @@ Flags gate conditional assets and blocks: exactly one of `windows` / `posix`; th
 `purpose_code`, `purpose_research`, `purpose_strategy`, `purpose_docs` (none means `purpose_code`);
 then `ui`, `db`, `db_engineer`, `db_seeder`, `ai`, `audit`, `tdd`, `ddd`, `light`, `unit`, `e2e`,
 `tests`, `deploy_ask`, `long`, `solo_review`, `merge_gate`, `hooks_strict`, `terse`, `rtk`, `pr_cli`,
-`gh_sync`, `gh_sync_ci`, `target_cursor`, `target_codex`, `mixed_os`. What each one ships is in intake's vars
+`gh_sync`, `gh_sync_ci`, `ci`, `ci_github`, `ci_gitlab`, `ci_deploy`, `ci_ts`, `ci_py`, `ci_go`, `ci_rust`,
+`target_cursor`, `target_codex`, `mixed_os`. What each one ships is in intake's vars
 table. The scaffolder refuses code-only flags without `purpose_code`, `gh_sync` without `pr_cli` on
-GitHub, `gh_sync_ci` without `gh_sync`, and derives `checker` itself.
+GitHub, `gh_sync_ci` without `gh_sync`, a `ci_*` flag without `ci`, and derives `checker` itself.
 
 Each `modules` entry renders a module `CLAUDE.md` (owner, scope, local invariants, commands; 40 lines
 at most), loaded only when files there are read. Put module- and path-specific guidance there or in

@@ -26,7 +26,7 @@ silently - if skipped, state the default you will use and why.
 the deployment-rights half of Q18, and all of Batch H (Q24-27). Everything else takes its stated
 default (the CONFIRM finding, else the "Recommended" option); print the assumed defaults as ONE table
 for confirmation before writing anything. Batch G (audit mode) is never express. Q12a (GitHub
-Projects sync) defaults to No: express intake never turns sync on.
+Projects sync) and Q12b (pipeline and gates) default to No: express intake never turns either on.
 
 **Every skipped question must still yield a value.** Express mode changes who supplies the answer,
 never whether there is one: a question with no CONFIRM finding and no "(Recommended)" option has no
@@ -203,6 +203,28 @@ non-managed hooks need a hash-pinned review through `/hooks`; until then the por
     and acceptance criteria are published as issues."* No installs nothing (the express-path
     answer). Yes asks the six follow-ups in [`github-projects-sync.md`](github-projects-sync.md)
     and sets `gh_sync`, plus `gh_sync_ci` on the CI follow-up.
+12b. **[AQ, single select, "No (Recommended)" first and default; code repos only]** **Pipeline and
+    gates.** *"Generate this repo's pipeline gates? Lint, format, typecheck, tests, a secret scan
+    and SAST, each proven to fail on a planted defect before it counts as installed."*
+    - **No (Recommended)** - installs nothing: no gate file, no script, no workflow (the express
+      answer).
+    - **Gates in CI** - offered only when Q11 gave GitHub or GitLab: the gates, a local runner, and
+      `.github/workflows/gates.yml` or `.gitlab-ci.yml` with a weekly run that re-proves them.
+      Sets `ci` and `ci_github` or `ci_gitlab`.
+    - **Gates as local commands only** - the gates and the local runner, no workflow. Sets `ci`.
+
+    On anything but No, two follow-ups. **Stacks** (multi-select, the ones pass 1 detected ticked):
+    TypeScript or JavaScript / Python / Go / Rust - `ci_ts`, `ci_py`, `ci_go`, `ci_rust`; CONFIRM
+    each stack's folder and, for TypeScript and Python, the install command, from the analysis. A
+    stack outside these four gets the secret scan and SAST only; its own gates are added by hand
+    with a fixture ([`gate-presets.md`](gate-presets.md)). **Manual deploy workflow** (only on
+    GitHub with a deploy command): No (Recommended) / Yes - a `workflow_dispatch` job behind a
+    `production` environment; sets `ci_deploy`. It never deploys on a push.
+
+    Brownfield: an existing `.github/workflows/gates.yml` or `.gitlab-ci.yml` is reported CONFLICT
+    and never overwritten - "keep my pipeline" is the local-only answer plus one job added by hand.
+    The scaffold ends with `gates.py prove`: a gate that cannot be made to fail is DEAD and fails
+    the run; one whose tool is not installed on this machine is SKIP, proven by CI's weekly run.
 
 ## Batch D - quality and safety
 
@@ -371,6 +393,9 @@ variable or flag; the remaining variables come from the analysis.
 | 12 default branch + commit convention | `{{DEFAULT_BRANCH}}`; `{{COMMIT_TYPES}}`, `{{COMMIT_SCOPES}}` |
 | 12a GitHub Projects sync (only with `pr_cli` on GitHub) | flag `gh_sync` on Yes, nothing on No; owner, project, status winner and milestones go to `.claude/gh-sync.json` through `gh-sync.py setup`, not to `vars.json` |
 | 12a-f sync from CI | flag `gh_sync_ci`; `{{BOARD_REPO}}` (owner/name of this repository, from `git remote get-url origin`; the workflow runs only there) |
+| 12b pipeline and gates (code repos; default No) | flag `ci`, plus `ci_github` or `ci_gitlab` for the CI rendering; `{{GITLEAKS_VERSION}}` and `{{SEMGREP_VERSION}}` by the currency rule in [`gate-presets.md`](gate-presets.md), never from memory |
+| 12b-f stacks | flags `ci_ts`, `ci_py`, `ci_go`, `ci_rust`; per chosen stack its folder `{{CI_TS_DIR}}`, `{{CI_PY_DIR}}`, `{{CI_GO_DIR}}`, `{{CI_RUST_DIR}}` (`.` for the root), and `{{CI_TS_INSTALL}}` (`npm ci`) or `{{CI_PY_INSTALL}}` (e.g. `python -m pip install -e ".[dev]"`) for the CI install step |
+| 12b-d manual deploy workflow | flag `ci_deploy` (needs `ci_github` and a set `{{DEPLOY_CMD}}`); with it the harness denies `gh workflow run`, or asks under `deploy_ask` |
 | roster shape (asked with the preset step) | flags `long`, `solo_review`, `merge_gate`; priority answer steers Q16; `{{AGENT_ROSTER_TABLE}}` (the confirmed roster, rendered as the AGENTS.md table) |
 | 13 testing choice + frameworks + commands | flags `unit`, `e2e`, `tests`; `{{UNIT_FRAMEWORK}}`, `{{E2E_FRAMEWORK}}`, `{{TEST_CMD}}`, `{{LINT_CMD}}`, `{{BUILD_CMD}}`, `{{TEST_GLOBS}}` (framework vars only for selected kinds; unselected take `-`) |
 | 14 methodology | flags `tdd`/`ddd`/`light` - `ddd` ships `rules/ddd.md` plus the bounded-context blocks in `/implement-fr` and the dev agents; `tdd` ships NO file, only the tests-first blocks in `testing.md`, `00-overview.md`, `/implement-fr`, `qa-test`, `AGENTS.md` |
@@ -397,7 +422,8 @@ variable or flag; the remaining variables come from the analysis.
 Flags are exactly: `purpose_code`, `purpose_research`, `purpose_strategy`, `purpose_docs`, `ui`,
 `db`, `db_engineer`, `db_seeder`, `ai`, `audit`, `tdd`, `ddd`, `light`, `unit`, `e2e`, `tests`,
 `deploy_ask`, `long`, `solo_review`, `merge_gate`, `hooks_strict`, `terse`, `rtk`, `pr_cli`, `gh_sync`,
-`gh_sync_ci`, `target_cursor`, `target_codex`, `mixed_os`, and exactly one of `windows`/`posix`. `checker` is
+`gh_sync_ci`, `ci`, `ci_github`, `ci_gitlab`, `ci_deploy`, `ci_ts`, `ci_py`, `ci_go`, `ci_rust`,
+`target_cursor`, `target_codex`, `mixed_os`, and exactly one of `windows`/`posix`. `checker` is
 derived, never written.
 `ddd` is the default methodology; `tdd` is opt-in and `light` replaces both - never assumed. `tests`
 is derived: set it whenever `unit` or `e2e` is set, never alone.
