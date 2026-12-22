@@ -676,8 +676,8 @@ def case_recover_keeps_work(lab: Lab):
                      {"dest": "c.md", "new": "new-0002", "backup": None, "sha256": sha},
                      {"dest": "d.md", "new": "new-0003", "backup": "old-0003", "sha256": None}],
                {"old-0000": "old a\n", "old-0001": "old b\n", "old-0003": "old d\n"})
-    os.chmod(lab.root / "b.md", 0o444)
-    os.chmod(d / "old-0001", 0o444)
+    os.chmod(lab.root / "b.md", 0o400)
+    os.chmod(d / "old-0001", 0o400)
     yield from lab.expect(lab.run("--recover") == 0 and lab.log.count("  KEPT ") == 3, "--recover")
     got = {p.name: p.read_text(encoding="utf-8") for p in lab.root.glob("*.md*")}
     want = {"a.md": "new\nmy note\n", "a.md.orig": "old a\n", "b.md": "old b\n",
