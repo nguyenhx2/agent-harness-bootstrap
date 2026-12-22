@@ -298,7 +298,7 @@ impl State {
 
     /// How the graph is drawn: the line style is the one saved for every graph.
     fn how<'a>(&'a self, env: &Env) -> How<'a> {
-        How { arrangement: self.arrangement, lines: LineStyle::parse(&env.config.graph_lines), centre: &self.centre }
+        How { arrangement: self.arrangement, lines: LineStyle::parse(&env.config.graph_lines), centre: &self.centre, rows: 0 }
     }
 
     fn prepared(&self, snap: &Snapshot, loads: &[(Source, Loaded, Stamp)], source: Source, how: How) -> Prepared {

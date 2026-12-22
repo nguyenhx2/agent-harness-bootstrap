@@ -17,6 +17,7 @@ import { PaneSplitter } from "../common/splitter.slint";
 import { Selection, WindowSize } from "../globals.slint";
 import { GraphCanvas, GraphFrame } from "../graph/canvas.slint";
 import { GraphNodeData, GraphEdgeData, GraphLabelData, GraphLiveData, GraphLook } from "../graph/node.slint";
+import { GraphColumnData } from "../graph/heading.slint";
 import { GraphKeyRow } from "../graph/key.slint";
 import { GraphLegendData, LegendChip } from "../graph/legend.slint";
 import { DetailPane } from "../parts/detail.slint";
@@ -52,6 +53,8 @@ export global HarnessState {
     // Links of the drawn graph, and whether only those of the node pointed at are drawn.
     in property <int> links;
     in property <bool> quiet;
+    in property <[GraphColumnData]> columns;
+    in property <GraphFrame> selected-box;
     in property <[GraphKeyRow]> key-rows;
     in-out property <bool> key-open;
     // A development run's picture of an open menu (dev.rs).
@@ -86,6 +89,9 @@ export global HarnessState {
     callback set-arrangement(string);
     callback set-lines(string);
     callback all-lines(bool);
+    callback fold-column(int, bool);
+    // The window has no room for three columns of a graph: the list opens first.
+    callback set-narrow(bool);
     // Fold every type into one card, or open them all.
     callback fold-all(bool);
     callback show-list(bool);
@@ -247,7 +253,11 @@ export component HarnessPage inherits Rectangle {
         }
     }
 
+    changed narrow => {
+        HarnessState.set-narrow(root.narrow);
+    }
     init => {
+        HarnessState.set-narrow(root.narrow);
         root.send-metrics();
         // Arrived from "show the node" on another page.
         if (Selection.node != "" && Selection.node != HarnessState.selected) {
@@ -424,6 +434,11 @@ export component HarnessPage inherits Rectangle {
                     can-collapse: HarnessState.can-collapse;
                     links: HarnessState.links;
                     quiet: HarnessState.quiet;
+                    columns: HarnessState.columns;
+                    selected-box: HarnessState.selected-box;
+                    fold-column(col, on) => {
+                        HarnessState.fold-column(col, on);
+                    }
                     all-lines(on) => {
                         HarnessState.all-lines(on);
                     }
@@ -505,7 +520,7 @@ export component HarnessPage inherits Rectangle {
                 // Search results over the canvas, top left.
                 if !HarnessState.list-mode && HarnessState.search != "": Rectangle {
                     x: 8px;
-                    y: 8px;
+                    y: HarnessState.columns.length > 0 ? 36px : 8px;
                     width: min(parent.width - 16px, 420px);
                     height: results.preferred-height;
                     background: Theme.flyout;

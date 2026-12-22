@@ -8,7 +8,7 @@ use crate::convert::{int, s, txt};
 use crate::state::{Rows, UiState};
 use crate::worker::Cmd;
 use crate::{
-    AppWindow, Dialogs, GraphEdgeData, GraphFit, GraphFitData, GraphFrame, GraphKeyRow, GraphLabelData, GraphLegendData, GraphListRow, GraphLiveData,
+    AppWindow, Dialogs, GraphColumnData, GraphEdgeData, GraphFit, GraphFitData, GraphFrame, GraphKeyRow, GraphLabelData, GraphLegendData, GraphListRow, GraphLiveData,
     GraphNodeData, HarnessState,
     Selection,
 };
@@ -99,6 +99,7 @@ struct HarnessRows {
     scene: SceneRows,
     legend: Rows<GraphLegendData>,
     list: Rows<GraphListRow>,
+    columns: Rows<GraphColumnData>,
     matches: Rows<GraphListRow>,
 }
 
@@ -172,6 +173,7 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
         g.set_live(r.scene.live.model());
         g.set_legend(r.legend.model());
         g.set_list(r.list.model());
+        g.set_columns(r.columns.model());
         g.set_matches(r.matches.model());
     });
     // Every selection goes through `Selection.select`: the graph, its list, and a neighbour
@@ -214,6 +216,10 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     g.on_set_lines(move |l| c.send(msg(Msg::SetLines(l.to_string()))));
     let c = ctx.clone();
     g.on_all_lines(move |on| c.send(msg(Msg::AllLines(on))));
+    let c = ctx.clone();
+    g.on_fold_column(move |col, on| c.send(msg(Msg::FoldColumn(col.max(0) as u32, on))));
+    let c = ctx.clone();
+    g.on_set_narrow(move |on| c.send(msg(Msg::Narrow(on))));
     let c = ctx.clone();
     g.on_fold_all(move |on| c.send(msg(Msg::FoldAll(on))));
     let c = ctx.clone();
@@ -286,6 +292,8 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_total(int(v.shown_nodes as i64));
     g.set_arrangement(s(v.arrangement.as_str()));
     g.set_lines(s(v.lines.as_str()));
+    let [x, y, w, h] = v.selected_box;
+    g.set_selected_box(GraphFrame { x, y, w, h, ..GraphFrame::default() });
     g.set_quiet(v.quiet);
     g.set_links(int(v.links as i64));
     g.set_can_expand(v.can_expand);
@@ -305,6 +313,19 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     }
     ROWS.with(|r| {
         r.scene.sync(&v.scene);
+        let heads = v.columns.iter().map(|c| GraphColumnData {
+            col: int(c.col as i64),
+            x: c.x,
+            w: c.w,
+            left: c.left,
+            right: c.right,
+            icon: c.kinds.first().map(|k| s(k)).unwrap_or_default(),
+            label: txt(&c.label),
+            count: int(c.count as i64),
+            folded: c.folded,
+            foldable: c.foldable,
+        });
+        r.columns.sync(heads.collect());
         let legend: Vec<GraphLegendData> = v
             .legend
             .iter()

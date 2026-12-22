@@ -99,8 +99,10 @@ pub struct RepoPrefs {
     /// Kinds left off the harness graph. A board of a hundred tasks buries the wiring, so modules,
     /// scripts and tasks start hidden, as in 1.x.
     pub hidden_kinds: Vec<String>,
-    /// Kinds folded into one card with a count.
+    /// Kinds folded into one card with a count. Read it through `folds`.
     pub folded_kinds: Vec<String>,
+    /// The user folded or opened a kind here, so `folded_kinds` is their choice, empty or not.
+    pub folds_chosen: bool,
     /// "organized", "hierarchical", "mind-map", "graph" or "free".
     pub arrangement: String,
 }
@@ -113,8 +115,21 @@ impl Default for RepoPrefs {
             activity_text: false,
             hidden_kinds: HIDDEN_AT_FIRST.map(String::from).to_vec(),
             folded_kinds: Vec::new(),
+            folds_chosen: false,
             arrangement: "organized".into(),
         }
+    }
+}
+
+impl RepoPrefs {
+    /// The kinds the user folded; `None` until they fold or open one.
+    pub fn folds(&self) -> Option<&[String]> {
+        (self.folds_chosen || !self.folded_kinds.is_empty()).then_some(&self.folded_kinds)
+    }
+
+    pub fn set_folds(&mut self, kinds: impl IntoIterator<Item = String>) {
+        self.folded_kinds = kinds.into_iter().collect();
+        self.folds_chosen = true;
     }
 }
 

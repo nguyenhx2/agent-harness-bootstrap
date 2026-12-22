@@ -14,6 +14,7 @@ import { Theme, Motion, InputMode } from "../common/theme.slint";
 import { Icon } from "../common/icon.slint";
 import { ActBtn } from "../common/button.slint";
 import { GraphToolbar } from "toolbar.slint";
+import { ColumnHeading, GraphColumnData } from "heading.slint";
 import { GraphKey, GraphKeyRow } from "key.slint";
 import { GraphNode, GraphNodeData, GraphEdgeData, GraphLabelData, GraphLiveData, GraphLook } from "node.slint";
 
@@ -67,6 +68,10 @@ export component GraphCanvas inherits Rectangle {
     // it does now: then only the links of the node pointed at or selected are drawn.
     in property <int> links;
     in property <bool> quiet;
+    // The headings of the columns; none, and the graph starts at the top of the panel.
+    in property <[GraphColumnData]> columns;
+    // The box of the selected node in layout units; no width, and nothing is selected.
+    in property <GraphFrame> selected-box;
     // "menu" or "lines" opens that menu, for a picture (dev.rs).
     in property <string> open-now;
     // True while a trace is shown: its edges pulse.
@@ -96,6 +101,8 @@ export component GraphCanvas inherits Rectangle {
     callback expand-all();
     callback collapse-all();
     callback all-lines(bool);
+    // Fold a column into one card, or open it: its number and whether to fold.
+    callback fold-column(int, bool);
     // Enter: open what is selected.
     callback enter();
 
@@ -110,7 +117,8 @@ export component GraphCanvas inherits Rectangle {
     property <bool> compact: root.width < 520px;
     // The part of the panel the graph is drawn in; the strip with the toolbar takes the rest, so
     // the toolbar never covers a node.
-    property <length> stage-height: max(0px, root.height - (compact ? 86px : 56px));
+    property <length> heads: root.columns.length > 0 ? 28px : 0px;
+    property <length> stage-height: max(0px, root.height - heads - (compact ? 86px : 56px));
     property <float> min-zoom: 0.15;
     property <float> max-zoom: 3;
     // How much of the picture lies left of the panel, above it, right of it, and below it.
@@ -143,9 +151,32 @@ export component GraphCanvas inherits Rectangle {
         }
         root.zoom = f.zoom;
         root.pan-x = f.pan-x * 1px;
-        root.pan-y = f.pan-y * 1px;
+        // Under headings the columns start at the top.
+        root.pan-y = root.columns.length > 0 ? min(f.pan-y * 1px, -root.frame.y * f.zoom * 1px) : f.pan-y * 1px;
         root.touched = false;
+        root.reveal();
         root.notify();
+    }
+
+    // Pan just enough to bring the selected node on screen, clear of the edges.
+    function reveal() {
+        if (root.selected-box.w <= 0 || root.width <= 0px || root.stage-height <= 0px) {
+            return;
+        }
+        let left = root.pan-x + root.selected-box.x * root.zoom * 1px - 8px;
+        let right = root.pan-x + (root.selected-box.x + root.selected-box.w) * root.zoom * 1px + 8px - root.width;
+        if (left < 0px) {
+            root.pan-x -= left;
+        } else if (right > 0px) {
+            root.pan-x -= min(right, left);
+        }
+        let top = root.pan-y + root.selected-box.y * root.zoom * 1px - 6px;
+        let under = root.pan-y + (root.selected-box.y + root.selected-box.h) * root.zoom * 1px + 6px - root.stage-height;
+        if (top < 0px) {
+            root.pan-y -= top;
+        } else if (under > 0px) {
+            root.pan-y -= min(under, top);
+        }
     }
 
     // One panel to the right (-1) or back (1), never past an end of the picture.
@@ -178,11 +209,22 @@ export component GraphCanvas inherits Rectangle {
     changed fit-key => {
         root.fit();
     }
+    changed selected-box => {
+        root.reveal();
+    }
+    changed heads => {
+        if (!root.touched) {
+            root.fit();
+        } else {
+            root.notify();
+        }
+    }
     changed width => {
         if (!root.touched) {
             root.fit();
         } else {
             root.notify();
+            root.reveal();
         }
     }
     changed height => {
@@ -223,7 +265,7 @@ export component GraphCanvas inherits Rectangle {
 
     keys := FocusScope {
         x: 0;
-        y: 0;
+        y: root.heads;
         width: root.width;
         height: root.stage-height;
         key-pressed(e) => {
@@ -418,9 +460,9 @@ export component GraphCanvas inherits Rectangle {
     // Over the nodes that ran past the stage.
     Rectangle {
         x: 0;
-        y: stage-height;
+        y: root.heads + root.stage-height;
         width: root.width;
-        height: root.height - stage-height;
+        height: root.height - self.y;
         background: root.background;
         border-radius: Theme.radius-card;
         // Where the picture goes on; without room for the words, the arrows alone with a tip.
@@ -518,9 +560,38 @@ export component GraphCanvas inherits Rectangle {
         }
     }
 
+    // The headings, over the nodes that ran up past the stage.
+    if root.heads > 0px: Rectangle {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.heads;
+        clip: true;
+        background: root.background;
+        border-radius: Theme.radius-card;
+        TouchArea { }
+        for c in root.columns: ColumnHeading {
+            property <length> from: root.pan-x + c.left * root.zoom * 1px;
+            property <length> to: root.pan-x + c.right * root.zoom * 1px;
+            head: c;
+            room: to - from;
+            x: max(from, min(to - self.width, root.pan-x + (c.x + c.w / 2) * root.zoom * 1px - self.width / 2));
+            y: 1px;
+            height: parent.height - 2px;
+            toggled => {
+                root.fold-column(c.col, !c.folded);
+            }
+        }
+        Rectangle {
+            y: parent.height - 1px;
+            height: 1px;
+            background: Theme.stroke;
+        }
+    }
+
     if root.key-open && root.key-rows.length > 0: GraphKey {
         x: parent.width - self.width - 8px;
-        y: 8px;
+        y: root.heads + 8px;
         width: min(self.full-width, parent.width - 16px);
         height: min(self.full-height, root.stage-height - 12px);
         rows: root.key-rows;

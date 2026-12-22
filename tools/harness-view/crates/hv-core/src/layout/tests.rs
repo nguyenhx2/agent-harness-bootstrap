@@ -82,8 +82,9 @@ fn flow_puts_each_kind_in_its_story_column() {
     let (_, _, i) = input(FIXTURE);
     let l = layout(&i, Arrangement::Organized, &Metrics::default(), &BTreeMap::new());
     let x_of = |id: &str| l.nodes[i.find(id).unwrap()].cx();
-    // instruction < rule < hook < agent < gate < human < command < task
-    let order = ["instr:agents", "rule:testing", "hook:protect-secrets", "agent:orchestrator", "gate:merge-request", "human", "cmd:deploy", "task:TASK-01"];
+    // Who starts, what is told, what can be asked, who does it, what checks, the work.
+    let order = ["human", "instr:agents", "rule:testing", "cmd:deploy", "agent:orchestrator", "hook:protect-secrets", "task:TASK-01"];
+    assert!((x_of("human") - x_of("gate:merge-request")).abs() < 0.2);
     for w in order.windows(2) {
         assert!(x_of(w[0]) < x_of(w[1]), "{} is not left of {}", w[0], w[1]);
     }
@@ -191,15 +192,16 @@ fn node_width_follows_the_measured_font_and_wide_characters() {
 fn step_moves_along_edges_in_the_asked_direction() {
     let (_, _, i) = input(FIXTURE);
     let l = layout(&i, Arrangement::Organized, &Metrics::default(), &BTreeMap::new());
-    // The gate sits between the reviewer (left) and the human (right).
+    // The gate stands in the column of the human, who approves it, left of the reviewer.
     let k = i.find("gate:merge-request").unwrap();
+    let human = i.find("human").unwrap();
+    let to_human = if l.nodes[human].cy() > l.nodes[k].cy() { Dir::Down } else { Dir::Up };
+    assert_eq!(step(&i, &l, k, to_human), Some(human));
     let right = step(&i, &l, k, Dir::Right).expect("a neighbour to the right");
-    assert_eq!(i.nodes[right].id, "human");
+    assert_eq!(i.nodes[right].id, "agent:code-reviewer");
     assert!(l.nodes[right].cx() > l.nodes[k].cx());
     assert!(i.edges.iter().any(|e| (e.from == k && e.to == right) || (e.to == k && e.from == right)));
-    let left = step(&i, &l, k, Dir::Left).expect("a neighbour to the left");
-    assert!(l.nodes[left].cx() < l.nodes[k].cx());
-    assert_eq!(i.nodes[left].id, "agent:code-reviewer");
+    assert_eq!(step(&i, &l, right, Dir::Left).map(|n| l.nodes[n].cx() < l.nodes[right].cx()), Some(true));
     // The human has no neighbour above-and-up only if none lies that way; whatever it returns
     // must be a neighbour.
     let h = i.find("human").unwrap();
@@ -365,6 +367,56 @@ fn a_large_graph_rests_without_lines() {
     }
 }
 
+/// A column wraps where the screen ends, and every lane starts at the top, under the heading.
+#[test]
+fn lanes_are_as_long_as_the_canvas_and_start_at_the_top() {
+    let m = Metrics::default();
+    let vp = |height: f32| Viewport { x: 0.0, y: 0.0, width: 1270.0, height, zoom: 1.0 };
+    assert_eq!([0.0, 100.0, 561.0, 900.0, 9000.0].map(|h| rows_for(&vp(h), &m)), [0, ROWS.0, 20, 32, ROWS.1]);
+    let v = harness::large_graph();
+    let i = harness::input_from(&v, &Graph::from_value(&v), &BTreeSet::new());
+    for height in [420.0, 561.0, 780.0] {
+        let rows = rows_for(&vp(height), &m);
+        let l = layout(&i, How { rows, ..How::default() }, &m, &BTreeMap::new());
+        // The lanes of each column, by their middle.
+        let mut lanes: BTreeMap<(u32, i32), Vec<f32>> = BTreeMap::new();
+        for (n, b) in i.nodes.iter().zip(&l.nodes) {
+            let c = n.column.unwrap();
+            // A middle is rounded with its box, so those of one lane differ by a tenth.
+            let x = lanes.keys().find(|(k, x)| *k == c && (*x as f32 / 10.0 - b.cx()).abs() < 1.0).map_or((b.cx() * 10.0) as i32, |k| k.1);
+            lanes.entry((c, x)).or_default().push(b.y);
+        }
+        let first = |ys: &Vec<f32>| ys.iter().copied().fold(f32::INFINITY, f32::min);
+        assert!(lanes.values().all(|ys| first(ys) == ROW_MARGIN && ys.len() <= rows), "{height}: {lanes:?}");
+        let commands = lanes.keys().filter(|(c, _)| *c == harness::flow_column("command")).count();
+        assert_eq!(commands, 20usize.div_ceil(rows), "{height}: 20 commands, {rows} rows");
+        // A full lane fits the canvas at the smallest zoom of a fit.
+        assert!(rows == ROWS.0 || l.height * LABEL_FLOOR_PX / NODE_FONT_PX <= height, "{height}: {} high", l.height);
+    }
+}
+
+/// How much of a large harness a window shows at once, with labels one can read: the whole of it on
+/// a screen of 2048 x 1240 logical pixels, and most of it at 1440 x 900.
+#[test]
+fn a_large_harness_fits_a_large_window_and_mostly_fits_a_small_one() {
+    let m = Metrics::default();
+    let v = harness::large_graph();
+    let i = harness::input_from(&v, &Graph::from_value(&v), &BTreeSet::new());
+    let shown = |width: f32, height: f32| {
+        let vp = Viewport { x: 0.0, y: 0.0, width, height, zoom: 1.0 };
+        let how = How { rows: rows_for(&vp, &m), ..How::default() };
+        let base = layout(&i, how, &m, &BTreeMap::new());
+        let (d, ..) = drawn(&i, &base, how, &vp);
+        let l = d.unwrap_or(base);
+        let f = fit(l.frame(), width, height).unwrap();
+        assert!(f.zoom >= LABEL_FLOOR_PX / NODE_FONT_PX - 1e-6);
+        l.nodes.iter().filter(|b| (b.x + b.w) * f.zoom + f.pan_x <= width + 0.5 && (b.y + b.h) * f.zoom <= height + 0.5).count()
+    };
+    assert_eq!(shown(1878.0, 900.0), 97);
+    let small = shown(1270.0, 561.0);
+    assert!(small >= 80, "{small} of 97 nodes at 1440 x 900");
+}
+
 #[test]
 fn the_scene_batches_edges_by_style_and_dims_outside_the_trace() {
     let (_, _, i) = input(FIXTURE);
@@ -461,7 +513,7 @@ fn a_flow_too_wide_for_the_canvas_opens_on_whole_columns() {
             let l = spread(&i, &base, LineStyle::Curved, 1.0, e);
             let f = fit(l.frame(), width, 600.0).expect("a fit");
             if l.width * f.zoom <= width + 1.0 {
-                assert_eq!(e, 0.0, "a picture that fits was widened");
+                assert!(e <= 0.0 && e >= -MAX_SQUEEZE, "a picture that fits was widened: {e}");
                 continue;
             }
             widened += 1;
@@ -512,7 +564,7 @@ fn every_line_style_joins_the_two_borders_in_every_arrangement() {
     for arr in Arrangement::ALL {
         let base = layout(&i, arr, &Metrics::default(), &BTreeMap::new());
         for lines in LineStyle::ALL {
-            let l = layout(&i, How { arrangement: arr, lines, centre: "" }, &Metrics::default(), &BTreeMap::new());
+            let l = layout(&i, How { arrangement: arr, lines, centre: "", rows: 0 }, &Metrics::default(), &BTreeMap::new());
             assert_eq!(l.nodes, base.nodes, "{arr:?} {lines:?}: the style moved a node");
             for (e, p) in i.edges.iter().zip(&l.edges).filter(|(e, _)| e.from != e.to) {
                 let at = format!("{arr:?} {lines:?} {} -> {}: {}", i.nodes[e.from].id, i.nodes[e.to].id, p.d);
@@ -539,7 +591,7 @@ fn every_line_style_joins_the_two_borders_in_every_arrangement() {
         // The style is not ignored.
         let drawn: BTreeSet<String> = LineStyle::ALL
             .iter()
-            .map(|&lines| layout(&i, How { arrangement: arr, lines, centre: "" }, &Metrics::default(), &BTreeMap::new()).edges.iter().map(|e| e.d.as_str()).collect())
+            .map(|&lines| layout(&i, How { arrangement: arr, lines, centre: "", rows: 0 }, &Metrics::default(), &BTreeMap::new()).edges.iter().map(|e| e.d.as_str()).collect())
             .collect();
         assert_eq!(drawn.len(), 4, "{arr:?}: two styles draw the same");
     }

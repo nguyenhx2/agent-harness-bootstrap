@@ -561,6 +561,7 @@ fn the_graph_toolbar_works_and_leaves_the_graph_free() {
         }
         assert!(!shown(&ui, AccessibleRole::Button, "More below") && g.get_pan_y() < 0.0, "{w}: the end was not reached");
         let top = ElementHandle::find_by_element_type_name(&ui, "GraphCanvas").next().expect("the canvas").absolute_position().y;
+        let top = top + if g.get_columns().row_count() > 0 { 28.0 } else { 0.0 };
         let end = top + g.get_pan_y() + 1500.0 * g.get_zoom();
         assert!(end <= y, "{w}: the graph ends at {end}, under the toolbar at {y}");
     }
@@ -601,6 +602,44 @@ fn the_graph_toolbar_works_and_leaves_the_graph_free() {
             other => panic!("{button}: {} messages", other.len()),
         }
     }
+}
+
+/// Every column has its heading in the window: named where there is room, never one over another, and
+/// a click or the keyboard folds the column.
+#[test]
+fn a_heading_names_its_column_and_folds_it() {
+    use hv_core::view::harness::Msg;
+    let (_sb, ui, rx) = window();
+    let heads = |ui: &AppWindow| -> Vec<ElementHandle> { ElementHandle::find_by_element_type_name(ui, "ColumnHeading").collect() };
+    for (w, h) in [(1440.0, 900.0), (1024.0, 768.0), (480.0, 720.0)] {
+        ui.window().set_size(slint::LogicalSize::new(w, h));
+        crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "quiet")));
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+        let mut at: Vec<(f32, f32)> = heads(&ui).iter().map(|e| (e.absolute_position().x, e.size().width)).collect();
+        at.sort_by(|a, b| a.0.total_cmp(&b.0));
+        // Those of the columns in the window: nearly all, or two where it is narrow.
+        assert!(at.len() >= if w >= 1440.0 { 6 } else { 2 }, "{w}: {at:?}");
+        assert!(at.windows(2).all(|p| p[0].0 + p[0].1 <= p[1].0 + 0.5), "{w}: headings overlap: {at:?}");
+        assert!(at.iter().all(|p| p.1 >= 34.0), "{w}: {at:?}");
+    }
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+    let folds = || harness_msgs(&rx).into_iter().filter_map(|m| if let Msg::FoldColumn(c, on) = m { Some((c, on)) } else { None }).collect::<Vec<_>>();
+    folds();
+    labelled(&ui, AccessibleRole::Button, "Rules: 23").invoke_accessible_default_action();
+    assert_eq!(folds(), [(2, true)]);
+    // By keyboard: from the graph, Tab comes to a heading, and Space folds its column.
+    let canvas = ElementHandle::find_by_element_type_name(&ui, "GraphCanvas").next().unwrap().absolute_position();
+    let position = slint::LogicalPosition::new(canvas.x + 3.0, canvas.y + 200.0);
+    let button = slint::platform::PointerEventButton::Left;
+    let found = (1..40).any(|n| {
+        ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
+        ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+        (0..n).for_each(|_| press(&ui, Key::Tab));
+        press(&ui, Key::Space);
+        !folds().is_empty()
+    });
+    assert!(found, "no heading is reached by Tab");
 }
 
 /// A quiet graph says so in words, and one click on either button brings every line.

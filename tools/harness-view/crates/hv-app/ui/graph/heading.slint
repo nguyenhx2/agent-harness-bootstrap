@@ -1,0 +1,129 @@
+// The heading over one column of the harness graph (hv_core::view::harness::ColumnHead): the icon and
+// the name of what the column shows, how many, and whether it is folded. It follows the graph
+// sideways and stays put while the graph moves up and down. A click, Enter or Space folds the column
+// into one card and opens it again. With no room for the name it keeps the icon and the number, and
+// the name is in the tooltip.
+
+import { Palette } from "std-widgets.slint";
+import { Theme, InputMode } from "../common/theme.slint";
+import { Icon } from "../common/icon.slint";
+import { TipHost, TipTrigger } from "../common/tip.slint";
+import { GraphLook } from "node.slint";
+
+export struct GraphColumnData {
+    col: int,
+    // The span of the column, and the span its heading may use, in layout units.
+    x: float,
+    w: float,
+    left: float,
+    right: float,
+    icon: string,
+    label: string,
+    count: int,
+    folded: bool,
+    foldable: bool,
+}
+
+export component ColumnHeading inherits Rectangle {
+    in property <GraphColumnData> head;
+    // The room between the headings beside it, on screen.
+    in property <length> room;
+    callback toggled();
+
+    property <length> around: 6px * 2 + 16px + 6px + number.preferred-width + (head.foldable ? 18px : 0px);
+    // The name is there whole or not at all.
+    out property <bool> named: room >= around + 6px + name.preferred-width;
+    property <string> what: @tr("{0}: {1}", head.label, head.count);
+    width: around + (named ? 6px + name.preferred-width : 0px);
+    border-radius: Theme.radius-control;
+    background: !head.foldable ? transparent : touch.pressed ? Theme.subtle-pressed : touch.has-hover ? Theme.selected-fill : transparent;
+    accessible-role: button;
+    accessible-enabled: head.foldable;
+    accessible-label: what;
+    accessible-expandable: head.foldable;
+    accessible-expanded: !head.folded;
+    accessible-action-default => {
+        if (head.foldable) {
+            root.toggled();
+        }
+    }
+
+    name := Text {
+        visible: false;
+        text: head.label;
+        font-size: Theme.text-caption;
+        font-weight: Theme.weight-strong;
+        accessible-role: none;
+    }
+    number := Text {
+        visible: false;
+        text: head.count;
+        font-size: Theme.text-caption;
+        accessible-role: none;
+    }
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        spacing: 6px;
+        alignment: start;
+        Icon {
+            cross-axis-self-alignment: center;
+            source: Theme.kind-icon(head.icon);
+            tint: GraphLook.fill(head.icon, false);
+        }
+        if root.named: Text {
+            text: head.label;
+            font-size: Theme.text-caption;
+            font-weight: Theme.weight-strong;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        Text {
+            text: head.count;
+            font-size: Theme.text-caption;
+            color: Theme.muted-text;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        if head.foldable: Icon {
+            width: 12px;
+            height: 12px;
+            cross-axis-self-alignment: center;
+            source: head.folded ? @image-url("../icons/chevron-right.svg") : @image-url("../icons/chevron-down.svg");
+            tint: Theme.muted-text;
+        }
+    }
+    focus := FocusScope {
+        enabled: head.foldable;
+        key-pressed(e) => {
+            InputMode.keyboard = true;
+            if (e.text == " " || e.text == "\n") {
+                root.toggled();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: head.foldable ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            if (head.foldable) {
+                InputMode.keyboard = false;
+                TipHost.shown = false;
+                root.toggled();
+            }
+        }
+    }
+    if focus.has-focus && InputMode.keyboard: Rectangle {
+        border-width: Theme.focus-ring-width;
+        border-radius: Theme.radius-control;
+        border-color: Theme.focus-ring;
+    }
+    if head.foldable || !named: TipTrigger {
+        tip: !head.foldable ? what : head.folded ? @tr("{}. Click to open the column", what) : @tr("{}. Click to fold the column into one card", what);
+        hovered: touch.has-hover || (focus.has-focus && InputMode.keyboard);
+        ax: root.absolute-position.x;
+        ay: root.absolute-position.y;
+        ah: root.height;
+    }
+}
