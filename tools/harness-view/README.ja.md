@@ -211,6 +211,8 @@ harness-view scan   [path] [-o out.json]  # write .claude/state/harness-graph.js
 harness-view watch  [path]                # rebuild on .claude/, docs/ or .agent-base/ changes
 harness-view assess [path] [--json] [--lang ja] [--since prev.json]
                                           # score the harness; exit 1 on a high finding
+harness-view compare <folder A> <folder B> [--json]
+                                          # show what differs between two harnesses
 harness-view rubric [--lang ja]           # print the rubric every score comes from
 harness-view update [--check | --apply | --rollback]
                                           # check for, install or undo a verified update
@@ -257,6 +259,41 @@ harness-view: rebuilt (219 nodes, 655 edges)
 - `watch` は OS のファイル通知を使い、変更がまとまって起きるたびに(500 ms のデバウンス)
   `.claude/state/harness-graph.json` を書き直します。`.claude/state/` 配下のイベントは無視される
   ため、再構築が自分自身を再び引き起こすことはありません。
+
+## 2 つのハーネスの比較
+
+`compare` は、2 つのフォルダーのハーネスの違いを表示します。両方を読むだけで、どちらにも書き込みません。
+同じ 2 つのフォルダーからは、常に同じバイト列が出力されます。
+
+```
+$ harness-view compare tools/harness-view/tests/fixture tools/harness-view/tests/kit-fixture
+harness comparison
+  A: .../tools/harness-view/tests/fixture
+  B: .../tools/harness-view/tests/kit-fixture
+  score: 97 -> 99 (+2)
+  ...
+seats
+  app-dev
+    only in A: sonnet, medium, 6 tools
+  ...
+```
+
+対象は、スコア、エージェント、ルール、フック、ゲート、コマンド、スキル、保護に関わる設定、指示ファイル、
+レビューのチェックリスト、スクリプト、指摘です。項目は ID で対応付け、ファイルは CRLF を LF とみなした内容で
+比べます。指摘はルールと対象で対応付け、行番号は使いません。タスクとモジュールはハーネスではなく
+プロジェクトの作業なので、対象外です。
+
+| 状態 | 意味 |
+|---|---|
+| `identical` | 両方の値が同じ(表示されるのは `--json` のみ) |
+| `changed` | 両方にあり、値が違う。リストは B で増えたもの(`+`)と減ったもの(`-`)を示す |
+| `only in A`、`only in B` | もう一方のフォルダーは読み取れたが、そこにはない |
+| `not assessed` | 一方のリポジトリには、そのルールまたはカテゴリが適用されない |
+| `unavailable` | 壊れた `settings.json` など、元のファイルを読み取れない |
+| `ambiguous` | 複数のインラインのフックコマンドが違い、どれがどれに変わったか判断できない |
+
+終了コード 0: 両方を比較した(違いの有無は問わない)。1: 一方に `.claude/` がないか、スキャンできなかった。
+標準出力には何も出ない。2: 引数の誤り。
 
 ## 評価
 
