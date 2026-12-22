@@ -11,7 +11,9 @@
 
 Windows、macOS、Linux 向けのビルド済みバイナリが、チェックサム付きで
 [各リリース](https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest) に添付されて
-います。ソースからビルドすることもできます:
+います。Windows のユーザー単位インストーラー、プラットフォームごとの通常版アーカイブとポータブル版
+アーカイブがあります。macOS の `.app` と Linux の AppImage はありません。コード署名がないため、初回起動では
+警告が出ます。ソースからビルドすることもできます:
 
 ```bash
 cargo install --path tools/harness-view
@@ -68,6 +70,22 @@ harness-view rubric      # すべての採点の根拠になるルーブリッ�
 すべてのノードはファイルです。クリックすると整形済みまたは生の内容が出ます。エージェントを選ぶと、
 `model`、`effort`、`tools`、`description` をピッカーで編集でき、コマンドのステップはその場で
 並べ替え、無効化、タイトル変更ができます。
+
+## アプリ
+
+ページは Harness、Assess、Plan、Maps、Activity、Operations、Skills、Settings、About で、日本語と英語に
+対応します。
+
+- **Activity** は、リポジトリごとに有効にするまでオフです。プロンプト、応答、ツールの出力は保持しません。
+- **Operations** が実行するのはアプリに同梱したスクリプトだけで、リポジトリ側のコピーは使いません。実行前に
+  計画を表示します。
+- **Skills** は、署名されたリリースから二つのスキルを導入・更新します。書き込む前にすべてのファイルを一覧します。
+
+## 更新
+
+アプリは新しいリリースを確認し、適用するのはあなたが確認したときだけです。ターミナルからは
+`harness-view update --check`、`--apply`、`--rollback` を使います。受け付けるのは、プロジェクトの鍵で
+署名されたリリースマニフェストだけです。
 
 ## Assess が採点するもの
 

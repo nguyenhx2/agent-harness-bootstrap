@@ -820,7 +820,8 @@ always.
 
 #### `/new-spec-section <section-number-or-name>`
 
-Scaffolds a spec section in the project's BA structure, dispatching `ba-analyst`. With no argument
+Scaffolds a spec section in the project's BA structure, written by the main session inside `docs/`
+(by `ba-analyst` with the team pack). With no argument
 it lists the missing sections and asks. Every FR gets an ID, acceptance criteria and a use case.
 
 **Writes:** the section, a revision-history row. **Refuses:** inventing a requirement - an
@@ -838,6 +839,15 @@ business logic; no slug. **Ships:** `purpose_code`.
 
 ### Implementing
 
+#### `/spec-lock <FR-NN | TASK-NNN>`
+
+Run by the main session, with nothing dispatched. Before the first edit it writes the scope, every
+acceptance criterion as an observable check, and the business rules. After the change it reports each
+criterion as `met`, `not met` or `drifted`, with evidence, and flags behaviour no requirement asked
+for. `/implement-fr` runs it at step 2.
+
+**Writes:** nothing. **Refuses:** an FR with no observable criteria. **Ships:** `purpose_code`.
+
 #### `/implement-fr <FR-id>`
 
 The Guarded gate of section 4, for one FR, run by the main session. If the work turns out to be
@@ -846,7 +856,8 @@ no open issues or task, and asks.
 
 1. Reads the FR's entry in `docs/specs/index.json` and only its block. **Stops unless it says
    `Confirmed` and `yes`.**
-2. `spec-guardian` locks scope and criteria; an FR with no observable criteria stops here.
+2. `/spec-lock` (`spec-guardian` with the team pack) locks scope and criteria; an FR with no
+   observable criteria stops here.
 3. Registers via `/new-task`, moves it to Active, and implements in the main
    session. The routing table names the area owner; that seat is dispatched only if the user asked.
 4. Design pass in the task file, then code: test-first under TDD, tests in the same change under
@@ -906,7 +917,8 @@ The review gate on the current diff, optionally for a `TASK-NNN`.
    one whose files changed is narrowed to them.
 2. `/secret-scan` first - any real secret is a blocker.
 3. Only the required seats, in parallel: `reviewer` (under `solo_review`) or `code-reviewer` and
-   `security-reviewer`; `spec-guardian` for the linked FR; `checker` for changed non-code claims.
+   `security-reviewer`; for the linked FR the same reviewer, criterion by criterion (`spec-guardian`
+   with the team pack); `checker` for changed non-code claims.
 4. CI must be green in a terminal state - pending never counts.
 5. Findings by severity: blocker, should-fix, suggestion. Each gate is recorded with `task.py gate`.
 6. Two rounds at most; the second covers only the fix delta. What remains goes to the user.
@@ -1006,8 +1018,8 @@ it is reported as missing coverage. **Ships:** `audit`.
 
 Walks each `New` finding through confirmation, severity, requirement anchoring and task registration.
 A rejected finding becomes `False-positive` and keeps its reasoning, so the next scan does not
-re-open the argument. `spec-guardian` anchors each confirmed finding to the verified standards
-table; each becomes a task via `/new-task`, linked both ways.
+re-open the argument. The reviewing seat (`spec-guardian` with the team pack) anchors each confirmed
+finding to the verified standards table; each becomes a task via `/new-task`, linked both ways.
 
 **Writes:** finding status changes, task files. **Refuses:** anchoring to an unverified standards
 row; closing on a claim of a fix - only a clean re-check sets `Verified`; applying the fix.
@@ -1021,6 +1033,7 @@ row; closing on a claim of a fix - only a clean re-check sets `Verified`; applyi
 | `/new-adr` | ADR file, ADR index row | Always |
 | `/new-spec-section` | Spec section, revision-history row | `purpose_code` |
 | `/scaffold-feature` | Skeleton files, routing row for a new domain | `purpose_code` |
+| `/spec-lock` | Nothing - a criterion-by-criterion report | `purpose_code` |
 | `/implement-fr` | Log rows, checkpoint, code in the main session | `purpose_code` |
 | `/db-migration` | Migration, ERD and dictionary, seed script, tool-changelog | `db` |
 | `/seed-db` | Rows in the local database only | `db` + `db_seeder` |
@@ -1039,8 +1052,8 @@ row; closing on a claim of a fix - only a clean re-check sets `Verified`; applyi
 
 - Byte and file counts are exact, counted from disk. The token figures in `benchmark/RESULTS.md` are
   **estimated** at 3.6 chars/token: an order of magnitude, not a quote.
-- The orchestrator's session-start scan (`task.py resume`, `task.py check`) is a procedure in its
-  agent body, not a hook. Always registered: `PreToolUse` (protect-adr, guard-agent-scope,
+- With the team pack, the orchestrator's session-start scan (`task.py resume`, `task.py check`) is a
+  procedure in its agent body, not a hook. Always registered: `PreToolUse` (protect-adr, guard-agent-scope,
   guard-task-scope, guard-board, protect-secrets, guard-main-commit, check-commit-msg,
   guard-destructive, guard-agent-spawn), `PostToolUse` (specs-reminder) and
   `SubagentStop` (agent-history). The rest register with the flag that ships them: `hooks_strict`,

@@ -799,7 +799,7 @@ flowchart LR
 
 #### `/new-spec-section <section-number-or-name>`
 
-プロジェクトの BA 構造で仕様のセクションの骨組みを作り、`ba-analyst` をディスパッチします。引数がなければ
+プロジェクトの BA 構造で仕様のセクションの骨組みを作ります。書くのはメインセッションで、`docs/` の中だけです (チームパックでは `ba-analyst`)。引数がなければ
 足りないセクションを一覧にして聞きます。すべての FR に ID、受け入れ基準、ユースケースが付きます。
 
 **書くもの:** セクション、改訂履歴の行。**拒むもの:** 要件の作り出し - 答えのない問いは未解決として記録します
@@ -816,6 +816,14 @@ flowchart LR
 
 ### 実装
 
+#### `/spec-lock <FR-NN | TASK-NNN>`
+
+メインセッションが実行し、何もディスパッチしません。最初の編集の前に、範囲、すべての受け入れ基準 (観察できる
+確認の形で)、業務ルールを書き出します。変更のあとは、基準ごとに `met`、`not met`、`drifted` を根拠つきで報告し、
+どの要件も求めていない振る舞いを指摘します。`/implement-fr` は手順 2 でこれを実行します。
+
+**書き込むもの:** なし。**拒否:** 観察できる基準のない FR。**同梱:** `purpose_code`。
+
 #### `/implement-fr <FR-id>`
 
 1 つの FR に対するセクション 4 の Guarded ゲートを、メインセッションが実行します。作業が Direct だと分かれば、そう
@@ -823,7 +831,7 @@ flowchart LR
 
 1. `docs/specs/index.json` の FR のエントリと、そのブロックだけを読みます。**`Confirmed` と `yes` でなければ
    止まります。**
-2. `spec-guardian` が範囲と基準を固めます。観察可能な基準のない FR はここで止まります。
+2. `/spec-lock` (チームパックでは `spec-guardian`) が範囲と基準を固めます。観察可能な基準のない FR はここで止まります。
 3. `/new-task` で登録し、Active に動かし、メインセッションで実装します。ルーティング表は領域の担当を示しますが、その席は利用者が頼んだ
    ときだけディスパッチします。
 4. タスクファイルで設計してからコード: TDD ならテストが先、DDD なら同じ変更でテスト、スイートがなければ
@@ -877,7 +885,7 @@ lint と、`verify-plan.py` がこの変更に対応づけたテストを走ら�
    同じバイトで合格したゲートは台帳から引用し、ファイルが変わったゲートはそこに絞ります。
 2. 最初に `/secret-scan`。本物の秘密は blocker です。
 3. 必須の席だけを並列で: `reviewer` (`solo_review` のとき) または `code-reviewer` と `security-reviewer`、
-   結び付いた FR には `spec-guardian`、変わったコード以外の主張には `checker`。
+   結び付いた FR は同じレビュアーが基準ごとに確認し (チームパックでは `spec-guardian`)、変わったコード以外の主張には `checker`。
 4. CI は終端状態で合格でなければなりません。pending は数えません。
 5. 指摘は重大度別: blocker、should-fix、suggestion。走った各ゲートを `task.py gate` で記録します。
 6. 最大 2 ラウンド。2 ラウンド目は修正の差分だけ。残りは利用者に渡します。
@@ -969,7 +977,7 @@ JWT、秘密鍵のヘッダー、ハードコードされた `password=` など)
 #### `/triage-findings [repo-slug]`
 
 `New` の各発見を、確認、重大度、要件への結び付け、タスク登録へと進めます。却下した発見は理由を残したまま
-`False-positive` になり、次の走査で議論が蒸し返されません。`spec-guardian` が確認済みの発見を検証済みの基準表に
+`False-positive` になり、次の走査で議論が蒸し返されません。レビューする席 (チームパックでは `spec-guardian`) が確認済みの発見を検証済みの基準表に
 結び付け、それぞれが `/new-task` で双方向にリンクしたタスクになります。
 
 **書くもの:** 発見の状態の変更、タスクファイル。**拒むもの:** 未検証の基準表の行への結び付け、修正したという
@@ -1001,7 +1009,7 @@ JWT、秘密鍵のヘッダー、ハードコードされた `password=` など)
 
 - バイト数とファイル数はディスクから数えた正確な値です。`benchmark/RESULTS.md` のトークン数は 3.6 文字/トークンで
   **推定** したもので、桁の目安であって見積もりではありません。
-- オーケストレーターのセッション開始時の走査 (`task.py resume`、`task.py check`) はフックではなく、エージェント
+- チームパックを入れた場合、オーケストレーターのセッション開始時の走査 (`task.py resume`、`task.py check`) はフックではなく、エージェント
   本体の手順です。常に登録されるのは `PreToolUse` (protect-adr、guard-agent-scope、guard-task-scope、guard-board、
   protect-secrets、guard-main-commit、check-commit-msg、guard-destructive、guard-agent-spawn)、`PostToolUse`
   (specs-reminder)、`SubagentStop` (agent-history) です。残りは、それを出荷するフラグのブロックの中で
