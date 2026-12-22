@@ -14,7 +14,7 @@
 //! | 5 | newer than the running version and than any verified manifest seen before, not withdrawn by it or by any manifest seen before | `Updater::offer`, `State::remember` |
 //! | 6 | an artifact for this target | `Updater::offer` |
 //! | 7 | new file; size and streamed SHA-256 equal the manifest's | `download` |
-//! | 8 | only the expected file names, no path | `archive::unpack` |
+//! | 8 | only the expected file names, no path; an unknown plain file is skipped, an unknown program refused | `archive::unpack` |
 //! | - | under a lock, in a fresh stage inside the install folder; staged `harness-view --version` prints the version; swap with rollback | `apply` |
 //!
 //! `Updater::install` runs all of them again from the start: what an earlier check showed the
@@ -107,6 +107,8 @@ pub enum Refusal {
     SizeMismatch { want: u64, got: u64 },
     DigestMismatch,
     UnexpectedEntry(String),
+    /// The new version ships a program or library this version does not know how to install.
+    UnknownProgram(String),
     MissingFile(String),
     /// The staged `harness-view --version` printed this, or could not run (the reason).
     StagedVersion(String),
@@ -144,6 +146,9 @@ impl Refusal {
             }
             Refusal::DigestMismatch => tr("The download does not match the manifest's SHA-256."),
             Refusal::UnexpectedEntry(n) => trf("The archive holds an unexpected entry: {}", &[n]),
+            Refusal::UnknownProgram(n) => {
+                trf("The new version needs {}, which this version cannot install. Download the new version by hand from {}", &[n, &releases_page()])
+            }
             Refusal::MissingFile(n) => trf("The archive has no {}.", &[n]),
             Refusal::StagedVersion(got) => trf("The new harness-view did not report the expected version ({}).", &[got]),
             Refusal::SwapFailed(why) => trf("The files could not be replaced, so nothing was changed: {}", &[why]),

@@ -116,6 +116,7 @@ reaches the user.
 | Every app archive starts from the unpacked copy, and only the portable one keeps its data beside it | `package_app.py --check` in the `binaries` job and on three systems in `eval.yml` |
 | The Windows installer is per user, deletes only its own files, and survives install, upgrade, a refused downgrade and uninstall | `check_installer.py`: the script on every push (`eval.yml`), the compiled installer in the `binaries` job and the Windows leg of `eval.yml` |
 | Every app archive holds both executables and nothing the updater refuses | `hv-release verify --dir` runs the client's own archive rules on each one |
+| A copy of 2.0.0 can still update to this release | `check_release_assets.py` runs `client_2_0.py`, a frozen copy of that client's rules, on the manifest and every app archive |
 | The withdrawn list never drops a version the last published manifest withdrew | `hv-release manifest --previous` |
 | The manifest is signed and the shipped app can verify it | `hv-release sign` in the `sign` job, then `hv-release verify` with the key compiled into `hv-core` |
 | Only a tag push signs with the release key, in the `release-signing` environment, with no build in that job and no secret beside any build | `check_workflows.py` |
@@ -146,6 +147,17 @@ GitHub's asset digests, the `.sha256` files and the release notes are never cons
 `publish` needs `sign`, so a release whose manifest is missing a download, holds an archive the
 updater would refuse, drops a withdrawn version, is not signed, or does not verify under the key
 compiled into the app is never published.
+
+### What a later release may change
+
+Copies of 2.0.0 update themselves with the code they have, which nobody can change any more. A later
+release may add a kind of download to the manifest and a plain file (text, data) to the top folder
+of the app archive; a 2.0 copy ignores the first and skips the second, so the program must run
+without that file. It may not add a program or library to the archive, add a folder, rename an
+executable, change the archive format or raise the manifest's `schema`: every 2.0 copy would refuse
+it, and `check_release_assets.py` fails the release first. `scripts/client_2_0.py` and its table are
+frozen; do not edit them to get a release out. The rule and the way out are in
+`tools/harness-view/docs/adr/0004-update-trust-model.md`, "Forward compatibility".
 
 ### What a release holds for harness-view
 

@@ -32,7 +32,9 @@ now, with Windows code signing and Apple notarisation later.
    Keys and artifacts are sorted and there is no timestamp. `kind` is `app` (one archive per target
    with both binaries) or `skill` (a skill zip, with `target` set to `any`). `withdrawn` is
    cumulative.
-2. The manifest is signed in CI with a minisign key held as a repository secret. The public key is
+2. The manifest is signed in CI with a minisign key held as an environment secret of
+   `release-signing`, which only a `v*` tag can deploy to and a reviewer must approve (never a
+   repository secret, which every job could read). The public key is
    compiled into `hv-core` as a list of at most two keys (current and next), so a key can be
    rotated by one release that both keys accept.
 3. **Order of checks, each fatal:**
@@ -44,7 +46,8 @@ now, with Windows code signing and Apple notarisation later.
    6. An artifact exists for this target.
    7. The download goes to a newly created file; its size equals the manifest's and its streamed
       SHA-256 equals the manifest's.
-   8. The archive holds only the expected file names, with no path component.
+   8. The archive holds only the expected file names, with no path component (what is done with a
+      name this version does not know is under "Forward compatibility").
 4. GitHub's own asset digest, `.sha256` side files and markers in release notes are not consulted.
 5. **Apply:** unpack to a staging folder; run the staged `harness-view --version` and require the
    exact expected line; rename each installed executable aside into `update/previous/<version>/`
@@ -72,6 +75,34 @@ now, with Windows code signing and Apple notarisation later.
   signature here protects updates, not the first download; the README says how to verify by hand.
 - The verify-and-swap path gets one independent security review before 2.0.0 (#54).
 
+## Forward compatibility (frozen with 2.0.0)
+
+A published client cannot be changed, so what 2.0.0 accepts limits every later release for as long
+as 2.0 copies should still update themselves. The rules of that client:
+
+- **Manifest.** `schema` stays 1. An entry of an unknown `kind` is ignored, as is a field it does
+  not know; every entry, known or not, still needs a plain file name, a lower-case SHA-256, a size
+  and a target of letters, digits, `_` and `-`. Nothing may be removed or renamed. The release side
+  is stricter: `hv-release` refuses a kind its own version does not know, so a typo cannot ship.
+- **App archive.** `harness-view-<version>-<target>`, `.zip` (stored or deflated) or `.tar.gz`, with
+  both executables under their 2.0.0 names, flat in one top folder. An unknown plain file in that
+  folder is skipped: never written, and named in the log. The copy after that update lacks the file
+  until its next update, so the new version must run without it.
+- **What still refuses.** An absolute path, `..`, a folder, a link, a device, a duplicate, a hidden
+  name, the portable marker, another spelling of a known name, and the size limits. An unknown
+  program or library (`.exe`, `.dll`, `.so*`, `.dylib`, `.sys`, `.bat`, `.cmd`, `.ps1`, `.sh`, or a
+  Unix execute bit) refuses too, and tells the user to download the new version by hand: skipping
+  it would install a program that does not start.
+- **The staged check.** `harness-view --version` prints `harness-view <version>` first and exits.
+
+`scripts/client_2_0.py` is a frozen copy of the first three points. `check_release_assets.py` runs
+it on the assembled files, in the dry run and before publishing, so a release that would strand 2.0
+copies fails there even when the current client accepts it. The Rust client and the copy are tested
+with one table, `tests/update-client-2.0.json`. Neither is edited to let a release through. A change
+2.0 cannot take (another schema, a new library, another layout) needs a last release in the old form
+that brings a client able to read the new one, or the decision, in the release notes, that 2.0
+copies are updated by hand.
+
 ## Note (slice C1, 2026-12-22): how it was built
 
 - **Modules.** `hv-core/src/update/`: `fetch` (check 1, the `Fetch` trait, `HttpFetch` following
@@ -83,7 +114,7 @@ now, with Windows code signing and Apple notarisation later.
 - **Keys.** `update/keys.txt` holds the pinned public keys, one per line. It is empty until the
   maintainer creates the release key (`docs/RELEASING.md`, "The signing key"); with no key every
   update is refused and the release job's `hv-release verify` step fails. The secret key reaches
-  CI as the repository secrets `MINISIGN_SECRET_KEY` and `MINISIGN_PASSWORD`.
+  CI as the environment secrets `MINISIGN_SECRET_KEY` and `MINISIGN_PASSWORD` of `release-signing`.
 - **Signing needs a second crate.** `minisign-verify` only verifies, so `hv-release` and the tests
   sign with the `minisign` crate (same author). It is a dependency of `hv-release` and a
   dev-dependency of `hv-core` and the CLI; neither shipped executable links it. Only Ed25519 keys
@@ -91,7 +122,8 @@ now, with Windows code signing and Apple notarisation later.
 - **Archive layout (deviation from point 3.8).** An entry is accepted as `NAME` or as
   `<archive name without extension>/NAME`, the one top folder the 1.x release step packs, with
   `NAME` from a fixed list (both executables, `README.md`, `SCHEMA.md`, `LICENSE`, `THIRD-PARTY.md`,
-  `VERSION`). Anything else, including another folder, `..`, a link or a duplicate, is refused.
+  `VERSION`). Another folder, `..`, a link or a duplicate is refused; an unknown plain file is
+  skipped ("Forward compatibility" above).
   Both executables must be present, so an archive without `harness-view-app` (every 1.x archive) is
   never installed. The macOS bundle and the AppImage are not self-updated yet: such a copy is
   pointed at the download page until slice F1 settles their layout.

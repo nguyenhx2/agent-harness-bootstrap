@@ -218,6 +218,41 @@ fn a_withdrawn_list_that_drops_an_entry_is_refused() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// The client ignores a kind it does not know, so the release side is where a typo must stop:
+/// such a manifest is not signed, and one that is signed anyway does not verify.
+#[test]
+fn a_kind_this_version_does_not_know_is_not_signed_and_does_not_verify() {
+    let root = std::env::temp_dir().join(format!("hv-release-kind-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let pw = [("MINISIGN_PASSWORD", "test password")];
+    assert!(ok(&run(&root, &["keygen", "--out", "key"], &pw)));
+    let sk = std::fs::read_to_string(root.join("key")).unwrap();
+    let pk = std::fs::read_to_string(root.join("key.pub")).unwrap().lines().nth(1).unwrap().trim().to_string();
+    let signing = [("MINISIGN_SECRET_KEY", sk.as_str()), ("MINISIGN_PASSWORD", "test password")];
+    let text = |kind: &str| {
+        format!(
+            r#"{{"artifacts": [{{"asset": "a.zip", "kind": "{kind}", "sha256": "{}", "size": 1, "target": "any"}}], "schema": 1, "version": "{V}", "withdrawn": []}}"#,
+            "a".repeat(64)
+        )
+    };
+    let refused = |o: &Output| {
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(!o.status.success() && err.contains("\"ap\" is not a kind"), "{err}");
+    };
+    std::fs::write(root.join("m.json"), text("app")).unwrap();
+    assert!(ok(&run(&root, &["sign", "m.json"], &signing)));
+    assert!(ok(&run(&root, &["verify", "m.json", "--key", &pk], &[])));
+    std::fs::write(root.join("m.json"), text("ap")).unwrap();
+    refused(&run(&root, &["sign", "m.json"], &signing));
+    // Signed by another tool: verify refuses it on its own.
+    let sk = minisign::SecretKeyBox::from_string(sk.trim()).unwrap().into_secret_key(Some("test password".into())).unwrap();
+    let sig = minisign::sign(None, &sk, std::io::Cursor::new(text("ap")), Some("t"), Some("t")).unwrap();
+    std::fs::write(root.join("m.json.minisig"), sig.into_string()).unwrap();
+    refused(&run(&root, &["verify", "m.json", "--key", &pk], &[]));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// Every download is in the manifest, or there is none: a missing installer or portable archive,
 /// and a file the tool does not know, each stop it.
 #[test]
