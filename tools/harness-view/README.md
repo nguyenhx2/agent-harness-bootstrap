@@ -155,6 +155,10 @@ as an empty graph.
 | Skills | The installed copies of both skills, with install and update from the signed release |
 | Settings, About | Language, theme, renderer, data folder, updates and licences |
 
+<p align="center">
+  <img src="../../docs/assets/harness-view-key.png" alt="The Harness page with the Key open: every node type with its colour and one sentence on what it is, beside the graph and its toolbar" width="860">
+</p>
+
 The app speaks English and Japanese. It checks for updates at start and every four hours, and installs
 one only when you confirm; `HARNESS_VIEW_NO_UPDATE=1` turns the check off. The same update runs from
 the command line with `harness-view update`.
