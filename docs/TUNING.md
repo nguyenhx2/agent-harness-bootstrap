@@ -314,7 +314,7 @@ disabled hook/protect-adr (1 registration(s) removed)
 | Tier | Items | To disable |
 |---|---|---|
 | HARD | hooks `protect-secrets`, `guard-agent-spawn`, `protect-harness`; rules `security-privacy`, `agent-guardrails`; commands `/review-changes`, `/spec-lock`; seats `orchestrator`, `code-reviewer`, `security-reviewer`, `reviewer`, `checker`, `spec-guardian` | exit 2 unless `--confirm "disable <name>"` carries that exact phrase in the user's own words |
-| SOFT | hooks `guard-main-commit`, `check-commit-msg`, `protect-adr`; rule `ai-governance`; every other agent seat | `--yes`, after the user confirmed |
+| SOFT | hooks `guard-main-commit`, `check-commit-msg`, `protect-adr`; rules `ai-governance`, `ci`; every other agent seat | `--yes`, after the user confirmed |
 
 `.claude/disabled.json` is committed, and both `/harness-update` and `scaffold.py` read it, so a
 disabled item does not come back on a re-run. Parking a seat is a toggle; adding or retiring one is
@@ -416,8 +416,11 @@ Presets per stack: [`gate-presets.md`](../harness-bootstrap/reference/gate-prese
 **Does.** Re-runs the scaffolder on a bootstrapped repo, safely and any number of times:
 
 1. Re-reads the code for changed areas and updates the module-to-seat mapping.
-2. Re-scaffolds with the existing `vars.json` (update it first for a flag change). A file you edited
-   comes back as `CONFLICT` and is never overwritten. `settings.json` is the one additive exception:
+2. Re-scaffolds with the existing `vars.json` (update it first for a flag change; a harness from
+   before 2.0 gets one run with the file unchanged before that). A file nobody
+   edited gets the new text (`UPDATED`); one you edited comes back as `CONFLICT` and is not
+   overwritten. The scaffolder tells them apart by its record, `.claude/harness.json`, which you
+   commit. `settings.json` is the one additive exception:
    hooks this version ships but the file lacks are registered (`MERGED`), nothing you wrote changes,
    nothing in `.claude/disabled.json` comes back, and a second run adds nothing.
 3. Runs `harness-toggle.py reapply` if anything is disabled.
@@ -439,8 +442,10 @@ Suggested: a dev-agent seat scoped to src/billing/, plus its routing row in the 
 
 **Rosters.** A harness built before the lean roster keeps every seat it has: the run prints
 `Roster kept` and changes none of them. The command then offers the move to one `reviewer`
-(`--prune team_pack`, shown as a dry run first), and leaves it undone unless you say yes. Opting in
-later is `team_pack` in `vars.json` and a re-run.
+(`--prune team_pack`, shown as a dry run first), and leaves it undone unless you say yes. The move
+happens whole or not at all: when an edited file or a row of `vars.json` stands in the way, nothing
+is written and the run lists what to resolve, each with its command. Opting in later is `team_pack`
+in `vars.json` and a re-run; `split_review` alone decides between one reviewer and two.
 
 A seat and its routing row land together, or neither does. Retiring a seat runs `/board-audit` first,
 so no Active task still names it. **Never touches** `tech-stack.md`, `coding-standards.md`, scopes or

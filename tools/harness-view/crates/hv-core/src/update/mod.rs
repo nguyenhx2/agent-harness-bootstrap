@@ -14,8 +14,11 @@
 //! | 5 | newer than the running version and than any verified manifest seen before, not withdrawn by it or by any manifest seen before | `Updater::offer`, `State::remember` |
 //! | 6 | an artifact for this target | `Updater::offer` |
 //! | 7 | new file; size and streamed SHA-256 equal the manifest's | `download` |
-//! | 8 | only the expected file names, no path | `archive::unpack` |
+//! | 8 | only the expected file names, no path; an unknown plain file is skipped, an unknown program refused | `archive::unpack` |
 //! | - | under a lock, in a fresh stage inside the install folder; staged `harness-view --version` prints the version; swap with rollback | `apply` |
+//!
+//! The versions compared under the lock are those of the installed files, asked from the installed
+//! `harness-view`: another harness-view may have updated the copy since this process started.
 //!
 //! `Updater::install` runs all of them again from the start: what an earlier check showed the
 //! user is never trusted at install time. The tests of every refusal are in
@@ -28,14 +31,13 @@ pub mod fetch;
 pub mod manifest;
 pub mod verify;
 
-pub use apply::Layout;
+pub use apply::{Kept, Layout};
 pub use fetch::{Fetch, FetchError, HttpFetch};
 pub use manifest::{is_newer, Artifact, Manifest};
 pub use verify::{pinned_keys, verify};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
 use std::io::{Read, Seek, Write};
 use std::path::Path;
 
@@ -107,6 +109,8 @@ pub enum Refusal {
     SizeMismatch { want: u64, got: u64 },
     DigestMismatch,
     UnexpectedEntry(String),
+    /// The new version ships a program or library this version does not know how to install.
+    UnknownProgram(String),
     MissingFile(String),
     /// The staged `harness-view --version` printed this, or could not run (the reason).
     StagedVersion(String),
@@ -144,6 +148,9 @@ impl Refusal {
             }
             Refusal::DigestMismatch => tr("The download does not match the manifest's SHA-256."),
             Refusal::UnexpectedEntry(n) => trf("The archive holds an unexpected entry: {}", &[n]),
+            Refusal::UnknownProgram(n) => {
+                trf("The new version needs {}, which this version cannot install. Download the new version by hand from {}", &[n, &releases_page()])
+            }
             Refusal::MissingFile(n) => trf("The archive has no {}.", &[n]),
             Refusal::StagedVersion(got) => trf("The new harness-view did not report the expected version ({}).", &[got]),
             Refusal::SwapFailed(why) => trf("The files could not be replaced, so nothing was changed: {}", &[why]),
@@ -235,22 +242,22 @@ pub struct Status {
     pub phase: Phase,
     /// The version `rollback` would put back; empty for none.
     pub previous: String,
+    /// A verified manifest withdrew that version.
+    pub previous_withdrawn: bool,
     /// This copy can replace its own files; otherwise the app points at the download page.
     pub can_self_update: bool,
 }
 
-/// `update/state.json` (written with `write_atomic`, IMPLEMENTATION.md section 8).
+/// `update/state.json` (written with `write_atomic`, IMPLEMENTATION.md section 8): what this user's
+/// checks have seen. What is installed, and what a rollback puts back, is never here but with the
+/// install (`Kept`): this file can serve several copies, and outlives any of them.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct State {
-    /// Unix seconds of the last check that reached GitHub.
+    /// Unix seconds of the last check that got an answer. A failed one does not count.
     pub checked_at: u64,
     pub etag: String,
     pub latest: Option<ReleaseInfo>,
-    /// The version kept in `previous/` for a rollback.
-    pub previous: String,
-    /// The SHA-256 of every file kept for `previous`, checked before a rollback installs it.
-    pub previous_sha256: BTreeMap<String, String>,
     /// The newest version of any verified manifest: an older one is never installed again.
     pub newest_seen: String,
     /// Every version any verified manifest withdrew.
@@ -275,11 +282,38 @@ impl State {
         self.withdrawn_seen.sort();
     }
 
-    fn withdraws(&self, m: &Manifest, version: &str) -> bool {
-        m.withdraws(version) || self.withdrawn_seen.iter().any(|v| v == version)
+    /// A verified manifest withdrew `version`.
+    pub fn withdrew(&self, version: &str) -> bool {
+        self.withdrawn_seen.iter().any(|v| v == version)
     }
 
-    pub fn save(&self, layout: &Layout) {
+    fn withdraws(&self, m: &Manifest, version: &str) -> bool {
+        m.withdraws(version) || self.withdrew(version)
+    }
+
+    /// Take in what another process saved. Versions seen and withdrawals only ever add up; of the
+    /// rest, what this process knows is as new or newer.
+    fn absorb(&mut self, disk: State) {
+        if is_newer(&disk.newest_seen, &self.newest_seen) {
+            self.newest_seen = disk.newest_seen;
+        }
+        self.withdrawn_seen.extend(disk.withdrawn_seen);
+        self.withdrawn_seen.sort();
+        self.withdrawn_seen.dedup();
+        if disk.checked_at <= now() {
+            self.checked_at = self.checked_at.max(disk.checked_at);
+        }
+        if self.latest.is_none() {
+            self.latest = disk.latest;
+            self.etag = disk.etag;
+        }
+    }
+
+    /// Merge with the file and write it. The app and the command line both keep a `State` for as
+    /// long as they run: writing it back whole would undo what the other one saved meanwhile.
+    pub fn save(&mut self, layout: &Layout) {
+        let _held = state_lock(layout);
+        self.absorb(State::load(layout));
         let mut bytes = serde_json::to_vec_pretty(self).unwrap_or_default();
         bytes.push(b'\n');
         if let Err(e) = crate::store::write_atomic(&layout.state_file(), &bytes) {
@@ -288,8 +322,24 @@ impl State {
     }
 }
 
+/// Held for the moment `state.json` is read and written back. Its own lock, not the update's: a
+/// check must not make an install answer `Busy`. After two seconds the save goes ahead without
+/// it, since a lost ETag matters less than an app that hangs.
+fn state_lock(layout: &Layout) -> Option<std::fs::File> {
+    std::fs::create_dir_all(&layout.work).ok()?;
+    let f = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(layout.work.join("state.lock")).ok()?;
+    for _ in 0..100 {
+        if f.try_lock().is_ok() {
+            return Some(f);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    None
+}
+
 /// The folder of this copy and the updater's work folder, when this copy can replace its own
-/// files: both executables sit as plain files in one folder this user can write, and the copy is
+/// files: both executables sit as plain files in one folder this user can write (one of them may
+/// be the `.<name>.hv-old` of an interrupted update, for `apply::tidy` to put back), and the copy is
 /// not inside a macOS bundle or an AppImage (those are replaced whole; until packaging (F1) adds
 /// that, they are pointed at the download page).
 pub fn layout_for_this_copy() -> Option<Layout> {
@@ -300,7 +350,7 @@ pub fn layout_for_this_copy() -> Option<Layout> {
     if install.to_string_lossy().replace('\\', "/").contains(".app/Contents/") {
         return None;
     }
-    if !archive::exe_names().iter().all(|n| install.join(n).is_file()) {
+    if !apply::is_a_copy(&install) {
         return None;
     }
     let probe = install.join(format!(".hv-write-test-{}", std::process::id()));
@@ -390,7 +440,7 @@ pub struct Updater<'a> {
 impl<'a> Updater<'a> {
     /// The updater of this executable: the pinned keys, this build's version and target.
     pub fn for_this_copy(fetch: &'a dyn Fetch) -> Updater<'a> {
-        Updater { fetch, keys: pinned_keys(), current: crate::VERSION.to_string(), target: this_target().map(String::from) }
+        Updater { fetch, keys: pinned_keys(), current: crate::version(), target: this_target().map(String::from) }
     }
 
     /// The newest release. With `state`, its ETag is sent and an unchanged answer reuses the
@@ -438,8 +488,12 @@ impl<'a> Updater<'a> {
     /// what earlier verified manifests said (`State::remember`): signatures never expire, so an
     /// old signed manifest replayed later must not undo a newer one's version or withdrawals.
     pub fn offer(&self, m: &Manifest, notes: &str, state: &State) -> Result<Offer, Refusal> {
-        if !is_newer(&m.version, &self.current) {
-            return Err(Refusal::NotNewer { version: m.version.clone(), running: self.current.clone() });
+        self.offer_over(&self.current, m, notes, state)
+    }
+
+    fn offer_over(&self, current: &str, m: &Manifest, notes: &str, state: &State) -> Result<Offer, Refusal> {
+        if !is_newer(&m.version, current) {
+            return Err(Refusal::NotNewer { version: m.version.clone(), running: current.to_string() });
         }
         if is_newer(&state.newest_seen, &m.version) {
             return Err(Refusal::Superseded { version: m.version.clone(), newest: state.newest_seen.clone() });
@@ -449,7 +503,7 @@ impl<'a> Updater<'a> {
         }
         let target = self.target.as_deref().ok_or(Refusal::NoArtifact)?;
         let artifact = m.app_for(target).ok_or(Refusal::NoArtifact)?.clone();
-        Ok(Offer { version: m.version.clone(), notes: notes.to_string(), artifact, running_withdrawn: state.withdraws(m, &self.current) })
+        Ok(Offer { version: m.version.clone(), notes: notes.to_string(), artifact, running_withdrawn: state.withdraws(m, current) })
     }
 
     /// One check: the newest release and, when it is newer, its verified offer.
@@ -463,15 +517,29 @@ impl<'a> Updater<'a> {
             state.remember(&m);
             Ok(Phase::Available(self.offer(&m, &latest.notes, state)?))
         };
-        run().unwrap_or_else(Phase::Failed)
+        match run() {
+            Ok(phase) => {
+                state.checked_at = now();
+                phase
+            }
+            Err(p) => Phase::Failed(p),
+        }
+    }
+
+    /// The version of the installed files; this process's own when they cannot say.
+    fn installed(&self, layout: &Layout) -> String {
+        apply::installed_version(layout).unwrap_or_else(|| self.current.clone())
     }
 
     /// Every check from the start, then download, unpack, verify the staged copy and swap it in,
-    /// under the update lock. Returns the installed version. `progress(done, total)` follows the
-    /// download. `state` is saved whatever the outcome, so what a verified manifest said is kept.
+    /// under the update lock. Returns the installed version. When another harness-view installed
+    /// the newest release already, that is the answer and nothing is replaced: installing it over
+    /// itself would keep it as its own rollback. `progress(done, total)` follows the download.
+    /// `state` is saved whatever the outcome, so what a verified manifest said is kept.
     pub fn install(&self, layout: &Layout, state: &mut State, progress: &mut dyn FnMut(u64, u64)) -> Result<String, Problem> {
         let _held = apply::lock(layout)?;
         apply::tidy(layout);
+        state.absorb(State::load(layout));
         let result = self.install_locked(layout, state, progress);
         state.save(layout);
         result
@@ -481,7 +549,11 @@ impl<'a> Updater<'a> {
         let latest = self.latest(state)?;
         let m = self.manifest(&latest.version)?;
         state.remember(&m);
-        let offer = self.offer(&m, &latest.notes, state)?;
+        let current = self.installed(layout);
+        if m.version == current {
+            return Ok(m.version);
+        }
+        let offer = self.offer_over(&current, &m, &latest.notes, state)?;
         let io = |e: std::io::Error| Problem::Refused(Refusal::Io(e.to_string()));
         let stage = layout.new_stage().map_err(io)?;
         let result = (|| {
@@ -491,28 +563,25 @@ impl<'a> Updater<'a> {
             let files = stage.join("files");
             std::fs::create_dir(&files).map_err(io)?;
             let names = archive::unpack(file, &offer.artifact.asset, &files)?;
-            Ok::<_, Problem>(apply::apply(layout, &files, &names, &offer.version, &self.current)?)
+            Ok::<_, Problem>(apply::apply(layout, &files, &names, &offer.version, &current)?)
         })();
         let _ = std::fs::remove_dir_all(&stage);
-        let kept = result?;
-        state.previous = if kept.is_empty() { String::new() } else { self.current.clone() };
-        state.previous_sha256 = kept;
-        Ok(offer.version)
+        result.map(|()| offer.version)
     }
 
-    /// Put the kept previous version back, under the update lock. Returns it.
-    pub fn rollback(&self, layout: &Layout, state: &mut State) -> Result<String, Problem> {
+    /// Put the kept previous version back, under the update lock. Returns it. `shown` is the version
+    /// the user was offered ("" for whichever is kept): when another harness-view changed the copy
+    /// meanwhile, what is kept now may be another one, and that one was not asked for.
+    pub fn rollback(&self, layout: &Layout, shown: &str) -> Result<String, Problem> {
         let _held = apply::lock(layout)?;
         apply::tidy(layout);
-        if !has_previous(layout, state) {
-            return Err(Refusal::NoPrevious.into());
+        let kept = Kept::load(layout).ok_or(Refusal::NoPrevious)?;
+        let current = self.installed(layout);
+        if !shown.is_empty() && shown != kept.version {
+            return if shown == current { Ok(current) } else { Err(Refusal::NoPrevious.into()) };
         }
-        let previous = state.previous.clone();
-        let kept = apply::rollback(layout, &previous, &self.current, &state.previous_sha256)?;
-        state.previous = if kept.is_empty() { String::new() } else { self.current.clone() };
-        state.previous_sha256 = kept;
-        state.save(layout);
-        Ok(previous)
+        apply::rollback(layout, &kept, &current)?;
+        Ok(kept.version)
     }
 }
 
@@ -521,9 +590,9 @@ pub fn now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
-/// A previous version is kept: its name is `X.Y.Z`, its folder exists, and its digests are known.
-pub fn has_previous(layout: &Layout, state: &State) -> bool {
-    !state.previous_sha256.is_empty() && layout.previous(&state.previous).is_some_and(|d| d.is_dir())
+/// The version a rollback would put back, if one is kept.
+pub fn has_previous(layout: &Layout) -> Option<String> {
+    Kept::load(layout).map(|k| k.version)
 }
 
 #[cfg(test)]

@@ -33,6 +33,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -239,10 +240,12 @@ def case_apply_failure_rolls_back(t: pathlib.Path, script: pathlib.Path = SCAFFO
     scaffold = load_scaffold(script)
     target = t / "repo"
     write(target / "kept.md", "old\n")
+    write(target / "gone.md", "removed by this plan\n")
     write(target / "blocker", "a FILE where the plan needs a folder\n")
     before = snapshot(target)
     plan = [scaffold.Planned("new.md", target / "new.md", b"new\n", False),
             scaffold.Planned("kept.md", target / "kept.md", b"replaced\n", False),
+            scaffold.Planned("gone.md", target / "gone.md", None, False),
             scaffold.Planned("blocker/x.md", target / "blocker" / "x.md", b"x\n", False)]
     try:
         scaffold.apply_plan(plan, target)
@@ -358,12 +361,13 @@ import scaffold
 from pathlib import Path
 real = os.replace
 def fake(src, dst):
-    if Path(src).name == "new-0001":
+    if Path(src).name == "new-0002":
         os._exit(9)                      # killed mid-run: no except, no finally
     return real(src, dst)
 os.replace = fake
 target = Path(sys.argv[2])
 scaffold.apply_plan([scaffold.Planned("kept.md", target / "kept.md", b"replaced\\n", False),
+                     scaffold.Planned("gone.md", target / "gone.md", None, False),
                      scaffold.Planned("sub/new.md", target / "sub" / "new.md", b"new\\n", False)],
                     target)
 """
@@ -372,6 +376,7 @@ scaffold.apply_plan([scaffold.Planned("kept.md", target / "kept.md", b"replaced\
 def case_killed_run_is_recoverable(t: pathlib.Path, script: pathlib.Path = SCAFFOLD) -> str | None:
     target = t / "repo"
     write(target / "kept.md", "old\n")
+    write(target / "gone.md", "removed by the killed run\n")
     before = snapshot(target)
     killer = write(t / "kill.py", KILL)
     rc, out, err = run([str(killer), str(script.parent), str(target)])
@@ -388,6 +393,47 @@ def case_killed_run_is_recoverable(t: pathlib.Path, script: pathlib.Path = SCAFF
     if rc != 0 or not same_tree(before, after) or (target / "sub").exists():
         return (f"--recover did not restore the tree (exit {rc}, differs: "
                 f"{differs(before, after)}): {(err or out).strip()[-200:]}")
+    return None
+
+
+def case_finished_run_is_not_undone(t: pathlib.Path, script: pathlib.Path = SCAFFOLD) -> str | None:
+    """Killed while the staging folder of a finished run is being deleted: it stays finished."""
+    scaffold = load_scaffold(script)
+    target = t / "repo"
+    write(target / "kept.md", "old\n")
+    engine = sys.modules[scaffold.rollback.__module__]
+    real, engine.shutil.rmtree = shutil.rmtree, lambda *a, **kw: None
+    try:
+        scaffold.apply_plan(_plan(scaffold, target), target)
+    finally:
+        engine.shutil.rmtree = real
+    if not _stages(target):
+        return "the staging folder is gone, so this case tests nothing"
+    done = (target / "kept.md").read_bytes()
+    rc, out, err = run([str(script), "--target", str(target), "--recover"])
+    if rc or (target / "kept.md").read_bytes() != done or _stages(target):
+        return f"--recover undid a finished run (exit {rc}): {(err or out).strip()[-200:]}"
+    return None
+
+
+def case_read_only_file(t: pathlib.Path, script: pathlib.Path = SCAFFOLD) -> str | None:
+    """Replacing a read-only file leaves nothing behind, and a later failure still rolls it back."""
+    scaffold = load_scaffold(script)
+    target = t / "repo"
+    f = write(target / "kept.md", "old\n")
+    f.chmod(0o444)
+    write(target / "blocker", "a file\n")
+    before = snapshot(target)
+    bad = scaffold.Planned("blocker/x.md", target / "blocker" / "x.md", b"x\n", False)
+    try:
+        scaffold.apply_plan([*_plan(scaffold, target), bad], target)
+    except (OSError, scaffold.ScaffoldError):
+        pass
+    if not same_tree(before, snapshot(target)):
+        return f"a failed run over a read-only file was not undone: {differs(before, snapshot(target))}"
+    scaffold.apply_plan(_plan(scaffold, target), target)
+    if f.read_bytes() != b"replaced\n" or _stages(target):
+        return f"left behind: {[p.name for p in _stages(target)]}"
     return None
 
 
@@ -579,6 +625,8 @@ CASES: dict[str, Case] = {
     "Ctrl-C while applying rolls back": case_interrupt_rolls_back,
     "an original that cannot be restored is kept": case_unrestorable_original_is_kept,
     "a killed run is refused, then recovered": case_killed_run_is_recoverable,
+    "a finished run is not undone": case_finished_run_is_not_undone,
+    "a read-only file is replaced and restored": case_read_only_file,
     # The same engine promises, against harness-bootstrap's twin scaffolder.
     **{f"harness-bootstrap: {label}": functools.partial(fn, script=HB_SCAFFOLD) for label, fn in (
         ("a placeholder left in a destination path is refused", case_placeholder_in_destination),
@@ -588,6 +636,8 @@ CASES: dict[str, Case] = {
         ("Ctrl-C while applying rolls back", case_interrupt_rolls_back),
         ("an original that cannot be restored is kept", case_unrestorable_original_is_kept),
         ("a killed run is refused, then recovered", case_killed_run_is_recoverable),
+        ("a finished run is not undone", case_finished_run_is_not_undone),
+        ("a read-only file is replaced and restored", case_read_only_file),
     )},
     "an empty extraction fails and keeps the earlier output": case_ingest_empty_fails_and_keeps_output,
     "a sheet, table or slide heading alone is an empty extraction":

@@ -72,7 +72,7 @@
 <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
   <symbol id="i-out" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h7v7"/><path d="M13 3L4 12"/></symbol>
   <symbol id="i-lang" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c1.7 1.7 1.7 9.3 0 11M8 2.5c-1.7 1.7-1.7 9.3 0 11"/></symbol>
-  <symbol id="i-mark" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 6h4.5l3 3H15"/><path d="M1.5 14h6.5l3-3"/><circle cx="17" cy="9" r="1.7" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-mark" viewBox="0 128 1024 768"><!-- mark --><path fill="#3B6FE0" d="M0 512 C0 504.704 13.824 477.939 30.72 450.56 C158.72 243.2 317.44 128 512 128 C706.56 128 865.28 243.2 993.28 450.56 C1010.18 477.939 1024 504.704 1024 512 C1024 519.296 1010.18 546.061 993.28 573.44 C865.28 780.8 706.56 896 512 896 C317.44 896 158.72 780.8 30.72 573.44 C13.824 546.061 0 519.296 0 512 Z"/><rect x="192" y="320" width="640" height="384" rx="192" fill="#101B33"/><circle cx="640" cy="512" r="128" fill="#EAF4FC"/><!-- /mark --></symbol>
 
   <symbol id="i-spread" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.4 8h3"/><circle cx="5.9" cy="8" r="1.4"/><path d="M7.5 8h1.6"/><path d="M9.1 8l4.6-4.6M9.1 8h4.9M9.1 8l4.6 4.6"/></symbol>
   <symbol id="i-break" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.2 4.3H4.5a3.5 3.5 0 000 7h1.7"/><path d="M9.8 11.3h1.7a3.5 3.5 0 000-7H9.8"/><path d="M6.7 7.8h.8M8.5 7.8h.8"/></symbol>
@@ -114,7 +114,7 @@
 <header class="masthead">
   <div class="wrap">
     <button class="menu" type="button" aria-expanded="false" aria-controls="toc" hidden><svg width="20" height="20" aria-hidden="true"><use href="#i-menu"/></svg><span class="u-hidden">Sections</span></button>
-    <a class="brand" href="#main"><svg width="20" height="20" aria-hidden="true"><use href="#i-mark"/></svg><b>Agent Harness Bootstrap</b> <span>AGPL-3.0</span></a>
+    <a class="brand" href="#main"><svg width="28" height="21" aria-hidden="true"><use href="#i-mark"/></svg><b>Agent Harness Bootstrap</b> <span>AGPL-3.0</span></a>
     <a class="mast-link" href="index.ja.html" hreflang="ja" lang="ja" aria-label="この記事を日本語で読む"><svg width="16" height="16" aria-hidden="true"><use href="#i-lang"/></svg>日本語</a>
     <a class="mast-link" href="https://github.com/nguyenhx2/agent-harness-bootstrap">GitHub <svg width="16" height="16" aria-hidden="true"><use href="#i-out"/></svg></a>
   </div>
@@ -1089,8 +1089,8 @@ unzip agent-harness-bootstrap.zip -d ~/.claude/skills/</code></pre></div>
           harness requires it.</p>
         <dl class="states">
           <div><dt>Installer</dt><dd>Windows, per user, no administrator rights: <code class="tok">...-setup.exe</code>.</dd></div>
-          <div><dt>Archive</dt><dd>One per platform. Unpack it and start <code class="tok">harness-view-app</code>.</dd></div>
-          <div><dt>Portable</dt><dd>The <code class="tok">-portable</code> archive keeps settings and data beside the program.</dd></div>
+          <div><dt>Portable</dt><dd>One <code class="tok">-portable</code> archive per platform. Unpack it and start
+            <code class="tok">harness-view-app</code>; settings and data stay beside the program.</dd></div>
           <div><dt>Update</dt><dd>In the app or with <code class="tok">harness-view update --apply</code>. The release manifest is
             signed and checked first, and <code class="tok">--rollback</code> restores the previous version.</dd></div>
         </dl>
@@ -1098,7 +1098,8 @@ unzip agent-harness-bootstrap.zip -d ~/.claude/skills/</code></pre></div>
           <a href="https://github.com/nguyenhx2/agent-harness-bootstrap/blob/main/tools/harness-view/README.md#the-first-start-windows-and-macos-warn">README</a>
           says how to check a download. There is no macOS <code>.app</code> bundle and no Linux AppImage.</p>
         <div class="listing">
-          <div class="scroller scroller--code" tabindex="0" role="region" aria-label="Build harness-view from source"><pre><code>cargo install --path tools/harness-view   <span class="cmt"># or build it yourself</span></code></pre></div>
+          <div class="scroller scroller--code" tabindex="0" role="region" aria-label="Build harness-view from source"><pre><code>cargo install --locked --path tools/harness-view/crates/hv-cli   <span class="cmt"># or build it yourself: harness-view</span>
+cargo install --locked --path tools/harness-view/crates/hv-app   <span class="cmt"># harness-view-app</span></code></pre></div>
         </div>
       </div>
     </div>

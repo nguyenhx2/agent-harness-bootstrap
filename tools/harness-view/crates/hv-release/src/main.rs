@@ -3,9 +3,8 @@
 //!
 //! ```text
 //! hv-release manifest --version X.Y.Z --dir DIR [--withdrawn FILE] [--previous FILE] [-o manifest.json]
-//!     write the manifest from the real files in DIR, one entry per published download: for each
-//!     target the app archive and the portable one, the Windows installer, and the zips of
-//!     scripts/package.py. Fails when one is missing or DIR holds a file it does not know, or when --previous (the last published manifest.json) withdrew a
+//!     write the manifest from the real files in DIR, one entry per published download: the app
+//!     archive of each target, the Windows installer, and the zips of scripts/package.py. Fails when one is missing or DIR holds a file it does not know, or when --previous (the last published manifest.json) withdrew a
 //!     version the new list leaves out: WITHDRAWN only ever grows
 //! hv-release sign FILE [--key-env NAME] [--password-env NAME]
 //!     write FILE.minisig with the secret key in $NAME (default MINISIGN_SECRET_KEY, the
@@ -14,7 +13,7 @@
 //!     what the client does: signature (the keys compiled into hv-core unless --key is given),
 //!     schema, tag; with --dir also every artifact's size and SHA-256, and every app archive
 //!     against the client's own entry rules (hv_core::update::archive), so an archive the
-//!     updater would refuse is never published
+//!     updater would refuse is never published, nor one without the portable marker
 //! hv-release keygen --out FILE [--password-env NAME]
 //!     a new Ed25519 key pair: FILE (secret, password-protected) and FILE.pub
 //! ```
@@ -24,14 +23,20 @@ use hv_core::update::{archive, manifest::is_semver, verify, Artifact, Manifest};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
-/// The four targets of ADR 0010; a release without an archive for each is refused.
-const TARGETS: [&str; 4] = ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"];
+/// The four targets of ADR 0010 and their archives; a release without one of them is refused. The
+/// names are for people and never change (scripts/release_files.py holds the same list).
+const APPS: [(&str, &str); 4] = [
+    ("aarch64-apple-darwin", "harness-view-macos-apple-silicon-portable.tar.gz"),
+    ("x86_64-apple-darwin", "harness-view-macos-intel-portable.tar.gz"),
+    ("x86_64-pc-windows-msvc", "harness-view-windows-x64-portable.zip"),
+    ("x86_64-unknown-linux-gnu", "harness-view-linux-x64-portable.tar.gz"),
+];
 /// The skills, installed from the same manifest (ADR 0004 point 8).
 const SKILLS: [&str; 2] = ["harness-bootstrap", "spec-builder"];
 /// Both skills in one zip (scripts/package.py).
 const BUNDLE: &str = "agent-harness-bootstrap";
-/// The target with an installer (ADR 0010 point 3).
-const INSTALLER_TARGET: &str = "x86_64-pc-windows-msvc";
+/// The installer and its target (ADR 0010 point 3).
+const INSTALLER: (&str, &str) = ("x86_64-pc-windows-msvc", "harness-view-windows-x64-setup.exe");
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -126,23 +131,13 @@ fn manifest(args: &[String]) -> Result<()> {
         artifacts.push(Artifact { asset, kind: kind.into(), sha256, size, target: target.into() });
         Ok(())
     };
-    for t in TARGETS {
-        let found: Vec<String> = ["zip", "tar.gz"]
-            .iter()
-            .map(|ext| format!("harness-view-{version}-{t}.{ext}"))
-            .filter(|n| dir.join(n).is_file())
-            .collect();
-        let [asset] = found.as_slice() else { bail!("expected exactly one archive for {t} in {}, found {found:?}", dir.display()) };
-        add(asset.clone(), "app", t)?;
-        let ext = if asset.ends_with(".zip") { "zip" } else { "tar.gz" };
-        add(format!("harness-view-{version}-{t}-portable.{ext}"), "portable", t)?;
+    for (target, asset) in APPS {
+        add(asset.into(), "app", target)?;
     }
-    add(format!("harness-view-{version}-{INSTALLER_TARGET}-setup.exe"), "installer", INSTALLER_TARGET)?;
+    add(INSTALLER.1.into(), "installer", INSTALLER.0)?;
     for s in SKILLS {
-        add(format!("{s}-v{version}.zip"), "skill", "any")?;
-        add(format!("{s}.zip"), "bundle", "any")?;
+        add(format!("{s}.zip"), "skill", "any")?;
     }
-    add(format!("{BUNDLE}-v{version}.zip"), "bundle", "any")?;
     add(format!("{BUNDLE}.zip"), "bundle", "any")?;
     // What is published is what is signed: a file nobody listed here is a mistake, not an extra.
     for e in std::fs::read_dir(&dir).with_context(|| format!("read {}", dir.display()))? {
@@ -162,11 +157,20 @@ fn manifest(args: &[String]) -> Result<()> {
     }
     // What the client will read must be what was written: parse it back with the client's rules.
     let bytes = m.to_bytes();
-    Manifest::parse(&bytes).map_err(|r| anyhow::anyhow!("the manifest would be refused: {r:?}"))?;
+    known_kinds(&Manifest::parse(&bytes).map_err(|r| anyhow::anyhow!("the manifest would be refused: {r:?}"))?)?;
     let out = a.get("-o").unwrap_or("manifest.json");
     std::fs::write(out, &bytes).with_context(|| format!("write {out}"))?;
     println!("hv-release: wrote {out} ({} artifacts, version {version})", m.artifacts.len());
     Ok(())
+}
+
+/// A release lists only kinds this version knows. The client ignores an unknown one, so without
+/// this a mistyped `kind` would ship and the download it names would never be found.
+fn known_kinds(m: &Manifest) -> Result<()> {
+    match m.unknown_kind() {
+        Some(a) => bail!("{}: {:?} is not a kind of artifact this version knows", a.asset, a.kind),
+        None => Ok(()),
+    }
 }
 
 fn secret(a: &Args) -> Result<minisign::SecretKey> {
@@ -188,6 +192,7 @@ fn sign(args: &[String]) -> Result<()> {
     let file = a.file()?;
     let bytes = std::fs::read(&file).with_context(|| format!("read {}", file.display()))?;
     let m = Manifest::parse(&bytes).map_err(|r| anyhow::anyhow!("not a manifest: {r:?}"))?;
+    known_kinds(&m)?;
     let sk = secret(&a)?;
     // No timestamp in the trusted comment (repo invariant 4): the same manifest gets the same text.
     let comment = format!("harness-view {} manifest", m.version);
@@ -212,6 +217,7 @@ fn verify_cmd(args: &[String]) -> Result<()> {
         None => verify::verify(&bytes, &sig, &keys).and_then(|_| Manifest::parse(&bytes)),
     }
     .map_err(|r| anyhow::anyhow!("refused: {}", r.describe()))?;
+    known_kinds(&m)?;
     if let Some(dir) = a.get("--dir") {
         for art in &m.artifacts {
             let (sha256, size) = digest(&Path::new(dir).join(&art.asset))?;
@@ -221,9 +227,11 @@ fn verify_cmd(args: &[String]) -> Result<()> {
             let open = || std::fs::File::open(Path::new(dir).join(&art.asset));
             match art.kind.as_str() {
                 "app" => archive::inspect(open()?, &art.asset, &art.target)
-                    .map_err(|r| anyhow::anyhow!("{}: the updater would refuse it: {}", art.asset, r.describe()))?,
-                "portable" => archive::inspect_portable(open()?, &art.asset, &art.target)
-                    .map_err(|r| anyhow::anyhow!("{}: not a portable archive: {}", art.asset, r.describe()))?,
+                    .map_err(|r| anyhow::anyhow!("{}: the updater would refuse it: {}", art.asset, r.describe()))
+                    .and_then(|_| {
+                        archive::inspect_portable(open()?, &art.asset, &art.target)
+                            .map_err(|r| anyhow::anyhow!("{}: not a portable archive: {}", art.asset, r.describe()))
+                    })?,
                 _ => continue,
             };
         }

@@ -13,12 +13,16 @@ pub const SCHEMA: u32 = 1;
 
 /// What a release file is. The client installs only the first two; the others are listed so that
 /// every published download has a signed digest, and are never chosen by the updater:
-/// - `app`: one archive per target with both executables, what the self-update installs;
-/// - `skill`: a skill's versioned zip;
-/// - `portable`: the `app` files with the portable marker, for a first download;
+/// - `app`: one archive per target with both executables, what the self-update installs and what a
+///   person downloads as the portable copy;
+/// - `skill`: `<skill>.zip`, one skill;
 /// - `installer`: the Windows installer;
-/// - `bundle`: another zip of the skills (both in one, or under an unversioned name).
-pub const KINDS: [&str; 5] = ["app", "skill", "portable", "installer", "bundle"];
+/// - `bundle`: both skills in one zip.
+///
+/// A later release may list more kinds. The client ignores an entry of a kind it does not know
+/// (ADR 0004, "Forward compatibility"); `hv-release` refuses one (`Manifest::unknown_kind`), so a
+/// typo is not published.
+pub const KINDS: [&str; 4] = ["app", "skill", "installer", "bundle"];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Manifest {
@@ -33,7 +37,7 @@ pub struct Manifest {
 pub struct Artifact {
     /// A plain file name of the release, never a path.
     pub asset: String,
-    /// One of `KINDS`.
+    /// One of `KINDS`, or a kind of a later release.
     pub kind: String,
     /// Lower-case hex.
     pub sha256: String,
@@ -74,7 +78,9 @@ pub fn is_plain_name(n: &str) -> bool {
 
 impl Manifest {
     /// Read a manifest whose signature was already verified. Every field is checked for its form:
-    /// a signed file from a buggy release script must still not name a path or a bad digest.
+    /// a signed file from a buggy release script must still not name a path or a bad digest. The
+    /// one thing not checked is whether a `kind` is known: copies of this version must be able to
+    /// read the manifest of a release that adds one.
     pub fn parse(bytes: &[u8]) -> Result<Manifest, Refusal> {
         let m: Manifest = serde_json::from_slice(bytes).map_err(|e| Refusal::Unreadable(e.to_string()))?;
         if m.schema != SCHEMA {
@@ -90,7 +96,7 @@ impl Manifest {
         for a in &m.artifacts {
             let hex = a.sha256.len() == 64 && a.sha256.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
             let target_ok = !a.target.is_empty() && a.target.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
-            if !is_plain_name(&a.asset) || !hex || !target_ok || !KINDS.contains(&a.kind.as_str()) {
+            if !is_plain_name(&a.asset) || !hex || !target_ok {
                 return bad("an artifact entry is malformed");
             }
         }
@@ -106,6 +112,12 @@ impl Manifest {
         let mut out = serde_json::to_vec_pretty(&m).unwrap_or_default();
         out.push(b'\n');
         out
+    }
+
+    /// The first entry of a kind this version does not know. The client ignores such an entry; a
+    /// release must not carry one, because the version that writes it knows every kind it ships.
+    pub fn unknown_kind(&self) -> Option<&Artifact> {
+        self.artifacts.iter().find(|a| !KINDS.contains(&a.kind.as_str()))
     }
 
     /// The app archive for `target`.
@@ -126,7 +138,7 @@ mod tests {
     fn good() -> Manifest {
         Manifest {
             artifacts: vec![Artifact {
-                asset: "harness-view-2.0.0-x86_64-pc-windows-msvc.zip".into(),
+                asset: "harness-view-windows-x64-portable.zip".into(),
                 kind: "app".into(),
                 sha256: "a".repeat(64),
                 size: 10,
@@ -147,16 +159,32 @@ mod tests {
         assert!(is_semver("10.0.1") && !is_semver("1.0") && !is_semver("01.0.0") && !is_semver("1.0.0-rc1"));
     }
 
-    /// The updater installs the `app` archive only: taking the portable one would turn an
-    /// installed copy portable, and the installer is not an archive at all.
+    /// The updater installs the `app` archive only: the installer is not an archive at all.
     #[test]
     fn only_the_app_archive_is_offered_to_the_updater() {
         let mut m = good();
-        for kind in ["portable", "installer", "bundle", "skill"] {
+        for kind in ["installer", "bundle", "skill"] {
             m.artifacts.insert(0, Artifact { asset: format!("a-{kind}.zip"), kind: kind.into(), ..good().artifacts[0].clone() });
         }
         let m = Manifest::parse(&m.to_bytes()).unwrap();
-        assert_eq!(m.app_for("x86_64-pc-windows-msvc").unwrap().asset, "harness-view-2.0.0-x86_64-pc-windows-msvc.zip");
+        assert_eq!(m.app_for("x86_64-pc-windows-msvc").unwrap().asset, "harness-view-windows-x64-portable.zip");
+    }
+
+    /// A release after this one may add a kind: the rest of its manifest still works. Its entry
+    /// keeps the form every entry has, and the release side sees it (`hv-release` refuses it).
+    #[test]
+    fn an_entry_of_an_unknown_kind_is_ignored_but_still_checked_for_its_form() {
+        let mut m = good();
+        m.artifacts.insert(0, Artifact { asset: "harness-view-2.1.0.msix".into(), kind: "msix".into(), ..good().artifacts[0].clone() });
+        let read = Manifest::parse(&serde_json::to_vec(&m).unwrap()).expect("an unknown kind stranded this client");
+        assert_eq!(read.app_for("x86_64-pc-windows-msvc"), Some(&good().artifacts[0]));
+        assert_eq!(read.unknown_kind().map(|a| a.kind.as_str()), Some("msix"));
+        assert_eq!(good().unknown_kind(), None);
+        for (asset, sha) in [("../x.msix", "a".repeat(64)), ("x.msix", "zz".into())] {
+            m.artifacts[0].asset = asset.into();
+            m.artifacts[0].sha256 = sha;
+            assert!(Manifest::parse(&serde_json::to_vec(&m).unwrap()).is_err(), "{asset}: a malformed entry passed because its kind is unknown");
+        }
     }
 
     #[test]
@@ -169,7 +197,6 @@ mod tests {
             ("path asset", Box::new(|m: &mut Manifest| m.artifacts[0].asset = "../x.zip".into()) as Box<dyn Fn(&mut Manifest)>),
             ("short digest", Box::new(|m: &mut Manifest| m.artifacts[0].sha256 = "ab".into())),
             ("upper digest", Box::new(|m: &mut Manifest| m.artifacts[0].sha256 = "A".repeat(64))),
-            ("kind", Box::new(|m: &mut Manifest| m.artifacts[0].kind = "script".into())),
             ("schema", Box::new(|m: &mut Manifest| m.schema = 2)),
             ("version", Box::new(|m: &mut Manifest| m.version = "2.0".into())),
             ("withdrawn", Box::new(|m: &mut Manifest| m.withdrawn = vec!["latest".into()])),

@@ -1,42 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Agent Harness Bootstrap mark">
-  <defs>
-    <linearGradient id="shm-body" gradientUnits="userSpaceOnUse" x1="128" y1="20" x2="128" y2="240">
-      <stop offset="0" stop-color="#2A4A9F"/>
-      <stop offset="0.45" stop-color="#1D3557"/>
-      <stop offset="1" stop-color="#101B33"/>
-    </linearGradient>
-    <linearGradient id="shm-rim" gradientUnits="userSpaceOnUse" x1="128" y1="20" x2="128" y2="240">
-      <stop offset="0" stop-color="#6FB8F5"/>
-      <stop offset="1" stop-color="#35348F"/>
-    </linearGradient>
-    <radialGradient id="shm-iris" gradientUnits="userSpaceOnUse" cx="122" cy="122" r="40">
-      <stop offset="0" stop-color="#6FB8F5"/>
-      <stop offset="0.6" stop-color="#3B6FE0"/>
-      <stop offset="1" stop-color="#35348F"/>
-    </radialGradient>
-  </defs>
-
-  <!-- Small-size mark: the shield, the eye, one graph crown. Fewer, bigger elements. -->
-  <path d="M128 16
-           C 156 32 186 40 212 44
-           C 214 98 212 136 203 165
-           C 192 202 165 226 128 244
-           C 91 226 64 202 53 165
-           C 44 136 42 98 44 44
-           C 70 40 100 32 128 16 Z"
-        fill="url(#shm-body)" stroke="url(#shm-rim)" stroke-width="9" stroke-linejoin="round"/>
-
-  <g stroke="#6FB8F5" stroke-width="7" stroke-linecap="round" opacity="0.9" fill="none">
-    <path d="M128 62 L128 102"/>
-    <path d="M86 80 L112 108"/>
-    <path d="M170 80 L144 108"/>
-  </g>
-  <circle cx="128" cy="60" r="13" fill="#8FD0FF"/>
-  <polygon points="86,68 96,73.5 96,84.5 86,90 76,84.5 76,73.5" fill="#5A8FE8"/>
-  <polygon points="170,68 180,73.5 180,84.5 170,90 160,84.5 160,73.5" fill="#5A8FE8"/>
-
-  <path d="M56 138 Q128 86 200 138 Q128 190 56 138 Z" fill="#EAF4FC"/>
-  <circle cx="128" cy="136" r="31" fill="url(#shm-iris)"/>
-  <circle cx="128" cy="136" r="13" fill="#101B33"/>
-  <circle cx="137" cy="126" r="6" fill="#EAF4FC"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="256" height="256" role="img" aria-label="Agent Harness Bootstrap mark">
+  <!-- An eye whose opening is a switch. Drawn from tools/harness-view/assets/icon.svg by scripts/make_icons.py. -->
+  <!-- Square, for favicons and other square slots. -->
+  <!-- mark --><path fill="#3B6FE0" d="M0 512 C0 504.704 13.824 477.939 30.72 450.56 C158.72 243.2 317.44 128 512 128 C706.56 128 865.28 243.2 993.28 450.56 C1010.18 477.939 1024 504.704 1024 512 C1024 519.296 1010.18 546.061 993.28 573.44 C865.28 780.8 706.56 896 512 896 C317.44 896 158.72 780.8 30.72 573.44 C13.824 546.061 0 519.296 0 512 Z"/><rect x="192" y="320" width="640" height="384" rx="192" fill="#101B33"/><circle cx="640" cy="512" r="128" fill="#EAF4FC"/><!-- /mark -->
 </svg>

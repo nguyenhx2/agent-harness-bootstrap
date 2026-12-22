@@ -62,7 +62,7 @@
   <text x="548" y="192" font-size="13" fill="#F8F9FA">Selected flags include</text>
   <text x="548" y="212" font-size="13" fill="#F8F9FA">ui, db, db_engineer, db_seeder, ai,</text>
   <text x="548" y="230" font-size="13" fill="#F8F9FA">audit, tdd, ddd, light, unit, e2e,</text>
-  <text x="548" y="248" font-size="13" fill="#F8F9FA">team_pack, split_review, solo_review,</text>
+  <text x="548" y="248" font-size="13" fill="#F8F9FA">team_pack, split_review,</text>
   <text x="548" y="266" font-size="13" fill="#F8F9FA">purpose_*, tests, hooks_strict, ci</text>
 
   <line x1="695" y1="276" x2="695" y2="296" stroke="#CED4DA" stroke-width="2"/>
@@ -128,7 +128,7 @@
   <!-- the invariant -->
   <rect x="24" y="690" width="832" height="52" rx="8" fill="#5A189A" stroke="#240046" stroke-width="2"/>
   <text x="440" y="714" font-size="13" font-weight="700" fill="#E0AAFF" text-anchor="middle">The model writes module routing rows and project rules. Only team_pack needs dev agent scopes.</text>
-  <text x="440" y="734" font-size="13" fill="#E0AAFF" text-anchor="middle">Without team_pack, the debug skill handles root cause and ci.md covers DevOps duties.</text>
+  <text x="440" y="734" font-size="13" fill="#E0AAFF" text-anchor="middle">Without team_pack, the root-cause skill handles failures and ci.md covers DevOps duties.</text>
 
   <!-- ============================ PART B ============================ -->
   <text x="24" y="782" font-size="15" font-weight="700" fill="#F8F9FA">PART B   MUTUAL CONSTRAINT - each one is held by another</text>

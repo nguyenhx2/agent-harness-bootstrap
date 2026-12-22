@@ -43,7 +43,7 @@
   .bar{position:fixed;top:0;left:0;right:0;height:var(--bar);z-index:30;
     display:flex;align-items:center;gap:14px;padding:0 22px;color:#fff}
   .brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:14px}
-  .brand svg{width:24px;height:24px}
+  .brand svg{width:32px;height:24px}
   .spacer{flex:1}
   .langs{display:flex;gap:3px;background:rgba(255,255,255,.15);border-radius:999px;padding:3px}
   .langs button{background:none;border:0;color:rgba(255,255,255,.75);font:inherit;font-size:12px;
@@ -67,8 +67,6 @@
       repeating-linear-gradient(180deg, transparent 0 37px, #eef0f7 37px 38px);
     background-position:0 0, 0 64px;
   }
-  .pagemark{position:absolute;top:18px;right:24px;z-index:5;color:var(--brand-xl)}
-  .pagemark svg{width:22px;height:22px}
   .arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:6;width:40px;height:40px;
     border-radius:50%;border:0;background:var(--tint);color:var(--brand);cursor:pointer;font:inherit;
     display:grid;place-items:center}
@@ -119,6 +117,7 @@
     text-transform:uppercase;letter-spacing:.14em;
   }
   .step svg{width:1.35em;height:1.35em}
+  .nw{white-space:nowrap}
   h1{font-size:2.7em;line-height:1.14;margin:0 0 .2em;letter-spacing:-.02em;font-weight:840}
   h2{font-size:1.85em;line-height:1.2;margin:0 0 .12em;letter-spacing:-.015em;font-weight:840}
   .squig{display:block;width:9em;height:.5em;margin:.1em 0 .5em;color:var(--brand-xl)}
@@ -482,7 +481,6 @@
                    max(12px, env(safe-area-inset-right, 0px));}
     .page{width:100%;height:auto;min-height:calc(100vh - var(--bar) - 40px);
       border-radius:16px;background-image:none;overflow:visible}
-    .pagemark{display:none}
     .deck{position:static}
 
     .slide{position:static;display:none;padding:22px clamp(18px, 6vw, 28px) 32px;
@@ -582,52 +580,10 @@
 <!-- Doodle icon set: thick, round-capped, deliberately imperfect strokes -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <g id="dg"><style>.d{fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}</style></g>
-  <symbol id="i-logo" viewBox="0 0 256 256">
-    <!-- Brand mark: a navy shield (the guardrail boundary) around an eye (oversight) whose
-         iris is the orchestrator node, with the roster graph above and two work-product
-         nodes below - all still inside the shield. Colours are fixed, not currentColor: this
-         is the brand mark, not a monochrome UI icon, so it stays legible on both the purple
-         bar and the white page. -->
-    <defs>
-      <linearGradient id="logo-sh-body" gradientUnits="userSpaceOnUse" x1="128" y1="20" x2="128" y2="240">
-        <stop offset="0" stop-color="#2A4A9F"/>
-        <stop offset="0.45" stop-color="#1D3557"/>
-        <stop offset="1" stop-color="#101B33"/>
-      </linearGradient>
-      <linearGradient id="logo-sh-rim" gradientUnits="userSpaceOnUse" x1="128" y1="20" x2="128" y2="240">
-        <stop offset="0" stop-color="#6FB8F5"/>
-        <stop offset="1" stop-color="#35348F"/>
-      </linearGradient>
-      <linearGradient id="logo-sh-eye" gradientUnits="userSpaceOnUse" x1="128" y1="96" x2="128" y2="168">
-        <stop offset="0" stop-color="#EAF4FC"/>
-        <stop offset="1" stop-color="#BFDCF2"/>
-      </linearGradient>
-      <radialGradient id="logo-sh-iris" gradientUnits="userSpaceOnUse" cx="122" cy="124" r="34">
-        <stop offset="0" stop-color="#6FB8F5"/>
-        <stop offset="0.6" stop-color="#3B6FE0"/>
-        <stop offset="1" stop-color="#35348F"/>
-      </radialGradient>
-    </defs>
-    <path d="M128 18 C 154 32 182 40 208 44 C 210 96 208 132 200 160 C 190 196 164 222 128 240
-             C 92 222 66 196 56 160 C 48 132 46 96 48 44 C 74 40 102 32 128 18 Z"
-          fill="url(#logo-sh-body)" stroke="url(#logo-sh-rim)" stroke-width="7" stroke-linejoin="round"/>
-    <g stroke="#6FB8F5" stroke-width="5" stroke-linecap="round" opacity=".85" fill="none">
-      <path d="M128 60 L128 100"/><path d="M88 74 L113 106"/><path d="M168 74 L143 106"/>
-      <path d="M88 74 L128 60"/><path d="M168 74 L128 60"/>
-    </g>
-    <circle cx="128" cy="58" r="11" fill="#8FD0FF"/>
-    <polygon points="88,64 97,69 97,79 88,84 79,79 79,69" fill="#5A8FE8"/>
-    <polygon points="168,64 177,69 177,79 168,84 159,79 159,69" fill="#5A8FE8"/>
-    <path d="M62 132 Q128 84 194 132 Q128 180 62 132 Z" fill="url(#logo-sh-eye)"/>
-    <circle cx="128" cy="130" r="27" fill="url(#logo-sh-iris)"/>
-    <circle cx="128" cy="130" r="11" fill="#101B33"/>
-    <circle cx="136" cy="121" r="5" fill="#EAF4FC"/>
-    <g stroke="#4f74d8" stroke-width="4.5" stroke-linecap="round" opacity=".8" fill="none">
-      <path d="M104 196 L119 152"/><path d="M152 196 L137 152"/>
-    </g>
-    <circle cx="102" cy="200" r="8" fill="#5A8FE8"/>
-    <polygon points="152,192 160,196.5 160,205.5 152,210 144,205.5 144,196.5" fill="#8FD0FF"/>
-  </symbol>
+  <!-- The project mark, in its own colours. scripts/make_icons.py writes both copies from
+       tools/harness-view/assets/icon.svg; the reversed one is for the violet bar. -->
+  <symbol id="i-logo" viewBox="0 128 1024 768"><!-- mark --><path fill="#3B6FE0" d="M0 512 C0 504.704 13.824 477.939 30.72 450.56 C158.72 243.2 317.44 128 512 128 C706.56 128 865.28 243.2 993.28 450.56 C1010.18 477.939 1024 504.704 1024 512 C1024 519.296 1010.18 546.061 993.28 573.44 C865.28 780.8 706.56 896 512 896 C317.44 896 158.72 780.8 30.72 573.44 C13.824 546.061 0 519.296 0 512 Z"/><rect x="192" y="320" width="640" height="384" rx="192" fill="#101B33"/><circle cx="640" cy="512" r="128" fill="#EAF4FC"/><!-- /mark --></symbol>
+  <symbol id="i-logo-rev" viewBox="0 128 1024 768"><!-- mark reversed --><path fill="#EAF4FC" d="M0 512 C0 504.704 13.824 477.939 30.72 450.56 C158.72 243.2 317.44 128 512 128 C706.56 128 865.28 243.2 993.28 450.56 C1010.18 477.939 1024 504.704 1024 512 C1024 519.296 1010.18 546.061 993.28 573.44 C865.28 780.8 706.56 896 512 896 C317.44 896 158.72 780.8 30.72 573.44 C13.824 546.061 0 519.296 0 512 Z"/><rect x="192" y="320" width="640" height="384" rx="192" fill="#101B33"/><circle cx="640" cy="512" r="128" fill="#EAF4FC"/><!-- /mark --></symbol>
   <symbol id="i-puzzle" viewBox="0 0 24 24"><path class="d" d="M9 3.2c1.4-.5 2.6.4 2.5 1.7 0 .6-.3 1 .1 1.2.5.2 1-.3 1.8-.3 1.3 0 2.1 1.1 1.7 2.3-.2.7-.8.9-.6 1.4.2.4.9.2 1.6.5 1.2.5 1.4 2 .4 2.8-.5.4-1.1.3-1.3.8-.2.5.4.9.5 1.7.2 1.3-1 2.2-2.2 1.8-.6-.2-.9-.8-1.4-.6-.4.2-.3.9-.7 1.5-.7 1.1-2.3 1-2.9-.2-.3-.5 0-1.1-.5-1.3-.5-.2-.9.4-1.6.5-1.3.2-2.3-.9-1.9-2.1.2-.6.8-.9.6-1.4-.2-.5-.9-.3-1.5-.7C2.9 12.2 3 10.7 4 10c.5-.3 1.1-.2 1.3-.7.2-.5-.4-.9-.5-1.6C4.6 6.4 5.8 5.5 7 6c.6.2.8.8 1.3.6.5-.2.3-.9.7-1.5.3-.5.7-.8 1-.9z"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><path class="d" d="M12 3.2c4.9-.2 9 3.9 8.8 8.9-.2 4.6-4 8.1-8.6 8-4.8-.1-8.5-4.1-8.2-8.9.3-4.4 3.8-7.8 8-8z"/><path class="d" d="M12 7.2v5.1l3.3 2"/></symbol>
   <symbol id="i-box" viewBox="0 0 24 24"><path class="d" d="M3.4 7.6 12 3.3l8.6 4.3-8.5 4.2z"/><path class="d" d="M3.4 7.6v8.7L12 20.7l8.6-4.4V7.6"/><path class="d" d="M12 11.8v8.9"/></symbol>
@@ -699,7 +655,7 @@
 <div class="bg"><i></i><i></i><i></i><i></i></div>
 
 <header class="bar">
-  <div class="brand"><svg><use href="#i-logo"/></svg><span>Agent Harness Engineering</span></div>
+  <div class="brand"><svg><use href="#i-logo-rev"/></svg><span>Agent Harness Engineering</span></div>
   <div class="spacer"></div>
   <span class="count" id="counter"></span>
   <div class="langs" id="langs">
@@ -711,7 +667,6 @@
 
 <main class="stage">
   <section class="page" id="page">
-    <div class="pagemark"><svg><use href="#i-logo"/></svg></div>
     <div class="deck" id="deck"></div>
     <button class="arrow l" id="btnPrev"><svg><use href="#i-left"/></svg></button>
     <button class="arrow r" id="btnNext"><svg><use href="#i-right"/></svg></button>
@@ -1066,7 +1021,7 @@ const S = [
  alt:{en:"The harness-view Assess view, with per-category bars and the findings list", vi:"Tab Assess của harness-view, với thanh điểm theo hạng mục và danh sách phát hiện", ja:"harness-view の Assess タブ。カテゴリ別のバーと所見一覧"},
  side:[
   {ic:"i-chart", t:{en:"Fix these first", vi:"Sửa cái này trước", ja:"まずこれを直す"}, d:{en:"Findings grouped by rule, ordered by weight x count / effort.", vi:"Phát hiện gom theo luật, xếp theo trọng số x số lượng / công sức.", ja:"所見をルールごとにまとめ、重み x 件数 / 手間で並べる。"}},
-  {ic:"i-target", t:{en:"One-click fixes", vi:"Sửa một chạm", ja:"ワンクリック修正"}, d:{en:"Pin a model, set an effort, strip write tools from a reviewer.", vi:"Cố định model, đặt effort, gỡ quyền ghi khỏi reviewer.", ja:"モデルを固定、effort を設定、レビュアーから書込ツールを外す。"}},
+  {ic:"i-target", t:{en:"From finding to fix", vi:"Từ phát hiện tới chỗ sửa", ja:"指摘から修正へ"}, d:{en:"Open the node in the graph, then change its model, effort or tools in the editor.", vi:"Mở node trong graph, rồi đổi model, effort hoặc tool trong trình sửa.", ja:"グラフでノードを開き、エディターでモデル、effort、ツールを変更。"}},
   {ic:"i-clock", t:{en:"Since the last check", vi:"Từ lần kiểm trước", ja:"前回からの変化"}, d:{en:"Score before and after, findings fixed and new.", vi:"Điểm trước và sau, phát hiện đã sửa và mới.", ja:"前後のスコア、解消した所見と新しい所見。"}},
   {ic:"i-doc", t:{en:"A published rubric", vi:"Rubric công khai", ja:"公開ルーブリック"}, d:{en:"Six categories, each with its own arithmetic, a rule ID, <code>file:line</code> evidence and the fix.", vi:"Sáu hạng mục, mỗi hạng mục có phép tính riêng, mã luật, bằng chứng <code>file:line</code> và cách sửa.", ja:"6カテゴリそれぞれに計算式、ルールID、<code>file:line</code> の証拠、修正方法。"}}],
  note:{en:"Captured on a real harness of 219 nodes and 655 edges; the rubric scores the harness 98/100.",
@@ -1372,7 +1327,7 @@ function slideHTML(s){
 
   if(s.kind==='cover'){
     return `<div class="wrap stag"><div class="head">
-      <p class="step">${icon('i-logo')}github.com/nguyenhx2/agent-harness-bootstrap</p>
+      <p class="step"><span>github.com/<wbr>nguyenhx2/<wbr><span class="nw">agent-harness-bootstrap</span></span></p>
       <h1>${L(s.title)}</h1>${SQUIG}<p class="sub">${L(s.sub)}</p></div>
       <div class="body"><div class="coverwrap">
         <div>

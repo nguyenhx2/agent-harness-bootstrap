@@ -2,58 +2,57 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/).
 
-Every release ships installable `.zip` artifacts with a `VERSION` file inside each skill. See
+This file says in short what each release changes for you. Every detail is in the changelogs of the
+parts: [`harness-bootstrap`](harness-bootstrap/CHANGELOG.md), [`spec-builder`](spec-builder/CHANGELOG.md)
+and [`harness-view`](tools/harness-view/CHANGELOG.md). How a release is made:
 [`docs/RELEASING.md`](docs/RELEASING.md).
 
 ## v2.0.0
 
-A desktop app for the viewer, one reviewer for a new harness, and one graph scanner. Three things
-that 1.x did are gone or changed, so read "Upgrading from 1.x" before you update.
+harness-view is now a desktop app that can update itself, and a new coding project starts with one
+reviewer agent instead of a whole team.
+
+### Before you update
+
+- The browser page is gone. Start `harness-view-app` instead, and take `harness-view serve` out of
+  your scripts.
+- Over SSH or in Codespaces there is no window to open. Run `harness-view assess` there for the score
+  and what to fix.
+- The harness map no longer refreshes by itself. If a script of yours reads it or calls
+  `harness-graph.py`, let it run `harness-view scan` instead.
+- Version 1 cannot update itself, so download 2.0.0 by hand this once.
+- Your existing agents stay. To move to a single reviewer, run `/harness-update` and ask for that.
+- If an agent merges for you, keep the full team. Automatic merging no longer works without it.
 
 ### Added
 
-- **`harness-view-app`, a native desktop window** (Rust and Slint), shipped beside the command line.
-  Pages: Harness (Flow and Graph, file preview, toggles, editors), Assess, Plan, Maps, Activity,
-  Operations, Skills, Settings and About. English and Japanese.
-- **Signed self-update with rollback.** The app and `harness-view update` accept only a release
-  manifest signed with the project's key, check size and SHA-256, and keep the previous version.
-- **A Windows per-user installer and a portable archive per platform,** next to the plain archives.
-  There is no macOS `.app` bundle and no Linux AppImage.
-- **Activity, opt-in per repository,** reads the harness state, Claude Code transcripts and a hook
-  log the shipped hooks write only while it is switched on.
+- A desktop app for Windows, macOS and Linux, in English and Japanese, to view, check and change a
+  harness.
+- Updates inside the app. They install only when you confirm, must be signed by this project, and
+  can be undone.
+- A Windows installer that needs no administrator rights, and a portable copy for every system.
+- An activity page that shows what the harness and Claude Code did. It is off until you turn it on,
+  and nothing leaves your computer.
+- Harness updates now replace only the files you have not edited. Commit `.claude/harness.json` so
+  the next update can tell which those are.
 
 ### Changed
 
-- **A new code harness installs one seat, the read-only `reviewer`.** The orchestrator and the
-  other seats are the opt-in `team_pack`; `split_review` asks for the two review seats without it.
-  Their duties moved to `/spec-lock`, the `debug` skill and the `ci.md` rule.
-  [`roster.md`](harness-bootstrap/reference/roster.md).
-- **`merge_gate` needs `team_pack`.**
-- **`harness-view scan` is the only writer of the harness graph.** No agent or hook needs the graph,
-  and it is no longer refreshed on each harness edit.
-- **`/spec-lock` and the `checker` seat need the typed phrase to be switched off.**
+- A new logo and app icon.
+- The full agent team, and a second reviewer, are now choices you make during setup.
+- `/spec-lock` now only records what you agreed to build. Run `/implement-fr` to start building it.
+- Changing the team either works completely or changes nothing and tells you what to fix first.
+- Turning off `/spec-lock` or the checker agent now asks you to type a confirmation.
 
 ### Fixed
 
-- **A new harness was scored 97 instead of 100** because three commands mention `spec-check.py`
-  conditionally. 1.25.0 had the same defect.
+- A new harness scored 97 instead of 100 in the health check.
+- The health check gave 100 to a harness that had lost its only reviewer.
+- Updating a harness brought back agents you had deleted.
 
 ### Removed
 
-- **`harness-view serve` and the web page.** A bare `harness-view` no longer starts anything either.
-- **The Python graph scanner, `harness-graph.py`.**
-
-### Upgrading from 1.x
-
-| Breaking change | What to do |
-|---|---|
-| `harness-view serve` and a bare `harness-view` print one line and exit 2 | Start `harness-view-app <path>`. Take `serve` out of scripts; use `scan`, `assess` or `watch` there |
-| No browser access over a forwarded port (SSH, devcontainer, Codespaces) | Use `scan`, `watch`, `assess [--json]` and `rubric` on that machine |
-| `harness-graph.py` is no longer shipped and the graph is not refreshed on harness edits | Re-run the scaffold or `/harness-update`; it lists the leftover as RETIRED and deletes nothing. Point whatever called it at `harness-view scan`, then delete it |
-| A new harness has one seat, not the full team | Add `team_pack` to the flags in `vars.json` for the named seats, or `split_review` for two review seats |
-| An existing harness is treated as `team_pack` and keeps every seat | Nothing is required. To move to one reviewer, run `/harness-update` and take `--prune team_pack` (`team_pack,merge_gate` with the merge gate), as a dry run first |
-| `merge_gate` without `team_pack` is refused | Add `team_pack`, or drop `merge_gate` and merge yourself |
-| Switching off `/spec-lock` or the `checker` seat needs `disable <name>` | Pass `--confirm "disable <name>"`, or type the phrase in the app |
+- The browser page of harness-view and the Python script that drew the harness map.
 
 ## v1.25.0
 
@@ -411,7 +410,7 @@ PolyForm Noncommercial.
 - **Agent seats toggle** in both `harness-toggle.py` and the viewer. Every seat is at least SOFT;
   `orchestrator` and the four reviewer seats are HARD. Graph parity between the two scanners was
   verified byte-identical with a seat parked.
-- **Licence: MIT to [PolyForm Noncommercial 1.0.0](LICENSE).** Free for personal, academic,
+- **Licence: MIT to [PolyForm Noncommercial 1.0.0](LICENSE.md).** Free for personal, academic,
   research, hobby and non-profit use; commercial use needs a paid licence
   (`nguyenhx1@gmail.com`). The harness files scaffolded into your own repository remain yours.
 

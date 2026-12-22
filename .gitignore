@@ -12,7 +12,7 @@ notes.md
 video/**/node_modules/
 video/**/out/
 
-# The rendered clips are published (release assets + GitHub Pages), never committed; their
+# The rendered clips are published (a release of their own + GitHub Pages), never committed; their
 # sha256 and size are pinned in video/RENDERED.json. See video/README.md.
 video/mp4/
 video/gif/

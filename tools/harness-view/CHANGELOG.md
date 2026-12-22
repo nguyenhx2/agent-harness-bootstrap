@@ -14,8 +14,9 @@ graph. Read "Upgrading from 1.x" first.
 
 ### Upgrading from 1.x
 
-- **`serve` is removed,** and a bare `harness-view` starts nothing: both print one line and exit 2.
-  Start `harness-view-app <path>`, and take `serve` out of scripts.
+- **`serve` is removed,** and a bare `harness-view` starts nothing: in a terminal both print one line and
+  exit 2. Start `harness-view-app <path>`, and take `serve` out of scripts. On Windows a double-click
+  on `harness-view` opens the app.
 - **No remote use through a forwarded port** (SSH, devcontainer, Codespaces). `scan`, `watch`,
   `assess [--json]` and `rubric` cover a headless machine.
 - **Nothing else refreshes the graph.** The harness no longer ships `harness-graph.py`, so run
@@ -38,7 +39,15 @@ graph. Read "Upgrading from 1.x" first.
   the signed release, showing every file first.
 - **Signed self-update.** `harness-view update [--check | --apply | --rollback]` and the app accept
   only a minisign-signed `manifest.json`, check size and SHA-256, and keep the previous version.
-  `HARNESS_VIEW_NO_UPDATE=1` turns it off.
+  `HARNESS_VIEW_NO_UPDATE=1` turns it off. An update that was cut short is undone at the next start,
+  and a later release may add files or artifact kinds without stranding a 2.0 copy.
+
+### Added: an icon of its own
+
+- **The app icon is an eye whose opening is a switch** (#104), in place of the project's shield. It
+  is drawn for each size Windows asks for, so the title bar and the taskbar at 100, 125, 150 and
+  200 percent show whole pixels instead of a shrunk picture. It is now the mark of the
+  whole project too.
 
 ### Added: arrangements, line styles and a Key for the graph
 
@@ -55,15 +64,21 @@ graph. Read "Upgrading from 1.x" first.
 
 ### Added: installer and portable copy
 
-- **A Windows installer** (`...-setup.exe`), per user, with no administrator rights: a Start menu
+- **A Windows installer** (`harness-view-windows-x64-setup.exe`), per user, with no administrator rights: a Start menu
   entry, PATH only when ticked, and an uninstall that keeps your settings. The self-update and a
   newer installer both upgrade the same folder; an older installer changes nothing.
-- **A portable download for every platform** (`...-portable`): settings, log, caches and update
-  state stay in `harness-view-data` beside the program and nothing goes to the user folder. An
-  update keeps the mode of the copy it updates. Settings shows the mode and the full data path, and
+- **The archive of every platform is a portable copy** and says so in its name: settings, log, caches
+  and update state stay in `harness-view-data` beside the program and nothing goes to the user folder.
+  Delete `harness-view.portable` to use the user folder. An update keeps the mode of the copy it updates. Settings shows the mode and the full data path, and
   a folder that cannot be written is reported on every page instead of falling back.
-- **Every download is in the signed `manifest.json` and in `SHA256SUMS`**, the installer and the
-  unversioned zips included.
+- **Every download is in the signed `manifest.json` and in `SHA256SUMS`.**
+
+### Changed: names of the downloads
+
+- **One file per system, named for it** (`harness-view-macos-apple-silicon-portable.tar.gz`), the same in
+  every release, so `releases/latest/download/<name>` works. 1.x names held the version and a target
+  triple; a script that builds such a name has to change. `VERSION` inside says which version it is.
+- **No `.sha256` file beside each download;** `SHA256SUMS` lists them all.
 
 ### Added: review checklists in the graph
 
@@ -76,23 +91,12 @@ graph. Read "Upgrading from 1.x" first.
 
 ### Fixed
 
-- **`DRIFT` never showed on a task** whose board row and file disagree: the scan writes the reasons
-  as a list and the graph expected `true`.
-- **Long board states were cut** in the badge ("COMPLET", "CANCELE"). The whole word is shown.
-
-- **The harness graph opened as a tangle cut off at the right edge** (#96). Modules, scripts and
-  tasks start hidden again, as in 1.x; edges are faint until a node is pointed at or selected, and
-  then only that node's own light up; a graph too wide for the panel opens on whole columns with
-  "More to the right"; nodes are as wide as their names, and a badge is never a cut word; a graph taller than the panel opens
-  at its top with "More below"; the legend lists only the kinds the repository has.
-- **Dark theme:** the success bar is green instead of olive, and scrollbars can be seen. Settings
-  controls sit on the centre line of their label, and the "Fix these first" rows of Assess share one
-  baseline and one column.
-- **The update dialog spread the release notes over blank gaps** when they were shorter than its
-  scroll area, and kept the changelog's own line breaks inside a paragraph.
-- **The archives lacked `LICENSE` and `THIRD-PARTY.md`**, which the README said they hold.
+- **The archives of 1.x carried no `LICENSE` and no `THIRD-PARTY.md`.**
 - **A fresh harness scored 97** because `assess` counted `spec-check.py`, named conditionally by
   three commands, as a missing script (also in 1.25.0).
+- **`assess` gave 100 to a harness that had lost its only reviewer.** A review command whose seats
+  are all missing or switched off is now `no-review-gate`. A researcher beside a code seat no longer
+  changes the detected purpose, and SAF-13 no longer repeats SAF-01.
 
 ### Removed: `harness-view serve` (migration)
 

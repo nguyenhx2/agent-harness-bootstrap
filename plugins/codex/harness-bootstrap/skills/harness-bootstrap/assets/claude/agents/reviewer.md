@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: The merged review gate - one read-only pass over a branch diff for code quality and security, raising findings. Once per branch, before a {{PR_OR_MR}} is opened or merged - not after each commit.
+description: The merged review gate - one read-only pass over a branch diff for code quality{{#IF_TEAM_PACK}} and security{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}, security and the acceptance criteria of the linked task or FR{{/IF_TEAM_PACK}}, raising findings. Once per branch, before a {{PR_OR_MR}} is opened or merged - not after each commit.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit
 model: opus
@@ -80,7 +80,3 @@ Group findings by severity. For each: file:line, one-sentence statement of the d
 failure or exploit scenario. A finding without a failure scenario is a suggestion - label it as such.
 Do not merge. Do not deploy. **End with the one-line session-log row for this run** - your caller
 records it; you cannot.
-
-This merged seat is the small-project trade: one pass, one context, both lenses. When the project
-grows past preset S, split it back into `code-reviewer` + `security-reviewer` via `/harness-update`
-(two independent passes catch more than one combined pass).

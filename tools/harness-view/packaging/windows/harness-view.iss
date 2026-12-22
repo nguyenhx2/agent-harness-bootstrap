@@ -3,7 +3,7 @@
 ;
 ;   py -3.13 scripts/check_installer.py --compile --stage DIR --version X.Y.Z --out DIR
 ;
-; It lays down exactly the files of the release archive, in a folder the user can write, so the
+; It lays down the files of the release archive except the portable marker, in a folder the user can write, so the
 ; self-update (ADR 0004) replaces them in place whether the folder came from here or from the zip.
 ; scripts/check_installer.py reads this file on every push and runs the result in CI.
 
@@ -42,7 +42,7 @@ ChangesEnvironment=yes
 SetupIconFile=..\..\assets\icon.ico
 UninstallDisplayIcon={app}\harness-view-app.exe
 UninstallDisplayName=harness-view
-OutputBaseFilename=harness-view-{#AppVersion}-x86_64-pc-windows-msvc-setup
+OutputBaseFilename=harness-view-windows-x64-setup
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
@@ -72,7 +72,10 @@ Name: "addtopath"; Description: "{cm:AddToPath}"; Flags: unchecked
 
 [InstallDelete]
 ; What a self-update kept in {app} belongs to the version it replaced. An install starts clean, so
-; the app does not offer to go back to a version older than the one this installer replaced.
+; the app does not offer to go back to a version older than the one this installer replaced. With
+; .hv-swap left behind, the app would undo an update that this install has just replaced.
+Type: files; Name: "{app}\.hv-swap"
+Type: files; Name: "{app}\.hv-update.lock"
 Type: filesandordirs; Name: "{app}\.hv-previous"
 Type: filesandordirs; Name: "{app}\.hv-stage-*"
 Type: files; Name: "{app}\.*.hv-old"
@@ -97,6 +100,8 @@ Filename: "{app}\harness-view-app.exe"; Description: "{cm:LaunchProgram,harness-
 [UninstallDelete]
 ; Only what the self-update made in {app}. The user's data folder is another folder and is never
 ; named in this file; anything else found in {app} is the user's and stays.
+Type: files; Name: "{app}\.hv-swap"
+Type: files; Name: "{app}\.hv-update.lock"
 Type: filesandordirs; Name: "{app}\.hv-previous"
 Type: filesandordirs; Name: "{app}\.hv-stage-*"
 Type: files; Name: "{app}\.*.hv-old"
@@ -182,7 +187,8 @@ end;
 function AnyRunning: Boolean;
 begin
   Result := IsRunning('harness-view-app.exe') or IsRunning('harness-view.exe') or
-    IsRunning('.harness-view-app.exe.hv-old') or IsRunning('.harness-view.exe.hv-old');
+    IsRunning('.harness-view-app.exe.hv-old') or IsRunning('.harness-view.exe.hv-old') or
+    IsRunning('.harness-view-app.exe.hv-new') or IsRunning('.harness-view.exe.hv-new');
 end;
 
 function InitializeUninstall: Boolean;

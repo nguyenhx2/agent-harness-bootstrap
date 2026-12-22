@@ -11,12 +11,13 @@ renders it, scores it, and lets you switch parts of it off.
 
 Prebuilt binaries for Windows, macOS and Linux, with checksums, are attached to
 [every release](https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest): a Windows
-per-user installer, a plain archive per platform and a portable archive per platform. There is no
+per-user installer and a portable archive per platform. There is no
 macOS `.app` bundle and no Linux AppImage. The programs are not code-signed, so the first start
 warns. Or build from source:
 
 ```bash
-cargo install --path tools/harness-view
+cargo install --locked --path tools/harness-view/crates/hv-cli   # harness-view
+cargo install --locked --path tools/harness-view/crates/hv-app   # harness-view-app
 ```
 
 Each release carries two programs: `harness-view-app`, the desktop window (double-click it, or run

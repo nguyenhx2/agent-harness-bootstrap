@@ -65,7 +65,9 @@ at `video/`.
 
 ## Brand Commitments
 
-Name: Agent Harness Bootstrap. Mark: `docs/assets/logo-mark.svg`. Licence: AGPL-3.0-only. Voice: plain,
+Name: Agent Harness Bootstrap. Mark: the switch eye, an eye whose opening is a switch
+(`docs/assets/logo-mark.svg` square, `logo.svg` cut to the mark), the same drawing as the harness-view
+app icon. `scripts/make_icons.py` writes every copy from `tools/harness-view/assets/icon.svg`. Licence: AGPL-3.0-only. Voice: plain,
 measured, evidence-first, allergic to adjectives; the existing pages say "Proof, not adjectives"
 and mean it. Every claim on the surface is answered by a script in the repository.
 

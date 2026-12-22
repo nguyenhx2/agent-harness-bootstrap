@@ -6,9 +6,10 @@
 
 ## Dispatch
 
-A write-capable seat runs only when the user names it: put `TIER: direct` or `TIER: standard` in
+{{#IF_TEAM_PACK}}A write-capable seat runs only when the user names it: put `TIER: direct` or `TIER: standard` in
 the prompt, or a registered TASK-NNN (`guard-agent-spawn` refuses a write dispatch with neither).
-{{#IF_TEAM_PACK}}When the `orchestrator` answers `Verdict: no orchestration needed`, do the work here. {{/IF_TEAM_PACK}}Nesting depth
+{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}`guard-agent-spawn` refuses a seat that can write unless the prompt carries `TIER: direct`,
+`TIER: standard` or a registered TASK-NNN. {{/IF_TEAM_PACK}}{{#IF_TEAM_PACK}}When the `orchestrator` answers `Verdict: no orchestration needed`, do the work here. {{/IF_TEAM_PACK}}Nesting depth
 and fan-out are capped in `.claude/settings.json` `env`.
 
 ## Hooks

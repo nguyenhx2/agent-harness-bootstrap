@@ -11,12 +11,13 @@
 
 Windows、macOS、Linux 向けのビルド済みバイナリが、チェックサム付きで
 [各リリース](https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest) に添付されて
-います。Windows のユーザー単位インストーラー、プラットフォームごとの通常版アーカイブとポータブル版
+います。Windows のユーザー単位インストーラー、プラットフォームごとのポータブル版
 アーカイブがあります。macOS の `.app` と Linux の AppImage はありません。コード署名がないため、初回起動では
 警告が出ます。ソースからビルドすることもできます:
 
 ```bash
-cargo install --path tools/harness-view
+cargo install --locked --path tools/harness-view/crates/hv-cli   # harness-view
+cargo install --locked --path tools/harness-view/crates/hv-app   # harness-view-app
 ```
 
 各リリースにはプログラムが二つ入っています。デスクトップのウィンドウである `harness-view-app`

@@ -11,7 +11,7 @@ pub const MAX_MANIFEST_BYTES: usize = 256 * 1024;
 
 /// The public keys compiled in: `keys.txt`, one base64 minisign public key per line (the second
 /// line of a `minisign.pub` file), `#` for comments, at most two (current and next, ADR 0004
-/// point 2). Empty until the maintainer adds the release key; with no key every update is refused.
+/// point 2). With no key every update would be refused.
 pub fn pinned_keys() -> Vec<String> {
     include_str!("keys.txt")
         .lines()

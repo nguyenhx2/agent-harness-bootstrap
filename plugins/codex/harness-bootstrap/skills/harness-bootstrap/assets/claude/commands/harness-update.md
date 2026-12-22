@@ -4,11 +4,11 @@ allowed-tools: {{^IF_PLUGIN}}Read, Grep, Glob, Write, Edit, Bash({{PY}}:*), Bash
 ---
 
 {{^IF_PLUGIN}}Update an already-bootstrapped harness in place. Safe to run any number of times: the scaffolder
-never overwrites a differing file, so everything you or your team edited survives as a `CONFLICT`
-for you to merge deliberately.
+replaces only files nobody edited since it wrote them, so everything you or your team changed
+survives as a `CONFLICT` for you to merge deliberately.
 {{/IF_PLUGIN}}{{#IF_PLUGIN}}Update an already-bootstrapped harness in place, in the repo you are currently in. Safe to run any
-number of times: the scaffolder never overwrites a differing file, so everything you or your team
-edited survives as a `CONFLICT` for you to merge deliberately.
+number of times: the scaffolder replaces only files nobody edited since it wrote them, so everything
+you or your team changed survives as a `CONFLICT` for you to merge deliberately.
 
 **Preflight.** Two things must exist:
 
@@ -28,17 +28,21 @@ Procedure:
 1. **Re-read reality first.** If the codebase changed since bootstrap (new modules, renamed paths,
    new integrations), re-run the codebase analysis for the changed areas and update the module→agent
    mapping. A dev agent scoped to a path that no longer exists is a seat pointing at nothing.
+   With no `.claude/harness.json` yet (a harness from before 2.0), do step 2 once with `vars.json`
+   exactly as it is, before you change a value in it: that run records the files. Changed first, every
+   file holding the old value comes back as a `CONFLICT`.
 2. **Re-run the scaffolder** with the existing `vars.json` (update variables first if intake answers
 {{^IF_PLUGIN}}   changed):
    `{{PY}} <skill>/scripts/scaffold.py --target . --vars vars.json`
-   Read the report: `ADDED` are new assets from a newer skill version, `KEPT` are unchanged, and
+   Read the report: `ADDED` are new assets from a newer skill version, `UPDATED` had not been edited
+   and got the new text, `KEPT` are unchanged, `YOURS` are edits with nothing new to merge, and
    `CONFLICT` is the reconciliation queue - resolve each by hand (keep / adapt / take-new), never
-   in bulk with `--force`.
-{{/IF_PLUGIN}}{{#IF_PLUGIN}}   changed). Read the report: `ADDED` are new assets from a newer skill version, `KEPT` are
-   unchanged, and `CONFLICT` is the reconciliation queue - resolve each by hand
-   (keep / adapt / take-new), never in bulk with `--force`.
-{{/IF_PLUGIN}}   **`settings.json` is the one exception to "never overwritten", and only additively:** when it
-   differs, the scaffolder registers every hook this version ships that the file does not yet
+   in bulk with `--force`. What was written is recorded in `.claude/harness.json`: commit it.
+{{/IF_PLUGIN}}{{#IF_PLUGIN}}   changed). Read the report: `ADDED` are new assets from a newer skill version, `UPDATED` had not
+   been edited and got the new text, `KEPT` are unchanged, `YOURS` are edits with nothing new to
+   merge, and `CONFLICT` is the reconciliation queue - resolve each by hand (keep / adapt / take-new),
+   never in bulk with `--force`. What was written is recorded in `.claude/harness.json`: commit it.
+{{/IF_PLUGIN}}   **`settings.json` is the one edited file it writes to, and only additively:** when it differs, the scaffolder registers every hook this version ships that the file does not yet
    register (reported as `MERGED`), keeps every entry you wrote, re-registers nothing listed in
    `.claude/disabled.json`, and adds nothing on a second run. The rest of the file's differences
    stay in the CONFLICT queue for you.
@@ -56,16 +60,17 @@ Procedure:
 {{/IF_PLUGIN}}   - **Team pack or lean.** Since 2.0 {{^IF_PLUGIN}}{{#IF_PURPOSE_CODE}}a code harness installs only the reviewer by default{{/IF_PURPOSE_CODE}}{{^IF_PURPOSE_CODE}}the orchestrator is opt-in{{/IF_PURPOSE_CODE}}{{/IF_PLUGIN}}{{#IF_PLUGIN}}a code harness installs only the reviewer by default{{/IF_PLUGIN}}; the seats an
      older harness got are the opt-in `team_pack` flag. When step 2 prints `Roster kept:`, no seat
      was changed. Ask once which roster to record; keeping it is the default, and no answer means keep:
-     - **Keep**: add `team_pack` to the flags in `vars.json`. Nothing else changes.
+     - **Keep**: add the flags that message names to `vars.json`. Nothing else changes.
      - **Move to lean**: check that no Active task names a pack seat as owner, take `merge_gate`
-       out of `vars.json`, then run step 2's command with `--prune team_pack` (`team_pack,merge_gate`
-       if that was set), first with `--dry-run`, and show the list. Unedited seat files are removed
-       and their replacements added. An edited one is a `CONFLICT` and stays: move what the team
-       added into its new home, then delete the file. Seats the team wrote are never touched.
-     - **Opt in later**: add `team_pack` (and `solo_review` to keep one reviewer) and run step 2. The
-       files that name the roster come back as `CONFLICT`: take the new text where nobody edited them.
-{{^IF_PLUGIN}}{{#IF_PURPOSE_CODE}}{{/IF_PLUGIN}}     - **Two review seats, no pack**: add `split_review` and run with `--prune solo_review`.
-{{^IF_PLUGIN}}{{/IF_PURPOSE_CODE}}{{/IF_PLUGIN}}4. **Respect the toggle state.** If `.claude/disabled.json` exists, run
+       out of `vars.json`, then run step 2's command with `--prune team_pack`, first with
+       `--dry-run`, and show the list. The move happens whole or not at all: `NOTHING CHANGED` is
+       followed by what to resolve first (a seat file somebody edited, a row in `vars.json`), each with
+       its command. Work through that list with the user and run it again. Seats the team wrote are
+       never touched.
+{{^IF_PLUGIN}}{{#IF_PURPOSE_CODE}}{{/IF_PLUGIN}}     - **Two review seats, no pack**: the same move with `split_review` added to `vars.json` first.
+{{^IF_PLUGIN}}{{/IF_PURPOSE_CODE}}{{/IF_PLUGIN}}     - **Change it later**: add `team_pack`{{^IF_PLUGIN}}{{#IF_PURPOSE_CODE}}{{/IF_PLUGIN}} or `split_review`{{^IF_PLUGIN}}{{/IF_PURPOSE_CODE}}{{/IF_PLUGIN}} and run step 2; to go back, take the flag out
+       and run it with `--prune <flag>`.
+4. **Respect the toggle state.** If `.claude/disabled.json` exists, run
    `{{PY}} .claude/scripts/harness-toggle.py reapply` after resolving conflicts - a `--force`
    overwrite or a hand edit can resurrect a deliberately disabled control; `reapply` re-quarantines
    it and re-strips its `settings.json` registration.

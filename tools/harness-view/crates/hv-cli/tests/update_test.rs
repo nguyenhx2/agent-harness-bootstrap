@@ -3,13 +3,14 @@
 //! refusal of ADR 0004 leaves the installed copy byte for byte as it was and still working.
 //!
 //! The staged copy is a real `harness-view` (this crate's binary, copied into the sandbox), so the
-//! version check runs a real process. The manifest is signed with a key generated inside the test;
+//! version check runs a real process. In a test build it prints the version in the `VERSION` file
+//! beside it (`hv_core::version`), so one binary stands for the old release and the new one. The manifest is signed with a key generated inside the test;
 //! no real key is involved anywhere.
 
 use hv_core::testkit::Sandbox;
-use hv_core::update::apply::{self, FAIL_RESTORE, FAIL_SWAP_AFTER};
+use hv_core::update::apply::{self, CRASH_AT, FAIL_RESTORE, FAIL_SWAP_AFTER};
 use hv_core::update::fetch::FolderFetch;
-use hv_core::update::{Artifact, Layout, Manifest, Phase, Problem, Refusal, State, Updater};
+use hv_core::update::{has_previous, Artifact, Kept, Layout, Manifest, Phase, Problem, Refusal, State, Updater};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -102,6 +103,7 @@ fn files_with(cli: Vec<u8>) -> Vec<(&'static str, Vec<u8>)> {
         (Box::leak(exe("harness-view").into_boxed_str()), cli),
         (Box::leak(exe("harness-view-app").into_boxed_str()), format!("app {NEW}").into_bytes()),
         ("README.md", format!("readme {NEW}").into_bytes()),
+        ("VERSION", format!("{NEW}\n").into_bytes()),
     ]
 }
 
@@ -121,6 +123,7 @@ impl World {
         std::fs::copy(BIN, install.join(exe("harness-view"))).unwrap();
         std::fs::write(install.join(exe("harness-view-app")), format!("app {OLD}")).unwrap();
         std::fs::write(install.join("README.md"), format!("readme {OLD}")).unwrap();
+        std::fs::write(install.join("VERSION"), format!("{OLD}\n")).unwrap();
         let layout = Layout { install, work: sb.home.join("update") };
         World { sb, key: Key::new(), rel, layout }
     }
@@ -166,11 +169,12 @@ impl World {
         up.install(&self.layout, &mut State::default(), &mut |_, _| {})
     }
 
+    /// Every file of the install folder but the lock.
     fn files(&self) -> BTreeMap<String, Vec<u8>> {
         std::fs::read_dir(&self.layout.install)
             .unwrap()
             .map(|e| e.unwrap())
-            .filter(|e| e.path().is_file())
+            .filter(|e| e.path().is_file() && e.path() != self.layout.lock_file())
             .map(|e| (e.file_name().to_string_lossy().into_owned(), std::fs::read(e.path()).unwrap()))
             .collect()
     }
@@ -215,16 +219,16 @@ fn a_good_release_installs_and_rolls_back() {
         assert_eq!(after.get("README.md").map(Vec::as_slice), Some(format!("readme {NEW}").as_bytes()));
         assert!(after.keys().all(|k| !k.starts_with('.')), "a renamed-aside file was left: {:?}", after.keys());
         assert_eq!(version_of(&w.layout.install), format!("harness-view {NEW}"));
-        assert_eq!(state.previous, OLD);
+        assert_eq!(has_previous(&w.layout).as_deref(), Some(OLD));
         assert!(w.layout.previous(OLD).unwrap().join(exe("harness-view-app")).is_file(), "the old version was not kept");
-        assert_eq!(state.previous_sha256.len(), 3, "the kept files' digests were not recorded: {:?}", state.previous_sha256);
+        assert_eq!(Kept::load(&w.layout).unwrap().sha256.len(), 4, "the kept files' digests were not recorded");
         assert!(no_stage(&w), "a stage folder was left behind");
 
         // Rollback puts the old files back, byte for byte.
         let up_new = Updater { current: NEW.into(), ..up };
-        assert_eq!(up_new.rollback(&w.layout, &mut state), Ok(OLD.to_string()));
+        assert_eq!(up_new.rollback(&w.layout, OLD), Ok(OLD.to_string()));
         assert_eq!(w.files(), before, "rollback did not restore the old copy");
-        assert_eq!(state.previous, NEW, "the rolled-back version is not kept for a redo");
+        assert_eq!(has_previous(&w.layout).as_deref(), Some(NEW), "the rolled-back version is not kept for a redo");
     }
 }
 
@@ -232,6 +236,7 @@ fn a_good_release_installs_and_rolls_back() {
 /// still starting.
 fn refused(what: &str, current: &str, setup: impl FnOnce(&World), want: impl Fn(&Refusal) -> bool) {
     let w = World::new();
+    std::fs::write(w.layout.install.join("VERSION"), current).unwrap();
     setup(&w);
     let before = w.files();
     let got = w.install(current);
@@ -240,7 +245,7 @@ fn refused(what: &str, current: &str, setup: impl FnOnce(&World), want: impl Fn(
         other => panic!("{what}: expected the refusal, got {other:?}"),
     }
     assert_eq!(w.files(), before, "{what}: the installed copy changed");
-    assert_eq!(version_of(&w.layout.install), format!("harness-view {NEW}"), "{what}: the installed copy no longer starts");
+    assert_eq!(version_of(&w.layout.install), format!("harness-view {current}"), "{what}: the installed copy no longer starts");
     assert!(!w.layout.previous(current).unwrap().exists(), "{what}: a previous copy was kept for an install that did not happen");
     assert!(no_stage(&w), "{what}: a stage folder was left behind");
     drop(w.sb);
@@ -334,19 +339,33 @@ fn a_wrong_digest_is_refused() {
 #[test]
 fn an_archive_with_an_extra_or_a_path_carrying_entry_is_refused() {
     for format in [Format::Zip, Format::TarGz] {
-        for bad in ["notes.txt", "sub/README.md", "../README.md", "/etc/README.md", "..\\README.md"] {
+        for bad in ["helper.dll", "sub/README.md", "../README.md", "/etc/README.md", "..\\README.md"] {
             refused(bad, OLD, |w| {
                 let mut files = small_files();
                 files.push((bad, b"x".to_vec()));
                 let t = top(w, format);
                 w.publish(NEW, format, &archive(format, Some(&t), &files), |_| {}, |_| {}, &w.key);
-            }, |r| matches!(r, Refusal::UnexpectedEntry(_)));
+            }, |r| matches!(r, Refusal::UnexpectedEntry(_) | Refusal::UnknownProgram(_)));
         }
         // An entry under another folder than the archive's own name.
         refused("other top folder", OLD, |w| {
             w.publish(NEW, format, &archive(format, Some("elsewhere"), &small_files()), |_| {}, |_| {}, &w.key);
         }, |r| matches!(r, Refusal::UnexpectedEntry(_)));
     }
+}
+
+/// Forward compatibility: a later release may carry a file this version does not know. It installs,
+/// and the file never reaches the install folder.
+#[test]
+fn an_unknown_plain_file_does_not_stop_an_update_and_is_not_installed() {
+    let w = World::new();
+    let mut files = good_files();
+    files.push(("notes.txt", b"later".to_vec()));
+    let format = Format::Zip;
+    w.publish(NEW, format, &archive(format, Some(&top(&w, format)), &files), |_| {}, |_| {}, &w.key);
+    assert_eq!(w.install(OLD), Ok(NEW.to_string()));
+    assert_eq!(version_of(&w.layout.install), format!("harness-view {NEW}"));
+    assert!(!w.files().contains_key("notes.txt"));
 }
 
 #[test]
@@ -382,7 +401,7 @@ fn a_failed_swap_puts_everything_back() {
         FAIL_SWAP_AFTER.store(usize::MAX, Ordering::Relaxed);
         assert!(matches!(got, Err(Problem::Refused(Refusal::SwapFailed(_)))), "after {after}: {got:?}");
         assert_eq!(w.files(), before, "after {after}: the installed copy changed");
-        assert_eq!(version_of(&w.layout.install), format!("harness-view {NEW}"));
+        assert_eq!(version_of(&w.layout.install), format!("harness-view {OLD}"));
     }
 }
 
@@ -407,7 +426,7 @@ fn rollback_without_a_kept_version_is_refused() {
     let w = World::new();
     let fetch = FolderFetch::new(&w.rel);
     let up = Updater { fetch: &fetch, keys: vec![w.key.b64()], current: NEW.into(), target: Some(TARGET.into()) };
-    assert_eq!(up.rollback(&w.layout, &mut State::default()), Err(Problem::Refused(Refusal::NoPrevious)));
+    assert_eq!(up.rollback(&w.layout, ""), Err(Problem::Refused(Refusal::NoPrevious)));
 }
 
 /// Slice C2: a skill is fetched only through the signed manifest of the app's own version, with
@@ -417,7 +436,7 @@ fn a_skill_comes_only_from_the_signed_manifest() {
     use hv_core::skills::{fetch_skill, SkillError};
     let w = World::new();
     let skill = archive(Format::Zip, Some("harness-bootstrap"), &[("SKILL.md", b"---\nversion: 1\n---\n".to_vec())]);
-    let asset = format!("harness-bootstrap-v{NEW}.zip");
+    let asset = "harness-bootstrap.zip".to_string();
     let sha256: String = Sha256::digest(&skill).iter().map(|b| format!("{b:02x}")).collect();
     let publish = |signer: &Key| {
         let art = Artifact { asset: asset.clone(), kind: "skill".into(), sha256: sha256.clone(), size: skill.len() as u64, target: "any".into() };
@@ -494,12 +513,12 @@ fn a_rollback_refuses_a_kept_copy_that_changed() {
     assert_eq!(updater(&w, &fetch, OLD).install(&w.layout, &mut state, &mut |_, _| {}), Ok(NEW.to_string()));
     let installed = w.files();
     std::fs::write(w.layout.previous(OLD).unwrap().join(exe("harness-view-app")), b"changed while kept").unwrap();
-    assert_eq!(updater(&w, &fetch, NEW).rollback(&w.layout, &mut state), Err(Problem::Refused(Refusal::DigestMismatch)));
+    assert_eq!(updater(&w, &fetch, NEW).rollback(&w.layout, OLD), Err(Problem::Refused(Refusal::DigestMismatch)));
     assert_eq!(w.files(), installed, "a refused rollback changed the installed copy");
     assert!(no_stage(&w));
 }
 
-/// Finding 4: `previous` from state.json becomes a path component only when it is X.Y.Z.
+/// Finding 4: the version in kept.json becomes a path component only when it is X.Y.Z.
 #[test]
 fn a_previous_that_is_not_a_version_is_never_a_path() {
     let w = World::new();
@@ -510,10 +529,12 @@ fn a_previous_that_is_not_a_version_is_never_a_path() {
         std::fs::write(escape.join(&f), b"x").unwrap();
     }
     let digests = [exe("harness-view"), exe("harness-view-app")].map(|n| (n.clone(), apply::sha256_file(&escape.join(&n)).unwrap()));
-    let mut state = State { previous: "../elsewhere".into(), previous_sha256: digests.into_iter().collect(), ..State::default() };
-    assert!(!hv_core::update::has_previous(&w.layout, &state));
+    let kept = Kept { version: "../elsewhere".into(), sha256: digests.into_iter().collect() };
+    std::fs::create_dir_all(w.layout.install.join(".hv-previous")).unwrap();
+    std::fs::write(w.layout.install.join(".hv-previous").join("kept.json"), serde_json::to_vec(&kept).unwrap()).unwrap();
+    assert_eq!(has_previous(&w.layout), None);
     let before = w.files();
-    assert_eq!(updater(&w, &fetch, NEW).rollback(&w.layout, &mut state), Err(Problem::Refused(Refusal::NoPrevious)));
+    assert_eq!(updater(&w, &fetch, NEW).rollback(&w.layout, ""), Err(Problem::Refused(Refusal::NoPrevious)));
     assert_eq!(w.files(), before);
 }
 
@@ -560,7 +581,7 @@ fn an_update_while_another_runs_is_refused() {
     assert!(matches!(apply::lock(&w.layout), Err(Refusal::Busy)));
     assert_eq!(w.install(OLD), Err(Problem::Refused(Refusal::Busy)));
     let fetch = FolderFetch::new(&w.rel);
-    assert_eq!(updater(&w, &fetch, NEW).rollback(&w.layout, &mut State::default()), Err(Problem::Refused(Refusal::Busy)));
+    assert_eq!(updater(&w, &fetch, NEW).rollback(&w.layout, ""), Err(Problem::Refused(Refusal::Busy)));
     assert_eq!(w.files(), before);
     drop(held);
     assert_eq!(w.install(OLD), Ok(NEW.to_string()), "the lock was not released");
@@ -584,6 +605,11 @@ fn an_older_signed_manifest_is_not_installed_after_a_newer_one() {
     // The remembered state is on disk, so a restart refuses it too.
     assert_eq!(State::load(&w.layout).newest_seen, "99.0.0");
 
+    // Even a process that knows nothing yet learns it from the file; without the file, the
+    // withdrawal alone decides.
+    let got = updater(&w, &fetch, OLD).install(&w.layout, &mut State::default(), &mut |_, _| {});
+    assert!(matches!(got, Err(Problem::Refused(Refusal::Superseded { .. }))), "{got:?}");
+    std::fs::remove_file(w.layout.state_file()).unwrap();
     let mut state = State { withdrawn_seen: vec![NEW.into()], ..State::default() };
     let got = updater(&w, &fetch, OLD).install(&w.layout, &mut state, &mut |_, _| {});
     assert_eq!(got, Err(Problem::Refused(Refusal::Withdrawn(NEW.into()))), "a version an earlier manifest withdrew was installed");
@@ -630,15 +656,195 @@ fn an_update_keeps_the_mode_and_the_data_of_the_copy() {
         kept("the update");
         assert!(w.layout.state_file().is_file(), "the update's own state is not in this copy's data folder");
         let up_new = Updater { current: NEW.into(), ..up };
-        assert_eq!(up_new.rollback(&w.layout, &mut state), Ok(OLD.to_string()));
+        assert_eq!(up_new.rollback(&w.layout, OLD), Ok(OLD.to_string()));
         kept("the rollback");
 
-        // An archive that carries the marker is refused whole, so no release can change the mode.
+        // The archive a release publishes carries the marker: it installs, and the mode stays.
         let top = w.asset(NEW, Format::Zip).trim_end_matches(".zip").to_string();
         let mut files = good_files();
         files.push((PORTABLE_MARKER, b"x".to_vec()));
         w.publish(NEW, Format::Zip, &archive(Format::Zip, Some(&top), &files), |_| {}, |_| {}, &w.key);
-        assert_eq!(w.install(OLD), Err(Problem::Refused(Refusal::UnexpectedEntry(format!("{top}/{PORTABLE_MARKER}")))));
-        kept("a refused update");
+        assert_eq!(updater(&w, &fetch, OLD).install(&w.layout, &mut State::default(), &mut |_, _| {}), Ok(NEW.to_string()));
+        assert_eq!(version_of(&dir), format!("harness-view {NEW}"));
+        kept("an update from the portable download");
     }
+}
+
+/// A stage with the new release's files, one of which (LICENSE) the installed copy lacks.
+fn stage(w: &World) -> (PathBuf, Vec<String>) {
+    let staged = w.sb.dir.join("staged");
+    let _ = std::fs::remove_dir_all(&staged);
+    std::fs::create_dir_all(&staged).unwrap();
+    let mut names = Vec::new();
+    for (n, b) in good_files().into_iter().chain([("LICENSE", b"licence".to_vec())]) {
+        std::fs::write(staged.join(n), b).unwrap();
+        names.push(n.to_string());
+    }
+    #[cfg(unix)]
+    std::fs::set_permissions(staged.join("harness-view"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    (staged, names)
+}
+
+/// Run `f` with a crash at step `at`; whether it crashed.
+fn crashes(at: usize, f: impl FnOnce()) -> bool {
+    CRASH_AT.store(at, Ordering::Relaxed);
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
+    CRASH_AT.store(usize::MAX, Ordering::Relaxed);
+    if let Err(p) = r {
+        assert_eq!(p.downcast_ref::<&str>(), Some(&"injected crash"), "another panic");
+        return true;
+    }
+    false
+}
+
+/// Design review of 2.0, finding 2. An update cut short anywhere is repaired by the next start,
+/// through the real path: a real harness-view in the install folder, which finds its own copy
+/// (`layout_for_this_copy`) even while an executable is missing. The result is wholly the old
+/// version or wholly the new one, never a new command line beside an old app, and at every crash
+/// point at least one executable is there to be started.
+#[test]
+fn an_update_cut_short_at_any_point_is_repaired_by_the_next_start() {
+    let (mut old_back, mut new_kept, mut one_missing) = (0, 0, 0);
+    for at in 0.. {
+        let w = World::new();
+        let before = w.files();
+        let (staged, names) = stage(&w);
+        let after: BTreeMap<String, Vec<u8>> = names.iter().map(|n| (n.clone(), std::fs::read(staged.join(n)).unwrap())).collect();
+        let crashed = crashes(at, || apply::apply(&w.layout, &staged, &names, NEW, OLD).unwrap());
+        let there = [exe("harness-view"), exe("harness-view-app")].iter().filter(|n| w.layout.install.join(n).is_file()).count();
+        assert!(there > 0, "crash {at}: nothing is left to start");
+        one_missing += usize::from(there == 1);
+        // Without a kept version the start repairs, and `--rollback` then has nothing to do.
+        let _ = std::fs::remove_dir_all(w.layout.install.join(".hv-previous"));
+        // Started under another name, so that it can stand for whichever executable is there.
+        let starter = w.layout.install.join(exe("starter"));
+        std::fs::copy(BIN, &starter).unwrap();
+        let out = std::process::Command::new(&starter).arg("update").arg("--rollback").env_remove("HARNESS_VIEW_NO_UPDATE").output().unwrap();
+        std::fs::remove_file(&starter).unwrap();
+        let said = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(!said.contains("cannot replace its own files"), "crash {at}: the copy was not recognised");
+        let now = w.files();
+        if now == before {
+            old_back += 1;
+        } else {
+            assert!(now == after, "crash {at}: neither the old version nor the new one ({:?})\n{said}", now.keys());
+            new_kept += 1;
+        }
+        if !crashed {
+            break;
+        }
+    }
+    assert!(old_back > 9 && new_kept > 0 && one_missing > 1, "the crashes did not cover the swap: {old_back} {new_kept} {one_missing}");
+}
+
+/// The repair itself can be cut short, and the start after that finishes it.
+#[test]
+fn a_repair_cut_short_is_finished_by_the_start_after_it() {
+    // A new command line beside the old app, no app at all, and everything placed but not finished.
+    for first in [2, 3, 9] {
+        for at in 0.. {
+            let w = World::new();
+            let before = w.files();
+            let (staged, names) = stage(&w);
+            assert!(crashes(first, || apply::apply(&w.layout, &staged, &names, NEW, OLD).unwrap()));
+            let crashed = crashes(at, || apply::remove_old_copies(&w.layout));
+            apply::remove_old_copies(&w.layout);
+            assert!(w.files() == before, "crash {first}, then {at}: {:?}", w.files().keys());
+            if !crashed {
+                assert!(at > 0, "the repair has no crash point");
+                break;
+            }
+        }
+    }
+}
+
+/// Design review of 2.0, finding 3. The app is open at 1.0.0 while `harness-view update --apply`
+/// installs the new version. The app must see what is installed: it reports the version, replaces
+/// nothing, and the rollback copy stays 1.0.0 instead of becoming the new version itself.
+#[test]
+fn an_app_open_across_an_update_by_the_command_line_does_not_install_it_again() {
+    let w = World::new();
+    w.good(Format::Zip);
+    let fetch = FolderFetch::new(&w.rel);
+    let app = updater(&w, &fetch, OLD);
+    let mut app_state = State::load(&w.layout);
+    assert!(matches!(app.check(&mut app_state), Phase::Available(_)));
+    app_state.save(&w.layout);
+
+    assert_eq!(updater(&w, &fetch, OLD).install(&w.layout, &mut State::load(&w.layout), &mut |_, _| {}), Ok(NEW.to_string()));
+    let installed = w.files();
+    let kept = Kept::load(&w.layout).unwrap();
+
+    app.check(&mut app_state);
+    app_state.save(&w.layout);
+    let mut downloaded = false;
+    assert_eq!(app.install(&w.layout, &mut app_state, &mut |_, _| downloaded = true), Ok(NEW.to_string()));
+    assert!(!downloaded, "the installed version was downloaded again");
+    assert!(w.files() == installed, "the installed files changed");
+    assert_eq!(Kept::load(&w.layout), Some(kept), "the rollback copy changed");
+    assert_eq!(app.rollback(&w.layout, OLD), Ok(OLD.to_string()));
+    assert_eq!(version_of(&w.layout.install), format!("harness-view {OLD}"));
+
+    // The app still offers "Go back to 1.0.0", but the command line went back already: what is
+    // kept now is the new version, and going "back" to it is not what was asked for.
+    let files = w.files();
+    assert_eq!(app.rollback(&w.layout, OLD), Ok(OLD.to_string()));
+    assert_eq!(app.rollback(&w.layout, "0.9.0"), Err(Problem::Refused(Refusal::NoPrevious)));
+    assert!(w.files() == files, "a rollback nobody asked for was made");
+}
+
+/// The same finding for what the checks have seen: a process saves what it learned and keeps what
+/// others saved meanwhile.
+#[test]
+fn two_processes_saving_their_state_lose_nothing() {
+    let w = World::new();
+    let mut app = State { newest_seen: "2.0.0".into(), etag: "a".into(), checked_at: 5, ..State::default() };
+    let mut cli = State::load(&w.layout);
+    cli.newest_seen = "2.2.0".into();
+    cli.withdrawn_seen = vec!["2.0.0".into()];
+    cli.checked_at = 9;
+    cli.save(&w.layout);
+    app.withdrawn_seen = vec!["2.1.0".into()];
+    app.save(&w.layout);
+    let disk = State::load(&w.layout);
+    assert_eq!((disk.newest_seen.as_str(), disk.checked_at), ("2.2.0", 9));
+    assert_eq!(disk.withdrawn_seen, ["2.0.0", "2.1.0"]);
+    assert_eq!(app, disk, "the process does not know what it just read");
+}
+
+#[test]
+fn only_the_version_just_replaced_is_kept() {
+    let w = World::new();
+    w.good(Format::Zip);
+    let kept = w.layout.install.join(".hv-previous");
+    for old in ["0.8.0", "0.9.0"] {
+        std::fs::create_dir_all(kept.join(old)).unwrap();
+        std::fs::write(kept.join(old).join("README.md"), "old").unwrap();
+    }
+    assert_eq!(w.install(OLD), Ok(NEW.to_string()));
+    let mut there: Vec<String> = std::fs::read_dir(&kept).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    there.sort();
+    assert_eq!(there, [OLD, "kept.json"]);
+}
+
+/// When the replaced version cannot be kept the update still counts, and nothing offers a rollback.
+#[test]
+fn a_version_that_could_not_be_kept_is_not_offered() {
+    let w = World::new();
+    w.good(Format::Zip);
+    std::fs::write(w.layout.install.join(".hv-previous"), "in the way").unwrap();
+    assert_eq!(w.install(OLD), Ok(NEW.to_string()));
+    assert_eq!(has_previous(&w.layout), None);
+}
+
+#[test]
+fn a_failed_check_does_not_count_as_the_last_one() {
+    let w = World::new();
+    let fetch = FolderFetch::new(&w.rel);
+    let mut state = State { checked_at: 5, ..State::default() };
+    assert!(matches!(updater(&w, &fetch, OLD).check(&mut state), Phase::Failed(_)));
+    assert_eq!(state.checked_at, 5);
+    w.good(Format::Zip);
+    assert!(matches!(updater(&w, &fetch, OLD).check(&mut state), Phase::Available(_)));
+    assert!(state.checked_at > 5);
 }

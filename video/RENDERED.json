@@ -1,6 +1,7 @@
 {
-  "comment": "Each shipped render: the sha256 of the scene source it was rendered from, and the sha256 and size of the file itself. The files are not in the tree; they are release assets and are served by GitHub Pages. Written by scripts/check_media.py --update, verified by the same script.",
+  "comment": "Each shipped render: the sha256 of the scene source it was rendered from, and the sha256 and size of the file itself. The files are not in the tree; they are assets of the release named in `release` and are served by GitHub Pages. Written by scripts/check_media.py --update, verified by the same script.",
   "version": 2,
+  "release": "v1.25.0",
   "files": {
     "video/gif/00-intro-poster.png": {
       "asset": "intro-en-poster.png",

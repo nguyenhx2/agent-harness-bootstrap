@@ -22,7 +22,7 @@ npx skills add nguyenhx2/agent-harness-bootstrap --skill harness-bootstrap
 ```
 
 Then run `/harness-bootstrap` in your repository. Nothing is written until you approve a
-one-screen plan, and existing files are reconciled, never overwritten.
+one-screen plan, and files you wrote or edited are reconciled, never overwritten.
 
 ## Commands
 

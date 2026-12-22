@@ -35,11 +35,22 @@ fn usage() -> ! {
     exit(2)
 }
 
+/// Start the desktop app that sits beside this program. When it cannot be started, say so and
+/// hold the console open until the person has read it.
+fn open_app() -> i32 {
+    let app = hv_core::paths::exe_dir().unwrap_or_default().join(format!("harness-view-app{}", std::env::consts::EXE_SUFFIX));
+    let Err(e) = std::process::Command::new(&app).spawn() else { return 0 };
+    eprintln!("harness-view: this is the command line program. The window is harness-view-app, which could not be started: {}: {e}", app.display());
+    eprintln!("Press Enter to close.");
+    let _ = std::io::stdin().read_line(&mut String::new());
+    2
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
 
     if args.iter().any(|a| a == "--version" || a == "-V") {
-        println!("harness-view {VERSION}");
+        println!("harness-view {}", hv_core::version());
         return;
     }
     if args.iter().any(|a| a == "--help" || a == "-h") {
@@ -54,6 +65,12 @@ fn main() {
     // ADR 0008: `serve` and a bare launch used to start a web server. Neither starts anything
     // now, and a removed command that fell through to the generic usage text would read as a
     // broken install, so both say what happened and where to go instead.
+    //
+    // One exception: double-clicked on Windows, the notice would flash by in a console that closes
+    // with it, and the person wanted the window anyway.
+    if args.is_empty() && hv_core::console::own_console() {
+        exit(open_app());
+    }
     if args.is_empty() || args[0] == "serve" {
         eprintln!("harness-view: `serve` was removed in 2.0.0 - start harness-view-app instead");
         exit(2);

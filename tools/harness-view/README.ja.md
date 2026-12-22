@@ -30,15 +30,18 @@
 
 | プラットフォーム | アセット |
 |---|---|
-| Windows x86_64、インストーラー | `harness-view-<version>-x86_64-pc-windows-msvc-setup.exe` |
-| Windows x86_64 | `harness-view-<version>-x86_64-pc-windows-msvc.zip` |
-| macOS Apple Silicon | `harness-view-<version>-aarch64-apple-darwin.tar.gz` |
-| macOS Intel | `harness-view-<version>-x86_64-apple-darwin.tar.gz` |
-| Linux x86_64 | `harness-view-<version>-x86_64-unknown-linux-gnu.tar.gz` |
-| 各プラットフォームの[ポータブル版](#ポータブル版) | アーカイブ名の末尾が `-portable` のもの |
+| Windows、インストーラー | `harness-view-windows-x64-setup.exe` |
+| Windows、[ポータブル版](#ポータブル版) | `harness-view-windows-x64-portable.zip` |
+| macOS、Apple シリコン | `harness-view-macos-apple-silicon-portable.tar.gz` |
+| macOS、Intel | `harness-view-macos-intel-portable.tar.gz` |
+| Linux x86_64 | `harness-view-linux-x64-portable.tar.gz` |
+
+ファイル名はどのリリースでも同じで、版は中の `VERSION` で分かります。アーカイブは[ポータブル版](#ポータブル版)で、
+設定をプログラムと同じ場所に置きます。macOS と Linux にインストーラーはありません。設定をユーザーフォルダーに
+置きたい場合は、最初に起動する前に `harness-view.portable` を削除してください。
 
 各アーカイブには `harness-view`(コマンドライン)、`harness-view-app`(ウィンドウ)、この README、
-`SCHEMA.md`、`LICENSE`、`THIRD-PARTY.md`、`VERSION` が含まれます。ダウンロードできるファイルはすべて、
+`SCHEMA.md`、`LICENSE`、`THIRD-PARTY.md`、`VERSION`、目印の `harness-view.portable` が含まれます。ダウンロードできるファイルはすべて、
 リリースページの `SHA256SUMS` と、署名された `manifest.json` に載っています。
 
 **Windows のインストーラー**に管理者権限は要りません。両方のプログラムを
@@ -53,16 +56,16 @@
 Windows(PowerShell):
 
 ```powershell
-Expand-Archive harness-view-<version>-x86_64-pc-windows-msvc.zip -DestinationPath .
-cd harness-view-<version>-x86_64-pc-windows-msvc
+Expand-Archive harness-view-windows-x64-portable.zip -DestinationPath .
+cd harness-view-windows-x64-portable
 .\harness-view-app.exe D:\Projects\my-repo
 ```
 
 macOS と Linux:
 
 ```bash
-tar xzf harness-view-<version>-x86_64-unknown-linux-gnu.tar.gz
-cd harness-view-<version>-x86_64-unknown-linux-gnu
+tar xzf harness-view-linux-x64-portable.tar.gz
+cd harness-view-linux-x64-portable
 ./harness-view-app ~/projects/my-repo
 ```
 
@@ -94,7 +97,7 @@ minisign -Vm manifest.json -P RWSCdi5ohOiHzi32Z4WzXDLAPPyHrl5G3PIe/tma6lPoV7QWc0
 
 #### ポータブル版
 
-名前の末尾が `-portable` のダウンロードは、すべてをプログラムと同じ場所に保存します。設定、ログ、キャッシュ、
+アーカイブはすべてポータブル版で、名前にもそう書いてあります。すべてをプログラムと同じ場所に保存します。設定、ログ、キャッシュ、
 アクティビティのデータ、更新の状態は、隣の `harness-view-data` フォルダーに入り、ユーザーフォルダーには何も
 書き込みません。読み取るものは変わりません。開いたリポジトリと、アクティビティ表示を有効にしたときの
 Claude Code 自身のフォルダー(`~/.claude`)です。
@@ -109,7 +112,8 @@ Claude Code 自身のフォルダー(`~/.claude`)です。
   目印とデータはそのまま残り、通常のコピーやインストールしたものがポータブル版に変わることはありません。
 - **決めるもの**は、プログラムと同じ場所にある `harness-view.portable` というファイルです。展開したコピーにこの
   名前の空のファイルを置けばポータブル版になり、削除すればユーザーフォルダーを使う動作に戻ります。保存済みの
-  データは移動しません。`HV_HOME` を設定した場合は、どの形態でもそれがデータフォルダーになります。
+  データは移動しません。このファイルを消したコピーの上に新しいアーカイブを展開すると、ファイルが戻ります。
+  更新はアプリの中で行ってください。`HV_HOME` を設定した場合は、どの形態でもそれがデータフォルダーになります。
 - **フォルダーに書き込めないとき**は、アプリがウィンドウの上部でそのことを伝え、`harness-view update` も同じ
   メッセージを出して止まります。その間は何も保存されず、代わりにユーザーフォルダーへ書き込むこともありません。
 
@@ -140,13 +144,15 @@ Claude Code 自身のフォルダー(`~/.claude`)です。
 
 2.0.0 で `serve` は削除されました。`harness-view serve` と引数なしの `harness-view` は、
 `serve was removed in 2.0.0 - start harness-view-app instead` の一行を表示して終了コード 2 で終わります。
+Windows で `harness-view` をダブルクリックした場合はアプリを開きます。
 転送ポート(SSH、devcontainer、Codespaces)越しのリモート利用には代わりがありません。ヘッドレスの
 用途はコマンドラインが担います。全体は[変更履歴](CHANGELOG.md)を参照してください。
 
 ### 3. ソースからビルドする(Rust が必要)
 
 ```
-cargo install --path tools/harness-view
+cargo install --locked --path tools/harness-view/crates/hv-cli   # harness-view
+cargo install --locked --path tools/harness-view/crates/hv-app   # harness-view-app
 ```
 
 ### 日常的な呼び出し方
@@ -187,8 +193,11 @@ harness-view --help
 エクスプローラーにはアプリケーションアイコンが表示されます。`--version` とアプリの About ページは
 同じ文字列を報告します。
 
-アイコンはプロジェクトのマーク(`docs/assets/logo-mark.svg`)から `scripts/make_icons.py` で
-生成されます。バイナリを手で編集するのではなく、再生成してください。
+アイコンは、開いた部分がスイッチになっている目です。ハーネスを見て、その部品を
+オンとオフに切り替えるツールであることを表し、プロジェクト全体のマークでもあります。元データは `assets/icon.svg` で、`assets/icon-<N>.svg` は Windows の
+小さいサイズのピクセルに合わせたものです。`scripts/make_icons.py` が標準ライブラリだけで、すべての PNG、
+`icon.ico`、`icon.icns` を描き出し、サイト、スライド、README バナーの中のマークも書き込みます。`--check` は、ファイルの欠落や元データとの不一致があれば失敗します。
+バイナリではなく SVG を編集してください。
 
 ## コマンド
 
@@ -256,10 +265,9 @@ harness-view: rebuilt (219 nodes, 655 edges)
 - **ルール**: `COST-01` のようなルーブリック ID。[RUBRIC.ja.md](RUBRIC.ja.md) で公開しています
 - **根拠**: `file:line`。キーそのものの行、またはキーが欠けている場合はそれが入るべき閉じの `---`
 - それが重要な**理由**と、具体的な**修正方法**: コマンド、または正確な編集内容
-- 安全な場合は、ロースターエディターの書き込み経路を通した**ワンクリック修正**(モデルの固定、
-  effort の設定、席への明示的なツールリストの付与、レビュアーからの書き込みツールの除去、裸の
-  `Agent` の削除)。エージェントエディターがその編集を受け付ける場合にだけ提示され、書き込む前に
-  アプリが確認を求めます。
+- **場所**: 「ハーネスで表示」でグラフ上のノードを開きます。席のモデル、effort、ツールはそこから
+  ロースターエディターで変更でき、書き込む前に確認が出ます。`--json` では、このエディターが
+  受け付ける修正が指摘の `action` にも入ります。
 
 ```
 $ harness-view assess tools/harness-view/tests/fixture
@@ -289,14 +297,14 @@ harness assessment: .../tools/harness-view/tests/fixture
 ### 最初に直すもの
 
 作業リストは指摘をルールごとにまとめ、ルールを **weight x count / effort** の順に並べます
-(effort 1 はワンクリックまたは 1 行、2 は小さな編集、3 は判断または新しいファイル)。各カードには、
-満点とは何か、そこに至る方法、ワンクリック修正がいくつあるか、そのルールを解消した場合に全体
+(effort 1 は 1 行、2 は小さな編集、3 は判断または新しいファイル)。各カードには、
+満点とは何か、そこに至る方法、そのルールを解消した場合に全体
 スコアがいくつになるかが示されます。Assess ページには上位三つが表示され、残りは折りたたまれます。
 
 ### 前回のチェックから変わったこと
 
-アプリは各ルートの前回の評価をメモリに保持しています。ワンクリック修正のあとや、ファイルを
-手で編集したあとに再チェックすると、前後のスコア、修正された指摘、新しい指摘、追加または削除
+アプリは各ルートの前回の評価をメモリに保持しています。ファイルを編集したあとに
+再チェックすると、前後のスコア、修正された指摘、新しい指摘、追加または削除
 されたグラフのノードが表示されます。リポジトリには何も書き込まれません。CI では、保存した JSON
 ファイルを使って `--since` が同じことを行います。
 
@@ -359,7 +367,7 @@ deny リストも止めるフックもないハーネスは、ドキュメント
 このフレーズを組み立ててはならないというルールがあります。アプリではそもそもモデルが介在しない
 ので、入力する人間はゲートの代理ではなく、ゲートそのものです。
 
-**SOFT**: `guard-main-commit`、`check-commit-msg`、`protect-adr` のフック、`ai-governance` ルール、
+**SOFT**: `guard-main-commit`、`check-commit-msg`、`protect-adr` のフック、`ai-governance` と `ci` のルール、
 そして**すべての**エージェントの席です(名前ではなく種別によるものです。オーケストレーターの
 ルーティング表には引き続き載っています)。操作に `confirm_soft: true` が含まれるまで
 拒否され、アプリはそれを明示的に確認します。HARD の席は両方の段階に属するため、両方のフラグが必要です。
@@ -499,7 +507,7 @@ OpenAI Codex、Gemini CLI、Z.AI GLM)とそのモデルとツールを収録し�
 ```
 cargo test --workspace --locked   # scanner fixtures, determinism, golden CLI output,
                                   # toggle round trips, step parser, the orchestrator-kit fixture
-cargo build --release
+cargo build --release -p harness-view -p harness-view-app
 ```
 
 依存関係は意図的に小さく、監査しやすくしてあります。ライセンス付きの全一覧は

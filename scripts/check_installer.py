@@ -41,6 +41,7 @@ import tempfile
 import time
 
 import gate_prereq
+from release_files import INSTALLER
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TOOL = ROOT / "tools" / "harness-view"
@@ -56,7 +57,7 @@ SETUP = {
     "DefaultDirName": r"{localappdata}\Programs\harness-view",
     "DisableDirPage": "yes",
     "ChangesEnvironment": "yes",
-    "OutputBaseFilename": "harness-view-{#AppVersion}-x86_64-pc-windows-msvc-setup",
+    "OutputBaseFilename": INSTALLER.removesuffix(".exe"),
 }
 MACHINE_WIDE = re.compile(r"\{(?:auto|common|commonpf|win|sys)\w*\}|\bHK(?:LM|A|CR|U)\b", re.I)
 PARAM = re.compile(r'(\w+):\s*(?:"((?:[^"]|"")*)"|([^;]*))')
@@ -173,6 +174,8 @@ DEFECTS: tuple[tuple[str, str, str, str], ...] = (
     ("a message without Japanese", "ja.CloseFirst=", "ja.CloseFrist=", "Japanese differ"),
     ("no refusal over a portable copy", "{app}\\harness-view.portable", "{app}\\x", "portable copy"),
     ("no check of the Inno Setup version", "EncodeVer(7,0,0)", "EncodeVer(9,0,0)", "outside 6.3"),
+    ("another file name", "OutputBaseFilename=harness-view-", "OutputBaseFilename=hv-",
+     "OutputBaseFilename"),
     ("a block comment", "// A program that runs", "{ A program that runs", "block comment"),
 )
 
@@ -206,7 +209,7 @@ def compile_setup(stage: pathlib.Path, version: str, out: pathlib.Path) -> int:
                                   gate_prereq.required(sys.argv))
     r = subprocess.run([iscc, "/Qp", f"/DAppVersion={version}", f"/DStage={stage.resolve()}",
                         f"/O{out.resolve()}", str(ISS)])
-    made = out / f"harness-view-{version}-x86_64-pc-windows-msvc-setup.exe"
+    made = out / INSTALLER
     if r.returncode or not made.is_file():
         print(f"FAIL: ISCC exit {r.returncode}, {made.name} {'made' if made.is_file() else 'not made'}")
         return 1
@@ -287,7 +290,8 @@ class Cycle:
         kept = self.app / ".hv-previous" / "0.0.1"
         kept.mkdir(parents=True)
         (kept / EXES[0]).write_text("old", encoding="utf-8")
-        (self.app / f".{EXES[0]}.hv-old").write_text("old", encoding="utf-8")
+        for left in (f".{EXES[0]}.hv-old", f".{EXES[1]}.hv-new", ".hv-swap", ".hv-update.lock"):
+            (self.app / left).write_text("old", encoding="utf-8")
         (self.app / "VERSION").write_text("99.0.0\n", encoding="utf-8")
         self.want(self.install() == 7, "a copy that updated itself past this version is refused")
         self.want((self.app / "VERSION").read_text(encoding="utf-8").strip() == "99.0.0"

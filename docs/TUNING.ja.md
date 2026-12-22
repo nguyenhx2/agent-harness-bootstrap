@@ -311,7 +311,7 @@ disabled hook/protect-adr (1 registration(s) removed)
 | 段階 | 対象 | 無効にするには |
 |---|---|---|
 | HARD | フック `protect-secrets`、`guard-agent-spawn`、`protect-harness`。ルール `security-privacy`、`agent-guardrails`。コマンド `/review-changes`、`/spec-lock`。席 `orchestrator`、`code-reviewer`、`security-reviewer`、`reviewer`、`checker`、`spec-guardian` | `--confirm "disable <name>"` にその語句そのものが、ユーザー自身の言葉として入っていなければ終了コード 2 |
-| SOFT | フック `guard-main-commit`、`check-commit-msg`、`protect-adr`。ルール `ai-governance`。その他すべての席 | ユーザーが確認したあとの `--yes` |
+| SOFT | フック `guard-main-commit`、`check-commit-msg`、`protect-adr`。ルール `ai-governance`、`ci`。その他すべての席 | ユーザーが確認したあとの `--yes` |
 
 `.claude/disabled.json` はコミットされ、`/harness-update` と `scaffold.py` の両方が読むので、無効にした項目は
 再実行で戻りません。席を休ませるのはトグルで、席の追加や廃止は `/harness-update` です。
@@ -409,8 +409,10 @@ Evidence it recurs: 4 release-note rewrites in the session logs. Create it? [yes
 **何をするか。** ブートストラップ済みのリポジトリでスキャフォルダーを、安全に何度でも再実行します:
 
 1. 変わった部分のコードを読み直し、モジュールと席の対応を更新します。
-2. 既存の `vars.json` で再スキャフォールドします (フラグを変えるなら先に更新)。編集したファイルは `CONFLICT` に
-   なり、上書きされません。唯一の追加的な例外が `settings.json` で、このバージョンが配布するのにファイルに
+2. 既存の `vars.json` で再スキャフォールドします (フラグを変えるなら先に更新。2.0 より前の
+   ハーネスは、その前に一度、変えずに実行)。誰も編集していない
+   ファイルは新しい内容になり (`UPDATED`)、編集したファイルは `CONFLICT` になって上書きされません。見分ける
+   根拠は、コミットしておく記録 `.claude/harness.json` です。唯一の追加的な例外が `settings.json` で、このバージョンが配布するのにファイルに
    登録のないフックを登録し (`MERGED`)、あなたが書いたものは変えず、`.claude/disabled.json` にあるものは戻さず、
    2 回目は何も足しません。
 3. 無効にしたものがあれば `harness-toggle.py reapply` を実行します。
@@ -431,7 +433,9 @@ Suggested: a dev-agent seat scoped to src/billing/, plus its routing row in the 
 
 **編成。** 1 席の編成になる前に作られたハーネスは、持っている席をすべて保ちます。実行は `Roster kept` と表示し、
 どの席も変えません。そのうえでコマンドが `reviewer` 1 席への移行を提案し (`--prune team_pack`、先にドライランを
-表示)、承諾がなければ何もしません。あとから席を増やすには、`vars.json` に `team_pack` を加えて再実行します。
+表示)、承諾がなければ何もしません。移行はすべてか無しかです。編集されたファイルや `vars.json` の行が妨げになるときは
+何も書かず、解決することをそれぞれのコマンドとともに一覧にします。あとから席を増やすには、`vars.json` に `team_pack` を
+加えて再実行します。レビュアーが 1 人か 2 人かは `split_review` だけで決まります。
 
 席とそのルーティングの行は一緒に入るか、どちらも入らないかです。席を廃止するときは先に `/board-audit` を実行し、
 その席を担当とする Active のタスクが残っていないことを確かめます。**触らないもの:** `tech-stack.md`、

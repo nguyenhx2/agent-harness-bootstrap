@@ -32,15 +32,19 @@ runner:
 
 | Platform | Asset |
 |---|---|
-| Windows x86_64, installer | `harness-view-<version>-x86_64-pc-windows-msvc-setup.exe` |
-| Windows x86_64 | `harness-view-<version>-x86_64-pc-windows-msvc.zip` |
-| macOS Apple Silicon | `harness-view-<version>-aarch64-apple-darwin.tar.gz` |
-| macOS Intel | `harness-view-<version>-x86_64-apple-darwin.tar.gz` |
-| Linux x86_64 | `harness-view-<version>-x86_64-unknown-linux-gnu.tar.gz` |
-| Any of them, [portable](#portable-copy) | the archive's name ending in `-portable` |
+| Windows, installer | `harness-view-windows-x64-setup.exe` |
+| Windows, [portable](#portable-copy) | `harness-view-windows-x64-portable.zip` |
+| macOS, Apple silicon | `harness-view-macos-apple-silicon-portable.tar.gz` |
+| macOS, Intel | `harness-view-macos-intel-portable.tar.gz` |
+| Linux x86_64 | `harness-view-linux-x64-portable.tar.gz` |
+
+The names are the same in every release; `VERSION` inside says which one it is. The archives are the
+[portable copy](#portable-copy): settings stay beside the programs. On macOS and Linux there is no
+installer; to keep settings in your user folder instead, delete `harness-view.portable` before the
+first start.
 
 Each archive contains `harness-view` (the command line), `harness-view-app` (the
-window), this README, `SCHEMA.md`, `LICENSE`, `THIRD-PARTY.md` and `VERSION`. Every
+window), this README, `SCHEMA.md`, `LICENSE`, `THIRD-PARTY.md`, `VERSION` and the marker `harness-view.portable`. Every
 download is listed in `SHA256SUMS` and in the signed `manifest.json` on the release
 page.
 
@@ -57,16 +61,16 @@ stay in `%LOCALAPPDATA%\harness-view`.
 Windows (PowerShell):
 
 ```powershell
-Expand-Archive harness-view-<version>-x86_64-pc-windows-msvc.zip -DestinationPath .
-cd harness-view-<version>-x86_64-pc-windows-msvc
+Expand-Archive harness-view-windows-x64-portable.zip -DestinationPath .
+cd harness-view-windows-x64-portable
 .\harness-view-app.exe D:\Projects\my-repo
 ```
 
 macOS and Linux:
 
 ```bash
-tar xzf harness-view-<version>-x86_64-unknown-linux-gnu.tar.gz
-cd harness-view-<version>-x86_64-unknown-linux-gnu
+tar xzf harness-view-linux-x64-portable.tar.gz
+cd harness-view-linux-x64-portable
 ./harness-view-app ~/projects/my-repo
 ```
 
@@ -103,7 +107,7 @@ themselves.
 
 #### Portable copy
 
-A download whose name ends in `-portable` keeps everything beside the program: its
+Every archive is a portable copy, and its name says so. It keeps everything beside the program: its
 settings, log, caches, activity data and update state go into the folder
 `harness-view-data` next to it, and nothing is written to your user folder. What it
 reads is the same as ever: the repositories you open, and Claude Code's own folder
@@ -121,8 +125,9 @@ reads is the same as ever: the repositories you open, and Claude Code's own fold
   mode it finds: a portable copy keeps its marker and its data, and an ordinary or
   installed copy never becomes portable.
 - **What decides it** is the file `harness-view.portable` beside the programs. Add an
-  empty file of that name to make an unpacked copy portable, or delete it to go back
-  to your user folder; the data already saved is not moved. `HV_HOME`, when set, names
+  empty file of that name to make a copy portable, or delete it to use your user folder;
+  the data already saved is not moved. Do not unpack a newer archive over a copy without
+  it: that brings the file back. Update in the app instead. `HV_HOME`, when set, names
   the data folder whatever the copy is.
 - **If the folder cannot be written** the app says so at the top of the window, and
   `harness-view update` stops with the same message. Nothing is saved then, and
@@ -158,14 +163,15 @@ the command line with `harness-view update`.
 
 2.0.0 removed `serve`. `harness-view serve` and a bare `harness-view` now print
 one line (`serve was removed in 2.0.0 - start harness-view-app instead`) and
-exit 2. Remote use through a forwarded port (SSH, devcontainer, Codespaces) has
+exit 2; double-clicked on Windows, `harness-view` opens the app. Remote use through a forwarded port (SSH, devcontainer, Codespaces) has
 no replacement; the command line covers the headless cases. The full list is in
 the [changelog](CHANGELOG.md).
 
 ### 3. Build from source (needs Rust)
 
 ```
-cargo install --path tools/harness-view
+cargo install --locked --path tools/harness-view/crates/hv-cli   # harness-view
+cargo install --locked --path tools/harness-view/crates/hv-app   # harness-view-app
 ```
 
 ### Everyday invocations
@@ -208,8 +214,11 @@ resource, so `Properties -> Details` shows the product name, description and fil
 version, and Explorer shows the application icon. `--version` and the app's About
 page report the same string.
 
-The icon is generated from the project mark (`docs/assets/logo-mark.svg`) by
-`scripts/make_icons.py`; regenerate it rather than editing the binaries by hand.
+The icon is an eye whose opening is a switch: this tool shows a harness and turns its parts on and
+off. It is also the mark of the whole project. Its source is `assets/icon.svg`, with `assets/icon-<N>.svg` fitted to the
+pixels of the small Windows sizes. `scripts/make_icons.py` draws every PNG, `icon.ico` and
+`icon.icns` from them with the standard library alone, writes the copies in the site, the deck and
+the README banner, and its `--check` fails when one is missing or no longer matches; edit the SVG, never the binaries.
 
 ## Commands
 
@@ -283,10 +292,9 @@ Every finding is action-oriented. It names:
 - the **evidence**: `file:line` - the key's own line, or the closing `---` where a
   missing key belongs
 - **why** it matters, and the concrete **fix**: a command or an exact edit
-- where it is safe, a **one-click fix** through the roster editor's write path
-  (pin a model, set an effort, give a seat an explicit tool list, strip write
-  tools from a reviewer, drop a bare `Agent`). It is offered only when the agent
-  editor would accept the edit, and the app asks before it writes.
+- the **place**: "Show in the harness" opens the node in the graph. A seat's model,
+  effort and tools can be changed there in the roster editor, which asks before it
+  writes. With `--json`, a fix that editor would accept is also in the finding's `action`.
 
 ```
 $ harness-view assess tools/harness-view/tests/fixture
@@ -316,15 +324,14 @@ harness assessment: .../tools/harness-view/tests/fixture
 ### Fix these first
 
 The worklist groups findings by rule and orders the rules by **weight x count /
-effort** (effort 1 = one click or one line, 2 = a small edit, 3 = a decision or a
-new file). Each card says what full marks means, how to get there, how many
-one-click fixes it has, and what the overall score would be with that rule
+effort** (effort 1 = one line, 2 = a small edit, 3 = a decision or a
+new file). Each card says what full marks means, how to get there, and what the overall score would be with that rule
 cleared. The Assess page shows the top three and folds the rest.
 
 ### What changed since the last check
 
-The app keeps the previous assessment of each root in memory. Re-checking -
-after a one-click fix, or after you edited files by hand - shows the score
+The app keeps the previous assessment of each root in memory. Re-checking after
+an edit shows the score
 before and after, the findings fixed, the findings new, and the graph nodes added
 or removed. Nothing is written into the repository. In CI, `--since` does the
 same with a saved JSON file.
@@ -396,7 +403,7 @@ behalf; in the app there is no model in the loop at all, so the human typing
 it *is* the gate rather than a proxy for it.
 
 **SOFT** - the `guard-main-commit`, `check-commit-msg` and `protect-adr` hooks,
-the `ai-governance` rule, and **every** agent seat (by category, not by name: the
+the `ai-governance` and `ci` rules, and **every** agent seat (by category, not by name: the
 orchestrator's routing table still lists it). Refused until the
 operation carries `confirm_soft: true`; the app asks for that explicitly. A HARD
 seat needs both flags, because it is in both tiers.
@@ -547,7 +554,7 @@ remember that choice separately.
 ```
 cargo test --workspace --locked   # scanner fixtures, determinism, golden CLI output,
                                   # toggle round trips, step parser, the orchestrator-kit fixture
-cargo build --release
+cargo build --release -p harness-view -p harness-view-app
 ```
 
 Dependencies are deliberately small and auditable; the full list with licences

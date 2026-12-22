@@ -39,7 +39,7 @@ Safety tiers the script enforces (do not try to route around them):
   `agent-guardrails`, `review-changes`, `spec-lock`): the script exits 2 unless
   `--confirm "disable <name>"` carries that exact phrase. Relay the phrase ONLY if the user typed it themselves in this conversation - never
   compose it for them, never paraphrase it into the flag.
-- **SOFT** (`guard-main-commit`, `check-commit-msg`, `protect-adr`, `ai-governance`): pass
+- **SOFT** (`guard-main-commit`, `check-commit-msg`, `protect-adr`, `ai-governance`, `ci`): pass
   `--yes` only after the user explicitly confirmed.
 {{^IF_PLUGIN}}- **Agents** park like anything else, but every seat is at least SOFT - the `AGENTS.md`
   routing table still lists it, so a parked seat leaves a dispatch pointing at nothing. Fix the

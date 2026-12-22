@@ -27,7 +27,9 @@ compared byte for byte (`check_graph_parity.py`, `--since` reports, the generate
    change to an output is a schema decision with its own changelog entry, not a side effect.
 4. `harness-view serve` and a bare `harness-view` no longer start anything. Both print one line to
    stderr - `serve` was removed in 2.0.0, start `harness-view-app` - and exit 2. A removed command
-   that fails with a generic usage text would read as a broken install.
+   that fails with a generic usage text would read as a broken install. One exception, on Windows:
+   a bare `harness-view` that is alone in its console was double-clicked, and starts the
+   `harness-view-app` beside it, because the line would vanish with the console.
 5. Double-click now belongs to `harness-view-app`, a GUI-subsystem executable on Windows. Started
    with no repository it opens the picker; `harness-view-app <path>` opens that repository.
 6. What the page did moves as follows: Flow and Graph to the Harness page, Assess and the rubric to

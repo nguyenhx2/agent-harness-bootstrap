@@ -75,12 +75,16 @@ fn reflow(text: &str) -> String {
     out.join("\n")
 }
 
+/// The line that ends the release notes in a release body (scripts/release_notes.py writes it; the
+/// page hides it). Below it are the table of downloads and links, which are for the page only.
+pub const NOTES_END: &str = "<!-- end of notes -->";
+
 /// Release notes are Markdown written by the release script. They are shown as plain text; only
 /// `#` headings are lifted out so the blocks read as sections, and hard-wrapped lines are joined.
 pub fn split_notes(notes: &str) -> Vec<Note> {
     let mut out: Vec<Note> = Vec::new();
     let mut cur = Note { heading: String::new(), text: String::new() };
-    for line in notes.lines() {
+    for line in notes.lines().take_while(|l| l.trim() != NOTES_END) {
         if let Some(h) = line.trim_start().strip_prefix('#') {
             if !cur.heading.is_empty() || !cur.text.trim().is_empty() {
                 out.push(cur);
@@ -133,6 +137,8 @@ pub struct View {
     pub replaces: Vec<String>,
     /// The kept previous version; empty when there is nothing to roll back to.
     pub previous: String,
+    /// Going back would install a withdrawn version: one sentence saying so, else empty.
+    pub previous_note: String,
     pub can_check: bool,
     pub download_page: String,
     /// Settings: automatic checks.
@@ -201,6 +207,9 @@ pub fn build_view(status: Option<&Status>, config: &Config, operation_running: b
     };
     if st.can_self_update {
         v.previous = st.previous.clone();
+        if st.previous_withdrawn && !v.previous.is_empty() {
+            v.previous_note = trf("Version {} was withdrawn because of a problem.", &[&v.previous]);
+        }
     }
     match &st.phase {
         Phase::Off => {
@@ -259,7 +268,11 @@ pub fn build_view(status: Option<&Status>, config: &Config, operation_running: b
             v.kind = Kind::Installed;
             v.offer = version.clone();
             v.headline = trf("Version {} is installed.", &[version]);
-            v.detail = tr("It starts the next time you open harness-view. The version it replaced is kept for a rollback.");
+            v.detail = if v.previous.is_empty() {
+                tr("It starts the next time you open harness-view.")
+            } else {
+                tr("It starts the next time you open harness-view. The version it replaced is kept for a rollback.")
+            };
         }
         Phase::RolledBack { version } => {
             v.kind = Kind::RolledBack;
@@ -324,7 +337,7 @@ fn sample_offer(withdrawn: bool) -> Offer {
         version: "2.1.0".into(),
         notes: "## harness-view\n\n- The Activity page shows hook verdicts as they happen.\n- Maps open large code graphs clustered.\n\n## Fixes\n\n- A Japanese label on the Skills page no longer wraps inside a word.".into(),
         artifact: update::Artifact {
-            asset: "harness-view-2.1.0-x86_64-pc-windows-msvc.zip".into(),
+            asset: "harness-view-windows-x64-portable.zip".into(),
             kind: "app".into(),
             sha256: "0".repeat(64),
             size: 31_457_280,
@@ -335,7 +348,7 @@ fn sample_offer(withdrawn: bool) -> Offer {
 }
 
 fn preset(phase: Phase, can_self_update: bool, previous: &str) -> View {
-    let st = Status { phase, previous: previous.into(), can_self_update };
+    let st = Status { phase, previous: previous.into(), previous_withdrawn: false, can_self_update };
     let mut v = build_view(Some(&st), &Config::default(), false);
     // Presets never depend on the machine they are drawn on.
     v.target = "x86_64-pc-windows-msvc".into();
@@ -348,7 +361,7 @@ mod tests {
     use super::*;
 
     fn status(phase: Phase, can: bool) -> Status {
-        Status { phase, previous: "1.0.0".into(), can_self_update: can }
+        Status { phase, previous: "1.0.0".into(), previous_withdrawn: false, can_self_update: can }
     }
 
     #[test]
@@ -363,6 +376,19 @@ mod tests {
         assert!(!v.can_install && !v.install_blocked.is_empty());
         let v = build_view(Some(&status(Phase::UpToDate { latest: "1.0.0".into() }, true)), &c, false);
         assert!(!v.can_install && v.status_bar.is_empty());
+    }
+
+    #[test]
+    fn a_rollback_is_promised_only_when_a_version_is_kept_and_a_withdrawn_one_says_so() {
+        let c = Config::default();
+        let mut st = status(Phase::Installed { version: "2.1.0".into() }, true);
+        let v = build_view(Some(&st), &c, false);
+        assert!(v.detail.contains("kept for a rollback") && v.previous_note.is_empty(), "{v:?}");
+        st.previous_withdrawn = true;
+        assert!(build_view(Some(&st), &c, false).previous_note.contains("1.0.0"));
+        st.previous.clear();
+        let v = build_view(Some(&st), &c, false);
+        assert!(!v.detail.contains("rollback") && v.previous_note.is_empty(), "{v:?}");
     }
 
     #[test]
@@ -382,6 +408,15 @@ mod tests {
             n[0].text,
             "- **A long item**, wrapped in the CHANGELOG at 100 columns\n- two\n\nA paragraph over two lines.\n\n```\nas is\nhere\n```\nafter\n1. one\n2. two"
         );
+    }
+
+    #[test]
+    fn what_is_below_the_end_of_the_notes_is_not_shown() {
+        let n = split_notes(&format!("One sentence.\r\n\r\n### Added\r\n- A page\r\n\r\n{NOTES_END}\r\n\r\n## Which file do I need?\r\n| a | b |\r\n"));
+        assert_eq!(n.len(), 2, "{n:?}");
+        assert_eq!((n[1].heading.as_str(), n[1].text.as_str()), ("Added", "- A page"));
+        // Only a line of its own ends them.
+        assert_eq!(split_notes(&format!("- shows `{NOTES_END}`\n- two"))[0].text, format!("- shows `{NOTES_END}`\n- two"));
     }
 
     #[test]

@@ -7,7 +7,7 @@ use std::process::{Command, Output};
 
 const BIN: &str = env!("CARGO_BIN_EXE_hv-release");
 const V: &str = "2.0.0";
-const INSTALLER: &str = "harness-view-2.0.0-x86_64-pc-windows-msvc-setup.exe";
+const INSTALLER: &str = "harness-view-windows-x64-setup.exe";
 
 fn run(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> Output {
     let mut c = Command::new(BIN);
@@ -25,24 +25,30 @@ fn ok(o: &Output) -> bool {
     o.status.success()
 }
 
+/// The names a release carries, written out: a rename must be noticed here.
 const TARGETS: [(&str, &str); 4] = [
-    ("aarch64-apple-darwin", "tar.gz"),
-    ("x86_64-apple-darwin", "tar.gz"),
-    ("x86_64-pc-windows-msvc", "zip"),
-    ("x86_64-unknown-linux-gnu", "tar.gz"),
+    ("aarch64-apple-darwin", "harness-view-macos-apple-silicon-portable.tar.gz"),
+    ("x86_64-apple-darwin", "harness-view-macos-intel-portable.tar.gz"),
+    ("x86_64-pc-windows-msvc", "harness-view-windows-x64-portable.zip"),
+    ("x86_64-unknown-linux-gnu", "harness-view-linux-x64-portable.tar.gz"),
 ];
 
-/// An app archive the way the release job packs it: `harness-view-V-T/` holding both
-/// executables, README.md and VERSION. `names` replaces the executables' names when given.
-fn app_archive(t: &str, ext: &str, names: Option<&[&str]>) -> Vec<u8> {
-    archive_in(&format!("harness-view-{V}-{t}"), t, ext, names)
+fn asset(t: &str) -> &'static str {
+    TARGETS.iter().find(|(target, _)| *target == t).unwrap().1
+}
+
+/// An app archive the way the release job packs it: one top folder named like the archive, with
+/// both executables, README.md, VERSION and the portable marker, or with `names` instead.
+fn app_archive(t: &str, names: Option<&[&str]>) -> Vec<u8> {
+    let (top, ext) = asset(t).split_once('.').unwrap();
+    archive_in(top, t, ext, names)
 }
 
 fn archive_in(top: &str, t: &str, ext: &str, names: Option<&[&str]>) -> Vec<u8> {
     use std::io::Write;
     let x = if t.contains("windows") { ".exe" } else { "" };
     let exes = [format!("harness-view{x}"), format!("harness-view-app{x}")];
-    let default: Vec<&str> = exes.iter().map(String::as_str).chain(["README.md", "VERSION"]).collect();
+    let default: Vec<&str> = exes.iter().map(String::as_str).chain(["README.md", "VERSION", "harness-view.portable"]).collect();
     let files: Vec<String> = names.unwrap_or(&default).iter().map(|n| format!("{top}/{n}")).collect();
     if ext == "zip" {
         let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
@@ -57,42 +63,21 @@ fn archive_in(top: &str, t: &str, ext: &str, names: Option<&[&str]>) -> Vec<u8> 
         for f in &files {
             let mut h = tar::Header::new_gnu();
             h.set_size(f.len() as u64);
-            h.set_mode(0o755);
+            h.set_mode(if f.contains("/harness-view") && !f.ends_with(".portable") { 0o755 } else { 0o644 });
             b.append_data(&mut h, f, f.as_bytes()).unwrap();
         }
         b.into_inner().unwrap().finish().unwrap()
     }
 }
 
-fn asset(t: &str, ext: &str) -> String {
-    format!("harness-view-{V}-{t}.{ext}")
-}
-
-fn portable_asset(t: &str, ext: &str) -> String {
-    format!("harness-view-{V}-{t}-portable.{ext}")
-}
-
-/// The portable archive: the app's files and the marker, unless `marker` is false.
-fn portable_archive(t: &str, ext: &str, marker: bool) -> Vec<u8> {
-    let x = if t.contains("windows") { ".exe" } else { "" };
-    let (cli, app) = (format!("harness-view{x}"), format!("harness-view-app{x}"));
-    let mut names = vec![cli.as_str(), app.as_str(), "VERSION"];
-    if marker {
-        names.push("harness-view.portable");
-    }
-    archive_in(&format!("harness-view-{V}-{t}-portable"), t, ext, Some(&names))
-}
-
 /// A release folder with every download the release job publishes.
 fn release(dir: &Path) {
     std::fs::create_dir_all(dir).unwrap();
-    for (t, ext) in TARGETS {
-        std::fs::write(dir.join(asset(t, ext)), app_archive(t, ext, None)).unwrap();
-        std::fs::write(dir.join(portable_asset(t, ext)), portable_archive(t, ext, true)).unwrap();
+    for (t, name) in TARGETS {
+        std::fs::write(dir.join(name), app_archive(t, None)).unwrap();
     }
     std::fs::write(dir.join(INSTALLER), "setup").unwrap();
     for s in ["harness-bootstrap", "spec-builder", "agent-harness-bootstrap"] {
-        std::fs::write(dir.join(format!("{s}-v{V}.zip")), format!("skill {s}")).unwrap();
         std::fs::write(dir.join(format!("{s}.zip")), format!("skill {s}")).unwrap();
     }
 }
@@ -135,7 +120,7 @@ fn verify_accepts_what_manifest_and_sign_wrote_and_nothing_else() {
     assert!(!ok(&run(&root, &["sign", ms], &[("MINISIGN_SECRET_KEY", sk.as_str()), ("MINISIGN_PASSWORD", "wrong")])));
 
     // An archive that changed after the manifest was written.
-    let win = rel.join(format!("harness-view-{V}-x86_64-pc-windows-msvc.zip"));
+    let win = rel.join(asset("x86_64-pc-windows-msvc"));
     let good_win = std::fs::read(&win).unwrap();
     std::fs::write(&win, "changed").unwrap();
     assert!(!verify(&[]), "verify accepted a changed archive");
@@ -154,7 +139,7 @@ fn verify_accepts_what_manifest_and_sign_wrote_and_nothing_else() {
     assert!(!ok(&run(&root, &["verify", ms, "--key", other], &[])), "verify accepted another key");
 
     // A release with a target missing gets no manifest.
-    std::fs::remove_file(rel.join(format!("harness-view-{V}-x86_64-apple-darwin.tar.gz"))).unwrap();
+    std::fs::remove_file(rel.join(asset("x86_64-apple-darwin"))).unwrap();
     assert!(!ok(&run(&root, &["manifest", "--version", V, "--dir", rel.to_str().unwrap(), "-o", "m2.json"], &[])));
     assert!(!root.join("m2.json").exists());
     let _ = std::fs::remove_dir_all(&root);
@@ -173,15 +158,15 @@ fn verify_runs_the_clients_entry_rules_on_every_app_archive() {
     let sk = std::fs::read_to_string(root.join("key")).unwrap();
     let pk = std::fs::read_to_string(root.join("key.pub")).unwrap().lines().nth(1).unwrap().trim().to_string();
     let signing = [("MINISIGN_SECRET_KEY", sk.as_str()), ("MINISIGN_PASSWORD", "test password")];
-    let cases: [(&str, &str, &[&str]); 3] = [
-        ("x86_64-pc-windows-msvc", "zip", &["harness-view.exe", "README.md", "VERSION"]),
-        ("x86_64-unknown-linux-gnu", "tar.gz", &["harness-view", "README.md", "VERSION"]),
-        ("aarch64-apple-darwin", "tar.gz", &["harness-view", "harness-view-app", "._harness-view", "VERSION"]),
+    let cases: [(&str, &[&str]); 3] = [
+        ("x86_64-pc-windows-msvc", &["harness-view.exe", "README.md", "VERSION"]),
+        ("x86_64-unknown-linux-gnu", &["harness-view", "README.md", "VERSION"]),
+        ("aarch64-apple-darwin", &["harness-view", "harness-view-app", "._harness-view", "VERSION"]),
     ];
-    for (i, (t, ext, names)) in cases.iter().enumerate() {
+    for (i, (t, names)) in cases.iter().enumerate() {
         let rel = root.join(format!("rel{i}"));
         release(&rel);
-        std::fs::write(rel.join(asset(t, ext)), app_archive(t, ext, Some(names))).unwrap();
+        std::fs::write(rel.join(asset(t)), app_archive(t, Some(names))).unwrap();
         let m = root.join(format!("m{i}.json"));
         let ms = m.to_str().unwrap();
         assert!(ok(&run(&root, &["manifest", "--version", V, "--dir", rel.to_str().unwrap(), "-o", ms], &[])));
@@ -218,7 +203,42 @@ fn a_withdrawn_list_that_drops_an_entry_is_refused() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// Every download is in the manifest, or there is none: a missing installer or portable archive,
+/// The client ignores a kind it does not know, so the release side is where a typo must stop:
+/// such a manifest is not signed, and one that is signed anyway does not verify.
+#[test]
+fn a_kind_this_version_does_not_know_is_not_signed_and_does_not_verify() {
+    let root = std::env::temp_dir().join(format!("hv-release-kind-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let pw = [("MINISIGN_PASSWORD", "test password")];
+    assert!(ok(&run(&root, &["keygen", "--out", "key"], &pw)));
+    let sk = std::fs::read_to_string(root.join("key")).unwrap();
+    let pk = std::fs::read_to_string(root.join("key.pub")).unwrap().lines().nth(1).unwrap().trim().to_string();
+    let signing = [("MINISIGN_SECRET_KEY", sk.as_str()), ("MINISIGN_PASSWORD", "test password")];
+    let text = |kind: &str| {
+        format!(
+            r#"{{"artifacts": [{{"asset": "a.zip", "kind": "{kind}", "sha256": "{}", "size": 1, "target": "any"}}], "schema": 1, "version": "{V}", "withdrawn": []}}"#,
+            "a".repeat(64)
+        )
+    };
+    let refused = |o: &Output| {
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(!o.status.success() && err.contains("\"ap\" is not a kind"), "{err}");
+    };
+    std::fs::write(root.join("m.json"), text("app")).unwrap();
+    assert!(ok(&run(&root, &["sign", "m.json"], &signing)));
+    assert!(ok(&run(&root, &["verify", "m.json", "--key", &pk], &[])));
+    std::fs::write(root.join("m.json"), text("ap")).unwrap();
+    refused(&run(&root, &["sign", "m.json"], &signing));
+    // Signed by another tool: verify refuses it on its own.
+    let sk = minisign::SecretKeyBox::from_string(sk.trim()).unwrap().into_secret_key(Some("test password".into())).unwrap();
+    let sig = minisign::sign(None, &sk, std::io::Cursor::new(text("ap")), Some("t"), Some("t")).unwrap();
+    std::fs::write(root.join("m.json.minisig"), sig.into_string()).unwrap();
+    refused(&run(&root, &["verify", "m.json", "--key", &pk], &[]));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Every download is in the manifest, or there is none: a missing installer or archive,
 /// and a file the tool does not know, each stop it.
 #[test]
 fn the_manifest_lists_every_download_and_refuses_an_unknown_file() {
@@ -237,7 +257,7 @@ fn the_manifest_lists_every_download_and_refuses_an_unknown_file() {
         let n = e.unwrap().file_name().to_string_lossy().into_owned();
         assert!(text.contains(&format!("\"asset\": \"{n}\"")), "{n} is not in the manifest");
     }
-    for gone in [INSTALLER.to_string(), portable_asset("aarch64-apple-darwin", "tar.gz"), "spec-builder.zip".into()] {
+    for gone in [INSTALLER.to_string(), asset("aarch64-apple-darwin").to_string(), "spec-builder.zip".into()] {
         let kept = std::fs::read(rel.join(&gone)).unwrap();
         std::fs::remove_file(rel.join(&gone)).unwrap();
         let (good, err) = write();
@@ -250,10 +270,9 @@ fn the_manifest_lists_every_download_and_refuses_an_unknown_file() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// A portable archive without its marker is an ordinary copy under a misleading name, and an app
-/// archive with the marker would turn installed copies portable.
+/// An archive without the marker is an ordinary copy under a name that says portable.
 #[test]
-fn verify_requires_the_marker_in_the_portable_archive_and_only_there() {
+fn verify_requires_the_marker_in_every_app_archive() {
     let root = std::env::temp_dir().join(format!("hv-release-portable-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
@@ -262,19 +281,12 @@ fn verify_requires_the_marker_in_the_portable_archive_and_only_there() {
     let sk = std::fs::read_to_string(root.join("key")).unwrap();
     let pk = std::fs::read_to_string(root.join("key.pub")).unwrap().lines().nth(1).unwrap().trim().to_string();
     let signing = [("MINISIGN_SECRET_KEY", sk.as_str()), ("MINISIGN_PASSWORD", "test password")];
-    let (t, ext) = ("x86_64-unknown-linux-gnu", "tar.gz");
-    let marked = app_archive(t, ext, Some(&["harness-view", "harness-view-app", "harness-view.portable"]));
-    for (i, (name, bytes, want)) in [
-        (portable_asset(t, ext), portable_archive(t, ext, true), ""),
-        (portable_asset(t, ext), portable_archive(t, ext, false), "not a portable archive"),
-        (asset(t, ext), marked, "the updater would refuse it"),
-    ]
-    .into_iter()
-    .enumerate()
-    {
+    let t = "x86_64-unknown-linux-gnu";
+    let bare = app_archive(t, Some(&["harness-view", "harness-view-app", "VERSION"]));
+    for (i, (bytes, want)) in [(app_archive(t, None), ""), (bare, "not a portable archive")].into_iter().enumerate() {
         let rel = root.join(format!("rel{i}"));
         release(&rel);
-        std::fs::write(rel.join(&name), bytes).unwrap();
+        std::fs::write(rel.join(asset(t)), bytes).unwrap();
         let m = root.join(format!("m{i}.json"));
         let ms = m.to_str().unwrap();
         assert!(ok(&run(&root, &["manifest", "--version", V, "--dir", rel.to_str().unwrap(), "-o", ms], &[])));

@@ -147,7 +147,7 @@ Standard は合意済みの FR に基準を 1 つ追加、Guarded は新しい F
 ### 問い 7. 「出来上がると確認しきれず、採点も曖昧」 - スライド 16
 
 `harness-view assess` は素朴なルールエンジンで、アプリでも CI でも同じものが動きます。
-重み x 件数 / 手間で並ぶ作業リスト、ワンクリック修正、前回からの変化、そして 6 カテゴリ (Safety、
+重み x 件数 / 手間で並ぶ作業リスト、指摘から該当ノードへの移動、前回からの変化、そして 6 カテゴリ (Safety、
 Cost control、Traceability、Board health、Docs quality、Contract) の公開ルーブリック
 (`tools/harness-view/RUBRIC.ja.md`)。スクリーンショットは実在のハーネスです。ノード 219、エッジ 655、
 採点は 98/100。
@@ -221,7 +221,7 @@ Codex は `apply_patch` で編集するので ADR ガードはベストエフォ
 
 | 指標 | 前 | 後 | 変化 |
 |---|---:|---:|---:|
-| Read path (bytes pulled into context) - コンテキストに読み込むバイト数 | 234,196 | 170,735 | -27% |
+| Read path (bytes pulled into context) - コンテキストに読み込むバイト数 | 234,196 | 170,873 | -27% |
 | Read path (files read) - 読むファイル数 | 24 | 13 | -46% |
 | Write path (bytes the model must author) - モデルが書くべきバイト数 | 95,064 | 9,456 | -90% |
 

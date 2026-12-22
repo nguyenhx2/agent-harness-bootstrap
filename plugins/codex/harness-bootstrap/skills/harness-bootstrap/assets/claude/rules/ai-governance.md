@@ -51,5 +51,5 @@ A regression on the safety slice blocks the rollout, whatever the average score 
    redeploying. It is the only evidence, and a redeploy destroys it.
 3. Notify {{INCIDENT_CONTACT}}. If personal data was exposed it is a privacy incident and follows the
    org's breach process, not this file.
-4. Register a task, root-cause it ({{#IF_TEAM_PACK}}`debugger`{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}the `debug` skill{{/IF_TEAM_PACK}}), and add the case to the eval set. An incident that
+4. Register a task, root-cause it ({{#IF_TEAM_PACK}}`debugger`{{/IF_TEAM_PACK}}{{^IF_TEAM_PACK}}the `root-cause` skill{{/IF_TEAM_PACK}}), and add the case to the eval set. An incident that
    does not become a permanent eval case happens again.

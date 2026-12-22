@@ -20,7 +20,7 @@ now, with Windows code signing and Apple notarisation later.
    ```json
    {
      "artifacts": [
-       {"asset": "harness-view-<version>-<target>.zip", "kind": "app",
+       {"asset": "harness-view-<system>-portable.zip", "kind": "app",
         "sha256": "<hex digest>", "size": "<bytes, as a number>", "target": "<target triple>"}
      ],
      "schema": 1,
@@ -32,9 +32,11 @@ now, with Windows code signing and Apple notarisation later.
    Keys and artifacts are sorted and there is no timestamp. `kind` is `app` (one archive per target
    with both binaries) or `skill` (a skill zip, with `target` set to `any`). `withdrawn` is
    cumulative.
-2. The manifest is signed in CI with a minisign key held as a repository secret. The public key is
+2. The manifest is signed in CI with a minisign key held as an environment secret of
+   `release-signing`, which only a `v*` tag can deploy to and a reviewer must approve (never a
+   repository secret, which every job could read). The public key is
    compiled into `hv-core` as a list of at most two keys (current and next), so a key can be
-   rotated by one release that both keys accept.
+   replaced without stranding the copies that already know the next one.
 3. **Order of checks, each fatal:**
    1. HTTPS to an allowed host only: `api.github.com`, `github.com` and GitHub's release CDN hosts.
    2. Manifest and signature are each no larger than 256 KiB.
@@ -44,8 +46,9 @@ now, with Windows code signing and Apple notarisation later.
    6. An artifact exists for this target.
    7. The download goes to a newly created file; its size equals the manifest's and its streamed
       SHA-256 equals the manifest's.
-   8. The archive holds only the expected file names, with no path component.
-4. GitHub's own asset digest, `.sha256` side files and markers in release notes are not consulted.
+   8. The archive holds only the expected file names, with no path component (what is done with a
+      name this version does not know is under "Forward compatibility").
+4. GitHub's own asset digest, `SHA256SUMS` and markers in release notes are not consulted.
 5. **Apply:** unpack to a staging folder; run the staged `harness-view --version` and require the
    exact expected line; rename each installed executable aside into `update/previous/<version>/`
    and move the new one in; on any failure put the old ones back. The previous version is kept for
@@ -65,12 +68,43 @@ now, with Windows code signing and Apple notarisation later.
 ## Consequences
 
 - A compromised release page, CDN or network cannot install anything without the signing key.
-- Losing the key means shipping a release by hand that old copies cannot verify. The second pinned
-  key is the planned way out and must be generated and stored offline before 2.0.0 ships.
+- Losing the key strands every copy that pins only that key: nothing it can verify will ever be
+  signed again, and it has to be updated by hand. The second key is the way out only for copies
+  built with it, so it is pinned before the first can be lost, from 2.0.0 on
+  (`docs/RELEASING.md`, "The signing key").
 - The first signed release is 2.0.0. 1.x binaries have no updater, so nothing has to be migrated.
 - Until code signing lands, Windows SmartScreen and macOS Gatekeeper still warn on first run. The
   signature here protects updates, not the first download; the README says how to verify by hand.
 - The verify-and-swap path gets one independent security review before 2.0.0 (#54).
+
+## Forward compatibility (frozen with 2.0.0)
+
+A published client cannot be changed, so what 2.0.0 accepts limits every later release for as long
+as 2.0 copies should still update themselves. The rules of that client:
+
+- **Manifest.** `schema` stays 1. An entry of an unknown `kind` is ignored, as is a field it does
+  not know; every entry, known or not, still needs a plain file name, a lower-case SHA-256, a size
+  and a target of letters, digits, `_` and `-`. Nothing may be removed or renamed. The release side
+  is stricter: `hv-release` refuses a kind its own version does not know, so a typo cannot ship.
+- **App archive.** Any plain name, found by its kind and target, `.zip` (stored or deflated) or `.tar.gz`, with
+  both executables under their 2.0.0 names, flat in one top folder named like the archive. An unknown plain file in that
+  folder is skipped: never written, and named in the log. The copy after that update lacks the file
+  until its next update, so the new version must run without it.
+- **The portable marker** `harness-view.portable` is skipped the same way, and is optional.
+- **What still refuses.** An absolute path, `..`, a folder, a link, a device, a duplicate, a hidden
+  name, another spelling of a known name or of the marker, and the size limits. An unknown
+  program or library (`.exe`, `.dll`, `.so*`, `.dylib`, `.sys`, `.bat`, `.cmd`, `.ps1`, `.sh`, or a
+  Unix execute bit) refuses too, and tells the user to download the new version by hand: skipping
+  it would install a program that does not start.
+- **The staged check.** `harness-view --version` prints `harness-view <version>` first and exits.
+
+`scripts/client_2_0.py` is a frozen copy of the first three points. `check_release_assets.py` runs
+it on the assembled files, in the dry run and before publishing, so a release that would strand 2.0
+copies fails there even when the current client accepts it. The Rust client and the copy are tested
+with one table, `tests/update-client-2.0.json`. Neither is edited to let a release through. A change
+2.0 cannot take (another schema, a new library, another layout) needs a last release in the old form
+that brings a client able to read the new one, or the decision, in the release notes, that 2.0
+copies are updated by hand.
 
 ## Note (slice C1, 2026-12-22): how it was built
 
@@ -80,10 +114,11 @@ now, with Windows code signing and Apple notarisation later.
   line, the swap, rollback) and `mod.rs` (`Updater`: checks 5 to 7 and the order). The table at the
   top of `mod.rs` maps each check to its code. `Updater::install` repeats every check from the
   start; nothing an earlier check showed is trusted at install time.
-- **Keys.** `update/keys.txt` holds the pinned public keys, one per line. It is empty until the
-  maintainer creates the release key (`docs/RELEASING.md`, "The signing key"); with no key every
-  update is refused and the release job's `hv-release verify` step fails. The secret key reaches
-  CI as the repository secrets `MINISIGN_SECRET_KEY` and `MINISIGN_PASSWORD`.
+- **Keys.** `update/keys.txt` holds the pinned public keys, one per line: the one
+  that signs the releases and the one that will replace it (`docs/RELEASING.md`, "The signing
+  key"). Without a key every update would be refused, and the release job's `hv-release verify`
+  step would fail. The secret key reaches
+  CI as the environment secrets `MINISIGN_SECRET_KEY` and `MINISIGN_PASSWORD` of `release-signing`.
 - **Signing needs a second crate.** `minisign-verify` only verifies, so `hv-release` and the tests
   sign with the `minisign` crate (same author). It is a dependency of `hv-release` and a
   dev-dependency of `hv-core` and the CLI; neither shipped executable links it. Only Ed25519 keys
@@ -91,7 +126,8 @@ now, with Windows code signing and Apple notarisation later.
 - **Archive layout (deviation from point 3.8).** An entry is accepted as `NAME` or as
   `<archive name without extension>/NAME`, the one top folder the 1.x release step packs, with
   `NAME` from a fixed list (both executables, `README.md`, `SCHEMA.md`, `LICENSE`, `THIRD-PARTY.md`,
-  `VERSION`). Anything else, including another folder, `..`, a link or a duplicate, is refused.
+  `VERSION`). Another folder, `..`, a link or a duplicate is refused; an unknown plain file is
+  skipped ("Forward compatibility" above).
   Both executables must be present, so an archive without `harness-view-app` (every 1.x archive) is
   never installed. The macOS bundle and the AppImage are not self-updated yet: such a copy is
   pointed at the download page until slice F1 settles their layout.
@@ -108,11 +144,11 @@ now, with Windows code signing and Apple notarisation later.
 
 ## Note (slice F1, 2026-12-22): more kinds in the manifest
 
-Point 1 names two kinds. There are five: `app` and `skill`, which the client installs, and
-`portable`, `installer` and `bundle`, which it never does; they are listed so that every published
-download has a signed digest to check by hand. The app archive for a target is still the only thing
-an update installs, and check 8 refuses the portable marker in it (ADR 0010 point 11). In a portable
-copy the updater's work folder (`state.json`, `update.lock`) is in `harness-view-data/update/`.
+Point 1 names two kinds. There are four: `app` and `skill`, which the client installs, and
+`installer` and `bundle`, which it never does; they are listed so that every published download has a
+signed digest to check by hand. The app archive for a target is still the only thing an update
+installs. It carries the portable marker, which check 8 skips (ADR 0010 point 11). In a portable
+copy the updater's work folder (`state.json`) is in `harness-view-data/update/`.
 
 ## Note (slice C2, 2026-12-22): skills
 
@@ -170,7 +206,7 @@ A review of the C1 implementation found seven problems. What was done about each
   stage; `state.previous` names a folder only when it is `X.Y.Z`.
 - **Archive tests.** Symlink, hardlink, device, FIFO, duplicate, case-colliding and `._` entries
   each have a test; duplicates are now refused by name, case-insensitively.
-- **Interrupted swaps.** An orphaned `.<name>.hv-old` whose new file is missing is put back at the
+- **Interrupted swaps** (replaced by the design review note below). An orphaned `.<name>.hv-old` whose new file is missing is put back at the
   next start, not deleted; a file that cannot be put back is named in the error; `update.lock` (a
   system file lock, so a crash never leaves it held) keeps the CLI and the app from updating one
   copy at once.
@@ -183,12 +219,46 @@ A review of the C1 implementation found seven problems. What was done about each
   copy), and installs that version. Deleting the withdrawn assets narrows this to copies of those
   files kept elsewhere; closing it needs an expiring signature (a signed "latest" statement with a
   date), which minisign's trusted comment could carry in a later schema.
-- **The user's own data folder.** The digests of the kept copies, the newest version seen and the
-  withdrawn list live in `state.json` in the user's data folder, which a process of that user can
-  rewrite. For the digests that buys a refused rollback at most: the files they describe sit in
-  the install folder, and an elevated run installs only what it read from there. For the newest
-  version and the withdrawn list it means a process of the same user can reset replay protection;
-  such a process can replace a user-writable install's executables directly anyway, and a
-  protected install's update still needs a validly signed release.
-- **The lock** lives in the user's data folder too: a process of the same user can hold it and
-  block updates (`Busy`). That denies an update; it installs nothing.
+- **The user's own data folder.** The newest version seen and the withdrawn list live in
+  `state.json` in the user's data folder, which a process of that user can rewrite, and so reset
+  replay protection. Such a process can replace a user-writable install's executables directly
+  anyway, and a protected install's update still needs a validly signed release.
+- **The lock** can be held by any process that can write the install folder, which blocks updates
+  (`Busy`). That denies an update; it installs nothing.
+
+## Note (design review, 2026-12-22): one copy, several processes, any crash
+
+- **What belongs to the copy lives with the copy.** The lock (`.hv-update.lock`) and the record of
+  the rollback copy (`.hv-previous/kept.json`: the version and the SHA-256 of each file) are in the
+  install folder. In the data folder they followed the user, so two data folders used with one
+  install (`HV_HOME`, two accounts) did not exclude each other and disagreed about the rollback.
+  `state.json` stays in the data folder: it holds only what this user's checks have seen.
+- **Everything is read again under the lock.** The app can stay open while
+  `harness-view update --apply` replaces it. An install asks the installed `harness-view` for its
+  version, not the running process; when that is already the offered version it is reported as
+  installed and nothing is swapped, since installing it over itself would make it its own rollback.
+  A rollback goes only to the version the user was shown. `state.json` is merged with what is on
+  disk at every save: the newest version seen and the withdrawn list only ever grow.
+- **A swap is all or nothing across a crash.** `.hv-swap` is written before the first rename and
+  removed after the last. A start that finds it puts every old file back and removes the added
+  ones, so a new command line never stays beside an old app. The files are swapped one at a time, so
+  at least one executable is always there to be started, and the copy is recognised while the other
+  exists only as `.<name>.hv-old`. A test stops the swap, the keeping and the repair at every step.
+- **One rollback copy.** Once the replaced version is recorded, every other version under
+  `.hv-previous` is deleted.
+
+## Note (release page, 2026-12-22, H39): names, and the notes in the dialog
+
+Decided before 2.0.0 was published, so no copy exists that follows the older rule.
+
+- **Names are for people and carry no version** (`scripts/release_files.py`). The client never reads
+  meaning from one: it finds the app archive by kind and target, and a skill of its own version as
+  `<skill>.zip`. A later release may rename an app archive; 2.0 copies still find it.
+- **The marker is skipped, not refused.** The archive is also the portable download. Refusing the marker
+  kept an update from turning an installed copy portable; never writing it keeps the same promise. It
+  is not among the names the swap installs, and a link, a folder, a duplicate, another spelling or an
+  executable of that name still refuses. `update_test.rs` updates both kinds of copy from an archive with
+  the marker.
+- **The notes in the dialog** are the release body from GitHub's API, unsigned text shown as plain text;
+  the manifest carries none. The dialog shows what is above the line `<!-- end of notes -->`, and the
+  whole body when there is no such line. Nothing is decided from it.

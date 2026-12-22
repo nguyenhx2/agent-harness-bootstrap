@@ -235,8 +235,8 @@ set (not asked one by one); echo the resulting roster afterwards:
   adds `strategist` + `researcher` and `history-tracker`).
 - **Role granularity** (code only) - One merged `reviewer` (Recommended, no flag) / Split reviewers
   (flag `split_review`: `code-reviewer` + `security-reviewer`, two dispatches per review).
-- **Team pack** - No (Recommended) / Yes (flag `team_pack`). With it the review gate is split unless
-  `solo_review` is set, and dev agents are instantiated per domain.
+- **Team pack** - No (Recommended) / Yes (flag `team_pack`). It adds seats and leaves the review
+  gate as it is; dev agents are instantiated per domain.
 - **Merging** (only with the pack) - The human merges (Recommended) / A delegated `merge-manager`
   (flag `merge_gate`, refused without `team_pack`: a steady stream of parallel PRs, with the strict
   gate in `roster-detail.md`).
@@ -401,7 +401,7 @@ variable or flag; the remaining variables come from the analysis.
 | 12b pipeline and gates (code repos; default No) | flag `ci`, plus `ci_github` or `ci_gitlab` for the CI rendering; `{{GITLEAKS_VERSION}}` and `{{SEMGREP_VERSION}}` by the currency rule in [`gate-presets.md`](gate-presets.md), never from memory |
 | 12b-f stacks | flags `ci_ts`, `ci_py`, `ci_go`, `ci_rust`; per chosen stack its folder `{{CI_TS_DIR}}`, `{{CI_PY_DIR}}`, `{{CI_GO_DIR}}`, `{{CI_RUST_DIR}}` (`.` for the root), and `{{CI_TS_INSTALL}}` (`npm ci`) or `{{CI_PY_INSTALL}}` (e.g. `python -m pip install -e ".[dev]"`) for the CI install step |
 | 12b-d manual deploy workflow | flag `ci_deploy` (needs `ci_github` and a set `{{DEPLOY_CMD}}`); with it the harness denies `gh workflow run`, or asks under `deploy_ask` |
-| roster shape (asked with the preset step) | flags `long`, `split_review`, `team_pack`, `solo_review` and `merge_gate` (both only useful with the pack); priority answer steers Q16; `{{AGENT_ROSTER_TABLE}}` (the confirmed roster, rendered as the AGENTS.md table; the scaffolder leaves out a shipped seat the flags do not install) |
+| roster shape (asked with the preset step) | flags `long`, `split_review`, `team_pack` and `merge_gate` (needs the pack); priority answer steers Q16; `{{AGENT_ROSTER_TABLE}}` (the confirmed roster, rendered as the AGENTS.md table; the scaffolder leaves out a shipped seat the flags do not install) |
 | 13 testing choice + frameworks + commands | flags `unit`, `e2e`, `tests`; `{{UNIT_FRAMEWORK}}`, `{{E2E_FRAMEWORK}}`, `{{TEST_CMD}}`, `{{LINT_CMD}}`, `{{BUILD_CMD}}`, `{{TEST_GLOBS}}` (framework vars only for selected kinds; unselected take `-`) |
 | 14 methodology | flags `tdd`/`ddd`/`light` - `ddd` ships `rules/ddd.md` plus the bounded-context blocks in `/implement-fr` and the dev agents; `tdd` ships NO file, only the tests-first blocks in `testing.md`, `00-overview.md`, `/implement-fr`, `qa-test`, `AGENTS.md` |
 | 15 data sensitivity + compliance regime + lifecycle + AI product | `{{PII_OR_DATA}}`; flag `ai`; regime/lifecycle - no var, into `security-privacy.md` or `known-issues.md` |
@@ -429,7 +429,7 @@ Flags are exactly: `purpose_code`, `purpose_research`, `purpose_strategy`, `purp
 `deploy_ask`, `long`, `team_pack`, `split_review`, `solo_review`, `merge_gate`,
 `hooks_strict`, `terse`, `rtk`, `pr_cli`, `gh_sync`, `gh_sync_ci`, `ci`, `ci_github`, `ci_gitlab`, `ci_deploy`, `ci_ts`, `ci_py`, `ci_go`, `ci_rust`,
 `target_cursor`, `target_codex`, `mixed_os`, and exactly one of `windows`/`posix`. `checker` is
-derived, never written.
+derived, never written. `solo_review` does nothing: it is accepted for `vars.json` files from before 2.0.
 `ddd` is the default methodology; `tdd` is opt-in and `light` replaces both - never assumed. `tests`
 is derived: set it whenever `unit` or `e2e` is set, never alone.
 
