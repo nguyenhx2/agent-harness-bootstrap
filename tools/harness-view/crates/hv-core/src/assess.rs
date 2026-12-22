@@ -30,7 +30,7 @@ use crate::rubric::{self, Applies};
 
 /// Rules that load in every session by design. SKILL.md names exactly these six;
 /// any OTHER rule without `paths:` is a permanent context tax on every agent.
-const ALWAYS_ON_RULES: &[&str] = &[
+pub const ALWAYS_ON_RULES: &[&str] = &[
     "00-overview",
     "agent-guardrails",
     "ai-governance",
@@ -134,6 +134,8 @@ impl Finding {
             "title": t(0), "title_ja": t(1),
             "why": w(0), "why_ja": w(1),
             "fix": fx(0), "fix_ja": fx(1),
+            "name": self.name,
+            "extra": self.extra,
             "node": self.node,
             "file": self.file,
             "line": self.line,
@@ -1008,29 +1010,54 @@ fn not_applicable(c: &Ctx) -> Vec<&'static str> {
     out
 }
 
-fn category_score(findings: &[&Finding], cat: &str) -> u32 {
-    let penalty: u32 = findings.iter().filter(|f| f.rule().category == cat).map(|f| f.rule().sev.weight()).sum();
+fn category_score(rules: &[&rubric::Rule], cat: &str) -> u32 {
+    let penalty: u32 = rules.iter().filter(|r| r.category == cat).map(|r| r.sev.weight()).sum();
     100u32.saturating_sub(penalty.min(100))
 }
 
 /// A high Safety finding is open: the overall score is capped at Safety.
-fn safety_capped(findings: &[&Finding]) -> bool {
-    findings.iter().any(|f| f.rule().category == "Safety" && f.rule().sev == Sev::High)
+fn safety_capped(rules: &[&rubric::Rule]) -> bool {
+    rules.iter().any(|r| r.category == "Safety" && r.sev == Sev::High)
 }
 
-/// Overall score of a set of findings: the method in `rubric::METHOD`.
-fn overall_of(findings: &[&Finding], na: &[&str]) -> u32 {
+/// Overall score of a set of findings, given by the rule of each: the method in `rubric::METHOD`.
+fn overall_of(rules: &[&rubric::Rule], na: &[&str]) -> u32 {
     let live: Vec<u32> = rubric::CATEGORIES
         .iter()
         .filter(|(cat, _)| !na.contains(cat))
-        .map(|(cat, _)| category_score(findings, cat))
+        .map(|(cat, _)| category_score(rules, cat))
         .collect();
     let mean = live.iter().sum::<u32>().checked_div(live.len() as u32).unwrap_or(100);
-    if safety_capped(findings) {
-        mean.min(category_score(findings, "Safety"))
+    if safety_capped(rules) {
+        mean.min(category_score(rules, "Safety"))
     } else {
         mean
     }
+}
+
+/// What the overall score of `assessment` would be with the findings of these keys gone, by the
+/// same method. `None` when the value is not an assessment.
+pub fn overall_without(assessment: &Value, keys: &BTreeSet<String>) -> Option<u32> {
+    let categories = assessment.get("scores")?.get("categories")?;
+    let na: Vec<&str> = rubric::CATEGORIES
+        .iter()
+        .map(|(cat, _)| *cat)
+        .filter(|cat| categories[*cat]["applies"].as_bool() == Some(false))
+        .collect();
+    let rest: Vec<&rubric::Rule> = assessment
+        .get("findings")?
+        .as_array()?
+        .iter()
+        .filter(|f| !f["key"].as_str().is_some_and(|k| keys.contains(k)))
+        .filter_map(|f| rubric::RULES.iter().find(|r| f["rubric"].as_str() == Some(r.id)))
+        .collect();
+    Some(overall_of(&rest, &na))
+}
+
+/// The worth of fixing `count` findings of a rule: points (weight times count) for the effort. The
+/// 6 keeps efforts 1, 2 and 3 integral.
+pub fn priority(r: &rubric::Rule, count: usize) -> u32 {
+    r.sev.weight() * count as u32 * 6 / u32::from(r.effort.max(1))
 }
 
 /// Category scores with their derivation: which rules took how much, so the
@@ -1062,7 +1089,7 @@ fn scores(findings: &[Finding], na: &[&str]) -> Value {
             }),
         );
     }
-    let all: Vec<&Finding> = findings.iter().collect();
+    let all: Vec<&rubric::Rule> = findings.iter().map(Finding::rule).collect();
     json!({
         "categories": Value::Object(cats),
         "overall": overall_of(&all, na),
@@ -1075,11 +1102,10 @@ fn scores(findings: &[Finding], na: &[&str]) -> Value {
 }
 
 /// The rules to fix first. One entry per rubric rule with findings, ordered by
-/// `points * 6 / effort` (points = weight times count; 6 keeps efforts 1, 2 and
-/// 3 integral), then severity, then id. `gain` is what the overall score would
+/// `priority`, then severity, then id. `gain` is what the overall score would
 /// become with that rule's findings gone - honest about the floor at 0.
 fn worklist(findings: &[Finding], na: &[&str]) -> Value {
-    let all: Vec<&Finding> = findings.iter().collect();
+    let all: Vec<&rubric::Rule> = findings.iter().map(Finding::rule).collect();
     let now = overall_of(&all, na);
     let mut groups: BTreeMap<&str, Vec<&Finding>> = BTreeMap::new();
     for f in findings {
@@ -1092,9 +1118,9 @@ fn worklist(findings: &[Finding], na: &[&str]) -> Value {
         if points == 0 {
             continue;
         }
-        let rest: Vec<&Finding> = all.iter().copied().filter(|f| f.rule().id != id).collect();
+        let rest: Vec<&rubric::Rule> = all.iter().copied().filter(|r| r.id != id).collect();
         let after = overall_of(&rest, na);
-        let priority = points * 6 / u32::from(r.effort.max(1));
+        let priority = priority(r, fs_.len());
         let one_click = fs_.iter().filter(|f| f.action.is_some()).count();
         // One finding: its fix verbatim. Several: the fix with the subject left
         // as a placeholder, and the subjects listed beside it.
