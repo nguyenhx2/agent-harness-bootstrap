@@ -27,13 +27,18 @@ one-screen plan, and existing files are reconciled, never overwritten.
 ## Commands
 
 `/harness-update`, `/harness-tune`, `/harness-toggle`, `/agent-permissions`, `/skill-wire`,
-`/board-audit`, `/code-graph` and `/docs-graph` maintain a harness once it exists.
+`/board-audit`, `/code-graph` and `/docs-graph` maintain a harness once it exists. `/board-sync` is
+added only with the opt-in `gh_sync` flag: it compares the task board with a GitHub Project and
+changes nothing until you ask it to sync.
 
 ## What it runs, sends and fetches
 
 - **Runs:** `python` on the bundled `scripts/scaffold.py` and `scripts/port.py`, `git` to read
   history, and `bash` or PowerShell to prove that the hooks it installs fire. Both scripts use only
-  the Python standard library and write only inside the target repository.
+  the Python standard library and write only inside the target repository. The scaffolder plans,
+  validates and stages every file before it applies any, journals the apply, and
+  `scaffold.py --target <repo> --recover` puts everything back after a run that was killed part-way.
+  The Python command the scripts call is the one it finds running, written as `{{PY}}`.
 - **Sends:** nothing. There is no telemetry, no server and no MCP server.
 - **Fetches:** only through the agent's own `WebSearch`, when audit mode dates its baseline or
   `/skill-wire` looks for a skill. The hooks it installs make no network calls.

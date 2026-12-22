@@ -26,13 +26,17 @@ npx skills add nguyenhx2/agent-harness-bootstrap --skill harness-bootstrap
 ## コマンド
 
 `/harness-update`、`/harness-tune`、`/harness-toggle`、`/agent-permissions`、`/skill-wire`、
-`/board-audit`、`/code-graph`、`/docs-graph` で、できあがったハーネスを保守します。
+`/board-audit`、`/code-graph`、`/docs-graph` で、できあがったハーネスを保守します。`/board-sync` は任意の
+`gh_sync` フラグを選んだときだけ加わり、タスクボードと GitHub Project を比べて、同期を頼むまで何も変更しません。
 
 ## 実行するもの・送るもの・取りに行くもの
 
 - **実行:** 同梱の `scripts/scaffold.py` と `scripts/port.py` を `python` で、履歴を読むために `git` を、
   インストールしたフックが実際に発火することを確かめるために `bash` または PowerShell を実行します。
-  二つのスクリプトは Python 標準ライブラリだけを使い、対象リポジトリの中にだけ書き込みます。
+  二つのスクリプトは Python 標準ライブラリだけを使い、対象リポジトリの中にだけ書き込みます。スキャフォールダは
+  すべてのファイルを計画、検証、ステージングしてから適用し、適用をジャーナルに記録します。途中で強制終了された
+  実行は `scaffold.py --target <repo> --recover` で元に戻せます。スクリプトが呼ぶ Python のコマンドは、実行時に
+  見つけたものが `{{PY}}` として書かれます。
 - **送信:** ありません。テレメトリーも、サーバーも、MCP サーバーもありません。
 - **取得:** 監査モードが基準の日付を確かめるときと、`/skill-wire` がスキルを探すときに、エージェント
   自身の `WebSearch` を使うだけです。インストールするフックはネットワークに接続しません。
