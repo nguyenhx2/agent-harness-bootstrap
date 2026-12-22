@@ -59,15 +59,17 @@ at `video/`.
 - The page ships in full English/Japanese parity, and the Japanese page keeps language-aware
   outbound links.
 - The page authors its own diagrams as inline SVG, and its icons as an inline symbol sprite: no
-  icon font, no emoji, no external request. Three raster files under `docs/assets/` are referenced
-  from the site - `logo-mark.svg` as the icon, and the two `harness-view-*.png` screenshots, whose
-  captions may quote only the figures pinned in `docs/assets/CAPTURED.json`.
+  icon font, no emoji, no external request. The pictures it references sit under `docs/assets/`:
+  `logo-mark.svg` as the icon, the key visual in `hero/` (WebP with a JPEG fallback, one cut for
+  phones), `social-preview.png` for link previews, and the two `harness-view-*.png` screenshots,
+  whose captions may quote only the figures pinned in `docs/assets/CAPTURED.json`.
 
 ## Brand Commitments
 
 Name: Agent Harness Bootstrap. Mark: the switch eye, an eye whose opening is a switch
 (`docs/assets/logo-mark.svg` square, `logo.svg` cut to the mark), the same drawing as the harness-view
-app icon. `scripts/make_icons.py` writes every copy from `tools/harness-view/assets/icon.svg`. Licence: AGPL-3.0-only. Voice: plain,
+app icon. `scripts/make_icons.py` writes every copy from `tools/harness-view/assets/icon.svg`. Key visual: the
+harness horse (`docs/assets/hero/`), on the site, the README banner, the deck cover and the social preview. Licence: AGPL-3.0-only. Voice: plain,
 measured, evidence-first, allergic to adjectives; the existing pages say "Proof, not adjectives"
 and mean it. Every claim on the surface is answered by a script in the repository.
 

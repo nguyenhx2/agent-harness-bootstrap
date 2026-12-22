@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="Agent Harness Bootstrap. AIエージェントが自律的かつ安全に動くための枠組み。">
+  <defs>
+    <linearGradient id="seam"><stop offset="0" stop-color="#09162f"/><stop offset="1" stop-color="#09162f" stop-opacity="0"/></linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="#09162f"/>
+  <image href="hero/hero.jpg" x="526" y="0" width="674" height="630"/>
+  <rect x="525" width="21" height="630" fill="url(#seam)"/>
+  <g transform="translate(64,128) scale(0.109375)"><!-- mark --><path fill="#3B6FE0" d="M0 512 C0 504.704 13.824 477.939 30.72 450.56 C158.72 243.2 317.44 128 512 128 C706.56 128 865.28 243.2 993.28 450.56 C1010.18 477.939 1024 504.704 1024 512 C1024 519.296 1010.18 546.061 993.28 573.44 C865.28 780.8 706.56 896 512 896 C317.44 896 158.72 780.8 30.72 573.44 C13.824 546.061 0 519.296 0 512 Z"/><rect x="192" y="320" width="640" height="384" rx="192" fill="#101B33"/><circle cx="640" cy="512" r="128" fill="#EAF4FC"/><!-- /mark --></g>
+  <text x="61" y="308" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-weight="700" font-size="66" letter-spacing="-1" fill="#f2f6fb">Agent Harness</text>
+  <text x="61" y="379" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-weight="700" font-size="66" letter-spacing="-1" fill="#f2f6fb">Bootstrap</text>
+  <text x="64" y="431" font-family="Yu Gothic UI, Hiragino Sans, Meiryo, Noto Sans JP, sans-serif" font-weight="400" font-size="27" fill="#b9c9dc">AIエージェントが自律的かつ安全に</text>
+  <text x="64" y="469" font-family="Yu Gothic UI, Hiragino Sans, Meiryo, Noto Sans JP, sans-serif" font-weight="400" font-size="27" fill="#b9c9dc">動くための枠組み。</text>
+</svg>

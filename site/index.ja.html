@@ -21,14 +21,15 @@
 <meta property="og:url" content="https://nguyenhx2.github.io/agent-harness-bootstrap/index.ja.html">
 <meta property="og:title" content="Agent Harness Bootstrap - はじめに">
 <meta property="og:description" content="AI エージェントに、本当に理解できるリポジトリと、抜け出せないハーネスを。一つの契約、リポジトリの目的に合わせたロースター、変更の大きさに合わせた手順、助言ではなく遮断するフック、そして構築結果を採点するビューア。">
-<meta property="og:image" content="https://nguyenhx2.github.io/agent-harness-bootstrap/docs/assets/readme-banner.ja.png">
-<meta property="og:image:width" content="1600">
-<meta property="og:image:height" content="400">
+<meta property="og:image" content="https://nguyenhx2.github.io/agent-harness-bootstrap/docs/assets/social-preview.ja.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Agent Harness Bootstrap - AI エージェントを自律的に、そして安全に動かすための枠">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Agent Harness Bootstrap - はじめに">
 <meta name="twitter:description" content="AI エージェントに、本当に理解できるリポジトリと、抜け出せないハーネスを。一つの契約、リポジトリの目的に合わせたロースター、変更の大きさに合わせた手順、助言ではなく遮断するフック、そして構築結果を採点するビューア。">
-<meta name="twitter:image" content="https://nguyenhx2.github.io/agent-harness-bootstrap/docs/assets/readme-banner.ja.png">
+<meta name="twitter:image" content="https://nguyenhx2.github.io/agent-harness-bootstrap/docs/assets/social-preview.ja.png">
+<meta name="twitter:image:alt" content="Agent Harness Bootstrap - AI エージェントを自律的に、そして安全に動かすための枠">
 <link rel="preload" href="./src/fonts/andadapro-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="./src/style.css">
 <script type="application/ld+json">
@@ -40,7 +41,7 @@
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "Windows, macOS, Linux",
   "url": "https://nguyenhx2.github.io/agent-harness-bootstrap/index.ja.html",
-  "image": "https://nguyenhx2.github.io/agent-harness-bootstrap/docs/assets/readme-banner.ja.png",
+  "image": "https://nguyenhx2.github.io/agent-harness-bootstrap/docs/assets/social-preview.ja.png",
   "license": "https://www.gnu.org/licenses/agpl-3.0.html",
   "isAccessibleForFree": true,
   "inLanguage": ["ja", "en"],
@@ -60,9 +61,10 @@
   OWN-WORLD: drafting film for the page, deep ultramarine plates for the nets,
   Andada Pro over a mono data face. Inside a plate exactly two signal inks by
   law - gold is a live signal, coral is a refusal - and nothing else uses them.
-  FIRST VIEWPORT: the claim at display scale with the refusal phrase in coral,
-  the lede, four actions with install filled in the field ink, a ruled register
-  of four verified fields.
+  FIRST VIEWPORT: the key visual, a horse in its harness with a hand on the
+  reins, on its own indigo; beside it (above it on a phone) the claim with the
+  refusal phrase in coral, the lede and four actions with install filled. Under
+  it, on the film, a ruled register of four verified fields.
   FORM: schematic capture and net routing; five authored nets, N1 to N5.
   FINISH: every figure on this page is derived by a script and gated by
   scripts/check_numbers.py; every shipping raster carries its provenance in
@@ -148,28 +150,32 @@
 <main id="main">
 
   <div class="hero">
-    <div class="wrap hero__grid">
-      <div class="hero__copy">
+    <div class="hero__plate">
+      <picture class="hero__art">
+        <source media="(max-width: 47.99rem)" type="image/webp" srcset="docs/assets/hero/hero-phone.webp" width="900" height="648">
+        <source media="(max-width: 47.99rem)" srcset="docs/assets/hero/hero-phone.jpg" width="900" height="648">
+        <source type="image/webp" srcset="docs/assets/hero/hero.webp">
+        <img src="docs/assets/hero/hero.jpg" width="1096" height="1024" alt="金と白のハーネスを着けた青い切り絵の馬。人の手が握る手綱は、金色の回路の線になっている。空には白い月。" fetchpriority="high">
+      </picture>
+      <div class="wrap hero__copy">
         <h1>エージェントが読めるリポジトリと、<span class="block-word">抜け出せない</span>ハーネスを。</h1>
         <p class="lede">二つのスキルと一つのビューア。一つは手元にあるものを一つの契約に変換します。一つはリポジトリを読み、それが必要とする <code>.claude/</code> ハーネスを組み立てます。目的に応じた席、実在するパスに紐づくルール、助言ではなく拒否するフック。ビューアはそのすべてをディスクから読み戻して採点します。</p>
-        <p class="sub">コード、調査、戦略、ドキュメントのどのリポジトリにも。安全性の下限はシェルスクリプトと終了コードなので、モデルを入れ替えても動きません。</p>
-      </div>
-
-      <div class="hero__do">
         <div class="actions">
           <a class="act act--go" href="#install">導入する</a>
           <a class="act" href="#watch">紹介動画を見る</a>
           <a class="act" href="#orchestrator">作業の振り分け方</a>
           <a class="act" href="presentation/?lang=ja">スライドを開く</a>
         </div>
-
-        <dl class="record">
-          <div><dt>ガードレール評価</dt><dd><b>569/569</b> <span class="u-quiet">フック形式ごと、厳格フック有効</span></dd></div>
-          <div><dt>ライセンス</dt><dd><b>AGPL-3.0</b> <span class="u-quiet">商用含め無償</span></dd></div>
-          <div><dt>最新版</dt><dd><b>v2.0.0</b> <span class="u-quiet">バイナリ同梱</span></dd></div>
-          <div><dt>移植アダプタ</dt><dd><b>34/34</b> <span class="u-quiet">Cursor と Codex</span></dd></div>
-        </dl>
       </div>
+    </div>
+    <div class="wrap">
+      <p class="sub">コード、調査、戦略、ドキュメントのどのリポジトリにも。安全性の下限はシェルスクリプトと終了コードなので、モデルを入れ替えても動きません。</p>
+      <dl class="record">
+        <div><dt>ガードレール評価</dt><dd><b>569/569</b> <span class="u-quiet">フック形式ごと、厳格フック有効</span></dd></div>
+        <div><dt>ライセンス</dt><dd><b>AGPL-3.0</b> <span class="u-quiet">商用含め無償</span></dd></div>
+        <div><dt>最新版</dt><dd><b>v2.0.0</b> <span class="u-quiet">バイナリ同梱</span></dd></div>
+        <div><dt>移植アダプタ</dt><dd><b>34/34</b> <span class="u-quiet">Cursor と Codex</span></dd></div>
+      </dl>
     </div>
   </div>
 
@@ -1033,7 +1039,7 @@ cp -r agent-harness-bootstrap/plugins/harness-bootstrap ~/.cursor/plugins/local/
           <div class="scroller scroller--code" tabindex="0" role="region" aria-label="zip 導入コマンド"><pre><code><span class="cmt"># 両方のスキル、ダウンロードした版に固定</span>
 unzip agent-harness-bootstrap.zip -d ~/.claude/skills/</code></pre></div>
         </div>
-        <p>Python 3 が必要です。各リリースにはアーカイブ検証用の <code>SHA256SUMS</code> が添付されます。</p>
+        <p>Python 3 が必要です。片方だけなら <code class="tok">harness-bootstrap.zip</code> または <code class="tok">spec-builder.zip</code> です。各リリースにはアーカイブ検証用の <code>SHA256SUMS</code> が添付されます。</p>
       </div>
 
       <div class="step">
@@ -1042,11 +1048,15 @@ unzip agent-harness-bootstrap.zip -d ~/.claude/skills/</code></pre></div>
           <p class="tag tag--q">任意</p>
         </div>
         <p>各<a href="https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest">リリース</a>には、Windows・macOS・Linux 向けのデスクトップアプリとコマンドラインが添付されています。画面は日本語と英語に対応します。ハーネス側がこれを必要とすることはありません。</p>
-        <dl class="states">
-          <div><dt>インストーラー</dt><dd>Windows 用。ユーザー単位で、管理者権限は不要です: <code class="tok">...-setup.exe</code></dd></div>
-          <div><dt>ポータブル版</dt><dd>プラットフォームごとに一つの <code class="tok">-portable</code> アーカイブ。展開して <code class="tok">harness-view-app</code> を起動します。設定とデータはプログラムの隣に置きます。</dd></div>
+        <dl class="states states--files">
+          <div><dt>Windows インストーラー</dt><dd><code class="tok">harness-view-windows-x64-setup</code><wbr><code class="tok">.exe</code>（ユーザー単位、管理者権限は不要）</dd></div>
+          <div><dt>Windows、ポータブル</dt><dd><code class="tok">harness-view-windows-x64-portable</code><wbr><code class="tok">.zip</code></dd></div>
+          <div><dt>macOS、Apple シリコン</dt><dd><code class="tok">harness-view-macos-apple-silicon-portable</code><wbr><code class="tok">.tar.gz</code></dd></div>
+          <div><dt>macOS、Intel</dt><dd><code class="tok">harness-view-macos-intel-portable</code><wbr><code class="tok">.tar.gz</code></dd></div>
+          <div><dt>Linux x64</dt><dd><code class="tok">harness-view-linux-x64-portable</code><wbr><code class="tok">.tar.gz</code></dd></div>
           <div><dt>更新</dt><dd>アプリ内、または <code class="tok">harness-view update --apply</code> で。署名されたマニフェストを検証してから適用し、<code class="tok">--rollback</code> で直前の版に戻せます。</dd></div>
         </dl>
+        <p>アーカイブはどれもポータブル版です。展開して <code class="tok">harness-view-app</code> を起動します。設定とデータはプログラムの隣に置きます。</p>
         <p>プログラムはコード署名されていないため、初回起動時に Windows と macOS が警告します。ダウンロードの確認方法は
           <a href="https://github.com/nguyenhx2/agent-harness-bootstrap/blob/main/tools/harness-view/README.ja.md">README</a>
           にあります。macOS の <code>.app</code> と Linux の AppImage はありません。</p>

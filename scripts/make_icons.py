@@ -3,7 +3,7 @@
 
     py -3.13 scripts/make_icons.py                  # self-test, then write every output
     py -3.13 scripts/make_icons.py --check          # self-test, redraw, compare with the committed files
-    py -3.13 scripts/make_icons.py --banner         # redraw the README banner PNGs from their SVG
+    py -3.13 scripts/make_icons.py --banner         # redraw the banner and social PNGs from their SVG
     py -3.13 scripts/make_icons.py --draw SVG N PNG  # one drawing at N px, for looking at a change
 
 One mark for the app and the project, one source:
@@ -21,8 +21,8 @@ Outputs:
     the files in MARKED                     the drawing itself, inline, between <!-- mark --> and
                                             <!-- /mark -->; the rest of the file is written by hand
     docs/assets/readme-banner*.png          only with --banner: text needs a browser, so a Chrome or
-                                            Edge on this machine draws it. The PNG carries the hash
-                                            of its SVG, and --check compares that
+    docs/assets/social-preview*.png         Edge on this machine draws them. Each PNG carries the hash
+                                            of its SVG and of the picture in it; --check compares that
 
 Each size is drawn from the vector, never scaled down from a bigger picture, so an edge that lies
 on a pixel boundary stays sharp. --check compares pixels, not file bytes: another zlib may pack
@@ -51,7 +51,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "tools" / "harness-view" / "assets"
 SRC = OUT / "icon.svg"
 DOCS = ROOT / "docs" / "assets"
-BANNERS = [DOCS / "readme-banner.svg", DOCS / "readme-banner.ja.svg"]
+# Pictures with text and the key visual (docs/assets/hero): the README banner and the social preview.
+BANNERS = [DOCS / f"{name}{lang}.svg" for name in ("readme-banner", "social-preview") for lang in ("", ".ja")]
 # Every file that draws the mark inline. The page of the intro clip shows docs/assets/logo.svg.
 MARKED = [DOCS / "logo-mark.svg", DOCS / "logo.svg", *BANNERS,
           ROOT / "site" / "index.html", ROOT / "site" / "index.ja.html",
@@ -525,7 +526,12 @@ def text_problems(path: pathlib.Path) -> list[str]:
 
 
 def svg_hash(svg: pathlib.Path) -> bytes:
-    return hashlib.sha256(svg.read_bytes().replace(b"\r\n", b"\n")).hexdigest().encode()
+    """Of the SVG and of every picture it links, so a new picture makes the PNG stale as well."""
+    text = svg.read_bytes().replace(b"\r\n", b"\n")
+    done = hashlib.sha256(text)
+    for href in re.findall(rb'<image [^>]*href="([^"]+)"', text):
+        done.update((svg.parent / href.decode()).read_bytes())
+    return done.hexdigest().encode()
 
 
 def hash_chunk(svg: pathlib.Path) -> bytes:
@@ -537,7 +543,11 @@ def banner_problems(svg: pathlib.Path) -> list[str]:
     png = svg.with_suffix(".png")
     if not png.is_file():
         return ["is missing"]
-    return [] if hash_chunk(svg) in png.read_bytes() else [f"was not drawn from {svg.name} as it is now"]
+    try:
+        fresh = hash_chunk(svg) in png.read_bytes()
+    except OSError as e:
+        return [f"has no picture to draw: {e.filename}"]
+    return [] if fresh else [f"was not drawn from {svg.name} and its picture as they are now"]
 
 
 def browser() -> str | None:
@@ -620,6 +630,15 @@ def self_test() -> list[str]:
         svg.write_text(good + "<!-- edited -->", encoding="utf-8")
         if not banner_problems(svg):
             dead.append("a banner older than its SVG is not noticed")
+        picture = t / "p.jpg"
+        picture.write_bytes(b"one")
+        svg.write_text('<svg><image x="0" href="p.jpg"/></svg>', encoding="utf-8")
+        svg.with_suffix(".png").write_bytes(hash_chunk(svg))
+        if banner_problems(svg):
+            dead.append("a banner drawn from its picture is reported")
+        picture.write_bytes(b"two")
+        if not banner_problems(svg):
+            dead.append("a banner older than its picture is not noticed")
     return dead
 
 
