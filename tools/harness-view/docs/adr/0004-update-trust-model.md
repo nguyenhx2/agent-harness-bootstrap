@@ -130,3 +130,57 @@ now, with Windows code signing and Apple notarisation later.
   It posts Skills page messages (`Msg::Detected`, `Planned`, `Done`) rather than
   `Feed::Skills`, which the worker does not route; the inventory lives in the page's state.
   Automatic update (off by default) runs once at start and skips any copy with a local change.
+
+## Note (security review of C1, 2026-12-22): what changed, and what remains
+
+A review of the C1 implementation found seven problems. What was done about each:
+
+- **The release key.** The manifest job had no condition, so a manual dry run from any ref
+  produced a manifest signed with the real key, and the key sat in the env of
+  `cargo build -p hv-release`, where every build script and proc-macro could read it. Now the
+  `manifest` job builds and writes with no secret in the job and signs a copy with a throwaway key;
+  a separate `sign` job, on a tag push only, in the `release-signing` environment (v* tags, a
+  required reviewer), builds nothing and hands the two secrets to its one sign step.
+  `scripts/check_workflows.py` fails on a secret beside a build and on a release-key signing job
+  without the tag condition, the environment, or with a build in it.
+- **Packaging.** The release job packed only `harness-view`, so every update would have ended in
+  `MissingFile`, and macOS tar could add `._*` entries. Both executables are packed now, with
+  `COPYFILE_DISABLE=1`, and `hv-release verify --dir` runs this client's own entry rules
+  (`archive::inspect`) on every app archive before anything is signed.
+- **Replay.** A signature never expires, and withdrawal was read only from the manifest being
+  installed. `state.json` now keeps the newest version of any verified manifest and every version
+  any verified manifest withdrew; an older manifest is refused as `Superseded`, and a withdrawal
+  stays in force. A withdrawn release's archives and manifest are deleted from its release page
+  (docs/RELEASING.md), and `hv-release manifest --previous` refuses a withdrawn list that drops an
+  entry.
+- **Elevated runs.** The verified archive was opened again by path in the user's data folder, and
+  a rollback installed `previous/<v>/` with no check. Now the download and the unpacked files live
+  in a fresh, randomly named `.hv-stage-*` folder inside the install folder, the archive is unpacked
+  through the handle its digest was checked through, and the kept copies moved from
+  `update/previous/<v>/` to `.hv-previous/<v>/` inside the install folder (a deviation from point
+  5). They carry SHA-256 digests in `state.json` and are checked after being copied into a fresh
+  stage; `state.previous` names a folder only when it is `X.Y.Z`.
+- **Archive tests.** Symlink, hardlink, device, FIFO, duplicate, case-colliding and `._` entries
+  each have a test; duplicates are now refused by name, case-insensitively.
+- **Interrupted swaps.** An orphaned `.<name>.hv-old` whose new file is missing is put back at the
+  next start, not deleted; a file that cannot be put back is named in the error; `update.lock` (a
+  system file lock, so a crash never leaves it held) keeps the CLI and the app from updating one
+  copy at once.
+
+**Residual risks, accepted for now:**
+
+- **First contact.** Replay protection works only for a copy that has seen a newer verified
+  manifest. A copy that never checked after a release was withdrawn can still be served the old,
+  validly signed manifest with its archives by anyone holding them (a mirror, a cache, a saved
+  copy), and installs that version. Deleting the withdrawn assets narrows this to copies of those
+  files kept elsewhere; closing it needs an expiring signature (a signed "latest" statement with a
+  date), which minisign's trusted comment could carry in a later schema.
+- **The user's own data folder.** The digests of the kept copies, the newest version seen and the
+  withdrawn list live in `state.json` in the user's data folder, which a process of that user can
+  rewrite. For the digests that buys a refused rollback at most: the files they describe sit in
+  the install folder, and an elevated run installs only what it read from there. For the newest
+  version and the withdrawn list it means a process of the same user can reset replay protection;
+  such a process can replace a user-writable install's executables directly anyway, and a
+  protected install's update still needs a validly signed release.
+- **The lock** lives in the user's data folder too: a process of the same user can hold it and
+  block updates (`Busy`). That denies an update; it installs nothing.
