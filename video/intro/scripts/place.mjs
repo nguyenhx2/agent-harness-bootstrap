@@ -8,7 +8,7 @@ const PAUSE = 0.35; // between two lines of a scene
 const GAP = 1.15; // between scenes: the camera travels
 const SCENE_LEAD = 0.7; // a scene's picture starts this long before its first word
 const TAIL = 2.6; // the end card holds
-const PAUSE_AFTER = {'stop.0': 0.5, 'build.1': 0.6, 'work.1': 0.7, 'graph.0': 0.7, 'score.0': 0.5, 'score.1': 0.5};
+const PAUSE_AFTER = {'stop.0': 0.5, 'build.1': 0.6, 'work.1': 0.7, 'graph.0': 0.7, 'score.0': 0.5, 'score.1': 0.5, 'update.0': 0.9};
 
 const r = (x) => Math.round(x * 1000) / 1000;
 

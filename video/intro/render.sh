@@ -88,14 +88,27 @@ console.log(['measured_I='+j.input_i,'measured_TP='+j.input_tp,'measured_LRA='+j
   ffmpeg -v error -y -i "$O/raw.mp4" -c:v copy -c:a aac -b:a 160k -ar 48000 \
     -af "loudnorm=$LN:$MEASURED:linear=true" -movflags +faststart "$O/00-intro.mp4"
 
+  # Every frame has to decode. Two renders at once share a scratch folder and damage each other's
+  # packets, and the file still opens and plays: never run the languages in parallel.
+  BROKEN=$(ffmpeg -v error -i "$O/00-intro.mp4" -f null - 2>&1 | wc -l)
+  if [ "$BROKEN" -ne 0 ]; then
+    echo "$O/00-intro.mp4 does not decode cleanly ($BROKEN messages); render it again" >&2
+    exit 1
+  fi
+
   # README GIF: GitHub strips <video>, so a palette-optimised GIF is the only moving picture that
-  # plays inline. 640 wide at 8 fps keeps the burned-in captions legible and the file under 5 MB
-  # for a clip this long.
-  ffmpeg -v error -y -i "$O/00-intro.mp4" \
-    -vf "fps=8,scale=640:-1:flags=lanczos,palettegen=stats_mode=diff:max_colors=96" "$O/pal.png"
-  ffmpeg -v error -y -i "$O/00-intro.mp4" -i "$O/pal.png" \
-    -lavfi "fps=8,scale=640:-1:flags=lanczos[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" \
+  # plays inline. It loops the key moments (scripts/gif-cuts.mjs): 640 wide at 8 fps keeps the
+  # burned-in captions legible and the file under 5 MB.
+  CUTS="select='$(node scripts/gif-cuts.mjs "$LANG_")',setpts=N/FRAME_RATE/TB,fps=8,scale=640:-1:flags=lanczos"
+  ffmpeg -v error -y -i "$O/00-intro.mp4" -an \
+    -vf "$CUTS,palettegen=stats_mode=diff:max_colors=96" "$O/pal.png"
+  ffmpeg -v error -y -i "$O/00-intro.mp4" -i "$O/pal.png" -an \
+    -lavfi "$CUTS[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" \
     -loop 0 "$O/00-intro.gif"
+  if [ "$(wc -c < "$O/00-intro.gif")" -ge 5000000 ]; then
+    echo "$O/00-intro.gif is over 5 MB: shorten a cut in scripts/gif-cuts.mjs" >&2
+    exit 1
+  fi
 
   mkdir -p "$ROOT/video/mp4/$SUB" "$ROOT/video/gif/$SUB"
   cp "$O/00-intro.mp4" "$ROOT/video/mp4/${SUB}00-intro.mp4"

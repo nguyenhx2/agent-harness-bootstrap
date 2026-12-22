@@ -1534,7 +1534,7 @@ pub fn captions(cx: &Cx, t: f32) -> Option<El> {
     let k = ramp(t, c.start, 0.15).min(lerp_clamped(t, c.out - 0.12, c.out, 1.0, 0.0));
     // One line whenever the row has the room; two only when it has not.
     let size = if cx.ja() { 44.0 } else { 46.0 };
-    let lines = if line_width(Fam::Sans, size, 500, &c.text) <= 1740.0 {
+    let lines = if line_width(Fam::Sans, size, 500, &c.text) <= 1800.0 {
         vec![c.text.clone()]
     } else if cx.ja() {
         wrap_ja(&c.text, 31.0, 36.0)
@@ -1552,7 +1552,7 @@ pub fn captions(cx: &Cx, t: f32) -> Option<El> {
                     .bg("rgba(8,9,12,0.85)")
                     .radius(14.0)
                     .pad(12.0, 34.0)
-                    .max_w(1800.0)
+                    .max_w(1880.0)
                     .center()
                     .size(size)
                     .lh(1.32)

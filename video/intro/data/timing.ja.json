@@ -2,7 +2,7 @@
   "comment": "A DRAFT by scripts/draft-timing.mjs: estimated line lengths, no narration. Do not edit.",
   "lang": "ja",
   "draft": true,
-  "total": 89.781,
+  "total": 90.681,
   "scenes": [
     {
       "id": "stop",
@@ -32,17 +32,17 @@
     {
       "id": "update",
       "start": 65.82,
-      "end": 72.216
+      "end": 73.116
     },
     {
       "id": "again",
-      "start": 72.216,
-      "end": 79.104
+      "start": 73.116,
+      "end": 80.004
     },
     {
       "id": "start",
-      "start": 79.104,
-      "end": 89.781
+      "start": 80.004,
+      "end": 90.681
     }
   ],
   "cues": [
@@ -121,21 +121,21 @@
       "text": "更新は署名付きマニフェストで検証し、前のバージョンにも戻せます。",
       "start": 66.52,
       "end": 71.766,
-      "out": 72.216
+      "out": 72.466
     },
     {
       "scene": "again",
       "text": "禁止と書くだけでは足りません。危険なコマンドは、実行前に止めましょう。",
-      "start": 72.916,
-      "end": 78.654,
-      "out": 79.104
+      "start": 73.816,
+      "end": 79.554,
+      "out": 80.004
     },
     {
       "scene": "start",
       "text": "プラグインを入れて、リポジトリで harness-bootstrap を実行してください。",
-      "start": 79.804,
-      "end": 87.181,
-      "out": 87.881
+      "start": 80.704,
+      "end": 88.081,
+      "out": 88.781
     }
   ],
   "beats": {
@@ -166,12 +166,12 @@
     "verify": 67.15,
     "install": 69.405,
     "back": 70.717,
-    "strike": 75.9,
-    "term": 79.304,
-    "lines": 79.704,
-    "run": 85.115,
-    "seal": 86.443,
-    "end": 87.181
+    "strike": 76.8,
+    "term": 80.204,
+    "lines": 80.604,
+    "run": 86.015,
+    "seal": 87.343,
+    "end": 88.081
   },
   "segments": [],
   "speech": [
@@ -220,12 +220,12 @@
       71.766
     ],
     [
-      72.916,
-      78.654
+      73.816,
+      79.554
     ],
     [
-      79.804,
-      87.181
+      80.704,
+      88.081
     ]
   ]
 }

@@ -2,7 +2,7 @@
   "comment": "A DRAFT by scripts/draft-timing.mjs: estimated line lengths, no narration. Do not edit.",
   "lang": "en",
   "draft": true,
-  "total": 72.82,
+  "total": 73.72,
   "scenes": [
     {
       "id": "stop",
@@ -32,17 +32,17 @@
     {
       "id": "update",
       "start": 52.425,
-      "end": 58.15
+      "end": 59.05
     },
     {
       "id": "again",
-      "start": 58.15,
-      "end": 64.615
+      "start": 59.05,
+      "end": 65.515
     },
     {
       "id": "start",
-      "start": 64.615,
-      "end": 72.82
+      "start": 65.515,
+      "end": 73.72
     }
   ],
   "cues": [
@@ -121,21 +121,21 @@
       "text": "Updates are checked against a signed manifest, and you can go back a version.",
       "start": 53.125,
       "end": 57.7,
-      "out": 58.15
+      "out": 58.4
     },
     {
       "scene": "again",
       "text": "Don't just tell your agent what to avoid. Stop dangerous commands before they run.",
-      "start": 58.85,
-      "end": 64.165,
-      "out": 64.615
+      "start": 59.75,
+      "end": 65.065,
+      "out": 65.515
     },
     {
       "scene": "start",
       "text": "Install the plugin, open your repository, and run harness-bootstrap.",
-      "start": 65.315,
-      "end": 70.22,
-      "out": 70.92
+      "start": 66.215,
+      "end": 71.12,
+      "out": 71.82
     }
   ],
   "beats": {
@@ -166,12 +166,12 @@
     "verify": 53.674,
     "install": 55.641,
     "back": 56.785,
-    "strike": 61.614,
-    "term": 64.815,
-    "lines": 65.215,
-    "run": 68.847,
-    "seal": 69.73,
-    "end": 70.22
+    "strike": 62.514,
+    "term": 65.715,
+    "lines": 66.115,
+    "run": 69.747,
+    "seal": 70.63,
+    "end": 71.12
   },
   "segments": [],
   "speech": [
@@ -220,12 +220,12 @@
       57.7
     ],
     [
-      58.85,
-      64.165
+      59.75,
+      65.065
     ],
     [
-      65.315,
-      70.22
+      66.215,
+      71.12
     ]
   ]
 }
