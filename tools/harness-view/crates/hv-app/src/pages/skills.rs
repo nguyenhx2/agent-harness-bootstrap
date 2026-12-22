@@ -194,6 +194,7 @@ fn line(l: &table::Line) -> TableLine {
         tone: s(&l.tone),
         count: l.count as i32,
         folded: l.folded,
+        ..TableLine::default()
     }
 }
 

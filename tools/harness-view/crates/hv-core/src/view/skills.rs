@@ -302,6 +302,7 @@ fn plan_rows(files: &[PlanFile], kept: &[String]) -> Vec<table::Row> {
             filter: filter.into(),
             group: if folder.is_empty() { tr("Top folder") } else { folder.to_string() },
             tone: tone.into(),
+            ..table::Row::default()
         }
     };
     let there = tr("Not part of this version, stays");

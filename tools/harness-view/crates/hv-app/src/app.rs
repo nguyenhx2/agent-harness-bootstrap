@@ -178,6 +178,7 @@ pub(crate) fn wire_shell(ui: &AppWindow, ctx: &Ctx, live: bool) {
     });
     // Routed to the page that asked (src/confirm.rs).
     crate::confirm::wire(ui);
+    crate::toasts::wire(ui);
 }
 
 /// One message from the worker, on the UI thread.
@@ -215,6 +216,7 @@ pub(crate) fn handle(ui: &AppWindow, out: Out) {
             apply_language(ui, used);
             ui.global::<DataFolder>().set_problem(txt(hv_core::paths::data_problem().unwrap_or_default()));
         }
+        Out::Prompt(p) => crate::toasts::copy_prompt(ui, *p),
         Out::Recent(list) => crate::state::with(|st| {
             st.recent.sync(list.iter().map(|p| s(hv_core::paths::shown(p))).collect());
             ui.global::<RepoDialogState>().set_recent(st.recent.model());
