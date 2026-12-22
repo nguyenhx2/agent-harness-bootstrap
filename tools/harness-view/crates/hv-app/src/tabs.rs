@@ -1,6 +1,5 @@
 //! The folder tabs in the window (ADR 0012): `TabsState` (ui/tabs.slint) to the worker's tab
-//! commands, and what the worker says about the tabs back into it. The strip itself is the
-//! smallest one that works; its looks are the shell's business.
+//! commands, and what the worker says about the tabs back into it.
 //!
 //! The tab on screen is the one whose views the window shows (`state::shown`). It changes in one
 //! step, in `activated`: every page is given the new folder's views, and only then do callbacks
@@ -13,6 +12,7 @@ use crate::state::{self, UiState};
 use crate::worker::{Activated, Cmd, Post};
 use crate::{AppWindow, ConfirmDialogState, Dialogs, EditorState, HarnessState, MapsState, Nav, Repo, Selection, TabItem, TabsState, TipHost};
 use hv_core::i18n::{tr, trf};
+use hv_core::view::actions::state_words;
 use hv_core::view::tabs::{Tab, TabId};
 use hv_core::view::{Canvas, HarnessLook};
 use hv_core::view::{Msg, editors};
@@ -171,22 +171,26 @@ pub fn refused(ui: &AppWindow, why: &str) {
 pub fn list(ui: &AppWindow, st: &mut UiState, tabs: &[Tab], active: Option<TabId>) {
     let g = ui.global::<TabsState>();
     g.set_active(s(active.map(|t| t.0.to_string()).unwrap_or_default()));
-    st.tabs.sync(
-        tabs.iter()
-            .map(|t| TabItem {
-                id: s(t.id.0.to_string()),
-                name: txt(&t.name),
-                path: txt(&t.path),
-                active: Some(t.id) == active,
-                changed: t.changed,
-                busy: t.busy,
-                running: t.running,
-                draft: t.draft,
-                failed: txt(&t.failed),
-            })
-            .collect(),
-    );
+    let item = |t: &Tab| {
+        let state = state_words(t);
+        TabItem {
+            id: s(t.id.0.to_string()),
+            name: txt(&t.name),
+            path: txt(&t.path),
+            active: Some(t.id) == active,
+            changed: t.changed,
+            busy: t.busy,
+            running: t.running,
+            draft: t.draft,
+            failed: txt(&t.failed),
+            // The most pressing word comes first.
+            mark: txt(state.split(", ").next().unwrap_or_default()),
+            state: txt(&state),
+        }
+    };
+    st.tabs.sync(tabs.iter().map(item).collect());
     let on = tabs.iter().find(|t| Some(t.id) == active);
+    g.set_now(on.map(item).unwrap_or_default());
     g.set_problem(txt(on.map(|t| t.failed.as_str()).unwrap_or_default()));
     let r = ui.global::<Repo>();
     r.set_open(on.is_some());

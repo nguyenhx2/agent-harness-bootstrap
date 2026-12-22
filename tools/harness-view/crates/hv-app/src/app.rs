@@ -7,7 +7,7 @@ use crate::dev::{self, Dev};
 use crate::on_screen::OnScreen;
 use crate::pages::{self, Ctx};
 use crate::worker::{Cmd, Out, Worker};
-use crate::{AppWindow, DataFolder, Dialogs, Nav, Repo, RepoDialogState, StatusBarState, TipHost, actions, tabs};
+use crate::{AppWindow, DataFolder, Dialogs, Nav, RepoDialogState, TipHost, actions, tabs};
 use hv_core::config::Config;
 use hv_core::i18n;
 use hv_core::view::PageId;
@@ -98,7 +98,6 @@ pub fn run(path: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     sharp_window_icon(&ui);
     apply_language(&ui, used);
     ui.set_theme(s(dev.theme.as_deref().unwrap_or(&config.theme)));
-    ui.global::<StatusBarState>().set_version(s(hv_core::VERSION));
     // A portable copy that cannot save says so on every page, from the first frame (ADR 0010).
     ui.global::<DataFolder>().set_problem(txt(hv_core::paths::data_problem().unwrap_or_default()));
     let (w, h) = dev.size.or(config.window.map(|g| (g.w, g.h))).unwrap_or((1280, 800));
@@ -152,7 +151,7 @@ pub fn run(path: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     ui.run()
 }
 
-/// The callbacks of the shell: navigation, the title row, the repository dialog, confirmations.
+/// The callbacks of the shell: navigation, the repository dialog, confirmations.
 pub(crate) fn wire_shell(ui: &AppWindow, ctx: &Ctx, live: bool) {
     let weak = ui.as_weak();
     let c = ctx.clone();
@@ -164,8 +163,6 @@ pub(crate) fn wire_shell(ui: &AppWindow, ctx: &Ctx, live: bool) {
             c.send(Cmd::SetPage(p));
         }
     });
-    let c = ctx.clone();
-    ui.global::<Repo>().on_reload(move || c.send(Cmd::Reload));
     let (c, w) = (ctx.clone(), ui.as_weak());
     ui.global::<RepoDialogState>().on_browse(move || {
         let picked = rfd::FileDialog::new().set_title(i18n::tr("Open a repository")).pick_folder();

@@ -9,6 +9,9 @@
 //! | `HV_DEV_SNAPSHOT=<file.png>` | write the window to that file, then exit |
 //! | `HV_DEV_OPEN=menu\|lines\|key` | open that menu of the graph toolbar, or the Key, before the snapshot |
 //! | `HV_DEV_OPEN=picker:<label>` | open the list of the picker with that label |
+//! | `HV_DEV_OPEN=context:<x>,<y>:<kind>[:<key>]` | with a real folder: open the menu of that thing there |
+//! | `HV_DEV_OPEN=pages` | open the navigation of a narrow window |
+//! | `HV_DEV_TABS=<n>` or `marks` | with a preset: that many folders in the strip, or one of each mark |
 //! | `HV_DEV_DATA_DIR=<text>` | show this as the data folder, so a picture names nobody's user folder |
 //!
 //! A preset fills the page from fixture data and starts no worker, so it never reads the machine.
@@ -21,6 +24,7 @@ use crate::convert::{s, txt};
 use crate::state::UiState;
 use crate::{AppWindow, Dialogs, HarnessState, Nav, Repo, RepoDialogState, Selection, TabsState};
 use hv_core::view::PageId;
+use hv_core::view::tabs::{Tab, TabId};
 use slint::ComponentHandle;
 use std::path::PathBuf;
 
@@ -148,10 +152,7 @@ pub fn apply_preset(ui: &AppWindow, st: &mut UiState, page: &str, state: &str) -
     let open = !matches!(state, "empty" | "loading");
     ui.global::<Nav>().set_has_plan(open || id == PageId::Plan);
     if open {
-        let repo = ui.global::<Repo>();
-        repo.set_open(true);
-        repo.set_name(txt("example-repo"));
-        repo.set_root(txt("/home/user/work/example-repo"));
+        crate::tabs::list(ui, st, &tabs(), Some(TabId(1)));
     }
     crate::pages::apply(ui, st, u64::MAX, views);
     if let Some(id) = selected {
@@ -166,6 +167,24 @@ pub fn apply_preset(ui: &AppWindow, st: &mut UiState, page: &str, state: &str) -
         ui.global::<HarnessState>().set_pane_open(true);
     }
     true
+}
+
+/// The open folders of a preset: one, or what `HV_DEV_TABS` asks for.
+fn tabs() -> Vec<Tab> {
+    let tab = |id: u64, name: &str| Tab { id: TabId(id), name: name.into(), path: format!("/home/user/work/{name}"), has_plan: true, ..Tab::default() };
+    let mut out = vec![tab(1, "example-repo")];
+    match var("HV_DEV_TABS").as_deref() {
+        Some("marks") => {
+            out.push(Tab { changed: true, ..tab(2, "docs-site") });
+            out.push(Tab { running: true, changed: true, ..tab(3, "payments-api") });
+            out.push(Tab { draft: true, ..tab(4, "site (work)") });
+            out.push(Tab { busy: true, ..tab(5, "site (home)") });
+            out.push(Tab { missing: true, failed: "/home/user/work/old-notes does not exist or cannot be read.".into(), ..tab(6, "old-notes") });
+        }
+        Some(n) => out.extend((2..=n.parse().unwrap_or(1)).map(|i| tab(i, &format!("service-with-a-long-name-{i}")))),
+        None => {}
+    }
+    out
 }
 
 /// Whether the preset shows the detail pane.
@@ -203,6 +222,17 @@ pub fn snapshot_later(ui: &AppWindow, out: PathBuf) {
             let g = ui.global::<HarnessState>();
             g.set_key_open(open == "key");
             g.set_open_now(s(&open));
+            if open == "pages" {
+                let n = ui.global::<Nav>();
+                n.set_menus(n.get_menus() + 1);
+            }
+            if let Some((at, of)) = open.strip_prefix("context:").and_then(|o| o.split_once(':')) {
+                let (kind, key) = of.split_once(':').unwrap_or((of, ""));
+                let at: Vec<f32> = at.split(',').filter_map(|n| n.parse().ok()).collect();
+                if let [x, y] = at[..] {
+                    ui.global::<crate::Menus>().invoke_open(s(kind), s(key), x, y);
+                }
+            }
             if let Some(label) = open.strip_prefix("picker:") {
                 ui.global::<crate::Pick>().set_open_now(s(label));
             }

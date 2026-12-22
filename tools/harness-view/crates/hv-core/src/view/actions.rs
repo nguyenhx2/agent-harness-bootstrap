@@ -367,6 +367,7 @@ pub struct Entry {
 }
 
 impl Entry {
+    /// `act` as it is called, done with `arg`.
     pub fn new(act: Act, arg: impl Into<String>) -> Entry {
         Entry { act, label: act.spec().label, note: String::new(), why: String::new(), arg: arg.into(), checked: false, first: false }
     }

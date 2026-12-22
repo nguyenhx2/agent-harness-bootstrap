@@ -1,19 +1,17 @@
-// The window: navigation pane, title row with the repository picker, one page at a time, the
-// dialogs, toasts and the tooltip layer (ADR 0002). This file only places things: every page,
+// The window: the open folders, the navigation, one page at a time, the dialogs, toasts, menus and
+// the tooltip layer (ADR 0002, 0013). This file only places things: every page,
 // section and dialog lives in its own file with its own global, re-exported below so Rust can
 // reach it. Hidden pages sit under `if Nav.page == N` and cost nothing.
 
 import { Palette } from "std-widgets.slint";
 import { Theme, InputMode, Motion } from "common/theme.slint";
-import { NavItem } from "common/nav.slint";
-import { Btn, ActBtn } from "common/button.slint";
 import { TipHost, TipLayer } from "common/tip.slint";
 import { MenuLayer, Menus, Actions } from "common/menu.slint";
 import { Toast, Echo, EchoLayer } from "common/toast.slint";
-import { StatusBar } from "common/status.slint";
 import { InfoBar } from "common/infobar.slint";
-import { TabsState, TabStrip } from "tabs.slint";
-import { Product, Nav, Repo, Selection, Dialogs, Toasts, StatusBarState, WindowSize, DataFolder } from "globals.slint";
+import { TabsState, TabStrip, FolderBar } from "tabs.slint";
+import { NavList, NavMenu } from "nav.slint";
+import { Product, Nav, Repo, Selection, Dialogs, Toasts, UpdateNews, WindowSize, DataFolder } from "globals.slint";
 
 import { HarnessPage, HarnessState } from "pages/harness.slint";
 import { AssessPage, AssessState } from "pages/assess.slint";
@@ -45,7 +43,7 @@ import { Pick } from "common/picker.slint";
 import { OpPlanDialog, OpPlanDialogState } from "dialogs/op-plan.slint";
 import { OpRunDialog, OpRunDialogState } from "dialogs/op-run.slint";
 
-export { Theme, Motion, Nav, Repo, Selection, Dialogs, Toasts, StatusBarState, DataFolder, TipHost }
+export { Theme, Motion, InputMode, Nav, Repo, Selection, Dialogs, Toasts, UpdateNews, DataFolder, TipHost }
 export { HarnessState, AssessState, PlanState, MapsState, ActivityState, OperationsState, SkillsState, SettingsState, AboutState, CompareState }
 export { SettingsGeneralState, SettingsUpdatesState, SettingsActivityState, SettingsSkillsState, DetailState, EditorState }
 export { GraphFit, GraphFrame }
@@ -80,205 +78,111 @@ export component AppWindow inherits Window {
         WindowSize.width = root.width;
         WindowSize.height = root.height;
         Palette.color-scheme = theme == "dark" ? ColorScheme.dark : theme == "light" ? ColorScheme.light : ColorScheme.unknown;
+        shell.focus();
     }
 
     property <bool> wide: root.width >= Theme.wide-from;
     property <bool> narrow: root.width < Theme.narrow-below;
 
-    callback open-repo-dialog();
-    open-repo-dialog => {
-        Dialogs.open = "repo";
+    // Under a dialog no key reaches a page or a folder, so none changes behind it. When it closes,
+    // and when the page changes and takes the focused control with it, the keys come back here.
+    property <string> dialog: Dialogs.open;
+    changed dialog => {
+        if (root.dialog == "") {
+            shell.focus();
+        }
+    }
+    property <int> page: Nav.page;
+    changed page => {
+        if (!InputMode.keyboard && root.dialog == "") {
+            shell.focus();
+        }
     }
 
-    // Placed (x and y set), so the window's size never depends on what the layout prefers: the
-    // breakpoints read the window's width, and the layout follows it.
-    VerticalLayout {
+    // The keys nothing else took: the shortcuts of the action registry.
+    shell := FocusScope {
+        // Placed (x and y set), so the window's size never depends on what the layout prefers: the
+        // breakpoints read the window's width, and the layout follows it.
         x: 0;
         y: 0;
         width: root.width;
         height: root.height;
-        HorizontalLayout {
-            // The navigation pane: full from 1008 px, icons only from 640 px, a row below that.
-            if !narrow: Rectangle {
-                background: Theme.pane;
-                width: wide ? nav.preferred-width : 56px;
-                nav := VerticalLayout {
-                    padding: 8px;
-                    spacing: 2px;
-                    NavItem {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        key-pressed(e) => {
+            if (Actions.shortcut(e.text, e.modifiers.control, e.modifiers.shift, e.modifiers.alt, e.modifiers.meta)) { return accept; }
+            if (TabsState.active != "" && Menus.key(e, "tab", TabsState.active, Theme.space-2, Theme.control-height + 2 * Theme.space-1)) { return accept; }
+            reject
+        }
+        VerticalLayout {
+            // The open folders over everything they decide, which is all but the app's own pages.
+            if !narrow: TabStrip { }
+            if narrow: FolderBar { }
+            HorizontalLayout {
+                // The navigation: names from 1008 px, icons only from 640 px, a menu below that.
+                if !narrow: Rectangle {
+                    background: Theme.pane;
+                    width: wide ? nav.full-width : 56px;
+                    accessible-role: navigation;
+                    accessible-label: @tr("Pages");
+                    nav := NavList {
+                        width: 100%;
+                        height: 100%;
                         compact: !wide;
-                        icon: @image-url("icons/share.svg");
-                        text: @tr("Harness");
-                        selected: Nav.page == 0;
-                        clicked => { Nav.navigate(0); }
-                    }
-                    NavItem {
-                        compact: !wide;
-                        icon: @image-url("icons/clipboard-document-check.svg");
-                        text: @tr("Assess");
-                        selected: Nav.page == 1;
-                        clicked => { Nav.navigate(1); }
-                    }
-                    if Nav.has-plan: NavItem {
-                        compact: !wide;
-                        icon: @image-url("icons/list-bullet.svg");
-                        text: @tr("Plan");
-                        selected: Nav.page == 2;
-                        clicked => { Nav.navigate(2); }
-                    }
-                    NavItem {
-                        compact: !wide;
-                        icon: @image-url("icons/map.svg");
-                        text: @tr("Maps");
-                        selected: Nav.page == 3;
-                        clicked => { Nav.navigate(3); }
-                    }
-                    NavItem {
-                        compact: !wide;
-                        icon: @image-url("icons/bolt.svg");
-                        text: @tr("Activity");
-                        selected: Nav.page == 4;
-                        clicked => { Nav.navigate(4); }
-                    }
-                    NavItem {
-                        compact: !wide;
-                        icon: @image-url("icons/command-line.svg");
-                        text: @tr("Operations");
-                        selected: Nav.page == 5;
-                        clicked => { Nav.navigate(5); }
-                    }
-                    NavItem {
-                        compact: !wide;
-                        icon: @image-url("icons/puzzle-piece.svg");
-                        text: @tr("Skills");
-                        selected: Nav.page == 6;
-                        clicked => { Nav.navigate(6); }
-                    }
-                    Rectangle { vertical-stretch: 1; }
-                    NavItem {
-                        compact: !wide;
-                        icon: @image-url("icons/view-columns.svg");
-                        text: @tr("Compare");
-                        selected: Nav.page == 9;
-                        clicked => { Nav.navigate(9); }
-                    }
-                    NavItem {
-                        compact: !wide;
-                        icon: @image-url("icons/cog-6-tooth.svg");
-                        text: @tr("Settings");
-                        selected: Nav.page == 7;
-                        clicked => { Nav.navigate(7); }
-                    }
-                    NavItem {
-                        compact: !wide;
-                        icon: @image-url("icons/information-circle.svg");
-                        text: @tr("About");
-                        selected: Nav.page == 8;
-                        clicked => { Nav.navigate(8); }
                     }
                 }
-            }
-            VerticalLayout {
-                horizontal-stretch: 1;
-                if TabsState.tabs.length > 0: TabStrip { }
-                // The title row: the repository picker on every page.
-                Rectangle {
-                    background: Theme.surface;
-                    border-width: 0px;
-                    HorizontalLayout {
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    // A portable copy whose data folder cannot be written: on every page, and it stays.
+                    if DataFolder.problem != "": VerticalLayout {
                         padding: 8px;
                         padding-left: 16px;
+                        padding-right: 16px;
+                        InfoBar {
+                            severity: "critical";
+                            title: @tr("Nothing can be saved");
+                            message: DataFolder.problem;
+                        }
+                    }
+                    if TabsState.notice != "" || TabsState.problem != "": VerticalLayout {
+                        padding: 8px;
+                        padding-left: 16px;
+                        padding-right: 16px;
                         spacing: 8px;
-                        Btn {
-                            icon: @image-url("icons/folder-open.svg");
-                            text: Repo.open ? Repo.name : @tr("Open a repository");
-                            tip: Repo.open ? Repo.root : @tr("Choose the repository to look at");
-                            busy: Repo.busy;
-                            clicked => { root.open-repo-dialog(); }
+                        if TabsState.notice != "": InfoBar {
+                            severity: "caution";
+                            title: TabsState.notice;
+                            closable: true;
+                            close => { TabsState.dismiss(); }
                         }
-                        if Repo.open: ActBtn {
-                            cross-axis-self-alignment: center;
-                            kind: "subtle";
-                            icon: @image-url("icons/arrow-path.svg");
-                            text: @tr("Reload");
-                            tip: @tr("Scan the repository again");
-                            clicked => { Repo.reload(); }
+                        if TabsState.problem != "": InfoBar {
+                            severity: "critical";
+                            title: @tr("This folder cannot be read");
+                            message: TabsState.problem;
+                            action-text: @tr("Try again");
+                            action => { TabsState.retry(); }
                         }
-                        Rectangle { horizontal-stretch: 1; }
                     }
-                }
-                // A portable copy whose data folder cannot be written: on every page, and it stays.
-                if DataFolder.problem != "": VerticalLayout {
-                    padding: 8px;
-                    padding-left: 16px;
-                    padding-right: 16px;
-                    InfoBar {
-                        severity: "critical";
-                        title: @tr("Nothing can be saved");
-                        message: DataFolder.problem;
-                    }
-                }
-                if TabsState.notice != "" || TabsState.problem != "": VerticalLayout {
-                    padding: 8px;
-                    padding-left: 16px;
-                    padding-right: 16px;
-                    spacing: 8px;
-                    if TabsState.notice != "": InfoBar {
-                        severity: "caution";
-                        title: TabsState.notice;
-                        closable: true;
-                        close => { TabsState.dismiss(); }
-                    }
-                    if TabsState.problem != "": InfoBar {
-                        severity: "critical";
-                        title: @tr("This folder cannot be read");
-                        message: TabsState.problem;
-                        action-text: @tr("Try again");
-                        action => { TabsState.retry(); }
-                    }
-                }
-                Rectangle {
-                    vertical-stretch: 1;
-                    if Nav.page == 0: HarnessPage { }
-                    if Nav.page == 1: AssessPage { }
-                    if Nav.page == 2: PlanPage { }
-                    if Nav.page == 3: MapsPage { }
-                    if Nav.page == 4: ActivityPage { }
-                    if Nav.page == 5: OperationsPage { }
-                    if Nav.page == 6: SkillsPage { }
-                    if Nav.page == 7: SettingsPage { }
-                    if Nav.page == 8: AboutPage { }
-                    if Nav.page == 9: ComparePage { }
-                }
-                // Below 640 px the navigation is a row of icons at the bottom; About stays reachable
-                // from the version in the status bar.
-                if narrow: Rectangle {
-                    background: Theme.pane;
-                    HorizontalLayout {
-                        padding: 4px;
-                        spacing: 2px;
-                        alignment: space-around;
-                        NavItem { compact: true; icon: @image-url("icons/share.svg"); text: @tr("Harness"); selected: Nav.page == 0; clicked => { Nav.navigate(0); } }
-                        NavItem { compact: true; icon: @image-url("icons/clipboard-document-check.svg"); text: @tr("Assess"); selected: Nav.page == 1; clicked => { Nav.navigate(1); } }
-                        if Nav.has-plan: NavItem { compact: true; icon: @image-url("icons/list-bullet.svg"); text: @tr("Plan"); selected: Nav.page == 2; clicked => { Nav.navigate(2); } }
-                        NavItem { compact: true; icon: @image-url("icons/map.svg"); text: @tr("Maps"); selected: Nav.page == 3; clicked => { Nav.navigate(3); } }
-                        NavItem { compact: true; icon: @image-url("icons/bolt.svg"); text: @tr("Activity"); selected: Nav.page == 4; clicked => { Nav.navigate(4); } }
-                        NavItem { compact: true; icon: @image-url("icons/command-line.svg"); text: @tr("Operations"); selected: Nav.page == 5; clicked => { Nav.navigate(5); } }
-                        NavItem { compact: true; icon: @image-url("icons/puzzle-piece.svg"); text: @tr("Skills"); selected: Nav.page == 6; clicked => { Nav.navigate(6); } }
-                        NavItem { compact: true; icon: @image-url("icons/view-columns.svg"); text: @tr("Compare"); selected: Nav.page == 9; clicked => { Nav.navigate(9); } }
-                        NavItem { compact: true; icon: @image-url("icons/cog-6-tooth.svg"); text: @tr("Settings"); selected: Nav.page == 7; clicked => { Nav.navigate(7); } }
+                    Rectangle {
+                        vertical-stretch: 1;
+                        if Nav.page == 0: HarnessPage { }
+                        if Nav.page == 1: AssessPage { }
+                        if Nav.page == 2: PlanPage { }
+                        if Nav.page == 3: MapsPage { }
+                        if Nav.page == 4: ActivityPage { }
+                        if Nav.page == 5: OperationsPage { }
+                        if Nav.page == 6: SkillsPage { }
+                        if Nav.page == 7: SettingsPage { }
+                        if Nav.page == 8: AboutPage { }
+                        if Nav.page == 9: ComparePage { }
                     }
                 }
             }
         }
-        StatusBar {
-            compact: narrow;
-            version: StatusBarState.version;
-            errors: StatusBarState.errors;
-            update-state: StatusBarState.update-state;
-            update-version: StatusBarState.update-version;
-            version-clicked => { Nav.navigate(8); }
-        }
+    }
+    NavMenu {
+        width: 100%;
+        height: 100%;
     }
 
     // Dialogs, one at a time, over everything. Esc or a click on the scrim closes an editor the
@@ -296,7 +200,7 @@ export component AppWindow inherits Window {
     // Toasts, newest at the bottom right.
     VerticalLayout {
         x: root.width - self.width - 16px;
-        y: root.height - self.height - 40px;
+        y: root.height - self.height - 16px;
         width: min(420px, root.width - 32px);
         spacing: 8px;
         for t[i] in Toasts.list: Toast {

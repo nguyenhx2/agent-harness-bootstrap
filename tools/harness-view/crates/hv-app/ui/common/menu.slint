@@ -11,6 +11,8 @@
 //             if (Menus.key(e, "finding", f.key, root.absolute-position.x, root.absolute-position.y + root.height)) { return accept; }
 //             ...
 //
+// A card or a heading that takes no clicks of its own has a `MenuArea` behind its content instead.
+//
 // The kinds and their keys are `Target::parse` in hv-core. A menu is empty, and does not open,
 // when the thing is not there any more. An `ActionBtn` is a button of the same registry.
 
@@ -58,9 +60,14 @@ export global Menus {
         }
     }
 
+    // The key that asks for a menu.
+    pure public function is-key(e: KeyEvent) -> bool {
+        return e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift);
+    }
+
     // From a FocusScope's key-pressed; true when it was the key for a menu.
     public function key(e: KeyEvent, kind: string, key: string, x: length, y: length) -> bool {
-        if (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) {
+        if (root.is-key(e)) {
             InputMode.keyboard = true;
             TipHost.shown = false;
             root.open(kind, key, x, y);
@@ -141,6 +148,45 @@ export component ActionBtn inherits ActBtn {
         } else {
             Actions.run-on(root.act, root.of-kind, root.of-key);
         }
+    }
+}
+
+// The menu of the thing it lies behind: put it first in that Rectangle. It is a stop for the Tab
+// key, so the menu can be reached without a mouse.
+export component MenuArea inherits Rectangle {
+    in property <string> kind;
+    in property <string> key;
+    // What it is the menu of, read out.
+    in property <string> label;
+    width: 100%;
+    height: 100%;
+    accessible-role: button;
+    accessible-label: @tr("Menu of {}", root.label);
+    accessible-action-default => { root.ask(); }
+    function ask() {
+        Menus.open(root.kind, root.key, root.absolute-position.x + Theme.space-4, root.absolute-position.y + min(root.height, Theme.control-height));
+    }
+    TouchArea {
+        pointer-event(e) => {
+            Menus.pointer(e, root.kind, root.key, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+        }
+    }
+    scope := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            InputMode.keyboard = true;
+            if (Menus.is-key(e) || e.text == "\n" || e.text == " ") {
+                TipHost.shown = false;
+                root.ask();
+                return accept;
+            }
+            reject
+        }
+    }
+    if scope.has-focus && InputMode.keyboard: Rectangle {
+        border-width: Theme.focus-ring-width;
+        border-radius: Theme.radius-control;
+        border-color: Theme.focus-ring;
     }
 }
 

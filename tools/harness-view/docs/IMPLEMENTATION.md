@@ -1,6 +1,6 @@
 # harness-view 2.0 - implementation plan
 
-The build plan for issue #86 (decision record #54). The decisions are in `docs/adr/0001` to `0012`;
+The build plan for issue #86 (decision record #54). The decisions are in `docs/adr/0001` to `0013`;
 this file is what an implementer follows. Where this file and an ADR disagree, the ADR wins and
 this file gets fixed.
 
@@ -163,14 +163,17 @@ crates/hv-app/
     on_screen.rs               shown and not minimized, read once a second on the UI thread
     dev.rs                     HV_DEV_* handling, snapshot to PNG (debug builds only)
     convert.rs                 view-model values to Slint values (colours by kind, icons, StyledText)
+    actions.rs                 what each action of `view::actions` does, once (ADR 0013)
     pages/{mod,harness,detail,editors,assess,plan,maps,activity,operations,skills,about}.rs
     pages/settings/{mod,general,updates,activity,skills}.rs
     jobs/{mod,activity,ops,update}.rs   background threads that post a Feed
   ui/
-    app.slint                  AppWindow: nav pane, title row, `if Nav.page == N` per page, dialogs, tips
+    app.slint                  AppWindow: folders, navigation, `if Nav.page == N` per page, dialogs, menus, tips
+    tabs.slint                 the strip of open folders, and the bar that replaces it under 640 px
+    nav.slint                  every page once, as a pane and as a menu (ADR 0013)
     common/theme.slint         Theme, Motion, InputMode
-    common/{icon,button,chip,nav,infobar,toast,combo,table,field,card,dialog,tip,splitter,status}.slint
-    globals.slint              Nav, Repo, Selection, Dialogs, Toasts, StatusBarState
+    common/{icon,button,chip,nav,infobar,toast,combo,table,field,card,dialog,tip,splitter,page,menu}.slint
+    globals.slint              Nav, Repo, Selection, Dialogs, Toasts, UpdateNews
     graph/{canvas,node,legend}.slint
     parts/{detail,markdown,linetree}.slint
     pages/{harness,assess,plan,maps,activity,operations,skills,about,settings}.slint

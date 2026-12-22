@@ -238,7 +238,7 @@ export component GraphCanvas inherits Rectangle {
         height: root.stage-height;
         key-pressed(e) => {
             InputMode.keyboard = true;
-            if (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) {
+            if (Menus.is-key(e)) {
                 root.menu-key(root.absolute-position.x + Theme.space-5, root.absolute-position.y + Theme.space-5);
                 return accept;
             }

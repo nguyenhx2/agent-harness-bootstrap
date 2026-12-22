@@ -1,6 +1,6 @@
 # ADR 0002: One page, one `.slint` file, one global, one Rust module
 
-- Status: accepted
+- Status: accepted; the navigation and the title row are now those of ADR 0013
 - Date: 2026-12-22
 
 ## Context
@@ -82,6 +82,6 @@ The Updates, Activity and Skills sections of Settings show data from `view::abou
 `view::activity` and `view::skills`, applied by those pages' `apply`. The worker builds only the
 page on screen, so `States::build(PageId::Settings)` also returns `Built::About`,
 `Built::Skills` and `Built::Activity`. All three are pure mappings of `Env` and the config, so the
-cost is small. The status bar's update item is set by the About page's `apply` and, between
+cost is small. The mark of a newer version in the navigation is set by the About page's `apply` and, between
 builds, by the update job through a closure that `pages::about::wire` hands it (it schedules the
 change on the UI thread with `invoke_from_event_loop`; the job itself never touches Slint).

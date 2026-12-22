@@ -6,7 +6,7 @@ use crate::convert::{s, txt};
 use crate::pages::Ctx;
 use crate::state;
 use crate::worker::{Cmd, Post};
-use crate::{ActionLook, Actions, AppWindow, DetailState, Dialogs, Echo, HarnessState, MapsState, MenuRow, Menus, Nav, Selection, SkillsState, TabsState};
+use crate::{ActionLook, Actions, AppWindow, Dialogs, Echo, HarnessState, MapsState, MenuRow, Menus, Nav, Selection, SkillsState, TabsState};
 use crate::{jobs, tabs};
 use hv_core::i18n::{tr, trf};
 use hv_core::view::actions::{Act, Entry, Target, shortcut};
@@ -159,8 +159,8 @@ fn said(ui: &AppWindow, what: String) {
 fn hand(act: Act, arg: &str) {
     #[cfg(test)]
     HANDED.with(|h| h.borrow_mut().push((act, arg.to_string())));
-    #[cfg(not(test))]
     match act {
+        _ if cfg!(test) => {}
         Act::Reveal => jobs::ops::reveal(PathBuf::from(arg)),
         Act::Terminal => jobs::ops::terminal(PathBuf::from(arg)),
         _ => jobs::ops::copy(arg.to_string()),

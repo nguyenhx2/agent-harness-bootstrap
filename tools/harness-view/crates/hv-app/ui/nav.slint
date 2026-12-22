@@ -1,0 +1,131 @@
+// The navigation: every page once, in two groups, "This folder" and "App". The window places it as
+// a pane (names from 1008 px, icons only from 640 px) and, below 640 px, as a menu over the page
+// that opens from the bar at the top. A new page gets its line here and nowhere else.
+
+import { Theme } from "common/theme.slint";
+import { NavItem } from "common/nav.slint";
+import { Nav, UpdateNews } from "globals.slint";
+
+struct PageEntry {
+    // hv_core::view::PageId.
+    page: int,
+    icon: image,
+    text: string,
+}
+
+component GroupTitle inherits Text {
+    in property <bool> first;
+    height: self.preferred-height + (root.first ? Theme.space-1 : Theme.space-3) + Theme.space-1;
+    vertical-alignment: bottom;
+    font-size: Theme.text-caption;
+    font-weight: Theme.weight-strong;
+    color: Theme.muted-text;
+}
+
+export component NavList inherits Flickable {
+    // Icons only.
+    in property <bool> compact;
+    // A page was chosen.
+    callback chosen();
+    out property <length> full-width: list.preferred-width;
+    out property <length> full-height: list.preferred-height;
+    property <[PageEntry]> folder-pages: [
+        { page: 0, icon: @image-url("icons/share.svg"), text: @tr("Harness") },
+        { page: 1, icon: @image-url("icons/clipboard-document-check.svg"), text: @tr("Assess") },
+        { page: 2, icon: @image-url("icons/list-bullet.svg"), text: @tr("Plan") },
+        { page: 3, icon: @image-url("icons/map.svg"), text: @tr("Maps") },
+        { page: 4, icon: @image-url("icons/bolt.svg"), text: @tr("Activity") },
+        { page: 5, icon: @image-url("icons/command-line.svg"), text: @tr("Operations") },
+    ];
+    property <[PageEntry]> app-pages: [
+        { page: 9, icon: @image-url("icons/view-columns.svg"), text: @tr("Compare") },
+        { page: 6, icon: @image-url("icons/puzzle-piece.svg"), text: @tr("Skills") },
+        { page: 7, icon: @image-url("icons/cog-6-tooth.svg"), text: @tr("Settings") },
+        { page: 8, icon: @image-url("icons/information-circle.svg"), text: @tr("About") },
+    ];
+    interactive: false;
+    content-width: root.width;
+    content-height: max(root.height, list.preferred-height);
+
+    function go(page: int) {
+        Nav.navigate(page);
+        root.chosen();
+    }
+
+    list := VerticalLayout {
+        padding: Theme.space-2;
+        alignment: start;
+        if !root.compact: HorizontalLayout {
+            padding-left: Theme.space-3;
+            padding-right: Theme.space-3;
+            GroupTitle { text: @tr("This folder"); first: true; }
+        }
+        for p in root.folder-pages: VerticalLayout {
+            // Plan is listed only when the folder has a master plan.
+            if p.page != 2 || Nav.has-plan: VerticalLayout {
+                padding-bottom: 2px;
+                NavItem {
+                    compact: root.compact;
+                    icon: p.icon;
+                    text: p.text;
+                    selected: Nav.page == p.page;
+                    clicked => { root.go(p.page); }
+                }
+            }
+        }
+        if root.compact: Rectangle {
+            height: 13px;
+            Rectangle { height: 1px; background: Theme.stroke; }
+        }
+        if !root.compact: HorizontalLayout {
+            padding-left: Theme.space-3;
+            padding-right: Theme.space-3;
+            GroupTitle { text: @tr("App"); }
+        }
+        for p in root.app-pages: VerticalLayout {
+            padding-bottom: 2px;
+            NavItem {
+                compact: root.compact;
+                icon: p.icon;
+                text: p.text;
+                // A newer version is told where it is installed.
+                mark: p.page == 8 ? UpdateNews.mark : "";
+                selected: Nav.page == p.page;
+                clicked => { root.go(p.page); }
+            }
+        }
+    }
+}
+
+// The menu of a window under 640 px: the whole navigation with its names, over the page.
+export component NavMenu inherits Rectangle {
+    property <int> opened: Nav.menus;
+    changed opened => { popup.show(); }
+    popup := PopupWindow {
+        x: 0;
+        y: 0;
+        width: min(max(pages.full-width, 220px), root.width);
+        height: root.height;
+        close-policy: close-on-click-outside;
+        forward-focus: keys;
+        Rectangle {
+            background: Theme.pane;
+            drop-shadow-blur: 24px;
+            drop-shadow-color: #00000066;
+            keys := FocusScope {
+                key-pressed(e) => {
+                    if (e.text == Key.Escape) {
+                        popup.close();
+                        return accept;
+                    }
+                    reject
+                }
+                pages := NavList {
+                    width: 100%;
+                    height: 100%;
+                    chosen => { popup.close(); }
+                }
+            }
+        }
+    }
+}

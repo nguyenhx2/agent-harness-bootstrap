@@ -14,7 +14,7 @@
 // Reload comes with it on the pages of a folder. Sections of a page have a `SectionTitle`.
 
 import { Theme } from "theme.slint";
-import { ActBtn } from "button.slint";
+import { ActionBtn } from "menu.slint";
 import { Nav, Repo, WindowSize } from "../globals.slint";
 
 // The title (20 px), one line of facts under it, and the actions (the children) on the right of the
@@ -85,12 +85,11 @@ export component PageHeader inherits VerticalLayout {
             padding-left: again.shown ? Theme.space-2 : 0px;
             again := HorizontalLayout {
                 property <bool> shown: root.reload && Repo.open;
-                if self.shown: ActBtn {
-                    icon: @image-url("../icons/arrow-path.svg");
-                    text: root.narrow ? "" : @tr("Reload");
-                    tip: @tr("Scan the repository again");
+                if self.shown: ActionBtn {
+                    act: "reload";
+                    compact: root.narrow;
+                    explain: @tr("Scan the repository again");
                     enabled: !Repo.busy;
-                    clicked => { Repo.reload(); }
                 }
             }
         }

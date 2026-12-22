@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-23
-- Amends: ADR 0002, points 1 and 2 (navigation, title row); ADR 0012 (the strip)
+- Amends: ADR 0002, point 1 (navigation, title row)
 
 ## Context
 
