@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" role="img" aria-label="harness-view">
+  <!-- icon.svg fitted to 20 px (the title bar at 125 percent) and 40 px: track and knob on whole pixels. -->
+  <g id="lens">
+    <path fill="#3B6FE0"
+          d="M0 10
+             C0 9.848 0.27 9.29 0.6 8.72
+             C3.1 4.4 6.2 2 10 2
+             C13.8 2 16.9 4.4 19.4 8.72
+             C19.73 9.29 20 9.848 20 10
+             C20 10.152 19.73 10.71 19.4 11.28
+             C16.9 15.6 13.8 18 10 18
+             C6.2 18 3.1 15.6 0.6 11.28
+             C0.27 10.71 0 10.152 0 10 Z"/>
+  </g>
+  <g id="track">
+    <rect x="4" y="6" width="12" height="8" rx="4" fill="#101B33"/>
+  </g>
+  <g id="knob">
+    <circle cx="12" cy="10" r="3" fill="#EAF4FC"/>
+  </g>
+</svg>

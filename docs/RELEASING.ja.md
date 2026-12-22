@@ -116,7 +116,7 @@ flowchart TD
 | すべてのアーカイブに、タグと一致する `VERSION` ファイルがある | `release.yml` の "Assert VERSION is inside every archive" |
 | ビルドしたバイナリがリリースの版を名乗る | `binaries` ジョブが `harness-view --version` と exe のメタデータを確認 |
 | 再実行しても既存のリリースで失敗しない | `gh release edit` と `gh release upload --clobber` |
-| アプリケーションのアイコンがそろっている | `make_icons.py --check` (`eval.yml`) |
+| アプリケーションのアイコンがそろい、元の SVG と一致している | `make_icons.py --check` (`eval.yml`) |
 | 本文に em ダッシュがない | 慣習。レビューで確認 |
 | `manifest.json` がすべてのダウンロード (各ターゲットの通常版とポータブル版のアーカイブ、インストーラー、すべての zip) を、サイズと SHA-256 付きで列挙する | `manifest` ジョブの `hv-release manifest`。欠けたファイルや知らないファイルがあれば拒否 |
 | 公開するもの、署名されたマニフェストが挙げるもの、`SHA256SUMS` が挙げるものが同じ集合である | `check_release_assets.py`。`manifest` ジョブ (ドライランでも) と、`publish` のアップロード前にもう一度 |
