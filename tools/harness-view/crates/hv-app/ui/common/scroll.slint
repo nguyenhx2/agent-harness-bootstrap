@@ -27,6 +27,7 @@ export component ScrollThumb inherits Rectangle {
 export component ScrollView inherits Rectangle {
     in-out property <length> content-width <=> view.content-width;
     in-out property <length> content-height <=> view.content-height;
+    in-out property <length> content-y <=> view.content-y;
     out property <length> visible-width <=> view.visible-width;
     out property <length> visible-height <=> view.visible-height;
     min-width: 50px;

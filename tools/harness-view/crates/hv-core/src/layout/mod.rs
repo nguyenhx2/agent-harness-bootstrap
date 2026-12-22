@@ -2,14 +2,19 @@
 //! with a type go in; boxes and SVG path strings in logical pixels come out, for the Harness and
 //! Maps pages to draw.
 //!
-//! Two arrangements, both deterministic - the same input gives the same picture to the last
-//! decimal, so screenshots and the golden coordinates in `tests/golden/layout/` are stable:
+//! Five arrangements (ADR 0011), all deterministic - the same input gives the same picture to the
+//! last decimal, so screenshots and the golden coordinates in `tests/golden/layout/` are stable:
 //!
-//! - `Flow`: layered columns (the 1.x story: instruction files, rules, hooks and settings,
+//! - `Organized`: layered columns (the 1.x story: instruction files, rules, hooks and settings,
 //!   skills, agents, the merge-request gate, the human, commands, scripts and modules, tasks),
 //!   ordered inside a column by barycentre sweeps, long columns wrapped into lanes.
-//! - `Force`: a spring layout from a fixed seed and a fixed number of steps, then a pass that
+//! - `Hierarchical`: rows from the top down, every node above those it leads to.
+//! - `MindMap`: one node in the middle, what it is linked to on both sides.
+//! - `Graph`: a spring layout from a fixed seed and a fixed number of steps, then a pass that
 //!   pushes overlapping boxes apart.
+//! - `Free`: every node where the user left it.
+//!
+//! The lines between the boxes come in four styles (`LineStyle`), whatever the arrangement.
 //!
 //! Only `+ - * /` and `sqrt` touch a coordinate (never `sin`, `cos` or `atan2`, whose last bit
 //! differs between C libraries), and every number is rounded to a tenth on the way out.
@@ -17,10 +22,14 @@
 mod cluster;
 mod flow;
 mod force;
+mod free;
+mod line;
 mod route;
 mod scene;
+mod tree;
 
 pub use cluster::{CLUSTER_ABOVE, CLUSTER_PREFIX, Clustered, cluster};
+pub use line::LineStyle;
 pub use scene::{Bucket, EdgeLabel, LiveMark, STYLES, Scene, SceneNode, VISIBLE_MARGIN, scene};
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -125,19 +134,44 @@ impl GraphInput {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
 pub enum Arrangement {
     #[default]
-    Flow,
-    Force,
+    Organized,
+    Hierarchical,
+    MindMap,
+    Graph,
+    Free,
+}
+
+/// How a graph is laid out: the arrangement, the line style, and the node a mind map puts in the
+/// middle ("" for the most linked one).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct How<'a> {
+    pub arrangement: Arrangement,
+    pub lines: LineStyle,
+    pub centre: &'a str,
+}
+
+impl From<Arrangement> for How<'_> {
+    fn from(arrangement: Arrangement) -> Self {
+        How { arrangement, ..How::default() }
+    }
 }
 
 impl Arrangement {
+    pub const ALL: [Arrangement; 5] =
+        [Arrangement::Organized, Arrangement::Hierarchical, Arrangement::MindMap, Arrangement::Graph, Arrangement::Free];
+
+    /// The arrangement named `s`; the default for a name this version does not know.
     pub fn parse(s: &str) -> Arrangement {
-        if s == "force" { Arrangement::Force } else { Arrangement::Flow }
+        Arrangement::ALL.into_iter().find(|a| a.as_str() == s).unwrap_or_default()
     }
 
     pub fn as_str(self) -> &'static str {
         match self {
-            Arrangement::Flow => "flow",
-            Arrangement::Force => "force",
+            Arrangement::Organized => "organized",
+            Arrangement::Hierarchical => "hierarchical",
+            Arrangement::MindMap => "mind-map",
+            Arrangement::Graph => "graph",
+            Arrangement::Free => "free",
         }
     }
 }
@@ -176,6 +210,27 @@ pub struct Layout {
     pub edges: Vec<EdgePath>,
     pub width: f32,
     pub height: f32,
+    /// The top-left corner of the picture: (0, 0), or further out once a node was dragged there.
+    pub origin: (f32, f32),
+    /// The point a view of a picture larger than its canvas opens on (`fit`): where the columns
+    /// or the rows start, the middle of a mind map, the middle of the picture otherwise.
+    pub focus: (f32, f32),
+}
+
+/// What `fit` needs to know of a layout: the rectangle it takes and the point it opens on.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Frame {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    pub focus: (f32, f32),
+}
+
+impl Layout {
+    pub fn frame(&self) -> Frame {
+        Frame { x: self.origin.0, y: self.origin.1, w: self.width, h: self.height, focus: self.focus }
+    }
 }
 
 /// The letters whose width is far from the measured average, as a share of it: a name full of `m`
@@ -237,23 +292,35 @@ pub fn round1(v: f32) -> f32 {
 
 /// Lay `input` out. `pinned` holds node centres the user dragged (by node id), which win over
 /// the arrangement; edges are routed after them.
-pub fn layout(input: &GraphInput, arrangement: Arrangement, m: &Metrics, pinned: &BTreeMap<String, (f32, f32)>) -> Layout {
+pub fn layout<'a>(input: &GraphInput, how: impl Into<How<'a>>, m: &Metrics, pinned: &BTreeMap<String, (f32, f32)>) -> Layout {
+    let How { arrangement, lines, centre } = how.into();
     if input.nodes.is_empty() {
         return Layout { width: 2.0 * MARGIN, height: 2.0 * MARGIN, ..Layout::default() };
     }
     let widths: Vec<f32> = input.nodes.iter().map(|n| node_width(n, m)).collect();
     // Centres from the arrangement, in f64 while computing.
+    let mut middle = None;
     let mut centres = match arrangement {
-        Arrangement::Flow => flow::place(input, &widths, m),
-        Arrangement::Force => force::place(input, &widths, m),
+        Arrangement::Organized => flow::place(input, &widths, m),
+        Arrangement::Hierarchical => tree::hierarchical(input, &widths, m),
+        Arrangement::MindMap => {
+            let (centres, at) = tree::mind_map(input, &widths, m, centre);
+            middle = Some(at);
+            centres
+        }
+        Arrangement::Graph => force::place(input, &widths, m),
+        Arrangement::Free => free::place(input, &widths, m, pinned),
     };
     // Normalise: the top-left box corner at (MARGIN, MARGIN).
     let h = m.node_height as f64;
     let min_x = centres.iter().zip(&widths).map(|(c, w)| c.0 - *w as f64 / 2.0).fold(f64::INFINITY, f64::min);
     let min_y = centres.iter().map(|c| c.1 - h / 2.0).fold(f64::INFINITY, f64::min);
-    for c in centres.iter_mut() {
-        c.0 += MARGIN as f64 - min_x;
-        c.1 += MARGIN as f64 - min_y;
+    // Except a Free picture: that would shift every node when the first one is dragged.
+    let keep = arrangement == Arrangement::Free && input.nodes.iter().any(|n| pinned.contains_key(&n.id));
+    let (dx, dy) = if keep { (0.0, 0.0) } else { (MARGIN as f64 - min_x, MARGIN as f64 - min_y) };
+    for c in centres.iter_mut().chain(middle.as_mut()) {
+        c.0 += dx;
+        c.1 += dy;
     }
     for (i, n) in input.nodes.iter().enumerate() {
         if let Some(&(x, y)) = pinned.get(&n.id) {
@@ -272,10 +339,19 @@ pub fn layout(input: &GraphInput, arrangement: Arrangement, m: &Metrics, pinned:
             h: m.node_height,
         })
         .collect();
-    let edges = route::route(input, &nodes, arrangement);
-    let width = nodes.iter().map(|b| b.x + b.w).fold(0.0, f32::max) + MARGIN;
-    let height = nodes.iter().map(|b| b.y + b.h).fold(0.0, f32::max) + MARGIN;
-    Layout { nodes, edges, width: round1(width), height: round1(height) }
+    let edges = route::route(input, &nodes, arrangement, lines);
+    // The origin only ever moves out: (0, 0) unless a node lies beyond it.
+    let out = |min: f32| round1((min - MARGIN).min(0.0));
+    let origin = (out(nodes.iter().map(|b| b.x).fold(f32::INFINITY, f32::min)), out(nodes.iter().map(|b| b.y).fold(f32::INFINITY, f32::min)));
+    let width = nodes.iter().map(|b| b.x + b.w).fold(0.0, f32::max) + MARGIN - origin.0;
+    let height = nodes.iter().map(|b| b.y + b.h).fold(0.0, f32::max) + MARGIN - origin.1;
+    let focus = match (arrangement, middle) {
+        (_, Some(at)) => (at.0 as f32, at.1 as f32),
+        (Arrangement::Organized | Arrangement::Free, _) => origin,
+        (Arrangement::Hierarchical, _) => (width / 2.0, 0.0),
+        _ => (width / 2.0, height / 2.0),
+    };
+    Layout { nodes, edges, width: round1(width), height: round1(height), origin, focus }
 }
 
 /// The node label's font size at zoom 1, in logical pixels (`ui/graph/node.slint`).
@@ -301,26 +377,29 @@ pub struct Fit {
     pub pan_y: f32,
 }
 
-/// Fit a layout of `content_w` by `content_h` (layout units) to a canvas of `canvas_w` by
+/// Fit the layout in `frame` (layout units) to a canvas of `canvas_w` by
 /// `canvas_h` (logical pixels). The zoom is the largest that shows the whole layout, capped at
 /// [`FIT_MAX_ZOOM`] and never below the one that draws labels at [`LABEL_FLOOR_PX`]; below that
-/// the picture overflows and the user pans. With `flow` (rows short and wide, read from the
-/// left), `zoom_y` says how far a canvas taller than the picture could spread the rows, up to
-/// [`MAX_SPREAD`] times the zoom, and a picture too wide starts at its left edge, where the flow
-/// starts. Everything else is centred, overflowing or not. `None` until both sizes are known.
-pub fn fit(content_w: f32, content_h: f32, canvas_w: f32, canvas_h: f32, flow: bool) -> Option<Fit> {
+/// the picture overflows and the user pans. `zoom_y` says how far a canvas taller than an
+/// Organized picture could spread its rows, up to [`MAX_SPREAD`] times the zoom. A picture that
+/// fits is centred; one that does not opens on `focus` (`Layout::focus`), with no empty room past
+/// an end of it. `None` until both sizes are known.
+pub fn fit(frame: Frame, canvas_w: f32, canvas_h: f32) -> Option<Fit> {
+    let (content_w, content_h) = (frame.w, frame.h);
     let ok = |v: f32| v.is_finite() && v > 0.0;
     if !(ok(content_w) && ok(content_h) && ok(canvas_w) && ok(canvas_h)) {
         return None;
     }
     let floor = LABEL_FLOOR_PX / NODE_FONT_PX;
     let zoom = (canvas_w / content_w).min(canvas_h / content_h).clamp(floor, FIT_MAX_ZOOM);
-    let zoom_y = if flow { (canvas_h / content_h).clamp(zoom, zoom * MAX_SPREAD) } else { zoom };
-    let used_w = content_w * zoom;
-    let pan_x = if flow && used_w > canvas_w { 0.0 } else { (canvas_w - used_w) / 2.0 };
-    // Too tall, it starts at its top: centred, it would lose rows at both ends.
-    let used_h = content_h * zoom;
-    let pan_y = if flow && used_h > canvas_h { 0.0 } else { (canvas_h - used_h) / 2.0 };
+    let zoom_y = (canvas_h / content_h).clamp(zoom, zoom * MAX_SPREAD);
+    let pan = |canvas: f32, content: f32, start: f32, at: f32| {
+        let over = content * zoom - canvas;
+        let inside = if over > 0.0 { (canvas / 2.0 - (at - start) * zoom).clamp(-over, 0.0) } else { -over / 2.0 };
+        inside - start * zoom
+    };
+    let pan_x = pan(canvas_w, content_w, frame.x, frame.focus.0);
+    let pan_y = pan(canvas_h, content_h, frame.y, frame.focus.1);
     Some(Fit { zoom, zoom_y, pan_x, pan_y })
 }
 
@@ -328,7 +407,7 @@ pub fn fit(content_w: f32, content_h: f32, canvas_w: f32, canvas_h: f32, flow: b
 /// not measured or not taller than the fitted picture). Depends on the canvas size only, never on
 /// pan or zoom, and comes in steps of 0.1 so a resize by a pixel does not lay the rows out again.
 pub fn spread_for(l: &Layout, vp: &Viewport) -> f32 {
-    match fit(l.width, l.height, vp.width, vp.height, true) {
+    match fit(l.frame(), vp.width, vp.height) {
         Some(f) => ((f.zoom_y / f.zoom * 10.0).floor() / 10.0).clamp(1.0, MAX_SPREAD),
         None => 1.0,
     }
@@ -358,7 +437,7 @@ pub fn breaks(l: &Layout) -> Vec<f32> {
 /// grow just enough for the canvas to end between two columns, so it opens on whole columns
 /// instead of on halves of nodes. 0 when the picture fits or the canvas is not measured.
 pub fn widen_for(l: &Layout, vp: &Viewport) -> f32 {
-    let Some(f) = fit(l.width, l.height, vp.width, vp.height, true) else { return 0.0 };
+    let Some(f) = fit(l.frame(), vp.width, vp.height) else { return 0.0 };
     let room = vp.width / f.zoom;
     if l.width <= room + 1.0 {
         return 0.0;
@@ -373,7 +452,7 @@ pub fn widen_for(l: &Layout, vp: &Viewport) -> f32 {
 /// `l` with its rows `r` times as far apart, measured from the top margin, and every gap between
 /// two columns `widen` wider: boxes keep their size, edges are routed again. Dragged positions are
 /// part of `l`, so they spread with the rest.
-pub fn spread(input: &GraphInput, l: &Layout, arrangement: Arrangement, r: f32, widen: f32) -> Layout {
+pub fn spread(input: &GraphInput, l: &Layout, lines: LineStyle, r: f32, widen: f32) -> Layout {
     let cuts = breaks(l);
     let nodes: Vec<NodeBox> = l
         .nodes
@@ -384,9 +463,19 @@ pub fn spread(input: &GraphInput, l: &Layout, arrangement: Arrangement, r: f32, 
             ..*b
         })
         .collect();
-    let edges = route::route(input, &nodes, arrangement);
+    let edges = route::route(input, &nodes, Arrangement::Organized, lines);
     let height = nodes.iter().map(|b| b.y + b.h).fold(0.0, f32::max) + MARGIN;
-    Layout { nodes, edges, width: round1(l.width + widen * cuts.len() as f32), height: round1(height) }
+    Layout { nodes, edges, width: round1(l.width + widen * cuts.len() as f32), height: round1(height), origin: l.origin, focus: l.focus }
+}
+
+/// `l` as the page draws it on the canvas of `vp`: an Organized picture with its rows spread and
+/// its gaps widened for that canvas, any other as it is. With it, the spread and the widening.
+pub fn drawn(input: &GraphInput, l: &Layout, how: How, vp: &Viewport) -> (Option<Layout>, f32, f32) {
+    if how.arrangement != Arrangement::Organized {
+        return (None, 1.0, 0.0);
+    }
+    let (r, widen) = (spread_for(l, vp), widen_for(l, vp));
+    ((r > 1.0 || widen > 0.0).then(|| spread(input, l, how.lines, r, widen)), r, widen)
 }
 
 /// The layout-space centre y of a box of height `h` whose centre is at `y` in a layout spread by

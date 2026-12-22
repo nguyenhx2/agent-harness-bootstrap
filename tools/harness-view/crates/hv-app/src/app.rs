@@ -50,6 +50,7 @@ fn apply_language(ui: &AppWindow, used: &str) {
         hv_core::log::warn(format!("translation {used}: {e}"));
     }
     ui.set_ui_font(s(i18n::ui_font(used)));
+    crate::pages::harness::set_key(ui);
 }
 
 pub fn run(path: Option<PathBuf>) -> Result<(), slint::PlatformError> {

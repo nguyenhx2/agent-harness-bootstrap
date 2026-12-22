@@ -250,8 +250,7 @@ fn a_graph_larger_than_its_panel_says_where_it_goes_on() {
     let hint = |label: &str| shown(&ui, AccessibleRole::Button, label);
     let press = |label: &str| labelled(&ui, AccessibleRole::Button, label).invoke_accessible_default_action();
     let fit = |w: f32, h: f32| {
-        g.set_content_width(w);
-        g.set_content_height(h);
+        g.set_frame(crate::GraphFrame { w, h, ..Default::default() });
         g.set_fit_key(g.get_fit_key().wrapping_add(1));
         i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
     };
@@ -315,5 +314,94 @@ fn message_bars_and_scroll_thumbs_can_be_read_in_both_themes() {
         if theme == "dark" {
             assert!(contrast(over(t.get_scroll_thumb(), ground), over(ground, ground)) >= 3.0, "the dark scroll thumb");
         }
+    }
+}
+
+fn harness_msgs(rx: &Receiver<Cmd>) -> Vec<hv_core::view::harness::Msg> {
+    rx.try_iter()
+        .filter_map(|c| match c {
+            Cmd::Page(PageMsg::Harness(m)) => Some(m),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The toolbar's buttons say what they do and do it, and none covers the part of the panel that
+/// nodes are drawn in, at every window size.
+#[test]
+fn the_graph_toolbar_works_and_leaves_the_graph_free() {
+    use hv_core::view::harness::Msg;
+    let (_sb, ui, rx) = window();
+    for (w, h) in [(1440.0, 900.0), (1024.0, 768.0), (375.0, 720.0)] {
+        ui.window().set_size(slint::LogicalSize::new(w, h));
+        crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "normal")));
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+        let bar = labelled(&ui, AccessibleRole::Groupbox, "Graph tools");
+        let (x, y) = (bar.absolute_position().x, bar.absolute_position().y);
+        assert!(x >= 0.0 && x + bar.size().width <= w, "{w}: the toolbar runs from {x} to {}", x + bar.size().width);
+        for e in ElementHandle::find_by_element_type_name(&ui, "GraphNode") {
+            let (pos, size) = (e.absolute_position(), e.size());
+            // A node may run under the strip, where it is not seen; the opening view has none there.
+            assert!(pos.y + size.height <= y || w < 1000.0, "{w}: the toolbar covers {:?}", e.accessible_label());
+        }
+    }
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    let g = ui.global::<crate::HarnessState>();
+    let act = |label: &str| {
+        ElementHandle::find_by_accessible_label(&ui, label).next().unwrap_or_else(|| panic!("no {label}")).invoke_accessible_default_action();
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+    };
+    let zoom = g.get_zoom();
+    act("Zoom in (+)");
+    assert!(g.get_zoom() > zoom);
+    act(&format!("Zoom {}%. Click for 100%", (g.get_zoom() * 100.0).round()));
+    assert!((g.get_zoom() - 1.0).abs() < 0.001);
+    act("Fit the graph to the panel, with labels you can read (0)");
+    assert_eq!(g.get_zoom(), zoom);
+    harness_msgs(&rx);
+    act("Arrange again: put every dragged node back where the arrangement places it");
+    act("Collapse all: fold each type into one card with a count");
+    let sent = harness_msgs(&rx);
+    assert!(matches!(sent[..], [Msg::Arrange, Msg::FoldAll(true)]), "{} messages", sent.len());
+    // Nothing is folded, so there is nothing to expand: the button is off and sends nothing.
+    let expand = labelled(&ui, AccessibleRole::Button, "Expand all: show every node of every type");
+    assert_eq!(expand.accessible_enabled(), Some(false));
+    expand.invoke_accessible_default_action();
+    assert!(harness_msgs(&rx).is_empty());
+    // The menus, by keyboard: down to the second choice, Enter.
+    for (button, want) in [("Arrangement: Organized. Click to choose how the nodes are placed", "hierarchical"), ("Lines: Curved. Click to choose how the links are drawn", "elbow")] {
+        act(button);
+        for key in [Key::DownArrow, Key::DownArrow, Key::Return] {
+            press(&ui, key);
+        }
+        match &harness_msgs(&rx)[..] {
+            [Msg::SetArrangement(a)] | [Msg::SetLines(a)] => assert_eq!(a, want),
+            other => panic!("{button}: {} messages", other.len()),
+        }
+    }
+}
+
+/// The Key opens beside the graph with every row, no text runs out of it, and it closes.
+#[test]
+fn the_key_shows_every_row_in_full() {
+    let (_sb, ui, _rx) = window();
+    let rows = hv_core::view::key::groups();
+    // Tall enough for every row: one that is scrolled out of sight is not in the tree.
+    for (w, h) in [(1440.0, 3600.0), (375.0, 6000.0)] {
+        ui.window().set_size(slint::LogicalSize::new(w, h));
+        crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "normal")));
+        labelled(&ui, AccessibleRole::Button, "Key: what the colours, badges and lines mean").invoke_accessible_default_action();
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+        let panel = labelled(&ui, AccessibleRole::Groupbox, "Key");
+        let right = panel.absolute_position().x + panel.size().width;
+        assert!(panel.absolute_position().x >= 0.0 && right <= w, "{w}: the Key ends at {right}");
+        for r in rows.iter().flat_map(|g| &g.rows) {
+            let label = if r.label.is_empty() { unbroken(&r.text) } else { format!("{}: {}", unbroken(&r.label), unbroken(&r.text)) };
+            let e = ElementHandle::find_by_accessible_label(&ui, &label).next().unwrap_or_else(|| panic!("{w}: no row {label}"));
+            assert!(e.absolute_position().x + e.size().width <= right, "{w}: cut off: {label}");
+            assert!(e.size().width > 60.0, "{w}: no room for {label}");
+        }
+        labelled(&ui, AccessibleRole::Button, "Close the Key").invoke_accessible_default_action();
+        assert!(!shown(&ui, AccessibleRole::Groupbox, "Key"));
     }
 }

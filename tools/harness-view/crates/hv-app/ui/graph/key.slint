@@ -1,0 +1,237 @@
+// Adapted from ccsk (MIT), ui/activity_parts.slint.
+//
+// The Key of the harness graph (ADR 0011): a drawn sample beside a sentence, in groups. The rows
+// come from hv_core::view::key, which builds them from the tables that draw the graph; the samples
+// are drawn with the graph's own parts and colours, so the two cannot differ.
+
+import { Palette } from "std-widgets.slint";
+import { ScrollView } from "../common/scroll.slint";
+import { Theme, InputMode } from "../common/theme.slint";
+import { RowAction } from "../common/button.slint";
+import { GraphNode, GraphLook } from "node.slint";
+
+export struct GraphKeyRow {
+    // "title" (the row starts a group), "node", "badge", "line", "word" or "keys".
+    sample: string,
+    value: string,
+    label: string,
+    badge: string,
+    state: string,
+    text: string,
+}
+
+component KeyNode inherits Rectangle {
+    in property <GraphKeyRow> data;
+    width: name.preferred-width + 24px + (data.badge != "" ? count.preferred-width + 12px : 0px);
+    height: 26px;
+    name := Text {
+        visible: false;
+        text: data.label;
+        font-size: 12px;
+        accessible-role: none;
+    }
+    count := Text {
+        visible: false;
+        text: data.badge;
+        font-size: 10.2px;
+        font-weight: 600;
+        accessible-role: none;
+    }
+    GraphNode {
+        width: root.width;
+        height: root.height;
+        accessible-role: none;
+        node: {
+            label: data.label,
+            kind: data.value,
+            badge: data.badge,
+            tone: data.state == "off" ? "off" : "cluster",
+            disabled: data.state == "off",
+            selected: data.state == "selected",
+            dim: data.state == "dim",
+            hit: data.state == "hit",
+        };
+    }
+}
+
+component KeyBadge inherits Rectangle {
+    in property <GraphKeyRow> data;
+    width: words.preferred-width + 8px;
+    height: 17px;
+    border-radius: 4px;
+    background: GraphLook.badge-bg(data.value);
+    words := Text {
+        text: data.label;
+        color: GraphLook.badge-fg(data.value);
+        font-size: 10.2px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}
+
+component KeyLine inherits Rectangle {
+    in property <string> style;
+    width: 56px;
+    height: 20px;
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 56;
+        viewbox-height: 20;
+        commands: "M 1 15 C 28 15 28 6 54 6 M 46 2.5 L 54 6 L 46 9.5";
+        stroke: GraphLook.edge-color(root.style);
+        stroke-width: root.style == "lit" ? 2.2px : 1.2px;
+        fill: transparent;
+    }
+}
+
+component KeyWord inherits Rectangle {
+    in property <string> text;
+    width: words.preferred-width + 14px;
+    height: 18px;
+    border-radius: 9px;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: GraphLook.edge-color("lit");
+    words := Text {
+        text: root.text;
+        font-size: 11px;
+        color: GraphLook.edge-color("lit");
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}
+
+export component GraphKey inherits Rectangle {
+    in property <[GraphKeyRow]> rows;
+    // A panel with no room to spare: the words of the last group may wrap.
+    in property <bool> narrow;
+    callback close();
+    // As wide and as tall as its rows; the canvas gives less when it has less, and it scrolls.
+    out property <length> full-width: body.preferred-width;
+    out property <length> full-height: body.preferred-height + 45px;
+
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.stroke;
+    background: Theme.flyout;
+    drop-shadow-blur: 12px;
+    drop-shadow-color: #00000030;
+    accessible-role: groupbox;
+    accessible-label: @tr("Key");
+
+    function scroll-by(d: length) {
+        view.content-y = clamp(view.content-y - d, min(0px, view.visible-height - view.content-height), 0px);
+    }
+    init => {
+        // Opened from the keyboard: the arrow keys scroll it and Esc closes it.
+        if (InputMode.keyboard) {
+            keys.focus();
+        }
+    }
+
+    // The wheel and the pointer belong to the panel, not to the graph under it.
+    TouchArea { }
+    keys := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Escape) {
+                root.close();
+                return accept;
+            }
+            if (e.text == Key.DownArrow) { root.scroll-by(48px); return accept; }
+            if (e.text == Key.UpArrow) { root.scroll-by(-48px); return accept; }
+            if (e.text == Key.PageDown) { root.scroll-by(view.visible-height - 48px); return accept; }
+            if (e.text == Key.PageUp) { root.scroll-by(48px - view.visible-height); return accept; }
+            reject
+        }
+        VerticalLayout {
+            HorizontalLayout {
+                height: 44px;
+                padding-left: 14px;
+                padding-right: 8px;
+                Text {
+                    text: @tr("Key");
+                    font-size: 16px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                RowAction {
+                    cross-axis-self-alignment: center;
+                    icon: @image-url("../icons/x-mark.svg");
+                    label: @tr("Close the Key");
+                    clicked => {
+                        root.close();
+                    }
+                }
+            }
+            Rectangle {
+                height: 1px;
+                background: Theme.stroke;
+            }
+            view := ScrollView {
+                vertical-stretch: 1;
+                content-width: self.visible-width;
+                body := GridLayout {
+                    padding: 14px;
+                    padding-top: 6px;
+                    padding-right: 20px;
+                    spacing-horizontal: 14px;
+                    spacing-vertical: 5px;
+                    for r in root.rows: Row {
+                        Rectangle {
+                            horizontal-stretch: 0;
+                            min-width: r.sample == "title" ? 0px : r.sample == "keys" && root.narrow ? 84px : sample.preferred-width;
+                            max-width: root.narrow ? 84px : 10000px;
+                            min-height: r.sample == "title" ? 32px : r.sample == "keys" && root.narrow ? words.preferred-height : sample.preferred-height;
+                            // A group's title runs over both columns.
+                            if r.sample == "title": Text {
+                                x: 0;
+                                y: parent.height - self.height - 3px;
+                                text: r.text;
+                                font-size: 13px;
+                                font-weight: 600;
+                                color: Theme.muted-text;
+                            }
+                            words := Text {
+                                visible: r.sample == "keys" && root.narrow;
+                                x: 0;
+                                width: 84px;
+                                text: r.sample == "keys" ? r.label : "";
+                                font-size: 13px;
+                                font-weight: 600;
+                                wrap: word-wrap;
+                                accessible-role: none;
+                            }
+                            sample := HorizontalLayout {
+                                x: 0;
+                                alignment: start;
+                                if r.sample == "node": KeyNode { data: r; }
+                                if r.sample == "badge": KeyBadge { data: r; }
+                                if r.sample == "line": KeyLine { style: r.value; }
+                                if r.sample == "word": KeyWord { text: r.label; }
+                                if r.sample == "keys" && !root.narrow: Text {
+                                    text: r.label;
+                                    font-size: 13px;
+                                    font-weight: 600;
+                                    accessible-role: none;
+                                }
+                            }
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: r.sample == "title" ? "" : r.text;
+                            font-size: 13px;
+                            wrap: word-wrap;
+                            vertical-alignment: center;
+                            accessible-label: r.label == "" ? r.text : r.label + ": " + r.text;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

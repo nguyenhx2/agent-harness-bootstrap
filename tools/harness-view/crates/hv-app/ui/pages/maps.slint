@@ -13,7 +13,7 @@ import { InfoBar } from "../common/infobar.slint";
 import { Icon } from "../common/icon.slint";
 import { TipTrigger } from "../common/tip.slint";
 import { WindowSize } from "../globals.slint";
-import { GraphCanvas } from "../graph/canvas.slint";
+import { GraphCanvas, GraphFrame } from "../graph/canvas.slint";
 import { GraphNodeData, GraphEdgeData, GraphLabelData, GraphLiveData } from "../graph/node.slint";
 
 export struct MapsSource {
@@ -39,15 +39,15 @@ export global MapsState {
     in property <[GraphEdgeData]> edges;
     in property <[GraphLabelData]> labels;
     in property <[GraphLiveData]> live;
-    in property <float> content-width;
-    in property <float> content-height;
+    in property <GraphFrame> frame;
     in property <int> fit-key;
     in property <int> total;
     in property <int> file-nodes;
     in property <int> file-edges;
     in property <bool> clustered;
     in property <[string]> expanded;
-    in property <string> arrangement: "flow";
+    in property <string> arrangement: "organized";
+    in property <string> lines: "curved";
     in property <string> selected;
     in property <string> selected-label;
     in property <string> diagnostics;
@@ -64,6 +64,7 @@ export global MapsState {
     callback collapse(string);
     callback collapse-all();
     callback set-arrangement(string);
+    callback set-lines(string);
     // Column width of Latin text, of a capital letter, of a wide character (layout::Metrics).
     callback metrics(float, float, float);
     callback viewport(float, float, float, float, float);
@@ -293,26 +294,6 @@ export component MapsPage inherits Rectangle {
                     MapsState.set-source(s.id);
                 }
             }
-            if drawn: HorizontalLayout {
-                spacing: 2px;
-                horizontal-stretch: 0;
-                FilterChip {
-                    text: @tr("Flow");
-                    no-count: true;
-                    selected: MapsState.arrangement == "flow";
-                    clicked => {
-                        MapsState.set-arrangement("flow");
-                    }
-                }
-                FilterChip {
-                    text: @tr("Force");
-                    no-count: true;
-                    selected: MapsState.arrangement == "force";
-                    clicked => {
-                        MapsState.set-arrangement("force");
-                    }
-                }
-            }
         }
         if MapsState.diagnostics != "": InfoBar {
             severity: "caution";
@@ -366,9 +347,9 @@ export component MapsPage inherits Rectangle {
             edges: MapsState.edges;
             labels: MapsState.labels;
             live: MapsState.live;
-            content-width: MapsState.content-width;
-            content-height: MapsState.content-height;
-            flow: MapsState.arrangement == "flow";
+            frame: MapsState.frame;
+            arrangement: MapsState.arrangement;
+            lines: MapsState.lines;
             fit-key: MapsState.fit-key;
             draggable: false;
             traced: MapsState.selected != "";
@@ -389,6 +370,17 @@ export component MapsPage inherits Rectangle {
             }
             step(d) => {
                 MapsState.step(d);
+            }
+            enter => {
+                if (MapsState.selected != "") {
+                    MapsState.select(MapsState.selected);
+                }
+            }
+            set-arrangement(a) => {
+                MapsState.set-arrangement(a);
+            }
+            set-lines(l) => {
+                MapsState.set-lines(l);
             }
             viewport(x, y, w, h, z) => {
                 MapsState.viewport(x, y, w, h, z);

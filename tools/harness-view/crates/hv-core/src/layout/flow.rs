@@ -34,67 +34,7 @@ pub fn place(input: &GraphInput, widths: &[f32], m: &Metrics) -> Vec<(f64, f64)>
     let keys: Vec<u32> = cols.keys().copied().collect();
     let mut order: Vec<Vec<usize>> = keys.iter().map(|k| cols[k].clone()).collect();
 
-    // Neighbours of each node, both directions, each pair once.
-    let mut nbrs: Vec<Vec<usize>> = vec![Vec::new(); n];
-    for e in &input.edges {
-        if e.from != e.to && e.from < n && e.to < n {
-            nbrs[e.from].push(e.to);
-            nbrs[e.to].push(e.from);
-        }
-    }
-    let col_of: Vec<usize> = {
-        let mut v = vec![0; n];
-        for (ci, list) in order.iter().enumerate() {
-            for &i in list {
-                v[i] = ci;
-            }
-        }
-        v
-    };
-    // Position of every node inside its column, as a fraction 0..1.
-    let mut pos = vec![0.0f64; n];
-    let refresh = |order: &Vec<Vec<usize>>, pos: &mut Vec<f64>| {
-        for list in order {
-            let len = list.len();
-            for (r, &i) in list.iter().enumerate() {
-                pos[i] = if len > 1 { r as f64 / (len - 1) as f64 } else { 0.5 };
-            }
-        }
-    };
-    refresh(&order, &mut pos);
-    for sweep in 0..SWEEPS * 2 {
-        let forward = sweep % 2 == 0;
-        let seq: Vec<usize> = if forward { (0..order.len()).collect() } else { (0..order.len()).rev().collect() };
-        for ci in seq {
-            let list = &order[ci];
-            if list.len() < 2 || list.iter().all(|&i| input.nodes[i].fixed_order) {
-                continue;
-            }
-            let mut keyed: Vec<(f64, usize, usize)> = list
-                .iter()
-                .enumerate()
-                .map(|(r, &i)| {
-                    let mut sum = 0.0;
-                    let mut cnt = 0usize;
-                    for &j in &nbrs[i] {
-                        let cj = col_of[j];
-                        if (forward && cj < ci) || (!forward && cj > ci) {
-                            sum += pos[j];
-                            cnt += 1;
-                        }
-                    }
-                    let bary = if cnt > 0 { sum / cnt as f64 } else { pos[i] };
-                    (bary, r, i)
-                })
-                .collect();
-            keyed.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-            order[ci] = keyed.into_iter().map(|k| k.2).collect();
-            let len = order[ci].len();
-            for (r, &i) in order[ci].iter().enumerate() {
-                pos[i] = if len > 1 { r as f64 / (len - 1) as f64 } else { 0.5 };
-            }
-        }
-    }
+    order_layers(input, &mut order);
 
     // Lanes and coordinates.
     let h = m.node_height as f64;
@@ -130,14 +70,86 @@ pub fn place(input: &GraphInput, widths: &[f32], m: &Metrics) -> Vec<(f64, f64)>
     centres
 }
 
+/// Order every layer of `order` by the mean place of its neighbours in the layers beside it, in
+/// sweeps both ways, so fewer lines cross.
+pub(super) fn order_layers(input: &GraphInput, order: &mut [Vec<usize>]) {
+    let n = input.nodes.len();
+    // Neighbours of each node, both directions, each pair once.
+    let mut nbrs: Vec<Vec<usize>> = vec![Vec::new(); n];
+    for e in &input.edges {
+        if e.from != e.to && e.from < n && e.to < n {
+            nbrs[e.from].push(e.to);
+            nbrs[e.to].push(e.from);
+        }
+    }
+    let col_of: Vec<usize> = {
+        let mut v = vec![0; n];
+        for (ci, list) in order.iter().enumerate() {
+            for &i in list {
+                v[i] = ci;
+            }
+        }
+        v
+    };
+    // Position of every node inside its column, as a fraction 0..1.
+    let mut pos = vec![0.0f64; n];
+    let refresh = |order: &[Vec<usize>], pos: &mut Vec<f64>| {
+        for list in order {
+            let len = list.len();
+            for (r, &i) in list.iter().enumerate() {
+                pos[i] = if len > 1 { r as f64 / (len - 1) as f64 } else { 0.5 };
+            }
+        }
+    };
+    refresh(order, &mut pos);
+    for sweep in 0..SWEEPS * 2 {
+        let forward = sweep % 2 == 0;
+        let seq: Vec<usize> = if forward { (0..order.len()).collect() } else { (0..order.len()).rev().collect() };
+        for ci in seq {
+            let list = &order[ci];
+            if list.len() < 2 || list.iter().all(|&i| input.nodes[i].fixed_order) {
+                continue;
+            }
+            let mut keyed: Vec<(f64, usize, usize)> = list
+                .iter()
+                .enumerate()
+                .map(|(r, &i)| {
+                    let mut sum = 0.0;
+                    let mut cnt = 0usize;
+                    for &j in &nbrs[i] {
+                        let cj = col_of[j];
+                        if (forward && cj < ci) || (!forward && cj > ci) {
+                            sum += pos[j];
+                            cnt += 1;
+                        }
+                    }
+                    let bary = if cnt > 0 { sum / cnt as f64 } else { pos[i] };
+                    (bary, r, i)
+                })
+                .collect();
+            keyed.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            order[ci] = keyed.into_iter().map(|k| k.2).collect();
+            let len = order[ci].len();
+            for (r, &i) in order[ci].iter().enumerate() {
+                pos[i] = if len > 1 { r as f64 / (len - 1) as f64 } else { 0.5 };
+            }
+        }
+    }
+}
+
 /// The column of every node: as given, or, when no node has one, its layer by the longest path
 /// from a source over the edges with cycles broken (a depth-first search in index order drops
 /// the back edges).
 fn columns(input: &GraphInput) -> Vec<u32> {
-    let n = input.nodes.len();
     if input.nodes.iter().any(|x| x.column.is_some()) {
         return input.nodes.iter().map(|x| x.column.unwrap_or(u32::MAX / 2)).collect();
     }
+    layers(input)
+}
+
+/// The layer of every node by the longest path from a source, whatever columns the nodes have.
+pub(super) fn layers(input: &GraphInput) -> Vec<u32> {
+    let n = input.nodes.len();
     let mut out: Vec<Vec<usize>> = vec![Vec::new(); n];
     for e in &input.edges {
         if e.from < n && e.to < n && e.from != e.to {

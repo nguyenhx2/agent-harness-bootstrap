@@ -7,6 +7,7 @@
 //! | `HV_DEV_LANG`, `HV_DEV_THEME`, `HV_DEV_SIZE=<w>x<h>` | language, light or dark, window size |
 //! | `HV_DEV_BACKGROUND=1` | draw without showing a window on screen |
 //! | `HV_DEV_SNAPSHOT=<file.png>` | write the window to that file, then exit |
+//! | `HV_DEV_OPEN=menu\|lines\|key` | open that menu of the graph toolbar, or the Key, before the snapshot |
 //! | `HV_DEV_DATA_DIR=<text>` | show this as the data folder, so a picture names nobody's user folder |
 //!
 //! A preset fills the page from fixture data and starts no worker, so it never reads the machine.
@@ -192,6 +193,16 @@ pub fn snapshot_when_open(ui: &AppWindow, out: PathBuf) {
 
 /// Write the window to `out` once it has been drawn, then quit.
 pub fn snapshot_later(ui: &AppWindow, out: PathBuf) {
+    if let Some(open) = var("HV_DEV_OPEN") {
+        let weak = ui.as_weak();
+        // After the first layout: a menu opens beside a button that has its place.
+        slint::Timer::single_shot(std::time::Duration::from_millis(700), move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let g = ui.global::<HarnessState>();
+            g.set_key_open(open == "key");
+            g.set_open_now(s(&open));
+        });
+    }
     let weak = ui.as_weak();
     slint::Timer::single_shot(std::time::Duration::from_millis(1500), move || {
         let Some(ui) = weak.upgrade() else { return };

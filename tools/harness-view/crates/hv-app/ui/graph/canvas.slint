@@ -1,4 +1,4 @@
-// The graph canvas shared by the Harness and Maps pages (ADR 0007, point 4).
+// The graph canvas shared by the Harness and Maps pages (ADR 0007, point 4; ADR 0011).
 //
 // - Edges arrive batched: one SVG path per style, in layout units. Each is one `Path` whose view
 //   box is the part of the layout on screen, so a pan or a zoom changes two numbers and no path.
@@ -7,15 +7,18 @@
 // - Pan by dragging the background, zoom with the wheel or the buttons, drag a node to move it
 //   (when `draggable`), click to select, double-click or Enter to open, arrows to move along
 //   edges, Escape to close or clear.
+// - The toolbar and the hints float in a strip under the graph that no node is drawn in.
 
 import { Palette } from "std-widgets.slint";
 import { Theme, Motion, InputMode } from "../common/theme.slint";
 import { ActBtn } from "../common/button.slint";
+import { GraphToolbar } from "toolbar.slint";
+import { GraphKey, GraphKeyRow } from "key.slint";
 import { GraphNode, GraphNodeData, GraphEdgeData, GraphLabelData, GraphLiveData, GraphLook } from "node.slint";
 
 // The fitted view, computed in Rust (hv_core::layout::fit, where it is tested): the largest zoom
 // that shows the whole layout, at most 1.6, and never so small that a node label is under 11 px;
-// a fit that would go below keeps 11 px and the user pans. A Flow layout arrives with its rows
+// a fit that would go below keeps 11 px and the user pans. An Organized layout arrives with its rows
 // already spread over a tall canvas (hv_core::layout::spread), so one zoom serves both axes.
 export struct GraphFitData {
     ok: bool,
@@ -24,10 +27,20 @@ export struct GraphFitData {
     pan-y: float,
 }
 
+// The rectangle a layout takes, in layout units, and the point a picture too large for its canvas
+// opens on (hv_core::layout::Frame).
+export struct GraphFrame {
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    focus-x: float,
+    focus-y: float,
+}
+
 export global GraphFit {
-    // Layout width and height, canvas width and height, and whether the picture is a Flow
-    // (one too wide for the canvas then starts at its left edge, where the flow starts).
-    pure callback fit(float, float, float, float, bool) -> GraphFitData;
+    // The layout's frame, and the canvas width and height.
+    pure callback fit(GraphFrame, float, float) -> GraphFitData;
 }
 
 export component GraphCanvas inherits Rectangle {
@@ -35,14 +48,22 @@ export component GraphCanvas inherits Rectangle {
     in property <[GraphEdgeData]> edges;
     in property <[GraphLabelData]> labels;
     in property <[GraphLiveData]> live;
-    // The layout's size, in layout units.
-    in property <float> content-width;
-    in property <float> content-height;
+    in property <GraphFrame> frame;
     // A new value fits the picture to the canvas again.
     in property <int> fit-key;
     in property <bool> draggable: true;
-    // The picture is a Flow, read from the left.
-    in property <bool> flow;
+    // hv_core::layout's names of the arrangement and of the line style.
+    in property <string> arrangement;
+    in property <string> lines;
+    // The rows of the Key; none, and the toolbar has no Key button.
+    in property <[GraphKeyRow]> key-rows;
+    in-out property <bool> key-open;
+    // Nodes can be folded into cards, and what is left to open or to fold.
+    in property <bool> folding;
+    in property <bool> can-expand;
+    in property <bool> can-collapse;
+    // "menu" or "lines" opens that menu, for a picture (dev.rs).
+    in property <string> open-now;
     // True while a trace is shown: its edges pulse.
     in property <bool> traced;
     in-out property <float> zoom: 1;
@@ -64,7 +85,13 @@ export component GraphCanvas inherits Rectangle {
     callback moved(string, float, float);
     // The layout x and y at the top-left corner, the canvas size and the zoom.
     callback viewport(float, float, float, float, float);
-    callback reset-positions();
+    callback set-arrangement(string);
+    callback set-lines(string);
+    callback arrange();
+    callback expand-all();
+    callback collapse-all();
+    // Enter: open what is selected.
+    callback enter();
 
     // The user panned or zoomed since the last fit: a resize then keeps their view.
     property <bool> touched;
@@ -73,11 +100,21 @@ export component GraphCanvas inherits Rectangle {
     property <length> start-y;
     property <bool> panned;
     property <bool> pulse;
-    // The part of the panel the graph is drawn in; the control row takes the rest.
-    property <length> stage-height: max(0px, root.height - 37px);
-    // How much of the picture lies right of the panel, and below it.
-    property <length> beyond: root.pan-x + root.content-width * root.zoom * 1px - root.width;
-    property <length> below: root.pan-y + root.content-height * root.zoom * 1px - root.stage-height;
+    // Too narrow for the toolbar and the hints side by side: the hints get a line of their own.
+    property <bool> compact: root.width < 520px;
+    // The part of the panel the graph is drawn in; the strip with the toolbar takes the rest, so
+    // the toolbar never covers a node.
+    property <length> stage-height: max(0px, root.height - (compact ? 86px : 56px));
+    property <float> min-zoom: 0.15;
+    property <float> max-zoom: 3;
+    // How much of the picture lies left of the panel, above it, right of it, and below it.
+    property <length> before: -root.pan-x - root.frame.x * root.zoom * 1px;
+    property <length> above: -root.pan-y - root.frame.y * root.zoom * 1px;
+    property <length> beyond: root.pan-x + (root.frame.x + root.frame.w) * root.zoom * 1px - root.width;
+    property <length> below: root.pan-y + (root.frame.y + root.frame.h) * root.zoom * 1px - root.stage-height;
+    // The hints say it in words while there is room for them beside the toolbar.
+    property <int> hints: (before > 4px ? 1 : 0) + (above > 4px ? 1 : 0) + (beyond > 4px ? 1 : 0) + (below > 4px ? 1 : 0);
+    property <bool> worded: root.width - (compact ? 0px : tools.width) > hints * 146px + 16px;
     property <string> hovering;
     property <string> hover-sent;
 
@@ -90,7 +127,7 @@ export component GraphCanvas inherits Rectangle {
     accessible-label: @tr("Graph");
 
     public function fit() {
-        let f = GraphFit.fit(root.content-width, root.content-height, root.width / 1px, root.stage-height / 1px, root.flow);
+        let f = GraphFit.fit(root.frame, root.width / 1px, root.stage-height / 1px);
         if (!f.ok) {
             return;
         }
@@ -104,18 +141,18 @@ export component GraphCanvas inherits Rectangle {
     // One panel to the right (-1) or back (1), never past an end of the picture.
     function page(way: int) {
         root.touched = true;
-        root.pan-x = way < 0 ? root.pan-x - min(root.width, root.beyond) : min(0px, root.pan-x + root.width);
+        root.pan-x = way < 0 ? root.pan-x - min(root.width, root.beyond) : root.pan-x + min(root.width, root.before);
     }
 
     // The same down (-1) and up (1).
     function page-y(way: int) {
         root.touched = true;
-        root.pan-y = way < 0 ? root.pan-y - min(root.stage-height, root.below) : min(0px, root.pan-y + root.stage-height);
+        root.pan-y = way < 0 ? root.pan-y - min(root.stage-height, root.below) : root.pan-y + min(root.stage-height, root.above);
     }
 
     public function zoom-by(f: float, cx: length, cy: length) {
         root.touched = true;
-        let z = clamp(root.zoom * f, 0.15, 3.0);
+        let z = clamp(root.zoom * f, root.min-zoom, root.max-zoom);
         root.pan-x = cx - (cx - root.pan-x) * z / root.zoom;
         root.pan-y = cy - (cy - root.pan-y) * z / root.zoom;
         root.zoom = z;
@@ -185,7 +222,15 @@ export component GraphCanvas inherits Rectangle {
             if (e.text == Key.RightArrow) { root.step("right"); return accept; }
             if (e.text == Key.UpArrow) { root.step("up"); return accept; }
             if (e.text == Key.DownArrow) { root.step("down"); return accept; }
-            if (e.text == Key.Escape) { root.escape(); return accept; }
+            if (e.text == "\n") { root.enter(); return accept; }
+            if (e.text == Key.Escape) {
+                if (root.key-open) {
+                    root.key-open = false;
+                } else {
+                    root.escape();
+                }
+                return accept;
+            }
             if (e.text == "+" || e.text == "=") { root.zoom-by(1.2, root.width / 2, root.stage-height / 2); return accept; }
             if (e.text == "-") { root.zoom-by(1 / 1.2, root.width / 2, root.stage-height / 2); return accept; }
             if (e.text == "0") { root.fit(); return accept; }
@@ -344,75 +389,87 @@ export component GraphCanvas inherits Rectangle {
         }
     }
 
-    // The controls have a row of their own, so they never cover a node.
+    // Over the nodes that ran past the stage.
     Rectangle {
         x: 0;
         y: stage-height;
         width: root.width;
         height: root.height - stage-height;
-        background: Theme.surface;
-        Rectangle {
-            y: 0;
-            height: 1px;
-            background: Theme.card-border;
-        }
+        background: root.background;
+        border-radius: 8px;
+        // Where the picture goes on; without room for the words, the arrows alone with a tip.
         HorizontalLayout {
-            padding: 4px;
+            x: 8px;
+            y: compact ? 2px : (parent.height - self.height) / 2;
+            height: self.preferred-height;
             spacing: 2px;
-            // Where the picture goes on; in a narrow panel, the arrow alone with the words in its tip.
-            if root.pan-x < -4px: ActBtn {
+            alignment: start;
+            if root.before > 4px: ActBtn {
                 kind: "subtle";
                 icon: @image-url("../icons/chevron-left.svg");
-                text: root.width < 620px ? "" : @tr("Back to the left");
-                tip: root.width < 620px ? @tr("Back to the left") : "";
+                text: root.worded ? @tr("Back to the left") : "";
+                tip: root.worded ? "" : @tr("Back to the left");
                 clicked => { root.page(1); }
             }
             if root.beyond > 4px: ActBtn {
                 kind: "subtle";
                 icon: @image-url("../icons/chevron-right.svg");
-                text: root.width < 620px ? "" : @tr("More to the right");
-                tip: root.width < 620px ? @tr("More to the right") : "";
+                text: root.worded ? @tr("More to the right") : "";
+                tip: root.worded ? "" : @tr("More to the right");
                 clicked => { root.page(-1); }
             }
-            if root.pan-y < -4px: ActBtn {
+            if root.above > 4px: ActBtn {
                 kind: "subtle";
                 icon: @image-url("../icons/chevron-up.svg");
-                text: root.width < 620px ? "" : @tr("Back to the top");
-                tip: root.width < 620px ? @tr("Back to the top") : "";
+                text: root.worded ? @tr("Back to the top") : "";
+                tip: root.worded ? "" : @tr("Back to the top");
                 clicked => { root.page-y(1); }
             }
             if root.below > 4px: ActBtn {
                 kind: "subtle";
                 icon: @image-url("../icons/chevron-down.svg");
-                text: root.width < 620px ? "" : @tr("More below");
-                tip: root.width < 620px ? @tr("More below") : "";
+                text: root.worded ? @tr("More below") : "";
+                tip: root.worded ? "" : @tr("More below");
                 clicked => { root.page-y(-1); }
             }
-            Rectangle { horizontal-stretch: 1; }
-            ActBtn {
-                kind: "subtle";
-                text: "+";
-                tip: @tr("Zoom in (+)");
-                clicked => { root.zoom-by(1.2, root.width / 2, root.stage-height / 2); }
-            }
-            ActBtn {
-                kind: "subtle";
-                text: "-";
-                tip: @tr("Zoom out (-)");
-                clicked => { root.zoom-by(1 / 1.2, root.width / 2, root.stage-height / 2); }
-            }
-            ActBtn {
-                kind: "subtle";
-                text: @tr("Fit");
-                tip: @tr("Fit the graph to the panel, with labels you can read (0)");
-                clicked => { root.fit(); }
-            }
-            if root.draggable: ActBtn {
-                kind: "subtle";
-                text: @tr("Reset positions");
-                tip: @tr("Put every dragged node back where the layout places it");
-                clicked => { root.reset-positions(); }
-            }
+        }
+        tools := GraphToolbar {
+            x: compact ? max(0px, (parent.width - self.width) / 2) : parent.width - self.width - 8px;
+            y: parent.height - self.height - 8px;
+            compact: root.compact;
+            zoom: root.zoom;
+            min-zoom: root.min-zoom;
+            max-zoom: root.max-zoom;
+            arrangement: root.arrangement;
+            lines: root.lines;
+            movable: root.draggable;
+            has-key: root.key-rows.length > 0;
+            key-open: root.key-open;
+            folding: root.folding;
+            can-expand: root.can-expand;
+            can-collapse: root.can-collapse;
+            open-now: root.open-now;
+            toggle-key => { root.key-open = !root.key-open; }
+            zoom-by(f) => { root.zoom-by(f, root.width / 2, root.stage-height / 2); }
+            fit => { root.fit(); }
+            set-arrangement(a) => { root.set-arrangement(a); }
+            set-lines(l) => { root.set-lines(l); }
+            arrange => { root.arrange(); }
+            expand-all => { root.expand-all(); }
+            collapse-all => { root.collapse-all(); }
+        }
+    }
+
+    if root.key-open && root.key-rows.length > 0: GraphKey {
+        x: parent.width - self.width - 8px;
+        y: 8px;
+        width: min(self.full-width, parent.width - 16px);
+        height: min(self.full-height, root.stage-height - 12px);
+        rows: root.key-rows;
+        narrow: root.compact;
+        close => {
+            root.key-open = false;
+            keys.focus();
         }
     }
 

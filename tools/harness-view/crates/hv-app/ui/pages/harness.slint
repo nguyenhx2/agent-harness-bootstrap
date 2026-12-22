@@ -1,5 +1,5 @@
-// The Harness page (IMPLEMENTATION.md section 6, ADR 0007): the harness graph as Flow or Force,
-// the legend that filters by kind, search, the trace of the selected node, badges and marks, the
+// The Harness page (IMPLEMENTATION.md section 6, ADR 0007 and 0011): the harness graph with its
+// toolbar (arrangement, line style, folding, the Key), the legend that filters by kind, search, the trace of the selected node, badges and marks, the
 // live overlay, and the detail pane of the selected node (slice B1's `DetailPane`). The same
 // nodes are reachable as a plain list. Data comes from hv_core::view::harness through
 // `HarnessState`; nothing here decides anything.
@@ -14,8 +14,9 @@ import { InfoBar } from "../common/infobar.slint";
 import { TipTrigger } from "../common/tip.slint";
 import { PaneSplitter } from "../common/splitter.slint";
 import { Selection, WindowSize } from "../globals.slint";
-import { GraphCanvas } from "../graph/canvas.slint";
+import { GraphCanvas, GraphFrame } from "../graph/canvas.slint";
 import { GraphNodeData, GraphEdgeData, GraphLabelData, GraphLiveData, GraphLook } from "../graph/node.slint";
+import { GraphKeyRow } from "../graph/key.slint";
 import { GraphLegendData, LegendChip } from "../graph/legend.slint";
 import { DetailPane } from "../parts/detail.slint";
 
@@ -38,14 +39,19 @@ export global HarnessState {
     in property <[GraphEdgeData]> edges;
     in property <[GraphLabelData]> labels;
     in property <[GraphLiveData]> live;
-    in property <float> content-width;
-    in property <float> content-height;
+    in property <GraphFrame> frame;
     in property <int> fit-key;
-    // Nodes in the layout (the canvas model holds only those near the viewport).
+    // Nodes the legend leaves, inside a folded card or not.
     in property <int> total;
     in property <[GraphLegendData]> legend;
-    // "flow" or "force".
-    in property <string> arrangement: "flow";
+    in property <string> arrangement: "organized";
+    in property <string> lines: "curved";
+    in property <bool> can-expand;
+    in property <bool> can-collapse;
+    in property <[GraphKeyRow]> key-rows;
+    in-out property <bool> key-open;
+    // A development run's picture of an open menu (dev.rs).
+    in property <string> open-now;
     in property <bool> list-mode;
     in property <[GraphListRow]> list;
     in property <string> search;
@@ -53,6 +59,8 @@ export global HarnessState {
     in property <int> match-count;
     in property <string> selected;
     in property <string> selected-label;
+    // The selection is a folded card: nothing to show in the detail pane.
+    in property <bool> selected-folded;
     in property <int> hidden-nodes;
     in property <string> diagnostics;
     // View state of the canvas, kept here so it survives a page switch.
@@ -72,11 +80,15 @@ export global HarnessState {
     callback set-search(string);
     callback show-kind(string, bool);
     callback set-arrangement(string);
+    callback set-lines(string);
+    // Fold every type into one card, or open them all.
+    callback fold-all(bool);
     callback show-list(bool);
     // Column width of Latin text, of a capital letter, of a wide character (layout::Metrics).
     callback metrics(float, float, float);
     callback moved(string, float, float);
-    callback reset-positions();
+    // Forget where nodes were dragged and lay the graph out again.
+    callback arrange();
     callback viewport(float, float, float, float, float);
     callback open-repo();
 }
@@ -212,7 +224,7 @@ component Pane inherits Rectangle {
 export component HarnessPage inherits Rectangle {
     property <bool> narrow: WindowSize.width < Theme.narrow-below;
     property <bool> wide: WindowSize.width >= Theme.wide-from;
-    property <bool> show-pane: HarnessState.pane-open && HarnessState.selected != "";
+    property <bool> show-pane: HarnessState.pane-open && HarnessState.selected != "" && !HarnessState.selected-folded;
 
     function send-metrics() {
         // Measured at 11 px, the smallest a fitted view draws a label, where hinting makes text
@@ -326,28 +338,18 @@ export component HarnessPage inherits Rectangle {
                 ? @tr("{0} nodes shown, {1} hidden by the legend", HarnessState.total, HarnessState.hidden-nodes)
                 : @tr("{} nodes", HarnessState.total);
         }
-        // The tools: arrangement, graph or list, search. They wrap between groups, never inside.
+        // The tools: graph or list, search. They wrap between groups, never inside.
         FlexboxLayout {
             spacing: 8px;
             HorizontalLayout {
                 spacing: 2px;
                 horizontal-stretch: 0;
                 FilterChip {
-                    text: @tr("Flow");
+                    text: @tr("Graph");
                     no-count: true;
-                    selected: !HarnessState.list-mode && HarnessState.arrangement == "flow";
+                    selected: !HarnessState.list-mode;
                     clicked => {
                         HarnessState.show-list(false);
-                        HarnessState.set-arrangement("flow");
-                    }
-                }
-                FilterChip {
-                    text: @tr("Force");
-                    no-count: true;
-                    selected: !HarnessState.list-mode && HarnessState.arrangement == "force";
-                    clicked => {
-                        HarnessState.show-list(false);
-                        HarnessState.set-arrangement("force");
                     }
                 }
                 FilterChip {
@@ -408,9 +410,15 @@ export component HarnessPage inherits Rectangle {
                     edges: HarnessState.edges;
                     labels: HarnessState.labels;
                     live: HarnessState.live;
-                    content-width: HarnessState.content-width;
-                    content-height: HarnessState.content-height;
-                    flow: HarnessState.arrangement == "flow";
+                    frame: HarnessState.frame;
+                    arrangement: HarnessState.arrangement;
+                    lines: HarnessState.lines;
+                    key-rows: HarnessState.key-rows;
+                    key-open <=> HarnessState.key-open;
+                    folding: true;
+                    can-expand: HarnessState.can-expand;
+                    can-collapse: HarnessState.can-collapse;
+                    open-now: HarnessState.open-now;
                     fit-key: HarnessState.fit-key;
                     traced: HarnessState.selected != "";
                     zoom <=> HarnessState.zoom;
@@ -441,8 +449,25 @@ export component HarnessPage inherits Rectangle {
                     moved(id, x, y) => {
                         HarnessState.moved(id, x, y);
                     }
-                    reset-positions => {
-                        HarnessState.reset-positions();
+                    enter => {
+                        if (HarnessState.selected != "") {
+                            root.open(HarnessState.selected);
+                        }
+                    }
+                    set-arrangement(a) => {
+                        HarnessState.set-arrangement(a);
+                    }
+                    set-lines(l) => {
+                        HarnessState.set-lines(l);
+                    }
+                    arrange => {
+                        HarnessState.arrange();
+                    }
+                    expand-all => {
+                        HarnessState.fold-all(false);
+                    }
+                    collapse-all => {
+                        HarnessState.fold-all(true);
                     }
                     viewport(x, y, w, h, z) => {
                         HarnessState.viewport(x, y, w, h, z);

@@ -1,5 +1,5 @@
-//! The Harness page (IMPLEMENTATION.md section 6, ADR 0007): the harness graph as Flow or Force,
-//! a legend that filters by kind, search, the trace of the selected node, event and status
+//! The Harness page (IMPLEMENTATION.md section 6, ADR 0007 and 0011): the harness graph in one of
+//! five arrangements and four line styles, kinds folded into one card each, a legend that filters by kind, search, the trace of the selected node, event and status
 //! badges, disabled and drift marks, and the live overlay when activity is on.
 //!
 //! Badges follow 1.x (`crates/hv-cli/src/ui.js`, `nodeBadge`): a hook shows the event it fires
@@ -15,7 +15,10 @@
 use super::{Env, PageView, Placeholder};
 use crate::config::{Config, RepoPrefs};
 use crate::i18n::tr;
-use crate::layout::{self, Arrangement, Dir, GraphInput, InEdge, InNode, LABEL_MAX_COLS, Layout, LiveMark, Metrics, Scene};
+use crate::layout::{
+    self, Arrangement, CLUSTER_PREFIX, Dir, GraphInput, How, InEdge, InNode, LABEL_MAX_COLS, Layout, LineStyle, LiveMark, Metrics,
+    Scene,
+};
 use crate::model::{Graph, NodeKind};
 use crate::snapshot::Snapshot;
 use crate::{paths, store};
@@ -25,23 +28,27 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 pub enum Msg {
-    /// Select a node by id; "" clears the selection.
+    /// Select a node by id; "" clears the selection. A folded card opens instead.
     Select(String),
     /// Move the selection along an edge.
     Step(Dir),
     Search(String),
     /// Show or hide a kind (saved per repository).
     ShowKind(String, bool),
-    /// "flow" or "force" (saved per repository).
+    /// An `Arrangement` by name (saved per repository).
     SetArrangement(String),
+    /// A `LineStyle` by name (saved for every graph).
+    SetLines(String),
+    /// Fold every kind into one card with a count, or open them all (saved per repository).
+    FoldAll(bool),
     /// The plain list instead of the canvas.
     ShowList(bool),
     /// The font as the page measured it.
     Metrics(Metrics),
     /// A node was dragged: its new centre in layout coordinates (kept per repository).
     Moved { id: String, x: f32, y: f32 },
-    /// Forget every dragged position.
-    ResetPositions,
+    /// Lay the graph out again: forget every position dragged in the current arrangement.
+    Arrange,
 }
 
 #[derive(Debug, Default)]
@@ -54,7 +61,11 @@ pub struct State {
     /// (a finding's "Show in the harness"). Not saved.
     pub revealed: BTreeSet<String>,
     pub list: bool,
+    /// The last node selected: the middle of a mind map, which stays when the selection goes.
+    pub centre: String,
     pub metrics: Metrics,
+    /// The page has sent its font: until then no position is worth keeping.
+    measured: bool,
     cache: Mutex<Cache>,
 }
 
@@ -63,18 +74,26 @@ pub struct State {
 struct Cache {
     key: Option<Key>,
     prepared: Option<Prepared>,
-    /// Dragged centres, by node id, and the root they belong to.
-    pinned: BTreeMap<String, (f32, f32)>,
+    /// Dragged centres by arrangement and node id, and the root they belong to. A place chosen in
+    /// one picture means nothing in another, so each keeps its own.
+    pinned: BTreeMap<String, Pins>,
     pinned_root: Option<PathBuf>,
     pinned_version: u64,
+    /// Counts `Msg::Arrange`, so the view is fitted again.
+    arranged: u64,
 }
+
+type Pins = BTreeMap<String, (f32, f32)>;
 
 #[derive(Debug, Clone, PartialEq)]
 struct Key {
     generation: u64,
     root: PathBuf,
     arrangement: Arrangement,
+    lines: LineStyle,
+    centre: String,
     hidden: Vec<String>,
+    folded: Vec<String>,
     metrics: [u32; 4],
     pinned_version: u64,
 }
@@ -82,6 +101,9 @@ struct Key {
 /// A layout ready to draw.
 #[derive(Debug, Clone, Default)]
 pub struct Prepared {
+    /// Every node the filter leaves, folded or not: what the list and the search show.
+    pub all: GraphInput,
+    /// What is drawn: `all` with the folded kinds as one card each.
     pub input: GraphInput,
     pub layout: Layout,
 }
@@ -129,6 +151,12 @@ pub struct View {
     pub scene: Scene,
     pub legend: Vec<LegendRow>,
     pub arrangement: Arrangement,
+    pub lines: LineStyle,
+    /// Some kind is folded, and some kind of two nodes or more is not.
+    pub can_expand: bool,
+    pub can_collapse: bool,
+    /// The nodes the filter leaves, inside a folded card or not.
+    pub shown_nodes: usize,
     pub list_mode: bool,
     /// Every shown node, for the plain list; filled only in list mode.
     pub list: Vec<ListRow>,
@@ -138,6 +166,8 @@ pub struct View {
     pub match_count: usize,
     pub selected: String,
     pub selected_label: String,
+    /// The selection is a folded card, which has no details of its own.
+    pub selected_folded: bool,
     /// Changes when the picture should be fitted to the canvas again (another repository,
     /// arrangement or filter), not on every rebuild.
     pub fit_key: u64,
@@ -236,26 +266,27 @@ pub fn edge_label(edge: &str) -> String {
     }
 }
 
-/// Hook event to its short badge (after 1.x `EVENT_BADGE`): a clear short form for the common
-/// events, the full name for any other. Never a cut word.
+/// The hook events with a short badge of their own (after 1.x `EVENT_BADGE`). The Key lists them.
+pub const EVENT_BADGES: [(&str, &str); 13] = [
+    ("PreToolUse", "PRE"),
+    ("PostToolUse", "POST"),
+    ("PostToolUseFailure", "FAIL"),
+    ("PermissionRequest", "PERM"),
+    ("UserPromptSubmit", "PROMPT"),
+    ("SessionStart", "START"),
+    ("SessionEnd", "END"),
+    ("Stop", "STOP"),
+    ("SubagentStart", "SUB START"),
+    ("SubagentStop", "SUB STOP"),
+    ("PreCompact", "COMPACT"),
+    ("ConfigChange", "CONFIG"),
+    ("Notification", "NOTIFY"),
+];
+
+/// Hook event to its short badge: a clear short form for the common events, the full name for any
+/// other. Never a cut word.
 pub fn event_badge(event: &str) -> String {
-    let short = match event {
-        "PreToolUse" => "PRE",
-        "PostToolUse" => "POST",
-        "PostToolUseFailure" => "FAIL",
-        "PermissionRequest" => "PERM",
-        "UserPromptSubmit" => "PROMPT",
-        "SessionStart" => "START",
-        "SessionEnd" => "END",
-        "Stop" => "STOP",
-        "SubagentStart" => "SUB START",
-        "SubagentStop" => "SUB STOP",
-        "PreCompact" => "COMPACT",
-        "ConfigChange" => "CONFIG",
-        "Notification" => "NOTIFY",
-        other => return other.to_uppercase(),
-    };
-    short.to_string()
+    EVENT_BADGES.iter().find(|(e, _)| *e == event).map_or_else(|| event.to_uppercase(), |(_, short)| short.to_string())
 }
 
 /// A board state as the colours know it (1.x `STATUS_ALIAS`): boards spell them differently.
@@ -285,6 +316,14 @@ fn meta_str<'a>(meta: &'a Value, k: &str) -> Option<&'a str> {
     meta.get(k).and_then(Value::as_str).filter(|s| !s.is_empty())
 }
 
+/// Whether the board disagrees with itself about this task: the scanner writes the reasons, a list.
+fn drifts(meta: &Value) -> bool {
+    match meta.get("drift") {
+        Some(Value::Array(why)) => !why.is_empty(),
+        other => other.and_then(Value::as_bool).unwrap_or(false),
+    }
+}
+
 fn meta_bool(meta: &Value, k: &str) -> bool {
     meta.get(k).and_then(Value::as_bool).unwrap_or(false)
 }
@@ -310,21 +349,21 @@ pub fn badge(kind: &NodeKind, meta: &Value, disabled: bool, tiers: bool) -> Opti
         NodeKind::Task => {
             let st = meta_str(meta, "status")?;
             // A board that disagrees with itself says so before anything else.
-            if meta_bool(meta, "drift") {
+            if drifts(meta) {
                 return Some((tr("DRIFT"), "drift".into()));
             }
             let key = status_key(st);
             if status_rank(&key) == 9 {
                 return None;
             }
-            Some((st.to_uppercase().chars().take(7).collect(), format!("board:{key}")))
+            Some((st.to_uppercase(), format!("board:{key}")))
         }
         NodeKind::Agent => {
             let t = meta_str(meta, "tier")?;
             if !matches!(t, "Direct" | "Standard" | "Guarded") {
                 return None;
             }
-            Some((t.to_uppercase().chars().take(8).collect(), format!("tier:{t}")))
+            Some((t.to_uppercase(), format!("tier:{t}")))
         }
         NodeKind::Instruction if tiers => Some((tr("TIERS"), "tiers".into())),
         _ => None,
@@ -398,25 +437,53 @@ pub fn input_from(v: &Value, model: &Graph, hidden: &BTreeSet<String>) -> GraphI
     GraphInput { nodes, edges }
 }
 
+/// The kinds in `folded` that have two nodes or more: one node alone is its own card.
+fn folds(input: &GraphInput, folded: &BTreeSet<String>) -> (BTreeSet<String>, BTreeSet<String>) {
+    let mut count: BTreeMap<&str, usize> = BTreeMap::new();
+    for n in &input.nodes {
+        *count.entry(n.group.as_str()).or_default() += 1;
+    }
+    let many = count.into_iter().filter(|(_, c)| *c > 1).map(|(k, _)| k.to_string());
+    many.partition(|k| folded.contains(k))
+}
+
+/// `all` with each folded kind drawn as one card: its colour and name, and how many it holds.
+fn fold(all: &GraphInput, folded: &BTreeSet<String>) -> GraphInput {
+    let (closed, _) = folds(all, folded);
+    if closed.is_empty() {
+        return all.clone();
+    }
+    let open: BTreeSet<String> = all.nodes.iter().map(|n| n.group.clone()).filter(|g| !closed.contains(g)).collect();
+    let mut out = layout::cluster(all, &open).input;
+    for n in out.nodes.iter_mut().filter(|n| n.id.starts_with(CLUSTER_PREFIX)) {
+        n.kind = n.group.clone();
+        n.label = kind_label(&n.group);
+    }
+    out
+}
+
 /// Lay out the harness graph.
 pub fn prepare(
     v: &Value,
     model: &Graph,
     hidden: &BTreeSet<String>,
-    arrangement: Arrangement,
+    folded: &BTreeSet<String>,
+    how: How,
     metrics: &Metrics,
-    pinned: &BTreeMap<String, (f32, f32)>,
+    pinned: &Pins,
 ) -> Prepared {
-    let input = input_from(v, model, hidden);
-    let layout = layout::layout(&input, arrangement, metrics, pinned);
-    Prepared { input, layout }
+    let all = input_from(v, model, hidden);
+    let input = fold(&all, folded);
+    let layout = layout::layout(&input, how, metrics, pinned);
+    Prepared { all, input, layout }
 }
 
 /// What a view needs besides the layout.
 pub struct Look<'a> {
     pub model: &'a Graph,
     pub hidden: &'a BTreeSet<String>,
-    pub arrangement: Arrangement,
+    pub folded: &'a BTreeSet<String>,
+    pub how: How<'a>,
     pub selected: &'a str,
     pub search: &'a str,
     pub hovered: &'a str,
@@ -425,6 +492,8 @@ pub struct Look<'a> {
     pub live: &'a [LiveMark],
     /// Identifies the repository, for `fit_key`.
     pub root: &'a Path,
+    /// How often the user asked to lay the graph out again, for `fit_key`.
+    pub arranged: u64,
 }
 
 /// The view of a prepared layout.
@@ -433,7 +502,7 @@ pub fn render(p: &Prepared, look: &Look) -> View {
     let mut hits = BTreeSet::new();
     let mut matches = Vec::new();
     let row = |i: usize, selected: &str| {
-        let n = &p.input.nodes[i];
+        let n = &p.all.nodes[i];
         let label = if n.full.is_empty() { n.label.clone() } else { n.full.clone() };
         ListRow {
             id: n.id.clone(),
@@ -446,11 +515,15 @@ pub fn render(p: &Prepared, look: &Look) -> View {
             selected: n.id == selected,
         }
     };
+    let mut match_count = 0;
     if !q.is_empty() {
-        for (i, n) in p.input.nodes.iter().enumerate() {
+        let at: BTreeMap<&str, usize> = p.input.nodes.iter().enumerate().map(|(i, n)| (n.id.as_str(), i)).collect();
+        for (i, n) in p.all.nodes.iter().enumerate() {
             let full = if n.full.is_empty() { &n.label } else { &n.full };
             if full.to_lowercase().contains(&q) || n.id.to_lowercase().contains(&q) {
-                hits.insert(i);
+                match_count += 1;
+                // A match inside a folded card marks the card.
+                hits.extend(at.get(n.id.as_str()).or_else(|| at.get(format!("{CLUSTER_PREFIX}{}", n.group).as_str())));
                 if matches.len() < MAX_MATCHES {
                     matches.push(row(i, look.selected));
                 }
@@ -458,11 +531,8 @@ pub fn render(p: &Prepared, look: &Look) -> View {
         }
     }
     let selected = if p.input.find(look.selected).is_some() { look.selected } else { "" };
-    // Flow spreads its rows over a canvas taller than the fitted picture.
-    let r = if look.arrangement == Arrangement::Flow { layout::spread_for(&p.layout, &look.viewport) } else { 1.0 };
-    // One too wide for it opens on whole columns.
-    let widen = if look.arrangement == Arrangement::Flow { layout::widen_for(&p.layout, &look.viewport) } else { 0.0 };
-    let spread = (r > 1.0 || widen > 0.0).then(|| layout::spread(&p.input, &p.layout, look.arrangement, r, widen));
+    // Organized is spread over the canvas; one too wide for it opens on whole columns.
+    let (spread, r, widen) = layout::drawn(&p.input, &p.layout, look.how, &look.viewport);
     let scene = layout::scene(&p.input, spread.as_ref().unwrap_or(&p.layout), selected, look.hovered, &hits, &look.viewport, look.live);
     let mut count: BTreeMap<&str, usize> = BTreeMap::new();
     for n in &look.model.nodes {
@@ -479,9 +549,9 @@ pub fn render(p: &Prepared, look: &Look) -> View {
         .collect();
     let hidden_nodes = look.model.nodes.iter().filter(|n| look.hidden.contains(n.kind.as_str())).count();
     let list = if look.list {
-        let mut idx: Vec<usize> = (0..p.input.nodes.len()).collect();
+        let mut idx: Vec<usize> = (0..p.all.nodes.len()).collect();
         idx.sort_by(|&a, &b| {
-            let (na, nb) = (&p.input.nodes[a], &p.input.nodes[b]);
+            let (na, nb) = (&p.all.nodes[a], &p.all.nodes[b]);
             flow_column(&na.kind).cmp(&flow_column(&nb.kind)).then_with(|| na.order.cmp(&nb.order))
         });
         idx.into_iter().map(|i| row(i, selected)).collect()
@@ -496,26 +566,37 @@ pub fn render(p: &Prepared, look: &Look) -> View {
             if n.full.is_empty() { n.label.clone() } else { n.full.clone() }
         })
         .unwrap_or_default();
-    let mut fit = format!("{}|{}|", look.root.display(), look.arrangement.as_str());
+    let mut fit = format!("{}|{}|", look.root.display(), look.how.arrangement.as_str());
     for h in look.hidden {
         fit.push_str(h);
         fit.push(',');
     }
     fit.push_str(if p.input.nodes.is_empty() { "|0" } else { "|1" });
-    fit.push_str(&format!("|{r}|{widen}"));
+    let (closed, open) = folds(&p.all, look.folded);
+    for k in &closed {
+        fit.push_str(k);
+        fit.push(',');
+    }
+    let centre = if look.how.arrangement == Arrangement::MindMap { look.how.centre } else { "" };
+    fit.push_str(&format!("|{r}|{widen}|{centre}|{}", look.arranged));
     View {
         status: Status::Normal,
         message: String::new(),
         scene,
         legend,
-        arrangement: look.arrangement,
+        arrangement: look.how.arrangement,
+        lines: look.how.lines,
+        can_expand: !closed.is_empty(),
+        can_collapse: !open.is_empty(),
+        shown_nodes: p.all.nodes.len(),
         list_mode: look.list,
         list,
         search: look.search.to_string(),
-        match_count: hits.len(),
+        match_count,
         matches,
         selected: selected.to_string(),
         selected_label,
+        selected_folded: selected.starts_with(CLUSTER_PREFIX),
         fit_key: layout::fnv(&fit),
         hidden_nodes,
         diagnostics: Vec::new(),
@@ -552,6 +633,15 @@ impl Cache {
         self.pinned_version += 1;
     }
 
+    /// Keep every node of `l` where it is in `arrangement`.
+    fn pin_all(&mut self, input: &GraphInput, l: &Layout, arrangement: Arrangement) {
+        let pins = self.pinned.entry(arrangement.as_str().to_string()).or_default();
+        for (n, b) in input.nodes.iter().zip(&l.nodes) {
+            pins.insert(n.id.clone(), (layout::round1(b.cx()), layout::round1(b.cy())));
+        }
+        self.pinned_version += 1;
+    }
+
     fn save_pinned(&self, root: &Path) {
         let path = pinned_file(root);
         let result = if self.pinned.is_empty() {
@@ -565,6 +655,14 @@ impl Cache {
         if let Err(e) = result {
             crate::log::warn(format!("layout positions {}: {e}", path.display()));
         }
+    }
+}
+
+/// Save the line style of every graph.
+pub(super) fn save_lines(name: &str) {
+    let name = LineStyle::parse(name).as_str().to_string();
+    if let Err(e) = Config::update(|c| c.graph_lines = name) {
+        crate::log::warn(format!("save preferences: {e}"));
     }
 }
 
@@ -584,30 +682,43 @@ fn save_prefs(root: &Path, f: impl FnOnce(&mut RepoPrefs)) {
 }
 
 impl State {
+    fn how<'a>(&'a self, p: &RepoPrefs, env: &Env) -> How<'a> {
+        How { arrangement: Arrangement::parse(&p.arrangement), lines: LineStyle::parse(&env.config.graph_lines), centre: &self.centre }
+    }
+
     /// The prepared layout for `snap` under the current preferences, built or from the cache.
     fn prepared(&self, snap: &Snapshot, env: &Env) -> Prepared {
         let p = prefs(env, &snap.root);
         let hidden = hidden_of(&p, self);
-        let arrangement = Arrangement::parse(&p.arrangement);
+        let how = self.how(&p, env);
         let mut c = self.cache.lock().unwrap_or_else(|e| e.into_inner());
         c.load_pinned(&snap.root);
-        let mut hv: Vec<String> = hidden.iter().cloned().collect();
-        hv.sort();
-        let key = Key {
+        let key = |c: &Cache| Key {
             generation: snap.generation,
             root: snap.root.clone(),
-            arrangement,
-            hidden: hv,
+            arrangement: how.arrangement,
+            lines: how.lines,
+            centre: if how.arrangement == Arrangement::MindMap { how.centre.to_string() } else { String::new() },
+            hidden: hidden.iter().cloned().collect(),
+            folded: p.folded_kinds.clone(),
             metrics: [self.metrics.cell.to_bits(), self.metrics.upper.to_bits(), self.metrics.wide.to_bits(), self.metrics.node_height.to_bits()],
             pinned_version: c.pinned_version,
         };
-        if c.key.as_ref() == Some(&key) {
+        if c.key.as_ref() == Some(&key(&c)) {
             if let Some(p) = &c.prepared {
                 return p.clone();
             }
         }
-        let p = prepare(&snap.graph, &snap.model, &hidden, arrangement, &self.metrics, &c.pinned);
-        c.key = Some(key);
+        let folded: BTreeSet<String> = p.folded_kinds.iter().cloned().collect();
+        let none = Pins::new();
+        let pins = c.pinned.get(how.arrangement.as_str()).unwrap_or(&none);
+        let p = prepare(&snap.graph, &snap.model, &hidden, &folded, how, &self.metrics, pins);
+        // In a Free picture a new node keeps the place it was first given, like every other.
+        if how.arrangement == Arrangement::Free && self.measured && p.input.nodes.iter().any(|n| !pins.contains_key(&n.id)) {
+            c.pin_all(&p.input, &p.layout, how.arrangement);
+            c.save_pinned(&snap.root);
+        }
+        c.key = Some(key(&c));
         c.prepared = Some(p.clone());
         p
     }
@@ -621,11 +732,27 @@ impl PageView for Page {
     fn update(state: &mut State, msg: Msg, snap: &Snapshot, env: &Env) {
         match msg {
             Msg::Select(id) => {
+                let kind = match id.strip_prefix(CLUSTER_PREFIX) {
+                    Some(k) => Some(k.to_string()),
+                    None => snap.model.nodes.iter().find(|n| n.id == id).map(|n| n.kind.as_str().to_string()),
+                };
+                if let Some(kind) = kind.filter(|k| prefs(env, &snap.root).folded_kinds.contains(k)) {
+                    save_prefs(&snap.root, |p| p.folded_kinds.retain(|k| *k != kind));
+                }
+                if id.starts_with(CLUSTER_PREFIX) {
+                    if state.selected == id {
+                        state.selected.clear();
+                    }
+                    return;
+                }
                 if let Some(n) = snap.model.nodes.iter().find(|n| n.id == id) {
                     let kind = n.kind.as_str();
                     if hidden_of(&prefs(env, &snap.root), state).contains(kind) {
                         state.revealed.insert(kind.to_string());
                     }
+                }
+                if !id.is_empty() {
+                    state.centre = id.clone();
                 }
                 state.selected = id;
             }
@@ -653,13 +780,32 @@ impl PageView for Page {
                 });
             }
             Msg::SetArrangement(a) => {
-                let a = Arrangement::parse(&a).as_str().to_string();
-                save_prefs(&snap.root, |p| p.arrangement = a);
+                let a = Arrangement::parse(&a);
+                if a == Arrangement::Free {
+                    // The first Free picture is the one on screen; later ones are where they were left.
+                    let p = state.prepared(snap, env);
+                    let (spread, ..) = layout::drawn(&p.input, &p.layout, state.how(&prefs(env, &snap.root), env), &env.viewport);
+                    let mut c = state.cache.lock().unwrap_or_else(|e| e.into_inner());
+                    if c.pinned.get(a.as_str()).is_none_or(BTreeMap::is_empty) && !snap.root.as_os_str().is_empty() {
+                        c.pin_all(&p.input, spread.as_ref().unwrap_or(&p.layout), a);
+                        c.save_pinned(&snap.root);
+                    }
+                }
+                save_prefs(&snap.root, |p| p.arrangement = a.as_str().to_string());
+            }
+            Msg::SetLines(l) => save_lines(&l),
+            Msg::FoldAll(on) => {
+                let kinds: BTreeSet<String> = snap.model.nodes.iter().map(|n| n.kind.as_str().to_string()).collect();
+                save_prefs(&snap.root, |p| p.folded_kinds = if on { kinds.into_iter().collect() } else { Vec::new() });
+                if on {
+                    state.selected.clear();
+                }
             }
             Msg::ShowList(on) => state.list = on,
             Msg::Metrics(m) => {
                 if m.cell.is_finite() && m.upper.is_finite() && m.wide.is_finite() && m.cell > 1.0 && m.upper > 1.0 && m.wide > 1.0 {
                     state.metrics = Metrics { node_height: state.metrics.node_height, ..m };
+                    state.measured = true;
                 }
             }
             Msg::Moved { id, x, y } => {
@@ -668,28 +814,31 @@ impl PageView for Page {
                 }
                 // The drop is on the picture as drawn, perhaps with its rows spread and its gaps widened.
                 let p = state.prepared(snap, env);
-                let arrangement = Arrangement::parse(&prefs(env, &snap.root).arrangement);
-                let (r, widen) = if arrangement == Arrangement::Flow {
-                    (layout::spread_for(&p.layout, &env.viewport), layout::widen_for(&p.layout, &env.viewport))
-                } else {
-                    (1.0, 0.0)
-                };
+                let prefs = prefs(env, &snap.root);
+                let how = state.how(&prefs, env);
+                let (_, r, widen) = layout::drawn(&p.input, &p.layout, how, &env.viewport);
                 let x = layout::unspread_x(x, &p.layout, widen);
                 let y = layout::unspread_y(y, state.metrics.node_height, r);
                 let mut c = state.cache.lock().unwrap_or_else(|e| e.into_inner());
                 c.load_pinned(&snap.root);
-                c.pinned.insert(id, (layout::round1(x), layout::round1(y)));
+                if how.arrangement == Arrangement::Free {
+                    c.pin_all(&p.input, &p.layout, how.arrangement);
+                }
+                let pins = c.pinned.entry(how.arrangement.as_str().to_string()).or_default();
+                pins.insert(id, (layout::round1(x), layout::round1(y)));
                 c.pinned_version += 1;
                 c.save_pinned(&snap.root);
             }
-            Msg::ResetPositions => {
+            Msg::Arrange => {
                 if snap.root.as_os_str().is_empty() {
                     return;
                 }
+                let a = Arrangement::parse(&prefs(env, &snap.root).arrangement);
                 let mut c = state.cache.lock().unwrap_or_else(|e| e.into_inner());
                 c.load_pinned(&snap.root);
-                c.pinned.clear();
+                c.pinned.remove(a.as_str());
                 c.pinned_version += 1;
+                c.arranged += 1;
                 c.save_pinned(&snap.root);
             }
         }
@@ -699,11 +848,13 @@ impl PageView for Page {
         let p = state.prepared(snap, env);
         let prefs = prefs(env, &snap.root);
         let hidden = hidden_of(&prefs, state);
+        let folded: BTreeSet<String> = prefs.folded_kinds.iter().cloned().collect();
         let live = live_marks(env);
         let look = Look {
             model: &snap.model,
             hidden: &hidden,
-            arrangement: Arrangement::parse(&prefs.arrangement),
+            folded: &folded,
+            how: state.how(&prefs, env),
             selected: &state.selected,
             search: &state.search,
             hovered: &state.hovered,
@@ -711,6 +862,7 @@ impl PageView for Page {
             viewport: env.viewport,
             live: &live,
             root: &snap.root,
+            arranged: state.cache.lock().unwrap_or_else(|e| e.into_inner()).arranged,
         };
         let mut v = render(&p, &look);
         v.diagnostics = snap.diagnostics.clone();
@@ -737,7 +889,12 @@ impl PageView for Page {
             ("error", || {
                 Page::placeholder(Placeholder::Failed(tr("This folder has no .claude/ folder, so there is no harness to draw.")))
             }),
-            ("force", || preset(FIXTURE, &PresetOpts { arrangement: Arrangement::Force, ..PresetOpts::default() })),
+            ("hierarchical", || preset(FIXTURE, &PresetOpts { arrangement: Arrangement::Hierarchical, ..PresetOpts::default() })),
+            ("mind-map", || {
+                preset(FIXTURE, &PresetOpts { arrangement: Arrangement::MindMap, selected: "agent:orchestrator", ..PresetOpts::default() })
+            }),
+            ("folded", || preset(FIXTURE, &PresetOpts { folded: true, ..PresetOpts::default() })),
+            ("graph", || preset(FIXTURE, &PresetOpts { arrangement: Arrangement::Graph, ..PresetOpts::default() })),
             ("trace", || preset(FIXTURE, &PresetOpts { selected: "agent:orchestrator", ..PresetOpts::default() })),
             // The node of the detail pane's own "normal" preset, so the two show the same node.
             ("selected", || preset(FIXTURE, &PresetOpts { selected: "agent:app-dev", ..PresetOpts::default() })),
@@ -775,6 +932,7 @@ struct PresetOpts<'a> {
     search: &'a str,
     list: bool,
     hidden: &'a [&'a str],
+    folded: bool,
     live: &'a [LiveMark],
 }
 
@@ -782,14 +940,17 @@ fn preset(json: &str, o: &PresetOpts) -> View {
     let v: Value = serde_json::from_str(json).unwrap_or(Value::Null);
     let model = Graph::from_value(&v);
     let hidden: BTreeSet<String> = o.hidden.iter().map(|s| s.to_string()).collect();
-    let p = prepare(&v, &model, &hidden, o.arrangement, &Metrics::default(), &BTreeMap::new());
+    let folded: BTreeSet<String> = model.nodes.iter().filter(|_| o.folded).map(|n| n.kind.as_str().to_string()).collect();
+    let how = How { arrangement: o.arrangement, centre: o.selected, ..How::default() };
+    let p = prepare(&v, &model, &hidden, &folded, how, &Metrics::default(), &Pins::new());
     let root = Path::new("/home/user/work/example-repo");
     render(
         &p,
         &Look {
             model: &model,
             hidden: &hidden,
-            arrangement: o.arrangement,
+            folded: &folded,
+            how,
             selected: o.selected,
             search: o.search,
             hovered: "",
@@ -797,6 +958,7 @@ fn preset(json: &str, o: &PresetOpts) -> View {
             viewport: layout::Viewport::default(),
             live: o.live,
             root,
+            arranged: 0,
         },
     )
 }
@@ -840,7 +1002,7 @@ pub fn badges_graph() -> Value {
     for (i, st) in ["active", "Blocked", "pending", "completed", "canceled"].iter().enumerate() {
         nodes.push(json!({"id": format!("task:TASK-0{}", i + 1), "type": "task", "label": format!("TASK-0{}-{st}", i + 1), "meta": {"status": st}}));
     }
-    nodes.push(json!({"id": "task:TASK-09", "type": "task", "label": "TASK-09-drifting", "meta": {"status": "active", "drift": true}}));
+    nodes.push(json!({"id": "task:TASK-09", "type": "task", "label": "TASK-09-drifting", "meta": {"status": "active", "drift": ["no row in TASKS.md"]}}));
     let edges = json!([
         {"from": "instr:agents", "to": "agent:orchestrator", "type": "routes"},
         {"from": "rule:testing", "to": "agent:backend-dev", "type": "cites"},
@@ -893,7 +1055,7 @@ mod tests {
         let v = Page::build(&snap, &st, &env());
         assert_eq!(v.scene.total, snap.model.nodes.len());
         assert_eq!(v.scene.nodes.len(), v.scene.total, "an unmeasured viewport shows everything");
-        assert_eq!(v.arrangement, Arrangement::Flow);
+        assert_eq!(v.arrangement, Arrangement::Organized);
 
         // Select: the trace lights the node and its neighbours.
         Page::update(&mut st, Msg::Select("agent:orchestrator".into()), &snap, &env());
@@ -919,10 +1081,10 @@ mod tests {
         assert!(env().config.repo(&snap.root).hidden_kinds.is_empty());
 
         // The arrangement is remembered too.
-        Page::update(&mut st, Msg::SetArrangement("force".into()), &snap, &env());
+        Page::update(&mut st, Msg::SetArrangement("graph".into()), &snap, &env());
         let v = Page::build(&snap, &st, &env());
-        assert_eq!(v.arrangement, Arrangement::Force);
-        Page::update(&mut st, Msg::SetArrangement("flow".into()), &snap, &env());
+        assert_eq!(v.arrangement, Arrangement::Graph);
+        Page::update(&mut st, Msg::SetArrangement("organized".into()), &snap, &env());
 
         // Search marks hits and lists them.
         Page::update(&mut st, Msg::Search("REVIEW".into()), &snap, &env());
@@ -953,7 +1115,7 @@ mod tests {
         let h = v.scene.nodes.iter().find(|n| n.id == "human").unwrap();
         assert_eq!((h.x + h.w / 2.0, h.y + h.h / 2.0), (2000.0, 1500.0));
         let mut fresh = fresh;
-        Page::update(&mut fresh, Msg::ResetPositions, &snap, &env());
+        Page::update(&mut fresh, Msg::Arrange, &snap, &env());
         assert!(!file.exists());
         let v = Page::build(&snap, &fresh, &env());
         let h = v.scene.nodes.iter().find(|n| n.id == "human").unwrap();
@@ -1005,5 +1167,119 @@ mod tests {
         }
         let live = (Page::presets().iter().find(|(n, _)| *n == "live").unwrap().1)();
         assert_eq!(live.scene.live.len(), 3);
+    }
+
+    #[test]
+    fn a_folded_kind_is_one_card_until_it_is_opened() {
+        let sb = Sandbox::new();
+        let root = sb.repo("fixture");
+        let snap = SnapshotService::open(&root).unwrap().current();
+        let mut st = State::default();
+        let all = Page::build(&snap, &st, &env());
+        assert!(all.can_collapse && !all.can_expand);
+        Page::update(&mut st, Msg::FoldAll(true), &snap, &env());
+        let v = Page::build(&snap, &State::default(), &env());
+        assert!(v.can_expand && !v.can_collapse, "a second fold would do nothing, so it is not offered");
+        assert_eq!(v.shown_nodes, all.shown_nodes, "folding hides no node");
+        assert_ne!(v.fit_key, all.fit_key);
+        // One card per kind, with its count and colour; a kind with one node keeps that node.
+        for l in v.legend.iter().filter(|l| l.shown) {
+            let cards: Vec<_> = v.scene.nodes.iter().filter(|n| n.kind == l.kind).collect();
+            assert_eq!(cards.len(), 1, "{}", l.kind);
+            if l.count > 1 {
+                assert_eq!((cards[0].badge.clone(), cards[0].label.clone()), (l.count.to_string(), l.label.clone()));
+            }
+        }
+        assert!(v.scene.nodes.iter().any(|n| n.id == "human"));
+        // A click on a card opens it and selects nothing.
+        Page::update(&mut st, Msg::Select("cluster:agent".into()), &snap, &env());
+        let v = Page::build(&snap, &st, &env());
+        assert!(v.selected.is_empty() && v.scene.nodes.iter().any(|n| n.id == "agent:orchestrator"));
+        assert!(v.scene.nodes.iter().any(|n| n.id == "cluster:hook"), "the other cards stay folded");
+        // The search finds a node inside a card and marks the card; choosing it opens the card.
+        Page::update(&mut st, Msg::Search("protect-secrets".into()), &snap, &env());
+        let v = Page::build(&snap, &st, &env());
+        assert_eq!(v.matches[0].id, "hook:protect-secrets");
+        assert!(v.scene.nodes.iter().any(|n| n.id == "cluster:hook" && n.hit));
+        Page::update(&mut st, Msg::Select("hook:protect-secrets".into()), &snap, &env());
+        assert_eq!(Page::build(&snap, &st, &env()).selected, "hook:protect-secrets");
+        Page::update(&mut st, Msg::FoldAll(false), &snap, &env());
+        assert!(!Page::build(&snap, &st, &env()).can_expand);
+    }
+
+    #[test]
+    fn the_line_style_is_saved_and_moves_nothing() {
+        let sb = Sandbox::new();
+        let root = sb.repo("fixture");
+        let snap = SnapshotService::open(&root).unwrap().current();
+        let mut st = State::default();
+        let before = Page::build(&snap, &st, &env());
+        Page::update(&mut st, Msg::SetLines("elbow".into()), &snap, &env());
+        let v = Page::build(&snap, &State::default(), &env());
+        assert_eq!(v.lines, LineStyle::Elbow);
+        assert_eq!((&v.scene.nodes, v.fit_key), (&before.scene.nodes, before.fit_key));
+        assert_ne!(v.scene.buckets, before.scene.buckets);
+    }
+
+    #[test]
+    fn each_arrangement_keeps_its_own_places_and_free_keeps_them_all() {
+        let sb = Sandbox::new();
+        let root = sb.repo("fixture");
+        let snap = SnapshotService::open(&root).unwrap().current();
+        let mut st = State::default();
+        let mut e = env();
+        e.viewport = layout::Viewport { x: 0.0, y: 0.0, width: 2400.0, height: 1400.0, zoom: 1.0 };
+        let place = |st: &State, id: &str| {
+            let mut now = env();
+            now.viewport = e.viewport;
+            let v = Page::build(&snap, st, &now);
+            let n = v.scene.nodes.iter().find(|n| n.id == id).unwrap_or_else(|| panic!("no {id}")).clone();
+            (n.x, n.y)
+        };
+        let seen: Vec<(String, (f32, f32))> = Page::build(&snap, &st, &e).scene.nodes.iter().map(|n| (n.id.clone(), (n.x, n.y))).collect();
+        // The first Free picture is the one that was on screen, spread rows included.
+        Page::update(&mut st, Msg::SetArrangement("free".into()), &snap, &e);
+        for (id, at) in &seen {
+            let now = place(&st, id);
+            assert!((now.0 - at.0).abs() < 0.2 && (now.1 - at.1).abs() < 0.2, "{id} moved from {at:?} to {now:?}");
+        }
+        let w = |id: &str| Page::build(&snap, &st, &e).scene.nodes.iter().find(|n| n.id == id).unwrap().w;
+        let human = (-150.0 - w("human") / 2.0, 90.0 - 13.0);
+        let mut e2 = env();
+        e2.viewport = e.viewport;
+        Page::update(&mut st, Msg::Moved { id: "human".into(), x: -150.0, y: 90.0 }, &snap, &e2);
+        let near = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).abs() < 0.2 && (a.1 - b.1).abs() < 0.2;
+        assert!(near(place(&st, "human"), human));
+        assert!(near(place(&st, "agent:orchestrator"), seen.iter().find(|s| s.0 == "agent:orchestrator").unwrap().1), "a drop moved another node");
+        // Another arrangement does not know that place; coming back, it is still there.
+        Page::update(&mut st, Msg::SetArrangement("mind-map".into()), &snap, &e2);
+        assert!(!near(place(&st, "human"), human));
+        Page::update(&mut st, Msg::SetArrangement("free".into()), &snap, &env());
+        assert!(near(place(&State::default(), "human"), human));
+        // Arrange again: the columns, and a new fit.
+        let fit = Page::build(&snap, &st, &env()).fit_key;
+        Page::update(&mut st, Msg::Arrange, &snap, &env());
+        assert!(place(&st, "human").0 > 0.0);
+        assert_ne!(Page::build(&snap, &st, &env()).fit_key, fit);
+    }
+
+    #[test]
+    fn a_mind_map_follows_the_selection_and_stays_when_it_is_cleared() {
+        let sb = Sandbox::new();
+        let root = sb.repo("fixture");
+        let snap = SnapshotService::open(&root).unwrap().current();
+        let mut st = State::default();
+        Page::update(&mut st, Msg::SetArrangement("mind-map".into()), &snap, &env());
+        let middle = |st: &State| {
+            let v = Page::build(&snap, st, &env());
+            let f = v.scene.frame.focus;
+            v.scene.nodes.iter().find(|n| (n.x + n.w / 2.0 - f.0).abs() < 0.2 && (n.y + n.h / 2.0 - f.1).abs() < 0.2).map(|n| n.id.clone())
+        };
+        for id in ["agent:orchestrator", "human"] {
+            Page::update(&mut st, Msg::Select(id.into()), &snap, &env());
+            assert_eq!(middle(&st).as_deref(), Some(id));
+        }
+        Page::update(&mut st, Msg::Select(String::new()), &snap, &env());
+        assert_eq!(middle(&st).as_deref(), Some("human"));
     }
 }

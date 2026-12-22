@@ -35,7 +35,7 @@ fn golden_coordinates_for_both_arrangements_on_both_fixtures() {
     for (name, json) in [("fixture", FIXTURE), ("kit-fixture", KIT_FIXTURE)] {
         let (_, _, i) = input(json);
         assert!(!i.nodes.is_empty(), "{name}: no nodes");
-        for arr in [Arrangement::Flow, Arrangement::Force] {
+        for arr in Arrangement::ALL {
             let l = layout(&i, arr, &Metrics::default(), &BTreeMap::new());
             let text = dump(&i, &l);
             if let Some(p) = crate::testkit::golden(&format!("layout/{name}.{}.txt", arr.as_str()), text.as_bytes()) {
@@ -50,7 +50,7 @@ fn golden_coordinates_for_both_arrangements_on_both_fixtures() {
 fn the_same_input_gives_the_same_layout_twice() {
     for json in [FIXTURE, KIT_FIXTURE] {
         let (_, _, i) = input(json);
-        for arr in [Arrangement::Flow, Arrangement::Force] {
+        for arr in Arrangement::ALL {
             let a = layout(&i, arr, &Metrics::default(), &BTreeMap::new());
             let b = layout(&i.clone(), arr, &Metrics::default(), &BTreeMap::new());
             assert_eq!(a, b, "{arr:?} is not deterministic");
@@ -63,7 +63,7 @@ fn the_same_input_gives_the_same_layout_twice() {
 fn boxes_do_not_overlap() {
     for json in [FIXTURE, KIT_FIXTURE, &harness::badges_graph().to_string()] {
         let (_, _, i) = input(json);
-        for arr in [Arrangement::Flow, Arrangement::Force] {
+        for arr in Arrangement::ALL {
             let l = layout(&i, arr, &Metrics::default(), &BTreeMap::new());
             for a in 0..l.nodes.len() {
                 for b in a + 1..l.nodes.len() {
@@ -80,7 +80,7 @@ fn boxes_do_not_overlap() {
 #[test]
 fn flow_puts_each_kind_in_its_story_column() {
     let (_, _, i) = input(FIXTURE);
-    let l = layout(&i, Arrangement::Flow, &Metrics::default(), &BTreeMap::new());
+    let l = layout(&i, Arrangement::Organized, &Metrics::default(), &BTreeMap::new());
     let x_of = |id: &str| l.nodes[i.find(id).unwrap()].cx();
     // instruction < rule < hook < agent < gate < human < command < task
     let order = ["instr:agents", "rule:testing", "hook:protect-secrets", "agent:orchestrator", "gate:merge-request", "human", "cmd:deploy", "task:TASK-01"];
@@ -124,7 +124,7 @@ fn trace_equals_the_neighbour_set_computed_from_the_graph() {
 #[test]
 fn the_visible_set_follows_the_viewport() {
     let (_, _, i) = input(KIT_FIXTURE);
-    let l = layout(&i, Arrangement::Flow, &Metrics::default(), &BTreeMap::new());
+    let l = layout(&i, Arrangement::Organized, &Metrics::default(), &BTreeMap::new());
     let all: Vec<usize> = (0..l.nodes.len()).collect();
     // Not measured yet: everything.
     assert_eq!(visible(&l, &Viewport::default(), 0.0), all);
@@ -156,9 +156,9 @@ fn a_dragged_node_keeps_its_place_and_its_edges_follow() {
     let id = "agent:orchestrator";
     let k = i.find(id).unwrap();
     let pinned = BTreeMap::from([(id.to_string(), (900.0f32, 700.0f32))]);
-    let l = layout(&i, Arrangement::Flow, &Metrics::default(), &pinned);
+    let l = layout(&i, Arrangement::Organized, &Metrics::default(), &pinned);
     assert!((l.nodes[k].cx() - 900.0).abs() <= 0.1 && (l.nodes[k].cy() - 700.0).abs() <= 0.1, "{:?}", l.nodes[k]);
-    let free = layout(&i, Arrangement::Flow, &Metrics::default(), &BTreeMap::new());
+    let free = layout(&i, Arrangement::Organized, &Metrics::default(), &BTreeMap::new());
     let touching: Vec<usize> = i.edges.iter().enumerate().filter(|(_, e)| e.from == k || e.to == k).map(|(j, _)| j).collect();
     assert!(!touching.is_empty());
     for j in touching {
@@ -190,7 +190,7 @@ fn node_width_follows_the_measured_font_and_wide_characters() {
 #[test]
 fn step_moves_along_edges_in_the_asked_direction() {
     let (_, _, i) = input(FIXTURE);
-    let l = layout(&i, Arrangement::Flow, &Metrics::default(), &BTreeMap::new());
+    let l = layout(&i, Arrangement::Organized, &Metrics::default(), &BTreeMap::new());
     // The gate sits between the reviewer (left) and the human (right).
     let k = i.find("gate:merge-request").unwrap();
     let right = step(&i, &l, k, Dir::Right).expect("a neighbour to the right");
@@ -216,7 +216,7 @@ fn layered_columns_are_derived_when_no_node_has_one() {
     let e = |from, to| InEdge { from, to, kind: "x".into(), off: false };
     // a -> b -> c, a -> c, and a cycle c -> a that must not loop forever.
     let i = GraphInput { nodes: vec![n("a"), n("b"), n("c")], edges: vec![e(0, 1), e(1, 2), e(0, 2), e(2, 0)] };
-    let l = layout(&i, Arrangement::Flow, &Metrics::default(), &BTreeMap::new());
+    let l = layout(&i, Arrangement::Organized, &Metrics::default(), &BTreeMap::new());
     assert!(l.nodes[0].cx() < l.nodes[1].cx() && l.nodes[1].cx() < l.nodes[2].cx());
 }
 
@@ -247,14 +247,14 @@ fn a_large_graph_folds_into_clusters_and_an_expanded_one_opens() {
     assert!(!open.input.nodes.iter().any(|n| n.id == format!("{CLUSTER_PREFIX}g3")));
     // The edge inside the opened group survives; edges into it now end on a member.
     assert!(open.input.edges.iter().any(|e| open.input.nodes[e.from].id == "g3/f0" && open.input.nodes[e.to].id == "g3/f1"));
-    let l = layout(&open.input, Arrangement::Flow, &Metrics::default(), &BTreeMap::new());
+    let l = layout(&open.input, Arrangement::Organized, &Metrics::default(), &BTreeMap::new());
     assert_eq!(l.nodes.len(), open.input.nodes.len());
 }
 
 #[test]
 fn the_scene_batches_edges_by_style_and_dims_outside_the_trace() {
     let (_, _, i) = input(FIXTURE);
-    let l = layout(&i, Arrangement::Flow, &Metrics::default(), &BTreeMap::new());
+    let l = layout(&i, Arrangement::Organized, &Metrics::default(), &BTreeMap::new());
     let plain = scene(&i, &l, "", "", &BTreeSet::new(), &Viewport::default(), &[]);
     assert_eq!(plain.buckets.iter().map(|b| b.style.as_str()).collect::<Vec<_>>(), STYLES.to_vec());
     assert!(plain.nodes.iter().all(|n| !n.dim && !n.lit));
@@ -282,22 +282,27 @@ fn a_fit_shows_the_whole_layout_with_readable_labels() {
     let floor = LABEL_FLOOR_PX / NODE_FONT_PX;
     for json in [FIXTURE, KIT_FIXTURE] {
         let (_, _, i) = input(json);
-        for arr in [Arrangement::Flow, Arrangement::Force] {
+        for arr in Arrangement::ALL {
             let base = layout(&i, arr, &Metrics::default(), &BTreeMap::new());
             for (cw, ch) in canvases {
                 let vp = Viewport { x: 0.0, y: 0.0, width: cw, height: ch, zoom: 1.0 };
-                let r = if arr == Arrangement::Flow { spread_for(&base, &vp) } else { 1.0 };
-                let l = if r > 1.0 { spread(&i, &base, arr, r, 0.0) } else { base.clone() };
-                let flow = arr == Arrangement::Flow;
-                let f = fit(l.width, l.height, cw, ch, flow).expect("a fit");
+                let r = if arr == Arrangement::Organized { spread_for(&base, &vp) } else { 1.0 };
+                let l = if r > 1.0 { spread(&i, &base, LineStyle::Curved, r, 0.0) } else { base.clone() };
+                let f = fit(l.frame(), cw, ch).expect("a fit");
                 let at = format!("{arr:?} {}x{} spread {r} on {cw}x{ch}: {f:?}", l.width, l.height);
                 assert!(NODE_FONT_PX * f.zoom >= LABEL_FLOOR_PX - 1e-3, "labels below the floor: {at}");
                 assert!(f.zoom <= FIT_MAX_ZOOM + 1e-6, "{at}");
                 let (w, h) = (l.width * f.zoom, l.height * f.zoom);
-                // Centred, overflowing or not, except a Flow too wide or too tall: that
-                // starts at its left or top edge.
-                let want_x = if flow && w > cw { 0.0 } else { (cw - w) / 2.0 };
-                let want_y = if flow && h > ch { 0.0 } else { (ch - h) / 2.0 };
+                // Centred when it fits. Too large, it opens where it starts: the first column, the
+                // first row, the middle of the mind map or of the spring layout.
+                let open = |over: f32, canvas: f32, at: f32| if over > 0.0 { (canvas / 2.0 - at * f.zoom).clamp(-over, 0.0) } else { -over / 2.0 };
+                let (at_x, at_y) = match arr {
+                    Arrangement::Organized | Arrangement::Free => (0.0, 0.0),
+                    Arrangement::Hierarchical => (l.width / 2.0, 0.0),
+                    Arrangement::Graph => (l.width / 2.0, l.height / 2.0),
+                    Arrangement::MindMap => l.focus,
+                };
+                let (want_x, want_y) = (open(w - cw, cw, at_x), open(h - ch, ch, at_y));
                 assert!((f.pan_x - want_x).abs() < 0.5 && (f.pan_y - want_y).abs() < 0.5, "not placed as promised: {at}");
                 if f.zoom > floor + 1e-6 {
                     assert!(f.pan_x >= -0.5 && f.pan_y >= -0.5, "the picture starts off the canvas: {at}");
@@ -307,7 +312,7 @@ fn a_fit_shows_the_whole_layout_with_readable_labels() {
                 }
                 if r > 1.0 {
                     // Spreading never changes the zoom, and leaves less than a tenth of the height.
-                    let unspread = fit(base.width, base.height, cw, ch, true).expect("a fit");
+                    let unspread = fit(base.frame(), cw, ch).expect("a fit");
                     assert!((unspread.zoom - f.zoom).abs() < 1e-4, "the spread changed the zoom: {at}");
                     assert!(h <= ch + 0.5 && (r >= MAX_SPREAD || h >= ch * 0.85), "the spread leaves the height unused: {at}");
                     for (a, b) in base.nodes.iter().zip(&l.nodes) {
@@ -321,11 +326,11 @@ fn a_fit_shows_the_whole_layout_with_readable_labels() {
     }
     // The fixture's Flow on the 1440 canvas is short and wide: it must spread.
     let (_, _, i) = input(FIXTURE);
-    let base = layout(&i, Arrangement::Flow, &Metrics::default(), &BTreeMap::new());
+    let base = layout(&i, Arrangement::Organized, &Metrics::default(), &BTreeMap::new());
     assert!(spread_for(&base, &Viewport { x: 0.0, y: 0.0, width: 1270.0, height: 640.0, zoom: 1.0 }) > 1.0);
     assert_eq!(spread_for(&base, &Viewport::default()), 1.0, "an unmeasured canvas spreads nothing");
-    assert_eq!(fit(0.0, 10.0, 100.0, 100.0, false), None, "nothing to fit");
-    assert_eq!(fit(10.0, 10.0, 0.0, 100.0, true), None, "a canvas not measured yet");
+    assert_eq!(fit(Frame { w: 0.0, h: 10.0, ..Frame::default() }, 100.0, 100.0), None, "nothing to fit");
+    assert_eq!(fit(Frame { w: 10.0, h: 10.0, ..Frame::default() }, 0.0, 100.0), None, "a canvas not measured yet");
 }
 
 /// A Flow too wide for the canvas opens on whole columns: at the fitted view no box crosses the
@@ -335,12 +340,12 @@ fn a_flow_too_wide_for_the_canvas_opens_on_whole_columns() {
     let mut widened = 0;
     for json in [FIXTURE, KIT_FIXTURE, &harness::badges_graph().to_string()] {
         let (_, _, i) = input(json);
-        let base = layout(&i, Arrangement::Flow, &Metrics::default(), &BTreeMap::new());
+        let base = layout(&i, Arrangement::Organized, &Metrics::default(), &BTreeMap::new());
         for width in [560.0, 700.0, 820.0, 900.0, 1160.0] {
             let vp = Viewport { x: 0.0, y: 0.0, width, height: 600.0, zoom: 1.0 };
             let e = widen_for(&base, &vp);
-            let l = spread(&i, &base, Arrangement::Flow, 1.0, e);
-            let f = fit(l.width, l.height, width, 600.0, true).expect("a fit");
+            let l = spread(&i, &base, LineStyle::Curved, 1.0, e);
+            let f = fit(l.frame(), width, 600.0).expect("a fit");
             if l.width * f.zoom <= width + 1.0 {
                 assert_eq!(e, 0.0, "a picture that fits was widened");
                 continue;
@@ -361,7 +366,7 @@ fn a_flow_too_wide_for_the_canvas_opens_on_whole_columns() {
 #[test]
 fn a_hovered_node_lights_only_its_own_edges() {
     let (_, _, i) = input(FIXTURE);
-    let l = layout(&i, Arrangement::Flow, &Metrics::default(), &BTreeMap::new());
+    let l = layout(&i, Arrangement::Organized, &Metrics::default(), &BTreeMap::new());
     let id = "agent:app-dev";
     let k = i.find(id).unwrap();
     let own = i.edges.iter().filter(|e| e.from == k || e.to == k).count();
@@ -372,4 +377,143 @@ fn a_hovered_node_lights_only_its_own_edges() {
     assert!(s.nodes.iter().all(|n| !n.dim) && s.labels.is_empty());
     let sel = scene(&i, &l, "human", id, &BTreeSet::new(), &Viewport::default(), &[]);
     assert_eq!(sel, scene(&i, &l, "human", "", &BTreeSet::new(), &Viewport::default(), &[]));
+}
+
+/// The numbers of a path string, in pairs.
+fn points(d: &str) -> Vec<(f32, f32)> {
+    let v: Vec<f32> = d.split_whitespace().filter_map(|t| t.parse().ok()).collect();
+    v.chunks(2).map(|c| (c[0], c[1])).collect()
+}
+
+/// In every arrangement and style, a line leaves the border of its first node and its head's tip
+/// is on the border of its second; elbows have right angles only, a straight line is one run; and
+/// changing the style moves no node.
+#[test]
+fn every_line_style_joins_the_two_borders_in_every_arrangement() {
+    let on_border = |p: (f32, f32), b: &NodeBox| {
+        let (dx, dy) = ((p.0 - b.cx()).abs() - b.w / 2.0, (p.1 - b.cy()).abs() - b.h / 2.0);
+        dx <= 0.2 && dy <= 0.2 && (dx.abs() <= 0.2 || dy.abs() <= 0.2)
+    };
+    let (_, _, i) = input(FIXTURE);
+    for arr in Arrangement::ALL {
+        let base = layout(&i, arr, &Metrics::default(), &BTreeMap::new());
+        for lines in LineStyle::ALL {
+            let l = layout(&i, How { arrangement: arr, lines, centre: "" }, &Metrics::default(), &BTreeMap::new());
+            assert_eq!(l.nodes, base.nodes, "{arr:?} {lines:?}: the style moved a node");
+            for (e, p) in i.edges.iter().zip(&l.edges).filter(|(e, _)| e.from != e.to) {
+                let at = format!("{arr:?} {lines:?} {} -> {}: {}", i.nodes[e.from].id, i.nodes[e.to].id, p.d);
+                // The line, then the head: M side L tip L side.
+                let (line, head) = p.d.rsplit_once("M ").unwrap();
+                assert!(on_border(points(line)[0], &l.nodes[e.from]), "leaves elsewhere: {at}");
+                assert!(on_border(points(head)[1], &l.nodes[e.to]), "ends elsewhere: {at}");
+                let pts = points(line);
+                if lines == LineStyle::Elbow {
+                    assert!(pts.windows(2).all(|w| (w[0].0 - w[1].0).abs() < 0.11 || (w[0].1 - w[1].1).abs() < 0.11), "not right angles: {at}");
+                    assert!(!line.contains(['C', 'Q']), "{at}");
+                    // The run up or down keeps to the gaps between the columns.
+                    for w in pts.windows(2).filter(|w| arr == Arrangement::Organized && (w[0].0 - w[1].0).abs() < 0.11) {
+                        let (x, top, end) = (w[0].0, w[0].1.min(w[1].1), w[0].1.max(w[1].1));
+                        let hit = l.nodes.iter().find(|b| b.x < x && x < b.x + b.w && b.y < end && b.y + b.h > top);
+                        assert!(hit.is_none(), "runs behind {hit:?}: {at}");
+                    }
+                }
+                if lines == LineStyle::Straight {
+                    assert_eq!(pts.len(), 2, "{at}");
+                }
+            }
+        }
+        // The style is not ignored.
+        let drawn: BTreeSet<String> = LineStyle::ALL
+            .iter()
+            .map(|&lines| layout(&i, How { arrangement: arr, lines, centre: "" }, &Metrics::default(), &BTreeMap::new()).edges.iter().map(|e| e.d.as_str()).collect())
+            .collect();
+        assert_eq!(drawn.len(), 4, "{arr:?}: two styles draw the same");
+    }
+}
+
+#[test]
+fn a_hierarchy_puts_every_node_above_those_it_leads_to() {
+    let n = |id: &str| InNode { id: id.into(), label: id.into(), column: Some(3), ..InNode::default() };
+    let e = |from, to| InEdge { from, to, kind: "x".into(), off: false };
+    // a -> b -> d, a -> c -> d, s -> d (a source right above d), alone.
+    let i = GraphInput { nodes: ["a", "b", "c", "d", "s", "alone"].map(n).to_vec(), edges: vec![e(0, 1), e(0, 2), e(1, 3), e(2, 3), e(4, 3)] };
+    let l = layout(&i, Arrangement::Hierarchical, &Metrics::default(), &BTreeMap::new());
+    let y = |k: usize| l.nodes[k].cy();
+    for e in &i.edges {
+        assert!(y(e.from) < y(e.to), "{} is not above {}", i.nodes[e.from].id, i.nodes[e.to].id);
+    }
+    assert_eq!(y(4), y(1), "a source sits right above what it leads to");
+    assert!(y(5) > y(3), "a node with no link sits under the rest");
+    // A row too long for one line is broken, not run off the side.
+    let mut wide = GraphInput { nodes: (0..60).map(|k| n(&format!("node-{k:02}"))).collect(), edges: Vec::new() };
+    wide.edges = (1..60).map(|k| e(0, k)).collect();
+    let l = layout(&wide, Arrangement::Hierarchical, &Metrics::default(), &BTreeMap::new());
+    assert!(l.width < 1300.0, "{}", l.width);
+}
+
+#[test]
+fn a_mind_map_has_the_asked_node_in_the_middle_and_partners_on_both_sides() {
+    for json in [FIXTURE, KIT_FIXTURE] {
+        let (_, _, i) = input(json);
+        let degree = |k: usize| i.edges.iter().filter(|e| e.from != e.to && (e.from == k || e.to == k)).count();
+        for id in ["agent:orchestrator", "human", ""] {
+            let l = layout(&i, How { arrangement: Arrangement::MindMap, centre: id, ..How::default() }, &Metrics::default(), &BTreeMap::new());
+            let k = i.nodes.iter().zip(&l.nodes).position(|(_, b)| (b.cx() - l.focus.0).abs() < 0.2 && (b.cy() - l.focus.1).abs() < 0.2).expect("a node in the middle");
+            if id.is_empty() {
+                assert!(degree(k) > 3, "{} is no hub", i.nodes[k].id);
+            } else {
+                assert_eq!(i.nodes[k].id, id);
+            }
+            let near: BTreeSet<usize> = i.edges.iter().filter(|e| e.from == k || e.to == k).map(|e| if e.from == k { e.to } else { e.from }).collect();
+            if near.len() > 1 {
+                let left = near.iter().filter(|&&j| l.nodes[j].cx() < l.nodes[k].x).count();
+                assert!(left > 0 && left < near.len(), "{id}: {left} of {} on the left", near.len());
+            }
+        }
+    }
+}
+
+#[test]
+fn a_free_picture_keeps_every_node_and_finds_room_for_a_new_one() {
+    let (_, _, i) = input(FIXTURE);
+    let m = Metrics::default();
+    let start = layout(&i, Arrangement::Organized, &m, &BTreeMap::new());
+    assert_eq!(layout(&i, Arrangement::Free, &m, &BTreeMap::new()).nodes, start.nodes, "it does not start from the columns");
+    let mut pins: BTreeMap<String, (f32, f32)> = i.nodes.iter().zip(&start.nodes).map(|(n, b)| (n.id.clone(), (b.cx(), b.cy()))).collect();
+    // One far out to the top left: it stays there, moves nothing, and the frame reaches it.
+    pins.insert("human".into(), (-300.0, -200.0));
+    let new = "agent:orchestrator";
+    pins.remove(new);
+    let l = layout(&i, Arrangement::Free, &m, &pins);
+    for (n, b) in i.nodes.iter().zip(&l.nodes) {
+        if let Some(p) = pins.get(&n.id) {
+            assert!((b.cx() - p.0).abs() < 0.2 && (b.cy() - p.1).abs() < 0.2, "{} moved", n.id);
+        }
+    }
+    let f = l.frame();
+    assert!(l.nodes.iter().all(|b| b.x >= f.x && b.y >= f.y && b.x + b.w <= f.x + f.w && b.y + b.h <= f.y + f.h), "{f:?}");
+    let at = fit(f, 400.0, 300.0).unwrap();
+    assert!((at.pan_x + f.x * at.zoom).abs() < 0.5 && (at.pan_y + f.y * at.zoom).abs() < 0.5, "a fit hides the far node");
+    let k = i.find(new).unwrap();
+    let apart = |p: &NodeBox, q: &NodeBox| p.x + p.w <= q.x || q.x + q.w <= p.x || p.y + p.h <= q.y || q.y + q.h <= p.y;
+    assert!(l.nodes.iter().enumerate().all(|(j, b)| j == k || apart(b, &l.nodes[k])), "the new node covers another");
+}
+
+/// A harness the size of the largest sample: every arrangement in well under a second.
+#[test]
+fn a_harness_of_220_nodes_is_laid_out_at_once() {
+    let kinds = ["instruction", "rule", "hook", "skill", "agent", "command", "script", "task"];
+    let nodes: Vec<InNode> = (0..220)
+        .map(|k| InNode { id: format!("n{k:03}"), label: format!("a-node-{k}"), column: Some(harness::flow_column(kinds[k % 8])), ..InNode::default() })
+        .collect();
+    let edges = (0..650).map(|k| InEdge { from: (k * 7) % 220, to: (k * k + 13) % 220, kind: "uses".into(), off: false }).collect();
+    let i = GraphInput { nodes, edges };
+    for arr in Arrangement::ALL {
+        let t = std::time::Instant::now();
+        let l = layout(&i, arr, &Metrics::default(), &BTreeMap::new());
+        // Generous: a debug build on a busy machine. The release build takes a tenth of it.
+        assert!(t.elapsed().as_millis() < 3000, "{arr:?} took {:?}", t.elapsed());
+        assert_eq!(l.nodes.len(), 220);
+        println!("{arr:?} {:?}", t.elapsed());
+    }
 }

@@ -11,7 +11,7 @@
 use super::{Env, PageView, Placeholder};
 use crate::graphs::{self, FileState, Loaded, Source};
 use crate::i18n::{tr, trf};
-use crate::layout::{self, Arrangement, CLUSTER_ABOVE, CLUSTER_PREFIX, Dir, GraphInput, Layout, Metrics, Scene};
+use crate::layout::{self, Arrangement, CLUSTER_ABOVE, CLUSTER_PREFIX, Dir, GraphInput, How, Layout, LineStyle, Metrics, Scene};
 use crate::snapshot::Snapshot;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -28,6 +28,8 @@ pub enum Msg {
     Collapse(String),
     CollapseAll,
     SetArrangement(String),
+    /// "curved", "elbow", "rounded" or "straight" (saved for every graph).
+    SetLines(String),
     Metrics(Metrics),
 }
 
@@ -37,6 +39,8 @@ pub struct State {
     pub source: Option<Source>,
     pub expanded: BTreeSet<String>,
     pub selected: String,
+    /// The last node selected: the middle of a mind map, which stays when the selection goes.
+    pub centre: String,
     pub arrangement: Arrangement,
     pub metrics: Metrics,
     cache: Mutex<Cache>,
@@ -44,8 +48,8 @@ pub struct State {
 
 type Stamp = Option<(u64, SystemTime)>;
 /// What a layout was made under: root, generation, source, file stamp, opened folders,
-/// arrangement and font metrics (as bits).
-type LayoutKey = (PathBuf, u64, Source, Stamp, Vec<String>, Arrangement, [u32; 4]);
+/// arrangement, line style, middle of the mind map and font metrics (as bits).
+type LayoutKey = (PathBuf, u64, Source, Stamp, Vec<String>, (Arrangement, LineStyle, String), [u32; 4]);
 
 #[derive(Debug, Default)]
 struct Cache {
@@ -106,6 +110,7 @@ pub struct View {
     pub clustered: bool,
     pub expanded: Vec<String>,
     pub arrangement: Arrangement,
+    pub lines: LineStyle,
     pub selected: String,
     pub selected_label: String,
     pub fit_key: u64,
@@ -172,10 +177,10 @@ pub fn notice(source: Source, state: &FileState, has_script: bool) -> (String, S
 }
 
 /// Lay out `input` from `source`, folded when it is large.
-pub fn prepare(input: &GraphInput, expanded: &BTreeSet<String>, arrangement: Arrangement, m: &Metrics) -> Prepared {
+pub fn prepare(input: &GraphInput, expanded: &BTreeSet<String>, how: How, m: &Metrics) -> Prepared {
     let clustered = input.nodes.len() > CLUSTER_ABOVE;
     let drawn = if clustered { layout::cluster(input, expanded).input } else { input.clone() };
-    let layout = layout::layout(&drawn, arrangement, m, &BTreeMap::new());
+    let layout = layout::layout(&drawn, how, m, &BTreeMap::new());
     Prepared { input: drawn, layout, clustered, file_nodes: input.nodes.len(), file_edges: input.edges.len() }
 }
 
@@ -185,7 +190,7 @@ pub struct Look<'a> {
     pub source: Source,
     pub has_script: bool,
     pub expanded: &'a BTreeSet<String>,
-    pub arrangement: Arrangement,
+    pub how: How<'a>,
     pub selected: &'a str,
     pub viewport: layout::Viewport,
     pub root: &'a std::path::Path,
@@ -201,10 +206,13 @@ pub fn render(p: &Prepared, look: &Look) -> View {
         .collect();
     let usable = matches!(state, FileState::Fresh | FileState::Stale(_));
     let selected = if usable && p.input.find(look.selected).is_some() { look.selected } else { "" };
-    // Flow spreads its rows over a canvas taller than the fitted picture.
-    let r = if usable && look.arrangement == Arrangement::Flow { layout::spread_for(&p.layout, &look.viewport) } else { 1.0 };
-    let widen = if usable && look.arrangement == Arrangement::Flow { layout::widen_for(&p.layout, &look.viewport) } else { 0.0 };
-    let spread = (r > 1.0 || widen > 0.0).then(|| layout::spread(&p.input, &p.layout, look.arrangement, r, widen));
+    // Organized spreads its rows over a canvas taller than the fitted picture.
+    let (spread, r) = if usable {
+        let (s, r, _) = layout::drawn(&p.input, &p.layout, look.how, &look.viewport);
+        (s, r)
+    } else {
+        (None, 1.0)
+    };
     let scene = if usable {
         layout::scene(&p.input, spread.as_ref().unwrap_or(&p.layout), selected, "", &BTreeSet::new(), &look.viewport, &[])
     } else {
@@ -218,13 +226,13 @@ pub fn render(p: &Prepared, look: &Look) -> View {
             if n.full.is_empty() { n.label.clone() } else { n.full.clone() }
         })
         .unwrap_or_default();
-    let mut fit = format!("{}|{}|{}|", look.root.display(), look.source.as_str(), look.arrangement.as_str());
+    let mut fit = format!("{}|{}|{}|", look.root.display(), look.source.as_str(), look.how.arrangement.as_str());
     for g in look.expanded {
         fit.push_str(g);
         fit.push(',');
     }
     fit.push_str(state_word(&state));
-    fit.push_str(&format!("|{r}"));
+    fit.push_str(&format!("|{r}|{}", if look.how.arrangement == Arrangement::MindMap { look.how.centre } else { "" }));
     View {
         status: Status::Normal,
         message: String::new(),
@@ -240,7 +248,8 @@ pub fn render(p: &Prepared, look: &Look) -> View {
         file_edges: if usable { p.file_edges } else { 0 },
         clustered: usable && p.clustered,
         expanded: look.expanded.iter().cloned().collect(),
-        arrangement: look.arrangement,
+        arrangement: look.how.arrangement,
+        lines: look.how.lines,
         selected: selected.to_string(),
         selected_label,
         fit_key: layout::fnv(&fit),
@@ -276,7 +285,12 @@ impl State {
             .unwrap_or_default()
     }
 
-    fn prepared(&self, snap: &Snapshot, loads: &[(Source, Loaded, Stamp)], source: Source) -> Prepared {
+    /// How the graph is drawn: the line style is the one saved for every graph.
+    fn how<'a>(&'a self, env: &Env) -> How<'a> {
+        How { arrangement: self.arrangement, lines: LineStyle::parse(&env.config.graph_lines), centre: &self.centre }
+    }
+
+    fn prepared(&self, snap: &Snapshot, loads: &[(Source, Loaded, Stamp)], source: Source, how: How) -> Prepared {
         let Some((_, loaded, stamp)) = loads.iter().find(|(s, _, _)| *s == source) else { return Prepared::default() };
         let key: LayoutKey = (
             snap.root.clone(),
@@ -284,7 +298,7 @@ impl State {
             source,
             *stamp,
             self.expanded.iter().cloned().collect::<Vec<_>>(),
-            self.arrangement,
+            (how.arrangement, how.lines, if how.arrangement == Arrangement::MindMap { how.centre.to_string() } else { String::new() }),
             [self.metrics.cell.to_bits(), self.metrics.upper.to_bits(), self.metrics.wide.to_bits(), self.metrics.node_height.to_bits()],
         );
         let mut c = self.cache.lock().unwrap_or_else(|e| e.into_inner());
@@ -293,7 +307,7 @@ impl State {
                 return p.clone();
             }
         }
-        let p = prepare(&loaded.input, &self.expanded, self.arrangement, &self.metrics);
+        let p = prepare(&loaded.input, &self.expanded, how, &self.metrics);
         c.layout_key = Some(key);
         c.prepared = Some(p.clone());
         p
@@ -305,7 +319,7 @@ impl PageView for Page {
     type Msg = Msg;
     type View = View;
 
-    fn update(state: &mut State, msg: Msg, snap: &Snapshot, _env: &Env) {
+    fn update(state: &mut State, msg: Msg, snap: &Snapshot, env: &Env) {
         match msg {
             Msg::SetSource(s) => {
                 if let Some(s) = Source::parse(&s) {
@@ -321,12 +335,17 @@ impl PageView for Page {
                     state.expanded.insert(group.to_string());
                     state.selected.clear();
                 }
-                None => state.selected = id,
+                None => {
+                    if !id.is_empty() {
+                        state.centre = id.clone();
+                    }
+                    state.selected = id;
+                }
             },
             Msg::Step(dir) => {
                 let loads = state.loads(snap);
                 let source = state.current(&loads);
-                let p = state.prepared(snap, &loads, source);
+                let p = state.prepared(snap, &loads, source, state.how(env));
                 let next = match p.input.find(&state.selected) {
                     Some(i) => layout::step(&p.input, &p.layout, i, dir),
                     None => (!p.input.nodes.is_empty()).then_some(0),
@@ -340,6 +359,7 @@ impl PageView for Page {
             }
             Msg::CollapseAll => state.expanded.clear(),
             Msg::SetArrangement(a) => state.arrangement = Arrangement::parse(&a),
+            Msg::SetLines(l) => super::harness::save_lines(&l),
             Msg::Metrics(m) => {
                 if m.cell.is_finite() && m.upper.is_finite() && m.wide.is_finite() && m.cell > 1.0 && m.upper > 1.0 && m.wide > 1.0 {
                     state.metrics = Metrics { node_height: state.metrics.node_height, ..m };
@@ -351,7 +371,7 @@ impl PageView for Page {
     fn build(snap: &Snapshot, state: &State, env: &Env) -> View {
         let loads = state.loads(snap);
         let source = state.current(&loads);
-        let p = state.prepared(snap, &loads, source);
+        let p = state.prepared(snap, &loads, source, state.how(env));
         let states: Vec<(Source, FileState)> = loads.iter().map(|(s, l, _)| (*s, l.state.clone())).collect();
         let has_script = source.script().is_none_or(|s| snap.root.join(s).is_file());
         let mut v = render(
@@ -361,7 +381,7 @@ impl PageView for Page {
                 source,
                 has_script,
                 expanded: &state.expanded,
-                arrangement: state.arrangement,
+                how: state.how(env),
                 selected: &state.selected,
                 viewport: env.viewport,
                 root: &snap.root,
@@ -421,7 +441,7 @@ fn preset(source: Source, file: serde_json::Value, state: FileState, expanded: &
         Source::Harness => graphs::harness_input(&file),
     };
     let expanded: BTreeSet<String> = expanded.iter().map(|s| s.to_string()).collect();
-    let p = prepare(&input, &expanded, Arrangement::Flow, &Metrics::default());
+    let p = prepare(&input, &expanded, How::default(), &Metrics::default());
     let states: Vec<(Source, FileState)> = Source::ALL
         .iter()
         .map(|s| (*s, if *s == source { state.clone() } else if *s == Source::Harness { FileState::Fresh } else { FileState::Missing }))
@@ -433,7 +453,7 @@ fn preset(source: Source, file: serde_json::Value, state: FileState, expanded: &
             source,
             has_script: true,
             expanded: &expanded,
-            arrangement: Arrangement::Flow,
+            how: How::default(),
             selected: "",
             viewport: layout::Viewport::default(),
             root: std::path::Path::new("/home/user/work/example-repo"),
