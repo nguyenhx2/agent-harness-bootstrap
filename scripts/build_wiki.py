@@ -164,7 +164,7 @@ bills mechanical work at the caller's tier, so the harness never leaves it unset
 {table(["Seat", "Model", "Effort", "maxTurns", "Installed", "What it is for"], rows)}
 ### Reviewers hold no write tools
 
-`reviewer`, or `code-reviewer` and `security-reviewer` under `split_review` or the team pack, have
+`reviewer`, or `code-reviewer` and `security-reviewer` under `split_review`, have
 no `Edit` and no `Write`. Not "usually" - none. A reviewer that can edit is not a review gate.
 
 ### The template seat
@@ -324,7 +324,7 @@ def page_flags() -> str:
         "checker": "derived: set whenever a non-code purpose is, never written by hand",
         "merge_gate": "a delegated merge-manager seat for a steady stream of parallel pull requests; needs `team_pack`",
         "hooks_strict": "the strict hooks: secrets in prompts and output, config weakening, egress, large files, dependencies, evidence on stop",
-        "solo_review": "one merged reviewer seat: the default for code, so only needed to keep it with `team_pack`",
+        "solo_review": "accepted and ignored: one merged reviewer is the default, and `split_review` alone changes it",
         "split_review": "separate code and security reviewers instead of the merged reviewer",
         "team_pack": "the opt-in seats: orchestrator, spec-guardian, debugger, devops, ba-analyst, qa-test, data-modeler, dev agents",
         "windows": "ship `.ps1` hooks and register them for PowerShell",

@@ -27,6 +27,10 @@ Checks (each reports file:line and the fix):
                     scaffold time the table is still being written).
   command-ref       every shipped /command the harness tells someone to run is installed.
   cite-missing      every rule or file an agent, command, rule or CLAUDE.md/AGENTS.md cites exists.
+  script-behind     the scripts a lean harness relies on know about it: with /spec-lock installed,
+                    verify-plan.py holds the review seat to the criteria and harness-toggle.py
+                    protects the lock. A script kept from before 2.0 because somebody edited it
+                    does neither, and nothing else would say so.
   skill-missing     every skill a seat lists in `skills:` (or declares as available) is installed.
   unknown-tool      allowed-tools, tools and disallowedTools name only tools that exist.
   purpose           the seats present match one coherent set of purpose profiles: no dev, test or
@@ -162,6 +166,7 @@ CHECKS = {
     "routing": "every seat is in the AGENTS.md routing table",
     "command-ref": "every referenced command exists",
     "cite-missing": "every cited rule or file exists",
+    "script-behind": "the scripts know the roster they serve",
     "skill-missing": "every skill a seat lists is installed",
     "unknown-tool": "tool lists name real tools",
     "purpose": "seats match one coherent purpose",
@@ -513,7 +518,10 @@ def check_tiers(h: Harness, out: list[Finding]) -> None:
     text = h.text(tiers)
     rel = h.rel(tiers)
     rowed: set[str] = set()
-    dev_row, dev_effort, dev_model = False, "", ""
+    # The default for a dev seat with no row of its own: a table row, or the sentence under the
+    # table in a harness that ships no dev seat.
+    said = re.search(r"`<[^`>]+>-dev` \(([a-z]+)\),\s+`([a-z0-9.-]+)`", text)
+    dev_row, dev_effort, dev_model = bool(said), *(said.groups() if said else ("", ""))
     for i, row in enumerate(text.splitlines(), 1):
         cells = [c.strip() for c in row.strip().strip("|").split("|")]
         if len(cells) != 4 or not re.fullmatch(r"`[a-z0-9.-]+`", cells[3]):
@@ -636,6 +644,24 @@ def check_refs(h: Harness, out: list[Finding]) -> None:
                                        "fix the spelling or remove it"))
 
 
+# (command that needs it, script, what the script must contain, what is lost without it)
+SCRIPT_NEEDS = (
+    ("spec-lock", "verify-plan.py", "CRITERIA_SEATS",
+     "a passed code review also counts as the spec check, so the acceptance criteria go unread"),
+    ("spec-lock", "harness-toggle.py", "command/spec-lock",
+     "/spec-lock, the only scope lock here, can be switched off without the user's phrase"),
+)
+
+
+def check_scripts(h: Harness, out: list[Finding]) -> None:
+    for command, script, needle, lost in SCRIPT_NEEDS:
+        p = h.claude / "scripts" / script
+        if command in h.commands and p.is_file() and needle not in h.text(p):
+            out.append(Finding("script-behind", h.rel(p), 1,
+                               f"{script} is older than /{command}: {lost}",
+                               f"merge the shipped {script} (the scaffolder reports it as CONFLICT)"))
+
+
 def path_known(h: Harness, kind: str, fname: str) -> bool:
     base = h.claude / kind
     if (base / fname).exists():
@@ -717,7 +743,7 @@ def check_purpose(h: Harness, out: list[Finding]) -> None:
             out.append(Finding("purpose", f"{where}reviewer.md", 1,
                                "both the merged reviewer and the split reviewers are fielded - "
                                "two review gates disagree about who signs off",
-                               "keep one: reviewer (solo_review) or the pair (split_review)"))
+                               "keep one: the merged reviewer, or the pair (split_review)"))
     # `long` fields the strategist in a code harness too, so on its own it signals a strategy
     # purpose only where there is no code purpose to explain it.
     noncode = docs or research or (strategy and not code)
@@ -933,7 +959,7 @@ def walk(root: pathlib.Path):
 
 # Detectors that hand the work to another script; a crash there is reported, not raised.
 DELEGATED = {"check_board": "board", "check_skills": "skill-lint", "check_specs": "spec"}
-DETECTORS = (check_hooks, check_seats, check_tiers, check_refs, check_routing, check_purpose,
+DETECTORS = (check_hooks, check_seats, check_tiers, check_refs, check_scripts, check_routing, check_purpose,
              check_nested, check_structure, check_instruction_length, check_board, check_skills, check_specs,
              check_model_override)
 
@@ -1038,6 +1064,8 @@ MUTANTS: tuple[tuple[str, dict[str, str | None]], ...] = (
     ("cite-missing", {".claude/review/code-quality-review.md": None}),
     # The checklists are prose a model obeys, so their own citations are checked too.
     ("cite-missing", {".claude/review/code-quality-review.md": "# R\nGrade with severity.md.\n"}),
+    ("script-behind", {".claude/commands/spec-lock.md": "---\ndescription: d\n---\nx\n",
+                       ".claude/scripts/harness-toggle.py": "HARD = set()\n"}),
     ("skill-missing", {".claude/agents/app-dev.md": (
         "---\nname: app-dev\ndescription: d\ntools: Read\nmodel: sonnet\neffort: medium\n"
         "maxTurns: 40\nskills:\n  - ghost-skill\n---\n")}),

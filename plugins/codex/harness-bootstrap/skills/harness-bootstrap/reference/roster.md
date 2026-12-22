@@ -26,7 +26,7 @@ One or more purpose flags (intake Q0); none means `purpose_code`.
 
 | Purpose | Seats by default | With `team_pack` | Verification | What it never gets |
 |---|---|---|---|---|
-| `purpose_code` | `reviewer` (or `code-reviewer` + `security-reviewer` with `split_review`), + `db-engineer` / `db-seeder` (their own flags) | + `orchestrator`, `spec-guardian`, `debugger`, `devops`, `ba-analyst`, `qa-test` (`tests`), `data-modeler` (`db`), `merge-manager` (`merge_gate`), dev agent(s); the review gate is split unless `solo_review` | tests, code + security review, `/secret-scan` at the branch boundary | - |
+| `purpose_code` | `reviewer` (or `code-reviewer` + `security-reviewer` with `split_review`), + `db-engineer` / `db-seeder` (their own flags) | + `orchestrator`, `spec-guardian`, `debugger`, `devops`, `ba-analyst`, `qa-test` (`tests`), `data-modeler` (`db`), `merge-manager` (`merge_gate`), dev agent(s) | tests, code + security review, `/secret-scan` at the branch boundary | - |
 | `purpose_research` | `researcher`, `checker` | + `orchestrator` | every claim traced to a source that says it; primary over secondary; dates current | unit tests, code or security review |
 | `purpose_strategy` | `strategist`, `researcher` (evidence for the matrix), `checker` | + `orchestrator` | assumptions that flip the recommendation, genuinely distinct options, criteria fixed before scoring | unit tests, code or security review |
 | `purpose_docs` | `writer`, `checker` | + `orchestrator` | accuracy against the source, links and anchors, one fact in one place, house style | unit tests, code or security review |
@@ -44,7 +44,7 @@ fails when one loses its home.
 | Seat (now `team_pack`) | What it did | Where that is in the lean harness |
 |---|---|---|
 | `spec-guardian` | Lock scope and criteria before code; check the diff against each criterion after; flag unrequested behaviour | `/spec-lock`, run by `/implement-fr` step 2; the reviewer's Criteria section, run by the spec check of `/review-changes`. `verify-plan.py` holds the review seat to that gate |
-| `debugger` | Root cause with evidence before a fix | the `debug` skill, named by `/test` and `ci.md` |
+| `debugger` | Root cause with evidence before a fix | the `root-cause` skill, named by `/test` and `ci.md` |
 | `devops` | Never edit CI to pass, deploy only through the gate, secrets and env files | `.claude/rules/ci.md`, loaded with pipeline files; `/deploy` |
 | `ba-analyst` | Requirements inside `docs/`, nothing invented, changes logged | `/new-spec-section`, `docs-workflow.md`, the `spec-builder` skill |
 | `qa-test` | Tests from the criteria, not from the code | `testing.md`, `/test`, `verify-plan.py` |
@@ -78,8 +78,8 @@ missing any of them.
 |---|---|---|---|---|---|
 | `orchestrator` (pack) | `opus` | `high` | `Read, Grep, Glob, Bash, Write, Edit, Agent, AskUserQuestion, TaskCreate, TaskUpdate, TaskList, TaskOutput` | 60 | Opt-in: plans, decomposes and judges a mission across several domains or repositories, only when the user asks for it. Write/Edit is for the board only - it never does a seat's work |
 | `debugger` (pack) | `opus` | `xhigh` | `Read, Grep, Glob, Bash` | 30 | Root-cause under incomplete information: the hardest, lowest-volume task, so the one seat on `xhigh`. Read-only: it diagnoses, the owner fixes |
-| `code-reviewer` (`split_review`, or the pack) | `opus` | `high` | `Read, Grep, Glob, Bash` | 25 | The safety net. Read-only forever - a reviewer that edits has lost its independence |
-| `security-reviewer` (`split_review`, or the pack) | `opus` | `high` | `Read, Grep, Glob, Bash` | 25 | Secrets/PII/authz gate. Read-only |
+| `code-reviewer` (`split_review`) | `opus` | `high` | `Read, Grep, Glob, Bash` | 25 | The safety net. Read-only forever - a reviewer that edits has lost its independence |
+| `security-reviewer` (`split_review`) | `opus` | `high` | `Read, Grep, Glob, Bash` | 25 | Secrets/PII/authz gate. Read-only |
 | `reviewer` (default for code) | `opus` | `high` | `Read, Grep, Glob, Bash` | 25 | The code, security and acceptance-criteria gate in one pass. Replaces the two seats above |
 | `merge-manager` (pack, flag `merge_gate`) | `opus` | `medium` | `Read, Grep, Glob, Bash` | 20 | A gate checking a fixed list, so `medium`. The merge gate: [`roster-detail.md`](roster-detail.md) |
 | `<domain>-dev` / `app-dev` (pack) | `sonnet` | `medium` | `Read, Write, Edit, Grep, Glob, Bash` | 60 | Implementation against locked criteria; a third attempt escalates effort ([`cost-model.md`](cost-model.md)). Raise to `high` or `xhigh` for a known-hard refactor, not by default |
@@ -188,7 +188,7 @@ through:
 | Review diff + criteria | code gate | `reviewer` (or `code-reviewer`; `spec-guardian` takes the criteria with the pack) |
 | Review secrets/data | security gate | `reviewer` (or `security-reviewer`) |
 | Open PR/MR, CI | pipeline | the main session under `ci.md` (`devops` with the pack) |
-| Failure diagnosis | root cause | the `debug` skill (`debugger` with the pack) |
+| Failure diagnosis | root cause | the `root-cause` skill (`debugger` with the pack) |
 | Decide + record | planning | `strategist`/`researcher` → ADR (or the user) |
 | Route, supervise, record | control | the main session (the `orchestrator` only on a multi-domain mission the user opted into) |
 

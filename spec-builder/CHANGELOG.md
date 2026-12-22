@@ -10,6 +10,11 @@ This skill is released together with `harness-bootstrap` under one repo version 
 
 The version moves with the repo release. The skill follows the leaner `harness-bootstrap` roster.
 
+### Added
+
+- **`.claude/harness.json`,** shared with `harness-bootstrap`: an unedited file is updated on a re-run,
+  and only an edited one can be a `CONFLICT`. Commit it.
+
 ### Changed
 
 - **The handoff and the BA standards describe a module map and a spec check,** not dev agents and

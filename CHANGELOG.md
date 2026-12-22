@@ -19,6 +19,8 @@ that 1.x did are gone or changed, so read "Upgrading from 1.x" before you update
   manifest signed with the project's key, check size and SHA-256, and keep the previous version.
 - **A Windows per-user installer and a portable archive per platform,** next to the plain archives.
   There is no macOS `.app` bundle and no Linux AppImage.
+- **`.claude/harness.json`, a record of what was installed.** From the next run on, both skills update
+  the files nobody edited and report a conflict only for the ones somebody did. Commit it.
 - **Activity, opt-in per repository,** reads the harness state, Claude Code transcripts and a hook
   log the shipped hooks write only while it is switched on.
 
@@ -26,8 +28,12 @@ that 1.x did are gone or changed, so read "Upgrading from 1.x" before you update
 
 - **A new code harness installs one seat, the read-only `reviewer`.** The orchestrator and the
   other seats are the opt-in `team_pack`; `split_review` asks for the two review seats without it.
-  Their duties moved to `/spec-lock`, the `debug` skill and the `ci.md` rule.
+  Their duties moved to `/spec-lock`, the `root-cause` skill and the `ci.md` rule.
   [`roster.md`](harness-bootstrap/reference/roster.md).
+- **`split_review` alone decides between one reviewer and two.** `solo_review` is accepted and does
+  nothing; `team_pack` no longer splits the review.
+- **A roster change is applied whole or not at all.** It is tried on a copy first, and when
+  `harness-check` would not pass, nothing changes and the run lists what to resolve.
 - **`merge_gate` needs `team_pack`.**
 - **`harness-view scan` is the only writer of the harness graph.** No agent or hook needs the graph,
   and it is no longer refreshed on each harness edit.
@@ -37,6 +43,7 @@ that 1.x did are gone or changed, so read "Upgrading from 1.x" before you update
 
 - **A new harness was scored 97 instead of 100** because three commands mention `spec-check.py`
   conditionally. 1.25.0 had the same defect.
+- **A re-run brought back seats the team had deleted.** They now stay out.
 
 ### Removed
 
@@ -51,7 +58,9 @@ that 1.x did are gone or changed, so read "Upgrading from 1.x" before you update
 | No browser access over a forwarded port (SSH, devcontainer, Codespaces) | Use `scan`, `watch`, `assess [--json]` and `rubric` on that machine |
 | `harness-graph.py` is no longer shipped and the graph is not refreshed on harness edits | Re-run the scaffold or `/harness-update`; it lists the leftover as RETIRED and deletes nothing. Point whatever called it at `harness-view scan`, then delete it |
 | A new harness has one seat, not the full team | Add `team_pack` to the flags in `vars.json` for the named seats, or `split_review` for two review seats |
-| An existing harness is treated as `team_pack` and keeps every seat | Nothing is required. To move to one reviewer, run `/harness-update` and take `--prune team_pack` (`team_pack,merge_gate` with the merge gate), as a dry run first |
+| An existing harness keeps the seats it has | Nothing is required. To move to one reviewer, run `/harness-update` and take `--prune team_pack` (`team_pack,merge_gate` with the merge gate), as a dry run first. It either ends clean or changes nothing and lists what to resolve |
+| `team_pack` no longer gives two reviewers | Add `split_review` to `vars.json` for a new harness; an existing one keeps the reviewers it has |
+| Files older than 1.25.0 have no record to compare with | Update to 1.25.0 first for a run without needless conflicts |
 | `merge_gate` without `team_pack` is refused | Add `team_pack`, or drop `merge_gate` and merge yourself |
 | Switching off `/spec-lock` or the `checker` seat needs `disable <name>` | Pass `--confirm "disable <name>"`, or type the phrase in the app |
 

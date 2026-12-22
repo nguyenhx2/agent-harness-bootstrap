@@ -6,7 +6,7 @@ Two halves:
 
   matrix    Scaffold a harness for each flag combination in COMBOS - the purpose profiles
             (purpose_code / research / strategy / docs) crossed with hooks_strict, long, db, tests
-            and the roster flags (solo_review, split_review, team_pack), on both hook flavors - and validate each one with the checker the
+            and the roster flags (split_review, team_pack), on both hook flavors - and validate each one with the checker the
             harness itself ships, `harness-bootstrap/assets/scripts/harness-check.py --stage
             scaffold`. A flag combination nobody scaffolds by hand is exactly where a command that
             names an unfielded seat, or a tier row for a seat that does not exist, hides. Every
@@ -53,6 +53,7 @@ REFERENCE = ASSETS / "references" / "models-and-tools.json"
 # Asset files deliberately not in the manifest, each with the reason. Adding to this list is a
 # decision, so it carries the why.
 EXCLUDED = {
+    "baseline/1.25.0.json.gz": "what 1.25.0 shipped: scaffold.py tells an edit from its own old text",
     "manifest.json": "the manifest itself",
     "claude/agents/dev-agent.md": "per-domain template, instantiated by hand once per dev seat",
     "claude/hooks/registration.posix.json": "registration reference for hand wiring and the wiki",
@@ -65,21 +66,21 @@ EXCLUDED = {
 COMBOS = (
     ("code-min", []),
     ("code-full", ["purpose_code", "team_pack", "hooks_strict", "long", "db", "db_engineer", "db_seeder",
-                   "tests", "unit", "e2e", "merge_gate"]),
-    # The default roster is one reviewer; `team_pack` adds the previous seats, `split_review` is
-    # the two-reviewer gate without them.
+                   "tests", "unit", "e2e", "merge_gate", "split_review"]),
+    # The default roster is one reviewer; `team_pack` adds the previous seats and `split_review`
+    # makes the review gate two seats, with or without them.
     ("code-lean", ["purpose_code", "hooks_strict", "long", "db", "db_engineer", "db_seeder",
                    "tests", "unit", "e2e", "tdd", "ddd", "ai", "ui"]),
     ("code-split", ["purpose_code", "split_review", "db", "tests", "unit"]),
-    ("code-solo", ["purpose_code", "solo_review", "tests", "unit"]),
-    ("code-pack-solo", ["purpose_code", "team_pack", "solo_review", "tests", "unit"]),
+    ("code-solo", ["purpose_code", "tests", "unit"]),
+    ("code-pack-solo", ["purpose_code", "team_pack", "tests", "unit"]),
     ("noncode-pack", ["purpose_research", "purpose_docs", "team_pack"]),
     ("research", ["purpose_research"]),
     ("strategy", ["purpose_strategy", "long"]),
     ("docs", ["purpose_docs", "hooks_strict"]),
     ("all-noncode", ["purpose_research", "purpose_strategy", "purpose_docs", "long",
                      "hooks_strict"]),
-    ("code+docs", ["purpose_code", "purpose_docs", "solo_review", "db", "tests", "unit",
+    ("code+docs", ["purpose_code", "purpose_docs", "db", "tests", "unit",
                    "hooks_strict", "long"]),
     ("code+research", ["purpose_code", "purpose_research", "long", "tests", "e2e"]),
     # Audit mode fields seats authored at audit time; this combo once failed only outside the matrix.

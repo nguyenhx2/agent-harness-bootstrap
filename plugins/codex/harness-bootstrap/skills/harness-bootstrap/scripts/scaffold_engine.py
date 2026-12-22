@@ -8,15 +8,17 @@ self-contained when installed alone: no runtime import crosses skills. Edit it H
 copy turns `python scripts/build_plugins.py --check` red.
 
 What lives here is only what the two scaffolders share identically: the template syntax
-({{VAR}}, {{#IF_X}} blocks), the all-or-nothing apply with its journal, and `--recover`. What
-differs - the flag sets, the manifests, the CLI - stays in each skill's own `scaffold.py`. The
-one per-skill value the engine needs, the staging-folder prefix, is passed in by the caller.
+({{VAR}}, {{#IF_X}} blocks), the all-or-nothing apply with its journal, `--recover`, and the
+record of what was written (.claude/harness.json, class Record). What differs - the flag sets, the
+manifests, the CLI - stays in each skill's own `scaffold.py`. The per-skill values the engine
+needs, the staging-folder prefix and the skill's name, are passed in by the caller.
 
 Stdlib only. No dependencies.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -42,10 +44,10 @@ class ScaffoldError(Exception):
 
 @dataclass
 class Planned:
-    """One file a run will write: where, what, and whether it is executable."""
+    """One file a run will write (or, with no payload, remove), and whether it is executable."""
     rel: str
     dest: Path
-    payload: bytes
+    payload: bytes | None
     executable: bool
 
 
@@ -103,7 +105,7 @@ def apply_plan(plan: list[Planned], target: Path, stage_prefix: str) -> None:
     """Stage every payload, then move each into place; on any failure undo what was moved.
 
     The staging folder sits inside the target so every move is a same-volume rename. Files a run
-    replaces (--force) are moved aside into it first. On any exception - an OSError, Ctrl-C, a
+    replaces or removes are moved aside into it first. On any exception - an OSError, Ctrl-C, a
     bug - the journal is rolled back; the staging folder is deleted only when the rollback
     restored everything, so an original that could not be put back is never thrown away.
     """
@@ -117,7 +119,12 @@ def apply_plan(plan: list[Planned], target: Path, stage_prefix: str) -> None:
         staged: list[tuple[Path, Planned]] = []
         for i, f in enumerate(plan):
             tmp = stage / f"new-{i:04d}"
+            if f.payload is None:                     # a removal: nothing to stage
+                staged.append((tmp, f))
+                continue
             tmp.write_bytes(f.payload)
+            if f.dest.exists():
+                tmp.chmod(stat.S_IMODE(f.dest.stat().st_mode))
             if f.executable:
                 tmp.chmod(tmp.stat().st_mode | EXEC_BITS)
             staged.append((tmp, f))
@@ -135,7 +142,8 @@ def apply_plan(plan: list[Planned], target: Path, stage_prefix: str) -> None:
             _write_journal(stage, journal)
             if backup:
                 os.replace(f.dest, stage / backup)
-            os.replace(tmp, f.dest)
+            if f.payload is not None:
+                os.replace(tmp, f.dest)
     except BaseException as exc:
         try:
             problems = rollback(stage, target)
@@ -150,6 +158,108 @@ def apply_plan(plan: list[Planned], target: Path, stage_prefix: str) -> None:
         shutil.rmtree(stage, ignore_errors=True)
         raise
     shutil.rmtree(stage, ignore_errors=True)
+
+
+# ---------------------------------------------------------------- the record of what was written
+# .claude/harness.json, committed with the harness. Each skill owns one section and carries the
+# others through untouched:
+#
+#   {"skills": {"<skill>": {"files": {"<path>": "<sha256>"}, "flags": [...], "version": "X.Y.Z"}},
+#    "version": 1}
+#
+# It answers one question: is this file still what the scaffolder wrote? A matching hash means the
+# next run may replace it, because nothing anybody typed is lost. Anything else - a different hash,
+# no entry, no record, a record git left conflict markers in - means "do not know", and a file
+# nobody can vouch for is never overwritten. That is also why a badly merged record is harmless:
+# an entry can only match content a scaffolder really wrote.
+RECORD = ".claude/harness.json"
+RECORD_VERSION = 1
+
+
+def digest(data: bytes) -> str:
+    """sha256 with CRLF read as LF, so a checkout under core.autocrlf is not an edit. Bytes that
+    are not UTF-8 text are hashed as they are."""
+    try:
+        data.decode("utf-8")
+        data = data.replace(b"\r\n", b"\n")
+    except UnicodeDecodeError:
+        pass
+    return hashlib.sha256(data).hexdigest()
+
+
+def record_key(rel: str) -> str:
+    """A file parked by harness-toggle is the same file: one entry, whichever folder it is in."""
+    return rel.replace("\\", "/").replace(".claude/disabled/", ".claude/", 1)
+
+
+class Record:
+    """One skill's section of .claude/harness.json."""
+
+    def __init__(self, target: Path, skill: str):
+        self.dest, self.skill = target / RECORD, skill
+        self.doc: dict = {"skills": {}, "version": RECORD_VERSION}
+        self.files: dict[str, str] = {}
+        self.flags: set[str] | None = None      # None: unknown (no record, or none readable)
+        self.unreadable = ""
+        if not self.dest.exists() and not self.dest.is_symlink():
+            return
+        try:
+            if self.dest.is_symlink():
+                raise ValueError("it is a symbolic link")
+            doc = json.loads(self.dest.read_text(encoding="utf-8"))
+            if not isinstance(doc, dict) or doc.get("version") != RECORD_VERSION \
+                    or not isinstance(doc.get("skills"), dict):
+                raise ValueError(f"it is not a version {RECORD_VERSION} record")
+            mine = doc["skills"].get(skill, {"files": {}, "flags": None})
+            if not isinstance(mine, dict) or not isinstance(mine.get("files"), dict):
+                raise ValueError(f"its `{skill}` section has no `files`")
+        except (OSError, ValueError) as e:
+            self.unreadable = " ".join(str(e).split())
+            return
+        self.doc = doc
+        self.files = {str(k): v for k, v in mine["files"].items() if isinstance(v, str)}
+        if isinstance(mine.get("flags"), list):
+            self.flags = {f for f in mine["flags"] if isinstance(f, str)}
+
+    def note(self) -> str:
+        """-> the line to print when the record is there and cannot be used ("" otherwise)."""
+        return (f"{RECORD} is not readable ({self.unreadable}): this run treats every file that "
+                "differs as edited, and leaves the record as it is. Resolve the merge in it, or "
+                "delete it, and run again.") if self.unreadable else ""
+
+    def wrote(self, rel: str, data: bytes) -> bool | None:
+        """Is `data` what the scaffolder last wrote at `rel`? None: there is no entry to ask."""
+        have = self.files.get(record_key(rel))
+        return None if have is None else have == digest(data)
+
+    def put(self, rel: str, payload: bytes) -> None:
+        self.files[record_key(rel)] = digest(payload)
+
+    def drop(self, rel: str) -> None:
+        self.files.pop(record_key(rel), None)
+
+    def planned(self, version: str, flags: set[str] | None) -> Planned | None:
+        """-> the record as a file of the same transaction, or None when nothing changes."""
+        if self.unreadable:
+            return None
+        mine: dict = {"files": self.files, "version": version}
+        if flags is not None:
+            mine["flags"] = sorted(flags)
+        doc = dict(self.doc, skills=dict(self.doc["skills"], **{self.skill: mine}))
+        body = (json.dumps(doc, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode("utf-8")
+        if self.dest.is_file() and digest(self.dest.read_bytes()) == digest(body):
+            return None
+        return Planned(RECORD, self.dest, body, False)
+
+
+def skill_version(assets: Path) -> str:
+    """-> the version in the SKILL.md beside `assets`."""
+    try:
+        m = re.search(r"^version:[ \t]*(\S+)", (assets.parent / "SKILL.md").read_text(
+            encoding="utf-8"), re.M)
+    except OSError:
+        m = None
+    return m.group(1) if m else "unknown"
 
 
 def leftover_stages(target: Path, stage_prefix: str) -> list[Path]:

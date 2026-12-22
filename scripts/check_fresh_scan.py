@@ -3,8 +3,8 @@
 
 The scanner's golden files hold fixed trees. This gate scaffolds a fresh harness from the current
 assets, once per hook flavor with and without the team pack, scans it, and compares the graph with the files on disk: every active
-agent, rule, review checklist, command and hook script is a node, every review checklist is read by a
-seat, every edge joins two nodes (a `runs` edge to a script
+agent, rule, review checklist, command, skill and hook script is a node, every review checklist is
+read by a seat, every edge joins two nodes (a `runs` edge to a script
 that is not installed may dangle, SCHEMA.md), and at least one hook is wired. `assess` must also
 have nothing to report: a repository should not start out marked down for what was generated here. A new asset shape the scanner cannot read fails here instead of in a user's window.
 
@@ -32,6 +32,7 @@ KINDS = (("agent", ".claude/agents", ("*.md",)),
          ("rule", ".claude/rules", ("*.md",)),
          ("review", ".claude/review", ("*.md",)),
          ("command", ".claude/commands", ("*.md",)),
+         ("skill", ".claude/skills", ("*/SKILL.md",)),
          ("hook", ".claude/hooks", ("*.sh", "*.ps1")))
 
 
@@ -127,12 +128,14 @@ def main() -> int:
             vf = target.with_suffix(".json")
             v = ev.base_vars(flavor)
             if lean:
-                v["flags"] = [f for f in v["flags"] if f != "team_pack"]
+                v["flags"] = [f for f in v["flags"] if f not in ("team_pack", "split_review")]
             vf.write_text(json.dumps(v), encoding="utf-8")
             run(sys.executable, str(SCAFFOLD), "--target", str(target), "--vars", str(vf))
             run(str(exe.resolve()), "scan", str(target))
             graph = json.loads((target / GRAPH).read_text(encoding="utf-8"))
             disk = on_disk(target)
+            if not lean:
+                del disk["skill"]      # the pack ships none; the lean harness must have one
             found = problems(graph, disk) + marked_down(
                 json.loads(run(str(exe.resolve()), "assess", str(target), "--json")))
             for f in found:

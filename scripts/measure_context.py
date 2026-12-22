@@ -35,7 +35,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 PROBE = "src/index.ts"
 PROFILES = {
     "default": ["posix", "purpose_code", "tests", "unit", "ddd", "db", "ui", "pr_cli"],
-    "lean": ["posix", "purpose_code", "solo_review", "light"],
+    "lean": ["posix", "purpose_code", "light"],
 }
 
 

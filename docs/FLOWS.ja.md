@@ -195,12 +195,13 @@ flowchart TD
 | 編成 | 目的が土台を決めます。コード: 読み取り専用の `reviewer` 1 席。オーケストレーター、`spec-guardian`、開発エージェントなどの専門席はオプトインのチームパック。リサーチ、戦略、ドキュメント: `checker` を含む 2 から 3 席。すべての席に `model`、`effort`、`tools`、`maxTurns` を明示します。 |
 | スキル | 質問票で希望したときだけ。候補ごとにファイルを読み、個別のチェックなしには何も入れません。`/skill-wire` がスキルを席に割り当て、合うものがなければ `/new-skill` で作ります。 |
 | 開発 OS | Windows は `.ps1` のフック、macOS と Linux は `.sh`。`windows` / `posix` のどちらか 1 つだけを立てます。 |
-| `vars.json` | `vars` (名前、コマンド、glob)、`flags`、`modules` (各モジュールに 40 行以内の `CLAUDE.md`)。フラグ: 4 つの `purpose_*`、続いて `ui`、`db`、`db_engineer`、`db_seeder`、`ai`、`audit`、`tdd`、`ddd`、`light`、`unit`、`e2e`、`tests`、`deploy_ask`、`long`、`solo_review`、`merge_gate`、`hooks_strict`、`terse`、`rtk`、`pr_cli`、`target_cursor`、`target_codex`。 |
+| `vars.json` | `vars` (名前、コマンド、glob)、`flags`、`modules` (各モジュールに 40 行以内の `CLAUDE.md`)。フラグ: 4 つの `purpose_*`、続いて `ui`、`db`、`db_engineer`、`db_seeder`、`ai`、`audit`、`tdd`、`ddd`、`light`、`unit`、`e2e`、`tests`、`deploy_ask`、`long`、`team_pack`、`split_review`、`merge_gate`、`hooks_strict`、`terse`、`rtk`、`pr_cli`、`target_cursor`、`target_codex`。 |
 | 判断が要るファイル | テンプレートでは分からないもの: `AGENTS.md` の編成表とルーティング表、各開発エージェントの範囲、`tech-stack.md`、`coding-standards.md`、`git-workflow.md`、`settings.json` の実際の deny コマンド、`.env.example`。 |
 | 配線 | `master-plan.md` の種まき (brownfield では分析のギャップ一覧から Phase 1)、入口としての `AGENTS.md`、薄い `@AGENTS.md` インポートとしての `CLAUDE.md`。 |
 
-**CONFLICT は失敗ではなくキューです。** スキャフォルダは利用者が書いたファイルを上書きしません。差分のある
+**CONFLICT は失敗ではなくキューです。** スキャフォルダは利用者が編集したファイルを上書きしません。該当する
 ファイルを一覧にして終了コード 0 で終わり、それぞれを手で残す、適応する、フラグを立てる、のいずれかにします。
+書き込んだあと誰も編集していないファイルは置き換えます (`UPDATED`)。判断の根拠は `.claude/harness.json` です (3a)。
 実行を止めるのは未解決の `{{VAR}}` だけです。生きたルールに残ったプレースホルダーは何にも一致せず、黙って失敗する
 からです。
 
@@ -364,11 +365,22 @@ flowchart TD
 | `DISABLED` | `/harness-toggle` が `.claude/disabled.json` に載せたもの。再実行しても復活しません。 |
 | 解決、置換 | `{{#IF_X}}` のブロックはフラグ X があれば残り、`{{^IF_X}}` はなければ残ります。続いて `{{VAR}}` を `vars` から埋めます (出力先のパスも)。足りないキーは空にせず記録します。 |
 | `ADDED` / `KEPT` | 存在しないので書き込み待ちに / すでにバイト単位で同一なので触らない。 |
-| `CONFLICT` | 存在して差分がある。`--force` がなければ書きません。 |
+| `UPDATED` | 新しい内容と差分があるが、`.claude/harness.json` に記録したハッシュとは一致する。誰も編集していないので新しい内容にします。 |
+| `YOURS` | 編集されているが、このバージョンの内容は書き込んだときと同じ。取り込むものはありません。 |
+| `CONFLICT` | 編集されている、または何を書いたかの記録がない。`--force` がなければ置き換えません。 |
 | `MERGED` | `settings.json` だけ: このバージョンが出荷するフック登録を追加し、何も削除しません。 |
 
 ループの前に、フラグから導かれるものを決めます。目的がなければ `purpose_code`、コード以外の目的があれば
 `checker` を追加、検出した Python コマンドを `{{PY}}` に設定します。`mixed_os` ではランチャーが実行時にフックを選びます。
+
+**記録。** 実行のたびに `.claude/harness.json` を書きます。内容はスキルごとのバージョン、使ったフラグ、書いた各ファイルの
+パスと SHA-256 (改行コードは正規化) です。コミットしてください。タイムスタンプはなく、キーは並べ替え済みです。マージで
+壊れた場合はそう表示し、差分をすべて編集として扱い、削除か修復をするまでこのファイルには触りません。2.0 より前の
+ハーネスには記録がないので、同じ `vars.json` から 1.25.0 が書いたはずの内容と比べます。
+
+**編成の変更は、すべてか無しかです。** `team_pack` や `split_review` の追加と削除は先にコピーの上で試し、そこで
+`harness-check.py` を実行します。入っていない席を名指しするファイルが残るなら、何も書かずに終了コード 1 で終わり、
+先に解決することをそれぞれのコマンドとともに一覧にします。
 
 ### 3b. 実行の終わり
 
@@ -403,7 +415,8 @@ flowchart TD
 
 スキャフォルダは 3 つのことを意図的に拒みます。
 
-- **上書きしません。** brownfield のリポジトリでは、差分のあるファイルはたいてい人が書いたものです。置き換えると
+- **編集を上書きしません。** brownfield のリポジトリでは、差分のあるファイルはたいてい人が書いたもので、そうでないと示す
+  記録がなければ編集として扱います。置き換えると
   決めたファイルのために `--force` があります。
 - **プレースホルダーを書きません。** deny ルールに残った `{{DB_RESET_CMD}}` は何にも一致しません。未解決のものが
   あれば何も書かないので、失敗した実行が作りかけのハーネスを残すことはありません。
@@ -469,10 +482,10 @@ flowchart TD
 `orchestrator` はオプトイン (フラグ `team_pack`) です。利用者が求めたときだけ、複数のドメインやリポジトリにまたがるミッションのために
 動きます。どのティアもここへは振り分けません。
 
-このセクションの残りはコード向けの **Guarded** ゲートで、3 つのシーケンスに分けています。編成はチームパック
-(`team_pack` と `tests` あり、レビュアー分割) です。既定の編成にある席は `reviewer` だけです。`reviewer` が
+このセクションの残りはコード向けの **Guarded** ゲートで、3 つのシーケンスに分けています。編成はチームパックに
+レビュアー 2 人を加えたもの (`team_pack`、`split_review`、`tests` あり) です。既定の編成にある席は `reviewer` だけです。`reviewer` が
 2 人のレビュアーと、コードのあとの `spec-guardian` の代わりになります。基準の確定は `/spec-lock`、テスト、
-`debug` スキルによる原因調査は、メインセッションが行います。
+`root-cause` スキルによる原因調査は、メインセッションが行います。
 
 ### 4b. タスクを登録し、契約を固める
 
@@ -563,7 +576,7 @@ sequenceDiagram
     else split_review
         Main->>Rev: code-reviewer + security-reviewer
     else team_pack
-        Main->>Rev: solo_review 以外は分担してレビュー
+        Main->>Rev: split_review なら二人で分担
         Main->>Rev: spec-guardian - 関連する FR と差分を照合
     end
     Note over Rev: 差分の前に .claude/review/ を読む
@@ -941,7 +954,7 @@ lint と、`verify-plan.py` がこの変更に対応づけたテストを走ら�
 1. `verify-plan.py --base <既定ブランチ>` が 3 点の差分を読み、各ゲートを必須かスキップかに分けて理由を示します。
    同じバイトで合格したゲートは台帳から引用し、ファイルが変わったゲートはそこに絞ります。
 2. 最初に `/secret-scan`。本物の秘密は blocker です。
-3. 必須の席だけを並列で: `reviewer` (`solo_review` のとき) または `code-reviewer` と `security-reviewer`、
+3. 必須の席だけを並列で: `reviewer`、または `split_review` のとき `code-reviewer` と `security-reviewer`、
    結び付いた FR は同じレビュアーが基準ごとに確認し (チームパックでは `spec-guardian`)、変わったコード以外の主張には `checker`。
 4. CI は終端状態で合格でなければなりません。pending は数えません。
 5. 指摘は重大度別: blocker、should-fix、suggestion。走った各ゲートを `task.py gate` で記録します。

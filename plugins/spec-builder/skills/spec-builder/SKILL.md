@@ -79,7 +79,8 @@ python scripts/scaffold.py --target <repo> --vars vars.json
   and model feasibility in 12; `ui` and `db` also gate blocks inside other sections. Set only what is
   true.
 
-The scaffolder **never overwrites a file**: `ADDED`, `KEPT` (identical) or `CONFLICT`. CONFLICT is
+The scaffolder **never overwrites an edited file** (`.claude/harness.json` records what it wrote):
+`ADDED`, `UPDATED` (unedited), `KEPT` (identical) or `CONFLICT`. CONFLICT is
 the reconciliation queue - resolve each by hand, never delete what the user wrote. An unresolved
 `{{VAR}}` fails the run.
 

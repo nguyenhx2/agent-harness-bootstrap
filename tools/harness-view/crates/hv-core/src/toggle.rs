@@ -70,6 +70,7 @@ const SOFT: &[(&str, &str, &str)] = &[
     ("hook", "check-commit-msg", "enforces the conventional-commit contract"),
     ("hook", "protect-adr", "protects accepted ADRs from silent edits"),
     ("rule", "ai-governance", "carries the AI-governance ground rules"),
+    ("rule", "ci", "keeps CI checks, deploys and secrets behind their gates"),
 ];
 
 /// What a SOFT-protected item protects, or None when the item is unprotected.
