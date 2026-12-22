@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""The workflows must not run a string nobody checked, and only a tag push may publish.
+"""The workflows must not run a string nobody checked, only a tag push may publish, and a secret
+never sits beside a build.
 
-Three rules over .github/workflows/*.yml, each one a hole that existed in release.yml. Rules 1
-and 2 also cover the workflow templates the harness-bootstrap skill ships
+Five rules over .github/workflows/*.yml, each one a hole that existed in release.yml. Rules 1, 2
+and 4 also cover the workflow templates the harness-bootstrap skill ships
 (harness-bootstrap/assets/**/*.yml.tmpl): a template becomes a workflow in someone else's repo.
 
   1. No `${{ ... }}` inside a `run:` block. GitHub expands an expression into the script text
@@ -16,6 +17,14 @@ and 2 also cover the workflow templates the harness-bootstrap skill ships
   3. release.yml's "Resolve version from the tag" step, run for real under bash, exports only
      strict X.Y.Z semver: injection payloads, an embedded newline, a pre-release suffix and a
      leading zero are all refused before anything reaches $GITHUB_OUTPUT or $GITHUB_ENV.
+  4. No secret in the env of a step that builds (cargo, npm/npx/pnpm/yarn, pip install, go), nor
+     at job or workflow level above one: a build script, a proc-macro or a package's install hook
+     runs arbitrary code with that env. The update manifest's signing key once sat in the env of
+     `cargo build -p hv-release`.
+  5. A job that uses the update signing key (`secrets.MINISIGN_*`) runs only on a tag push - its
+     `if:` requires github.event_name == 'push' and startsWith(github.ref, 'refs/tags/v') - in
+     the environment `release-signing`, and builds nothing. A signature never expires, so a dry
+     run that signed with the real key produced a manifest that could later front swapped assets.
 
 The YAML is read line by line - the gates are stdlib-only (repo-invariants.md section 1) and
 these workflows use one block style throughout. Rule 3 needs bash; locally a missing bash SKIPS
@@ -47,6 +56,14 @@ JOB_HEAD = re.compile(r"^  (?P<name>[A-Za-z0-9_-]+):\s*$")
 JOB_IF = re.compile(r"^    if:\s*(?P<cond>.+)$")
 PUBLISH = re.compile(r"\bgh\s+release\s+(?:create|upload|edit|delete)\b")
 PUSH_ONLY = re.compile(r"github\.event_name\s*==\s*'push'")
+TAG_REF = re.compile(r"startsWith\(\s*github\.ref\s*,\s*'refs/tags/v'\s*\)")
+SECRET = re.compile(r"\$\{\{\s*secrets\.")
+SIGNING_SECRET = re.compile(r"\bsecrets\.MINISIGN_")
+SIGNING_ENV = "release-signing"
+JOB_ENVIRONMENT = re.compile(r"^    environment:\s*(?P<name>\S+)\s*$", re.M)
+BUILD = re.compile(r"\b(?:cargo\s+(?:\+\S+\s+)?(?:build|run|test|install|check|clippy|bench|doc)"
+                   r"|npm\s+(?:ci|install|i|run|test|exec)|npx|pnpm|yarn"
+                   r"|pip3?\s+install|python3?\s+-m\s+pip\s+install|go\s+(?:build|run|test|generate))\b")
 
 
 def run_blocks(text: str) -> list[tuple[int, str]]:
@@ -110,6 +127,66 @@ def rule_publish(rel: str, text: str) -> list[str]:
                 not PUSH_ONLY.search(cond):
             problems.append(f"{rel}: job `{name}` publishes a release but its `if:` does not "
                             f"require github.event_name == 'push' (got {cond or 'no if'})")
+    return problems
+
+
+def steps(job_text: str) -> tuple[str, list[str]]:
+    """-> (the job's text above `steps:`, [each step's text]) for one job from `jobs()`."""
+    lines = job_text.splitlines()
+    at = next((n for n, line in enumerate(lines) if line.strip() == "steps:"), None)
+    if at is None:
+        return job_text, []
+    col = len(lines[at]) - len(lines[at].lstrip())
+    found: list[list[str]] = []
+    for line in lines[at + 1:]:
+        if line.strip() and len(line) - len(line.lstrip()) <= col and \
+                not line.lstrip().startswith("- "):
+            break
+        if line.lstrip().startswith("- ") and len(line) - len(line.lstrip()) <= col + 2:
+            found.append([line])
+        elif found:
+            found[-1].append(line)
+    return "\n".join(lines[:at]), ["\n".join(s) for s in found]
+
+
+def builds(step: str) -> bool:
+    return any(BUILD.search(script) for _, script in run_blocks(step))
+
+
+def rule_secret_beside_build(rel: str, text: str) -> list[str]:
+    problems = []
+    head = text.split("\njobs:", 1)[0]
+    for name, (_, body) in jobs(text).items():
+        job_head, job_steps = steps(body)
+        building = [s for s in job_steps if builds(s)]
+        for s in building:
+            if SECRET.search(s):
+                first = s.strip().splitlines()[0].lstrip("- ").strip()
+                problems.append(f"{rel}: job `{name}`, step `{first}` builds with a secret in its "
+                                f"env - build in a step without secrets, pass them only to the "
+                                f"step that needs them")
+        if building and SECRET.search(job_head):
+            problems.append(f"{rel}: job `{name}` sets a secret at job level and builds")
+        if building and SECRET.search(head):
+            problems.append(f"{rel}: the workflow sets a secret above `jobs:` and job `{name}` "
+                            f"builds")
+    return problems
+
+
+def rule_signing(rel: str, text: str) -> list[str]:
+    problems = []
+    for name, (cond, body) in jobs(text).items():
+        if not SIGNING_SECRET.search(body):
+            continue
+        if not (PUSH_ONLY.search(cond) and TAG_REF.search(cond)):
+            problems.append(f"{rel}: job `{name}` signs with the release key but its `if:` does "
+                            f"not require a tag push (got {cond or 'no if'})")
+        env = JOB_ENVIRONMENT.search(body)
+        if not env or env.group("name").strip("'\"") != SIGNING_ENV:
+            problems.append(f"{rel}: job `{name}` signs with the release key outside the "
+                            f"`{SIGNING_ENV}` environment")
+        if any(builds(s) for s in steps(body)[1]):
+            problems.append(f"{rel}: job `{name}` signs with the release key and also builds")
     return problems
 
 
@@ -203,6 +280,37 @@ jobs:
     steps:
       - run: gh release upload "$TAG" out/* --clobber
 """
+GOOD_SIGN = """on: push
+jobs:
+  manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Build the tool
+        run: cargo build --release -p hv-release
+      - name: Throwaway key
+        run: |
+          hv-release keygen --out k
+  sign:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    environment: release-signing
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sign
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+        run: ./hv-release sign manifest.json
+"""
+SECRET_IN_BUILD = GOOD_SIGN.replace(
+    "      - name: Build the tool\n",
+    "      - name: Build the tool\n        env:\n          K: ${{ secrets.MINISIGN_SECRET_KEY }}\n")
+SECRET_ON_BUILD_JOB = GOOD_SIGN.replace(
+    "  manifest:\n    runs-on: ubuntu-latest\n",
+    "  manifest:\n    runs-on: ubuntu-latest\n    env:\n      T: ${{ secrets.NPM_TOKEN }}\n")
+SIGN_ANY_REF = GOOD_SIGN.replace(" && startsWith(github.ref, 'refs/tags/v')", "")
+SIGN_NO_ENV = GOOD_SIGN.replace("    environment: release-signing\n", "")
+SIGN_AND_BUILD = GOOD_SIGN.replace("        run: ./hv-release sign manifest.json",
+                                   "        run: |\n          cargo build -p hv-release\n"
+                                   "          ./hv-release sign manifest.json")
 BAD_EXPR = GOOD_WF.replace('echo "$V"', 'echo "${{ inputs.v }}"')
 BAD_PUBLISH = GOOD_WF.replace("github.event_name == 'push' && ", "")
 UNCHECKED_RESOLVE = ('V="${INPUT_VERSION:-$GITHUB_REF_NAME}"; V="${V#v}"\n'
@@ -217,6 +325,17 @@ def self_test(bash: str | None) -> list[str]:
         problems.append("an expression inside a run block was not flagged")
     if not rule_publish("bad", BAD_PUBLISH):
         problems.append("a publish job without the push-only condition was not flagged")
+    if rule_secret_beside_build("good", GOOD_SIGN) or rule_signing("good", GOOD_SIGN):
+        problems.append("a clean signing workflow was flagged")
+    for label, bad in (("a secret in a build step's env", SECRET_IN_BUILD),
+                       ("a job-level secret in a job that builds", SECRET_ON_BUILD_JOB)):
+        if not rule_secret_beside_build("bad", bad):
+            problems.append(f"{label} was not flagged")
+    for label, bad in (("a release-key signing job without the tag condition", SIGN_ANY_REF),
+                       ("a release-key signing job outside release-signing", SIGN_NO_ENV),
+                       ("a release-key signing job that builds", SIGN_AND_BUILD)):
+        if not rule_signing("bad", bad):
+            problems.append(f"{label} was not flagged")
     if bash is not None and not rule_version(UNCHECKED_RESOLVE, bash):
         problems.append("a resolve step that exports any string was accepted")
     return problems
@@ -230,7 +349,8 @@ def main() -> int:
         for p in problems:
             print(f"  {p}")
         return 1
-    print("  self-test: the expression, publish and version rules each flag a planted defect")
+    print("  self-test: the expression, publish, version, secret and signing rules each flag a "
+          "planted defect")
     if "--self-test" in sys.argv[1:]:
         return 0
 
@@ -249,7 +369,10 @@ def main() -> int:
             found.append(f"{rel}: cannot be read as UTF-8 ({e})")
             continue
         blocks += len(run_blocks(text))
-        found += rule_expressions(rel, text) + rule_publish(rel, text)
+        found += rule_expressions(rel, text) + rule_publish(rel, text) + \
+            rule_secret_beside_build(rel, text)
+        if f in files:
+            found += rule_signing(rel, text)
 
     script = step_script(RELEASE.read_text(encoding="utf-8"), RESOLVE_STEP) \
         if RELEASE.is_file() else None

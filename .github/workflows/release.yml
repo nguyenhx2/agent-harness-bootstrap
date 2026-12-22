@@ -6,10 +6,12 @@ name: release
 # a version nobody could install and nobody could identify once installed. Automating it means the
 # failure cannot recur through forgetfulness.
 #
-# Three jobs, and nothing is published until all of them are green:
+# Five jobs, and nothing is published until all of them are green:
 #
 #   gates     every check a release must pass, then the skill zips, built once
 #   binaries  each advertised harness-view target, built AND run on its own OS
+#   manifest  the update manifest, written and checked with no secret in reach
+#   sign      a tag push only: signs it with the release key, in the `release-signing` environment
 #   publish   creates the release with every artifact at once
 #
 # The gates run BEFORE anything is built. A release that ships a harness whose guardrails do not
@@ -254,8 +256,20 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
+      # The same libraries eval.yml installs for the desktop app's window toolkit.
+      - name: Libraries the window needs (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev
+
+      # Both executables: the self-update refuses an archive without harness-view-app
+      # (hv_core::update::archive), so a release that packed only the CLI could never be
+      # installed by the updater. The workspace's default member is the CLI alone.
       - name: Build
-        run: cargo build --release --locked --target "$TARGET"
+        run: cargo build --release --locked --target "$TARGET" -p harness-view -p harness-view-app
         working-directory: tools/harness-view
         env:
           TARGET: ${{ matrix.target }}
@@ -309,10 +323,14 @@ jobs:
           TARGET: ${{ matrix.target }}
           EXT: ${{ matrix.ext }}
           OS: ${{ matrix.os }}
+          # macOS tar otherwise adds AppleDouble `._*` entries for extended attributes, which
+          # the updater refuses as unexpected entries.
+          COPYFILE_DISABLE: "1"
         run: |
           NAME="harness-view-$V-$TARGET"
           mkdir -p "stage/$NAME"
           cp "tools/harness-view/target/$TARGET/release/harness-view$EXT" "stage/$NAME/"
+          cp "tools/harness-view/target/$TARGET/release/harness-view-app$EXT" "stage/$NAME/"
           cp tools/harness-view/README.md tools/harness-view/SCHEMA.md "stage/$NAME/"
           # Same convention as the skill zips: a VERSION file at the artifact root, so a
           # binary sitting in a folder on disk stays identifiable after the archive name
@@ -354,6 +372,12 @@ jobs:
           echo "archive VERSION: $GOT"
           [ "$GOT" = "$V" ] || { echo "::error::archive VERSION says '$GOT', expected '$V'"; exit 1; }
 
+          # Exactly the files the updater accepts, both executables among them; no `._*` entry.
+          LIST=$(cd "$SMOKE/$NAME" && ls -A | sort | tr '\n' ' ')
+          echo "archive holds: $LIST"
+          [ -f "$SMOKE/$NAME/harness-view-app$EXT" ] || { echo "::error::the archive has no harness-view-app$EXT"; exit 1; }
+          if ls -A "$SMOKE/$NAME" | grep -q '^\._'; then echo "::error::the archive holds ._ entries"; exit 1; fi
+
           BIN="$SMOKE/$NAME/harness-view$EXT"
           if [ "$(uname -s)" = "Darwin" ]; then file "$BIN"; fi
           OUT=$("$BIN" --version | tr -d '\r')
@@ -387,10 +411,25 @@ jobs:
 
   # The update manifest (ADR 0004): the one file of a release that harness-view's self-update
   # trusts. It is written from the real files of this run, refused when any target's archive or a
-  # skill zip is missing, signed with the release key, and verified again with the public key
-  # compiled into hv-core - so a release the shipped app cannot verify never gets published.
-  # The secret key and its password are the repository secrets MINISIGN_SECRET_KEY (the contents
-  # of the minisign secret key file) and MINISIGN_PASSWORD; they reach the tool through env only.
+  # skill zip is missing, when an archive breaks the client's own entry rules, or when the withdrawn
+  # list drops a version the last published manifest withdrew.
+  #
+  # Two jobs, so the release key is within reach of one step of one job on a tag push and nothing
+  # else:
+  #
+  #   manifest  every run. Builds hv-release and writes manifest.json with no secret in reach, then
+  #             proves the signing path with a throwaway key made in the job, verified with --key.
+  #             A dry run therefore produces nothing signed by the release key: a signature never
+  #             expires, so a genuinely signed manifest from a dry run could later be paired with
+  #             swapped assets.
+  #   sign      a tag push only, in the GitHub Environment `release-signing` (restricted to v* tags,
+  #             with a required reviewer; docs/RELEASING.md). It builds nothing: it runs the
+  #             hv-release the manifest job built, and the secrets MINISIGN_SECRET_KEY and
+  #             MINISIGN_PASSWORD - environment secrets of `release-signing` - reach the one sign
+  #             step through env. A build script or proc-macro never runs with them in its env.
+  #
+  # scripts/check_workflows.py fails on a secret in the env of a build step and on a release-key
+  # signing job without the tag-push condition and the environment.
   manifest:
     needs: [gates, binaries]
     runs-on: ubuntu-latest
@@ -399,29 +438,102 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable
 
+      - name: Build hv-release
+        run: cargo build --locked --release -p hv-release
+        working-directory: tools/harness-view
+
       - name: Collect the archives and the skill zips
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: collected
 
-      - name: Write, sign and verify manifest.json
+      # WITHDRAWN only ever grows: hv-release refuses a list that drops a version the last
+      # published manifest withdrew. Releases before 2.0 carry no manifest, so there may be none.
+      - name: Fetch the last published manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p prev
+          LAST=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName 2>/dev/null || true)
+          if [ -n "$LAST" ] && gh release download "$LAST" --repo "$GITHUB_REPOSITORY" -p manifest.json -D prev 2>/dev/null; then
+            echo "the withdrawn list of $LAST:"
+            grep -A50 '"withdrawn"' prev/manifest.json || true
+          else
+            echo "no published release carries a manifest.json yet${LAST:+ (latest: $LAST)}"
+          fi
+
+      - name: Write manifest.json
         env:
           V: ${{ needs.gates.outputs.version }}
-          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
-          MINISIGN_PASSWORD: ${{ secrets.MINISIGN_PASSWORD }}
+        run: |
+          mkdir -p files unsigned
+          cp collected/skills/*.zip files/
+          cp collected/bin-*/harness-view-* files/
+          rm -f files/*.sha256
+          ls -la files
+          HVR=tools/harness-view/target/release/hv-release
+          PREV=()
+          if [ -f prev/manifest.json ]; then PREV=(--previous prev/manifest.json); fi
+          "$HVR" manifest --version "$V" --dir files --withdrawn tools/harness-view/WITHDRAWN "${PREV[@]}" -o unsigned/manifest.json
+          cp "$HVR" unsigned/hv-release
+          cat unsigned/manifest.json
+
+      - name: Sign with a throwaway key and verify (the release key is never in this job)
+        env:
+          V: ${{ needs.gates.outputs.version }}
+        run: |
+          HVR=tools/harness-view/target/release/hv-release
+          T="$RUNNER_TEMP/dry-run"
+          mkdir -p "$T"
+          cp unsigned/manifest.json "$T/manifest.json"
+          MINISIGN_PASSWORD=$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')
+          export MINISIGN_PASSWORD
+          "$HVR" keygen --out "$T/key"
+          MINISIGN_SECRET_KEY=$(cat "$T/key") "$HVR" sign "$T/manifest.json"
+          "$HVR" verify "$T/manifest.json" --version "$V" --key "$(sed -n 2p "$T/key.pub")" --dir files
+          rm -rf "$T"
+
+      - name: Hand the unsigned manifest and hv-release to the sign job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: manifest-unsigned
+          path: unsigned/
+          if-no-files-found: error
+
+  sign:
+    needs: [gates, binaries, manifest]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    environment: release-signing
+    runs-on: ubuntu-latest
+    steps:
+      - name: Collect the archives, the skill zips and the unsigned manifest
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: collected
+
+      - name: Lay out the release files
         run: |
           mkdir -p files signed
           cp collected/skills/*.zip files/
           cp collected/bin-*/harness-view-* files/
           rm -f files/*.sha256
-          ls -la files
-          cd tools/harness-view
-          cargo build --locked --release -p hv-release
-          HVR=target/release/hv-release
-          "$HVR" manifest --version "$V" --dir ../../files --withdrawn WITHDRAWN -o ../../signed/manifest.json
-          "$HVR" sign ../../signed/manifest.json
-          "$HVR" verify ../../signed/manifest.json --version "$V" --dir ../../files
-          cat ../../signed/manifest.json
+          cp collected/manifest-unsigned/manifest.json signed/manifest.json
+          chmod +x collected/manifest-unsigned/hv-release
+
+      - name: Sign manifest.json with the release key
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+          MINISIGN_PASSWORD: ${{ secrets.MINISIGN_PASSWORD }}
+        run: collected/manifest-unsigned/hv-release sign signed/manifest.json
+
+      # With the public keys compiled into hv-core, so a release the shipped app cannot verify
+      # never gets published.
+      - name: Verify it as the shipped client will
+        env:
+          V: ${{ needs.gates.outputs.version }}
+        run: |
+          collected/manifest-unsigned/hv-release verify signed/manifest.json --version "$V" --dir files
+          cat signed/manifest.json
 
       - name: Hand the manifest to the publish job
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -434,7 +546,7 @@ jobs:
   # from a tag ref too ("Use workflow from: v1.2.3"), which would satisfy the ref test alone and
   # re-upload every asset over the real release with --clobber.
   publish:
-    needs: [gates, binaries, manifest]
+    needs: [gates, binaries, sign]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
