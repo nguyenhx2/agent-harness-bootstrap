@@ -74,7 +74,18 @@ function mdSafeHref(raw) {
   return (u.protocol === "http:" || u.protocol === "https:") ? u.href : null;
 }
 
-const MD_COMMENT_RE = /^\s*(?:<!--[\s\S]*?-->\s*)+$/;
+// True when the text is one or more HTML comments and nothing else. A loop, not a regex: the
+// nested `(?:<!--[\s\S]*?-->\s*)+$` form backtracks exponentially on an unclosed `<!--`.
+function onlyComments(raw) {
+  let t = String(raw).trim();
+  if (!t.startsWith("<!--")) return false;
+  while (t.startsWith("<!--")) {
+    const end = t.indexOf("-->", 4);
+    if (end < 0) return false;
+    t = t.slice(end + 3).trimStart();
+  }
+  return t === "";
+}
 
 function mdText(doc, parent, s) {
   if (s) parent.appendChild(doc.createTextNode(s));
@@ -125,7 +136,7 @@ function mdInline(doc, parent, tokens) {
         mdText(doc, parent, mdDecodeEntities(t.text));
         break;
       case "html":
-        if (!MD_COMMENT_RE.test(t.text || "")) mdText(doc, parent, t.text || t.raw || "");
+        if (!onlyComments(t.text || "")) mdText(doc, parent, t.text || t.raw || "");
         break;
       default:
         mdText(doc, parent, t.raw || mdDecodeEntities(t.text));
@@ -218,7 +229,7 @@ function mdBlocks(doc, parent, tokens) {
       case "html":
         // Raw HTML is shown as the source text it is, never parsed. A block that
         // is only comments is dropped, as GitHub drops it.
-        if (!MD_COMMENT_RE.test(t.text || "")) {
+        if (!onlyComments(t.text || "")) {
           mdText(doc, mdEl(doc, parent, "div", "mdraw"), String(t.text || "").replace(/\s+$/, ""));
         }
         break;

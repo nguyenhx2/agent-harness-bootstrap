@@ -103,10 +103,10 @@ JS_SOURCES = [
 # block goes unchecked, which is a weaker linter, not a way in - there is no
 # untrusted input and nothing is being sanitised.
 #
-# The closing tag still tolerates whitespace, because `</script >` is legal HTML and
+# The closing tag tolerates anything up to `>`, because `</script >` is legal HTML and
 # would silently truncate a block, and a truncated block reports a syntax error that
 # is not in the source.
-SCRIPT_RE = re.compile(r"<script\b[^>]*>(.*?)</script\s*>", re.S | re.I)
+SCRIPT_RE = re.compile(r"<script\b[^>]*>(.*?)</script\b[^>]*>", re.S | re.I)
 
 # The viewer's own scripts, which must hold no HTML sink (invariant 5). Globbed,
 # so a new ui-*.js file is covered the day it is added. The vendored libraries

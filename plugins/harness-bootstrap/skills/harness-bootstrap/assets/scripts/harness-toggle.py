@@ -160,7 +160,8 @@ class Locked:
         writable(self.root, self.path)
         flags = (os.O_RDWR | os.O_CREAT | getattr(os, "O_BINARY", 0)
                  | getattr(os, "O_NOFOLLOW", 0))
-        self.fh = os.fdopen(os.open(self.path, flags, 0o666), "r+b")
+        # 0o644: readable by others as any file in a checkout is, writable only by its owner.
+        self.fh = os.fdopen(os.open(self.path, flags, 0o644), "r+b")
         start = time.monotonic()
         while True:
             try:
@@ -267,7 +268,7 @@ def write_file(root: pathlib.Path, p: pathlib.Path, text: str) -> None:
     tmp = p.with_name(f".{p.name}.{os.getpid()}.{secrets.token_hex(8)}.tmp")
     flags = (os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
              | getattr(os, "O_NOFOLLOW", 0))
-    fd = os.open(tmp, flags, 0o666)
+    fd = os.open(tmp, flags, 0o644)  # owner-writable only, whatever the umask
     try:
         with os.fdopen(fd, "wb") as fh:
             fh.write(text.encode("utf-8"))
