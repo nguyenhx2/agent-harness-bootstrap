@@ -13,6 +13,8 @@ choice is not re-argued by a model every time and a skipped gate always has a re
     python .claude/scripts/verify-plan.py --files a.py b.md classify a given list (no git)
     python .claude/scripts/verify-plan.py --task TASK-012   also: spec check, and a green run
                                                             already logged at HEAD is cited
+    python .claude/scripts/verify-plan.py --pr              the PR gate: the full suite as well
+    python .claude/scripts/verify-plan.py --guarded         a Guarded change: the full suite too
     python .claude/scripts/verify-plan.py --json
     python .claude/scripts/verify-plan.py --self-test
 
@@ -22,11 +24,26 @@ Project-specific triggers live in `.claude/verify-map.json` (optional):
 
     {"security":   ["src/billing/**", "lib/crypto/**"],
      "e2e_flows":  {"checkout": ["src/checkout/**", "src/cart/**"]},
-     "no_behavior": ["src/generated/**"]}
+     "no_behavior": ["src/generated/**"],
+     "affected_cmd": "npx vitest related --run {files}",
+     "test_map":   {"src/pricing/**": ["tests/pricing/**"]},
+     "test_cmd":   "pytest {tests}"}
 
 `security` adds paths that always earn a security review. `e2e_flows` names the critical flows -
 end-to-end runs only for a flow whose paths changed, never by default. `no_behavior` marks code
 paths that need no tests (generated code, fixtures).
+
+Which tests a change needs (`tests-affected`), first match wins:
+  1. `affected_cmd` - the stack's own affected-test command, `{files}` replaced by the changed
+     paths (`npx vitest related --run {files}`, `npx jest --findRelatedTests {files}`). A stack
+     without one (pytest, Go, Rust) uses a `test_map`.
+  2. `test_map` - source glob -> test globs; `test_cmd` renders the run (`{tests}`).
+  3. the code map (`.claude/state/code-graph.json`, when present) - test files in the changed
+     module, and in modules that import it and name it.
+A test file in the diff always runs. A changed path none of them maps falls back to the full
+suite, and the plan names that path. The full suite is also required for a Guarded change (auth,
+schema, dependencies, infrastructure, or `--guarded`), for more than MODULE_LIMIT modules, and at
+the PR gate (`--pr`).
 
 Exit codes: 0 a plan was printed, 2 git could not produce a diff.
 """
@@ -35,6 +52,7 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -154,14 +172,126 @@ def classify(path: str, vmap: dict) -> set[str]:
     return out
 
 
+# ------------------------------------------------------------------ test selection: tests-affected
+
+MODULE_LIMIT = 3   # more changed modules than this and a scoped run is no longer the cheap answer
+CODE_MAP = pathlib.Path(".claude/state/code-graph.json")
+WALK_SKIP = {".git", "node_modules", ".venv", "venv", "__pycache__", "dist", "build", "target",
+             "vendor", ".next", ".claude"}
+NOT_A_TEST = {"__init__.py", "conftest.py", "setup.py"}
+
+
+def module_of(path: str) -> str:
+    """The module a path belongs to - the same rule as code-graph.py, so the two agree."""
+    parts = path.split("/")
+    if parts[0] in ("src", "app", "lib", "pkg", "packages", "apps") and len(parts) > 2:
+        return f"{parts[0]}/{parts[1]}"
+    return parts[0] if len(parts) > 1 else "(root)"
+
+
+def is_test_file(path: str) -> bool:
+    name = path.rsplit("/", 1)[-1]
+    ext = ("." + name.rsplit(".", 1)[-1].lower()) if "." in name else ""
+    return bool(TEST.search(path)) and ext in CODE_EXT and name not in NOT_A_TEST
+
+
+def repo_files(root: pathlib.Path) -> list[str]:
+    """Every file of the working tree, tracked or new: git's list when it has one, else a walk."""
+    out = git(root, "ls-files", "--cached", "--others", "--exclude-standard")
+    if out is not None:
+        return sorted({l for l in out.splitlines() if l})
+    found = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in WALK_SKIP]
+        rel = pathlib.Path(dirpath).relative_to(root)
+        found += [(rel / n).as_posix() for n in filenames]
+    return sorted(found)
+
+
+def read_code_map(root: pathlib.Path) -> dict | None:
+    """code-graph.json -> {"modules": {name: [files]}, "users": {name: {importing modules}}}, or
+    None when there is no map or it cannot be read. Read defensively: a map in a shape this
+    script does not know is no map, never a reason to narrow."""
+    f = root / CODE_MAP
+    if not f.is_file():
+        return None
+    try:
+        g = json.loads(f.read_text(encoding="utf-8"))
+        mods = {m: [x for x in (info.get("files") or []) if isinstance(x, str)]
+                for m, info in (g.get("modules") or {}).items() if isinstance(info, dict)}
+        users: dict[str, set[str]] = {}
+        for e in g.get("edges") or []:
+            if isinstance(e, dict) and e.get("from") and e.get("to"):
+                users.setdefault(str(e["to"]), set()).add(str(e["from"]))
+    except (ValueError, OSError, AttributeError, TypeError):
+        return None
+    return {"modules": mods, "users": users} if mods else None
+
+
+def quote(path: str) -> str:
+    return f'"{path}"' if any(c.isspace() for c in path) else path
+
+
+def select_tests(changed: list[str], diff_tests: list[str], vmap: dict,
+                 root: pathlib.Path | None) -> dict:
+    """The tests that cover `changed` (code paths with behavior), first source that knows wins:
+    the stack's affected command, then `test_map`, then the code map. -> {"tests", "run", "via",
+    "unmapped"}: `via` maps each covered path to what covered it; `unmapped` is every path
+    nothing covers, which sends the plan to the full suite. Never narrows by guessing."""
+    tests = set(diff_tests)
+    via: dict[str, str] = {}
+    unmapped: list[str] = []
+    native = vmap.get("affected_cmd")
+    if isinstance(native, str) and "{files}" in native:
+        files = sorted(set(changed) | set(diff_tests))
+        return {"tests": [], "via": {p: "affected_cmd" for p in changed}, "unmapped": [],
+                "run": native.replace("{files}", " ".join(quote(p) for p in files))}
+    tmap = vmap.get("test_map") if isinstance(vmap.get("test_map"), dict) else {}
+    on_disk = [p for p in repo_files(root) if is_test_file(p)] if root and tmap else None
+    code_map = read_code_map(root) if root else None
+    for p in changed:
+        globs = [t for g, ts in tmap.items() if fnmatch.fnmatch(p, g)
+                 for t in ([ts] if isinstance(ts, str) else ts or [])]
+        if globs:
+            hits = ([t for t in on_disk if any(fnmatch.fnmatch(t, g) for g in globs)]
+                    if on_disk is not None else globs)
+            if hits:
+                tests.update(hits)
+                via[p] = "test_map"
+                continue
+        if code_map:
+            mod = next((m for m, fs in code_map["modules"].items() if p in fs), module_of(p))
+            leaf = mod.rsplit("/", 1)[-1].lower()
+            hits = [t for t in code_map["modules"].get(mod, []) if is_test_file(t)]
+            for user in sorted(code_map["users"].get(mod, set())):
+                for t in code_map["modules"].get(user, []):
+                    # A dependent module's test counts only when it names the changed module:
+                    # a module-level map cannot say which of its tests import it.
+                    if is_test_file(t) and root and (root / t).is_file() and leaf in (
+                            root / t).read_text(encoding="utf-8", errors="replace").lower():
+                        hits.append(t)
+            if hits:
+                tests.update(hits)
+                via[p] = "code map"
+                continue
+        unmapped.append(p)
+    cmd = vmap.get("test_cmd")
+    run = (cmd.replace("{tests}", " ".join(quote(t) for t in sorted(tests)))
+           if isinstance(cmd, str) and "{tests}" in cmd and tests else None)
+    return {"tests": sorted(tests), "via": via, "unmapped": unmapped, "run": run}
+
+
 def plan(paths: list[str], vmap: dict, task: str | None = None,
          green_at_head: bool = False, checker: bool = False,
-         prose: dict[str, bool] | None = None, spec_tool: bool = False) -> list[dict]:
+         prose: dict[str, bool] | None = None, spec_tool: bool = False,
+         root: pathlib.Path | None = None, pr: bool = False, guarded: bool = False) -> list[dict]:
     """-> one row per gate: name, required, reason, files.
 
     `checker` - the harness fields a `checker` seat (a research, strategy or docs purpose), so
     prose is reviewed. `prose` maps a prose path to whether its edit changes a claim; a path not
-    in it (no diff text available) is treated as changing one."""
+    in it (no diff text available) is treated as changing one. `root` lets the test selection
+    read the repository (test files on disk, the code map); without it `test_map` globs are taken
+    as written. `pr` is the PR gate and `guarded` a Guarded change: both require the full suite."""
     by: dict[str, list[str]] = {}
     for p in paths:
         for c in classify(p, vmap):
@@ -183,16 +313,57 @@ def plan(paths: list[str], vmap: dict, task: str | None = None,
          "auth, secrets, input parsing, data handling, AI tool calls, dependencies or "
          "infrastructure touched",
          "no auth, secret, parsing, data-handling, AI-tool, dependency or infrastructure path")
-    gate("tests-scoped", behavior + has("test", "db"),
-         "behavior changed: run the tests that touch these files",
-         "no behavior changed")
+    diff_tests = sorted(set(p for p in has("test") if is_test_file(p)))
+    sel = select_tests(sorted(set(behavior)), diff_tests, vmap, root)
+    unmapped = sel["unmapped"]
+    covered = sorted(set(behavior) - set(unmapped)) + diff_tests
     suite = behavior + has("test", "db", "deps")
-    if suite and green_at_head:
+
+    def some(xs: list[str]) -> str:
+        return ", ".join(xs[:3]) + (f" +{len(xs) - 3}" if len(xs) > 3 else "")
+
+    full: list[str] = []
+    if suite:
+        if pr:
+            full.append("the PR gate runs the whole suite")
+        if guarded:
+            full.append("Guarded tier (--guarded)")
+        risky = sorted(set(has("sensitive", "db", "deps", "infra")))
+        if risky:
+            full.append(f"a Guarded change - auth, schema, dependency or infrastructure "
+                        f"({some(risky)})")
+        mods = sorted({module_of(p) for p in behavior})
+        if len(mods) > MODULE_LIMIT:
+            full.append(f"{len(mods)} modules changed, more than {MODULE_LIMIT}")
+        if unmapped:
+            full.append(f"no test map for {some(unmapped)} - falling back to the full suite "
+                        "(a test_map entry in .claude/verify-map.json scopes it)")
+    if covered and (pr or green_at_head):
+        # The whole suite runs (or already passed at HEAD): a scoped run first learns nothing.
+        rows.append({"gate": "tests-affected", "required": False, "files": [], "tests": [],
+                     "run": None, "reason": "the full suite covers these paths at this gate"})
+    elif covered:
+        how = sorted(set(sel["via"].values()) | ({"in the diff"} if diff_tests else set()))
+        why = f"behavior changed: run the tests these paths map to ({', '.join(how)})"
+        if unmapped:
+            why += f"; {len(unmapped)} unmapped path(s) go to the full suite"
+        rows.append({"gate": "tests-affected", "required": True, "files": sorted(set(covered)),
+                     "reason": why, "tests": sel["tests"], "run": sel["run"]})
+    else:
+        rows.append({"gate": "tests-affected", "required": False, "files": [], "tests": [],
+                     "run": None,
+                     "reason": "no behavior changed" if not behavior else
+                     "nothing maps these paths to tests - the full suite runs instead"})
+    if full and green_at_head:
         rows.append({"gate": "full-suite", "required": False, "files": [],
                      "reason": f"a green run is already logged at HEAD for {task} - cite it"})
+    elif full:
+        rows.append({"gate": "full-suite", "required": True, "files": sorted(set(suite)),
+                     "reason": "; ".join(full)})
     else:
-        gate("full-suite", suite, "once, at the branch gate - not after each step",
-             "no behavior or dependency changed")
+        rows.append({"gate": "full-suite", "required": False, "files": [],
+                     "reason": "tests-affected covers every changed path; the full suite runs "
+                     "once, at the PR gate" if suite else "no behavior or dependency changed"})
     flows = sorted(name for name, globs in (vmap.get("e2e_flows") or {}).items()
                    if any(fnmatch.fnmatch(p, g) for p in paths for g in globs))
     if flows:
@@ -409,6 +580,7 @@ SEAT_GATES = {"code-reviewer": ["code-review"], "security-reviewer": ["security-
               "reviewer": ["code-review", "security-review"], "checker": ["content-check"],
               "qa-test": ["full-suite"]}
 REVIEW_SEATS = {"code-reviewer", "security-reviewer", "reviewer", "checker"}
+SUITE_SEATS = {"qa-test"}  # held to tests-affected instead when the plan needs no full suite
 REVIEW_ROUNDS = 2      # /review-changes: a third round goes to the user instead
 DEFAULT_BUDGET = 24    # dispatches per task; .claude/verify-map.json "dispatch_budget" overrides
 DUPLICATE_CAP = 2      # dispatches of one seat on one exact content with no result recorded
@@ -536,7 +708,9 @@ def gate_files(root: pathlib.Path, vmap: dict, gate: str, task: str | None,
                base: str | None) -> list[str]:
     paths = changed(root, base) or []
     checker = (root / ".claude" / "agents" / "checker.md").is_file()
-    for r in plan(paths, vmap, task, checker=checker, spec_tool=has_spec_tool(root)):
+    # A full-suite result covers what the PR gate would run: every behavior path, mapped or not.
+    for r in plan(paths, vmap, task, checker=checker, spec_tool=has_spec_tool(root), root=root,
+                  pr=gate == "full-suite"):
         if r["gate"] == gate:
             return r["files"]
     return []
@@ -570,10 +744,14 @@ def dispatch_check(root: pathlib.Path, payload: dict, vmap: dict) -> tuple[int, 
     paths = changed(root, default_base(root)) or []
     checker = (root / ".claude" / "agents" / "checker.md").is_file()
     rows = {r["gate"]: r for r in plan(paths, vmap, task, checker=checker,
-                                       spec_tool=has_spec_tool(root))}
+                                       spec_tool=has_spec_tool(root), root=root)}
     named = [p for p in paths if p in prompt]  # a prompt that names its unit's files scopes it
     scope: dict[str, dict[str, str]] = {}
-    for g in SEAT_GATES.get(seat, []):
+    seat_gates = SEAT_GATES.get(seat, [])
+    if seat in SUITE_SEATS and not rows.get("full-suite", {}).get("required") \
+            and rows.get("tests-affected", {}).get("required"):
+        seat_gates = ["tests-affected"]  # the plan scoped the run: that is what this seat repeats
+    for g in seat_gates:
         files = (rows.get(g) or {}).get("files") or []
         if named:
             files = [p for p in files if p in named] or files
@@ -648,36 +826,38 @@ def self_test() -> list[str]:
     vmap = {"security": ["src/money/**"], "e2e_flows": {"checkout": ["src/checkout/**"]},
             "no_behavior": ["src/generated/**"]}
     req = lambda paths, **kw: {r["gate"] for r in plan(paths, vmap, **kw) if r["required"]}  # noqa
+    # No test map here: every behavior path falls back to the full suite. selection_self_test()
+    # proves the scoped run.
     cases = [
         ("docs only needs only the secret scan", ["README.md", "docs/guide.md"],
          {}, {"secret-scan"}),
         ("config only needs no review and no tests", [".editorconfig", "settings.yaml"],
          {}, {"secret-scan"}),
         ("plain code: review and tests, no security", ["src/report/format.ts"],
-         {}, {"secret-scan", "code-review", "tests-scoped", "full-suite"}),
+         {}, {"secret-scan", "code-review", "full-suite"}),
         ("auth code earns a security review", ["src/auth/session.ts"],
-         {}, {"secret-scan", "code-review", "security-review", "tests-scoped", "full-suite"}),
+         {}, {"secret-scan", "code-review", "security-review", "full-suite"}),
         ("a parser earns a security review", ["lib/csv_parser.py"],
-         {}, {"secret-scan", "code-review", "security-review", "tests-scoped", "full-suite"}),
+         {}, {"secret-scan", "code-review", "security-review", "full-suite"}),
         ("AI tool calls earn a security review", ["src/llm/tools.py"],
-         {}, {"secret-scan", "code-review", "security-review", "tests-scoped", "full-suite"}),
+         {}, {"secret-scan", "code-review", "security-review", "full-suite"}),
         ("a dependency change earns a security review", ["package.json"],
          {}, {"secret-scan", "code-review", "security-review", "full-suite"}),
         ("infrastructure earns a security review", [".github/workflows/ci.yml"],
          {}, {"secret-scan", "code-review", "security-review"}),
         ("a project security glob is honoured", ["src/money/ledger.ts"],
-         {}, {"secret-scan", "code-review", "security-review", "tests-scoped", "full-suite"}),
+         {}, {"secret-scan", "code-review", "security-review", "full-suite"}),
         ("a named critical flow earns e2e", ["src/checkout/cart.ts"],
-         {}, {"secret-scan", "code-review", "security-review", "tests-scoped", "full-suite",
+         {}, {"secret-scan", "code-review", "security-review", "full-suite",
               "e2e"}),
         ("a hook is code and security surface", [".claude/hooks/guard.sh"],
-         {}, {"secret-scan", "code-review", "security-review", "tests-scoped", "full-suite"}),
+         {}, {"secret-scan", "code-review", "security-review", "full-suite"}),
         ("harness prose needs no review", [".claude/rules/testing.md", "CLAUDE.md"],
          {}, {"secret-scan"}),
         ("generated code needs no tests", ["src/generated/api.ts"],
          {}, {"secret-scan", "code-review"}),
         ("a migration needs tests", ["db/migrations/001_init.sql"],
-         {}, {"secret-scan", "code-review", "tests-scoped", "full-suite"}),
+         {}, {"secret-scan", "code-review", "full-suite"}),
         ("5. CORS config earns a security review", ["config/cors.json"],
          {}, {"secret-scan", "security-review"}),
         ("5. auth config earns a security review", ["auth.yaml"],
@@ -688,25 +868,25 @@ def self_test() -> list[str]:
          {}, {"secret-scan", "code-review", "security-review"}),
         ("5. plain config still needs nothing", ["config/app.json"], {}, {"secret-scan"}),
         ("6. a tokenizer is not a token", ["src/tokenizer/count.ts"],
-         {}, {"secret-scan", "code-review", "tests-scoped", "full-suite"}),
+         {}, {"secret-scan", "code-review", "full-suite"}),
         ("6. an agents list is not an agent", ["src/agents/list.ts"],
-         {}, {"secret-scan", "code-review", "tests-scoped", "full-suite"}),
+         {}, {"secret-scan", "code-review", "full-suite"}),
         ("6. a session summary is not a session", ["src/report/session_summary.ts"],
-         {}, {"secret-scan", "code-review", "tests-scoped", "full-suite"}),
+         {}, {"secret-scan", "code-review", "full-suite"}),
         ("6. auth inside a longer name still counts", ["src/api/authMiddleware.ts"],
-         {}, {"secret-scan", "code-review", "security-review", "tests-scoped", "full-suite"}),
+         {}, {"secret-scan", "code-review", "security-review", "full-suite"}),
         ("a spec change earns the spec check", ["docs/specs/05-functional-requirements.md"],
          {}, {"secret-scan", "spec-check"}),
         ("with spec-check.py, a spec change is validated",
          ["docs/specs/05-functional-requirements.md"], {"spec_tool": True},
          {"secret-scan", "spec-check", "spec-validate"}),
         ("spec-check.py does not run when the spec did not change", ["src/report/format.ts"],
-         {"spec_tool": True}, {"secret-scan", "code-review", "tests-scoped", "full-suite"}),
+         {"spec_tool": True}, {"secret-scan", "code-review", "full-suite"}),
         ("a linked task earns the spec check", ["src/report/format.ts"], {"task": "TASK-001"},
-         {"secret-scan", "code-review", "tests-scoped", "full-suite", "spec-check"}),
+         {"secret-scan", "code-review", "full-suite", "spec-check"}),
         ("a green run at HEAD is cited, not repeated", ["src/report/format.ts"],
          {"task": "TASK-001", "green_at_head": True},
-         {"secret-scan", "code-review", "tests-scoped", "spec-check"}),
+         {"secret-scan", "code-review", "spec-check"}),
     ]
     dead = []
     for name, paths, kw, want in cases:
@@ -778,7 +958,115 @@ def self_test() -> list[str]:
                             "--dispatch-check"], input=raw, capture_output=True)
         if r.returncode != want:
             dead.append(f"--dispatch-check: {name} (want exit {want}, got {r.returncode})")
-    return dead + ledger_self_test()
+    return dead + selection_self_test() + ledger_self_test()
+
+
+def selection_self_test() -> list[str]:
+    """tests-affected on a real fixture: a change runs its own tests and not unrelated ones, the
+    mapped failing test turns the scoped run red, and a path nothing maps falls back to the full
+    suite. Disable the selector (every path unmapped, or every test selected) and this fails."""
+    import shlex
+    import tempfile
+    dead: list[str] = []
+    fixture = {
+        "src/__init__.py": "", "src/pricing/__init__.py": "", "src/report/__init__.py": "",
+        "src/pricing/calc.py": "def total(a, b):\n    return a + b + 1  # the bug\n",
+        "src/report/fmt.py": "def fmt(x):\n    return f'{x:.2f}'\n",
+        "src/unmapped/x.py": "X = 1\n",
+        "tests/__init__.py": "", "tests/pricing/__init__.py": "", "tests/report/__init__.py": "",
+        "tests/pricing/test_calc.py": (
+            "import unittest\nfrom src.pricing.calc import total\n\n\n"
+            "class Total(unittest.TestCase):\n    def test_adds(self):\n"
+            "        self.assertEqual(total(1, 2), 3)\n"),
+        "tests/report/test_fmt.py": (
+            "import unittest\nfrom src.report.fmt import fmt\n\n\n"
+            "class Fmt(unittest.TestCase):\n    def test_two_places(self):\n"
+            "        self.assertEqual(fmt(1), '1.00')\n"),
+    }
+    full_map = {"src/pricing/**": ["tests/pricing/**"], "src/report/**": ["tests/report/**"]}
+    with tempfile.TemporaryDirectory(prefix="verify-plan-sel-") as td:
+        root = pathlib.Path(td)
+        for rel, text in fixture.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding="utf-8", newline="\n")
+
+        def rows(paths: list[str], vmap: dict, **kw) -> dict:
+            return {r["gate"]: r for r in plan(paths, vmap, root=root, **kw)}
+
+        def red(run: str | None) -> bool | None:
+            if not run:
+                return None
+            argv = shlex.split(run)
+            argv[0] = sys.executable if argv[0] == "python" else argv[0]
+            r = subprocess.run(argv, cwd=root, capture_output=True, timeout=120,
+                               env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+            return r.returncode != 0
+
+        def expect(name: str, got, want) -> None:
+            if got != want:
+                dead.append(f"selection: {name}: want {want!r}, got {got!r}")
+
+        vmap = {"test_map": full_map, "test_cmd": "python -m unittest {tests}"}
+        r = rows(["src/pricing/calc.py"], vmap)
+        expect("a mapped change runs its own tests and only those",
+               r["tests-affected"]["tests"], ["tests/pricing/test_calc.py"])
+        expect("a mapped change needs no full suite before the PR gate",
+               r["full-suite"]["required"], False)
+        expect("the mapped failing test turns the scoped run red", red(r["tests-affected"]["run"]),
+               True)
+        r = rows(["src/report/fmt.py"], vmap)
+        expect("another module's change selects its own tests",
+               r["tests-affected"]["tests"], ["tests/report/test_fmt.py"])
+        expect("the failing test of an unrelated module does not run",
+               red(r["tests-affected"]["run"]), False)
+        r = rows(["src/pricing/calc.py"], {"test_map": {"src/report/**": ["tests/report/**"]}})
+        expect("removing the map entry: nothing scoped", r["tests-affected"]["required"], False)
+        expect("removing the map entry: the full suite", r["full-suite"]["required"], True)
+        expect("the fallback names the unmapped path",
+               "no test map for src/pricing/calc.py" in r["full-suite"]["reason"], True)
+        r = rows(["src/pricing/calc.py", "src/unmapped/x.py"], vmap)
+        expect("an unknown path falls back to the full suite", r["full-suite"]["required"], True)
+        expect("the mapped half still runs its tests", r["tests-affected"]["tests"],
+               ["tests/pricing/test_calc.py"])
+        r = rows(["src/pricing/calc.py"], {"test_map": {"src/pricing/**": ["tests/nowhere/**"]}})
+        expect("a map entry that matches no test file falls back", r["full-suite"]["required"],
+               True)
+        r = rows(["src/pricing/calc.py"], vmap, pr=True)
+        expect("the PR gate runs the full suite", r["full-suite"]["required"], True)
+        expect("the PR gate does not also run the scoped tests", r["tests-affected"]["required"],
+               False)
+        expect("a Guarded change runs the full suite",
+               rows(["src/pricing/calc.py"], vmap, guarded=True)["full-suite"]["required"], True)
+        expect("an auth path is Guarded", rows(["src/auth/session.py"], {
+            "test_map": {"src/auth/**": ["tests/pricing/**"]}})["full-suite"]["required"], True)
+        many = [f"src/m{i}/a.py" for i in range(MODULE_LIMIT + 1)]
+        expect(f"more than {MODULE_LIMIT} modules run the full suite",
+               rows(many, {"test_map": {"src/**": ["tests/report/**"]}})["full-suite"]["required"],
+               True)
+        r = rows(["tests/report/test_fmt.py"], {})
+        expect("a test in the diff runs itself", r["tests-affected"]["tests"],
+               ["tests/report/test_fmt.py"])
+        expect("a test-only diff needs no full suite", r["full-suite"]["required"], False)
+        r = rows(["src/pricing/calc.py"], {"affected_cmd": "npx vitest related --run {files}"})
+        expect("the stack's affected command comes first", r["tests-affected"]["run"],
+               "npx vitest related --run src/pricing/calc.py")
+        expect("the affected command needs no full suite", r["full-suite"]["required"], False)
+        graph = {"modules": {
+            "src/pricing": {"files": ["src/pricing/__init__.py", "src/pricing/calc.py"]},
+            "src/report": {"files": ["src/report/__init__.py", "src/report/fmt.py"]},
+            "tests": {"files": ["tests/pricing/test_calc.py", "tests/report/test_fmt.py"]}},
+            "edges": [{"from": "tests", "to": "src/pricing", "refs": 1},
+                      {"from": "tests", "to": "src/report", "refs": 1}]}
+        (root / CODE_MAP).parent.mkdir(parents=True, exist_ok=True)
+        (root / CODE_MAP).write_text(json.dumps(graph), encoding="utf-8")
+        r = rows(["src/pricing/calc.py"], {})
+        expect("the code map selects the tests that import the module",
+               r["tests-affected"]["tests"], ["tests/pricing/test_calc.py"])
+        expect("the code map scopes the run", r["full-suite"]["required"], False)
+        (root / CODE_MAP).write_text("{not json", encoding="utf-8")
+        expect("an unreadable code map is no map",
+               rows(["src/pricing/calc.py"], {})["full-suite"]["required"], True)
+    return dead
 
 
 def ledger_self_test() -> list[str]:
@@ -917,6 +1205,10 @@ def main() -> int:
     ap.add_argument("--base")
     ap.add_argument("--files", nargs="*")
     ap.add_argument("--task")
+    ap.add_argument("--pr", action="store_true",
+                    help="the PR gate: the full suite is required whenever behavior changed")
+    ap.add_argument("--guarded", action="store_true",
+                    help="a Guarded change (AGENTS.md tiers): the full suite is required")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--checker", action="store_true",
                     help="review prose as a non-code harness does (default: when "
@@ -978,7 +1270,8 @@ def main() -> int:
     if checker and a.files is None:
         docs = [p for p in paths if "docs" in classify(p, vmap)]
         prose = prose_claims(root, a.base or default_base(root), docs)
-    rows = plan(paths, vmap, a.task, green, checker, prose, has_spec_tool(root))
+    rows = plan(paths, vmap, a.task, green, checker, prose, has_spec_tool(root), root=root,
+                pr=a.pr, guarded=a.guarded)
     apply_ledger(rows, root, read_ledger(root))
     if a.json:
         print(json.dumps({"files": paths, "gates": rows, "log": log_line(rows)}, indent=2))
@@ -989,6 +1282,13 @@ def main() -> int:
                                              else "")
         print(f"  {'REQUIRED' if r['required'] else 'skip':<9} {r['gate']:<16} {r['reason']}"
               + (f"  [{shown}]" if shown and r["gate"] != "secret-scan" else ""))
+        if r["gate"] == "tests-affected" and r["required"]:
+            if r.get("run"):
+                print(f"            run: {r['run']}")
+            elif r.get("tests"):
+                more = f" +{len(r['tests']) - 6}" if len(r["tests"]) > 6 else ""
+                print(f"            tests: {', '.join(r['tests'][:6])}{more} - run them with "
+                      "the project's test command (test_cmd in .claude/verify-map.json renders it)")
     print("log: " + log_line(rows))
     return 0
 
