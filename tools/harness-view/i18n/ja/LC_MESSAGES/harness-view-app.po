@@ -1662,7 +1662,8 @@ msgstr ""
 
 #: crates/hv-app/ui/pages/skills.slint:241
 msgid "Write {n} file"
-msgstr ""
+msgid_plural "Write {n} files"
+msgstr[0] ""
 
 #: crates/hv-app/ui/pages/operations.slint:134
 msgid "Writes {}"
@@ -1958,7 +1959,8 @@ msgstr ""
 
 #: crates/hv-app/ui/pages/skills.slint:182
 msgid "{n} file changed here"
-msgstr ""
+msgid_plural "{n} files changed here"
+msgstr[0] ""
 
 #: crates/hv-app/ui/dialogs/op-plan.slint:26
 msgid "{} (optional)"
