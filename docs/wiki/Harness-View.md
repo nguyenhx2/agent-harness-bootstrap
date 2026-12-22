@@ -61,9 +61,11 @@ app is the one that can fail a build.
 
 ## What the views show
 
-- **Flow** lays the control plane out left to right: rules, hooks and settings, agent seats, the
-  merge gate, the human, commands. It answers "how is a change kept in check" in one screen.
-- **Force** is the same data as a force layout, for clusters rather than order.
+- **Graph** draws every part of the harness and how it is wired. Five arrangements: Organized
+  (columns by type), Hierarchical, Mind map, Graph and Free, where you drag the nodes yourself. Four
+  line styles, zoom, and folding by type sit in the toolbar below it.
+- **Key** explains every node colour, badge and line of the graph.
+- **List** shows the same nodes as text.
 - **Plan** appears when the repo has `docs/tasks/master-plan.md`, with each task's board
   status, or `DRIFT` when the board disagrees with itself.
 

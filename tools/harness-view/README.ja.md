@@ -138,6 +138,10 @@ Claude Code 自身のフォルダー(`~/.claude`)です。
 | Skills | 導入済みの二つのスキルの一覧と、署名されたリリースからの導入・更新 |
 | Settings、About | 言語、テーマ、レンダラー、データフォルダー、更新、ライセンス |
 
+<p align="center">
+  <img src="../../docs/assets/harness-view-key-ja.png" alt="「図の見方」を開いた Harness ページ。グラフとツールバーの横に、ノードの種類ごとの色と一文の説明が並ぶ" width="860">
+</p>
+
 画面は英語と日本語に対応します。更新の確認は起動時と 4 時間ごとに行い、適用するのは確認したときだけです。`HARNESS_VIEW_NO_UPDATE=1` で確認を止められます。コマンドラインからは `harness-view update` で同じ更新ができます。
 
 ### 1.x の `harness-view serve` から移行する場合
