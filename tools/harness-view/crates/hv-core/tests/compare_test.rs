@@ -4,7 +4,7 @@
 use hv_core::compare::{diff, filter, sort, to_json, to_text, Comparison, Domain, Filter, Property, Row, Side, SortKey, State, Value};
 use hv_core::testkit::Sandbox;
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Instant;
 
 fn write(root: &Path, rel: &str, text: &str) {
@@ -70,7 +70,7 @@ fn two_different_harnesses_give_every_kind_of_row() {
     assert_eq!((c.summary.score_a, c.summary.score_b), (Some(97), Some(99)));
     assert_eq!(c.summary.score_difference, Some(2));
     assert_eq!(row(&c, Domain::Seats, "agent:app-dev", None).state, State::OnlyA);
-    assert_eq!(row(&c, Domain::Seats, "agent:app-dev", None).a, text("sonnet, medium, 6 tools"));
+    assert_eq!(row(&c, Domain::Seats, "agent:app-dev", None).a.as_ref().map(ToString::to_string).as_deref(), Some("sonnet, medium, 6 tools"));
     assert_eq!(row(&c, Domain::Seats, "agent:editor", None).state, State::OnlyB);
     assert_eq!(row(&c, Domain::Rules, "rule:agent-guardrails", Some(Property::Loads)).state, State::Identical);
     assert_eq!(row(&c, Domain::Skills, "skill:citation-style", None).state, State::OnlyB);
