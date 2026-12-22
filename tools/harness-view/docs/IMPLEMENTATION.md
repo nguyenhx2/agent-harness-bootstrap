@@ -48,7 +48,7 @@ tools/harness-view/
     ja/LC_MESSAGES/harness-view-app.po
   tests/fixture/  tests/kit-fixture/     shared fixtures (unchanged location)
   tests/golden/             byte-stable outputs of 1.x
-  packaging/                macos/ (Info.plist, bundle.sh), linux/ (AppRun, .desktop, appimage.sh)
+  packaging/                harness-view.portable (the marker), windows/harness-view.iss
   docs/adr/  docs/IMPLEMENTATION.md
   crates/
     hv-core/      package hv-core,           lib hv_core
@@ -256,7 +256,9 @@ pub enum Cmd {
 
 Two write functions and one rule: `write_atomic` (temp file, fsync, rename) for what cannot be
 rebuilt; `write_cache` (temp file, rename, no fsync) for what can. Everything lives under
-`paths::data_dir()` (`HV_HOME`, else the per-user application data folder of the system).
+`paths::data_dir()`: `HV_HOME`, else `harness-view-data/` beside a portable copy (the marker
+`harness-view.portable` beside the executables, ADR 0010 point 11), else the per-user application
+data folder of the system.
 
 | File | Writer | Holds | Rebuilt from |
 |---|---|---|---|
@@ -298,7 +300,7 @@ with this workspace's settings in the copying commit and change nothing else in 
 | `i18n/check.py` | `scripts/check_i18n.py` | stdlib only; add stale-template, fuzzy, obsolete, placeholder-multiset and date-header checks; `--allow-untranslated`; `self_test()` | S1 |
 | `src/i18n.rs` | `crates/hv-core/src/i18n.rs` | `LANGUAGES` and `CATALOGS` to English and Japanese; numbered placeholders in `trf`; `ui_font` keeps only the Japanese branch; drop `name_font` | S1 |
 | `src/store.rs` (`write_atomic`, `write_cache`, `replace` only) | `store.rs` | nothing else from the file | S1 |
-| `src/paths.rs` (`data_dir`, `claude_dir`, `claude_projects_dir`, `claude_sessions_dir`, `encode_project_dir`) | `paths.rs` | `CCSK_HOME` to `HV_HOME`; folder name; drop portable and AppImage data rules | S1 |
+| `src/paths.rs` (`data_dir`, `claude_dir`, `claude_projects_dir`, `claude_sessions_dir`, `encode_project_dir`) | `paths.rs` | `CCSK_HOME` to `HV_HOME`; folder name; a portable copy keeps its data beside it (ADR 0010 point 11; first dropped, then required again); drop the AppImage data rule | S1 |
 | `src/logging.rs` (`log`, `warn`, `error`, `one_line`, `read_tail`) | `log.rs` | file name; drop the panic hook listener | S1 |
 | `ui/app.slint`: `Theme`, `Motion`, `InputMode`, `Icon`, `TipHost`, `TipTrigger`, `Btn`, `ActBtn`, `PaneSplitter`, `NavItem`, `FilterChip`, `InfoBar`, `Toast`, `FitComboBox`, `Tables`, `ColumnHeader`, `HeaderText`, `CellText`, `StatusPill`, `Field`, `SettingsCard`, `PageHeader`, `MetaDialog`, `LangPicker`, `UpdateNotesView`, `AboutCard`, `StatusItem`, `StatusBar` | `crates/hv-app/ui/common/*.slint`, one family per file | split; add `Theme.kind-*` colours for node kinds (light and dark) from the 1.x legend; remove ccsk-specific properties; keep roles, focus rings and the 640 and 1008 breakpoints | S1 |
 | `ui/icons/*.svg` (Heroicons) | `crates/hv-app/ui/icons/` | only the icons used | S1 |
@@ -364,7 +366,7 @@ edits, and it is protected by the golden files.
 | C1 | against a folder `Fetch`: a good release installs and rolls back; a flipped manifest byte, a signature by another key, a version that differs from the tag, a downgrade, a withdrawn version, a wrong size, a wrong digest, an archive with an extra or a path-carrying entry, and a failed swap each leave the installed copy untouched and working; disabling the signature check makes the suite fail; `hv-release verify` accepts what `hv-release manifest` and `sign` wrote |
 | C2 | detection against sandbox layouts of each tool and scope; an install writes only the listed files and shows them first; a locally modified skill file is not overwritten without the plan saying so |
 | C3 | with activity off, a test proves no file under `CLAUDE_CONFIG_DIR` is opened; fixture transcripts (append, truncate, replace, partial last line, unknown record types, a transcript whose `cwd` is another repository) give the expected sessions; the cache file contains no prompt text (a grep test over a fixture with a marker string); disabling deletes the cache; cost for an unknown model is unknown, not zero |
-| F1 | every archive holds exactly the listed files; both executables print the expected version on every target that runs on its runner; the macOS bundle starts; the AppImage starts under the virtual display |
+| F1 | every archive holds exactly the listed files; both executables print the expected version on every target that runs on its runner; the window opens from both archives, and only the portable one keeps its data beside it; the installer installs, upgrades and uninstalls on the Windows runner |
 | F2 | `check_i18n.py` strict is green; every preset is captured in Japanese at the three widths and reviewed for clipping |
 | F3 | no `.js`, no `tiny_http`, no `vendor/` under `tools/harness-view`; `harness-view serve` exits 2 with the notice; golden files unchanged; `check_numbers.py`, `validate_release.py` and `build_plugins.py --check` green |
 
@@ -389,8 +391,10 @@ edits, and it is protected by the golden files.
    -p harness-view -p harness-view-app`, with `HARNESS_VIEW_REQUIRE_RESOURCE` set on Windows.
 3. Native smoke on every target the runner can execute: `harness-view --version` and
    `harness-view-app --version` print the tag's version; the app's snapshot smoke test.
-4. Package with `packaging/` into the archives, the macOS bundle and the AppImage.
-5. A final job downloads every archive, runs `hv-release manifest` (fails if a target is missing),
+4. `scripts/package_app.py` packs the plain and the portable archive and starts both from the
+   unpacked copy; on Windows `scripts/check_installer.py` compiles the installer and runs it from
+   install to uninstall. The macOS bundle and the AppImage are not built (ADR 0010, note).
+5. A final job downloads every archive, runs `hv-release manifest` (fails if a download is missing),
    `hv-release sign` with `MINISIGN_SECRET_KEY` and `MINISIGN_PASSWORD`, then `hv-release verify`
    with the public key compiled into `hv-core`, and uploads `manifest.json` and its signature.
 6. Withdrawing a release: mark it pre-release, add its version to `WITHDRAWN`, publish the fix.

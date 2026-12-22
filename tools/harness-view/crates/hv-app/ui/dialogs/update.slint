@@ -33,14 +33,18 @@ export component UpdateDialog inherits MetaDialog {
             text: @tr("The download is checked against the signed release manifest before anything changes. These files in the program folder are replaced; the old ones are kept, so About can put them back:");
             wrap: word-wrap;
         }
-        for f in UpdateDialogState.replaces: Text {
-            text: f;
-            font-family: Theme.mono-font;
+        VerticalLayout {
+            spacing: 4px;
+            for f in UpdateDialogState.replaces: Text {
+                text: f;
+                font-family: Theme.mono-font;
+            }
         }
         if UpdateDialogState.notes.length > 0: ScrollView {
-            min-height: 80px;
-            preferred-height: 200px;
-            VerticalLayout {
+            // As tall as the notes, up to a limit; longer ones scroll.
+            min-height: min(80px, notes-col.preferred-height);
+            preferred-height: min(200px, notes-col.preferred-height);
+            notes-col := VerticalLayout {
                 padding-right: 12px;
                 UpdateNotesView {
                     notes: UpdateDialogState.notes;

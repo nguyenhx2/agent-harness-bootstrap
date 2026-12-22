@@ -115,6 +115,16 @@ jobs:
       - name: Workflows pass values through env and publish only on a tag push
         run: python scripts/check_workflows.py --require
 
+      # The release's own packaging gates: what is published is what the signed manifest and
+      # SHA256SUMS list, the archives hold what the updater and the README name, and the Windows
+      # installer is per user and deletes only its own files. The parts that need the built
+      # programs run in the rust job and in release.yml.
+      - name: Release packaging gates must still fire
+        run: |
+          python scripts/check_release_assets.py --self-test
+          python scripts/package_app.py --self-test
+          python scripts/check_installer.py
+
       # The scope rules decide what every other job runs, so they prove they cannot drop a job a
       # change needs - on every push, including the ones that change nothing else.
       - name: The CI scope rules must not skip a job a change needs
@@ -338,6 +348,29 @@ jobs:
         if: needs.scope.outputs.rust == 'true' && runner.os == 'Linux'
         working-directory: tools/harness-view
         run: xvfb-run -a cargo test --workspace --locked
+
+      # The archives, packed from this debug build and started from the unpacked copy on each OS,
+      # and the Windows installer through its whole life: release.yml runs the same commands, and
+      # without this they would first run on a tag.
+      - name: The packed app must start, and the installer install and uninstall
+        if: needs.scope.outputs.rust == 'true'
+        shell: bash
+        run: |
+          V=$(grep -m1 '^version = ' tools/harness-view/Cargo.toml | cut -d'"' -f2)
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            Windows-*)   T=x86_64-pc-windows-msvc ;;
+            macOS-ARM64) T=aarch64-apple-darwin ;;
+            macOS-*)     T=x86_64-apple-darwin ;;
+            *)           T=x86_64-unknown-linux-gnu ;;
+          esac
+          RUN=()
+          if [ "$RUNNER_OS" = "Linux" ]; then RUN=(xvfb-run -a); fi
+          "${RUN[@]}" python scripts/package_app.py --pack --check --bin tools/harness-view/target/debug \
+            --target "$T" --version "$V" --out "$RUNNER_TEMP/out" --stage "$RUNNER_TEMP/stage"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            python scripts/check_installer.py --require --compile --stage "$RUNNER_TEMP/stage" --version "$V" --out "$RUNNER_TEMP/out"
+            python scripts/check_installer.py --require --version "$V" --cycle "$RUNNER_TEMP/out/harness-view-$V-$T-setup.exe"
+          fi
 
       # Reported, not yet failing: hv-core carries warnings from 1.23. Add `-- -D warnings` once
       # they are fixed. Linux only; the lints read the source, not the platform.

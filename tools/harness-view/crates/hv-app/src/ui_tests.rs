@@ -149,6 +149,64 @@ fn the_plan_entry_follows_has_plan() {
     assert!(shown(&ui, AccessibleRole::Tab, "Plan"), "a preset hides the Plan entry the fixture has");
 }
 
+/// The update dialog's notes in the middle of a gap: each line sits right under the one before.
+/// The ScrollView stretched short notes to its own height, and the layout shared the spare room
+/// out between the headings and texts.
+#[test]
+fn the_update_notes_have_no_gaps_at_any_width() {
+    let (_sb, ui, _rx) = window();
+    for (w, h) in [(1440.0, 900.0), (1024.0, 768.0), (375.0, 760.0)] {
+        ui.window().set_size(slint::LogicalSize::new(w, h));
+        crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "dialog", "update")));
+        let notes = ui.global::<crate::UpdateDialogState>().get_notes();
+        let blocks: Vec<_> = notes.iter().flat_map(|n| [n.heading, n.text]).filter(|t| !t.is_empty()).collect();
+        assert!(blocks.len() >= 4, "the preset has too few notes to show a gap: {blocks:?}");
+        // The About page behind the dialog shows the same notes; the dialog's come last in the tree.
+        let at: Vec<_> = blocks
+            .iter()
+            .map(|t| {
+                let e = ElementHandle::find_by_accessible_label(&ui, t).last().unwrap_or_else(|| panic!("{t:?} is not shown at {w}"));
+                (e.absolute_position().y, e.size().height)
+            })
+            .collect();
+        for (i, p) in at.windows(2).enumerate() {
+            let gap = p[1].0 - (p[0].0 + p[0].1);
+            assert!((0.0..=12.5).contains(&gap), "{gap} px between {:?} and {:?} at {w} px", blocks[i], blocks[i + 1]);
+        }
+        // Nor may a text itself be stretched: one line of 14 px text is under 24 px tall.
+        assert!(at[0].1 < 24.0, "the first heading is {} px tall at {w} px", at[0].1);
+        ui.global::<Dialogs>().set_open("".into());
+    }
+}
+
+/// A portable copy that cannot save says so on whatever page is open, and Settings shows the mode
+/// and the whole path.
+#[test]
+fn settings_shows_a_portable_copy_and_every_page_its_problem() {
+    let (_sb, ui, _rx) = window();
+    let g = ui.global::<crate::SettingsGeneralState>();
+    let bar = ui.global::<crate::DataFolder>();
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "settings", "normal")));
+    assert_eq!((g.get_portable().as_str(), bar.get_problem().as_str()), ("No", ""));
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "settings", "portable")));
+    assert_eq!((g.get_portable().as_str(), bar.get_problem().as_str()), ("Yes", ""));
+    let path = g.get_data_dir();
+    // Shown with hyphens that do not break a line.
+    assert!(path.replace('\u{2011}', "-").ends_with("-portable/harness-view-data"), "{path}");
+    // Tall enough that the card is not scrolled out of view, where no element is found.
+    for w in [1440.0, 1024.0, 375.0] {
+        ui.window().set_size(slint::LogicalSize::new(w, 1600.0));
+        let e = ElementHandle::find_by_accessible_label(&ui, &path).next().unwrap_or_else(|| panic!("the data folder is not shown in full at {w} px"));
+        assert!(e.absolute_position().x + e.size().width <= w, "the data folder runs out of a {w} px window");
+    }
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "settings", "unwritable")));
+    let said = format!("Nothing can be saved. {}", bar.get_problem());
+    for page in [7, 0, 8] {
+        ui.global::<crate::Nav>().set_page(page);
+        assert!(shown(&ui, AccessibleRole::Text, &said), "page {page} does not say that nothing can be saved");
+    }
+}
+
 #[test]
 fn the_bundled_japanese_catalogue_wraps_between_phrases() {
     let (_sb, ui, _rx) = window();

@@ -92,10 +92,14 @@ fn copy_entry(r: &mut dyn Read, out: &mut dyn Write, total: &mut u64) -> Result<
 type Sink<'a> = dyn FnMut(&str, &mut dyn Read, &mut u64) -> Result<(), Refusal> + 'a;
 
 /// Walk every entry of `file` (named `asset`), applying the entry rules, and hand each accepted
-/// file to `sink`. Returns the names, after requiring both executables.
-fn walk(mut file: std::fs::File, asset: &str, suffix: &str, sink: &mut Sink) -> Result<Vec<String>, Refusal> {
+/// file to `sink`. `marker`: the portable marker is allowed and required. Returns the names, after
+/// requiring both executables.
+fn walk(mut file: std::fs::File, asset: &str, suffix: &str, marker: bool, sink: &mut Sink) -> Result<Vec<String>, Refusal> {
     let io = |e: std::io::Error| Refusal::Io(e.to_string());
-    let allowed = allowed_names_with(suffix);
+    let mut allowed = allowed_names_with(suffix);
+    if marker {
+        allowed.push(crate::paths::PORTABLE_MARKER.into());
+    }
     let top = top_of(asset);
     let mut names: Vec<String> = Vec::new();
     let mut total = 0u64;
@@ -146,6 +150,9 @@ fn walk(mut file: std::fs::File, asset: &str, suffix: &str, sink: &mut Sink) -> 
             return Err(Refusal::MissingFile(exe));
         }
     }
+    if marker && !names.iter().any(|n| n == crate::paths::PORTABLE_MARKER) {
+        return Err(Refusal::MissingFile(crate::paths::PORTABLE_MARKER.into()));
+    }
     Ok(names)
 }
 
@@ -156,7 +163,7 @@ fn walk(mut file: std::fs::File, asset: &str, suffix: &str, sink: &mut Sink) -> 
 /// deletes it.
 pub fn unpack(file: std::fs::File, asset: &str, dir: &Path) -> Result<Vec<String>, Refusal> {
     let io = |e: std::io::Error| Refusal::Io(e.to_string());
-    let names = walk(file, asset, std::env::consts::EXE_SUFFIX, &mut |name, r, total| {
+    let names = walk(file, asset, std::env::consts::EXE_SUFFIX, false, &mut |name, r, total| {
         // `create_new`: nothing is written through a link that was already there.
         let mut out = std::fs::OpenOptions::new()
             .write(true)
@@ -178,7 +185,14 @@ pub fn unpack(file: std::fs::File, asset: &str, dir: &Path) -> Result<Vec<String
 /// executables carry that target's suffix). What `hv-release verify --dir` runs on every app
 /// archive, so a release the client would refuse is never published.
 pub fn inspect(file: std::fs::File, asset: &str, target: &str) -> Result<Vec<String>, Refusal> {
-    walk(file, asset, exe_suffix_for(target), &mut |_, r, total| copy_entry(r, &mut std::io::sink(), total))
+    walk(file, asset, exe_suffix_for(target), false, &mut |_, r, total| copy_entry(r, &mut std::io::sink(), total))
+}
+
+/// The rules for a portable archive: those of `inspect`, and the marker must be in it. The
+/// updater never unpacks one (`unpack` refuses the marker), so an update cannot change the mode
+/// of the copy it updates.
+pub fn inspect_portable(file: std::fs::File, asset: &str, target: &str) -> Result<Vec<String>, Refusal> {
+    walk(file, asset, exe_suffix_for(target), true, &mut |_, r, total| copy_entry(r, &mut std::io::sink(), total))
 }
 
 #[cfg(test)]
@@ -294,6 +308,19 @@ mod tests {
             let bytes = tgz_with((&format!("{TOP}/{name}"), tar::EntryType::Regular, b"x", None));
             assert!(refused(try_unpack(&sb, ASSET_TGZ, &bytes)), "{name} was accepted");
         }
+    }
+
+    #[test]
+    fn the_portable_marker_is_refused_in_an_update_and_required_in_a_portable_archive() {
+        let sb = Sandbox::new();
+        let target = if cfg!(windows) { "x86_64-pc-windows-msvc" } else { "x86_64-unknown-linux-gnu" };
+        let marker = format!("{TOP}/{}", crate::paths::PORTABLE_MARKER);
+        let with = tgz_with((&marker, tar::EntryType::Regular, b"x", None));
+        assert!(refused(try_unpack(&sb, ASSET_TGZ, &with)), "an update could carry the marker into an installed copy");
+        let portable = || inspect_portable(std::fs::File::open(sb.dir.join(ASSET_TGZ)).unwrap(), ASSET_TGZ, target);
+        assert!(portable().is_ok());
+        assert!(try_unpack(&sb, ASSET_TGZ, &tgz_with((&format!("{TOP}/README.md"), tar::EntryType::Regular, b"r", None))).is_ok());
+        assert_eq!(portable(), Err(Refusal::MissingFile(crate::paths::PORTABLE_MARKER.into())));
     }
 
     #[test]
