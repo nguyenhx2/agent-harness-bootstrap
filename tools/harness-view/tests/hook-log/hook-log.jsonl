@@ -1,0 +1,8 @@
+{"ts":"2026-12-22T00:00:00.000Z","hook":"guard-destructive","event":"PreToolUse","decision":"block","reason":"exit-2"}
+{"ts":"2026-12-22T00:00:00.000Z","hook":"protect-secrets","event":"PreToolUse","decision":"allow","reason":"exit-0"}
+{"ts":"2026-12-22T00:00:00.000Z","hook":"protect-secrets","event":"PreToolUse","decision":"block","reason":"exit-2"}
+{"ts":"2026-12-22T00:00:00.000Z","hook":"protect-harness","event":"PreToolUse","decision":"ask","reason":"harness-edit"}
+{"ts":"2026-12-22T00:00:00.000Z","hook":"specs-reminder","event":"PostToolUse","decision":"warn","reason":"spec-changed"}
+{"ts":"2026-12-22T00:00:00.000Z","hook":"check-commit-msg","event":"PreToolUse","decision":"block","reason":"exit-2"}
+{"ts":"2026-12-22T00:00:00.000Z","hook":"guard-destructive","event":"unknown","decision":"block","reason":"exit-2"}
+{"ts":"2026-12-22T00:00:00.000Z","hook":"session-context","event":"SessionStart","decision":"allow","reason":"exit-0"}
