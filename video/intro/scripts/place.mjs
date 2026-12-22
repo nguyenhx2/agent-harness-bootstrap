@@ -3,12 +3,14 @@ import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {HERE} from './script.mjs';
 
-const LEAD_IN = 1.75; // the push is stopped before the first word
+const LEAD_IN = 1.5; // the horse, before the first word
 const PAUSE = 0.35; // between two lines of a scene
-const GAP = 1.15; // between scenes: the camera travels
-const SCENE_LEAD = 0.7; // a scene's picture starts this long before its first word
-const TAIL = 2.6; // the end card holds
-const PAUSE_AFTER = {'stop.0': 0.5, 'build.1': 1.2, 'work.1': 0.7, 'graph.0': 0.7, 'score.0': 0.5, 'score.1': 0.5, 'update.0': 1.15};
+const GAP = 0.95; // between scenes: the camera travels
+const SCENE_LEAD = 0.55; // a scene's picture starts this long before its first word
+const TAIL = 4.2; // the end card holds
+// Where the picture needs longer than the voice: the light runs down the rein, the documents line
+// up, the answer lands, the parts turn solid, the blow is read, the merge leaves the frame.
+const PAUSE_AFTER = {'horse.1': 0.5, 'spec.0': 0.3, 'gap.0': 0.3, 'gap.1': 0.5, 'plan.1': 1.3, 'inside.0': 0.6, 'guard.0': 0.8, 'review.1': 1.6, 'run.1': 0.7};
 
 const r = (x) => Math.round(x * 1000) / 1000;
 

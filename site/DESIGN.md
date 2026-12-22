@@ -22,7 +22,7 @@ card in this system, no gradient, no glass, and no shadow.
 ## The argument
 
 The page leads with the idea - give an AI agent a repo it can actually understand, and a harness
-it cannot escape - and lets the intro clip carry it before anything is explained. Then it earns
+that sets its direction - and lets the intro clip carry it before anything is explained. Then it earns
 the claim, mechanism first, and only then asks the visitor to install:
 
 1. **The idea, in one clip** - `00-intro.mp4` inline, with a link to the intro's own page at `/video/`.
@@ -32,7 +32,7 @@ the claim, mechanism first, and only then asks the visitor to install:
    the diff, capped spawns, and task state as one command.
 5. **The roster is sized to the purpose** - N2, the tailor, over five purpose presets.
 6. **Watch a request get stopped** - N3, the control route.
-7. **harness-view reads it back** - N5, what the scanner reads, what the app and the command line
+7. **Harness View reads it back** - N5, what the scanner reads, what the app and the command line
    do with it, the two shipped screenshots.
 8. **Install it** - plugin route first, zip second, the viewer last.
 9. **Run it** - the first run, day to day, and moving to a new version.
@@ -40,7 +40,7 @@ the claim, mechanism first, and only then asks the visitor to install:
 
 v1.20.0 cut, rather than carried: the long per-command essays in the tuning section (one line each
 now; the detail lives in each command file), the "what you will be asked" walk-through, the
-harness-view "what is new" list from v1.18 (six features no longer new), the scanned-PDF symptom
+Harness View "what is new" list from v1.18 (six features no longer new), the scanned-PDF symptom
 (a spec-builder detail, still in the deck), and the separate "Move to a new version" section,
 which became a step of "Run it".
 
@@ -52,7 +52,7 @@ had all become sections of this page or footer links; it survived as the footer 
 
 The intro is the only clip the project ships. The Manim explainers (01 to 07) and their HTML
 animations were retired: every one had drifted from what the skills do, and what only 07
-covered (Skill Discovery and Skill Wire) is now said in the intro. So the disclosure of "deeper
+covered (Skill Discovery and Skill Wire) moved to the intro of that time. So the disclosure of "deeper
 clips" is gone rather than emptied. The intro plays inline here, and `/video/` is that same clip
 given a page of its own, in both languages, not a gallery.
 
@@ -85,11 +85,10 @@ Every surface paints its background explicitly, so the page holds on any host.
 | `--night-lit` | `#1b2c5c` | same | an action under the pointer, on the night |
 | `--on-night` | `#eef1fb` | same | the claim and the actions on the night |
 | `--on-night-2` | `#c9d4e2` | same | the lede on the night |
-| `--block-night` | `#ff8f74` | same | the refusal word in the headline |
 
 Two laws hold the world together. Inside a plate, gold means a live signal and coral means a
 refusal; nothing else may use either. The key visual's plate carries no signals: its gold is part of
-the picture, and its only coral is the refusal word in the headline. Outside a plate, the field
+the picture, and its gold phrase in the headline is the claim itself. Outside a plate, the field
 colour is the only accent.
 
 Every text pair clears WCAG AA against its own ground (lowest measured: 4.9:1, `--ink-3` on
@@ -194,7 +193,7 @@ when it differs, so it is never redrawn here.
 
 Five authored SVG diagrams, inline in the markup so CSS can reach their internals.
 
-- **N1, the delivery net** - five stages from raw input to `harness-view`, wide above 56rem and
+- **N1, the delivery net** - five stages from raw input to Harness View, wide above 56rem and
   vertical below. Each node carries a designator, a name, a sub-line and a tap naming what the
   stage writes to disk.
 - **N2, the tailor** - contract and codebase feeding one junction that emits roster, skills and

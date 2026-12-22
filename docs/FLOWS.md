@@ -254,7 +254,7 @@ Every check is a real command with its output shown; a check that was not run is
 | `harness-check.py` | Every seat, tier, route, hook, citation and skill link resolves. |
 | Hooks | Each fires on this machine with a sample payload: a block exits 2, a pass exits 0. |
 | Smoke test | One real task is registered, logged and resumed with `/task-resume`, and `board-check.py` exits 0. |
-| Maps | Run `/code-graph` on demand for module boundaries and `/docs-graph` on demand for orphan IDs. Setup checks IDs with `docs-graph.py --check` only for a spec workflow. `harness-view scan` writes the wiring graph that harness-view shows; no agent reads it. |
+| Maps | Run `/code-graph` on demand for module boundaries and `/docs-graph` on demand for orphan IDs. Setup checks IDs with `docs-graph.py --check` only for a spec workflow. `harness-view scan` writes the wiring graph that Harness View shows; no agent reads it. |
 | Port | Only for the recorded targets: `port.py --tool cursor`, `codex` or `all`. It prints what does not port. |
 
 Q12b defaults to No, including express intake. With `ci`, choose TypeScript/JavaScript, Python,
@@ -266,7 +266,7 @@ failure that identifies the planted defect is PROVEN. Missing the defect is DEAD
 gate and prove it again. A SKIP (missing tool or project file) does not stop setup, but it is named
 to the user as unproven. When you chose CI, its weekly run proves it there.
 
-### 2d. Install, update and roll back harness-view
+### 2d. Install, update and roll back Harness View
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 420}}}%%

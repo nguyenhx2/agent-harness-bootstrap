@@ -2,8 +2,8 @@
 
 **English** · [日本語](PRESENTATION-OUTLINE.ja.md)
 
-**The talk in one line:** give an AI agent a repo it can actually understand, and a harness it
-cannot escape.
+**The talk in one line:** give an AI agent a repo it can actually understand, and a harness that
+sets its direction.
 **Repo:** [agent-harness-bootstrap](https://github.com/nguyenhx2/agent-harness-bootstrap)
 **Deck:** `presentation/index.html` - 26 slides, EN / VI / JA, follows this outline section by
 section. It is the visual for this script, not a second copy of it: if a claim changes, change both.
@@ -31,7 +31,7 @@ Say the two halves before anything else. Everything after this is one of them.
 | Half | What it means in the repo |
 |---|---|
 | **A repo it can actually understand** | A written contract with stable IDs. A team sized to what the repo is for. Rules that load only when they apply. Task state on disk, so a closed window loses nothing |
-| **A harness it cannot escape** | Hooks that exit 2 before the tool runs, and block when they themselves fail. A deny list, a tool allowlist per seat, a cap on how deep agents spawn. None of it asks the model to agree |
+| **A harness that sets its direction** | Hooks that exit 2 before the tool runs, and block when they themselves fail. A deny list, a tool allowlist per seat, a cap on how deep agents spawn. None of it asks the model to agree |
 
 **The line to land:** *"The problem is not that the model is not smart enough. It is that nothing
 around the model is engineered."*
@@ -61,7 +61,7 @@ Close on the quote slide: *speed creates the advantage; control gets us to the d
 `harness-overview.ja.svg`). Walk it left to right: what you bring flows into `spec-builder`, which
 writes one contract; `harness-bootstrap` reads that contract **and the codebase itself** and builds
 six parts (rules, hooks, an agent roster, routing, skills, verification); the work writes state to
-disk (task board, run history, checkpoints); `harness-view` reads the harness and that state.
+disk (task board, run history, checkpoints); Harness View reads the harness and that state.
 
 **Slide 6:** agent = application, harness = operating system, SDK = building blocks, model = CPU.
 With a framework the developer writes the orchestration; with a harness the model makes the plan
@@ -93,7 +93,7 @@ question batches.
 **Skills (slide 9):** **find** (stack-matching only, files read before you tick), **make**
 (`/new-skill` decides first whether it is a skill at all; refusing is normal; then a template,
 trigger cases and `skill-check.py`), **wire** (`/skill-wire` adds it to a seat's `skills:`
-preload; `harness-view` reports a skill that sits on disk unwired).
+preload; Harness View reports a skill that sits on disk unwired).
 
 ### Q2. "I want it safe, without it overthinking or burning tokens." - slides 10-11
 
@@ -144,7 +144,7 @@ invented content. `spec-check.py` regenerates both views and fails when either f
 
 ### Q6. "I want to understand and control how the agents work." - slide 15
 
-`harness-view` reads what is on disk with no model in the loop: a live graph of every agent, rule,
+Harness View reads what is on disk with no model in the loop: a live graph of every agent, rule,
 hook, command and module; toggles that park a rule, hook or seat (a protected control needs a human
 to type the phrase); run history from `agent-history`, and `agent-trace` for which rule loaded and
 why; `harness-check.py` proves every cross-link points at something real.

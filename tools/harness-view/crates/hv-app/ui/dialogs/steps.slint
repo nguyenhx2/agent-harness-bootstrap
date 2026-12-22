@@ -3,11 +3,10 @@
 // ui/app.slint shows `StepsDialog` while `Dialogs.open == "steps"`.
 
 import { CheckBox, LineEdit, TextEdit, Palette } from "std-widgets.slint";
-import { ScrollView } from "../common/scroll.slint";
 import { Theme } from "../common/theme.slint";
-import { MetaDialog } from "../common/dialog.slint";
+import { MetaDialog, DialogBody } from "../common/dialog.slint";
 import { Btn, RowAction } from "../common/button.slint";
-import { EditorState, EditorFoot, EditorButtons, StepItem } from "../parts/editors.slint";
+import { EditorState, EditorChanges, EditorButtons, StepItem } from "../parts/editors.slint";
 
 component StepRow inherits VerticalLayout {
     in property <StepItem> step;
@@ -56,7 +55,12 @@ component StepRow inherits VerticalLayout {
         RowAction {
             icon: @image-url("../icons/document-text.svg");
             label: @tr("Edit the step's text");
-            clicked => { root.editing = !root.editing; }
+            clicked => {
+                if (root.editing) {
+                    EditorState.step-typing(step.group, step.index, false);
+                }
+                root.editing = !root.editing;
+            }
         }
     }
     if editing: VerticalLayout {
@@ -67,13 +71,17 @@ component StepRow inherits VerticalLayout {
             wrap: word-wrap;
             min-height: 72px;
             accessible-label: @tr("Step {} text", step.num);
+            edited => { EditorState.step-typing(step.group, step.index, true); }
         }
         HorizontalLayout {
             alignment: end;
             spacing: 8px;
             Btn {
                 text: @tr("Cancel");
-                clicked => { root.editing = false; }
+                clicked => {
+                    EditorState.step-typing(step.group, step.index, false);
+                    root.editing = false;
+                }
             }
             Btn {
                 text: @tr("Apply");
@@ -86,7 +94,7 @@ component StepRow inherits VerticalLayout {
     }
     if !step.can-disable && step.enabled: Text {
         text: @tr("This step closes the comment around the steps before it, so it stays on.");
-        font-size: 12px;
+        font-size: Theme.text-caption;
         color: Theme.muted-text;
         wrap: word-wrap;
     }
@@ -104,46 +112,38 @@ component StepRow inherits VerticalLayout {
 export component StepsDialog inherits MetaDialog {
     title: EditorState.title;
     subtitle: EditorState.file;
-    card-w: 760px;
-    content-pref: lay.preferred-width + 16px;
-    ScrollView {
-        content-width: self.visible-width;
-        preferred-height: lay.preferred-height;
-        min-height: 120px;
-        vertical-stretch: 1;
-        lay := VerticalLayout {
-            // A full-window dialog gives the content more height than it wants: keep it at the top.
-            alignment: start;
-            spacing: 14px;
-            padding-right: 12px;
-            if EditorState.steps.length == 0: Text {
-                text: EditorState.body != "" ? @tr("This command has no numbered steps to edit:") + "\n\n" + EditorState.body : @tr("This command has no numbered steps to edit.");
-                wrap: word-wrap;
-                color: Theme.muted-text;
+    card-w: Theme.dialog-wide;
+    asking: EditorState.asking;
+    keep => { EditorState.keep-editing(); }
+    discard => { EditorState.discard(); }
+    DialogBody {
+        if EditorState.steps.length == 0: Text {
+            text: EditorState.body != "" ? @tr("This command has no numbered steps to edit:") + "\n\n" + EditorState.body : @tr("This command has no numbered steps to edit.");
+            wrap: word-wrap;
+            color: Theme.muted-text;
+        }
+        for s in EditorState.steps: StepRow { step: s; }
+        if EditorState.steps.length > 0: VerticalLayout {
+            spacing: 6px;
+            Text {
+                text: @tr("New step");
+                font-weight: 600;
             }
-            for s in EditorState.steps: StepRow { step: s; }
-            if EditorState.steps.length > 0: VerticalLayout {
+            LineEdit {
+                text <=> EditorState.insert-text;
+                placeholder-text: @tr("What the step does; @ or a backtick suggests names and paths");
+                accessible-label: @tr("New step");
+                edited(t) => { EditorState.insert-edited(t); }
+            }
+            if EditorState.suggestions.length > 0: FlexboxLayout {
                 spacing: 6px;
-                Text {
-                    text: @tr("New step");
-                    font-weight: 600;
-                }
-                LineEdit {
-                    text <=> EditorState.insert-text;
-                    placeholder-text: @tr("What the step does; @ or a backtick suggests names and paths");
-                    accessible-label: @tr("New step");
-                    edited(t) => { EditorState.insert-edited(t); }
-                }
-                if EditorState.suggestions.length > 0: FlexboxLayout {
-                    spacing: 6px;
-                    for v[i] in EditorState.suggestions: Btn {
-                        text: v;
-                        clicked => { EditorState.pick(i); }
-                    }
+                for v[i] in EditorState.suggestions: Btn {
+                    text: v;
+                    clicked => { EditorState.pick(i); }
                 }
             }
-            EditorFoot { }
         }
     }
+    EditorChanges { }
     EditorButtons { }
 }

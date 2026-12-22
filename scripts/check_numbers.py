@@ -455,7 +455,7 @@ COUNT_CHECKS = [
 # The Manim clip sources and their HTML twins (video/src, video/html) used to be scanned here. They
 # were retired with the clips, 01 to 06 in v1.21.0 and 07 in v1.21.1. The one remaining clip, the
 # narrated intro, is scripted in markdown (video/intro/SCRIPT.md, SCRIPT.ja.md), so the markdown
-# walk already reads it and its generated block of on-screen figures.
+# walk already reads it.
 # index.html is the GitHub Pages landing page. It bakes the same artifact counts as the deck and
 # is the first thing a visitor reads, so it is policed the same way. Its Japanese twin is a
 # translation of the checked English source.

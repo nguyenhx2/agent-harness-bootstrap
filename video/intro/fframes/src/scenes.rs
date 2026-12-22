@@ -1,29 +1,34 @@
-//! The picture: one world, one camera, seven places in it. An agent's command flies at `main`; it
-//! goes straight through the prompt and stops dead at the hook. The camera then travels on: to where
-//! the hook came from, to who does the work, into the app, and back out to how to start. A move is
-//! never decoration: it takes the viewer from a question to where its answer is.
+//! The picture: one world, one camera, one harness. It opens on the key visual, a horse in a gold
+//! harness. Light runs along the rein, leaves it as a circuit trace and draws a frame in the open
+//! space the horse is facing. The camera flies in through that frame to where the spec is written,
+//! comes back out to fit a team and its parts inside the frame, watches them work, and pulls back to
+//! the horse. A move is never decoration: it takes the viewer from a question to where its answer is.
 //!
 //! Every moment is a beat of data/timing.<lang>.json (scripts/beats.json), never a typed second.
 
 use crate::anim::{lerp_clamped, ramp};
 use crate::app;
-use crate::data::{Figures, Timing, WorkItem};
+use crate::data::Timing;
 use crate::space::{Cam, FLOOR, V3, floor, glow, glow_defs, hash, v};
 use crate::strings::{Lang, Strings};
 use crate::ui::*;
 use std::fmt::Write as _;
 use taffy::prelude::*;
 
-// The colour grammar of video/README.md: a colour means one thing in every clip, never reassigned.
-pub const BG: &str = "#0b0d12";
-pub const PANEL: &str = "#161922";
-pub const LINE: &str = "#3a4256";
+// The colour grammar of video/README.md: a colour means one thing, never reassigned.
+pub const BG: &str = "#070e20";
+/// The dark of the key visual, so its edge cannot be seen.
+const SEA: &str = "#09162f";
+const NIGHT: &str = "#050a18";
+pub const PANEL: &str = "#101a35";
+pub const LINE: &str = "#33446e";
 pub const TEXT: &str = "#F8F9FA";
-pub const DIM: &str = "#a9b0bd";
-pub const GREEN: &str = "#52B788"; // deterministic / the harness / control
+pub const DIM: &str = "#b4bed4";
+pub const GOLD: &str = "#E3B34C"; // the harness itself: the reins, the frame, the straps in it
+pub const GREEN: &str = "#52B788"; // what is written into the repository, and what passes
 pub const PURPLE: &str = "#9D4EDD"; // the AI model / agent
 pub const PURPLE_TEXT: &str = "#c59bf0"; // the same, light enough to read
-pub const RED: &str = "#E5383B"; // guardrail / a blocked action
+pub const RED: &str = "#E5383B"; // a command being refused
 pub const BLUE: &str = "#A8DADC"; // the human
 
 /// `#rrggbb` with a hex alpha suffix, as an rgba() the renderer reads.
@@ -37,7 +42,6 @@ pub struct Cx<'a> {
     pub lang: Lang,
     pub tm: &'a Timing,
     pub s: &'static Strings,
-    pub f: &'a Figures,
 }
 
 impl Cx<'_> {
@@ -59,167 +63,264 @@ fn between(t: f32, a: f32, b: f32) -> f32 {
 
 // ---------------------------------------------------------------- the world
 
-const GATE: V3 = v(0.0, -60.0, 0.0);
-const PROMPT: V3 = v(-1900.0, -60.0, 0.0);
-const BUILD: V3 = v(4200.0, 0.0, 0.0);
-const WORK: V3 = v(8600.0, 0.0, 0.0);
-const APP: V3 = v(13000.0, -90.0, 0.0);
-const START: V3 = v(17400.0, 0.0, 0.0);
+/// The key visual, docs/assets/hero/key-visual.jpg: its name as media, and its size in pixels.
+pub const KEY_VISUAL: &str = "key-visual.jpg";
+const IMG: (f32, f32) = (1536.0, 1024.0);
+/// World units to one pixel of the key visual: at this size the frame, which the horse looks at,
+/// is large enough to hold the whole team.
+const S: f32 = 2.74;
+/// The pixel of the key visual at which the centre of the frame, the world's origin, stands: the
+/// open space ahead of the horse.
+const FRAME_AT: (f32, f32) = (110.0, 375.0);
+const FRAME: (f32, f32) = (1760.0, 820.0);
+/// The spec is written further in, behind the frame.
+const SPEC: V3 = v(0.0, 0.0, 2600.0);
 
-const APP_W: f32 = 1170.0;
-const APP_H: f32 = 650.0;
-const APP_SCALE: f32 = 1.5;
-
-/// The command's right end over time: it is thrown at the gate and stops there.
-fn command_x(cx: &Cx, t: f32) -> f32 {
-    let hit = cx.b("hit");
-    if t < hit {
-        GATE.x - 26.0 - 2900.0 * (hit - t)
-    } else {
-        // Thrown back a little by the impact.
-        GATE.x - 26.0 - 74.0 * ramp(t, hit, 0.5)
-    }
+/// A pixel of the key visual, in the world.
+fn img(x: f32, y: f32) -> V3 {
+    v((x - FRAME_AT.0) * S, (y - FRAME_AT.1) * S, 0.0)
+}
+/// A camera on the key visual: centred on a pixel, at `scale` screen pixels to one of its own.
+fn on_horse(x: f32, y: f32, scale: f32) -> Cam {
+    Cam::at(img(x, y), scale / S)
 }
 
-fn node_world(cx: &Cx, i: usize) -> V3 {
-    let (x, y) = app::node_at(&cx.s.app, APP_W, i);
-    APP.add((x - APP_W / 2.0) * APP_SCALE, (y - APP_H / 2.0) * APP_SCALE, 0.0)
-}
+// The reins as they are drawn in the key visual, from the hand to the ring at the bit.
+const REIN_UP: [(f32, f32); 9] = [
+    (1226.0, 627.0),
+    (1164.0, 625.0),
+    (1098.0, 624.0),
+    (1057.0, 655.0),
+    (980.0, 656.0),
+    (866.0, 649.0),
+    (843.0, 629.0),
+    (827.0, 628.0),
+    (742.0, 611.0),
+];
+const REIN_LOW: [(f32, f32); 9] = [
+    (1226.0, 639.0),
+    (1146.0, 654.0),
+    (1089.0, 701.0),
+    (1035.0, 698.0),
+    (930.0, 695.0),
+    (870.0, 683.0),
+    (806.0, 666.0),
+    (762.0, 646.0),
+    (728.0, 630.0),
+];
+/// What the rein becomes: a trace from the ring, under the muzzle, to the foot of the frame.
+const TRACE: [(f32, f32); 6] = [
+    (716.0, 637.0),
+    (716.0, 694.0),
+    (678.0, 732.0),
+    (238.0, 732.0),
+    (200.0, 694.0),
+    (200.0, 525.0),
+];
 
-/// The camera at the gate, on the opening's own clock: beside the command, running with it, then
-/// held in front of what stopped it. The end of the story runs it again.
-fn gate_camera(cx: &Cx, t: f32) -> Cam {
-    let (hit, reveal) = (cx.b("hit"), cx.b("reveal"));
-    if t < hit {
-        let k = t / hit;
-        return Cam {
-            target: v(command_x(cx, t) - 590.0, -110.0, 0.0),
-            yaw: 0.62 - 0.12 * k,
-            pitch: 0.05 + 0.03 * k,
-            roll: -0.05 * (1.0 - k),
-            zoom: 0.90,
-        };
-    }
-    let mut cam = Cam::turned(v(-616.0, -110.0, 0.0), 0.90, 0.50, 0.08).lerp(
-        Cam::turned(v(-600.0, -110.0, 0.0), 0.94, 0.46, 0.09),
-        between(t, hit, reveal),
-    );
-    // The blow: a few decaying shakes.
-    let since = t - hit;
-    if since < 0.7 {
-        let k = (-6.5 * since).exp();
-        cam.target.x += 34.0 * k * (since * 61.0).cos();
-        cam.target.y += 20.0 * k * (since * 73.0).sin();
-        cam.roll += 0.022 * k * (since * 55.0).sin();
-        cam.zoom *= 1.0 + 0.10 * k;
-    }
-    cam
-}
+/// Where the work happens inside the frame.
+const LANE: f32 = -40.0;
+const MAIN: V3 = v(-590.0, LANE, 0.0);
+const DIFF: V3 = v(-130.0, LANE, 0.0);
+const REVIEWER: V3 = v(330.0, LANE, 0.0);
+const HUMAN: V3 = v(705.0, LANE, 0.0);
+const TILE_Y: f32 = 296.0;
+const TILE_X: [f32; 4] = [-645.0, -215.0, 215.0, 645.0];
+const TILE: (f32, f32) = (400.0, 116.0);
+const PLATE_X: [f32; 3] = [-590.0, 0.0, 590.0];
+const PLATE: (f32, f32) = (530.0, 118.0);
+/// The lane a command of the agent's takes: over the work, under the hooks.
+const COMMAND_Y: f32 = -254.0;
 
 /// Where the camera is at second t: a list of places and when it is at each; between two it eases.
 fn camera(cx: &Cx, t: f32) -> Cam {
     let b = |n: &str| cx.b(n);
-    let hit = b("hit");
-    if t < b("reveal") {
-        return gate_camera(cx, t);
-    }
-    let guard = node_world(cx, app::GUARD);
-    let graph = APP.add(
-        app::nav_offset(&cx.s.app) * APP_SCALE,
-        if cx.ja() { 118.0 } else { 146.0 },
-        0.0,
-    );
-    let near = if cx.ja() { 100.0 } else { 84.0 };
-    let from_gate = cx.tm.scene("start").start;
-    let replay = |since: f32| gate_camera(cx, (hit + since).clamp(0.0, b("reveal")));
+    let from = |n: &str| cx.tm.scene(n).start;
+    let at = |x: f32, y: f32| v(x, y, 0.0);
+    let wide = on_horse(560.0, 486.0, 1.067);
     let keys: Vec<(f32, Cam)> = vec![
-        (b("reveal"), Cam::turned(v(-600.0, -110.0, 0.0), 0.94, 0.46, 0.09)),
-        (b("reveal") + 1.7, Cam::turned(v(-1330.0, 10.0, 0.0), 0.86, 0.94, 0.10)),
-        (b("hook") - 0.2, Cam::turned(v(-1290.0, 10.0, 0.0), 0.89, 0.90, 0.10)),
-        (b("hook") + 1.1, Cam::turned(v(-30.0, -150.0, 0.0), 1.34, 1.02, 0.04)),
+        (0.0, on_horse(800.0, 372.0, 1.72)),
+        (b("rein"), on_horse(830.0, 440.0, 1.46)),
+        (b("frame") + 0.5, wide),
+        (from("spec") + 0.15, on_horse(530.0, 482.0, 1.075)),
         (
-            cx.tm.scene("build").start - 0.1,
-            Cam::turned(v(-30.0, -150.0, 0.0), 1.42, 1.10, 0.04),
+            from("spec") + 1.9,
+            Cam::turned(SPEC.add(0.0, 46.0, 0.0), 0.94, 0.07, 0.05),
         ),
         (
-            b("title") + 0.9,
-            Cam::turned(BUILD.add(0.0, 30.0, 0.0), 0.86, -0.24, 0.10),
+            b("align") + 1.3,
+            Cam::turned(SPEC.add(0.0, 58.0, 0.0), 0.99, -0.03, 0.03),
         ),
-        (
-            b("scan") + 0.5,
-            Cam::turned(BUILD.add(-70.0, 20.0, 0.0), 0.96, -0.14, 0.05),
-        ),
-        (
-            b("approve"),
-            Cam::turned(BUILD.add(-60.0, 20.0, 0.0), 0.98, -0.08, 0.04),
-        ),
-        (
-            cx.tm.scene("work").start,
-            Cam::turned(BUILD.add(20.0, 26.0, 0.0), 0.97, 0.06, 0.03),
-        ),
-        (
-            b("main") + 0.5,
-            Cam::turned(WORK.add(-560.0, 30.0, 0.0), 1.30, 0.24, 0.08),
-        ),
-        (
-            b("review") - 0.1,
-            Cam::turned(WORK.add(-500.0, 30.0, 0.0), 1.32, 0.18, 0.08),
-        ),
-        (
-            b("review") + 0.9,
-            Cam::turned(WORK.add(30.0, 14.0, 0.0), 1.03, 0.06, 0.07),
-        ),
-        (b("merge"), Cam::turned(WORK.add(40.0, 14.0, 0.0), 1.05, 0.0, 0.07)),
-        (
-            b("merge") + 1.1,
-            Cam::turned(WORK.add(40.0, 10.0, 0.0), 1.02, -0.10, 0.09),
-        ),
-        (
-            cx.tm.scene("graph").start,
-            Cam::turned(WORK.add(50.0, 10.0, 0.0), 1.04, -0.12, 0.09),
-        ),
-        (b("node") + 0.75, Cam::turned(guard.add(0.0, 50.0, 0.0), 2.5, 0.0, 0.0)),
-        (b("light") + 0.2, Cam::turned(guard.lerp(graph, 0.1), 2.35, 0.0, 0.0)),
-        (b("light") + 1.5, Cam::at(graph, 1.09)),
-        (b("select") - 0.5, Cam::at(graph, 1.10)),
-        // Then in on the hook, with what triggers it on one side and the rule it holds on the other.
-        (b("select") + 0.6, Cam::at(guard.add(0.0, near, 0.0), 1.98)),
-        (
-            cx.tm.scene("score").start - 0.1,
-            Cam::at(guard.add(0.0, near, 0.0), 2.04),
-        ),
-        (b("assess") + 0.8, Cam::at(APP.add(0.0, 62.0, 0.0), 0.95)),
-        (b("assess") + 1.0, Cam::at(APP.add(0.0, 62.0, 0.0), 0.96)),
-        (
-            b("finding") - 0.35,
-            Cam::at(APP.add(app::nav_offset(&cx.s.app) * APP_SCALE, -24.0, 0.0), 1.36),
-        ),
-        (b("finding") + 0.5, Cam::at(APP.add(0.0, 74.0, 0.0), 1.02)),
-        (b("offer") + 0.0, Cam::at(APP.add(0.0, 74.0, 0.0), 1.05)),
-        (cx.tm.scene("again").start - 0.1, Cam::at(APP.add(0.0, 74.0, 0.0), 1.07)),
-        // Back the way we came, past everything the story built, to the gate.
-        (b("strike") - 1.25, replay(-1.25)),
-        (from_gate, replay(from_gate - b("strike"))),
-        (b("term") + 1.0, Cam::turned(START.add(0.0, 40.0, 0.0), 0.97, 0.0, 0.04)),
-        (cx.tm.total, Cam::turned(START.add(0.0, 40.0, 0.0), 1.03, 0.0, 0.03)),
+        (from("gap") - 0.1, Cam::at(SPEC.add(0.0, 60.0, 0.0), 1.02)),
+        (b("empty") + 1.0, Cam::at(SPEC.add(0.0, 112.0, 0.0), 1.22)),
+        (from("measure") - 0.1, Cam::at(SPEC.add(0.0, 114.0, 0.0), 1.28)),
+        (from("measure") + 1.5, Cam::turned(at(-20.0, 66.0), 0.95, -0.07, 0.05)),
+        (from("fit"), Cam::turned(at(20.0, 66.0), 0.96, 0.05, 0.04)),
+        (b("code") + 1.2, Cam::turned(at(0.0, 60.0), 0.98, 0.0, 0.03)),
+        (b("settle"), Cam::turned(at(0.0, 60.0), 1.01, 0.0, 0.02)),
+        (b("rules"), Cam::turned(at(-30.0, 46.0), 0.93, -0.09, 0.05)),
+        (b("board") + 1.0, Cam::turned(at(30.0, 46.0), 0.93, 0.07, 0.04)),
+        (b("plan") + 0.9, Cam::at(at(0.0, 60.0), 0.97)),
+        (b("approve"), Cam::at(at(0.0, 60.0), 1.01)),
+        (b("approve") + 1.3, Cam::turned(at(0.0, 50.0), 0.93, 0.06, 0.04)),
+        (from("inside") + 0.2, Cam::turned(at(0.0, 50.0), 0.93, 0.10, 0.05)),
+        (from("guard") - 0.1, Cam::turned(at(0.0, 52.0), 0.95, -0.12, 0.05)),
+        (b("module") + 0.4, Cam::turned(at(-250.0, 175.0), 1.34, -0.05, 0.04)),
+        (b("launch") - 0.6, Cam::turned(at(-250.0, 175.0), 1.37, -0.04, 0.03)),
+        (b("launch") + 0.25, Cam::turned(at(-110.0, -110.0), 1.22, 0.0, 0.0)),
+        // The move to the review is over before its line starts: the caption must not lie on the tiles.
+        (b("hit") + 2.0, Cam::turned(at(-95.0, -104.0), 1.26, 0.0, 0.0)),
+        (b("read"), Cam::turned(at(100.0, 80.0), 1.33, 0.05, 0.03)),
+        (b("passed") + 0.2, Cam::turned(at(190.0, 80.0), 1.33, 0.03, 0.03)),
+        (b("merge"), Cam::turned(at(520.0, 62.0), 1.26, 0.0, 0.03)),
+        (b("merge") + 1.1, Cam::turned(at(930.0, 5.0), 1.1, -0.08, 0.05)),
+        (from("run") - 0.35, Cam::turned(at(940.0, 5.0), 1.11, -0.07, 0.05)),
+        (b("graph") + 1.2, Cam::at(at(0.0, 52.0), 0.94)),
+        (b("back"), Cam::at(at(0.0, 52.0), 0.89)),
+        (b("back") + 2.5, wide),
+        (from("end") - 0.1, on_horse(520.0, 482.0, 1.067)),
+        (b("title") + 1.3, on_horse(318.0, 470.0, 1.067)),
+        (cx.tm.total, on_horse(306.0, 470.0, 1.085)),
     ];
-    if t > b("strike") - 1.25 && t < from_gate {
-        return replay(t - b("strike"));
-    }
     let mut cam = keys[0].1;
     for w in keys.windows(2) {
         let ((ta, a), (tb, c)) = (w[0], w[1]);
         if t >= ta {
-            cam = a.lerp(c, between(t, ta, tb));
+            cam = a.lerp(c, between(t, ta, tb.max(ta + 0.2)));
         }
         if t < tb {
             break;
         }
     }
+    // The refused command is felt, not suffered: one small, quick knock.
+    let since = t - b("hit");
+    if (0.0..0.5).contains(&since) {
+        cam.target.x += 9.0 * (-8.0 * since).exp() * (since * 58.0).cos();
+    }
     cam
 }
 
-// ---------------------------------------------------------------- drawing in it
+/// How much of the key visual is there: whole at both ends of the story, gone while the camera is
+/// inside the frame.
+fn horse_seen(cx: &Cx, t: f32) -> f32 {
+    let leave = cx.tm.scene("spec").start;
+    (1.0 - between(t, leave + 0.35, leave + 1.25)).max(between(t, cx.b("back") + 0.1, cx.b("back") + 1.5))
+}
+
+/// 0 while something is only proposed, 1 once the person has approved it; the approval travels out
+/// from the plan.
+fn solid(cx: &Cx, t: f32, at: V3) -> f32 {
+    ramp(t, cx.b("approve") + 0.15 + at.x.hypot(at.y) / 1500.0, 0.55)
+}
+
+// ---------------------------------------------------------------- lines of light
+
+/// A polyline, measured along its length.
+struct Path(Vec<(f32, f32)>);
+
+impl Path {
+    fn length(&self) -> f32 {
+        self.0
+            .windows(2)
+            .map(|w| (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1))
+            .sum()
+    }
+    /// The point a fraction k of the way along.
+    fn at(&self, k: f32) -> (f32, f32) {
+        let mut left = self.length() * k.clamp(0.0, 1.0);
+        for w in self.0.windows(2) {
+            let l = (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1);
+            if left <= l {
+                let f = left / l.max(0.001);
+                return (w[0].0 + (w[1].0 - w[0].0) * f, w[0].1 + (w[1].1 - w[0].1) * f);
+            }
+            left -= l;
+        }
+        *self.0.last().unwrap_or(&(0.0, 0.0))
+    }
+    /// SVG path data of the part between two fractions.
+    fn part(&self, a: f32, b: f32) -> String {
+        let (a, b) = (a.clamp(0.0, 1.0), b.clamp(0.0, 1.0));
+        if b - a < 0.0005 {
+            return String::new();
+        }
+        let total = self.length();
+        let p = self.at(a);
+        let mut d = format!("M{:.1} {:.1}", p.0, p.1);
+        let mut s = 0.0;
+        for w in self.0.windows(2) {
+            s += (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1) / total;
+            if s > a && s < b {
+                let _ = write!(d, "L{:.1} {:.1}", w[1].0, w[1].1);
+            }
+        }
+        let q = self.at(b);
+        let _ = write!(d, "L{:.1} {:.1}", q.0, q.1);
+        d
+    }
+}
+
+/// A strap of the harness as light: the double gold line of the reins in the key visual.
+fn strap(d: &str, w: f32, op: f32, slit: bool) -> String {
+    if d.is_empty() || op <= 0.004 {
+        return String::new();
+    }
+    let line = |sw: f32, c: &str, o: f32| {
+        format!(
+            "<path d=\"{d}\" fill=\"none\" stroke=\"{c}\" stroke-width=\"{sw:.2}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"{:.3}\"/>",
+            o * op
+        )
+    };
+    let mut s = line(w * 4.6, GOLD, 0.07) + &line(w * 2.2, GOLD, 0.16) + &line(w, GOLD, 1.0);
+    if slit {
+        s += &line(w * 0.26, "#5b4212", 0.9);
+    }
+    s
+}
+
+/// A round junction of the strap, as on the reins.
+fn junction(x: f32, y: f32, r: f32, op: f32) -> String {
+    format!(
+        "<circle cx=\"{x:.1}\" cy=\"{y:.1}\" r=\"{r:.1}\" fill=\"{NIGHT}\" stroke=\"{GOLD}\" stroke-width=\"{:.1}\" opacity=\"{op:.3}\"/>",
+        r * 0.62
+    )
+}
+
+/// The bright head of a run of light with its tail, on a path.
+fn runner(path: &Path, k: f32, tail: f32, w: f32, op: f32) -> String {
+    if !(0.0..=1.0 + tail).contains(&k) || op <= 0.004 {
+        return String::new();
+    }
+    let mut s = String::new();
+    for (f, o) in [(1.0, 0.25), (0.6, 0.5), (0.25, 1.0)] {
+        let d = path.part((k - tail * f).max(0.0), k.min(1.0));
+        if !d.is_empty() {
+            let _ = write!(
+                s,
+                "<path d=\"{d}\" fill=\"none\" stroke=\"#fff3cf\" stroke-width=\"{w:.2}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"{:.3}\"/>",
+                o * op
+            );
+        }
+    }
+    if k <= 1.0 {
+        let (x, y) = path.at(k);
+        let _ = write!(
+            s,
+            "<circle cx=\"{x:.1}\" cy=\"{y:.1}\" r=\"{:.1}\" fill=\"url(#glow-{})\" opacity=\"{:.3}\"/><circle cx=\"{x:.1}\" cy=\"{y:.1}\" r=\"{:.1}\" fill=\"#ffffff\" opacity=\"{op:.3}\"/>",
+            w * 11.0,
+            &GOLD[1..],
+            0.95 * op,
+            w * 0.85
+        );
+    }
+    s
+}
+
+fn map(points: &[(f32, f32)]) -> Path {
+    Path(points.to_vec())
+}
+
+// ---------------------------------------------------------------- drawing in the world
 
 struct Pen<'a> {
     cx: &'a Cx<'a>,
@@ -230,8 +331,6 @@ struct Pen<'a> {
 
 const X: V3 = v(1.0, 0.0, 0.0);
 const Y: V3 = v(0.0, 1.0, 0.0);
-/// Along the command's path planes stand across it, read from the side the command comes from.
-const ACROSS: V3 = v(0.0, 0.0, -1.0);
 
 impl Pen<'_> {
     /// A box-model drawing laid on a plane.
@@ -321,6 +420,47 @@ impl Pen<'_> {
         );
         self.raw(centre, X, w, h, op * 0.9, &sheen);
     }
+    /// A box-model drawing facing the viewer, `k` times its size.
+    fn scaled(&mut self, centre: V3, k: f32, w: f32, h: f32, op: f32, el: &El) {
+        self.on(centre, v(k, 0.0, 0.0), v(0.0, k, 0.0), w, h, op, el);
+    }
+    /// A part of the harness: a dashed outline while it is proposed, a slab once it is approved.
+    fn part(&mut self, centre: V3, w: f32, h: f32, color: &str, solid: f32, op: f32, content: El) {
+        if solid < 1.0 {
+            let ghost = content
+                .clone()
+                .w(w)
+                .h(h)
+                .radius(20.0)
+                .bg("rgba(10,20,44,0.94)")
+                .border(3.0, &alpha(color, "b0"))
+                .dashed();
+            self.facing(centre, w, h, op * (1.0 - solid) * 0.9, &ghost);
+        }
+        if solid > 0.0 {
+            self.slab(centre, w, h, color, op * solid, content);
+            // It takes the light as it turns solid.
+            self.light(centre, w * 0.8, color, 0.8 * op * solid * (1.0 - solid) * 4.0 * 0.5);
+        }
+    }
+    /// Raw SVG in the pixels of the key visual.
+    fn in_picture(&mut self, op: f32, body: &str) {
+        let centre = img(IMG.0 / 2.0, IMG.1 / 2.0);
+        if op > 0.003
+            && let Some(m) = self.cam.plane(centre, v(S, 0.0, 0.0), v(0.0, S, 0.0), IMG.0, IMG.1)
+        {
+            let _ = write!(self.out, "<g transform=\"{m}\" opacity=\"{op:.3}\">{body}</g>");
+        }
+    }
+    /// Raw SVG on the plane of the frame, in world units from its centre.
+    fn in_frame(&mut self, op: f32, body: &str) {
+        let body = format!(
+            "<g transform=\"translate({} {})\">{body}</g>",
+            FRAME.0 / 2.0,
+            FRAME.1 / 2.0
+        );
+        self.raw(v(0.0, 0.0, 0.0), X, FRAME.0, FRAME.1, op, &body);
+    }
 }
 
 fn centred() -> El {
@@ -364,1038 +504,1350 @@ fn tick(size: f32, k: f32, color: &str) -> El {
     )
 }
 
-// ---------------------------------------------------------------- 1. the stop
+fn seat(name: &str, does: &str, ic: &str, color: &str, size: f32) -> El {
+    let tint = if color == PURPLE { PURPLE_TEXT } else { color };
+    let mono = name.is_ascii() && name.chars().all(|c| c.is_ascii_lowercase());
+    let n = label(name, size, TEXT);
+    centred()
+        .gap(4.0)
+        .kid(icon(ic, size * 1.55, tint))
+        .kid(if mono { n.mono() } else { n })
+        .kid(text(does).size(size * 0.78).color(tint).nowrap())
+}
+
+// ---------------------------------------------------------------- the horse and the frame
+
+/// The key visual and the light on its reins. It is a still picture: it is moved, cropped and lit,
+/// never bent.
+fn horse(p: &mut Pen) {
+    let (cx, t) = (p.cx, p.t);
+    let seen = horse_seen(cx, t);
+    if seen <= 0.0 {
+        return;
+    }
+    let mut g = format!(
+        "<image href=\"{}\" x=\"0\" y=\"0\" width=\"{}\" height=\"{}\"/><rect x=\"-4\" y=\"-4\" width=\"240\" height=\"{}\" fill=\"url(#shore)\"/>",
+        KEY_VISUAL,
+        IMG.0,
+        IMG.1,
+        IMG.1 + 8.0
+    );
+    let (up, low, trace) = (map(&REIN_UP), map(&REIN_LOW), trace_path(opened(cx, t)));
+    let first = (t - cx.b("rein")) / (cx.b("frame") - 0.45 - cx.b("rein"));
+    let ended = t > cx.b("back");
+    // Air, moving past in the open space ahead of the horse: it is going somewhere.
+    let run = between(t, cx.b("back") + 0.9, cx.b("back") + 2.4) * (1.0 - 0.6 * ramp(t, cx.b("title"), 1.0));
+    if run > 0.0 {
+        for n in 0..26u32 {
+            let y = 30.0 + 940.0 * hash(n * 7 + 3);
+            let speed = 300.0 + 420.0 * hash(n * 7 + 4);
+            let x = -700.0 + (hash(n * 7 + 5) * 1300.0 + t * speed) % 1300.0;
+            let l = 120.0 + 240.0 * hash(n * 7 + 6);
+            // Gone before it reaches the horse.
+            let edge = (1.0 - (x - 180.0) / 240.0).clamp(0.0, 1.0) * ((x + 700.0) / 200.0).clamp(0.0, 1.0);
+            let c = ["#8FD0FF", GOLD, "#F4EFE4"][n as usize % 3];
+            let _ = write!(
+                g,
+                "<path d=\"M{:.1} {y:.1}H{x:.1}\" stroke=\"{c}\" stroke-width=\"2.4\" stroke-linecap=\"round\" opacity=\"{:.3}\"/>",
+                x - l,
+                0.26 * run * edge
+            );
+        }
+    }
+    // The reins glow where the light has passed.
+    let warm = if ended { 1.0 } else { first.clamp(0.0, 1.0) };
+    if warm > 0.0 {
+        for r in [&up, &low] {
+            let _ = write!(
+                g,
+                "<path d=\"{}\" fill=\"none\" stroke=\"{GOLD}\" stroke-width=\"13\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.22\"/>",
+                r.part(0.0, warm)
+            );
+        }
+    }
+    // The trace the rein becomes.
+    let drawn = if ended {
+        1.0
+    } else {
+        between(t, cx.b("frame") - 0.45, cx.b("frame") + 0.05)
+    };
+    g += &strap(&trace.part(0.0, drawn), 5.0, 1.0, true);
+    if drawn > 0.35 {
+        g += &junction(458.0, 732.0, 7.0, 1.0);
+    }
+    if (0.0..1.15).contains(&first) {
+        let k = first.powf(1.3);
+        g += &runner(&up, k, 0.22, 7.0, 1.0);
+        g += &runner(&low, k, 0.22, 7.0, 1.0);
+        let (x, y) = up.at(k);
+        let _ = write!(
+            g,
+            "<circle cx=\"{x:.1}\" cy=\"{y:.1}\" r=\"230\" fill=\"url(#glow-{})\" opacity=\"0.34\"/>",
+            &GOLD[1..]
+        );
+    }
+    if drawn > 0.0 && drawn < 1.0 {
+        g += &runner(&trace, drawn, 0.3, 6.0, 1.0);
+    }
+    if ended {
+        // It keeps running, from the hand to the frame.
+        let k = ((t - cx.b("back") - 1.2) / 1.9).max(0.0) % 1.0;
+        let on = between(t, cx.b("back") + 1.2, cx.b("back") + 1.8);
+        for r in [&up, &low] {
+            g += &runner(r, (k * 1.7).min(1.3), 0.25, 5.0, on);
+        }
+        g += &runner(&trace, k * 1.7 - 0.6, 0.3, 5.0, on);
+    }
+    p.in_picture(seen, &g);
+}
+
+/// How far the frame has opened, at the end, to hold the name.
+fn opened(cx: &Cx, t: f32) -> f32 {
+    between(t, cx.b("title") - 0.1, cx.b("title") + 1.2)
+}
+/// The trace, as far as the foot of the frame, which comes down to meet it as the frame opens.
+fn trace_path(open: f32) -> Path {
+    let mut points = TRACE.to_vec();
+    let foot = FRAME.1 / 2.0 + (END_AT.1 + END_FRAME.1 / 2.0 - FRAME.1 / 2.0) * open;
+    points[5].1 = FRAME_AT.1 + foot / S;
+    Path(points)
+}
+
+/// The outline of the frame from where the trace meets its foot, both ways round, in world units
+/// from its centre: right half, left half.
+fn frame_paths(w: f32, h: f32, foot: f32) -> [Path; 2] {
+    let (x, y, c) = (w / 2.0, h / 2.0, 74.0);
+    [
+        Path(vec![
+            (foot, y),
+            (x - c, y),
+            (x, y - c),
+            (x, c - y),
+            (x - c, -y),
+            (0.0, -y),
+        ]),
+        Path(vec![
+            (foot, y),
+            (c - x, y),
+            (-x, y - c),
+            (-x, c - y),
+            (c - x, -y),
+            (0.0, -y),
+        ]),
+    ]
+}
+
+fn harness_frame(p: &mut Pen) {
+    let (cx, t) = (p.cx, p.t);
+    let spec = cx.tm.scene("spec").start;
+    let measure = cx.tm.scene("measure").start;
+    let drawn = between(t, cx.b("frame") - 0.05, cx.b("frame") + 1.15);
+    // The camera flies through it to where the spec is written, and out again.
+    let here = (1.0 - between(t, spec + 1.0, spec + 1.6)).max(between(t, measure + 0.7, measure + 1.4));
+    if drawn <= 0.0 || here <= 0.0 {
+        return;
+    }
+    // At the end it opens to hold the name.
+    let open = opened(cx, t);
+    let m = |a: f32, b: f32| a + (b - a) * open;
+    let (w, h) = (m(FRAME.0, END_FRAME.0), m(FRAME.1, END_FRAME.1));
+    let (ox, oy) = (m(0.0, END_AT.0), m(0.0, END_AT.1));
+    let foot = (TRACE[5].0 - FRAME_AT.0) * S - ox;
+    let set = if t < measure {
+        1.0
+    } else {
+        solid(cx, t, v(0.0, FRAME.1 / 2.0, 0.0))
+    };
+    // Seen from the horse it is a third of the size, so its line is drawn heavier.
+    let far = ((0.9 / p.cam.zoom).ln() / (0.9f32 / 0.39).ln()).clamp(0.0, 1.0);
+    let mut g = String::new();
+    let halves = frame_paths(w, h, foot);
+    for path in &halves {
+        let d = path.part(0.0, drawn);
+        if set < 1.0 {
+            let _ = write!(
+                g,
+                "<path d=\"{d}\" fill=\"none\" stroke=\"{GOLD}\" stroke-width=\"5\" stroke-dasharray=\"22 16\" stroke-linejoin=\"round\" opacity=\"{:.3}\"/>",
+                0.62 * (1.0 - set)
+            );
+        }
+        g += &strap(&d, 13.0 + 9.0 * far, set, far < 0.5);
+        if drawn < 1.0 {
+            g += &runner(path, drawn, 0.2, 13.0, 1.0);
+        }
+    }
+    for (x, y, from) in [(foot, h / 2.0, 0.0), (w / 2.0, 0.0, 0.5), (-w / 2.0, 0.0, 0.6)] {
+        g += &junction(x, y, 17.0, ramp(drawn, from, 0.1) * (0.35 + 0.65 * set));
+    }
+    // The approval, and after it the work, runs round it.
+    let since = t - cx.b("approve") - 0.2;
+    if since > 0.0 {
+        let k = if since < 1.1 {
+            since / 1.0
+        } else {
+            ((since - 1.1) / 4.2) % 1.25
+        };
+        for path in &halves {
+            g += &runner(path, k, 0.16, 9.0, if since < 1.1 { 1.0 } else { 0.7 });
+        }
+    }
+    let body = format!("<g transform=\"translate({ox:.1} {oy:.1})\">{g}</g>");
+    p.in_frame(here, &body);
+}
+
+// ---------------------------------------------------------------- the spec
+
+const PAGE: (f32, f32) = (1040.0, 612.0);
+
+/// The requirement on its page. `line` is how far each of its lines has arrived.
+fn page(cx: &Cx, t: f32) -> El {
+    let s = cx.s;
+    let line = |i: usize| ramp(t, cx.b("align") + 0.35 + 0.13 * i as f32, 0.45);
+    let size = if cx.ja() { 38.0 } else { 40.0 };
+    let rule = || div().h(2.0).bg("#2b3a5c");
+    let clause = |i: usize| {
+        row()
+            .items(AlignItems::BASELINE)
+            .gap(24.0)
+            .op(line(i + 1))
+            .kid(
+                text(["Given", "when", "then"][i])
+                    .mono()
+                    .size(38.0)
+                    .weight(600)
+                    .color(GREEN)
+                    .w(128.0)
+                    .no_shrink()
+                    .nowrap(),
+            )
+            .kid(text(s.criterion[i]).size(size).color(TEXT).nowrap())
+    };
+    let flagged = ramp(t, cx.b("flag") + 0.05, 0.3);
+    let answered = ramp(t, cx.b("answer") + 0.55, 0.3);
+    let typed = {
+        let n = s.answer.chars().count() as f32;
+        let k = lerp_clamped(t, cx.b("answer") + 0.05, cx.b("answer") + 0.6, 0.0, n);
+        s.answer.chars().take(k as usize).collect::<String>()
+    };
+    let status = if answered > 0.5 {
+        (s.resolved, BLUE)
+    } else {
+        (s.open, GOLD)
+    };
+    let mut field = row()
+        .h(92.0)
+        .no_shrink()
+        .items(AlignItems::CENTER)
+        .pad(0.0, 28.0)
+        .radius(14.0)
+        .kid(text(typed.clone()).size(size).weight(600).color(BLUE).nowrap());
+    field = if typed.is_empty() {
+        field.border(3.0, if flagged > 0.5 { GOLD } else { "#5a6a8c" }).dashed()
+    } else {
+        field.border(3.0, BLUE).bg("rgba(168,218,220,0.10)")
+    };
+    col()
+        .w(PAGE.0)
+        .h(PAGE.1)
+        .pad(if cx.ja() { 28.0 } else { 38.0 }, 52.0)
+        .gap(if cx.ja() { 18.0 } else { 20.0 })
+        .radius(22.0)
+        .bg(PANEL)
+        .border(3.0, "#4b608f")
+        .kid(
+            row()
+                .items(AlignItems::CENTER)
+                .gap(26.0)
+                .op(line(0))
+                .kid(
+                    text("FR-01")
+                        .mono()
+                        .size(42.0)
+                        .weight(700)
+                        .color(BG)
+                        .pad(5.0, 20.0)
+                        .radius(10.0)
+                        .bg(GREEN)
+                        .nowrap(),
+                )
+                .kid(label(s.requirement, 52.0, TEXT)),
+        )
+        .kid(rule())
+        .kids((0..3).map(clause))
+        .kid(rule())
+        .kid(
+            row()
+                .items(AlignItems::CENTER)
+                .gap(20.0)
+                .op(line(4))
+                .kid(text(s.question).size(size).color(TEXT).nowrap())
+                .kid(
+                    text("OI-01")
+                        .mono()
+                        .size(30.0)
+                        .weight(700)
+                        .color(status.1)
+                        .ml_auto()
+                        .op(flagged)
+                        .nowrap(),
+                ),
+        )
+        .kid(
+            field.op(line(5)).relative().kid(
+                text(status.0)
+                    .size(34.0)
+                    .weight(700)
+                    .color(BG)
+                    .pad(4.0, 20.0)
+                    .radius(10.0)
+                    .bg(status.1)
+                    .ml_auto()
+                    .op(flagged)
+                    .nowrap(),
+            ),
+        )
+}
+
+/// Where the page is: written behind the frame, then carried out to be measured, then one of the
+/// tiles the agents work on. Place, scale, presence.
+fn page_pose(cx: &Cx, t: f32) -> (V3, f32, f32) {
+    let out = between(
+        t,
+        cx.tm.scene("measure").start - 0.05,
+        cx.tm.scene("measure").start + 1.35,
+    );
+    let down = between(t, cx.b("code") - 0.35, cx.b("code") + 0.6);
+    let at = SPEC.lerp(SLOT, out).lerp(v(TILE_X[3], TILE_Y, 0.0), down);
+    (
+        at,
+        (1.0 - 0.48 * out) * (1.0 - 0.68 * down),
+        1.0 - between(down, 0.15, 0.7),
+    )
+}
+const SLOT: V3 = v(-90.0, 16.0, 0.0);
+
+fn spec(p: &mut Pen) {
+    let (cx, t) = (p.cx, p.t);
+    let start = cx.tm.scene("spec").start;
+    // Three sources, each its own shape and at its own angle.
+    let names = ["meeting-notes.md", "old-policy.pdf", "interview.txt"];
+    let icons = ["clipboard-document-list", "document-text", "chat-bubble-left-ellipsis"];
+    let paper = ["#1b2747", "#2c3047", "#1d3145"];
+    let place = [
+        (v(-590.0, -40.0, -160.0), -0.13f32),
+        (v(10.0, -84.0, 140.0), 0.05),
+        (v(600.0, -20.0, -120.0), 0.12),
+    ];
+    let al = cx.b("align");
+    let gather = between(t, al, al + 0.9);
+    let bar = |i: usize, l: usize| {
+        (
+            -150.0 + 24.0 * (l % 2) as f32,
+            -92.0 + 58.0 * l as f32,
+            150.0 + 110.0 * hash((i * 9 + l) as u32 + 40),
+        )
+    };
+    for i in 0..3 {
+        let on = ramp(t, start + 0.95 + 0.16 * i as f32, 0.7);
+        let (c, a) = place[i];
+        let drift = (t * 0.7 + i as f32 * 2.0).sin() * 8.0;
+        let c = SPEC
+            .add(c.x, c.y + drift + 120.0 * (1.0 - on), c.z)
+            .lerp(SPEC.add(c.x * 0.5, 0.0, 200.0), gather);
+        let a = a * (1.0 - gather);
+        let (sn, cs) = a.sin_cos();
+        let mut lines = String::new();
+        for l in 0..5 {
+            let (x, y, w) = bar(i, l);
+            let _ = write!(
+                lines,
+                "<rect x=\"{:.0}\" y=\"{:.0}\" width=\"{w:.0}\" height=\"16\" rx=\"8\" fill=\"#8fa3c9\" opacity=\"{:.3}\"/>",
+                x + 215.0,
+                y + 270.0,
+                0.75 * (1.0 - gather)
+            );
+        }
+        let sheet = div()
+            .relative()
+            .w(430.0)
+            .h(540.0)
+            .radius(18.0)
+            .bg(paper[i])
+            .border(3.0, ["#5d739f", "#a08a4a", "#4f8a96"][i])
+            .kid(svg(430.0, 540.0, lines).abs(Some(0.0), None, None, Some(0.0)))
+            .kid(
+                col()
+                    .pad(34.0, 34.0)
+                    .gap(14.0)
+                    .kid(icon(icons[i], 62.0, "#c9d6f2"))
+                    .kid(text(names[i]).mono().size(36.0).weight(600).color(TEXT).nowrap()),
+            );
+        p.on(
+            c,
+            v(cs, sn, 0.0),
+            v(-sn, cs, 0.0),
+            430.0,
+            540.0,
+            on * (1.0 - between(t, al + 0.25, al + 0.85)),
+            &sheet,
+        );
+    }
+    // Their lines leave the sheets and fall into place, one under the other.
+    for i in 0..3 {
+        for l in 0..5 {
+            let k = between(t, al + 0.05 * l as f32 + 0.04 * i as f32, al + 0.75 + 0.05 * l as f32);
+            let fade = 1.0 - between(t, al + 0.75, al + 1.15);
+            if k <= 0.0 || fade <= 0.0 {
+                continue;
+            }
+            let (x, y, w) = bar(i, l);
+            let from = SPEC.add(place[i].0.x + x, place[i].0.y + y, place[i].0.z - 10.0);
+            let row_ = (l + i) % 5;
+            let to = SPEC.add(-450.0 + 310.0 * i as f32, -190.0 + 72.0 * row_ as f32, -20.0);
+            let a = from.lerp(to, k).add(0.0, -70.0 * (k * std::f32::consts::PI).sin(), 0.0);
+            let c = if k > 0.7 { GREEN } else { "#9fb4dc" };
+            if let (Some([x1, y1, x2, y2]), Some((_, _, z))) = (p.cam.line(a, a.add(w, 0.0, 0.0)), p.cam.point(a)) {
+                let _ = write!(
+                    p.out,
+                    "<path d=\"M{x1:.1} {y1:.1}L{x2:.1} {y2:.1}\" stroke=\"{c}\" stroke-width=\"{:.1}\" stroke-linecap=\"round\" opacity=\"{fade:.3}\"/>",
+                    16.0 * z
+                );
+            }
+        }
+    }
+    let on = ramp(t, al + 0.45, 0.6);
+    if on > 0.0 {
+        let (at, k, op) = page_pose(cx, t);
+        p.light(at.add(0.0, 0.0, 80.0), 900.0 * k, "#4b608f", 0.4 * on * op);
+        let el = page(cx, t);
+        p.scaled(at, k * (0.96 + 0.04 * on), PAGE.0, PAGE.1, on * op, &el);
+    }
+    // Read by a person and by an agent, the same page.
+    let r = ramp(t, cx.b("readers"), 0.5) * (1.0 - ramp(t, cx.b("empty") - 0.1, 0.4));
+    if r > 0.0 {
+        for (x, color, ic, name) in [(-770.0, BLUE, "user", cx.s.people), (770.0, PURPLE, "cpu-chip", "AI")] {
+            let c = SPEC.add(x, -20.0, -20.0);
+            let edge = SPEC.add(if x < 0.0 { -524.0 } else { 524.0 }, -20.0, -20.0);
+            p.beam(c, c.lerp(edge, r), color, 5.0, r);
+            let tint = if color == PURPLE { PURPLE_TEXT } else { color };
+            let el = centred()
+                .w(210.0)
+                .h(210.0)
+                .circle()
+                .bg(PANEL)
+                .border(5.0, color)
+                .kid(icon(ic, 92.0, tint))
+                .kid(label(name, 40.0, TEXT));
+            p.light(c, 260.0, color, 0.5 * r);
+            p.scaled(c, 0.8 + 0.2 * r, 210.0, 210.0, r, &el);
+        }
+    }
+    // The agent comes to the empty field, leaves it empty, and raises the question instead.
+    let field = SPEC.add(-390.0, 190.0, -30.0);
+    let come = between(t, cx.b("probe") - 0.7, cx.b("probe"));
+    let away = between(t, cx.b("flag") - 0.55, cx.b("flag") + 0.05);
+    let gone = ramp(t, cx.b("answer") - 0.5, 0.4);
+    if come > 0.0 && gone < 1.0 {
+        let c = field
+            .add(420.0 * (1.0 - come), 190.0 * (1.0 - come), 0.0)
+            .lerp(SPEC.add(560.0, 150.0, -30.0), away);
+        p.light(c, 190.0, PURPLE, 0.75 * come * (1.0 - gone));
+        let el = centred()
+            .w(92.0)
+            .h(92.0)
+            .circle()
+            .bg("#1b1030")
+            .border(4.0, PURPLE)
+            .kid(icon("cpu-chip", 54.0, PURPLE_TEXT));
+        p.facing(c, 92.0, 92.0, come * (1.0 - gone), &el);
+        let ping = (t - cx.b("flag")) / 0.7;
+        if (0.0..1.0).contains(&ping) {
+            let c = SPEC.add(420.0, 190.0, -30.0);
+            p.light(c, 260.0, GOLD, 1.0 - ping);
+        }
+    }
+    // A person answers it.
+    let person = between(t, cx.b("answer") - 0.6, cx.b("answer"));
+    if person > 0.0 && t < cx.tm.scene("measure").start + 0.6 {
+        let op = person * (1.0 - ramp(t, cx.tm.scene("measure").start, 0.3));
+        let c = SPEC.add(-610.0 - 130.0 * (1.0 - person), 190.0, -30.0);
+        p.light(c, 230.0, BLUE, 0.7 * op);
+        p.beam(c, SPEC.add(-470.0, 190.0, -30.0), BLUE, 5.0, op);
+        let el = centred()
+            .w(120.0)
+            .h(120.0)
+            .circle()
+            .bg(PANEL)
+            .border(5.0, BLUE)
+            .kid(icon("user", 70.0, BLUE));
+        p.facing(c, 120.0, 120.0, op, &el);
+    }
+}
+
+// ---------------------------------------------------------------- the fitting
+
+const MODULES: [&str; 3] = ["requests/", "approvals/", "web/"];
+
+/// The measuring line's place, left to right.
+fn ruler(cx: &Cx, t: f32) -> f32 {
+    let (a, b) = (cx.b("scan"), cx.b("outline"));
+    if t < b {
+        -850.0 + 1080.0 * ((t - a) / (b - a)).clamp(0.0, 1.0)
+    } else {
+        230.0 + 620.0 * between(t, b - 0.35, b + 1.0)
+    }
+}
+
+/// The repository's modules, and the tiles they become under the team, with the spec beside them.
+fn modules(p: &mut Pen) {
+    let (cx, t) = (p.cx, p.t);
+    let start = cx.tm.scene("measure").start;
+    let line = ruler(cx, t);
+    let down = between(t, cx.b("code") - 0.35, cx.b("code") + 0.6);
+    let gone = team_gone(cx, t);
+    for i in 0..4 {
+        let on = if i < 3 {
+            ramp(t, start + 0.75 + 0.12 * i as f32, 0.6)
+        } else {
+            between(down, 0.4, 0.95)
+        } * gone;
+        if on <= 0.0 {
+            continue;
+        }
+        let tile = v(TILE_X[i], TILE_Y, 0.0);
+        let from = v(-610.0, -150.0 + 176.0 * i as f32, 0.0);
+        let c = if i < 3 { from.lerp(tile, down) } else { tile };
+        let (w, h) = (TILE.0, if i < 3 { 152.0 + (TILE.1 - 152.0) * down } else { TILE.1 });
+        let read = i < 3 && line > -560.0 + 40.0 * i as f32;
+        // The module the work is in: its rules load, the others stay quiet.
+        let load = ramp(t, cx.b("module") + 0.45, 0.4) * (1.0 - ramp(t, cx.b("graph"), 0.3));
+        let mine = i == 1;
+        let quiet = load * (1.0 - ramp(t, cx.b("launch") - 0.3, 0.6));
+        let other = between(t, cx.b("research") - 0.1, cx.b("research") + 0.3)
+            * (1.0 - between(t, cx.b("settle") - 0.1, cx.b("settle") + 0.3));
+        // Out of the way while the hook is the only thing to look at.
+        let aside = between(t, cx.b("launch") - 0.6, cx.b("launch") - 0.1)
+            * (1.0 - between(t, cx.b("read") - 0.4, cx.b("read") + 0.4));
+        let set = if i < 3 { solid(cx, t, tile) } else { 0.0 };
+        let name = if i == 3 {
+            "docs/specs/".to_string()
+        } else if set > 0.5 {
+            format!("{}CLAUDE.md", MODULES[i])
+        } else {
+            MODULES[i].to_string()
+        };
+        let long = line_width(Fam::Mono, 38.0, 600, &name) > w - 44.0;
+        let mut el = col()
+            .w(w)
+            .h(h)
+            .items(AlignItems::CENTER)
+            .justify(JustifyContent::CENTER)
+            .gap(8.0)
+            .radius(16.0)
+            .bg("#111c38")
+            .border(3.0, if read || down > 0.0 || i == 3 { GREEN } else { "#4b608f" })
+            .kid(
+                text(name)
+                    .mono()
+                    .size(if long { 30.0 } else { 38.0 })
+                    .weight(600)
+                    .color(TEXT)
+                    .nowrap(),
+            );
+        if mine && load > 0.0 {
+            el = el.kid(
+                row()
+                    .items(AlignItems::CENTER)
+                    .gap(12.0)
+                    .op(load)
+                    .kid(icon("document-check", 36.0, GREEN))
+                    .kid(label(cx.s.loaded, 32.0, GREEN)),
+            );
+        } else if down < 1.0 && i < 3 {
+            let bars: String = (0..2)
+                .map(|l| {
+                    format!(
+                        "<rect x=\"{}\" y=\"{}\" width=\"{:.0}\" height=\"12\" rx=\"6\" fill=\"{}\" opacity=\"0.85\"/>",
+                        26 * l,
+                        l * 26,
+                        150.0 + 120.0 * hash((i * 5 + l) as u32 + 9),
+                        if read { GREEN } else { "#6f82ab" }
+                    )
+                })
+                .collect();
+            el = el.kid(svg(300.0, 40.0 * (1.0 - down), bars).op(1.0 - (down * 2.0).min(1.0)));
+        }
+        if mine {
+            p.light(c.add(0.0, 0.0, 30.0), 420.0, GREEN, 0.75 * quiet);
+        }
+        p.facing(
+            c,
+            w,
+            h,
+            on * (1.0 - 0.7 * other) * (1.0 - aside) * if mine { 1.0 } else { 1.0 - 0.68 * quiet },
+            &el,
+        );
+    }
+    // What the two things on the table are.
+    let named = ramp(t, start + 0.9, 0.5) * (1.0 - (down * 3.0).min(1.0));
+    for (x, y, name) in [(-610.0, -290.0, cx.s.your_code), (SLOT.x, -240.0, cx.s.the_spec)] {
+        p.facing(
+            v(x, y, 0.0),
+            420.0,
+            60.0,
+            named,
+            &centred().w(420.0).h(60.0).kid(label(name, 44.0, DIM)),
+        );
+    }
+}
+
+/// The measuring line: it reads what is there and leaves the outline of a team behind it.
+fn measure(p: &mut Pen) {
+    let (cx, t) = (p.cx, p.t);
+    let x = ruler(cx, t);
+    let on = ramp(t, cx.b("scan") - 0.2, 0.3) * (1.0 - ramp(t, cx.b("outline") + 1.0, 0.4));
+    if on <= 0.0 {
+        return;
+    }
+    let mut g = format!(
+        "<rect x=\"{:.1}\" y=\"-345\" width=\"190\" height=\"690\" fill=\"url(#wake)\"/><rect x=\"{:.1}\" y=\"-352\" width=\"7\" height=\"704\" rx=\"3.5\" fill=\"{GOLD}\"/>",
+        x - 190.0,
+        x - 3.5
+    );
+    let mut at = -850.0;
+    let mut n = 0;
+    while at <= x {
+        let l = if n % 5 == 0 { 30 } else { 15 };
+        let _ = write!(g, "<path d=\"M{at} -352v{l}\" stroke=\"{GOLD}\" stroke-width=\"4\"/>");
+        at += 34.0;
+        n += 1;
+    }
+    p.light(v(x, 0.0, -10.0), 360.0, GOLD, 0.5 * on);
+    p.in_frame(on, &g);
+}
+
+type Seat = (&'static str, &'static str, &'static str);
+
+/// The seats each purpose gets by default (harness-bootstrap/reference/roster.md, the purpose table).
+fn seats(cx: &Cx, purpose: usize) -> Vec<Seat> {
+    let s = cx.s;
+    let main = (s.main_session.0, s.main_session.1, "command-line");
+    let reviewer = ("reviewer", s.read_only, "eye");
+    let researcher = ("researcher", s.researcher, "magnifying-glass");
+    let checker = ("checker", s.read_only, "document-check");
+    let strategist = ("strategist", s.strategist, "scale");
+    let writer = ("writer", s.writer, "document-text");
+    match purpose {
+        0 => vec![main, reviewer],
+        1 => vec![researcher, checker],
+        2 => vec![strategist, researcher, checker],
+        _ => vec![writer, checker],
+    }
+}
+
+fn seat_x(n: usize, i: usize) -> f32 {
+    if n == 2 {
+        [-270.0, 270.0, 270.0][i]
+    } else {
+        [-520.0, 0.0, 520.0][i]
+    }
+}
+const SEAT: (f32, f32) = (450.0, 226.0);
+
+/// The outline of the team, changing with what the project is for.
+fn fit(p: &mut Pen) {
+    let (cx, t) = (p.cx, p.t);
+    let order = [
+        (cx.b("code"), 0usize),
+        (cx.b("research"), 1),
+        (cx.b("strategy"), 2),
+        (cx.b("docs"), 3),
+        (cx.b("settle"), 0),
+    ];
+    let step = order.iter().rposition(|&(at, _)| t >= at).unwrap_or(0);
+    let (since, purpose) = order[step];
+    let before = if step == 0 { 0 } else { order[step - 1].1 };
+    let now = seats(cx, purpose);
+    // The first outline is the one the measuring line drew.
+    let moved = between(t, cx.b("code") - 0.35, cx.b("code") + 0.6);
+    for (i, &(name, does, ic)) in now.iter().enumerate() {
+        // Every team appears in its own places: a card that slid to them would cross another.
+        let c = v(seat_x(now.len(), i), -10.0, 0.0);
+        let first = v(585.0, -128.0 + 262.0 * i as f32, 0.0);
+        let c = first.lerp(c, moved);
+        let shown = if step == 0 {
+            ramp(t, cx.b("outline") + 0.25 + 0.2 * i as f32, 0.5)
+        } else if now.len() == seats(cx, before).len() && name == seats(cx, before)[i].0 {
+            1.0
+        } else {
+            ramp(t, since + 0.03, 0.22)
+        };
+        let size = if name.is_ascii() { 46.0 } else { 44.0 };
+        p.part(
+            c,
+            SEAT.0,
+            SEAT.1,
+            PURPLE,
+            0.0,
+            shown,
+            seat(name, does, ic, PURPLE, size),
+        );
+        if step > 0 {
+            p.light(c, 330.0, PURPLE, 0.45 * (1.0 - ramp(t, since, 0.6)));
+        }
+    }
+    let tabs = ramp(t, cx.b("code") + 0.05, 0.4);
+    let el = row()
+        .w(1600.0)
+        .h(120.0)
+        .items(AlignItems::CENTER)
+        .justify(JustifyContent::CENTER)
+        .gap(34.0)
+        .kids(cx.s.purposes.iter().enumerate().map(|(i, name)| {
+            let on = i == purpose;
+            col()
+                .items(AlignItems::CENTER)
+                .gap(8.0)
+                .pad(0.0, 18.0)
+                .kid(
+                    text(*name)
+                        .size(62.0)
+                        .weight(700)
+                        .color(if on { TEXT } else { "#6b7ca3" })
+                        .nowrap(),
+                )
+                .kid(
+                    div()
+                        .w(96.0)
+                        .h(7.0)
+                        .radius(3.5)
+                        .bg(if on { GOLD } else { "rgba(0,0,0,0)" }),
+                )
+        }));
+    p.facing(v(0.0, -262.0, 0.0), 1600.0, 120.0, tabs, &el);
+}
+
+// ---------------------------------------------------------------- the harness at work
+
+/// How much of what is inside the frame is there: it makes room for the app's own picture of the
+/// harness, comes back for the last look, and leaves the frame to the name.
+fn team_gone(cx: &Cx, t: f32) -> f32 {
+    let app = app_seen(cx, t);
+    (1.0 - app) * (1.0 - ramp(t, cx.b("title") - 0.3, 0.45))
+}
+fn app_seen(cx: &Cx, t: f32) -> f32 {
+    between(t, cx.b("graph") + 0.15, cx.b("graph") + 0.75) * (1.0 - between(t, cx.b("back") + 0.1, cx.b("back") + 0.8))
+}
+
+/// The straps inside the frame, from the parts to the seats: in frame units.
+fn straps() -> [Path; 6] {
+    [
+        // rules to the main session
+        map(&[(PLATE_X[0], -351.0), (PLATE_X[0], LANE - 113.0)]),
+        // the hooks hang over the lane every command takes
+        map(&[(0.0, -351.0), (0.0, COMMAND_Y - 60.0)]),
+        // the board to the person
+        map(&[
+            (PLATE_X[2], -351.0),
+            (PLATE_X[2], -270.0),
+            (HUMAN.x, -200.0),
+            (HUMAN.x, LANE - 113.0),
+        ]),
+        // the work: main session, reviewer, person
+        map(&[(MAIN.x + 200.0, LANE), (REVIEWER.x - 180.0, LANE)]),
+        map(&[(REVIEWER.x + 180.0, LANE), (HUMAN.x - 135.0, LANE)]),
+        // the main session to the module it works in
+        map(&[
+            (MAIN.x, LANE + 113.0),
+            (MAIN.x, 142.0),
+            (MAIN.x + 40.0, 182.0),
+            (TILE_X[1] - 40.0, 182.0),
+            (TILE_X[1], 210.0),
+            (TILE_X[1], TILE_Y - TILE.1 / 2.0),
+        ]),
+    ]
+}
+
+fn harness(p: &mut Pen) {
+    let (cx, t) = (p.cx, p.t);
+    let gone = team_gone(cx, t);
+    let ended = ramp(t, cx.b("title") - 0.3, 0.45);
+    let enter = between(t, cx.tm.scene("parts").start - 0.1, cx.tm.scene("parts").start + 0.9);
+    // Straps first: they lie under the parts.
+    let paths = straps();
+    let wired = between(t, cx.b("board") + 0.3, cx.b("board") + 1.1);
+    let set = solid(cx, t, v(0.0, 200.0, 0.0));
+    let mut g = String::new();
+    for path in &paths {
+        let d = path.part(0.0, wired);
+        if set < 1.0 && !d.is_empty() {
+            let _ = write!(
+                g,
+                "<path d=\"{d}\" fill=\"none\" stroke=\"{GOLD}\" stroke-width=\"4\" stroke-dasharray=\"14 12\" opacity=\"{:.3}\"/>",
+                0.45 * (1.0 - set)
+            );
+        }
+        g += &strap(&d, 7.0, set, false);
+    }
+    // Work running through them, from the first moment it may.
+    if t > cx.b("work") {
+        let s = t - cx.b("work");
+        let calm = 1.0 - 0.75 * ramp(t, cx.b("read") - 0.2, 0.6) * (1.0 - ramp(t, cx.b("back"), 0.6));
+        for (i, (path, every, off)) in [
+            (&paths[2], 2.6, 0.0),
+            (&paths[0], 2.6, 0.7),
+            (&paths[5], 1.9, 0.9),
+            (&paths[3], 2.2, 1.3),
+            (&paths[4], 2.2, 2.0),
+            (&paths[1], 3.4, 0.4),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let s = s - off;
+            if s > 0.0 {
+                let k = (s % every) / 0.95;
+                let o = if i == 2 || i == 1 { 1.0 } else { calm };
+                g += &runner(path, k, 0.35, 7.0, o);
+            }
+        }
+        // The rules of one module, on their way to it.
+        let k = (t - cx.b("module")) / 0.5;
+        g += &runner(&paths[5], k, 0.5, 12.0, 1.0);
+    }
+    p.in_frame(gone, &g);
+
+    // The parts, clicked into the top of the frame.
+    let icons = ["document-text", "shield-check", "list-bullet"];
+    let where_ = [".claude/rules/", ".claude/hooks/", "docs/tasks/master-plan.md"];
+    for i in 0..3 {
+        let at = cx.b(["rules", "hooks", "board"][i]);
+        let k = ramp(t, at - 0.28, 0.42);
+        if k <= 0.0 || ended >= 1.0 {
+            continue;
+        }
+        let home = v(PLATE_X[i], -FRAME.1 / 2.0, -12.0);
+        let c = home.add(0.0, -330.0 * (1.0 - k), 0.0);
+        // The hook that refuses shows it, and only then is anything red.
+        let hot = if i == 1 {
+            ramp(t, cx.b("hit"), 0.08) * (1.0 - between(t, cx.b("hit") + 1.5, cx.b("hit") + 2.0))
+        } else {
+            0.0
+        };
+        let color = if hot > 0.5 { RED } else { GREEN };
+        let content = row()
+            .items(AlignItems::CENTER)
+            .justify(JustifyContent::CENTER)
+            .gap(22.0)
+            .kid(icon(icons[i], 66.0, color).no_shrink())
+            .kid(
+                col().kid(label(cx.s.parts[i], 44.0, TEXT)).kid(
+                    text(where_[i])
+                        .mono()
+                        .size(if i == 2 { 25.0 } else { 30.0 })
+                        .color(DIM)
+                        .nowrap(),
+                ),
+            );
+        p.part(
+            c,
+            PLATE.0,
+            PLATE.1,
+            color,
+            solid(cx, t, home),
+            k * (1.0 - ended),
+            content,
+        );
+        let click = (t - at) / 0.5;
+        if (0.0..1.0).contains(&click) {
+            p.light(home, 420.0, GOLD, 0.9 * (1.0 - click));
+        }
+    }
+
+    // The seats.
+    let seat_at = |i: usize| v(seat_x(2, i), -10.0, 0.0).lerp([MAIN, REVIEWER][i], enter);
+    for i in 0..2 {
+        let (name, does, ic) = seats(cx, 0)[i];
+        let c = seat_at(i);
+        let w = SEAT.0 + ([400.0, 360.0][i] - SEAT.0) * enter;
+        let busy = if i == 1 {
+            ramp(t, cx.b("read"), 0.4) * (1.0 - ramp(t, cx.b("merge"), 0.5))
+        } else {
+            0.0
+        };
+        p.light(c, 420.0, PURPLE, 0.45 * busy * gone);
+        let mut el = seat(name, does, ic, PURPLE, if name.is_ascii() { 44.0 } else { 42.0 }).relative();
+        if i == 1 {
+            let ok = ramp(t, cx.b("passed"), 0.35) * (1.0 - ramp(t, cx.b("graph"), 0.3));
+            el = el.kid(
+                tick(62.0, ok, GREEN)
+                    .abs(Some(18.0), Some(18.0), None, None)
+                    .op(ok.min(1.0)),
+            );
+        }
+        p.part(c, w, SEAT.1, PURPLE, solid(cx, t, c), gone, el);
+    }
+    // The person is not a part of the harness, so is never an outline.
+    let person = ramp(t, cx.b("plan") + 0.1, 0.6);
+    if person > 0.0 {
+        p.slab(
+            HUMAN.add(160.0 * (1.0 - person), 0.0, 0.0),
+            270.0,
+            SEAT.1,
+            BLUE,
+            person * gone,
+            seat(cx.s.you, cx.s.you_decide, "user", BLUE, 44.0),
+        );
+    }
+}
+
+/// Tall enough for every file the approval lets the harness write: the plan leaves none out.
+const PLAN_H: f32 = 750.0;
+
+/// The plan, and the one press that lets it be written.
+fn plan(p: &mut Pen) {
+    let (cx, t) = (p.cx, p.t);
+    let shown = ramp(t, cx.b("plan"), 0.6) * (1.0 - between(t, cx.b("approve") + 0.35, cx.b("approve") + 0.85));
+    if shown <= 0.0 {
+        return;
+    }
+    let _ = write!(
+        p.out,
+        "<rect width=\"1920\" height=\"1080\" fill=\"{NIGHT}\" opacity=\"{:.3}\"/>",
+        0.55 * shown
+    );
+    let ok = t >= cx.b("approve");
+    let press = if (0.0..0.2).contains(&(t - cx.b("approve"))) {
+        0.95
+    } else {
+        1.0
+    };
+    let mut card = col()
+        .w(760.0)
+        .h(PLAN_H)
+        .pad(if cx.ja() { 24.0 } else { 28.0 }, 46.0)
+        .gap(if cx.ja() { 8.0 } else { 12.0 })
+        .kid(label(cx.s.plan, 54.0, TEXT));
+    for (i, path) in [
+        "reviewer",
+        ".claude/rules/",
+        ".claude/hooks/",
+        "docs/tasks/master-plan.md",
+        "requests/CLAUDE.md",
+        "approvals/CLAUDE.md",
+        "web/CLAUDE.md",
+    ]
+    .iter()
+    .enumerate()
+    {
+        card = card.kid(
+            row()
+                .gap(20.0)
+                .items(AlignItems::CENTER)
+                .enter(t, cx.b("plan") + 0.3 + 0.11 * i as f32, 0.35, 14.0)
+                .kid(text("+").mono().size(40.0).weight(700).color(GREEN))
+                .kid(text(*path).mono().size(38.0).color(TEXT).nowrap()),
+        );
+    }
+    // Offered, never assumed.
+    card = card.kid(
+        row()
+            .gap(18.0)
+            .items(AlignItems::CENTER)
+            .enter(t, cx.b("plan") + 1.2, 0.35, 14.0)
+            .kid(div().w(34.0).h(34.0).radius(7.0).border(3.5, DIM).no_shrink())
+            .kid(text(cx.s.team_pack).size(38.0).color(DIM).nowrap())
+            .kid(
+                text(cx.s.optional)
+                    .size(30.0)
+                    .color(DIM)
+                    .pad(3.0, 16.0)
+                    .radius(9.0)
+                    .border(2.0, "#4b608f")
+                    .nowrap(),
+            ),
+    );
+    card = card.kid(
+        row()
+            .mt_auto()
+            .h(92.0)
+            .no_shrink()
+            .items(AlignItems::CENTER)
+            .justify(JustifyContent::CENTER)
+            .gap(18.0)
+            .radius(16.0)
+            .bg(if ok { BLUE } else { "rgba(168,218,220,0.14)" })
+            .border(3.0, BLUE)
+            .pct_scale(0.0, press)
+            .kid(icon(
+                if ok { "check-circle" } else { "user" },
+                52.0,
+                if ok { BG } else { BLUE },
+            ))
+            .kid(label(
+                if ok { cx.s.approved } else { cx.s.approve },
+                48.0,
+                if ok { BG } else { BLUE },
+            )),
+    );
+    let c = v(-90.0, -12.0 + 50.0 * (1.0 - ramp(t, cx.b("plan"), 0.6)), -240.0);
+    p.slab(c, 760.0, PLAN_H, BLUE, shown, card);
+    let since = t - cx.b("approve");
+    if since > 0.0 {
+        p.light(
+            c.add(0.0, 270.0, -10.0),
+            700.0,
+            BLUE,
+            0.9 * (1.0 - ramp(since, 0.0, 0.9)),
+        );
+    }
+}
+
+/// The approval as it travels out over the parts it lets be written.
+fn approval(p: &mut Pen) {
+    let since = p.t - p.cx.b("approve") - 0.12;
+    if !(0.0..1.1).contains(&since) {
+        return;
+    }
+    let k = since / 1.1;
+    let body: String = [0.0f32, 0.1]
+        .iter()
+        .map(|d| {
+            format!(
+                "<ellipse cx=\"0\" cy=\"0\" rx=\"{:.1}\" ry=\"{:.1}\" fill=\"none\" stroke=\"{BLUE}\" stroke-width=\"{:.1}\" opacity=\"{:.3}\"/>",
+                1500.0 * (k - d).max(0.0),
+                1000.0 * (k - d).max(0.0),
+                10.0 * (1.0 - k) + 2.0,
+                0.7 * (1.0 - k)
+            )
+        })
+        .collect();
+    p.in_frame(1.0, &body);
+}
 
 // With --force last the settings.json deny rule, a literal prefix, does not match: this is exactly
 // the push that only the hook stops (README.md, the layers table).
 const COMMAND: &str = "git push origin main --force";
 
-fn stop(p: &mut Pen) {
+/// The command that is refused: a side lane, one short knock, while the work below goes on.
+fn refused(p: &mut Pen) {
     let (cx, t) = (p.cx, p.t);
-    let hit = cx.b("hit");
+    let (hit, launch) = (cx.b("hit"), cx.b("launch"));
+    let out = between(t, hit + 1.5, hit + 2.0);
+    if t < launch || out >= 1.0 {
+        return;
+    }
+    let here = 1.0 - out;
+    let w = line_width(Fam::Mono, 42.0, 600, COMMAND).ceil() + 60.0;
+    let k = ((t - launch) / (hit - launch)).clamp(0.0, 1.0);
     let since = t - hit;
-    let struck = ramp(t, hit, 0.12);
-
-    // main, on the far side: the branch the push was for, untouched.
-    let main_at = |i: f32| v(330.0 + i * 170.0, GATE.y, 0.0);
-    let far = 1.0 - between(t, cx.b("hook") - 0.2, cx.b("hook") + 0.6);
-    p.beam(main_at(0.0), main_at(4.0), GREEN, 5.0, 0.75 * far);
-    for i in 0..5 {
-        let c = main_at(i as f32);
-        p.light(c, 60.0, GREEN, 0.7 * far);
-        p.raw(
-            c,
-            X,
-            44.0,
-            44.0,
-            far,
-            &format!("<circle cx=\"22\" cy=\"22\" r=\"17\" fill=\"{BG}\" stroke=\"{GREEN}\" stroke-width=\"6\"/>"),
-        );
-    }
-    p.facing(
-        main_at(2.0).add(0.0, -92.0, 0.0),
-        300.0,
-        90.0,
-        far,
-        &centred()
-            .w(300.0)
-            .h(90.0)
-            .kid(text("main").mono().size(64.0).weight(600).color(GREEN)),
-    );
-
-    // The prompt that said no: a sheet of light the command went straight through.
-    let seen = ramp(t, cx.b("reveal") + 0.2, 0.9).max(0.25 * (t < hit) as u8 as f32);
-    let passed = ramp(t, cx.b("pass"), 0.8);
-    if seen > 0.0 {
-        let (w, h) = (1120.0, 640.0);
-        p.light(PROMPT, 620.0, BLUE, 0.16 * seen);
-        // The trail goes in one side and comes out of the other.
-        let rings: String = [0.0f32, 0.28, 0.56]
-            .iter()
-            .map(|d| {
-                let k = ((passed - d) / 0.44).clamp(0.0, 1.0);
-                format!(
-                    "<circle cx=\"{}\" cy=\"{}\" r=\"{:.1}\" fill=\"none\" stroke=\"{PURPLE_TEXT}\" stroke-width=\"4\" opacity=\"{:.3}\"/>",
-                    w / 2.0,
-                    h / 2.0 + 0.0,
-                    40.0 + 230.0 * k,
-                    if k > 0.0 { 0.75 * (1.0 - k) } else { 0.0 }
-                )
-            })
-            .collect();
-        let sheet = col()
-            .relative()
-            .w(w)
-            .h(h)
-            .radius(26.0)
-            .bg("rgba(168,218,220,0.07)")
-            .border(3.0, "rgba(168,218,220,0.55)")
-            .dashed()
-            .pad(44.0, 54.0)
-            .gap(20.0)
-            .kid(
-                row()
-                    .items(AlignItems::CENTER)
-                    .gap(20.0)
-                    .kid(icon("chat-bubble-left-ellipsis", 58.0, BLUE))
-                    .kid(text("AGENTS.md").mono().size(46.0).color(BLUE).nowrap()),
-            )
-            .kid(label(cx.s.prompt_rule, if cx.ja() { 66.0 } else { 74.0 }, TEXT))
-            .kid(row().mt_auto().kid(label(cx.s.request, 62.0, BLUE).op(passed)));
-        p.on(PROMPT, ACROSS, Y, w, h, seen, &sheet);
-        p.raw(PROMPT, ACROSS, w, h, seen, &(rings + &format!("<ellipse cx=\"{}\" cy=\"{}\" rx=\"44\" ry=\"44\" fill=\"{BG}\" stroke=\"{PURPLE_TEXT}\" stroke-width=\"5\"/>", w / 2.0, h / 2.0)));
-    }
-
-    // The trail of the command, from far away to where it was stopped.
-    let head = command_x(cx, t);
-    let text_w = line_width(Fam::Mono, 76.0, 600, COMMAND) + 90.0;
-    let tail = head - text_w;
-    let calm = 1.0 - 0.45 * ramp(t, hit + 0.2, 1.0);
-    p.beam(
-        v(tail - 4200.0, GATE.y, 0.0),
-        v(tail, GATE.y, 0.0),
-        PURPLE,
-        6.0,
-        0.9 * calm,
-    );
-    // Speed: streaks that the camera overtakes, gone the moment it stops.
-    let speed = if t < hit { 1.0 } else { (1.0 - since * 5.0).max(0.0) };
-    if speed > 0.0 {
-        for n in 0..46u32 {
-            let (y, z) = (-640.0 + 1020.0 * hash(n * 3 + 7), -900.0 + 2000.0 * hash(n * 3 + 8));
-            let x = head - 2300.0 + 3800.0 * hash(n * 3 + 9);
-            let l = 260.0 + 520.0 * hash(n * 3 + 10);
-            let c = if n % 4 == 0 { BLUE } else { PURPLE_TEXT };
-            p.beam(v(x - l, y, z), v(x, y, z), c, 1.8, 0.42 * speed);
-        }
-    }
-
-    // The gate. Before the blow it is only a line on the floor; the blow is what shows it.
-    let (gw, gh) = (900.0, 760.0);
-    let g = 0.22 + 0.78 * struck;
-    let flash = if since >= 0.0 { (-3.2 * since).exp() } else { 0.0 };
-    p.light(GATE, 760.0 + 900.0 * flash, RED, (0.20 + 0.9 * flash) * g);
-    let mut field = String::new();
-    // A field of bars, brightest where it was struck.
-    for i in 0..19 {
-        let y = i as f32 * gh / 18.0;
-        let d = ((y - gh / 2.0).abs() / (gh / 2.0)).powf(1.3);
-        let wave = if since > 0.0 {
-            (1.0 - ((since * 1.6 - d).abs() * 3.5).min(1.0)) * (1.0 - since * 0.5).max(0.0)
-        } else {
-            0.0
-        };
-        let _ = write!(
-            field,
-            "<rect x=\"14\" y=\"{:.1}\" width=\"{}\" height=\"{:.1}\" rx=\"3\" fill=\"{RED}\" opacity=\"{:.3}\"/>",
-            y - 4.0,
-            gw - 28.0,
-            8.0 + 10.0 * wave,
-            (0.12 + 0.18 * (1.0 - d) + 0.7 * wave).min(1.0) * g
-        );
-    }
-    let _ = write!(
-        field,
-        "<rect x=\"4\" y=\"-10\" width=\"{}\" height=\"{}\" rx=\"22\" fill=\"rgba(229,56,59,0.10)\" stroke=\"{RED}\" stroke-width=\"8\" opacity=\"{g:.3}\"/>",
-        gw - 8.0,
-        gh + 20.0
-    );
-    for d in [0.0f32, 0.14, 0.3] {
-        let k = ((since - d) / 0.75).clamp(0.0, 1.0);
-        if k > 0.0 && k < 1.0 {
-            let _ = write!(
-                field,
-                "<circle cx=\"{}\" cy=\"{}\" r=\"{:.1}\" fill=\"none\" stroke=\"#ffb3b5\" stroke-width=\"{:.1}\" opacity=\"{:.3}\"/>",
-                gw / 2.0,
-                gh / 2.0,
-                30.0 + 620.0 * ramp(k, 0.0, 1.0),
-                16.0 * (1.0 - k) + 2.0,
-                (1.0 - k) * 0.85
-            );
-        }
-    }
-    p.raw(GATE, ACROSS, gw, gh, 1.0, &field);
-
-    // The command itself.
-    let el = row()
-        .w(text_w)
-        .h(132.0)
-        .items(AlignItems::CENTER)
-        .justify(JustifyContent::CENTER)
-        .radius(18.0)
+    let stop = -26.0;
+    let right = if since < 0.0 {
+        stop - 90.0 * (1.0 - k * k)
+    } else {
+        stop - 26.0 * ramp(t, hit, 0.35)
+    };
+    let struck = ramp(t, hit, 0.1);
+    let c = v(right - w / 2.0, COMMAND_Y, -20.0);
+    let el = centred()
+        .w(w)
+        .h(92.0)
+        .radius(16.0)
         .bg("#1b1030")
-        .border(4.0, if struck > 0.5 { RED } else { PURPLE })
-        .kid(text(COMMAND).mono().size(76.0).weight(600).color(TEXT).nowrap());
-    let c = v(head - text_w / 2.0, GATE.y, 0.0);
-    p.light(c, 760.0, PURPLE, 0.34 * calm * (1.0 - ramp(t, cx.b("hook"), 0.6)));
+        .border(4.0, if since >= 0.0 { RED } else { PURPLE })
+        .kid(text(COMMAND).mono().size(42.0).weight(600).color(TEXT).nowrap());
     p.facing(
         c,
-        text_w,
-        132.0,
-        1.0 - between(t, cx.b("hook") - 0.1, cx.b("hook") + 0.6),
+        w,
+        92.0,
+        ramp(t, launch, 0.25) * here * (1.0 - 0.45 * ramp(t, hit + 0.5, 0.6)),
         &el,
     );
-
-    // Sparks, thrown back the way it came.
-    if (0.0..1.3).contains(&since) {
-        for n in 0..70u32 {
-            let life = 0.45 + 0.8 * hash(n * 7 + 100);
-            let k = since / life;
-            if k >= 1.0 {
-                continue;
-            }
-            let (a, up) = (hash(n * 7 + 101) * std::f32::consts::TAU, hash(n * 7 + 102));
-            let sp = 500.0 + 1500.0 * hash(n * 7 + 103);
-            let at = |s: f32| {
-                v(
-                    GATE.x - 20.0 - sp * (0.25 + 0.6 * up) * s,
-                    GATE.y + a.sin() * sp * 0.6 * s + 900.0 * s * s,
-                    a.cos() * sp * 0.6 * s,
-                )
-            };
-            p.beam(
-                at((since - 0.05).max(0.0)),
-                at(since),
-                if n % 3 == 0 { "#ffffff" } else { "#ff8a8c" },
-                3.2,
-                1.0 - k,
-            );
-        }
+    if since < 0.0 {
+        return;
     }
-
-    // BLOCKED: stamped in front of the gate.
-    let stamp = ramp(t, hit + 0.10, 0.28);
-    let fade = 1.0 - between(t, cx.b("reveal"), cx.b("reveal") + 0.7);
-    if stamp > 0.0 && fade > 0.0 {
-        let k = 1.18 - 0.18 * stamp;
-        let (w, h) = (1300.0, 240.0);
-        let el = centred().w(w).h(h).kid(
+    // What comes down from the hooks.
+    let flash = (-5.0 * since).exp();
+    p.light(
+        v(0.0, COMMAND_Y, -30.0),
+        300.0 + 260.0 * flash,
+        RED,
+        (0.3 + 0.7 * flash) * here,
+    );
+    let mut g = format!(
+        "<rect x=\"-11\" y=\"-351\" width=\"22\" height=\"{:.1}\" rx=\"9\" fill=\"{RED}\"/>",
+        160.0 * struck
+    );
+    let ring = since / 0.55;
+    if ring < 1.0 {
+        let _ = write!(
+            g,
+            "<circle cx=\"0\" cy=\"{COMMAND_Y}\" r=\"{:.1}\" fill=\"none\" stroke=\"#ffb3b5\" stroke-width=\"{:.1}\" opacity=\"{:.3}\"/>",
+            20.0 + 150.0 * ramp(ring, 0.0, 1.0),
+            9.0 * (1.0 - ring) + 1.0,
+            1.0 - ring
+        );
+    }
+    p.in_frame(here, &g);
+    let stamp = ramp(t, hit + 0.06, 0.25);
+    let el = col()
+        .w(560.0)
+        .h(150.0)
+        .justify(JustifyContent::CENTER)
+        .gap(2.0)
+        .kid(
             text(cx.s.blocked)
-                .size(if cx.ja() { 190.0 } else { 176.0 })
+                .size(66.0)
+                .lh(1.1)
                 .weight(800)
-                .ls(6.0)
+                .ls(3.0)
                 .color("#ff5a5d")
                 .nowrap(),
-        );
-        p.on(
-            v(-760.0, -306.0, -60.0),
-            v(k, 0.0, 0.0),
-            v(0.0, k, 0.0),
-            w,
-            h,
-            stamp * fade,
-            &el,
+        )
+        .kid(text("guard-destructive.sh").mono().size(34.0).color("#ffb3b5").nowrap());
+    p.scaled(
+        v(320.0, COMMAND_Y + 2.0, -20.0),
+        1.12 - 0.12 * stamp,
+        560.0,
+        150.0,
+        stamp * here,
+        &el,
+    );
+}
+
+const DIFF_LINES: [(&str, bool); 4] = [
+    ("def reject(req, reason):", false),
+    ("  if not reason:", true),
+    ("    raise ReasonRequired()", true),
+    ("  req.status = \"Rejected\"", false),
+];
+
+/// The change: read line by line without a mark being made on it, then merged by a person.
+fn change(p: &mut Pen) {
+    let (cx, t) = (p.cx, p.t);
+    let on = between(t, cx.b("read") - 0.35, cx.b("read") + 0.35);
+    let gone = 1.0 - ramp(t, cx.b("graph") - 0.05, 0.4);
+    if on <= 0.0 || gone <= 0.0 {
+        return;
+    }
+    let merged = cx.b("merge");
+    // main, outside the frame: the way out is open once a person opens it.
+    let far = between(t, cx.b("passed") + 0.1, merged) * gone;
+    const TIP: (f32, f32) = (1480.0, -215.0);
+    if far > 0.0 {
+        let tip = v(TIP.0 - 100.0, TIP.1, 0.0);
+        p.beam(v(960.0, TIP.1, 0.0), tip, GREEN, 6.0, 0.8 * far);
+        p.facing(
+            v(1165.0, TIP.1 - 95.0, 0.0),
+            300.0,
+            90.0,
+            far,
+            &centred()
+                .w(300.0)
+                .h(90.0)
+                .kid(text("main").mono().size(64.0).weight(700).color(GREEN)),
         );
     }
-
-    // What stopped it: the hook, by name, with the reason it gives.
-    let named = ramp(t, cx.b("hook") + 0.5, 0.6);
-    if named > 0.0 {
-        let exit = ramp(t, cx.b("exit"), 0.35);
-        let el = col()
-            .w(840.0)
-            .h(430.0)
-            .pad(40.0, 48.0)
-            .gap(18.0)
-            .radius(20.0)
-            .bg("rgba(16,10,14,0.94)")
-            .border(4.0, RED)
+    let go = between(t, merged + 0.12, merged + 1.0);
+    let arrived = ramp(t, merged + 0.92, 0.4);
+    if go > 0.0 {
+        let way = map(&[
+            (HUMAN.x + 135.0, LANE),
+            (1190.0, LANE),
+            (1190.0 + LANE - TIP.1, TIP.1),
+            TIP,
+        ]);
+        let g = strap(&way.part(0.0, go), 9.0, 1.0, false) + &runner(&way, go, 0.4, 13.0, 1.0 - arrived);
+        p.in_frame(gone, &g);
+        // The change lands, and the whole of main lights up: this is the bright moment of the story.
+        if arrived > 0.0 {
+            let from = v(TIP.0, TIP.1, 0.0);
+            p.beam(from, from.lerp(v(960.0, TIP.1, 0.0), arrived), GOLD, 11.0, gone);
+        }
+        p.light(
+            v(TIP.0, TIP.1, 0.0),
+            1100.0 * arrived.max(0.01),
+            GOLD,
+            0.85 * arrived * (1.0 - 0.6 * ramp(t, merged + 1.2, 0.9)) * gone,
+        );
+    }
+    for (x, new) in [(1060.0, false), (1270.0, false), (TIP.0, true)] {
+        let o = if new { arrived } else { far };
+        p.raw(
+            v(x, TIP.1, -4.0),
+            X,
+            120.0,
+            120.0,
+            o * gone,
+            &format!(
+                "<circle cx=\"60\" cy=\"60\" r=\"{}\" fill=\"{}\" stroke=\"{}\" stroke-width=\"8\"/>",
+                if new { 50 } else { 24 },
+                if new { GOLD } else { BG },
+                if new { "#fff3cf" } else { GREEN }
+            ),
+        );
+    }
+    // The diff.
+    let done = ramp(t, cx.b("passed"), 0.35);
+    let sweep = ((t - cx.b("read") - 0.35) / (cx.b("passed") - cx.b("read") - 0.45)).clamp(0.0, 1.0);
+    let mut el = col().w(490.0).h(300.0).pad(20.0, 22.0).gap(8.0).kid(
+        row()
+            .items(AlignItems::CENTER)
+            .gap(16.0)
+            .mb(6.0)
             .kid(
-                row()
-                    .items(AlignItems::CENTER)
-                    .gap(20.0)
-                    .kid(icon("shield-check", 72.0, RED))
-                    .kid(
-                        text("guard-destructive")
-                            .mono()
-                            .size(60.0)
-                            .weight(600)
-                            .color(TEXT)
-                            .nowrap(),
-                    ),
-            )
-            .kid(text(cx.s.before).size(48.0).color(DIM).nowrap())
-            .kid(
-                text(cx.s.reason)
-                    .size(if cx.ja() { 42.0 } else { 38.0 })
-                    .color("#ff9c9e")
+                text("FR-01")
+                    .mono()
+                    .size(28.0)
+                    .weight(700)
+                    .color(BG)
+                    .pad(3.0, 13.0)
+                    .radius(8.0)
+                    .bg(GREEN)
                     .nowrap(),
             )
-            .kid(
-                row()
-                    .mt_auto()
-                    .items(AlignItems::CENTER)
-                    .gap(24.0)
-                    .op(exit)
-                    .kid(text("exit 2").mono().size(60.0).weight(600).color("#ff5a5d").nowrap())
-                    .kid(
-                        text(cx.s.blocked)
-                            .size(44.0)
-                            .weight(700)
-                            .color(TEXT)
-                            .pad(6.0, 24.0)
-                            .radius(10.0)
-                            .bg(RED)
-                            .nowrap(),
-                    ),
-            );
-        p.on(GATE.add(-30.0, -170.0, 0.0), ACROSS, Y, 840.0, 430.0, named, &el);
+            .kid(text("approvals/reject.py").mono().size(26.0).color(DIM).nowrap()),
+    );
+    for (i, (line, new)) in DIFF_LINES.into_iter().enumerate() {
+        let lit = sweep * 4.4 > i as f32;
+        el = el.kid(
+            row()
+                .h(45.0)
+                .items(AlignItems::CENTER)
+                .radius(8.0)
+                .pad(0.0, 10.0)
+                .bg(if new { "rgba(82,183,136,0.20)" } else { "rgba(0,0,0,0)" })
+                .kid(
+                    text(format!("{}{line}", if new { "+" } else { "\u{a0}" }).replace(' ', "\u{a0}"))
+                        .mono()
+                        .size(26.0)
+                        .color(if lit { TEXT } else { "#8794b3" })
+                        .nowrap(),
+                ),
+        );
+    }
+    let c = MAIN.lerp(DIFF, on).add(0.0, 0.0, -30.0);
+    let op = on * gone;
+    p.slab(c, 490.0, 300.0, if done > 0.5 { GREEN } else { PURPLE }, op, el);
+    if sweep > 0.0 && sweep < 1.0 {
+        let y = -80.0 + 215.0 * sweep;
+        let a = c.add(-236.0, y, -8.0);
+        p.beam(a, c.add(236.0, y, -8.0), PURPLE_TEXT, 4.0, op);
+        p.beam(
+            c.add(240.0, y, -8.0),
+            REVIEWER.add(-176.0, 0.0, -8.0),
+            PURPLE_TEXT,
+            3.0,
+            0.7 * op,
+        );
+    }
+    // The press that merges.
+    let ask = between(t, cx.b("passed") + 0.15, cx.b("passed") + 0.6);
+    let pressed = t >= merged;
+    let scale = if (0.0..0.2).contains(&(t - merged)) { 0.95 } else { 1.0 };
+    let el = row()
+        .w(290.0)
+        .h(88.0)
+        .items(AlignItems::CENTER)
+        .justify(JustifyContent::CENTER)
+        .gap(14.0)
+        .radius(16.0)
+        .bg(if pressed { BLUE } else { "#17304a" })
+        .border(4.0, BLUE)
+        .kid(icon(
+            if pressed { "check-circle" } else { "arrows-right-left" },
+            44.0,
+            if pressed { BG } else { BLUE },
+        ))
+        .kid(label(
+            if pressed { cx.s.merged } else { cx.s.merge },
+            40.0,
+            if pressed { BG } else { BLUE },
+        ));
+    let b = HUMAN.add(0.0, 168.0, -40.0);
+    p.light(
+        b,
+        380.0,
+        BLUE,
+        (0.25 + 0.75 * (-3.0 * (t - merged).abs()).exp()) * ask * gone,
+    );
+    p.scaled(b, scale, 290.0, 88.0, ask * gone, &el);
+}
+
+/// The harness as the desktop app draws it, for a moment, inside the frame.
+fn app_window(p: &mut Pen) {
+    let (cx, t) = (p.cx, p.t);
+    let on = app_seen(cx, t);
+    if on > 0.0 {
+        let page = app::harness(&cx.s.app, t, 1390.0, 660.0, cx.b("graph") + 0.4);
+        p.scaled(v(0.0, 28.0, -10.0), 1.08, 1390.0, 660.0, on, &page);
     }
 }
 
-// ---------------------------------------------------------------- 2. the build
+// ---------------------------------------------------------------- the end card
 
-const PART_COLOR: [&str; 3] = [GREEN, RED, PURPLE];
-const PART_ICON: [&str; 3] = ["document-text", "shield-check", "eye"];
-const PART_PATH: [&str; 3] = [".claude/rules/", ".claude/hooks/", ".claude/agents/"];
+/// The frame opened out around the name: its size, and its centre, in world units.
+const END_FRAME: (f32, f32) = (2560.0, 1240.0);
+const END_AT: (f32, f32) = (-430.0, 70.0);
 
-fn build(p: &mut Pen) {
+fn end(p: &mut Pen) {
     let (cx, t) = (p.cx, p.t);
-    let at = BUILD;
-    // Your code: a stack of files, read one after another by a sheet of green light.
-    let scan = ((t - cx.b("scan")) / (cx.b("plan") - cx.b("scan") + 0.5)).clamp(0.0, 1.0);
-    let (fw, fh) = (330.0, 420.0);
-    for i in (0..5).rev() {
-        let c = at.add(-640.0 + i as f32 * 26.0, 52.0 - i as f32 * 14.0, i as f32 * 90.0);
-        let read = ((scan * 5.0) - i as f32).clamp(0.0, 1.0);
-        let mut code = String::new();
-        for l in 0..11u32 {
-            let ind = [0.0, 24.0, 24.0, 48.0, 24.0, 0.0, 0.0, 24.0, 48.0, 48.0, 24.0][l as usize];
-            let len = 70.0 + 150.0 * hash(l * 11 + i as u32 * 97 + 5);
-            let on = read * 11.0 > l as f32;
-            let _ = write!(
-                code,
-                "<rect x=\"{}\" y=\"{}\" width=\"{len:.0}\" height=\"11\" rx=\"5\" fill=\"{}\" opacity=\"{}\"/>",
-                34.0 + ind,
-                48.0 + l as f32 * 32.0,
-                if on { GREEN } else { "#5d6a82" },
-                if on { 0.95 } else { 0.55 }
-            );
-        }
-        if read > 0.0 && read < 1.0 {
-            let y = fh * read;
-            let _ = write!(
-                code,
-                "<rect x=\"-22\" y=\"{y:.1}\" width=\"{}\" height=\"5\" fill=\"{GREEN}\"/><rect x=\"-22\" y=\"{:.1}\" width=\"{}\" height=\"70\" fill=\"url(#scan)\"/>",
-                fw + 44.0,
-                y - 70.0,
-                fw + 44.0
-            );
-        }
-        let face = div()
-            .w(fw)
-            .h(fh)
-            .radius(16.0)
-            .bg("#141823")
-            .border(2.0, if read > 0.0 { GREEN } else { "#465069" })
-            .kid(svg(fw, fh, code));
-        if i == 0 {
-            p.light(c, 380.0, GREEN, 0.10 + 0.25 * scan);
-        }
-        p.facing(c, fw, fh, 1.0, &face);
+    let named = ramp(t, cx.b("title") + 0.7, 0.7);
+    if named <= 0.0 {
+        return;
     }
-    p.facing(
-        at.add(-590.0, 282.0, -20.0),
-        460.0,
-        60.0,
-        1.0,
-        &centred().w(460.0).h(60.0).kid(label(cx.s.your_code, 40.0, DIM)),
-    );
-
-    // The parts: outlines first, solid only once you have said yes.
-    let wrote = cx.b("write");
-    let pos = |i: usize| at.add(620.0, -126.0 + 176.0 * i as f32, 0.0);
-    for i in 0..3 {
-        let c = pos(i);
-        let on = between(t, wrote + 0.14 * i as f32, wrote + 0.14 * i as f32 + 0.6);
-        let (w, h) = (470.0, 146.0);
-        let content = row()
-            .items(AlignItems::CENTER)
-            .gap(22.0)
-            .pad(0.0, 28.0)
-            .kid(icon(PART_ICON[i], 64.0, PART_COLOR[i]).no_shrink())
-            .kid(
-                col()
-                    .kid(label(cx.s.parts[i].0, 44.0, TEXT))
-                    .kid(text(cx.s.parts[i].1).size(33.0).color(DIM).nowrap()),
-            );
-        // Out of its line in the approved plan and into place.
-        let from = at.add(60.0, -40.0 + 62.0 * i as f32, 20.0);
-        let c = from.lerp(c, on);
-        p.beam(from, c, PART_COLOR[i], 5.0, (1.0 - on) * (on > 0.0) as u8 as f32);
-        p.slab(c, w, h, PART_COLOR[i], (on * 2.5).min(1.0), content);
-    }
-
-    // The plan, and the one press that lets it be written.
-    let shown = ramp(t, cx.b("plan"), 0.6);
-    if shown > 0.0 {
-        let ok = ramp(t, cx.b("approve"), 0.25);
-        let press = if (0.0..0.22).contains(&(t - cx.b("approve"))) {
-            0.95
-        } else {
-            1.0
-        };
-        let mut card = col().pad(28.0, 34.0).gap(14.0).kid(label(cx.s.plan, 46.0, TEXT));
-        for (i, path) in PART_PATH.iter().enumerate() {
-            card = card.kid(
-                row()
-                    .gap(16.0)
-                    .items(AlignItems::CENTER)
-                    .enter(t, cx.b("plan") + 0.25 + 0.16 * i as f32, 0.35, 14.0)
-                    .kid(text("+").mono().size(36.0).weight(600).color(GREEN))
-                    .kid(text(*path).mono().size(36.0).color(TEXT).nowrap()),
-            );
-        }
-        let done = ok > 0.5;
-        card = card.kid(
-            row()
-                .mt_auto()
-                .h(74.0)
-                .items(AlignItems::CENTER)
-                .justify(JustifyContent::CENTER)
-                .gap(16.0)
-                .radius(12.0)
-                .bg(if done { BLUE } else { "rgba(168,218,220,0.14)" })
-                .border(2.5, BLUE)
-                .pct_scale(0.0, press)
-                .kid(icon(
-                    if done { "check-circle" } else { "user" },
-                    42.0,
-                    if done { BG } else { BLUE },
-                ))
-                .kid(label(
-                    if done { cx.s.approved } else { cx.s.approve },
-                    40.0,
-                    if done { BG } else { BLUE },
-                )),
-        );
-        let c = at.add(0.0, 48.0 + 40.0 * (1.0 - shown), -30.0);
-        p.slab(c, 480.0, 400.0, BLUE, shown, card);
-        if ok > 0.0 {
-            p.light(
-                c.add(0.0, 150.0, -10.0),
-                420.0,
-                BLUE,
-                0.6 * (1.0 - ramp(t, cx.b("approve"), 0.9)),
-            );
-        }
-    }
-
-    // The name of what does all this.
-    let named = ramp(t, cx.b("title") + 0.35, 0.8);
+    let cmd = |i: usize, s: &str| {
+        text(s)
+            .mono()
+            .size(41.0)
+            .weight(600)
+            .color(TEXT)
+            .pad(14.0, 24.0)
+            .radius(14.0)
+            .bg("#142347")
+            .border(3.0, GOLD)
+            .nowrap()
+            .enter(t, cx.b("commands") + 0.16 * i as f32, 0.45, 18.0)
+    };
+    let (w, h) = (1000.0, 470.0);
     let el = centred()
-        .w(1700.0)
-        .h(150.0)
-        .kid(lockup(cx, 116.0, ramp(t, cx.b("title") + 0.95, 0.4)));
-    p.light(at.add(0.0, -350.0, 80.0), 900.0, GREEN, 0.20 * named);
-    p.facing(
-        at.add(0.0, -322.0 + 50.0 * (1.0 - named), 0.0),
-        1700.0,
-        150.0,
+        .w(w)
+        .h(h)
+        .gap(34.0)
+        .kid(lockup(cx, 61.0, ramp(t, cx.b("title") + 1.1, 0.45)))
+        .kid(
+            row()
+                .gap(26.0)
+                .kid(cmd(0, "/spec-builder"))
+                .kid(cmd(1, "/harness-bootstrap")),
+        )
+        .kid(
+            text(cx.s.url)
+                .mono()
+                .size(29.0)
+                .color("#b9c8e8")
+                .nowrap()
+                .op(ramp(t, cx.b("commands") + 0.5, 0.5)),
+        );
+    let k = S / 1.067;
+    p.scaled(
+        v(END_AT.0, END_AT.1 + 24.0 * (1.0 - named) * k, -4.0),
+        k,
+        w,
+        h,
         named,
         &el,
     );
 }
 
-// ---------------------------------------------------------------- 3. the work
-
-fn work(p: &mut Pen) {
-    let (cx, t) = (p.cx, p.t);
-    let at = WORK;
-    let y = -60.0;
-    let nodes = [
-        (-600.0, cx.b("lock") + 0.1, PURPLE, "command-line", cx.s.main_session),
-        (60.0, cx.b("review") + 0.15, PURPLE, "eye", cx.s.reviewer),
-        (690.0, cx.b("merge") - 0.1, BLUE, "user", cx.s.merge),
-    ];
-    let half = [230.0, 190.0, 190.0];
-    let end = 1400.0;
-    // The line the change moves along, lit as far as it has come.
-    let stage = |k: usize| match k {
-        0 => between(t, cx.b("review") - 0.55, cx.b("review") + 0.35),
-        1 => between(t, cx.b("merge") - 0.75, cx.b("merge") + 0.05),
-        _ => between(t, cx.b("merge") + 0.55, cx.b("merge") + 1.4),
-    };
-    for k in 0..3 {
-        let a = at.add(nodes[k].0 + half[k] + 6.0, y, 0.0);
-        let b = if k < 2 {
-            at.add(nodes[k + 1].0 - half[k + 1] - 6.0, y, 0.0)
-        } else {
-            at.add(end, y, 0.0)
-        };
-        p.beam(a, b, LINE, 3.0, 0.5);
-        let s = stage(k);
-        let c = if k == 2 { GREEN } else { PURPLE };
-        if s > 0.0 {
-            p.beam(a, a.lerp(b, s), c, 5.0, 1.0);
-            if s < 1.0 {
-                p.light(a.lerp(b, s), 120.0, c, 1.0);
-            }
-        }
-    }
-    for (k, (x, on, color, ic, (name, sub))) in nodes.into_iter().enumerate() {
-        let o = 0.22 + 0.78 * ramp(t, on, 0.5);
-        let glyph = icon(ic, 76.0, if color == PURPLE { PURPLE_TEXT } else { color });
-        let name_el = if name == "reviewer" {
-            text(name).mono().size(46.0).weight(600).color(TEXT).nowrap()
-        } else {
-            label(name, 46.0, TEXT)
-        };
-        let content = centred().gap(6.0).kid(glyph).kid(name_el).kid(
-            text(sub)
-                .size(36.0)
-                .color(if color == BLUE { BLUE } else { PURPLE_TEXT })
-                .nowrap(),
-        );
-        let w = half[k] * 2.0;
-        // A pulse when the change arrives.
-        p.light(
-            at.add(x, y, -20.0),
-            520.0,
-            color,
-            0.55 * (1.0 - ramp(t, on, 1.0)) * (t >= on) as u8 as f32,
-        );
-        p.slab(at.add(x, y, 0.0), w, 240.0, color, o, content);
-    }
-    // /spec-lock closes around the work: four corners drawn in.
-    let lock = ramp(t, cx.b("lock"), 0.7);
-    if lock > 0.0 {
-        let (w, h) = (560.0, 340.0);
-        let gap = 70.0 * (1.0 - lock);
-        let l = 74.0;
-        let mut d = String::new();
-        for (cx_, cy_, sx, sy) in [
-            (-gap, -gap, 1.0, 1.0),
-            (w + gap, -gap, -1.0, 1.0),
-            (-gap, h + gap, 1.0, -1.0),
-            (w + gap, h + gap, -1.0, -1.0),
-        ] {
-            let _ = write!(d, "M{} {}V{}H{}", cx_, cy_ + sy * l, cy_, cx_ + sx * l);
-        }
-        let c = at.add(-600.0, y, -14.0);
-        p.raw(c, X, w, h, lock, &format!("<path d=\"{d}\" fill=\"none\" stroke=\"{GREEN}\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"));
-        let tag = row()
-            .h(60.0)
-            .w(560.0)
-            .items(AlignItems::CENTER)
-            .justify(JustifyContent::CENTER)
-            .gap(16.0)
-            .kid(icon("lock-closed", 38.0, GREEN))
-            .kid(text("/spec-lock").mono().size(38.0).weight(600).color(GREEN).nowrap())
-            .kid(text(cx.s.scope).size(35.0).color(DIM).nowrap());
-        p.facing(c.add(0.0, -h / 2.0 - 48.0, 0.0), 560.0, 60.0, lock, &tag);
-    }
-}
-
-// ---------------------------------------------------------------- 4 to 6. the app
-
-/// The window, with whichever page the story is on; dimmed and pushed back when a detail of it is
-/// lifted out in front.
-fn app_window(p: &mut Pen) {
-    let (cx, t) = (p.cx, p.t);
-    let s = &cx.s.app;
-    let dim = 1.0
-        - 1.0 * ramp(t, cx.b("finding") - 0.45, 0.6) * (1.0 - ramp(t, cx.b("offer") - 0.1, 0.3))
-        - 1.0 * ramp(t, cx.b("verify") - 0.35, 0.6);
-    let page = if t < cx.b("assess") {
-        app::harness(
-            s,
-            t,
-            APP_W,
-            APP_H,
-            &app::HarnessBeats {
-                node: cx.b("node") + 0.45,
-                light: cx.b("light"),
-                select: cx.b("select"),
-            },
-        )
-    } else if t < cx.b("offer") {
-        app::assess(s, cx.lang, &cx.f.rubric, t, APP_W, APP_H, cx.b("assess"))
-    } else {
-        app::about(s, APP_W, APP_H)
-    };
-    p.light(APP.add(0.0, 0.0, 120.0), 1500.0, GREEN, 0.10 * dim);
-    let z = APP.add(0.0, 0.0, 0.0);
-    p.on(
-        z,
-        v(APP_SCALE, 0.0, 0.0),
-        v(0.0, APP_SCALE, 0.0),
-        APP_W,
-        APP_H,
-        dim.max(0.0),
-        &page,
-    );
-    // The pointer that selects the hook.
-    let come = between(t, cx.b("select") - 0.9, cx.b("select") - 0.1);
-    if come > 0.0 && t < cx.b("assess") {
-        let to = node_world(cx, app::GUARD).add(46.0, 24.0, -2.0);
-        let at = to.add(260.0 * (1.0 - come), 230.0 * (1.0 - come), 0.0);
-        let click = (t - cx.b("select")) / 0.5;
-        if (0.0..1.0).contains(&click) {
-            p.raw(
-                to,
-                X,
-                160.0,
-                160.0,
-                1.0 - click,
-                &format!(
-                    "<circle cx=\"80\" cy=\"80\" r=\"{:.1}\" fill=\"none\" stroke=\"#fff\" stroke-width=\"4\"/>",
-                    12.0 + 60.0 * click
-                ),
-            );
-        }
-        p.raw(at.add(16.0, 22.0, 0.0), X, 40.0, 52.0, come, "<path d=\"M4 3V40L13 31.5L19.5 46L26.5 43L20 29H33Z\" fill=\"#fff\" stroke=\"#111\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/>");
-    }
-}
-
-fn score(p: &mut Pen) {
-    let (cx, t) = (p.cx, p.t);
-    let on = ramp(t, cx.b("finding") - 0.3, 0.6) * (1.0 - between(t, cx.b("offer") - 0.35, cx.b("offer")));
-    if on <= 0.0 {
-        return;
-    }
-    let r = &cx.f.rubric;
-    let (first, clean) = (r.steps[0] as f32, r.steps[1] as f32);
-    let up1 = between(t, cx.b("check1") - 0.1, cx.b("check1") + 0.5);
-    let up2 = between(t, cx.b("check2") - 0.35, cx.b("check2") + 0.3);
-    let base = r.overall as f32;
-    let now = base + (first - base) * up1 + (clean - first) * up2;
-    let full = up2 >= 1.0;
-    let z = -40.0;
-    // The dial.
-    let c = APP.add(-540.0, 10.0, z);
-    let color = if now >= 90.0 { GREEN } else { "#e9b949" };
-    const R: f32 = 250.0;
-    let len = std::f32::consts::TAU * R * 0.75;
-    let pulse = |b: &str| (1.0 - ramp(t, cx.b(b), 1.3)) * (t >= cx.b(b)) as u8 as f32;
-    p.light(
-        c,
-        760.0,
-        color,
-        on * (0.30 + 0.45 * pulse("check1") + 0.70 * pulse("check2")),
-    );
-    let arc = format!(
-        "M{} {}A{R} {R} 0 1 1 {} {}",
-        300.0 - R * 0.70711,
-        300.0 + R * 0.70711,
-        300.0 + R * 0.70711,
-        300.0 + R * 0.70711
-    );
-    let mut dial = format!(
-        "<path d=\"{arc}\" fill=\"none\" stroke=\"#2a3040\" stroke-width=\"26\" stroke-linecap=\"round\"/><path d=\"{arc}\" fill=\"none\" stroke=\"{color}\" stroke-width=\"54\" stroke-linecap=\"round\" opacity=\"0.16\" stroke-dasharray=\"{len} 9999\" stroke-dashoffset=\"{o:.2}\"/><path d=\"{arc}\" fill=\"none\" stroke=\"{color}\" stroke-width=\"26\" stroke-linecap=\"round\" stroke-dasharray=\"{len} 9999\" stroke-dashoffset=\"{o:.2}\"/>",
-        o = len * (1.0 - now / 100.0 * ramp(t, cx.b("finding") - 0.2, 0.9))
-    );
-    // Marks around the dial, one per ten points.
-    for i in 0..=30 {
-        let a = (135.0 + 270.0 * i as f32 / 30.0).to_radians();
-        let (r0, r1) = (R + 34.0, R + if i % 3 == 0 { 56.0 } else { 46.0 });
-        let _ = write!(
-            dial,
-            "<path d=\"M{:.1} {:.1}L{:.1} {:.1}\" stroke=\"{}\" stroke-width=\"3\" opacity=\"0.8\"/>",
-            300.0 + r0 * a.cos(),
-            300.0 + r0 * a.sin(),
-            300.0 + r1 * a.cos(),
-            300.0 + r1 * a.sin(),
-            if i as f32 / 30.0 <= now / 100.0 { color } else { LINE }
-        );
-    }
-    p.raw(c, X, 600.0, 600.0, on, &dial);
-    let num = centred()
-        .w(600.0)
-        .h(400.0)
-        .kid(
-            text(format!("{}", now.round() as u32))
-                .size(220.0)
-                .lh(1.0)
-                .weight(800)
-                .ls(-6.0)
-                .color(TEXT)
-                .nowrap(),
-        )
-        .kid(text(cx.s.out_of).size(38.0).color(DIM).nowrap());
-    p.facing(c.add(0.0, 0.0, -10.0), 600.0, 400.0, on, &num);
-    // Rings on each check.
-    for b in ["check1", "check2"] {
-        let k = (t - cx.b(b)) / 0.9;
-        if (0.0..1.0).contains(&k) {
-            p.raw(
-                c,
-                X,
-                1000.0,
-                1000.0,
-                on * (1.0 - k),
-                &format!(
-                    "<circle cx=\"500\" cy=\"500\" r=\"{:.1}\" fill=\"none\" stroke=\"{GREEN}\" stroke-width=\"5\"/>",
-                    290.0 + 170.0 * ramp(k, 0.0, 1.0)
-                ),
-            );
-        }
-    }
-
-    // What to fix first, in the one file it is about: a word moves from what the seat may use to
-    // what it may not, and the pinned model comes back.
-    let item = &r.worklist[0];
-    let other = r.worklist.iter().find(|x| x.id.starts_with("COST")).unwrap_or(item);
-    let twin = &r.worklist[r.worklist.len() - 1];
-    let (done, done2) = (ramp(t, cx.b("check1"), 0.35), ramp(t, cx.b("check2") - 0.2, 0.35));
-    let go = between(t, cx.b("fix") + 0.35, cx.b("fix") + 1.05);
-    const F: f32 = 34.0;
-    let ch = line_width(Fam::Mono, F, 400, "0");
-    let mono = |x: String, c: &str| text(x).mono().size(F).color(c).nowrap();
-    // A tick, then each finding with its own severity.
-    let head = |found: &[&WorkItem], k: f32| {
-        let mut line = row().items(AlignItems::CENTER).gap(18.0).kid(if k > 0.0 {
-            tick(44.0, k, GREEN)
-        } else {
-            div().w(44.0).h(44.0).circle().border(3.0, LINE)
-        });
-        for (i, f) in found.iter().enumerate() {
-            let (word, col_) = match f.severity.as_str() {
-                _ if k > 0.5 => (cx.s.fixed, GREEN),
-                "high" => (cx.s.app.severity[0], "#f87171"),
-                "medium" => (cx.s.app.severity[1], "#fbbf24"),
-                _ => (cx.s.app.severity[2], DIM),
-            };
-            line = line.kid(
-                text(f.id.clone())
-                    .ml(if i > 0 { 10.0 } else { 0.0 })
-                    .mono()
-                    .size(40.0)
-                    .weight(600)
-                    .color(if k > 0.5 { GREEN } else { TEXT })
-                    .nowrap(),
-            );
-            // Fixed together, by one edit: one badge after the last of them.
-            if k > 0.5 && i + 1 < found.len() {
-                continue;
-            }
-            line = line.kid(
-                text(word)
-                    .size(31.0)
-                    .color(col_)
-                    .pad(2.0, 16.0)
-                    .radius(9.0)
-                    .border(2.0, col_)
-                    .nowrap(),
-            );
-        }
-        line
-    };
-    let code = || {
-        row()
-            .no_shrink()
-            .relative()
-            .items(AlignItems::CENTER)
-            .pad(0.0, 24.0)
-            .radius(12.0)
-            .bg("#0d1017")
-            .border(2.0, "#2a3040")
-    };
-    // Both lines are laid out for where the word ends up, so nothing else on them jumps.
-    let rest = r.seat.denied.strip_prefix("Edit, ").unwrap_or(&r.seat.denied);
-    let from_x = 24.0 + ch * (7 + r.seat.tools.chars().count() + 2) as f32;
-    let to_x = 24.0 + ch * 17.0;
-    let (y0, y1) = (16.0, 68.0);
-    let ex = from_x + (to_x - from_x) * go;
-    let ey = y0 + (y1 - y0) * go;
-    let hot = if go > 0.98 { GREEN } else { "#ff7a7c" };
-    let lines = code()
-        .h(130.0)
-        .kid(mono(format!("tools: {}", r.seat.tools), TEXT).abs(Some(y0), None, None, Some(24.0)))
-        .kid(
-            mono(",".into(), TEXT)
-                .abs(Some(y0), None, None, Some(from_x - 2.0 * ch))
-                .op(1.0 - go),
-        )
-        .kid(mono("disallowedTools:".into(), TEXT).abs(Some(y1), None, None, Some(24.0)))
-        .kid(mono(rest.to_string(), TEXT).abs(Some(y1), None, None, Some(to_x + 6.0 * ch * go)))
-        .kid(
-            mono(",".into(), TEXT)
-                .abs(Some(y1), None, None, Some(to_x + 4.0 * ch))
-                .op(if go > 0.98 { 1.0 } else { 0.0 }),
-        )
-        .kid(mono("Edit".into(), hot).weight(600).abs(Some(ey), None, None, Some(ex)));
-    let card = col()
-        .pad(28.0, 34.0)
-        .gap(20.0)
-        .kid(
-            row().items(AlignItems::CENTER).kid(head(&[item, twin], done)).kid(
-                text(format!("reviewer.md:{}", item.line))
-                    .mono()
-                    .size(F)
-                    .color(DIM)
-                    .ml_auto()
-                    .nowrap(),
-            ),
-        )
-        .kid(lines);
-    let slide = 70.0 * (1.0 - on);
-    let tone = |k: f32| if k > 0.5 { GREEN } else { RED };
-    p.slab(APP.add(350.0 + slide, -92.0, z), 1010.0, 270.0, tone(done), on, card);
-    let back = ramp(t, cx.b("fix2"), 0.4);
-    let el = col().pad(24.0, 34.0).gap(18.0).kid(head(&[other], done2)).kid(
-        code().h(72.0).kid(mono("model:".into(), DIM)).kid(
-            mono(format!(" {}", r.seat.model), GREEN)
-                .weight(600)
-                .ml(ch)
-                .op(back)
-                .tx(24.0 * (1.0 - back)),
-        ),
-    );
-    p.slab(
-        APP.add(350.0 + slide * 2.0, 164.0, z),
-        1010.0,
-        202.0,
-        if done2 > 0.5 { GREEN } else { "#e9b949" },
-        on,
-        el,
-    );
-    if full {
-        p.light(APP.add(330.0, 0.0, 60.0), 900.0, GREEN, 0.25 * on);
-    }
-}
-
-fn update(p: &mut Pen) {
-    let (cx, t) = (p.cx, p.t);
-    let on = ramp(t, cx.b("verify") - 0.3, 0.5)
-        * (1.0 - between(t, cx.tm.scene("again").start - 0.1, cx.tm.scene("again").start + 0.3));
-    if on <= 0.0 {
-        return;
-    }
-    let z = -40.0;
-    // The download and what it is checked against, sliding together until they meet.
-    let meet = between(t, cx.b("verify") - 0.2, cx.b("verify") + 0.5);
-    let seal = |i: usize| ramp(t, cx.b("verify") + 0.35 + 0.35 * i as f32, 0.3);
-    let checks = |lit: bool| {
-        cx.s.checks.iter().enumerate().fold(col().gap(14.0), |c, (i, name)| {
-            let k = seal(i);
-            c.kid(
-                row()
-                    .items(AlignItems::CENTER)
-                    .gap(18.0)
-                    .kid(if k > 0.0 && lit {
-                        tick(42.0, k, GREEN)
-                    } else {
-                        div().w(42.0).h(42.0).circle().border(3.0, LINE)
-                    })
-                    .kid(text(*name).size(38.0).color(if k > 0.5 { TEXT } else { DIM }).nowrap()),
-            )
-        })
-    };
-    let y = -86.0;
-    let all = seal(2);
-    let left = col()
-        .pad(32.0, 40.0)
-        .gap(22.0)
-        .kid(
-            row()
-                .items(AlignItems::CENTER)
-                .gap(18.0)
-                .kid(icon("key", 56.0, GREEN))
-                .kid(label(cx.s.signed, 44.0, TEXT)),
-        )
-        .kid(checks(true));
-    // The versions: the new one takes the slot, the old one is kept one step behind it.
-    let ins = between(t, cx.b("install") + 0.1, cx.b("install") + 0.6);
-    let back = between(t, cx.b("back") + 0.35, cx.b("back") + 1.1);
-    // The old one steps down first, so the slot is free when the new one arrives.
-    let down = between(t, cx.b("install") - 0.1, cx.b("install") + 0.25) * (1.0 - back);
-    let front = ins * (1.0 - back);
-    let slot = APP.add(440.0, y, z);
-    let slab_of = |name: &str, active: f32, ic: &str| {
-        row()
-            .items(AlignItems::CENTER)
-            .gap(22.0)
-            .pad(0.0, 34.0)
-            .kid(icon(ic, 56.0, if active > 0.5 { GREEN } else { DIM }).no_shrink())
-            .kid(
-                col()
-                    .kid(label(name, 44.0, if active > 0.5 { TEXT } else { DIM }))
-                    .opt((active > 0.5).then(|| text(cx.s.installed).size(34.0).color(GREEN).nowrap())),
-            )
-    };
-    // The beam from the checked manifest is what lets the new one in.
-    let pass = ramp(t, cx.b("verify") + 1.1, 0.4) * all;
-    p.beam(
-        APP.add(-116.0, y, z),
-        APP.add(-116.0 + 232.0 * pass, y, z),
-        GREEN,
-        6.0,
-        pass * on,
-    );
-    // The checked package travels along the beam into the slot; the old one steps down and is kept.
-    // Going back swaps them.
-    let old = slot.add(0.0, 182.0 * down, 110.0 * down);
-    let new = if back > 0.0 {
-        slot.add(0.0, 182.0 * back, 110.0 * back)
-    } else {
-        slot.add(-760.0 * (1.0 - ins), 0.0, 60.0 * (1.0 - ins))
-    };
-    let mut two = [
-        (old, 1.0 - down, 1.0, cx.s.previous, "archive-box"),
-        (new, front, (ins * 5.0).min(1.0), cx.s.new_version, "arrow-path"),
-    ];
-    if front < 0.5 && back > 0.0 {
-        two.reverse();
-    }
-    for (c, a, seen, name, ic) in two {
-        p.slab(
-            c,
-            640.0,
-            150.0,
-            if a > 0.5 { GREEN } else { LINE },
-            on * seen * (0.8 + 0.2 * a),
-            slab_of(name, a, ic),
-        );
-    }
-    p.slab(
-        APP.add(-430.0 - 180.0 * (1.0 - meet), y, z),
-        620.0,
-        330.0,
-        GREEN,
-        on,
-        left,
-    );
-    // Going back.
-    let ask = ramp(t, cx.b("back") - 0.2, 0.35);
-    if ask > 0.0 {
-        let hot = t > cx.b("back") + 0.2;
-        let el = row()
-            .w(420.0)
-            .h(88.0)
-            .items(AlignItems::CENTER)
-            .justify(JustifyContent::CENTER)
-            .gap(18.0)
-            .radius(14.0)
-            .bg(if hot { BLUE } else { "#18242b" })
-            .border(2.5, BLUE)
-            .kid(svg(46.0, 46.0, format!("<path d=\"M14 12L5 21L14 30M5 21H29A10 10 0 0 1 29 41H20\" fill=\"none\" stroke=\"{}\" stroke-width=\"4.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", if hot { BG } else { BLUE })))
-            .kid(label(cx.s.go_back, 42.0, if hot { BG } else { BLUE }));
-        p.facing(slot.add(0.0, 326.0, 0.0), 420.0, 88.0, on * ask, &el);
-        p.light(
-            slot.add(0.0, 326.0, 0.0),
-            360.0,
-            BLUE,
-            0.6 * on * (1.0 - ramp(t, cx.b("back") + 0.2, 0.7)) * hot as u8 as f32,
-        );
-    }
-}
-
-// ---------------------------------------------------------------- 7. the start
-
-const INSTALL: [&str; 2] = [
-    "/plugin marketplace add nguyenhx2/agent-harness-bootstrap",
-    "/plugin install harness-bootstrap@agent-harness-bootstrap",
-];
-const RUN: &str = "/harness-bootstrap";
-
-fn start(p: &mut Pen) {
-    let (cx, t) = (p.cx, p.t);
-    let at = START;
-    let on = ramp(t, cx.b("term"), 0.7);
-    let named = ramp(t, cx.b("seal") - 0.1, 0.8);
-    let titled = ramp(t, cx.b("term") + 0.5, 0.7);
-    let (w, h) = (1600.0, 430.0);
-    let lines = cx.b("lines");
-    // A command appears as it is typed: whole characters, at an even pace.
-    let typed = |s: &str, from: f32, dur: f32| -> String {
-        let n = s.chars().count();
-        s.chars()
-            .take((lerp_clamped(t, from, from + dur, 0.0, n as f32)) as usize)
-            .collect()
-    };
-    let line = |s: String, size: f32, color: &str, mark: &str| {
-        row()
-            .h(size * 1.6)
-            .items(AlignItems::CENTER)
-            .gap(20.0)
-            .kid(text(">").mono().size(size).weight(600).color(mark))
-            .kid(text(s).mono().size(size).weight(600).color(color).nowrap())
-    };
-    let run = cx.b("run");
-    let body = col()
-        .kid(
-            row()
-                .h(66.0)
-                .items(AlignItems::CENTER)
-                .pad(0.0, 30.0)
-                .gap(14.0)
-                .kid(icon("command-line", 38.0, DIM))
-                .kid(text(cx.s.in_claude).size(34.0).color(DIM).nowrap()),
-        )
-        .kid(div().h(2.0).bg("#2a3040"))
-        .kid(
-            col()
-                .pad(26.0, 44.0)
-                .gap(12.0)
-                .kid(line(typed(INSTALL[0], lines, 0.9), 41.0, TEXT, DIM))
-                .kid(line(typed(INSTALL[1], lines + 1.1, 0.9), 41.0, TEXT, DIM).op(ramp(t, lines + 1.0, 0.1)))
-                .kid(
-                    line(typed(RUN, run, 0.45), 72.0, GREEN, GREEN)
-                        .mt(18.0)
-                        .op(ramp(t, run - 0.1, 0.1)),
-                ),
-        );
-    let c = at.add(0.0, 84.0, 0.0);
-    p.slab(c, w, h, if named > 0.0 { GREEN } else { "#4a556d" }, on, body);
-    // The harness closes around it: the same light that stopped the push, in the colour of control.
-    if named > 0.0 {
-        let per = 2.0 * (w + h);
-        p.light(c.add(0.0, 0.0, 80.0), 1300.0, GREEN, 0.28 * named);
-        let (o, r) = (18.0, 34.0);
-        let d = format!(
-            "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"{r}\" fill=\"none\" stroke=\"{GREEN}\" ",
-            -o,
-            -o,
-            w + 2.0 * o,
-            h + 2.0 * o
-        );
-        let dash = format!(
-            "stroke-dasharray=\"{per:.0} 9999\" stroke-dashoffset=\"{:.1}\"",
-            per * (1.0 - named)
-        );
-        p.raw(
-            c,
-            X,
-            w,
-            h,
-            1.0,
-            &format!("{d}stroke-width=\"26\" opacity=\"0.14\" {dash}/>{d}stroke-width=\"7\" {dash}/>"),
-        );
-    }
-    let title = centred()
-        .w(1700.0)
-        .h(210.0)
-        .gap(4.0)
-        // Its switch goes on as the harness closes around the command.
-        .kid(lockup(cx, 104.0, ramp(t, cx.b("seal") - 0.1, 0.45)))
-        .kid(text(cx.s.url).mono().size(50.0).color(GREEN).nowrap());
-    p.facing(
-        at.add(0.0, -300.0 + 40.0 * (1.0 - titled), 0.0),
-        1700.0,
-        210.0,
-        titled,
-        &title,
-    );
-}
-
 // ---------------------------------------------------------------- the frame
 
-/// Everything the picture needs once per frame: the lights and the two gradients.
+/// Everything the picture needs once per frame: the lights and the gradients.
 fn defs() -> String {
-    glow_defs(&[
-        GREEN,
-        PURPLE,
-        RED,
-        BLUE,
-        PURPLE_TEXT,
-        LINE,
-        "#e9b949",
-        "#4a556d",
-        "#ffffff",
-    ]) + &format!(
-        "<defs><linearGradient id=\"sheen\"><stop offset=\"0\" stop-color=\"#fff\" stop-opacity=\"0\"/><stop offset=\"0.3\" stop-color=\"#fff\" stop-opacity=\"0.65\"/><stop offset=\"1\" stop-color=\"#fff\" stop-opacity=\"0\"/></linearGradient><linearGradient id=\"scan\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"{GREEN}\" stop-opacity=\"0\"/><stop offset=\"1\" stop-color=\"{GREEN}\" stop-opacity=\"0.35\"/></linearGradient><radialGradient id=\"vig\" cx=\"0.5\" cy=\"0.45\" r=\"0.75\"><stop offset=\"0.55\" stop-color=\"#000\" stop-opacity=\"0\"/><stop offset=\"1\" stop-color=\"#000\" stop-opacity=\"0.55\"/></radialGradient></defs>"
-    )
+    glow_defs(&[GREEN, PURPLE, RED, BLUE, GOLD, PURPLE_TEXT, "#4b608f", "#9fb4dc"])
+        + &format!(
+            "<defs><linearGradient id=\"sheen\"><stop offset=\"0\" stop-color=\"#fff\" stop-opacity=\"0\"/><stop offset=\"0.3\" stop-color=\"#fff\" stop-opacity=\"0.65\"/><stop offset=\"1\" stop-color=\"#fff\" stop-opacity=\"0\"/></linearGradient><linearGradient id=\"shore\"><stop offset=\"0\" stop-color=\"{SEA}\"/><stop offset=\"0.1\" stop-color=\"{SEA}\"/><stop offset=\"1\" stop-color=\"{SEA}\" stop-opacity=\"0\"/></linearGradient><linearGradient id=\"wake\"><stop offset=\"0\" stop-color=\"{GOLD}\" stop-opacity=\"0\"/><stop offset=\"1\" stop-color=\"{GOLD}\" stop-opacity=\"0.26\"/></linearGradient><radialGradient id=\"vig\" cx=\"0.5\" cy=\"0.45\" r=\"0.75\"><stop offset=\"0.55\" stop-color=\"#000\" stop-opacity=\"0\"/><stop offset=\"1\" stop-color=\"#000\" stop-opacity=\"0.5\"/></radialGradient></defs>"
+        )
 }
 
 /// The frame at second t: the world, then what is laid over it.
@@ -1407,58 +1859,51 @@ pub fn frame(cx: &Cx, t: f32) -> String {
         t,
         out: defs(),
     };
-    let _ = write!(p.out, "<rect width=\"1920\" height=\"1080\" fill=\"{BG}\"/>");
-    let end = |id: &str| cx.tm.scene(id).end;
     let from = |id: &str| cx.tm.scene(id).start;
-    let flow = if t < from("graph") + 0.8 || t > from("start") - 0.2 {
-        1.0
-    } else {
-        0.25
-    };
-    floor(
-        &mut p.out,
-        &cam,
-        t,
-        LINE,
-        if t < cx.b("hit") { PURPLE_TEXT } else { GREEN },
-        1.0,
-        flow * 0.8,
+    let picture = horse_seen(cx, t);
+    let _ = write!(
+        p.out,
+        "<rect width=\"1920\" height=\"1080\" fill=\"{BG}\"/><rect width=\"1920\" height=\"1080\" fill=\"{SEA}\" opacity=\"{picture:.3}\"/>"
     );
-    // The flight back passes what the story built on the way.
-    let back = t > from("again") - 0.2 && t < from("start") + 0.9;
-    if t < end("stop") + 0.9 {
-        stop(&mut p);
+    // Work moves over the floor once there is a harness for it to move in.
+    let flow = if t < cx.b("approve") + 0.6 { 0.15 } else { 0.7 };
+    floor(&mut p.out, &cam, t, LINE, GOLD, 1.0 - picture, flow);
+    horse(&mut p);
+    if t > from("spec") + 0.8 && t < cx.b("code") + 0.8 {
+        if t < from("measure") + 0.6 {
+            spec(&mut p);
+            harness_frame(&mut p);
+        } else {
+            harness_frame(&mut p);
+            modules(&mut p);
+            spec(&mut p);
+            measure(&mut p);
+        }
+    } else {
+        harness_frame(&mut p);
+        if t > from("measure") {
+            modules(&mut p);
+        }
     }
-    if back {
-        // The same command, the same gate: the opening's own clock, run again.
-        p.t = (cx.b("hit") + t - cx.b("strike")).clamp(0.0, cx.b("reveal"));
-        stop(&mut p);
-        p.t = t;
+    if t > cx.b("outline") && t < from("parts") - 0.1 {
+        fit(&mut p);
     }
-    if t > from("build") - 0.2 && (t < end("build") + 0.9 || back) {
-        build(&mut p);
-    }
-    if t > from("work") - 0.2 && (t < end("work") + 0.9 || back) {
-        work(&mut p);
-    }
-    if t > from("graph") - 0.2 && t < end("update") + 0.9 {
+    if t >= from("parts") - 0.1 && t < cx.b("title") + 0.3 {
+        harness(&mut p);
+        refused(&mut p);
+        change(&mut p);
         app_window(&mut p);
-        score(&mut p);
-        update(&mut p);
+        approval(&mut p);
+        plan(&mut p);
     }
-    if t > from("start") - 0.2 {
-        start(&mut p);
+    if t > cx.b("title") {
+        end(&mut p);
     }
-    let _ = write!(p.out, "<rect width=\"1920\" height=\"1080\" fill=\"url(#vig)\"/>");
-    // The blow whites out the frame for an instant.
-    let since = if back { t - cx.b("strike") } else { t - cx.b("hit") };
-    if (0.0..0.2).contains(&since) {
-        let _ = write!(
-            p.out,
-            "<rect width=\"1920\" height=\"1080\" fill=\"#ffd9da\" opacity=\"{:.3}\"/>",
-            0.55 * (1.0 - since / 0.2)
-        );
-    }
+    let _ = write!(
+        p.out,
+        "<rect width=\"1920\" height=\"1080\" fill=\"url(#vig)\" opacity=\"{:.3}\"/>",
+        1.0 - 0.75 * picture
+    );
     if let Some(c) = captions(cx, t) {
         p.out += &render(
             &div().relative().w(1920.0).h(1080.0).kid(c),

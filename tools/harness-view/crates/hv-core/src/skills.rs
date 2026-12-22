@@ -31,6 +31,15 @@ use std::path::{Path, PathBuf};
 /// The skills this repository publishes.
 pub const SKILLS: [&str; 2] = ["harness-bootstrap", "spec-builder"];
 
+/// The skill as people see it named. Its id stays what folders, commands and downloads use.
+pub fn display_name(skill: &str) -> &str {
+    match skill {
+        "harness-bootstrap" => "Harness Bootstrap",
+        "spec-builder" => "Spec Builder",
+        other => other,
+    }
+}
+
 const MAX_ENTRY: u64 = 16 * 1024 * 1024;
 const MAX_TOTAL: u64 = 64 * 1024 * 1024;
 const MAX_ENTRIES: usize = 4000;
@@ -283,12 +292,12 @@ pub enum SkillError {
 impl SkillError {
     pub fn describe(&self) -> String {
         match self {
-            SkillError::NotWritable => tr("This copy is a link or belongs to a plugin, so harness-view does not write it."),
+            SkillError::NotWritable => tr("This copy is a link or belongs to a plugin, so Harness View does not write it."),
             SkillError::Downgrade { have, want } => {
                 trf("Version {} is installed there, newer than this app's {}. It is left as it is.", &[have, want])
             }
             SkillError::Fetch(p) => p.describe(),
-            SkillError::Archive(e) => trf("The skill archive holds an entry harness-view does not accept: {}", &[e]),
+            SkillError::Archive(e) => trf("The skill archive holds an entry Harness View does not accept: {}", &[e]),
             SkillError::Changed(f) => trf("{} changed after the plan was made. Nothing more was written; plan again.", &[f]),
             SkillError::Io(e) => trf("Could not write the skill: {}", &[e]),
         }

@@ -98,6 +98,13 @@ jobs:
           python scripts/check_i18n.py --self-test
           python scripts/check_i18n.py --allow-untranslated
 
+      # The app's screens take their text sizes, corners and control heights from
+      # one file; a literal of their own is how it came to have ten text sizes.
+      - name: Screens of the app use the theme's sizes
+        run: |
+          python scripts/check_ui_tokens.py --self-test
+          python scripts/check_ui_tokens.py
+
       - name: Figures in the docs must match what the scripts print
         run: python scripts/check_numbers.py
 

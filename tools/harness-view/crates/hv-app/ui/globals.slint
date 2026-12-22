@@ -16,6 +16,15 @@ export global Nav {
 // own width for that: its width comes from the layout the arrangement feeds (a binding loop).
 export global WindowSize {
     in-out property <length> width: 1280px;
+    in-out property <length> height: 800px;
+}
+
+// The product as people see it named, in one place (hv_core::APP_NAME is the same word for Rust).
+// The command, the files and the folders keep `harness-view`.
+export global Product {
+    out property <string> name: "Harness\u{a0}View";
+    // For the window title, which never wraps.
+    out property <string> title: "Harness View";
 }
 
 // The open repository, shown in the title row of every page.

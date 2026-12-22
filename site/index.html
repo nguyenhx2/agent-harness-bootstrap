@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>document.documentElement.classList.add('js')</script>
 <title>Agent Harness Bootstrap - an introduction</title>
-<meta name="description" content="Give an AI agent a repo it can actually understand, and a harness it cannot escape. One contract, a roster sized to the repo's purpose, process sized to each change, hooks that block rather than advise, and a viewer that scores what was built.">
+<meta name="description" content="Give an AI agent a repo it can actually understand, and a harness that sets its direction. One contract, a roster sized to the repo's purpose, process sized to each change, hooks that block rather than advise, and a viewer that scores what was built.">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0b0e14" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#eceff3" media="(prefers-color-scheme: light)">
@@ -20,14 +20,14 @@
 <meta property="og:locale:alternate" content="ja_JP">
 <meta property="og:url" content="https://nguyenhx2.github.io/agent-harness-bootstrap/">
 <meta property="og:title" content="Agent Harness Bootstrap - an introduction">
-<meta property="og:description" content="Give an AI agent a repo it can actually understand, and a harness it cannot escape. One contract, a roster sized to the repo's purpose, process sized to each change, hooks that block rather than advise, and a viewer that scores what was built.">
+<meta property="og:description" content="Give an AI agent a repo it can actually understand, and a harness that sets its direction. One contract, a roster sized to the repo's purpose, process sized to each change, hooks that block rather than advise, and a viewer that scores what was built.">
 <meta property="og:image" content="https://nguyenhx2.github.io/agent-harness-bootstrap/docs/assets/social-preview.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Agent Harness Bootstrap - the frame that lets AI agents operate autonomously, and safely">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Agent Harness Bootstrap - an introduction">
-<meta name="twitter:description" content="Give an AI agent a repo it can actually understand, and a harness it cannot escape. One contract, a roster sized to the repo's purpose, process sized to each change, hooks that block rather than advise, and a viewer that scores what was built.">
+<meta name="twitter:description" content="Give an AI agent a repo it can actually understand, and a harness that sets its direction. One contract, a roster sized to the repo's purpose, process sized to each change, hooks that block rather than advise, and a viewer that scores what was built.">
 <meta name="twitter:image" content="https://nguyenhx2.github.io/agent-harness-bootstrap/docs/assets/social-preview.png">
 <meta name="twitter:image:alt" content="Agent Harness Bootstrap - the frame that lets AI agents operate autonomously, and safely">
 <link rel="preload" href="./src/fonts/andadapro-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -52,8 +52,8 @@
 </head>
 <body>
 <!--
-  THESIS: give an AI agent a repo it can actually understand, and a harness it
-  cannot escape. The page leads with that idea, lets the intro clip carry it,
+  THESIS: give an AI agent a repo it can actually understand, and a harness that
+  sets its direction. The page leads with that idea, lets the intro clip carry it,
   then earns it: the symptoms, what answers them, how work is routed, how the
   roster is sized, where a request is stopped, how the viewer reads it back,
   and only then how to install, run and tune it.
@@ -132,7 +132,7 @@
       <li><a href="#orchestrator"><span class="toc__n" aria-hidden="true">04</span>Process sized to the change</a></li>
       <li><a href="#fit"><span class="toc__n" aria-hidden="true">05</span>Roster sized to purpose</a></li>
       <li><a href="#floor"><span class="toc__n" aria-hidden="true">06</span>A request stopped</a></li>
-      <li><a href="#viewer"><span class="toc__n" aria-hidden="true">07</span>harness-view</a></li>
+      <li><a href="#viewer"><span class="toc__n" aria-hidden="true">07</span>Harness View</a></li>
       <li><a href="#install"><span class="toc__n" aria-hidden="true">08</span>Install it</a></li>
       <li><a href="#use"><span class="toc__n" aria-hidden="true">09</span>Run it</a></li>
       <li><a href="#tuning"><span class="toc__n" aria-hidden="true">10</span>Change it narrowly</a></li>
@@ -157,7 +157,7 @@
         <img src="docs/assets/hero/hero.jpg" width="1096" height="1024" alt="A cobalt-blue paper-cut horse in a gold and white harness. A hand holds its reins, which run as gold circuit traces, under a pale moon." fetchpriority="high">
       </picture>
       <div class="wrap hero__copy">
-        <h1>A repo your agent can read. A harness it <span class="block-word">cannot escape</span>.</h1>
+        <h1>A repo your agent can read. A harness that <span class="live-word">sets its direction</span>.</h1>
         <p class="lede">Two skills and a viewer. One turns whatever you have into a single contract. One
           reads the repo and builds the <code>.claude/</code> harness it justifies: the seats its purpose
           needs, rules on paths that exist, hooks that refuse rather than advise. The viewer reads it all
@@ -176,7 +176,7 @@
       <dl class="record">
         <div><dt>Guardrail eval</dt><dd><b>569/569</b> <span class="u-quiet">per hook flavour, strict hooks on</span></dd></div>
         <div><dt>Licence</dt><dd><b>AGPL-3.0</b> <span class="u-quiet">free for any use</span></dd></div>
-        <div><dt>Latest</dt><dd><b>v2.0.0</b> <span class="u-quiet">binaries attached</span></dd></div>
+        <div><dt>Latest</dt><dd><b>v2.0.1</b> <span class="u-quiet">binaries attached</span></dd></div>
         <div><dt>Port adapter</dt><dd><b>34/34</b> <span class="u-quiet">Cursor and Codex</span></dd></div>
       </dl>
     </div>
@@ -189,9 +189,9 @@
 
       <ul class="clips">
         <li class="clip clip--lead">
-          <h3><svg aria-hidden="true"><use href="#i-play"/></svg>Agent Harness Bootstrap in brief <span class="dur">~70s</span></h3>
-          <p>An agent force-pushes to main, and a hook stops it. Where that hook comes from, who does the
-            work around it, and how to start. Narrated and captioned.</p>
+          <h3><svg aria-hidden="true"><use href="#i-play"/></svg>Agent Harness Bootstrap in brief <span class="dur">~74s</span></h3>
+          <p>A harness lets your agents run in the right direction. How your documents become one spec, how a
+            team is fitted to your project, and what you decide. Narrated and captioned.</p>
           <video src="https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/00-intro.mp4" poster="https://nguyenhx2.github.io/agent-harness-bootstrap/video/gif/00-intro-poster.png" controls preload="metadata" playsinline width="1920" height="1080"></video>
           <p class="clip__links">
             <a href="https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/00-intro.mp4">Open the MP4</a>
@@ -240,7 +240,7 @@
         </li>
         <li>
           <h3 class="q"><svg aria-hidden="true"><use href="#i-lens"/></svg><span>I cannot tell what my <code>.claude/</code> actually enforces any more.</span></h3>
-          <p class="a"><b>What answers it</b><a href="#viewer">harness-view</a> reads it off disk, scores it, and names every unwired part.</p>
+          <p class="a"><b>What answers it</b><a href="#viewer">Harness View</a> reads it off disk, scores it, and names every unwired part.</p>
         </li>
       </ul>
     </div>
@@ -253,18 +253,18 @@
 
       <ul class="pieces">
         <li>
-          <h3><svg aria-hidden="true"><use href="#i-doc"/></svg>spec-builder</h3>
+          <h3><svg aria-hidden="true"><use href="#i-doc"/></svg>Spec Builder</h3>
           <p>Turns an idea, a transcript or a pile of legacy docs into one contract with stable
             requirement IDs. It never invents a requirement: anything unstated becomes a flagged open
             issue.</p>
         </li>
         <li>
-          <h3><svg aria-hidden="true"><use href="#i-frame"/></svg>harness-bootstrap</h3>
+          <h3><svg aria-hidden="true"><use href="#i-frame"/></svg>Harness Bootstrap</h3>
           <p>Asks what the repo is for, reads what is in it, then builds the <code>.claude/</code> harness
             that fits: seats sized to the purpose, rules scoped to real paths, hooks that block.</p>
         </li>
         <li>
-          <h3><svg aria-hidden="true"><use href="#i-eye"/></svg>harness-view</h3>
+          <h3><svg aria-hidden="true"><use href="#i-eye"/></svg>Harness View</h3>
           <p>Reads the result, renders it, scores it, and lets you switch any part off. Because no model
             is in the loop, the app and a CI run cannot disagree.</p>
         </li>
@@ -291,7 +291,7 @@
           <input type="radio" name="dn" id="dn-4">
           <label for="dn-4"><i class="dot"></i>delivery loop</label>
           <input type="radio" name="dn" id="dn-5">
-          <label for="dn-5"><i class="dot"></i>harness-view</label>
+          <label for="dn-5"><i class="dot"></i>Harness View</label>
         </fieldset>
 
         <svg class="dgm dn__h" viewBox="0 0 960 164" aria-hidden="true" focusable="false">
@@ -335,7 +335,7 @@
           <g class="node-g" data-lv="5">
             <rect class="n-box" x="789" y="34" width="150" height="62" rx="3"/>
             <text class="n-code" x="801" y="52">S4 TOOL</text>
-            <text class="n-name" x="801" y="70">harness-view</text>
+            <text class="n-name" x="801" y="70">Harness View</text>
             <text class="n-sub" x="801" y="84">no model in the loop</text>
             <path class="seg-base" d="M864 96V122"/><path class="seg-live" pathLength="1" d="M864 96V122"/>
             <rect class="tap" x="858" y="122" width="12" height="12" rx="2"/>
@@ -383,7 +383,7 @@
           <g class="node-g" data-lv="5">
             <rect class="n-box" x="8" y="441" width="220" height="62" rx="3"/>
             <text class="n-code" x="20" y="462">S4 TOOL</text>
-            <text class="n-name" x="20" y="479">harness-view</text>
+            <text class="n-name" x="20" y="479">Harness View</text>
             <text class="n-sub" x="20" y="493">no model in the loop</text>
             <path class="seg-base" d="M228 472H244"/><path class="seg-live" pathLength="1" d="M228 472H244"/>
             <rect class="tap" x="244" y="466" width="12" height="12" rx="2"/>
@@ -433,7 +433,7 @@
           <p class="rd__out"><span>writes</span> code or documents, and a task board you can resume from</p>
         </div>
         <div class="rd" data-rd="5">
-          <p class="rd__k">Stage S4 <b>harness-view</b></p>
+          <p class="rd__k">Stage S4 <b>Harness View</b></p>
           <p class="rd__t">Reads the harness off disk and renders it, with no model in the loop.</p>
           <ul>
             <li>Flow and graph views of every wire; every node is a file you can open</li>
@@ -907,10 +907,10 @@
     </div>
   </section>
 
-  <!-- ============================================================ 7. harness-view -->
+  <!-- ============================================================ 7. Harness View -->
   <section class="sec" id="viewer" aria-labelledby="viewer-h">
     <div class="wrap">
-      <h2 id="viewer-h">harness-view reads it back</h2>
+      <h2 id="viewer-h">Harness View reads it back</h2>
       <p class="intro prose">A native desktop app (Rust and Slint) with a command line beside it. It reads the harness off
         disk and shows how it is actually wired. It calls no model, and goes online only to fetch releases: the update check, updates and skill installs.</p>
 
@@ -992,14 +992,14 @@
       <div class="shots">
         <figure class="shot">
           <img src="docs/assets/harness-view-flow.png" width="1440" height="900" loading="lazy" decoding="async"
-               alt="harness-view graph of a real project in the Organized arrangement: instructions and rules on the left, hooks and skills in the middle, agent seats on the right, and a toolbar below">
+               alt="Harness View graph of a real project in the Organized arrangement: instructions and rules on the left, hooks and skills in the middle, agent seats on the right, and a toolbar below">
           <figcaption><b>The graph</b> has five arrangements, from ordered columns to a mind map, and four line
             styles. A key explains every colour, badge and line, and clicking a node traces what it is
             connected to. A real harness, not a mock-up: 219 nodes, 655 edges.</figcaption>
         </figure>
         <figure class="shot">
           <img src="docs/assets/harness-view-assess.png" width="1440" height="900" loading="lazy" decoding="async"
-               alt="harness-view Assess tab scoring a real harness 98 out of 100, with per-category bars for board health, contract, cost control, docs quality, safety and traceability, and one medium and two low findings, each with the fix that clears it">
+               alt="Harness View Assess tab scoring a real harness 98 out of 100, with per-category bars for board health, contract, cost control, docs quality, safety and traceability, and one medium and two low findings, each with the fix that clears it">
           <figcaption><b>Assess</b> is a plain rules engine, scoring a real harness 98/100 with the
             per-category derivation shown. Every deduction names its rule, the evidence and the fix,
             and every finding that names a node can be shown in the graph.</figcaption>
@@ -1011,7 +1011,7 @@
           <h3><svg aria-hidden="true"><use href="#i-term"/></svg>The commands</h3>
         </div>
         <div class="listing">
-          <div class="scroller scroller--code" tabindex="0" role="region" aria-label="harness-view commands"><pre><code>harness-view-app    [path]                <span class="cmt"># the window; with no path, a folder picker</span>
+          <div class="scroller scroller--code" tabindex="0" role="region" aria-label="Harness View commands"><pre><code>harness-view-app    [path]                <span class="cmt"># the window; with no path, a folder picker</span>
 harness-view scan   [path]                <span class="cmt"># write .claude/state/harness-graph.json</span>
 harness-view watch  [path]                <span class="cmt"># rebuild on .claude/, docs/ or .agent-base/ changes</span>
 harness-view assess [path] [--json]       <span class="cmt"># score it; exit 1 on a high finding</span>
@@ -1109,7 +1109,7 @@ unzip agent-harness-bootstrap.zip -d ~/.claude/skills/</code></pre></div>
           <a href="https://github.com/nguyenhx2/agent-harness-bootstrap/blob/main/tools/harness-view/README.md#the-first-start-windows-and-macos-warn">README</a>
           says how to check a download. There is no macOS <code>.app</code> bundle and no Linux AppImage.</p>
         <div class="listing">
-          <div class="scroller scroller--code" tabindex="0" role="region" aria-label="Build harness-view from source"><pre><code>cargo install --locked --path tools/harness-view/crates/hv-cli   <span class="cmt"># or build it yourself: harness-view</span>
+          <div class="scroller scroller--code" tabindex="0" role="region" aria-label="Build Harness View from source"><pre><code>cargo install --locked --path tools/harness-view/crates/hv-cli   <span class="cmt"># or build it yourself: harness-view</span>
 cargo install --locked --path tools/harness-view/crates/hv-app   <span class="cmt"># harness-view-app</span></code></pre></div>
         </div>
       </div>

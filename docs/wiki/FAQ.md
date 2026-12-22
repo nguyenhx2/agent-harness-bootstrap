@@ -114,7 +114,7 @@ delete `.claude/`.
 
 ## Does it send my code anywhere?
 
-The skills and the tool run locally, and `harness-view` makes no network calls. What your Claude
+The skills and the tool run locally, and Harness View makes no network calls. What your Claude
 Code session sends is between you and your provider; the harness adds nothing, and the
 `model-policy` rule lets you write down which data classes may reach which provider.
 

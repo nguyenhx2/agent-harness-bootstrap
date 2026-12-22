@@ -120,7 +120,7 @@ export component GraphCanvas inherits Rectangle {
 
     clip: true;
     background: Theme.dark ? #1a1a1a : #fbfbfb;
-    border-radius: 8px;
+    border-radius: Theme.radius-card;
     border-width: 1px;
     border-color: Theme.card-border;
     accessible-role: list;
@@ -396,7 +396,7 @@ export component GraphCanvas inherits Rectangle {
         width: root.width;
         height: root.height - stage-height;
         background: root.background;
-        border-radius: 8px;
+        border-radius: Theme.radius-card;
         // Where the picture goes on; without room for the words, the arrows alone with a tip.
         HorizontalLayout {
             x: 8px;
@@ -475,7 +475,7 @@ export component GraphCanvas inherits Rectangle {
 
     if keys.has-focus && InputMode.keyboard: Rectangle {
         border-width: Theme.focus-ring-width;
-        border-radius: 8px;
+        border-radius: Theme.radius-card;
         border-color: Theme.focus-ring;
     }
 }

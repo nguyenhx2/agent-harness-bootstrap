@@ -155,7 +155,7 @@ pub struct Page;
 fn credits() -> Vec<Credit> {
     vec![
         Credit {
-            name: "harness-view".into(),
+            name: "Harness View".into(),
             licence: "AGPL-3.0-only".into(),
             text: tr("Part of agent-harness-bootstrap. The third-party notices in every download list the work of others it contains."),
         },
@@ -166,6 +166,11 @@ fn credits() -> Vec<Credit> {
         },
         Credit { name: "Slint".into(), licence: "GPL-3.0-only".into(), text: tr("The toolkit the window is drawn with.") },
         Credit { name: "Heroicons".into(), licence: "MIT".into(), text: tr("The interface icons, by Tailwind Labs.") },
+        Credit {
+            name: "lobe-icons".into(),
+            licence: "MIT".into(),
+            text: tr("The provider icons, by LobeHub. The marks are trademarks of their owners, who do not endorse this app."),
+        },
     ]
 }
 
@@ -229,7 +234,7 @@ pub fn build_view(status: Option<&Status>, config: &Config, operation_running: b
         }
         Phase::UpToDate { latest } => {
             v.kind = Kind::UpToDate;
-            v.headline = tr("harness-view is up to date.");
+            v.headline = tr("Harness View is up to date.");
             if latest != &v.version {
                 v.detail = trf("The latest release is {}.", &[latest]);
             }
@@ -269,15 +274,15 @@ pub fn build_view(status: Option<&Status>, config: &Config, operation_running: b
             v.offer = version.clone();
             v.headline = trf("Version {} is installed.", &[version]);
             v.detail = if v.previous.is_empty() {
-                tr("It starts the next time you open harness-view.")
+                tr("It starts the next time you open Harness View.")
             } else {
-                tr("It starts the next time you open harness-view. The version it replaced is kept for a rollback.")
+                tr("It starts the next time you open Harness View. The version it replaced is kept for a rollback.")
             };
         }
         Phase::RolledBack { version } => {
             v.kind = Kind::RolledBack;
             v.headline = trf("Version {} is back in place.", &[version]);
-            v.detail = tr("It starts the next time you open harness-view.");
+            v.detail = tr("It starts the next time you open Harness View.");
         }
         Phase::Failed(p) => {
             v.kind = Kind::Failed;

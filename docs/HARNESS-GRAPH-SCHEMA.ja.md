@@ -9,7 +9,7 @@
 ```mermaid
 flowchart LR
     HV["harness-view scan"] --> J[/"harness-graph.json"/]
-    J --> V["harness-view"]
+    J --> V["Harness View"]
 
     classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
     classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
@@ -21,12 +21,12 @@ flowchart LR
     class V hum
 ```
 
-- **書くもの**: `harness-view` だけです (`scan`、`watch`、アプリの「Write the harness graph」操作)。
+- **書くもの**: Harness View だけです (`scan`、`watch`、アプリの「Write the harness graph」操作)。
   ハーネスが以前同梱していた Python のスキャナーは 2.0.0 で削除されました。残ったコピーはスキャフォルダが
   報告するだけで、削除はしません。期待されるグラフは `tools/harness-view/tests/golden/` にコミットされ、
   `cargo test` がバイト単位で比較します。
-- **読むもの**: `harness-view` ビューア (Harness ページのグラフ) です。生成されたハーネスのエージェント、
-  フック、コマンドはこのファイルを読みません。そのため harness-view がないマシンでも必要なものは失われません。
+- **読むもの**: Harness View ビューア (Harness ページのグラフ) です。生成されたハーネスのエージェント、
+  フック、コマンドはこのファイルを読みません。そのため Harness View がないマシンでも必要なものは失われません。
   エージェントは元のファイル (`AGENTS.md`、席のフロントマター、`.claude/settings.json`) を読み、
   解決しないリンクは `harness-check.py` が報告します。
 - **契約**: 読むものは未知の追加キーを許容し、書くものは下記の保証をすべて守ります。

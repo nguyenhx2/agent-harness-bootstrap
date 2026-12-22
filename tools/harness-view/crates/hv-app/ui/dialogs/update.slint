@@ -2,10 +2,10 @@
 // only when the user confirms). Says which version, which files it replaces and that the old
 // ones are kept for a rollback. ui/app.slint shows it while `Dialogs.open == "update"`.
 
-import { ScrollView } from "../common/scroll.slint";
 import { Theme } from "../common/theme.slint";
-import { MetaDialog } from "../common/dialog.slint";
+import { MetaDialog, DialogBody, DialogFoot } from "../common/dialog.slint";
 import { Btn } from "../common/button.slint";
+import { Product } from "../globals.slint";
 import { InfoBar } from "../common/infobar.slint";
 import { UpdateNote, UpdateNotesView } from "../common/card.slint";
 
@@ -22,8 +22,8 @@ export global UpdateDialogState {
 export component UpdateDialog inherits MetaDialog {
     title: @tr("Install version {}", UpdateDialogState.version);
     subtitle: @tr("Replaces version {}", UpdateDialogState.running);
-    VerticalLayout {
-        spacing: 12px;
+    DialogBody {
+        gap: Theme.space-3;
         if UpdateDialogState.withdrawn: InfoBar {
             severity: "critical";
             title: @tr("Version {} was withdrawn", UpdateDialogState.running);
@@ -40,36 +40,26 @@ export component UpdateDialog inherits MetaDialog {
                 font-family: Theme.mono-font;
             }
         }
-        if UpdateDialogState.notes.length > 0: ScrollView {
-            // As tall as the notes, up to a limit; longer ones scroll.
-            min-height: min(80px, notes-col.preferred-height);
-            preferred-height: min(200px, notes-col.preferred-height);
-            notes-col := VerticalLayout {
-                padding-right: 12px;
-                UpdateNotesView {
-                    notes: UpdateDialogState.notes;
-                }
-            }
+        if UpdateDialogState.notes.length > 0: UpdateNotesView {
+            notes: UpdateDialogState.notes;
         }
         Text {
-            text: @tr("The new version starts the next time you open harness\u{2011}view.");
-            font-size: 12px;
+            text: @tr("The new version starts the next time you open {}.", Product.name);
+            font-size: Theme.text-caption;
             color: Theme.muted-text;
             wrap: word-wrap;
         }
-        HorizontalLayout {
-            spacing: 8px;
-            alignment: end;
-            Btn {
-                text: @tr("Cancel");
-                clicked => { root.close(); }
-            }
-            Btn {
-                primary: true;
-                icon: @image-url("../icons/arrow-down-tray.svg");
-                text: @tr("Install");
-                clicked => { UpdateDialogState.confirm(); }
-            }
+    }
+    DialogFoot {
+        Btn {
+            text: @tr("Cancel");
+            clicked => { root.close(); }
+        }
+        Btn {
+            primary: true;
+            icon: @image-url("../icons/arrow-down-tray.svg");
+            text: @tr("Install");
+            clicked => { UpdateDialogState.confirm(); }
         }
     }
 }

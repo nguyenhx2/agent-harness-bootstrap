@@ -22,7 +22,7 @@ export component LineTree inherits VerticalLayout {
         if l.key != "": Text {
             text: l.key + ":";
             font-family: Theme.mono-font;
-            font-size: 13px;
+            font-size: Theme.text-body;
             color: Theme.kind-agent;
             horizontal-stretch: 0;
             min-width: self.preferred-width;
@@ -30,7 +30,7 @@ export component LineTree inherits VerticalLayout {
         Text {
             text: l.value;
             font-family: Theme.mono-font;
-            font-size: 13px;
+            font-size: Theme.text-body;
             wrap: word-wrap;
             horizontal-stretch: 1;
             color: l.kind == 2 ? Theme.kind-command

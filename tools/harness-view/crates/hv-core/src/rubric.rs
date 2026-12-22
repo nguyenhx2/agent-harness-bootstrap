@@ -539,7 +539,7 @@ pub fn markdown(lang: &str) -> String {
     let i = usize::from(ja);
     let mut s = String::new();
     if ja {
-        s.push_str("# harness-view 採点基準（ルーブリック）\n\n");
+        s.push_str("# Harness View 採点基準（ルーブリック）\n\n");
         s.push_str("<!-- 生成ファイル: `harness-view rubric --lang ja > RUBRIC.ja.md`。手で編集しない。");
         s.push_str("src/rubric.rs が正本で、tests/rubric_test.rs が一致を検査する。 -->\n\n");
         s.push_str("[English](RUBRIC.md) · **日本語**\n\n");
@@ -547,7 +547,7 @@ pub fn markdown(lang: &str) -> String {
         s.push_str("理由・具体的な修正方法を持ち、点数はこの表だけで再計算できます。\n\n");
         s.push_str("## 計算方法\n\n");
     } else {
-        s.push_str("# harness-view rubric\n\n");
+        s.push_str("# Harness View rubric\n\n");
         s.push_str("<!-- Generated: `harness-view rubric > RUBRIC.md`. Do not edit by hand. ");
         s.push_str("src/rubric.rs is the source; tests/rubric_test.rs keeps the two equal. -->\n\n");
         s.push_str("**English** · [日本語](RUBRIC.ja.md)\n\n");

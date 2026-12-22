@@ -10,6 +10,8 @@
 /// or at the end is left alone (a prose dash or a list bullet), and so is every other character:
 /// a long path can still break after a `/`.
 ///
+/// The three product names hold together the same way, with a no-break space.
+///
 /// Japanese in the text gets the phrase rule of `super::cjk::join`: a katakana word, a kanji
 /// compound or a number with its counter never splits, and a line breaks between phrases.
 ///
@@ -27,6 +29,11 @@ fn hyphens_held(text: &str) -> String {
             out.push('\u{2011}');
         } else {
             out.push(c);
+        }
+    }
+    for name in ["Harness View", "Harness Bootstrap", "Spec Builder"] {
+        if out.contains(name) {
+            out = out.replace(name, &name.replace(' ', "\u{a0}"));
         }
     }
     out
@@ -185,6 +192,7 @@ mod tests {
         assert_eq!(unbroken("`code-reviewer` - x-"), "`code\u{2011}reviewer` - x-");
         assert_eq!(unbroken("日本語-テスト").replace('\u{2060}', ""), "日本語\u{2011}テスト");
         assert_eq!(unbroken(""), "");
+        assert_eq!(unbroken("open Harness View again"), "open Harness\u{a0}View again");
     }
 
     #[test]

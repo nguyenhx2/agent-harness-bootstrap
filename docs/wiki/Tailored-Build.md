@@ -104,7 +104,7 @@ flowchart TD
 - **`/skill-wire`** - installed is not reachable. It connects a skill to the seat or command that
   will use it and records that as a node in the graph, not a convention in a document.
 
-Because the wire is a node, `harness-view` shows which skills are wired and which merely sit on
+Because the wire is a node, Harness View shows which skills are wired and which merely sit on
 disk, and `assess` reports the difference as a finding.
 
 ## It is checkable

@@ -150,7 +150,7 @@ pub fn notice(source: Source, state: &FileState, has_script: bool) -> (String, S
             };
             let text = match (source.script(), has_script) {
                 (Some(script), false) => trf(
-                    "This repository has neither {0} nor {1}, the script that builds it. Update the harness with harness-bootstrap, then run the command below from the repository root.",
+                    "This repository has neither {0} nor {1}, the script that builds it. Update the harness with Harness Bootstrap, then run the command below from the repository root.",
                     &[&file, &script],
                 ),
                 _ => trf(

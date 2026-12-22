@@ -174,7 +174,7 @@ declares a boundary policy. `--force` writes it anyway. With no map, every mode 
 - `docs/context/code-graph.md`, **committed** - one row per module (owner, depends on, used by). That
   list *is* the set of allowed cross-module edges.
 - `.claude/state/code-graph.json`, gitignored - modules, files, edges with counts and owners, read by
-  `guard-agent-scope`, `/new-task` and harness-view.
+  `guard-agent-scope`, `/new-task` and Harness View.
 
 The non-blocking `graph-stale` hook names an unlisted cross-module import on the edit that adds it. It
 ships parked in `.claude/disabled/hooks/`, so a repo with no map pays nothing per edit; once a map
@@ -299,7 +299,7 @@ entry without naming its replacement, and to edit hook logic. Raising a cap, or 
 **Does.** Turns one rule, command, hook or agent seat off or back on, reversibly.
 `python .claude/scripts/harness-toggle.py` is the only mutator: it moves the file under
 `.claude/disabled/`, removes or restores the `settings.json` registration, records the change in
-`.claude/disabled.json`. harness-view shows the item greyed out.
+`.claude/disabled.json`. Harness View shows the item greyed out.
 
 **Use it** when a control does not fit this repo and you want it off without losing the file, or
 when a re-scaffold or a merge brought back something the team had disabled (`harness-toggle.py reapply`).

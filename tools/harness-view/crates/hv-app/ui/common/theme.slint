@@ -1,9 +1,9 @@
 // Adapted from ccsk (MIT), ui/app.slint.
 //
 // Semantic colours by purpose, for dark and light (Fluent system fill colours), the focus ring,
-// and the window breakpoints. Type ramp (Fluent): Caption 12, Body 14, Body Strong 14/600,
-// Subtitle 20/600, Title 28/600. Spacing scale: 4, 8, 12, 16, 24. Corner radius: 4 (controls),
-// 8 (cards).
+// the window breakpoints, and the scales every page is drawn with: text, spacing, corners, control
+// heights and dialog widths. A page takes these and writes no size of its own;
+// scripts/check_ui_tokens.py holds it to that.
 //
 // Dark or light follows `Palette.color-scheme` (std-widgets): the app sets it to
 // `ColorScheme.dark`, `ColorScheme.light` or `ColorScheme.unknown` (follow the system), and every
@@ -28,6 +28,38 @@ export global Theme {
     // icons only from `narrow-below` up, and a single column below `narrow-below`.
     out property <length> narrow-below: 640px;
     out property <length> wide-from: 1008px;
+
+    // Text (Fluent): caption 12, body 14, subtitle 20, title 28. Strong text is 600.
+    out property <length> text-caption: 12px;
+    out property <length> text-body: 14px;
+    out property <length> text-subtitle: 20px;
+    out property <length> text-title: 28px;
+    out property <int> weight-normal: 400;
+    out property <int> weight-strong: 600;
+
+    // Spacing: inside a control, between a label and its control, between controls, between
+    // fields, around a page or a dialog.
+    out property <length> space-1: 4px;
+    out property <length> space-2: 8px;
+    out property <length> space-3: 12px;
+    out property <length> space-4: 16px;
+    out property <length> space-5: 24px;
+
+    // Corners: controls, and the cards, menus and dialogs that hold them.
+    out property <length> radius-control: 4px;
+    out property <length> radius-card: 8px;
+
+    // Heights: a control, a line of a table or a menu, a column's header.
+    out property <length> control-height: 32px;
+    out property <length> row-height: 32px;
+    out property <length> header-height: 36px;
+
+    // Dialog widths: a question, a form, a form with a list or a text. Never wider than the window
+    // less `dialog-margin` a side (common/dialog.slint).
+    out property <length> dialog-narrow: 560px;
+    out property <length> dialog-medium: 720px;
+    out property <length> dialog-wide: 880px;
+    out property <length> dialog-margin: 16px;
 
     // Status colours (Fluent): blue, amber, green, red, grey. Never used alone: an icon and a
     // word go with each.
@@ -72,18 +104,19 @@ export global Theme {
     out property <string> mono-font: "Cascadia Mono";
 
     // Harness graph node kinds, from the 1.x web UI legend (crates/hv-cli/src/ui.js, COLORS).
-    // Light: the 1.x values. Dark: the same hue lighter, so a node stands off the dark canvas.
+    // Light: the 1.x hues, dark enough that white text on them has a contrast of 4.5 (the test in
+    // src/ui_tests.rs measures every one). Dark: the same hue lighter, so a node stands off the dark canvas.
     out property <color> kind-agent: dark ? #60a5fa : #2563eb;
-    out property <color> kind-rule: dark ? #fb923c : #ea580c;
+    out property <color> kind-rule: dark ? #fb923c : #b45309;
     out property <color> kind-review: dark ? #f472b6 : #db2777;
-    out property <color> kind-command: dark ? #4ade80 : #16a34a;
-    out property <color> kind-hook: dark ? #facc15 : #ca8a04;
+    out property <color> kind-command: dark ? #4ade80 : #15803d;
+    out property <color> kind-hook: dark ? #facc15 : #a16207;
     out property <color> kind-settings: dark ? #fb7185 : #e11d48;
     out property <color> kind-state: dark ? #94a3b8 : #64748b;
     out property <color> kind-script: dark ? #a78bfa : #7c3aed;
-    out property <color> kind-module: dark ? #22d3ee : #0891b2;
+    out property <color> kind-module: dark ? #22d3ee : #0e7490;
     out property <color> kind-task: dark ? #cbd5e1 : #475569;
-    out property <color> kind-doc: dark ? #2dd4bf : #0d9488;
+    out property <color> kind-doc: dark ? #2dd4bf : #0b7a70;
     out property <color> kind-gate: dark ? #fdba74 : #c2410c;
     out property <color> kind-human: dark ? #5eead4 : #0f766e;
     out property <color> kind-skill: dark ? #c084fc : #9333ea;
@@ -91,9 +124,9 @@ export global Theme {
     // brightest indigo for the same reason.
     out property <color> kind-instruction: dark ? #a5b4fc : #312e81;
     // A kind the legend does not know.
-    out property <color> kind-other: dark ? #cbd5e1 : #94a3b8;
+    out property <color> kind-other: dark ? #cbd5e1 : #5b6b82;
     // A disabled node's fill.
-    out property <color> kind-disabled: dark ? #6b7280 : #9ca3af;
+    out property <color> kind-disabled: dark ? #8b93a1 : #6b7280;
     // Text drawn on a kind's fill: white on the light theme's dark fills, near-black on the dark
     // theme's light fills.
     out property <color> on-kind: dark ? #111827 : #ffffff;
@@ -102,7 +135,7 @@ export global Theme {
     out property <color> severity-high: dark ? #f87171 : #dc2626;
     out property <color> severity-medium: dark ? #fbbf24 : #d97706;
     out property <color> severity-low: dark ? #94a3b8 : #64748b;
-    out property <color> severity-info: dark ? #64748b : #cbd5e1;
+    out property <color> severity-info: dark ? #7d8ca3 : #7688a1;
 
     // Task board states (1.x ui.js, STATUS_COLOR), keyed as the board spells them after aliasing.
     out property <color> board-active: dark ? #60a5fa : #1d4ed8;

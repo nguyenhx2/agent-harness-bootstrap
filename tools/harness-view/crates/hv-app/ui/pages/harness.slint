@@ -98,7 +98,7 @@ component NodeRow inherits Rectangle {
     in property <GraphListRow> item;
     callback picked();
     height: 34px;
-    border-radius: 4px;
+    border-radius: Theme.radius-control;
     background: item.selected ? Theme.selected-fill : touch.has-hover ? Theme.subtle-hover : transparent;
     accessible-role: list-item;
     accessible-label: item.label + ", " + item.kind-label + (item.badge != "" ? ", " + item.badge : "");
@@ -130,7 +130,7 @@ component NodeRow inherits Rectangle {
         Text {
             text: item.kind-label;
             color: Theme.muted-text;
-            font-size: 12px;
+            font-size: Theme.text-caption;
             vertical-alignment: center;
             horizontal-stretch: 0;
             accessible-role: none;
@@ -139,12 +139,12 @@ component NodeRow inherits Rectangle {
             cross-axis-self-alignment: center;
             height: 18px;
             width: bt.preferred-width + 10px;
-            border-radius: 4px;
+            border-radius: Theme.radius-control;
             background: GraphLook.badge-bg(item.tone);
             horizontal-stretch: 0;
             bt := Text {
                 text: item.badge;
-                font-size: 11px;
+                font-size: Theme.text-caption;
                 font-weight: 600;
                 color: GraphLook.badge-fg(item.tone);
                 horizontal-alignment: center;
@@ -175,7 +175,7 @@ component NodeRow inherits Rectangle {
 component Pane inherits Rectangle {
     in property <bool> full;
     background: Theme.surface;
-    border-radius: 8px;
+    border-radius: Theme.radius-card;
     border-width: 1px;
     border-color: Theme.card-border;
     clip: true;
@@ -258,21 +258,21 @@ export component HarnessPage inherits Rectangle {
         clip: true;
         probe-latin := Text {
             text: "abcdeghknopqsuvxyz0123456789";
-            font-size: 11px;
+            font-size: Theme.text-caption;
             changed preferred-width => {
                 root.send-metrics();
             }
         }
         probe-upper := Text {
             text: "ABCDEFGHKLMNOPQRSTUVWXYZ";
-            font-size: 11px;
+            font-size: Theme.text-caption;
             changed preferred-width => {
                 root.send-metrics();
             }
         }
         probe-wide := Text {
             text: "設計書類を幅で測る";
-            font-size: 11px;
+            font-size: Theme.text-caption;
             changed preferred-width => {
                 root.send-metrics();
             }
@@ -285,7 +285,7 @@ export component HarnessPage inherits Rectangle {
         Spinner {
             indeterminate: true;
             width: 32px;
-            height: 32px;
+            height: Theme.control-height;
             x: (parent.width - self.width) / 2;
         }
         Text {
@@ -474,7 +474,7 @@ export component HarnessPage inherits Rectangle {
                     }
                 }
                 if HarnessState.list-mode: Rectangle {
-                    border-radius: 8px;
+                    border-radius: Theme.radius-card;
                     border-width: 1px;
                     border-color: Theme.card-border;
                     nodes-list := ListView {
@@ -500,7 +500,7 @@ export component HarnessPage inherits Rectangle {
                     width: min(parent.width - 16px, 420px);
                     height: results.preferred-height;
                     background: Theme.flyout;
-                    border-radius: 8px;
+                    border-radius: Theme.radius-card;
                     border-width: 1px;
                     border-color: Theme.card-border;
                     drop-shadow-blur: 8px;
@@ -509,7 +509,7 @@ export component HarnessPage inherits Rectangle {
                         padding: 4px;
                         if HarnessState.match-count == 0: HorizontalLayout {
                             padding-left: 8px;
-                            height: 32px;
+                            height: Theme.control-height;
                             Text {
                                 text: @tr("No node matches.");
                                 color: Theme.muted-text;

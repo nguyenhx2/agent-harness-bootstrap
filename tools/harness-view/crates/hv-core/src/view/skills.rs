@@ -8,8 +8,9 @@
 use super::{Env, PageView, Placeholder};
 use crate::config::Config;
 use crate::i18n::{tr, trf};
-use crate::skills::{Change, Install, Inventory, Plan, ReadOnly, Scope, SkillError, Target, Tool};
+use crate::skills::{display_name, Change, Install, Inventory, Plan, ReadOnly, Scope, SkillError, Target, Tool};
 use crate::snapshot::Snapshot;
+use crate::table;
 use crate::update::manifest::is_newer;
 use std::path::PathBuf;
 
@@ -20,6 +21,8 @@ pub enum Msg {
     Planned(Result<Plan, SkillError>),
     /// The plan's "replace my changes too" choice.
     ReplaceLocal(bool),
+    /// The plan's table of files: search, filter, sort, fold, page.
+    PlanTable(table::Msg),
     CancelPlan,
     Done(Result<usize, SkillError>),
     /// Settings: update installed copies automatically.
@@ -31,6 +34,8 @@ pub struct State {
     pub inventory: Option<Inventory>,
     pub busy: String,
     pub plan: Option<Plan>,
+    /// How the plan's files are shown; a new plan starts grouped, unsorted and unfiltered.
+    pub table: table::Query,
     /// The last outcome, and whether it was a failure.
     pub message: Option<(String, bool)>,
 }
@@ -69,6 +74,16 @@ pub struct PlanFile {
     pub change: String,
 }
 
+/// A count of the plan, and the filter it sets on the table when it is clicked.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Chip {
+    /// "" shows every file.
+    pub key: String,
+    pub label: String,
+    pub count: usize,
+    pub on: bool,
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct PlanView {
     pub title: String,
@@ -79,6 +94,9 @@ pub struct PlanView {
     pub local_changes: usize,
     pub replace_local: bool,
     pub writes: usize,
+    /// The files as the table shows them: the page on screen, your changed files first.
+    pub table: table::View,
+    pub chips: Vec<Chip>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -119,13 +137,13 @@ fn install_row(n: usize, i: &Install, app: &str) -> Row {
     let (status, status_text) = status_of(i.version.as_deref(), app);
     let (action, note) = match (i.read_only, status) {
         (Some(ReadOnly::Plugin), _) => (String::new(), trf("Update it in {}: {}", &[&i.tool.label(), &crate::skills::plugin_command(i.tool, &i.skill)])),
-        (Some(ReadOnly::Linked), _) => (String::new(), tr("A linked folder; harness-view does not write through links.")),
+        (Some(ReadOnly::Linked), _) => (String::new(), tr("A linked folder; Harness View does not write through links.")),
         (None, Status::Newer | Status::Current) => (String::new(), String::new()),
         (None, Status::Older | Status::Unknown) => (trf("Update to {}", &[&app]), String::new()),
     };
     Row {
         key: format!("i{n}"),
-        skill: i.skill.clone(),
+        skill: display_name(&i.skill).to_string(),
         tool: i.tool.label().to_string(),
         scope: scope_text(i.scope),
         path: i.path.display().to_string(),
@@ -141,7 +159,7 @@ fn install_row(n: usize, i: &Install, app: &str) -> Row {
 fn target_row(n: usize, t: &Target, app: &str) -> Row {
     Row {
         key: format!("t{n}"),
-        skill: t.skill.clone(),
+        skill: display_name(&t.skill).to_string(),
         tool: t.tool.label().to_string(),
         scope: scope_text(t.scope),
         path: t.path.display().to_string(),
@@ -153,7 +171,53 @@ fn target_row(n: usize, t: &Target, app: &str) -> Row {
     }
 }
 
-fn plan_view(p: &Plan) -> PlanView {
+/// The table's rows: every file of the plan, and the files already there that stay as they are.
+fn plan_rows(files: &[PlanFile], kept: &[String]) -> Vec<table::Row> {
+    // What may hold the user's own work comes first, what does not change last.
+    const LOOK: [(&str, i64, &str); 4] = [("new", 2, "success"), ("replaced", 1, "attention"), ("yours", 0, "caution"), ("same", 4, "neutral")];
+    let row = |rel: &str, status: &str, (filter, rank, tone): (&str, i64, &str)| {
+        let (folder, name) = rel.rsplit_once('/').unwrap_or(("", rel));
+        table::Row {
+            key: rel.to_string(),
+            cells: vec![rel.to_string(), status.to_string()],
+            short: name.to_string(),
+            ranked: Some(1),
+            rank,
+            filter: filter.into(),
+            group: if folder.is_empty() { tr("Top folder") } else { folder.to_string() },
+            tone: tone.into(),
+        }
+    };
+    let there = tr("Not part of this version, stays");
+    files
+        .iter()
+        .map(|f| row(&f.rel, &f.change, LOOK[(f.kind.max(0) as usize).min(3)]))
+        .chain(kept.iter().map(|k| row(k, &there, ("kept", 3, "neutral"))))
+        .collect()
+}
+
+fn plan_chips(rows: &[table::Row], filter: &str) -> Vec<Chip> {
+    let names = [
+        ("", tr("All files")),
+        ("yours", tr("Your changes")),
+        ("replaced", tr("Replaced")),
+        ("new", tr("Added")),
+        ("kept", tr("Not part of this version")),
+        ("same", tr("Already this version")),
+    ];
+    names
+        .into_iter()
+        .map(|(key, label)| Chip {
+            key: key.into(),
+            label,
+            count: rows.iter().filter(|r| key.is_empty() || r.filter == key).count(),
+            on: key == filter,
+        })
+        .filter(|c| c.count > 0 || c.on)
+        .collect()
+}
+
+fn plan_view(p: &Plan, query: &table::Query) -> PlanView {
     let files: Vec<PlanFile> = p
         .files
         .iter()
@@ -174,8 +238,11 @@ fn plan_view(p: &Plan) -> PlanView {
     } else {
         trf("{} files will be written. Nothing is deleted.", &[&writes])
     };
+    let rows = plan_rows(&files, &p.kept);
     PlanView {
-        title: trf("Install {} {}", &[&p.skill, &p.version]),
+        table: table::view(&rows, query, table::PAGE_SIZE),
+        chips: plan_chips(&rows, &query.filter),
+        title: trf("Install {} {}", &[&display_name(&p.skill), &p.version]),
         dir: p.dir.display().to_string(),
         summary,
         files,
@@ -202,7 +269,7 @@ pub fn build_view(state: &State, config: &Config, root: PathBuf, operation_runni
         installs,
         targets,
         busy: state.busy.clone(),
-        plan: state.plan.as_ref().map(plan_view),
+        plan: state.plan.as_ref().map(|p| plan_view(p, &state.table)),
         message,
         message_error,
         can_act: state.busy.is_empty() && state.plan.is_none() && !operation_running,
@@ -228,6 +295,7 @@ impl PageView for Page {
             }
             Msg::Planned(Ok(plan)) => {
                 state.plan = Some(plan);
+                state.table = table::Query::grouped();
                 state.busy.clear();
                 state.message = None;
             }
@@ -241,9 +309,10 @@ impl PageView for Page {
                     p.replace_local = on;
                 }
             }
+            Msg::PlanTable(m) => state.table.update(m),
             Msg::CancelPlan => state.plan = None,
             Msg::Done(Ok(n)) => {
-                let what = state.plan.take().map(|p| format!("{} {}", p.skill, p.version)).unwrap_or_default();
+                let what = state.plan.take().map(|p| format!("{} {}", display_name(&p.skill), p.version)).unwrap_or_default();
                 state.busy.clear();
                 state.message = Some((trf("Installed {}: {} files written.", &[&what, &n]), false));
             }
@@ -272,14 +341,20 @@ impl PageView for Page {
                 let e = SkillError::Fetch(crate::update::Problem::Offline("dns error: no such host".into()));
                 preset(Some(sample(true)), "", None, Some((e.describe(), true)))
             }),
-            ("busy", || preset(Some(sample(true)), &tr("Downloading and verifying harness-bootstrap..."), None, None)),
-            ("plan", || preset(Some(sample(true)), "", Some(sample_plan()), None)),
+            ("busy", || preset(Some(sample(true)), &tr("Downloading and verifying Harness Bootstrap..."), None, None)),
+            ("plan", || preset(Some(sample(true)), "", Some(sample_large_plan()), None)),
+            ("plan-small", || preset(Some(sample(true)), "", Some(sample_plan()), None)),
+            ("plan-no-match", || {
+                let table = table::Query { search: "no such file".into(), ..table::Query::grouped() };
+                let state = State { inventory: Some(sample(true)), plan: Some(sample_large_plan()), table, ..State::default() };
+                build_view(&state, &Config::default(), PathBuf::from("/home/user/projects/example-repo"), false)
+            }),
         ]
     }
 }
 
 fn preset(inv: Option<Inventory>, busy: &str, plan: Option<Plan>, message: Option<(String, bool)>) -> View {
-    let state = State { inventory: inv, busy: busy.to_string(), plan, message };
+    let state = State { inventory: inv, busy: busy.to_string(), plan, table: table::Query::grouped(), message };
     build_view(&state, &Config::default(), PathBuf::from("/home/user/projects/example-repo"), false)
 }
 
@@ -339,6 +414,63 @@ fn sample_plan() -> Plan {
     }
 }
 
+/// A plan of the size a real update has: 130 files in the skill's own folders, many of them
+/// changed by hand.
+fn sample_large_plan() -> Plan {
+    use crate::skills::FileChange;
+    const TREE: [(&str, &[&str]); 12] = [
+        ("", &["SKILL.md", "CHANGELOG.md", "LICENSE.md", "NOTICE.md", "README.md", "README.ja.md", "VERSION"]),
+        (".claude-plugin/", &["plugin.json", "icon.png"]),
+        ("assets/audit/", &["FINDING.md", "commands-security-scan.md", "commands-triage-findings.md"]),
+        ("assets/ci/github/", &["board-sync.yml.tmpl", "deploy.yml.tmpl", "gates.yml.tmpl", "release.yml.tmpl"]),
+        (
+            "assets/claude/agents/",
+            &[
+                "ba-analyst.md", "checker.md", "code-reviewer.md", "data-modeler.md", "db-engineer.md", "db-seeder.md", "debugger.md", "dev-agent.md",
+                "devops.md", "history-tracker.md", "merge-manager.md", "orchestrator.md", "qa-test.md", "researcher.md", "reviewer.md",
+                "security-reviewer.md", "spec-guardian.md", "strategist.md", "writer.md",
+            ],
+        ),
+        (
+            "assets/claude/commands/",
+            &[
+                "agent-permissions.md", "board-audit.md", "board-sync.md", "brainstorm.md", "code-graph.md", "db-migration.md", "deploy.md", "docs-graph.md",
+                "fix-issue.md", "harness-toggle.md", "harness-tune.md", "harness-update.md", "review-changes.md", "spec-lock.md", "task-new.md",
+            ],
+        ),
+        (
+            "assets/claude/hooks/",
+            &[
+                "guard-agent-spawn.ps1", "guard-agent-spawn.sh", "guard-commit.ps1", "guard-commit.sh", "guard-migrations.ps1", "guard-migrations.sh",
+                "protect-harness.ps1", "protect-harness.sh", "protect-secrets.ps1", "protect-secrets.sh", "session-start.ps1", "session-start.sh",
+            ],
+        ),
+        ("assets/claude/rules/", &["agent-dispatch.md", "conventional-commits.md", "documentation.md", "security.md", "testing.md", "windows-and-line-endings.md"]),
+        ("assets/references/", &["models-and-tools.json", "pricing.json", "rubric.json"]),
+        ("assets/root/", &["AGENTS.md", "CLAUDE.md", "GEMINI.md"]),
+        ("assets/scripts/", &["build_operations.py", "code-graph.py", "docs-graph.py", "gates.py", "harness-check.py", "task-list.py", "verify-plan.py"]),
+        ("scripts/", &["scaffold.py", "upgrade.py"]),
+    ];
+    let mut names: Vec<String> = TREE.iter().flat_map(|(dir, files)| files.iter().map(move |f| format!("{dir}{f}"))).collect();
+    // The step references make up the rest; their numbers show the order of names.
+    let steps = 130 - names.len();
+    names.extend((1..=steps).map(|n| format!("references/steps/step-{n}.md")));
+    let files = names
+        .into_iter()
+        .enumerate()
+        .map(|(n, rel)| {
+            let change = match n % 7 {
+                0 | 2 | 5 => Change::LocalChange,
+                1 | 3 => Change::Add,
+                4 => Change::Replace,
+                _ => Change::Same,
+            };
+            FileChange { rel, change, have: None, want: String::new() }
+        })
+        .collect();
+    Plan { files, kept: vec!["notes-for-our-team.md".into(), "assets/claude/agents/our-own-reviewer.md".into()], ..sample_plan() }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -370,5 +502,26 @@ mod tests {
         Page::update(&mut st, Msg::ReplaceLocal(true), &Snapshot::empty(), &Env::new(std::sync::Arc::new(Config::default())));
         let v = build_view(&st, &Config::default(), PathBuf::new(), false);
         assert_eq!(v.plan.unwrap().writes, 4);
+    }
+
+    #[test]
+    fn a_large_plan_shows_your_changes_first_and_every_file_once() {
+        let env = Env::new(std::sync::Arc::new(Config::default()));
+        let mut st = State { inventory: Some(sample(true)), ..State::default() };
+        Page::update(&mut st, Msg::Planned(Ok(sample_large_plan())), &Snapshot::empty(), &env);
+        let plan = |st: &State| build_view(st, &Config::default(), PathBuf::new(), false).plan.unwrap();
+        let p = plan(&st);
+        assert_eq!((p.files.len(), p.table.total, p.table.pages), (130, 132, 3));
+        assert!(p.table.grouped && p.table.lines[0].group && p.table.lines[1].tone == "caution", "{:?}", p.table.lines[1]);
+        // The chips add up to the whole, and one of them filters.
+        assert_eq!(p.chips[0].count, p.chips[1..].iter().map(|c| c.count).sum::<usize>());
+        assert_eq!((p.chips[1].key.as_str(), p.chips[1].count), ("yours", p.local_changes));
+        Page::update(&mut st, Msg::PlanTable(table::Msg::Filter("yours".into())), &Snapshot::empty(), &env);
+        let p = plan(&st);
+        assert_eq!(p.table.matched, p.local_changes);
+        assert!(p.table.lines.iter().all(|l| l.group || l.tone == "caution") && p.chips[1].on);
+        // Another plan starts over.
+        Page::update(&mut st, Msg::Planned(Ok(sample_plan())), &Snapshot::empty(), &env);
+        assert_eq!(plan(&st).table.filter, "");
     }
 }

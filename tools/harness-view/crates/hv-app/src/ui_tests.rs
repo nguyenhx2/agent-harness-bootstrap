@@ -4,7 +4,7 @@
 
 use crate::pages::{self, editors, Ctx};
 use crate::worker::{Cmd, Out};
-use crate::{AppWindow, ConfirmDialogState, Dialogs, EditorState};
+use crate::{AppWindow, ChoiceItem, ConfirmDialogState, Dialogs, EditorState, Pick};
 use hv_core::view::editors::{Msg, Open, View};
 use hv_core::view::text::unbroken;
 use hv_core::view::{Built, Msg as PageMsg};
@@ -65,18 +65,126 @@ fn shown(ui: &AppWindow, role: AccessibleRole, label: &str) -> bool {
 }
 
 #[test]
-fn esc_on_an_editor_closes_it_in_hv_core_too() {
+fn esc_on_an_editor_asks_hv_core_and_a_draft_is_kept_until_it_is_discarded() {
     let (_sb, ui, rx) = window();
     let v = editors_preset("steps");
     assert_eq!(v.open, Open::Steps);
-    apply(&ui, v);
+    apply(&ui, v.clone());
     assert_eq!(ui.global::<Dialogs>().get_open(), "steps");
     // The dialog is in the tree (and took the focus as it was created).
     assert!(shown(&ui, AccessibleRole::Groupbox, &ui.global::<EditorState>().get_title()));
     press(&ui, Key::Escape);
-    assert_eq!(ui.global::<Dialogs>().get_open(), "", "Esc did not close the editor");
     let msgs = editor_msgs(&rx);
-    assert!(msgs.iter().any(|m| matches!(m, Msg::Close)), "Esc closed the dialog but hv-core still holds the edit");
+    assert!(msgs.iter().any(|m| matches!(m, Msg::Close)), "Esc did not reach hv-core");
+    assert_eq!(ui.global::<Dialogs>().get_open(), "steps", "the draft was dropped before hv-core answered");
+
+    // Closing the window over the draft asks too, and the window stays.
+    ui.window().dispatch_event(WindowEvent::CloseRequested);
+    assert!(editor_msgs(&rx).iter().any(|m| matches!(m, Msg::Close)), "the window closed over a draft");
+    assert!(ui.window().is_visible());
+
+    // The question: Esc and Enter both keep the draft.
+    let mut asking = v.clone();
+    asking.asking = true;
+    apply(&ui, asking.clone());
+    assert!(shown(&ui, AccessibleRole::Groupbox, "Discard changes?"));
+    press(&ui, Key::Escape);
+    assert!(editor_msgs(&rx).iter().all(|m| matches!(m, Msg::KeepEditing)), "Esc on the question discarded the draft");
+    press(&ui, Key::Return);
+    let msgs = editor_msgs(&rx);
+    assert!(!msgs.is_empty() && msgs.iter().all(|m| matches!(m, Msg::KeepEditing)), "Enter does not keep the draft: {msgs:?}");
+    // Kept: the dialog has the keys again.
+    apply(&ui, v);
+    press(&ui, Key::Escape);
+    assert!(editor_msgs(&rx).iter().any(|m| matches!(m, Msg::Close)), "the dialog lost the focus to the question");
+    apply(&ui, asking);
+    ElementHandle::find_by_accessible_label(&ui, "Discard").next().unwrap().invoke_accessible_default_action();
+    assert!(editor_msgs(&rx).iter().any(|m| matches!(m, Msg::Discard)));
+    // hv-core left the editor: the dialog goes.
+    apply(&ui, View::default());
+    assert_eq!(ui.global::<Dialogs>().get_open(), "");
+}
+
+fn element(ui: &AppWindow, role: AccessibleRole, label: &str) -> ElementHandle {
+    ElementHandle::find_by_accessible_label(ui, label)
+        .find(|e| e.accessible_role() == Some(role))
+        .unwrap_or_else(|| panic!("no {role:?} {label:?}"))
+}
+
+#[test]
+fn a_dialog_has_its_own_width_in_every_window() {
+    let (_sb, ui, _rx) = window();
+    // The seat editor holds the longest rows; the reference editor the next narrower card.
+    for (preset, card) in [("roster", 880.0), ("reference", 720.0)] {
+        apply(&ui, editors_preset(preset));
+        for w in [480.0_f32, 1024.0, 1440.0, 2560.0] {
+            ui.window().set_size(slint::LogicalSize::new(w, 900.0));
+            ui.window().dispatch_event(WindowEvent::Resized { size: slint::LogicalSize::new(w, 900.0) });
+            slint::platform::update_timers_and_animations();
+            let title = ui.global::<EditorState>().get_title();
+            let size = element(&ui, AccessibleRole::Groupbox, &title).size();
+            // Under 640 the dialog takes the whole window.
+            let want = if w < 640.0 { w } else { f32::min(card, w - 32.0) };
+            assert!((size.width - want).abs() < 1.0, "{preset} in a {w} px window is {} wide, not {want}", size.width);
+            assert!(size.height <= 900.0, "{preset} is taller than the window");
+        }
+    }
+}
+
+#[test]
+fn a_picker_filters_by_name_and_id_and_esc_closes_only_its_list() {
+    let (_sb, ui, rx) = window();
+    let p = ui.global::<Pick>();
+    let item = |value: &str, label: &str| ChoiceItem { value: value.into(), label: label.into(), detail: value.into(), ..ChoiceItem::default() };
+    let list = slint::ModelRc::new(slint::VecModel::from(vec![item("opus", "Claude Opus"), item("glm-5.2", "GLM 5.2"), item("glm-5", "GLM 5")]));
+    let hits = |q: &str| p.invoke_match(list.clone(), q.into()).iter().collect::<Vec<i32>>();
+    assert_eq!(hits(""), [0, 1, 2]);
+    assert_eq!(hits("GLM"), [1, 2]);
+    assert_eq!(hits("claude op"), [0]);
+    assert_eq!(hits("5.2"), [1]);
+    assert!(hits("nothing").is_empty());
+    assert_eq!((p.invoke_index(list.clone(), "glm-5".into()), p.invoke_index(list, "x".into())), (2, -1));
+
+    apply(&ui, editors_preset("reference"));
+    element(&ui, AccessibleRole::Combobox, "Vendor").invoke_accessible_expand_action();
+    assert!(shown(&ui, AccessibleRole::ListItem, "OpenAI"), "the list did not open");
+    press(&ui, Key::Escape);
+    assert!(!shown(&ui, AccessibleRole::ListItem, "OpenAI"), "Esc left the list open");
+    assert!(!editor_msgs(&rx).iter().any(|m| matches!(m, Msg::Close)), "Esc on a list closed the dialog under it");
+    // By keyboard: open, one down, take.
+    element(&ui, AccessibleRole::Combobox, "Vendor").invoke_accessible_expand_action();
+    press(&ui, Key::UpArrow);
+    press(&ui, Key::Return);
+    let picked: Vec<Msg> = editor_msgs(&rx);
+    assert!(matches!(&picked[..], [Msg::ReferenceField { field, .. }] if field == "vendor"), "{picked:?}");
+}
+
+#[test]
+fn the_plan_table_sorts_folds_and_filters_through_hv_core() {
+    let (_sb, ui, rx) = window();
+    let presets = <hv_core::view::skills::Page as hv_core::view::PageView>::presets();
+    let v = presets.iter().find(|(n, _)| *n == "plan").unwrap().1();
+    ui.global::<crate::Nav>().set_page(6);
+    crate::state::with(|st| crate::pages::skills::apply(&ui, st, v));
+    let sent = |rx: &Receiver<Cmd>| -> Vec<String> {
+        rx.try_iter()
+            .filter_map(|c| match c {
+                Cmd::Page(PageMsg::Skills(hv_core::view::skills::Msg::PlanTable(m))) => Some(format!("{m:?}")),
+                _ => None,
+            })
+            .collect()
+    };
+    sent(&rx);
+    element(&ui, AccessibleRole::Button, "What happens").invoke_accessible_default_action();
+    assert_eq!(sent(&rx), ["Sort(1)"]);
+    let table = ui.global::<crate::SkillsState>().get_table_lines();
+    let group = table.iter().find(|l| l.group).expect("the plan is grouped");
+    let label = format!("{}, {} file{}", group.shown, group.count, if group.count == 1 { "" } else { "s" });
+    element(&ui, AccessibleRole::ListItem, &label).invoke_accessible_default_action();
+    assert_eq!(sent(&rx), [format!("Fold({:?})", group.key.as_str())]);
+    let chip = ui.global::<crate::SkillsState>().get_plan_chips().iter().nth(1).unwrap();
+    element(&ui, AccessibleRole::Button, &format!("{} {}", chip.label, chip.count)).invoke_accessible_default_action();
+    assert_eq!(sent(&rx), ["Filter(\"yours\")"]);
 }
 
 #[test]
@@ -280,6 +388,41 @@ fn a_graph_larger_than_its_panel_says_where_it_goes_on() {
 fn over(c: slint::Color, ground: slint::Color) -> [f32; 3] {
     let (c, g) = (c.to_argb_f32(), ground.to_argb_f32());
     [c.red * c.alpha + g.red * (1.0 - c.alpha), c.green * c.alpha + g.green * (1.0 - c.alpha), c.blue * c.alpha + g.blue * (1.0 - c.alpha)]
+}
+
+/// Every kind colour of the graph against the label drawn on it, and the severity dots against the
+/// card, read from the token file itself so a new kind cannot be forgotten.
+#[test]
+fn labels_can_be_read_on_every_colour_of_the_graph() {
+    let theme = include_str!("../ui/common/theme.slint");
+    let rgb = |h: &str| -> [f32; 3] {
+        let v = u32::from_str_radix(h, 16).unwrap();
+        [(v >> 16) & 255, (v >> 8) & 255, v & 255].map(|c| c as f32 / 255.0)
+    };
+    // `out property <color> NAME: dark ? #rrggbb : #rrggbb;`, as [dark, light].
+    let pair = |line: &str| -> Option<(String, [[f32; 3]; 2])> {
+        let (name, value) = line.trim().strip_prefix("out property <color> ")?.split_once(": dark ? #")?;
+        let (dark, light) = value.split_once(" : #")?;
+        Some((name.to_string(), [rgb(dark.get(..6)?), rgb(light.get(..6)?)]))
+    };
+    let all: Vec<_> = theme.lines().filter_map(pair).collect();
+    let get = |n: &str| all.iter().find(|(k, _)| k == n).unwrap_or_else(|| panic!("no colour {n}")).1;
+    let on = get("on-kind");
+    let kinds: Vec<_> = all.iter().filter(|(n, _)| n.starts_with("kind-")).collect();
+    assert!(kinds.len() >= 17, "only {} kind colours were read", kinds.len());
+    for (name, fill) in kinds {
+        for (i, mode) in ["dark", "light"].iter().enumerate() {
+            let r = contrast(fill[i], on[i]);
+            assert!(r >= 4.5, "{name} in {mode}: its label has a contrast of {r:.2}");
+        }
+    }
+    let card = [rgb("2b2b2b"), rgb("ffffff")];
+    for (name, dot) in all.iter().filter(|(n, _)| n.starts_with("severity-")) {
+        for (i, mode) in ["dark", "light"].iter().enumerate() {
+            let r = contrast(dot[i], card[i]);
+            assert!(r >= 3.0, "{name} in {mode}: {r:.2} on a card");
+        }
+    }
 }
 
 fn contrast(a: [f32; 3], b: [f32; 3]) -> f32 {

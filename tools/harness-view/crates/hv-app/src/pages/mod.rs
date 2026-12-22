@@ -3,8 +3,9 @@
 
 use crate::state::UiState;
 use crate::worker::Cmd;
-use crate::AppWindow;
+use crate::{AppWindow, ChoiceItem, Pick};
 use hv_core::view::Built;
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::sync::mpsc::Sender;
 
 pub mod about;
@@ -31,7 +32,24 @@ impl Ctx {
     }
 }
 
+/// The lookups of the shared pickers (ui/common/picker.slint): pure, and the same matching the
+/// tables use.
+fn wire_pickers(ui: &AppWindow) {
+    let g = ui.global::<Pick>();
+    g.on_match(|list: ModelRc<ChoiceItem>, query| {
+        let hits: Vec<i32> = list
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| hv_core::table::matches(&format!("{} {}", c.label, c.detail), &query))
+            .map(|(i, _)| i as i32)
+            .collect();
+        ModelRc::new(VecModel::from(hits))
+    });
+    g.on_index(|list: ModelRc<ChoiceItem>, value| list.iter().position(|c| c.value == value).map_or(-1, |i| i as i32));
+}
+
 pub fn wire(ui: &AppWindow, ctx: &Ctx) {
+    wire_pickers(ui);
     harness::wire(ui, ctx);
     detail::wire(ui, ctx);
     editors::wire(ui, ctx);

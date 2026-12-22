@@ -1,7 +1,7 @@
-This file makes harness-view portable. Its settings, caches and log are kept in the folder
+This file makes Harness View portable. Its settings, caches and log are kept in the folder
 harness-view-data beside it, and nothing is written to your user folder. Delete this file and the
 app uses your user folder instead. An update keeps this file and the data folder.
 
-このファイルがあると harness-view はポータブル版として動きます。設定、キャッシュ、ログは同じ場所の
+このファイルがあると Harness View はポータブル版として動きます。設定、キャッシュ、ログは同じ場所の
 harness-view-data フォルダーに保存され、ユーザーフォルダーには何も書き込みません。このファイルを
 削除すると、ユーザーフォルダーを使う通常の動作になります。更新してもこのファイルとデータは残ります。
