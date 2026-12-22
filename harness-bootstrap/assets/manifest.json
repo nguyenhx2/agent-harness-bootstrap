@@ -255,8 +255,8 @@
       "dest": ".claude/review/security-review.md"
     },
     {
-      "src": "claude/skills/debug/SKILL.md",
-      "dest": ".claude/skills/debug/SKILL.md",
+      "src": "claude/skills/root-cause/SKILL.md",
+      "dest": ".claude/skills/root-cause/SKILL.md",
       "when": [
         "purpose_code"
       ],
@@ -265,8 +265,8 @@
       ]
     },
     {
-      "src": "claude/skills/debug/evals/trigger-cases.md",
-      "dest": ".claude/skills/debug/evals/trigger-cases.md",
+      "src": "claude/skills/root-cause/evals/trigger-cases.md",
+      "dest": ".claude/skills/root-cause/evals/trigger-cases.md",
       "when": [
         "purpose_code"
       ],
