@@ -188,6 +188,18 @@ component OptIn inherits VerticalLayout {
     }
 }
 
+component ActivityHeader inherits PageHeader {
+    title: @tr("Activity");
+    subtitle: @tr("Sessions, agents, tools and hook verdicts of this repository, read from this machine only");
+}
+
+component TurnOffBtn inherits Btn {
+    icon: @image-url("../icons/no-symbol.svg");
+    text: @tr("Turn off");
+    tip: @tr("Stops reading and deletes what was kept for this repository");
+    clicked => { ActivityState.disable(); }
+}
+
 export component ActivityPage inherits Rectangle {
     property <bool> stack: WindowSize.width < 760px;
     ScrollView {
@@ -195,23 +207,20 @@ export component ActivityPage inherits Rectangle {
             padding: root.stack ? 16px : 24px;
             spacing: 16px;
             alignment: start;
-            HorizontalLayout {
+            // Narrow: the button goes under the header, so the subtitle keeps the full width.
+            if !root.stack: HorizontalLayout {
                 spacing: 12px;
-                PageHeader {
-                    horizontal-stretch: 1;
-                    title: @tr("Activity");
-                    subtitle: @tr("Sessions, agents, tools and hook verdicts of this repository, read from this machine only");
-                }
+                ActivityHeader { horizontal-stretch: 1; }
                 if ActivityState.status >= 3 && ActivityState.status <= 4: VerticalLayout {
                     alignment: start;
                     horizontal-stretch: 0;
-                    Btn {
-                        icon: @image-url("../icons/no-symbol.svg");
-                        text: @tr("Turn off");
-                        tip: @tr("Stops reading and deletes what was kept for this repository");
-                        clicked => { ActivityState.disable(); }
-                    }
+                    TurnOffBtn { }
                 }
+            }
+            if root.stack: ActivityHeader { }
+            if root.stack && ActivityState.status >= 3 && ActivityState.status <= 4: HorizontalLayout {
+                alignment: start;
+                TurnOffBtn { }
             }
             if ActivityState.status == 0: Text {
                 text: @tr("Opening the repository...");

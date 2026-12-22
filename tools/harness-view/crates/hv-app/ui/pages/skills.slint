@@ -246,6 +246,19 @@ component PlanPanel inherits Rectangle {
     }
 }
 
+component SkillsHeader inherits PageHeader {
+    title: @tr("Skills");
+    subtitle: @tr("The copies of both skills in each tool, against this app's version {}", SkillsState.app-version);
+}
+
+component LookAgainBtn inherits Btn {
+    icon: @image-url("../icons/arrow-path.svg");
+    text: @tr("Look again");
+    enabled: SkillsState.can-act;
+    busy: SkillsState.loading && SkillsState.ready;
+    clicked => { SkillsState.refresh(); }
+}
+
 export component SkillsPage inherits Rectangle {
     property <bool> stack: WindowSize.width < 760px;
     ScrollView {
@@ -253,27 +266,20 @@ export component SkillsPage inherits Rectangle {
             padding: root.stack ? 16px : 24px;
             spacing: 16px;
             alignment: start;
-            HorizontalLayout {
+            // Narrow: the button goes under the header, so the subtitle keeps the full width.
+            if !root.stack: HorizontalLayout {
                 spacing: 12px;
-                PageHeader {
-                    horizontal-stretch: 1;
-                    title: @tr("Skills");
-                    subtitle: @tr("The copies of both skills in each tool, against this app's version {}", SkillsState.app-version);
-                }
+                SkillsHeader { horizontal-stretch: 1; }
                 VerticalLayout {
                     alignment: start;
                     horizontal-stretch: 0;
-                    HorizontalLayout {
-                        alignment: end;
-                        Btn {
-                            icon: @image-url("../icons/arrow-path.svg");
-                            text: @tr("Look again");
-                            enabled: SkillsState.can-act;
-                            busy: SkillsState.loading && SkillsState.ready;
-                            clicked => { SkillsState.refresh(); }
-                        }
-                    }
+                    LookAgainBtn { }
                 }
+            }
+            if root.stack: SkillsHeader { }
+            if root.stack: HorizontalLayout {
+                alignment: start;
+                LookAgainBtn { }
             }
             if SkillsState.busy != "": InfoBar {
                 stacked: root.stack;

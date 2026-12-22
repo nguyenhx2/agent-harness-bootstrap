@@ -68,6 +68,7 @@ impl SceneRows {
 struct HarnessRows {
     scene: SceneRows,
     legend: Rows<GraphLegendData>,
+    legend_present: Rows<GraphLegendData>,
     list: Rows<GraphListRow>,
     matches: Rows<GraphListRow>,
 }
@@ -132,6 +133,7 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
         g.set_labels(r.scene.labels.model());
         g.set_live(r.scene.live.model());
         g.set_legend(r.legend.model());
+        g.set_legend_present(r.legend_present.model());
         g.set_list(r.list.model());
         g.set_matches(r.matches.model());
     });
@@ -224,18 +226,19 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     }
     ROWS.with(|r| {
         r.scene.sync(&v.scene);
-        r.legend.sync(
-            v.legend
-                .iter()
-                .map(|l| GraphLegendData {
-                    kind: s(&l.kind),
-                    label: txt(&l.label),
-                    count: int(l.count as i64),
-                    shown: l.shown,
-                    present: l.present,
-                })
-                .collect(),
-        );
+        let legend: Vec<GraphLegendData> = v
+            .legend
+            .iter()
+            .map(|l| GraphLegendData {
+                kind: s(&l.kind),
+                label: txt(&l.label),
+                count: int(l.count as i64),
+                shown: l.shown,
+                present: l.present,
+            })
+            .collect();
+        r.legend_present.sync(legend.iter().filter(|l| l.present).cloned().collect());
+        r.legend.sync(legend);
         r.list.sync(list_rows(&v.list));
         r.matches.sync(list_rows(&v.matches));
     });
