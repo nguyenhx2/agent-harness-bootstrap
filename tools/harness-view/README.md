@@ -368,7 +368,7 @@ behalf; in the app there is no model in the loop at all, so the human typing
 it *is* the gate rather than a proxy for it.
 
 **SOFT** - the `guard-main-commit`, `check-commit-msg` and `protect-adr` hooks,
-the `ai-governance` rule, and **every** agent seat (by category, not by name: the
+the `ai-governance` and `ci` rules, and **every** agent seat (by category, not by name: the
 orchestrator's routing table still lists it). Refused until the
 operation carries `confirm_soft: true`; the app asks for that explicitly. A HARD
 seat needs both flags, because it is in both tiers.
