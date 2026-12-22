@@ -41,5 +41,5 @@ npx skills add nguyenhx2/agent-harness-bootstrap --skill harness-bootstrap
 - **取得:** 監査モードが基準の日付を確かめるときと、`/skill-wire` がスキルを探すときに、エージェント
   自身の `WebSearch` を使うだけです。インストールするフックはネットワークに接続しません。
 
-ドキュメント全体、採点ルーブリック、ビューアーの `harness-view`:
+ドキュメント全体、採点ルーブリック、ビューアーの Harness View:
 <https://github.com/nguyenhx2/agent-harness-bootstrap>。ライセンスは AGPL-3.0-only です。

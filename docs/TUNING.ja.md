@@ -174,7 +174,7 @@ Next: reconcile TASK-014 first, it blocks the master-plan row above it.
 - `docs/context/code-graph.md` は **コミットされる** - モジュールごとに 1 行 (担当、依存先、利用元)。この一覧が
   そのまま、許されたモジュール間の辺の集合です。
 - `.claude/state/code-graph.json` は gitignore 対象 - モジュール、ファイル、件数と担当付きの辺。
-  `guard-agent-scope`、`/new-task`、harness-view が読みます。
+  `guard-agent-scope`、`/new-task`、Harness View が読みます。
 
 ブロックしない `graph-stale` フックが、マップにないモジュール間の import を、それを足した編集の時点で指摘します。
 このフックは `.claude/disabled/hooks/` に停止した状態で入るので、マップのないリポジトリは編集ごとの負担が
@@ -296,7 +296,7 @@ Proposed: agent-with-approval (fly deploy moves from permissions.deny to permiss
 **何をするか。** ルール、コマンド、フック、エージェントの席を 1 つ、戻せる形でオフまたはオンにします。変更を
 加えるのは `python .claude/scripts/harness-toggle.py` だけです。ファイルを `.claude/disabled/` に移し、
 `settings.json` の登録を外す (または戻す)、変更を `.claude/disabled.json` に記録します。
-harness-view はその項目を灰色で表示します。
+Harness View はその項目を灰色で表示します。
 
 **使うとき:** 統制がこのリポジトリに合わず、ファイルを失わずにオフにしたいとき。再スキャフォールドやマージで
 チームが無効にしたものが戻ったとき (`harness-toggle.py reapply`)。

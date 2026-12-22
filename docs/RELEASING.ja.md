@@ -2,7 +2,7 @@
 
 [English](RELEASING.md) · **日本語**
 
-2 つのスキル `harness-bootstrap` と `spec-builder`、そしてツール `harness-view` は、一つのバージョン (`vX.Y.Z`) で
+2 つのスキル `harness-bootstrap` と `spec-builder`、そしてツール Harness View は、一つのバージョン (`vX.Y.Z`) で
 まとめてリリースします。リリースは CHANGELOG 駆動です。GitHub のリリース本文は CHANGELOG ファイルから組み立て、
 手では書きません。`.claude/skills/release/` の `release` スキルが、このページを実行できる形にしたものです。
 
@@ -196,7 +196,7 @@ gh release edit vX.Y.Z --notes-file notes.md
 
 ## 更新マニフェスト
 
-2.0.0 から `harness-view` は自分自身を更新します。リリースの中で信頼するファイルはただ一つ、minisign で署名された `manifest.json` です(`tools/harness-view/docs/adr/0004-update-trust-model.md`)。GitHub のアセットのダイジェスト、`SHA256SUMS`、リリースノートは一切参照しません。`release.yml` の二つのジョブがこれを作るので、リリース鍵に手が届くのはタグの push の一つのステップだけです。
+2.0.0 から Harness View は自分自身を更新します。リリースの中で信頼するファイルはただ一つ、minisign で署名された `manifest.json` です(`tools/harness-view/docs/adr/0004-update-trust-model.md`)。GitHub のアセットのダイジェスト、`SHA256SUMS`、リリースノートは一切参照しません。`release.yml` の二つのジョブがこれを作るので、リリース鍵に手が届くのはタグの push の一つのステップだけです。
 
 - **`manifest`** はすべての実行で動き、ジョブのどこにもシークレットはありません。`hv-release`(`tools/harness-view/crates/hv-release`、配布はしない)をビルドし、最後に公開された `manifest.json` があればダウンロードして、新しいものを書き出します。
 

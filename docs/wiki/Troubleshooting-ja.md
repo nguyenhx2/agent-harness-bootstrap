@@ -112,7 +112,7 @@ Codex では、プロジェクトが信頼済みか、フックが `/hooks` で�
 
 ## グラフやビューアのデータが古い
 
-`.claude/state/harness-graph.json` を書くのは `harness-view` だけなので、内容は最後に scan した時点のものです。
+`.claude/state/harness-graph.json` を書くのは Harness View だけなので、内容は最後に scan した時点のものです。
 再構築するには:
 
 ```bash

@@ -28,9 +28,9 @@ and it comes in three parts that work in order:
 
 | Part | What it is | What it gives you |
 |---|---|---|
-| [**spec-builder**](spec-builder/) | A Claude Code skill | Turns an idea, a transcript, legacy docs or a half-written spec into one contract: requirements with stable IDs and checkable acceptance criteria, a one-page sheet a human confirms, and an index an agent reads. Anything unstated is flagged, never invented. |
-| [**harness-bootstrap**](harness-bootstrap/) | A Claude Code skill | Reads your codebase and that contract, then builds the `.claude/` harness that fits it: a team sized to the repo's purpose and modules, rules that load only where they apply, and hooks that **block in the shell**. |
-| [**harness-view**](tools/harness-view/) | A Rust binary, one per platform on every [release](https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest) | Draws the whole harness as a live graph and scores it against a published rubric. Every finding names its rule, the file and line, and the fix, and no model is involved. It also reads harnesses this repo did not build. |
+| [**Spec Builder**](spec-builder/) | A Claude Code skill | Turns an idea, a transcript, legacy docs or a half-written spec into one contract: requirements with stable IDs and checkable acceptance criteria, a one-page sheet a human confirms, and an index an agent reads. Anything unstated is flagged, never invented. |
+| [**Harness Bootstrap**](harness-bootstrap/) | A Claude Code skill | Reads your codebase and that contract, then builds the `.claude/` harness that fits it: a team sized to the repo's purpose and modules, rules that load only where they apply, and hooks that **block in the shell**. |
+| [**Harness View**](tools/harness-view/) | A Rust binary, one per platform on every [release](https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest) | Draws the whole harness as a live graph and scores it against a published rubric. Every finding names its rule, the file and line, and the fix, and no model is involved. It also reads harnesses this repo did not build. |
 
 **Stop prompting your agents to behave. Give them a harness that enforces it.**
 
@@ -43,7 +43,7 @@ and it comes in three parts that work in order:
 - **Verification sized to the risk.** A one-file fix goes straight to the work; a risky change
   (schema, auth, money, a public contract, a migration, a deploy) gets tests and an independent
   read-only review, and a review that already passed is not run again.
-- **A control panel, not a black box.** harness-view shows every agent, rule and hook, scores them
+- **A control panel, not a black box.** Harness View shows every agent, rule and hook, scores them
   against a published rubric, and switches a control off only as a recorded, graded decision.
 
 <p align="center">
@@ -84,7 +84,7 @@ Then, in your repo:
 /harness-bootstrap   # read the code, then build (or update) the .claude/ harness
 ```
 
-Then see what was built: download `harness-view` for your platform from the
+Then see what was built: download Harness View for your platform from the
 [latest release](https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest) and run
 
 ```text
@@ -98,7 +98,7 @@ offline release zip and pinned versions: [Getting Started](docs/wiki/Getting-Sta
 [`docs/tools/`](docs/tools/).
 
 <p align="center">
-  <img src="docs/assets/harness-overview.svg" alt="How it all fits together. What you bring - an idea, transcripts, legacy docs, an existing or empty repo, half-written specs - flows into spec-builder, which writes one contract. harness-bootstrap reads that contract and the codebase and builds six parts: path-scoped rules, hooks that block in the shell, a roster sized to the repo's purpose, routing across the Inline, Direct, Standard and Guarded tiers, wired skills, and proportionate verification. Work writes state to disk - the task board, run history and checkpoints - and harness-view reads the harness and that state to show, score, toggle and watch it." width="960">
+  <img src="docs/assets/harness-overview.svg" alt="How it all fits together. What you bring - an idea, transcripts, legacy docs, an existing or empty repo, half-written specs - flows into spec-builder, which writes one contract. harness-bootstrap reads that contract and the codebase and builds six parts: path-scoped rules, hooks that block in the shell, a roster sized to the repo's purpose, routing across the Inline, Direct, Standard and Guarded tiers, wired skills, and proportionate verification. Work writes state to disk - the task board, run history and checkpoints - and Harness View reads the harness and that state to show, score, toggle and watch it." width="960">
 </p>
 
 ## Security by design
@@ -221,7 +221,7 @@ Read [`spec-builder/SKILL.md`](spec-builder/SKILL.md) and
 
 | Mechanism | What it shows | Where |
 |---|---|---|
-| `harness-view` | Every agent, rule, hook, command and module as a live graph read off disk; toggle any part off safely | [`tools/harness-view`](tools/harness-view/README.md) |
+| Harness View | Every agent, rule, hook, command and module as a live graph read off disk; toggle any part off safely | [`tools/harness-view`](tools/harness-view/README.md) |
 | Run history (always) | `agent-history` archives every finished subagent run; detail level set with `/harness-tune` | [`TUNING.md`](docs/TUNING.md#harness-tune) |
 | `agent-trace` (`long`) | Which rule entered context and why, which subagent started, what auto mode refused | [Opt-in hooks](harness-bootstrap/assets/claude/hooks/README.md#opt-in-hooks-one-per-scenario) |
 | `harness-check.py` (always) | Every link between parts points at something real: registered hooks exist, every named seat exists, the tier table matches the seats | [`harness-check.py`](harness-bootstrap/assets/scripts/harness-check.py) |
@@ -239,7 +239,7 @@ Read [`spec-builder/SKILL.md`](spec-builder/SKILL.md) and
   (`100 - COST-01 1x12 = 88`); every finding carries a rule ID, `file:line` evidence and the fix.
 
 <p align="center">
-  <img src="docs/assets/harness-view-assess.png" alt="harness-view Assess tab scoring a real harness 98 out of 100: six category bars, and one medium and two low findings ordered as a fix-first worklist, each with its rule, evidence and fix" width="860">
+  <img src="docs/assets/harness-view-assess.png" alt="Harness View Assess tab scoring a real harness 98 out of 100: six category bars, and one medium and two low findings ordered as a fix-first worklist, each with its rule, evidence and fix" width="860">
 </p>
 
 The screenshot is a real harness: 219 nodes, 655 edges, scored 98/100. Read

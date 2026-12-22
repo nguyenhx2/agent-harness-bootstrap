@@ -28,9 +28,9 @@
 
 | 構成要素 | 種類 | 得られるもの |
 |---|---|---|
-| [**spec-builder**](spec-builder/) | Claude Code スキル | アイデア、議事録、既存資料、書きかけの仕様を一つの契約にまとめます。安定した ID と検証可能な受け入れ基準を持つ要件、人が確認する 1 ページのシート、エージェントが読む索引。書かれていないことは推測せず、必ず明示します。 |
-| [**harness-bootstrap**](harness-bootstrap/) | Claude Code スキル | コードベースと契約を読み、それに合った `.claude/` ハーネスを組み立てます。リポジトリの目的とモジュールに合わせた規模のチーム、必要な場所でだけ読み込まれるルール、そして**シェルでブロックする**フック。 |
-| [**harness-view**](tools/harness-view/) | Rust 製バイナリ (各[リリース](https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest)に各プラットフォーム版) | ハーネス全体をライブのグラフで描き、公開ルーブリックで採点します。指摘ごとにルール、ファイルと行、直し方を示し、モデルは介在しません。このリポジトリ以外で作られたハーネスも読めます。 |
+| [**Spec Builder**](spec-builder/) | Claude Code スキル | アイデア、議事録、既存資料、書きかけの仕様を一つの契約にまとめます。安定した ID と検証可能な受け入れ基準を持つ要件、人が確認する 1 ページのシート、エージェントが読む索引。書かれていないことは推測せず、必ず明示します。 |
+| [**Harness Bootstrap**](harness-bootstrap/) | Claude Code スキル | コードベースと契約を読み、それに合った `.claude/` ハーネスを組み立てます。リポジトリの目的とモジュールに合わせた規模のチーム、必要な場所でだけ読み込まれるルール、そして**シェルでブロックする**フック。 |
+| [**Harness View**](tools/harness-view/) | Rust 製バイナリ (各[リリース](https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest)に各プラットフォーム版) | ハーネス全体をライブのグラフで描き、公開ルーブリックで採点します。指摘ごとにルール、ファイルと行、直し方を示し、モデルは介在しません。このリポジトリ以外で作られたハーネスも読めます。 |
 
 **エージェントに「守って」と頼むのをやめ、守らせるハーネスを与える。**
 
@@ -42,7 +42,7 @@
 - **リスクに見合った検証。** 1 ファイルの修正はそのまま作業に入ります。テストと独立した
   読み取り専用のレビューが付くのは危険な変更 (スキーマ、認証、お金、公開契約、マイグレーション、デプロイ) だけで、
   通過済みのレビューは繰り返しません。
-- **ブラックボックスではなく、操作盤。** harness-view はすべてのエージェント、ルール、フックを示し、
+- **ブラックボックスではなく、操作盤。** Harness View はすべてのエージェント、ルール、フックを示し、
   公開ルーブリックで採点し、制御を外すときは記録と段階付きの判断としてだけ外します。
 
 <p align="center">
@@ -81,7 +81,7 @@ npx skills add nguyenhx2/agent-harness-bootstrap --skill harness-bootstrap --ski
 ```
 
 次に、できあがったものを確認します。[最新リリース](https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest)
-から使っているプラットフォーム用の `harness-view` を入手して実行します。
+から使っているプラットフォーム用の Harness View を入手して実行します。
 
 ```text
 harness-view-app .       # ライブのグラフと Assess ページを、デスクトップのウィンドウで
@@ -93,7 +93,7 @@ Codex、Cursor、VS Code、Copilot、Kiro は [`docs/PLUGIN.ja.md`](docs/PLUGIN.
 バージョン固定は [Getting Started](docs/wiki/Getting-Started-ja.md) と [`docs/tools/`](docs/tools/) を参照してください。
 
 <p align="center">
-  <img src="docs/assets/harness-overview.ja.svg" alt="全体像。持ち込むもの (アイデア、議事録、既存資料、既存または空のリポジトリ、書きかけの仕様) は spec-builder に流れ、一つの契約になる。harness-bootstrap はその契約とコードベースを読み、六つの部品を組む: パス単位のルール、シェルでブロックするフック、目的に合わせたロースター、Inline・Direct・Standard・Guarded のティアへのルーティング、配線されたスキル、過不足のない検証。作業はタスクボード、実行履歴、チェックポイントとしてディスクに状態を残し、harness-view はハーネスとその状態を読んで表示・採点・切り替え・監視する。" width="960">
+  <img src="docs/assets/harness-overview.ja.svg" alt="全体像。持ち込むもの (アイデア、議事録、既存資料、既存または空のリポジトリ、書きかけの仕様) は spec-builder に流れ、一つの契約になる。harness-bootstrap はその契約とコードベースを読み、六つの部品を組む: パス単位のルール、シェルでブロックするフック、目的に合わせたロースター、Inline・Direct・Standard・Guarded のティアへのルーティング、配線されたスキル、過不足のない検証。作業はタスクボード、実行履歴、チェックポイントとしてディスクに状態を残し、Harness View はハーネスとその状態を読んで表示・採点・切り替え・監視する。" width="960">
 </p>
 
 ## 設計によるセキュリティ
@@ -208,7 +208,7 @@ Codex、Cursor、VS Code、Copilot、Kiro は [`docs/PLUGIN.ja.md`](docs/PLUGIN.
 
 | 仕組み | 何が見えるか | 場所 |
 |---|---|---|
-| `harness-view` | すべてのエージェント、ルール、フック、コマンド、モジュールを、ディスクから読んだライブのグラフで。どの部品も安全にオフにできる | [`tools/harness-view`](tools/harness-view/README.ja.md) |
+| Harness View | すべてのエージェント、ルール、フック、コマンド、モジュールを、ディスクから読んだライブのグラフで。どの部品も安全にオフにできる | [`tools/harness-view`](tools/harness-view/README.ja.md) |
 | 実行履歴 (常時) | `agent-history` が終了したサブエージェントの実行をすべて保存。詳細度は `/harness-tune` で設定 | [`TUNING.ja.md`](docs/TUNING.ja.md#harness-tune) |
 | `agent-trace` (`long`) | どのルールがなぜコンテキストに入ったか、どのサブエージェントが起動したか、auto モードが何を拒否したか | [オプトインのフック](harness-bootstrap/assets/claude/hooks/README.md#opt-in-hooks-one-per-scenario) |
 | `harness-check.py` (常時) | 部品同士のつながりがすべて実在するものを指しているか: 登録済みフックの実体、名前の挙がった席、ティア表と席の一致 | [`harness-check.py`](harness-bootstrap/assets/scripts/harness-check.py) |
@@ -223,7 +223,7 @@ Codex、Cursor、VS Code、Copilot、Kiro は [`docs/PLUGIN.ja.md`](docs/PLUGIN.
 - **公開された採点表。** 各カテゴリは 100 から始まり、自身の計算式 (`100 - COST-01 1x12 = 88`) を表示する。すべての指摘にルール ID、`file:line` の根拠、修正方法が付く。
 
 <p align="center">
-  <img src="docs/assets/harness-view-assess-ja.png" alt="harness-view の Assess タブ。実際のハーネスを 100 点満点中 98 点と採点し、6 つのカテゴリのバーと、ルール、証拠、直し方つきの中程度 1 件と軽微 2 件の指摘を優先順に表示している" width="860">
+  <img src="docs/assets/harness-view-assess-ja.png" alt="Harness View の Assess タブ。実際のハーネスを 100 点満点中 98 点と採点し、6 つのカテゴリのバーと、ルール、証拠、直し方つきの中程度 1 件と軽微 2 件の指摘を優先順に表示している" width="860">
 </p>
 
 スクリーンショットは実際のハーネスで、ノード 219、エッジ 655、採点は 98/100 です。

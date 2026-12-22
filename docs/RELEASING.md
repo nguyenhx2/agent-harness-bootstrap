@@ -2,7 +2,7 @@
 
 **English** · [日本語](RELEASING.ja.md)
 
-Both skills, `harness-bootstrap` and `spec-builder`, and the `harness-view` tool release together
+Both skills, `harness-bootstrap` and `spec-builder`, and the Harness View tool release together
 under one version (`vX.Y.Z`). The release is CHANGELOG-driven: the GitHub release body is written from
 the CHANGELOG files, never typed by hand. The `release` skill in `.claude/skills/release/` is
 the executable form of this page.
@@ -212,7 +212,7 @@ which every older skill refuses.
 
 ## The update manifest
 
-From 2.0.0, `harness-view` updates itself, and it trusts exactly one file of a release:
+From 2.0.0, Harness View updates itself, and it trusts exactly one file of a release:
 `manifest.json`, signed with minisign (`tools/harness-view/docs/adr/0004-update-trust-model.md`).
 GitHub's asset digests, `SHA256SUMS` and the release notes are never consulted. Two jobs of
 `release.yml` make it, so the release key is in reach of one step of a tag push and nothing else:
