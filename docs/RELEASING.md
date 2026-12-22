@@ -86,8 +86,9 @@ reaches the user.
 6. **CI publishes.** The `release` workflow re-runs the eval, the benchmark, `package.py --check`
    and `validate_release.py X.Y.Z`, builds the zips, generates the body with
    `release_notes.py X.Y.Z` (each CHANGELOG's section becomes its own block), and publishes. The
-   `binaries` job then builds and attaches the `harness-view` executables, and the `manifest` job
-   writes, signs and verifies `manifest.json` (see [The update manifest](#the-update-manifest)).
+   `binaries` job then builds and attaches the `harness-view` executables, the `manifest` job
+   writes and checks `manifest.json`, and the `sign` job signs it with the release key (see
+   [The update manifest](#the-update-manifest)).
 7. **Check what was published**: `gh release view vX.Y.Z --json assets -q '.assets[].name'`. A
    release with no assets is a tag, not a release.
 
@@ -107,29 +108,43 @@ reaches the user.
 | The application icons are complete | `make_icons.py --check` (`eval.yml`) |
 | No em dashes in the notes | convention, checked in review |
 | `manifest.json` lists every target's archive and both skill zips, with size and SHA-256 | `hv-release manifest` in the `manifest` job; refuses a missing target |
-| The manifest is signed and the shipped app can verify it | `hv-release sign`, then `hv-release verify` with the key compiled into `hv-core` |
+| Every app archive holds both executables and nothing the updater refuses | `hv-release verify --dir` runs the client's own archive rules on each one |
+| The withdrawn list never drops a version the last published manifest withdrew | `hv-release manifest --previous` |
+| The manifest is signed and the shipped app can verify it | `hv-release sign` in the `sign` job, then `hv-release verify` with the key compiled into `hv-core` |
+| Only a tag push signs with the release key, in the `release-signing` environment, with no build in that job and no secret beside any build | `check_workflows.py` |
 
 ## The update manifest
 
 From 2.0.0, `harness-view` updates itself, and it trusts exactly one file of a release:
 `manifest.json`, signed with minisign (`tools/harness-view/docs/adr/0004-update-trust-model.md`).
-GitHub's asset digests, the `.sha256` files and the release notes are never consulted. The
-`manifest` job in `release.yml` builds `hv-release` (`tools/harness-view/crates/hv-release`, never
-shipped) and runs:
+GitHub's asset digests, the `.sha256` files and the release notes are never consulted. Two jobs of
+`release.yml` make it, so the release key is in reach of one step of a tag push and nothing else:
 
-```bash
-hv-release manifest --version X.Y.Z --dir files --withdrawn WITHDRAWN -o manifest.json
-hv-release sign manifest.json          # reads MINISIGN_SECRET_KEY and MINISIGN_PASSWORD
-hv-release verify manifest.json --version X.Y.Z --dir files
-```
+- **`manifest`**, on every run, with no secret anywhere in the job. It builds `hv-release`
+  (`tools/harness-view/crates/hv-release`, never shipped), downloads the last published
+  `manifest.json` when there is one, and writes the new one:
 
-`publish` needs this job, so a release whose manifest is missing a target, is not signed, or does
-not verify under the key compiled into the app is never published.
+  ```bash
+  hv-release manifest --version X.Y.Z --dir files --withdrawn WITHDRAWN --previous prev/manifest.json -o manifest.json
+  ```
+
+  It then signs a copy with a throwaway key made in the job (`hv-release keygen`) and verifies it
+  with `--key` and `--dir`, so a dry run exercises the whole path and still produces nothing signed
+  by the release key. A signature never expires: a genuinely signed manifest from a dry run could
+  later be paired with swapped assets.
+- **`sign`**, on a tag push only, in the GitHub Environment `release-signing`. It builds nothing:
+  it runs the `hv-release` the `manifest` job built, passes the two secrets to the one sign step,
+  and verifies the result with the public keys compiled into `hv-core`.
+
+`publish` needs `sign`, so a release whose manifest is missing a target, holds an archive the
+updater would refuse, drops a withdrawn version, is not signed, or does not verify under the key
+compiled into the app is never published.
 
 ### The signing key
 
 The release key is an Ed25519 minisign key. The public half is compiled into the app; the secret
-half lives in two repository secrets. To create it, once, on a trusted machine:
+half lives in two secrets of the `release-signing` environment. To create it, once, on a trusted
+machine:
 
 ```bash
 cd tools/harness-view
@@ -137,12 +152,17 @@ MINISIGN_PASSWORD='<a long passphrase>' cargo run -p hv-release -- keygen --out 
 ```
 
 1. Put the printed public key line into `tools/harness-view/crates/hv-core/src/update/keys.txt`
-   and commit it. Until that file holds a key, every update is refused and the `manifest` job
-   fails.
-2. Add two repository secrets (Settings, Secrets and variables, Actions): `MINISIGN_SECRET_KEY`
-   with the whole contents of `~/harness-view-release.key`, and `MINISIGN_PASSWORD` with the
-   passphrase.
-3. Generate a second key the same way, add its public line to `keys.txt` as the second line, and
+   and commit it. Until that file holds a key, every update is refused and the `sign` job fails.
+2. Create the environment (Settings, Environments, New environment) named `release-signing`:
+   - **Deployment branches and tags**: selected tags only, the rule `v*`. No branch may deploy to
+     it, so a workflow started from a branch never reaches its secrets.
+   - **Required reviewers**: at least one maintainer. Every tag push then waits for a person to
+     approve the signing before the key is used.
+3. Add two **environment** secrets to `release-signing` (not repository secrets, which every job
+   could read): `MINISIGN_SECRET_KEY` with the whole contents of `~/harness-view-release.key`, and
+   `MINISIGN_PASSWORD` with the passphrase. If an earlier setup put them in the repository
+   secrets, delete them there.
+4. Generate a second key the same way, add its public line to `keys.txt` as the second line, and
    keep both its files offline. It is the way out if the first key is lost: one release signed with
    the old key that carries both public keys lets every copy move to the new one.
 
@@ -160,8 +180,21 @@ hear about it.
 1. Mark it as a pre-release on GitHub, so it is no longer the latest.
 2. Add its version to `tools/harness-view/WITHDRAWN` and publish the fix. Every later manifest
    carries the list, so a copy running a withdrawn version is told to update even if it skipped a
-   release.
-3. Record it, with the reason, under **Removed** in the affected `CHANGELOG.md`.
+   release. The list only grows: `hv-release manifest --previous` refuses a release whose list
+   drops a version the last published manifest withdrew.
+3. Delete the withdrawn release's app archives and its signed manifest, keeping the release page
+   and its notes:
+
+   ```bash
+   for a in $(gh release view vX.Y.Z --json assets -q '.assets[].name' | grep -E '^(harness-view-|manifest\.json)'); do
+     gh release delete-asset vX.Y.Z "$a" --yes
+   done
+   ```
+
+   A signature never expires, so while they are published, anyone can serve that old manifest
+   with its archives to a copy that has not yet seen a newer manifest. A copy that has seen one
+   refuses it on its own: it remembers the newest verified version and every withdrawn one.
+4. Record it, with the reason, under **Removed** in the affected `CHANGELOG.md`.
 
 A 1.x release (no updater) can still be deleted outright:
 

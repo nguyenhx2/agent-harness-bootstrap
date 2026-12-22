@@ -86,7 +86,7 @@ flowchart TD
    `validate_release.py X.Y.Z` を再実行し、zip を作り、`release_notes.py X.Y.Z` で本文を生成して (各 CHANGELOG の
    節がそれぞれのブロックになる) 公開します。続いて `binaries` ジョブが `harness-view` の実行ファイルをビルドして
    添付します。
-   さらに `manifest` ジョブが `manifest.json` を書き出し、署名し、検証します([更新マニフェスト](#更新マニフェスト)を参照)。
+   さらに `manifest` ジョブが `manifest.json` を書き出して確認し、`sign` ジョブがリリース鍵で署名します([更新マニフェスト](#更新マニフェスト)を参照)。
 7. **公開されたものを確認します**: `gh release view vX.Y.Z --json assets -q '.assets[].name'`。アセットのない
    リリースは、ただのタグです。
 
@@ -106,32 +106,41 @@ flowchart TD
 | アプリケーションのアイコンがそろっている | `make_icons.py --check` (`eval.yml`) |
 | 本文に em ダッシュがない | 慣習。レビューで確認 |
 | `manifest.json` がすべてのターゲットのアーカイブと両スキルの zip を、サイズと SHA-256 付きで列挙する | `manifest` ジョブの `hv-release manifest`。ターゲットが欠けていれば拒否 |
-| マニフェストが署名され、配布するアプリがそれを検証できる | `hv-release sign` のあと、`hv-core` に組み込まれた鍵で `hv-release verify` |
+| すべてのアプリのアーカイブが両方の実行ファイルを持ち、更新機能が拒否するものを含まない | `hv-release verify --dir` が、クライアント自身のアーカイブ規則を各アーカイブに適用 |
+| 取り下げ一覧が、最後に公開したマニフェストの取り下げた版を落とさない | `hv-release manifest --previous` |
+| マニフェストが署名され、配布するアプリがそれを検証できる | `sign` ジョブの `hv-release sign` のあと、`hv-core` に組み込まれた鍵で `hv-release verify` |
+| リリース鍵で署名するのはタグの push だけで、`release-signing` 環境の中、そのジョブにビルドはなく、どのビルドの横にもシークレットがない | `check_workflows.py` |
 
 ## 更新マニフェスト
 
-2.0.0 から `harness-view` は自分自身を更新します。リリースの中で信頼するファイルはただ一つ、minisign で署名された `manifest.json` です(`tools/harness-view/docs/adr/0004-update-trust-model.md`)。GitHub のアセットのダイジェスト、`.sha256` ファイル、リリースノートは一切参照しません。`release.yml` の `manifest` ジョブは `hv-release`(`tools/harness-view/crates/hv-release`、配布はしない)をビルドし、次を実行します。
+2.0.0 から `harness-view` は自分自身を更新します。リリースの中で信頼するファイルはただ一つ、minisign で署名された `manifest.json` です(`tools/harness-view/docs/adr/0004-update-trust-model.md`)。GitHub のアセットのダイジェスト、`.sha256` ファイル、リリースノートは一切参照しません。`release.yml` の二つのジョブがこれを作るので、リリース鍵に手が届くのはタグの push の一つのステップだけです。
 
-```bash
-hv-release manifest --version X.Y.Z --dir files --withdrawn WITHDRAWN -o manifest.json
-hv-release sign manifest.json          # MINISIGN_SECRET_KEY と MINISIGN_PASSWORD を読む
-hv-release verify manifest.json --version X.Y.Z --dir files
-```
+- **`manifest`** はすべての実行で動き、ジョブのどこにもシークレットはありません。`hv-release`(`tools/harness-view/crates/hv-release`、配布はしない)をビルドし、最後に公開された `manifest.json` があればダウンロードして、新しいものを書き出します。
 
-`publish` はこのジョブを待つので、ターゲットが欠けている、署名されていない、またはアプリに組み込まれた鍵で検証できないマニフェストのリリースは公開されません。
+  ```bash
+  hv-release manifest --version X.Y.Z --dir files --withdrawn WITHDRAWN --previous prev/manifest.json -o manifest.json
+  ```
+
+  続いて、ジョブの中で作った使い捨ての鍵(`hv-release keygen`)でコピーに署名し、`--key` と `--dir` で検証します。ドライランでも経路全体を通しつつ、リリース鍵で署名されたものは何も生まれません。署名には期限がないため、ドライランで本物の署名を受けたマニフェストは、のちに差し替えたアセットと組み合わせられる恐れがあります。
+- **`sign`** はタグの push のときだけ、GitHub Environment `release-signing` の中で動きます。ビルドは一切せず、`manifest` ジョブがビルドした `hv-release` を実行し、二つのシークレットを署名の一ステップにだけ渡し、`hv-core` に組み込まれた公開鍵で結果を検証します。
+
+`publish` は `sign` を待つので、ターゲットが欠けている、更新機能が拒否するアーカイブを含む、取り下げた版を一覧から落としている、署名されていない、またはアプリに組み込まれた鍵で検証できないマニフェストのリリースは公開されません。
 
 ### 署名鍵
 
-リリース鍵は Ed25519 の minisign 鍵です。公開鍵はアプリに組み込まれ、秘密鍵はリポジトリの二つのシークレットに置きます。作成は一度だけ、信頼できるマシンで行います。
+リリース鍵は Ed25519 の minisign 鍵です。公開鍵はアプリに組み込まれ、秘密鍵は `release-signing` 環境の二つのシークレットに置きます。作成は一度だけ、信頼できるマシンで行います。
 
 ```bash
 cd tools/harness-view
 MINISIGN_PASSWORD='<長いパスフレーズ>' cargo run -p hv-release -- keygen --out ~/harness-view-release.key
 ```
 
-1. 表示された公開鍵の行を `tools/harness-view/crates/hv-core/src/update/keys.txt` に書いてコミットします。このファイルに鍵がない間は、すべての更新が拒否され、`manifest` ジョブは失敗します。
-2. リポジトリのシークレットを二つ追加します(Settings、Secrets and variables、Actions)。`MINISIGN_SECRET_KEY` には `~/harness-view-release.key` の内容全体を、`MINISIGN_PASSWORD` にはパスフレーズを入れます。
-3. 同じ方法で二本目の鍵を作り、その公開鍵を `keys.txt` の二行目に加え、鍵ファイルは二つともオフラインで保管します。一本目を失ったときの出口です。古い鍵で署名し、両方の公開鍵を載せたリリースを一度出せば、すべてのコピーが新しい鍵に移れます。
+1. 表示された公開鍵の行を `tools/harness-view/crates/hv-core/src/update/keys.txt` に書いてコミットします。このファイルに鍵がない間は、すべての更新が拒否され、`sign` ジョブは失敗します。
+2. `release-signing` という名前の環境を作ります(Settings、Environments、New environment)。
+   - **Deployment branches and tags**: 選択したタグだけ、規則は `v*`。ブランチからはデプロイできないので、ブランチから始めたワークフローがそのシークレットに届くことはありません。
+   - **Required reviewers**: メンテナーを一人以上。タグを push するたびに、鍵が使われる前に人が署名を承認するまで待ちます。
+3. `release-signing` に **環境の** シークレットを二つ追加します(どのジョブからも読めるリポジトリのシークレットではありません)。`MINISIGN_SECRET_KEY` には `~/harness-view-release.key` の内容全体を、`MINISIGN_PASSWORD` にはパスフレーズを入れます。以前の設定でリポジトリのシークレットに置いていたなら、そちらは削除します。
+4. 同じ方法で二本目の鍵を作り、その公開鍵を `keys.txt` の二行目に加え、鍵ファイルは二つともオフラインで保管します。一本目を失ったときの出口です。古い鍵で署名し、両方の公開鍵を載せたリリースを一度出せば、すべてのコピーが新しい鍵に移れます。
 
 `minisign` ツールで作った鍵も、Ed25519 であれば使えます。アプリは Ed25519 の署名しか読まない `minisign-verify` で検証するためです。
 
@@ -142,8 +151,17 @@ MINISIGN_PASSWORD='<長いパスフレーズ>' cargo run -p hv-release -- keygen
 もうインストールさせてはいけないリリースも削除はしません。すでにその版を使っているコピーに知らせる必要があるからです。
 
 1. GitHub でプレリリースに変更し、最新版から外します。
-2. その版を `tools/harness-view/WITHDRAWN` に追加し、修正版を公開します。以後のマニフェストはすべてこの一覧を持つので、取り下げた版を使っているコピーは、途中のリリースをスキップしていても更新を促されます。
-3. 影響を受けた `CHANGELOG.md` の **Removed** に理由とともに記録します。
+2. その版を `tools/harness-view/WITHDRAWN` に追加し、修正版を公開します。以後のマニフェストはすべてこの一覧を持つので、取り下げた版を使っているコピーは、途中のリリースをスキップしていても更新を促されます。一覧は増えるだけです。最後に公開したマニフェストが取り下げた版を落としたリリースは、`hv-release manifest --previous` が拒否します。
+3. 取り下げたリリースのアプリのアーカイブと署名済みマニフェストを削除し、リリースのページとノートは残します。
+
+   ```bash
+   for a in $(gh release view vX.Y.Z --json assets -q '.assets[].name' | grep -E '^(harness-view-|manifest\.json)'); do
+     gh release delete-asset vX.Y.Z "$a" --yes
+   done
+   ```
+
+   署名には期限がないため、それらが公開されている間は、まだ新しいマニフェストを見ていないコピーに、誰でもその古いマニフェストとアーカイブを差し出せます。新しいものを一度でも見たコピーは自分で拒否します。検証した最新の版と、取り下げられたすべての版を覚えているからです。
+4. 影響を受けた `CHANGELOG.md` の **Removed** に理由とともに記録します。
 
 1.x のリリース(更新機能なし)は、そのまま削除できます。
 

@@ -10,21 +10,37 @@
 //! a link that was already there. Both executables must be present.
 
 use super::Refusal;
-use std::io::{Read, Write};
+use std::io::{Read, Seek, Write};
 use std::path::Path;
 
 pub const MAX_ENTRY_BYTES: u64 = 256 * 1024 * 1024;
 pub const MAX_TOTAL_BYTES: u64 = 512 * 1024 * 1024;
 
+/// The executable suffix of a target triple: `.exe` for Windows, nothing elsewhere.
+pub fn exe_suffix_for(target: &str) -> &'static str {
+    if target.contains("windows") {
+        ".exe"
+    } else {
+        ""
+    }
+}
+
 /// The two executables, with this system's suffix.
 pub fn exe_names() -> [String; 2] {
-    let x = std::env::consts::EXE_SUFFIX;
+    exe_names_with(std::env::consts::EXE_SUFFIX)
+}
+
+fn exe_names_with(x: &str) -> [String; 2] {
     [format!("harness-view{x}"), format!("harness-view-app{x}")]
 }
 
 /// Every file an app archive may hold (ADR 0010 point 2, plus 1.x's `SCHEMA.md` and `VERSION`).
 pub fn allowed_names() -> Vec<String> {
-    let mut v: Vec<String> = exe_names().into();
+    allowed_names_with(std::env::consts::EXE_SUFFIX)
+}
+
+fn allowed_names_with(x: &str) -> Vec<String> {
+    let mut v: Vec<String> = exe_names_with(x).into();
     v.extend(["README.md", "SCHEMA.md", "LICENSE", "THIRD-PARTY.md", "VERSION"].map(String::from));
     v
 }
@@ -52,21 +68,16 @@ fn classify(name: &str, top: &str, allowed: &[String]) -> Result<Entry, Refusal>
     Err(refuse())
 }
 
-/// Copy one entry into `dir/name`, a file that must not exist yet.
-fn write_entry(dir: &Path, name: &str, r: &mut dyn Read, total: &mut u64) -> Result<(), Refusal> {
+/// Copy one entry into `out`, counting it against both limits.
+fn copy_entry(r: &mut dyn Read, out: &mut dyn Write, total: &mut u64) -> Result<(), Refusal> {
     let io = |e: std::io::Error| Refusal::Io(e.to_string());
-    let mut out = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(dir.join(name))
-        .map_err(|_| Refusal::UnexpectedEntry(format!("{name} (twice)")))?;
     let mut limited = r.take(MAX_ENTRY_BYTES + 1);
     let mut buf = vec![0u8; 64 * 1024];
     let mut n_entry = 0u64;
     loop {
         let n = limited.read(&mut buf).map_err(io)?;
         if n == 0 {
-            break;
+            return Ok(());
         }
         n_entry += n as u64;
         *total += n as u64;
@@ -75,29 +86,38 @@ fn write_entry(dir: &Path, name: &str, r: &mut dyn Read, total: &mut u64) -> Res
         }
         out.write_all(&buf[..n]).map_err(io)?;
     }
-    out.sync_all().map_err(io)
 }
 
-/// Unpack `archive` (named `asset` in the manifest) into `dir`, which must be empty. Returns the
-/// names written. On a refusal `dir` may hold part of the archive; the caller deletes it.
-pub fn unpack(archive: &Path, asset: &str, dir: &Path) -> Result<Vec<String>, Refusal> {
+/// What `walk` hands each accepted file to: its name, its bytes, the running total.
+type Sink<'a> = dyn FnMut(&str, &mut dyn Read, &mut u64) -> Result<(), Refusal> + 'a;
+
+/// Walk every entry of `file` (named `asset`), applying the entry rules, and hand each accepted
+/// file to `sink`. Returns the names, after requiring both executables.
+fn walk(mut file: std::fs::File, asset: &str, suffix: &str, sink: &mut Sink) -> Result<Vec<String>, Refusal> {
     let io = |e: std::io::Error| Refusal::Io(e.to_string());
-    let allowed = allowed_names();
+    let allowed = allowed_names_with(suffix);
     let top = top_of(asset);
-    let mut names = Vec::new();
+    let mut names: Vec<String> = Vec::new();
     let mut total = 0u64;
-    let file = std::fs::File::open(archive).map_err(io)?;
+    // A name seen twice, or two names one case-insensitive file system would make one file.
+    let mut take = |n: String, raw: &str| -> Result<String, Refusal> {
+        if names.iter().any(|seen| seen.eq_ignore_ascii_case(&n)) {
+            return Err(Refusal::UnexpectedEntry(format!("{} (twice)", raw.chars().take(200).collect::<String>())));
+        }
+        names.push(n.clone());
+        Ok(n)
+    };
+    file.rewind().map_err(io)?;
     if asset.ends_with(".zip") {
         let mut zip = zip::ZipArchive::new(file).map_err(|e| Refusal::Io(e.to_string()))?;
         for i in 0..zip.len() {
             let mut e = zip.by_index(i).map_err(|e| Refusal::Io(e.to_string()))?;
             let name = String::from_utf8_lossy(e.name_raw()).into_owned();
-            let kind = classify(&name, top, &allowed)?;
-            match kind {
+            match classify(&name, top, &allowed)? {
                 Entry::Top if e.is_dir() => {}
                 Entry::File(n) if e.is_file() && !e.is_symlink() => {
-                    write_entry(dir, &n, &mut e, &mut total)?;
-                    names.push(n);
+                    let n = take(n, &name)?;
+                    sink(&n, &mut e, &mut total)?;
                 }
                 _ => return Err(Refusal::UnexpectedEntry(name)),
             }
@@ -107,13 +127,12 @@ pub fn unpack(archive: &Path, asset: &str, dir: &Path) -> Result<Vec<String>, Re
         for e in tar.entries().map_err(io)? {
             let mut e = e.map_err(io)?;
             let name = String::from_utf8_lossy(&e.path_bytes()).into_owned();
-            let kind = classify(&name, top, &allowed)?;
             let t = e.header().entry_type();
-            match kind {
+            match classify(&name, top, &allowed)? {
                 Entry::Top if t.is_dir() => {}
                 Entry::File(n) if t.is_file() => {
-                    write_entry(dir, &n, &mut e, &mut total)?;
-                    names.push(n);
+                    let n = take(n, &name)?;
+                    sink(&n, &mut e, &mut total)?;
                 }
                 _ => return Err(Refusal::UnexpectedEntry(name)),
             }
@@ -121,15 +140,182 @@ pub fn unpack(archive: &Path, asset: &str, dir: &Path) -> Result<Vec<String>, Re
     } else {
         return Err(Refusal::UnexpectedEntry(asset.to_string()));
     }
-    for exe in exe_names() {
+    let names = names;
+    for exe in exe_names_with(suffix) {
         if !names.contains(&exe) {
             return Err(Refusal::MissingFile(exe));
         }
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(dir.join(&exe), std::fs::Permissions::from_mode(0o755)).map_err(io)?;
-        }
     }
     Ok(names)
+}
+
+/// Unpack the archive behind the open handle `file` (named `asset` in the manifest) into `dir`,
+/// which must be empty. The handle is the one the download was verified through: the archive is
+/// never opened again by its path, so nothing can swap it between the check and the unpack.
+/// Returns the names written. On a refusal `dir` may hold part of the archive; the caller
+/// deletes it.
+pub fn unpack(file: std::fs::File, asset: &str, dir: &Path) -> Result<Vec<String>, Refusal> {
+    let io = |e: std::io::Error| Refusal::Io(e.to_string());
+    let names = walk(file, asset, std::env::consts::EXE_SUFFIX, &mut |name, r, total| {
+        // `create_new`: nothing is written through a link that was already there.
+        let mut out = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(dir.join(name))
+            .map_err(|_| Refusal::UnexpectedEntry(format!("{name} (twice)")))?;
+        copy_entry(r, &mut out, total)?;
+        out.sync_all().map_err(io)
+    })?;
+    #[cfg(unix)]
+    for exe in exe_names() {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(dir.join(&exe), std::fs::Permissions::from_mode(0o755)).map_err(io)?;
+    }
+    Ok(names)
+}
+
+/// The same entry rules as `unpack`, writing nothing, for an archive of `target` (whose
+/// executables carry that target's suffix). What `hv-release verify --dir` runs on every app
+/// archive, so a release the client would refuse is never published.
+pub fn inspect(file: std::fs::File, asset: &str, target: &str) -> Result<Vec<String>, Refusal> {
+    walk(file, asset, exe_suffix_for(target), &mut |_, r, total| copy_entry(r, &mut std::io::sink(), total))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testkit::Sandbox;
+
+    const ASSET_ZIP: &str = "harness-view-2.0.0-t.zip";
+    const ASSET_TGZ: &str = "harness-view-2.0.0-t.tar.gz";
+    const TOP: &str = "harness-view-2.0.0-t";
+
+    fn exes() -> [String; 2] {
+        exe_names()
+    }
+
+    /// A tar.gz of `entries`: (name, type, body, link target).
+    fn tgz(entries: &[(&str, tar::EntryType, &[u8], Option<&str>)]) -> Vec<u8> {
+        let gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::none());
+        let mut t = tar::Builder::new(gz);
+        for (name, kind, body, link) in entries {
+            let mut h = tar::Header::new_gnu();
+            h.set_size(body.len() as u64);
+            h.set_mode(0o755);
+            h.set_entry_type(*kind);
+            let field = &mut h.as_old_mut().name;
+            field[..name.len()].copy_from_slice(name.as_bytes());
+            if let Some(l) = link {
+                h.set_link_name(l).unwrap();
+            }
+            h.set_cksum();
+            t.append(&h, *body).unwrap();
+        }
+        t.into_inner().unwrap().finish().unwrap()
+    }
+
+    fn zip_of(entries: &[(&str, &[u8])], symlink: Option<(&str, &str)>) -> Vec<u8> {
+        let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let opt = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        for (n, b) in entries {
+            w.start_file(*n, opt).unwrap();
+            w.write_all(b).unwrap();
+        }
+        if let Some((name, target)) = symlink {
+            w.add_symlink(name, target, opt).unwrap();
+        }
+        w.finish().unwrap().into_inner()
+    }
+
+    /// Unpack `bytes` as `asset` into a fresh folder; also run `inspect` and require the same answer.
+    fn try_unpack(sb: &Sandbox, asset: &str, bytes: &[u8]) -> Result<Vec<String>, Refusal> {
+        let path = sb.dir.join(asset);
+        std::fs::write(&path, bytes).unwrap();
+        let dir = sb.dir.join("out");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let got = unpack(std::fs::File::open(&path).unwrap(), asset, &dir);
+        let target = if cfg!(windows) { "x86_64-pc-windows-msvc" } else { "x86_64-unknown-linux-gnu" };
+        let seen = inspect(std::fs::File::open(&path).unwrap(), asset, target);
+        assert_eq!(got.is_ok(), seen.is_ok(), "unpack and inspect disagree: {got:?} vs {seen:?}");
+        got
+    }
+
+    fn refused(r: Result<Vec<String>, Refusal>) -> bool {
+        matches!(r, Err(Refusal::UnexpectedEntry(_)))
+    }
+
+    fn good_tar_entries() -> Vec<(String, tar::EntryType, &'static [u8], Option<&'static str>)> {
+        exes().into_iter().map(|e| (format!("{TOP}/{e}"), tar::EntryType::Regular, &b"x"[..], None)).collect()
+    }
+
+    fn tgz_with(extra: (&str, tar::EntryType, &'static [u8], Option<&str>)) -> Vec<u8> {
+        let mut owned = good_tar_entries();
+        owned.push((extra.0.to_string(), extra.1, extra.2, extra.3.map(|_| "harness-view")));
+        let v: Vec<(&str, tar::EntryType, &[u8], Option<&str>)> = owned.iter().map(|(n, k, b, l)| (n.as_str(), *k, *b, *l)).collect();
+        tgz(&v)
+    }
+
+    #[test]
+    fn a_good_archive_unpacks_and_inspects() {
+        let sb = Sandbox::new();
+        assert!(try_unpack(&sb, ASSET_TGZ, &tgz_with((&format!("{TOP}/README.md"), tar::EntryType::Regular, b"r", None))).is_ok());
+        let [cli, app] = exes();
+        assert!(try_unpack(&sb, ASSET_ZIP, &zip_of(&[(&cli, b"x"), (&app, b"y")], None)).is_ok());
+    }
+
+    #[test]
+    fn links_and_devices_are_refused() {
+        let sb = Sandbox::new();
+        let readme = format!("{TOP}/README.md");
+        for kind in [tar::EntryType::Symlink, tar::EntryType::Link, tar::EntryType::Char, tar::EntryType::Block, tar::EntryType::Fifo] {
+            let link = matches!(kind, tar::EntryType::Symlink | tar::EntryType::Link).then_some("harness-view");
+            assert!(refused(try_unpack(&sb, ASSET_TGZ, &tgz_with((&readme, kind, b"", link)))), "a {kind:?} entry was accepted");
+        }
+        let [cli, app] = exes();
+        assert!(refused(try_unpack(&sb, ASSET_ZIP, &zip_of(&[(&cli, b"x"), (&app, b"y")], Some(("README.md", "../../etc/passwd"))))), "a zip symlink was accepted");
+    }
+
+    #[test]
+    fn duplicate_and_case_colliding_entries_are_refused() {
+        let sb = Sandbox::new();
+        let [cli, app] = exes();
+        // The same file twice: once at the root and once in the top folder.
+        let dup = tgz(&[
+            (&format!("{TOP}/{cli}"), tar::EntryType::Regular, b"a", None),
+            (&cli, tar::EntryType::Regular, b"b", None),
+            (&format!("{TOP}/{app}"), tar::EntryType::Regular, b"c", None),
+        ]);
+        assert!(refused(try_unpack(&sb, ASSET_TGZ, &dup)), "a duplicate entry was accepted");
+        let dup_zip = zip_of(&[(&format!("{TOP}/{cli}"), b"a"), (&cli, b"b"), (&app, b"c")], None);
+        assert!(refused(try_unpack(&sb, ASSET_ZIP, &dup_zip)), "a duplicate zip entry was accepted");
+        // A name that differs only in case: never an allowed name, and never a second README.md.
+        for name in ["Readme.md", "readme.md", "HARNESS-VIEW-APP"] {
+            let bytes = tgz_with((&format!("{TOP}/{name}"), tar::EntryType::Regular, b"x", None));
+            assert!(refused(try_unpack(&sb, ASSET_TGZ, &bytes)), "{name} was accepted");
+        }
+    }
+
+    #[test]
+    fn a_resource_fork_entry_is_refused() {
+        // What macOS tar adds without COPYFILE_DISABLE=1.
+        let sb = Sandbox::new();
+        let bytes = tgz_with((&format!("{TOP}/._harness-view"), tar::EntryType::Regular, b"x", None));
+        assert!(refused(try_unpack(&sb, ASSET_TGZ, &bytes)));
+    }
+
+    #[test]
+    fn inspect_uses_the_target_suffix_not_this_systems() {
+        let sb = Sandbox::new();
+        let path = sb.dir.join(ASSET_ZIP);
+        std::fs::write(&path, zip_of(&[("harness-view.exe", b"x"), ("harness-view-app.exe", b"y")], None)).unwrap();
+        assert!(inspect(std::fs::File::open(&path).unwrap(), ASSET_ZIP, "x86_64-pc-windows-msvc").is_ok());
+        assert_eq!(
+            inspect(std::fs::File::open(&path).unwrap(), ASSET_ZIP, "x86_64-unknown-linux-gnu"),
+            Err(Refusal::UnexpectedEntry("harness-view.exe".into()))
+        );
+        // Only the CLI: the client needs the app too.
+        std::fs::write(&path, zip_of(&[("harness-view.exe", b"x")], None)).unwrap();
+        assert_eq!(inspect(std::fs::File::open(&path).unwrap(), ASSET_ZIP, "x86_64-pc-windows-msvc"), Err(Refusal::MissingFile("harness-view-app.exe".into())));
+    }
 }

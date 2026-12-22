@@ -7,7 +7,7 @@
 //! no real key is involved anywhere.
 
 use hv_core::testkit::Sandbox;
-use hv_core::update::apply::FAIL_SWAP_AFTER;
+use hv_core::update::apply::{self, FAIL_RESTORE, FAIL_SWAP_AFTER};
 use hv_core::update::fetch::FolderFetch;
 use hv_core::update::{Artifact, Layout, Manifest, Phase, Problem, Refusal, State, Updater};
 use sha2::{Digest, Sha256};
@@ -170,9 +170,19 @@ impl World {
         std::fs::read_dir(&self.layout.install)
             .unwrap()
             .map(|e| e.unwrap())
+            .filter(|e| e.path().is_file())
             .map(|e| (e.file_name().to_string_lossy().into_owned(), std::fs::read(e.path()).unwrap()))
             .collect()
     }
+}
+
+/// No `.hv-stage-*` folder is left in the install folder.
+fn no_stage(w: &World) -> bool {
+    std::fs::read_dir(&w.layout.install).unwrap().all(|e| !e.unwrap().file_name().to_string_lossy().starts_with(".hv-stage-"))
+}
+
+fn updater<'a>(w: &World, fetch: &'a FolderFetch, current: &str) -> Updater<'a> {
+    Updater { fetch, keys: vec![w.key.b64()], current: current.into(), target: Some(TARGET.into()) }
 }
 
 fn version_of(dir: &Path) -> String {
@@ -206,8 +216,9 @@ fn a_good_release_installs_and_rolls_back() {
         assert!(after.keys().all(|k| !k.starts_with('.')), "a renamed-aside file was left: {:?}", after.keys());
         assert_eq!(version_of(&w.layout.install), format!("harness-view {NEW}"));
         assert_eq!(state.previous, OLD);
-        assert!(w.layout.previous(OLD).join(exe("harness-view-app")).is_file(), "the old version was not kept");
-        assert!(!w.layout.staging().exists(), "the staging folder was left behind");
+        assert!(w.layout.previous(OLD).unwrap().join(exe("harness-view-app")).is_file(), "the old version was not kept");
+        assert_eq!(state.previous_sha256.len(), 3, "the kept files' digests were not recorded: {:?}", state.previous_sha256);
+        assert!(no_stage(&w), "a stage folder was left behind");
 
         // Rollback puts the old files back, byte for byte.
         let up_new = Updater { current: NEW.into(), ..up };
@@ -230,7 +241,8 @@ fn refused(what: &str, current: &str, setup: impl FnOnce(&World), want: impl Fn(
     }
     assert_eq!(w.files(), before, "{what}: the installed copy changed");
     assert_eq!(version_of(&w.layout.install), format!("harness-view {NEW}"), "{what}: the installed copy no longer starts");
-    assert!(!w.layout.previous(current).exists(), "{what}: a previous copy was kept for an install that did not happen");
+    assert!(!w.layout.previous(current).unwrap().exists(), "{what}: a previous copy was kept for an install that did not happen");
+    assert!(no_stage(&w), "{what}: a stage folder was left behind");
     drop(w.sb);
 }
 
@@ -433,4 +445,147 @@ fn a_skill_comes_only_from_the_signed_manifest() {
 
     publish(&Key::new());
     assert_eq!(fetch_skill(&up, "harness-bootstrap", &work), Err(SkillError::Fetch(Problem::Refused(Refusal::BadSignature))));
+}
+
+/// Review of #88, finding 4: the verified archive is unpacked through the handle it was checked
+/// through. A process that swaps the file at its path after the check changes nothing.
+#[test]
+fn an_archive_swapped_after_its_check_is_never_read_back() {
+    let w = World::new();
+    w.good(Format::Zip);
+    let t = top(&w, Format::Zip);
+    let mut evil = good_files();
+    evil[2].1 = b"readme swapped in".to_vec();
+    let evil = archive(Format::Zip, Some(&t), &evil);
+    let asset = w.asset(NEW, Format::Zip);
+    let (install, work) = (w.layout.install.clone(), w.layout.work.clone());
+    let mut swapped = false;
+    let mut progress = |done: u64, total: u64| {
+        if done != total || swapped {
+            return;
+        }
+        // Wherever the download landed, replace the file at that path, as another process could.
+        let mut dirs: Vec<PathBuf> = std::fs::read_dir(&install).unwrap().map(|e| e.unwrap().path()).filter(|p| p.is_dir()).collect();
+        dirs.push(work.join("download"));
+        for d in dirs {
+            let at = d.join(&asset);
+            if at.is_file() {
+                let tmp = d.join("swap.tmp");
+                std::fs::write(&tmp, &evil).unwrap();
+                std::fs::rename(&tmp, &at).expect("the swap itself must work for this test to mean anything");
+                swapped = true;
+            }
+        }
+    };
+    let fetch = FolderFetch::new(&w.rel);
+    let got = updater(&w, &fetch, OLD).install(&w.layout, &mut State::default(), &mut progress);
+    assert!(swapped, "the downloaded archive was not found to swap");
+    assert_eq!(got, Ok(NEW.to_string()));
+    assert_eq!(w.files().get("README.md").map(Vec::as_slice), Some(format!("readme {NEW}").as_bytes()), "the swapped archive was installed");
+}
+
+/// Finding 4: a kept copy that changed since it was kept is not installed by a rollback.
+#[test]
+fn a_rollback_refuses_a_kept_copy_that_changed() {
+    let w = World::new();
+    w.good(Format::Zip);
+    let fetch = FolderFetch::new(&w.rel);
+    let mut state = State::default();
+    assert_eq!(updater(&w, &fetch, OLD).install(&w.layout, &mut state, &mut |_, _| {}), Ok(NEW.to_string()));
+    let installed = w.files();
+    std::fs::write(w.layout.previous(OLD).unwrap().join(exe("harness-view-app")), b"changed while kept").unwrap();
+    assert_eq!(updater(&w, &fetch, NEW).rollback(&w.layout, &mut state), Err(Problem::Refused(Refusal::DigestMismatch)));
+    assert_eq!(w.files(), installed, "a refused rollback changed the installed copy");
+    assert!(no_stage(&w));
+}
+
+/// Finding 4: `previous` from state.json becomes a path component only when it is X.Y.Z.
+#[test]
+fn a_previous_that_is_not_a_version_is_never_a_path() {
+    let w = World::new();
+    let fetch = FolderFetch::new(&w.rel);
+    let escape = w.layout.install.join("elsewhere");
+    std::fs::create_dir_all(&escape).unwrap();
+    for f in [exe("harness-view"), exe("harness-view-app")] {
+        std::fs::write(escape.join(&f), b"x").unwrap();
+    }
+    let digests = [exe("harness-view"), exe("harness-view-app")].map(|n| (n.clone(), apply::sha256_file(&escape.join(&n)).unwrap()));
+    let mut state = State { previous: "../elsewhere".into(), previous_sha256: digests.into_iter().collect(), ..State::default() };
+    assert!(!hv_core::update::has_previous(&w.layout, &state));
+    let before = w.files();
+    assert_eq!(updater(&w, &fetch, NEW).rollback(&w.layout, &mut state), Err(Problem::Refused(Refusal::NoPrevious)));
+    assert_eq!(w.files(), before);
+}
+
+/// Finding 6: a crash between renaming a file aside and moving the new one in leaves the old copy
+/// as `.<name>.hv-old`; the next start puts it back instead of deleting the only copy.
+#[test]
+fn an_interrupted_swap_is_repaired_on_the_next_start() {
+    let w = World::new();
+    let before = w.files();
+    let app = exe("harness-view-app");
+    std::fs::rename(w.layout.install.join(&app), w.layout.install.join(format!(".{app}.hv-old"))).unwrap();
+    apply::remove_old_copies(&w.layout);
+    assert_eq!(w.files(), before, "the orphaned old copy was not put back");
+}
+
+/// Finding 6: when an old file cannot be put back after a failed swap, the error says so and the
+/// old file is kept for the next start, which restores it.
+#[test]
+fn a_failed_restore_is_reported_and_repaired_later() {
+    let w = World::new();
+    FAIL_SWAP_AFTER.store(1, Ordering::Relaxed);
+    FAIL_RESTORE.store(true, Ordering::Relaxed);
+    w.good(Format::Zip);
+    let before = w.files();
+    let got = w.install(OLD);
+    FAIL_SWAP_AFTER.store(usize::MAX, Ordering::Relaxed);
+    FAIL_RESTORE.store(false, Ordering::Relaxed);
+    match &got {
+        Err(Problem::Refused(Refusal::SwapFailed(why))) => assert!(why.contains("was not put back"), "the stuck file is not named: {why}"),
+        other => panic!("expected a failed swap, got {other:?}"),
+    }
+    assert!(w.layout.install.join(format!(".{}.hv-old", exe("harness-view"))).is_file(), "the old copy was not kept");
+    apply::remove_old_copies(&w.layout);
+    assert_eq!(w.files(), before);
+}
+
+/// Finding 6: the CLI and the app never update one copy at once.
+#[test]
+fn an_update_while_another_runs_is_refused() {
+    let w = World::new();
+    w.good(Format::Zip);
+    let before = w.files();
+    let held = apply::lock(&w.layout).unwrap();
+    assert!(matches!(apply::lock(&w.layout), Err(Refusal::Busy)));
+    assert_eq!(w.install(OLD), Err(Problem::Refused(Refusal::Busy)));
+    let fetch = FolderFetch::new(&w.rel);
+    assert_eq!(updater(&w, &fetch, NEW).rollback(&w.layout, &mut State::default()), Err(Problem::Refused(Refusal::Busy)));
+    assert_eq!(w.files(), before);
+    drop(held);
+    assert_eq!(w.install(OLD), Ok(NEW.to_string()), "the lock was not released");
+}
+
+/// Finding 3: signatures never expire, so once a newer verified manifest was seen, an older one
+/// (served again from an old release) is refused, and what any manifest withdrew stays withdrawn.
+#[test]
+fn an_older_signed_manifest_is_not_installed_after_a_newer_one() {
+    let w = World::new();
+    let fetch = FolderFetch::new(&w.rel);
+    let mut state = State::default();
+    w.publish("99.0.0", Format::Zip, &archive(Format::Zip, None, &small_files()), |_| {}, |_| {}, &w.key);
+    assert!(matches!(updater(&w, &fetch, OLD).check(&mut state), Phase::Available(o) if o.version == "99.0.0"));
+    assert_eq!(state.newest_seen, "99.0.0");
+    w.good(Format::Zip);
+    let before = w.files();
+    let got = updater(&w, &fetch, OLD).install(&w.layout, &mut state, &mut |_, _| {});
+    assert!(matches!(got, Err(Problem::Refused(Refusal::Superseded { .. }))), "{got:?}");
+    assert_eq!(w.files(), before);
+    // The remembered state is on disk, so a restart refuses it too.
+    assert_eq!(State::load(&w.layout).newest_seen, "99.0.0");
+
+    let mut state = State { withdrawn_seen: vec![NEW.into()], ..State::default() };
+    let got = updater(&w, &fetch, OLD).install(&w.layout, &mut state, &mut |_, _| {});
+    assert_eq!(got, Err(Problem::Refused(Refusal::Withdrawn(NEW.into()))), "a version an earlier manifest withdrew was installed");
+    assert_eq!(w.files(), before);
 }
