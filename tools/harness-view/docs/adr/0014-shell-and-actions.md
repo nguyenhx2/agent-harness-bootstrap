@@ -1,4 +1,4 @@
-# ADR 0013: The shell, and one registry of actions
+# ADR 0014: The shell, and one registry of actions
 
 - Status: accepted
 - Date: 2026-12-23
