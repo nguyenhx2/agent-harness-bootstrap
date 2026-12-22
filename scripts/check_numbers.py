@@ -27,7 +27,7 @@ ASSETS = ROOT / "harness-bootstrap/assets/claude"
 
 # Scan every document, not a hand-maintained list: the last stale figure survived precisely because
 # the file holding it was not on the list.
-SKIP_PARTS = {".git", "node_modules", ".eval-workdir", "dist", "baseline", "assets"}
+SKIP_PARTS = {".git", "node_modules", ".eval-workdir", "dist", "baseline", "assets", "worktrees"}
 
 WORD = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
         "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13,
@@ -215,12 +215,15 @@ def context_figures() -> dict[str, int]:
 
 
 def canonical() -> dict[str, int]:
-    r = subprocess.run([sys.executable, str(ROOT / "benchmark/benchmark.py"), "--json"],
+    r = subprocess.run([sys.executable, str(ROOT / "benchmark/benchmark.py"), "--json",
+                        "--count-guardrails"],   # firing them is the benchmark step's job, not this one's
                        capture_output=True, text=True, encoding="utf-8", errors="replace",
                        cwd=ROOT)
     if r.returncode != 0:
         sys.exit(f"benchmark failed:\n{r.stderr}")
     d = json.loads(r.stdout)
+    if not d["guardrails"]:
+        sys.exit(f"benchmark counted no guardrail case:\n{r.stderr}")
     old, new, tax = d["old"], d["new"], d["session_tax"]
 
     def pct(a: int, b: int) -> int:
@@ -883,7 +886,7 @@ def main() -> int:
     bad = 0
     print("\n  documents:")
     for p in sorted(ROOT.rglob("*.md")):
-        if SKIP_PARTS & set(p.parts):
+        if SKIP_PARTS & set(p.relative_to(ROOT).parts):
             continue
         text = p.read_text(encoding="utf-8")
         # A shields.io badge URL escapes its slash as %2F, so "107%2F107" hid from the
