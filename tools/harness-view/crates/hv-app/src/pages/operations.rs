@@ -10,7 +10,7 @@ use crate::convert::{s, txt};
 use crate::jobs;
 use crate::state::{Rows, UiState};
 use crate::worker::{Cmd, Post};
-use crate::{AppWindow, Dialogs, OpArg, OpItem, OpLog, OperationsState};
+use crate::{AppWindow, ChoiceItem, Dialogs, OpArg, OpItem, OpLog, OperationsState};
 use hv_core::i18n::{tr, trf};
 use hv_core::ops::Plan;
 use hv_core::view::operations::{Msg, Status, View};
@@ -123,10 +123,6 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     });
 }
 
-fn strings(list: &[String]) -> ModelRc<SharedString> {
-    ModelRc::new(VecModel::from(list.iter().map(s).collect::<Vec<_>>()))
-}
-
 pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     let g = ui.global::<OperationsState>();
     g.set_status(match v.status {
@@ -223,7 +219,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
                             name: s(&a.name),
                             label: txt(&a.label),
                             kind: s(&a.kind),
-                            values: strings(&a.values),
+                            values: enum_choices(&a.values, a.required),
                             required: a.required,
                             value: s(&a.value),
                         })
@@ -237,4 +233,11 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         }
     });
     g.set_ready(true);
+}
+
+/// The values an argument may take; an optional one can also be left open.
+fn enum_choices(values: &[String], required: bool) -> ModelRc<ChoiceItem> {
+    let any = (!required).then(|| ChoiceItem { label: s(&tr("Any")), ..ChoiceItem::default() });
+    let all = any.into_iter().chain(values.iter().map(|v| ChoiceItem { value: s(v), label: txt(v), ..ChoiceItem::default() }));
+    ModelRc::new(VecModel::from(all.collect::<Vec<_>>()))
 }

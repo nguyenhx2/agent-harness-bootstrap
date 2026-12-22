@@ -43,5 +43,5 @@ changes nothing until you ask it to sync.
 - **Fetches:** only through the agent's own `WebSearch`, when audit mode dates its baseline or
   `/skill-wire` looks for a skill. The hooks it installs make no network calls.
 
-Full documentation, the scoring rubric and the `harness-view` viewer:
+Full documentation, the scoring rubric and the Harness View viewer:
 <https://github.com/nguyenhx2/agent-harness-bootstrap>. Licensed AGPL-3.0-only.

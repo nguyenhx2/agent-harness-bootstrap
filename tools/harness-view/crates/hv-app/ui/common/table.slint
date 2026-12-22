@@ -1,95 +1,93 @@
-// Adapted from ccsk (MIT), ui/app.slint.
+// The data table. ColumnHeader and the way columns measure themselves are adapted from ccsk (MIT),
+// ui/app.slint.
 //
-// Table parts. Column widths fit the longest value (or the header with its sort arrow), measured
-// with the real font, never guessed; a cell is elided only when its column is too narrow, the
-// whole text then in the tooltip.
+// hv-core sorts, filters, groups and pages the rows (hv_core::table); the table draws the lines it
+// is given and says what was clicked. A column is as wide as its longest text over all pages,
+// measured in the font it is drawn in; the last one takes the width that is left, so a value always
+// stands next to its name. Only the name gives way in a narrow window: it is elided then, and the
+// tooltip has the whole of it.
 
-import { Palette } from "std-widgets.slint";
-import { Theme, InputMode } from "theme.slint";
+import { Palette, Spinner } from "std-widgets.slint";
+import { Theme, InputMode, Motion } from "theme.slint";
 import { Icon } from "icon.slint";
+import { Btn, RowAction } from "button.slint";
+import { ScrollView } from "scroll.slint";
 import { TipHost, TipTrigger } from "tip.slint";
 
-// The sorted column and its direction.
-export struct TableSort {
-    col: int,
-    desc: bool,
+export struct TableColumn {
+    title: string,
+    // The text has the line's tone, with its icon.
+    status: bool,
 }
 
-export global Tables {
-    // A header clicked: sort `table` by `column`, or reverse the order when it is the sorted one.
-    // The flag: the column starts descending (newest or largest first).
-    callback sort(string, int, bool);
-    // A column dragged to a width, in px: table, column, width, its minimum, its maximum, done
-    // (released). A width of 0 (double-click): back to automatic.
-    callback resize(string, int, float, float, float, bool);
-
-    // A column's width: the one it was dragged to (`stored`, px; 0 none), never narrower than
-    // `min`; else `auto`.
-    public pure function width(stored: float, auto: length, min: length) -> length {
-        return stored > 0 ? max(stored * 1px, min) : auto;
-    }
+export struct TableLine {
+    // A group's header: one cell, the count of its rows, and whether it is folded.
+    group: bool,
+    key: string,
+    // The key as drawn (a hyphen in it does not break the line).
+    shown: string,
+    cells: [string],
+    // "success", "caution", "attention" or "neutral" (Theme.status-color).
+    tone: string,
+    count: int,
+    folded: bool,
 }
 
-// Column header of a table: click (or Space, Enter) to sort, again to reverse. The hover box
-// reaches 6 px past the text on each side. A resizable column has a drag handle in the gap on
-// its side away from the column that fills the row; the drag reports through Tables.resize.
-export component ColumnHeader inherits Rectangle {
+// A column's header: click (or Space, Enter) to sort, again to turn the order around.
+component ColumnHeader inherits Rectangle {
     in property <string> text;
     in property <bool> active;
     in property <bool> descending;
-    in property <TextHorizontalAlignment> align: left;
-    // For resizing: the table and column, the edge that drags (1 right, -1 left, 0 none) and
-    // how much the filling column can still give up.
-    in property <string> table;
-    in property <int> column;
-    in property <int> resize;
-    in property <length> spare;
-    // What the column holds, on hover.
-    in property <string> tip;
     callback clicked;
-
-    height: 36px;
-    min-width: lay.preferred-width;
-    preferred-width: lay.preferred-width;
+    height: Theme.header-height;
     accessible-role: button;
     // One whole sentence per state, never a translated fragment glued to a name (ADR 0003).
     accessible-label: active ? (descending ? @tr("{}, sorted descending", text) : @tr("{}, sorted ascending", text)) : text;
-    accessible-description: tip;
-    accessible-action-default => {
-        root.clicked();
-    }
-
+    accessible-action-default => { root.clicked(); }
     Rectangle {
-        x: -6px;
-        width: parent.width + 12px;
+        x: 0px;
+        width: min(root.width, lay.preferred-width);
         y: (parent.height - self.height) / 2;
-        height: 26px;
-        border-radius: 4px;
+        height: 28px;
+        border-radius: Theme.radius-control;
         background: touch.pressed ? Theme.subtle-pressed : touch.has-hover ? Theme.subtle-hover : transparent;
-    }
-
-    lay := HorizontalLayout {
-        alignment: align == TextHorizontalAlignment.right ? end : start;
-        spacing: 4px;
-        Text {
-            text: root.text;
-            font-size: 12px;
-            font-weight: active ? 600 : 400;
-            color: active ? Palette.foreground : Theme.muted-text;
-            vertical-alignment: center;
-            accessible-role: none;
+        lay := HorizontalLayout {
+            padding-left: Theme.space-2;
+            padding-right: Theme.space-2;
+            spacing: Theme.space-1;
+            Text {
+                text: root.text;
+                font-size: Theme.text-caption;
+                font-weight: Theme.weight-strong;
+                color: root.active ? Palette.foreground : Theme.muted-text;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+            Icon {
+                width: 12px;
+                height: 12px;
+                cross-axis-self-alignment: center;
+                source: root.descending ? @image-url("../icons/chevron-down.svg") : @image-url("../icons/chevron-up.svg");
+                opacity: root.active ? 1 : 0;
+            }
         }
-        Icon {
-            width: 12px;
-            height: 12px;
-            cross-axis-self-alignment: center;
-            tint: Palette.foreground;
-            source: descending ? @image-url("../icons/chevron-down.svg") : @image-url("../icons/chevron-up.svg");
-            opacity: active ? 1 : 0;
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                InputMode.keyboard = false;
+                TipHost.shown = false;
+                root.clicked();
+            }
+        }
+        if focus.has-focus && InputMode.keyboard: Rectangle {
+            border-width: Theme.focus-ring-width;
+            border-radius: Theme.radius-control;
+            border-color: Theme.focus-ring;
         }
     }
-
     focus := FocusScope {
+        width: 0px;
+        height: 0px;
         key-pressed(e) => {
             InputMode.keyboard = true;
             if (e.text == " " || e.text == "\n") {
@@ -99,105 +97,312 @@ export component ColumnHeader inherits Rectangle {
             reject
         }
     }
-
-    touch := TouchArea {
-        x: -6px;
-        width: parent.width + 12px;
-        mouse-cursor: pointer;
-        clicked => {
-            InputMode.keyboard = false;
-            TipHost.shown = false;
-            root.clicked();
-        }
-    }
-    TipTrigger {
-        tip: root.tip;
-        hovered: touch.has-hover;
-        ax: root.absolute-position.x;
-        ay: root.absolute-position.y;
-        ah: root.height;
-    }
-
-    if focus.has-focus && InputMode.keyboard: Rectangle {
-        x: -6px;
-        width: parent.width + 12px;
-        y: (parent.height - self.height) / 2;
-        height: 26px;
-        border-width: Theme.focus-ring-width;
-        border-radius: 4px;
-        border-color: Theme.focus-ring;
-    }
-
-    // Right edge: only the gap's left half, as the next header's hover box starts at its middle.
-    // Left edge: the whole gap, as this header lies above the one before it.
-    if resize != 0: Rectangle {
-        x: resize > 0 ? root.width - 2px : -10px;
-        width: 8px;
-        property <bool> dragged;
-        Rectangle {
-            width: 2px;
-            height: 20px;
-            border-radius: 1px;
-            background: grip.has-hover || grip.pressed ? Palette.accent-background : transparent;
-        }
-        grip := TouchArea {
-            mouse-cursor: col-resize;
-            moved => {
-                if (self.pressed) {
-                    parent.dragged = true;
-                    Tables.resize(root.table, root.column, (root.width + (self.mouse-x - self.pressed-x) * root.resize) / 1px, lay.preferred-width / 1px, (root.width + root.spare) / 1px, false);
-                }
-            }
-            pointer-event(e) => {
-                if (e.kind == PointerEventKind.up && parent.dragged) {
-                    parent.dragged = false;
-                    Tables.resize(root.table, root.column, root.width / 1px, lay.preferred-width / 1px, (root.width + root.spare) / 1px, true);
-                }
-            }
-            double-clicked => {
-                Tables.resize(root.table, root.column, 0, 0, 0, true);
-            }
-        }
-        TipTrigger {
-            tip: @tr("Drag to resize the column; double\u{2011}click for its automatic width");
-            hovered: grip.has-hover && !grip.pressed;
-            ax: root.absolute-position.x + parent.x;
-            ay: root.absolute-position.y;
-            ah: root.height;
-        }
-    }
 }
 
-// Header of a column that does not sort: same type and height as ColumnHeader. Never wraps.
-export component HeaderText inherits Text {
-    font-size: 12px;
-    color: Theme.muted-text;
-    vertical-alignment: center;
-    height: 36px;
-    min-width: self.preferred-width;
-}
+export component DataTable inherits Rectangle {
+    // The accessible name.
+    in property <string> label;
+    // Up to four columns; the first is the name.
+    in property <[TableColumn]> columns;
+    // The longest text of each column (hv_core::table::View::widest).
+    in property <[string]> widest;
+    in property <[TableLine]> lines;
+    in property <bool> grouped;
+    in property <int> sort: -1;
+    in property <bool> descending;
+    in property <int> page;
+    in property <int> pages: 1;
+    in property <bool> loading;
+    // Every row, and those the search and the filter leave.
+    in property <int> total;
+    in property <int> matched;
+    in property <string> empty-text;
+    // The selected line of this page, -1 for none.
+    in-out property <int> selected: -1;
+    callback sort-by(int);
+    callback fold(string);
+    callback show-page(int);
+    // Show every row again.
+    callback clear();
 
-// A table cell on one line: elided only when its column is too narrow, the whole text then in
-// the tooltip (or `tip`, always, when given).
-export component CellText inherits Text {
-    in property <string> tip;
-    property <string> tip-text: tip != "" ? tip : root.text;
-    property <bool> cut: root.width < root.preferred-width - 0.5px;
-    font-size: 12px;
-    color: Theme.muted-text;
-    vertical-alignment: center;
-    overflow: elide;
-    min-width: 0px;
-    accessible-description: cut ? root.text : "";
-    // Only then, so a cell in a clickable row does not take the row's clicks otherwise.
-    if root.tip != "" || root.cut: Rectangle {
-        touch := TouchArea { }
-        TipTrigger {
-            tip: root.tip-text;
-            hovered: touch.has-hover;
-            ax: root.absolute-position.x;
-            ay: root.absolute-position.y;
-            ah: root.height;
+    property <length> icon-w: 14px + Theme.space-2;
+    property <length> indent: grouped ? 12px + Theme.space-2 : 0px;
+    property <length> need-0: max(m0.preferred-width + indent, h0.preferred-width + 16px) + Theme.space-2 + Theme.space-5;
+    property <length> need-1: columns.length > 1 ? max(m1.preferred-width + (columns[1].status ? icon-w : 0px), h1.preferred-width + 16px) + Theme.space-2 + Theme.space-5 : 0px;
+    property <length> need-2: columns.length > 2 ? max(m2.preferred-width + (columns[2].status ? icon-w : 0px), h2.preferred-width + 16px) + Theme.space-2 + Theme.space-5 : 0px;
+    property <length> need-3: columns.length > 3 ? max(m3.preferred-width + (columns[3].status ? icon-w : 0px), h3.preferred-width + 16px) + Theme.space-2 + Theme.space-5 : 0px;
+    property <length> name-w: columns.length == 1 ? root.width : min(need-0, max(96px, root.width - need-1 - need-2 - need-3));
+    pure function col-x(i: int) -> length {
+        return i == 0 ? 0px : name-w + (i > 1 ? need-1 : 0px) + (i > 2 ? need-2 : 0px);
+    }
+    pure function col-w(i: int) -> length {
+        return i == columns.length - 1 ? max(0px, root.width - col-x(i)) : i == 0 ? name-w : i == 1 ? need-1 : need-2;
+    }
+    function select(i: int) {
+        if (lines.length > 0) {
+            root.selected = clamp(i, 0, lines.length - 1);
+            view.content-y = min(0px, clamp(view.content-y, 0px - root.selected * Theme.row-height, view.height - (root.selected + 1) * Theme.row-height));
+        }
+    }
+    // Another page, order or filter: the old line means nothing there.
+    property <string> asked: page + "/" + sort + "/" + (descending ? "d" : "a") + "/" + matched + "/" + (grouped ? "g" : "");
+    changed asked => {
+        root.selected = -1;
+        view.content-y = 0px;
+    }
+
+    min-width: 200px;
+    preferred-height: Theme.header-height + max(4, lines.length) * Theme.row-height + (pages > 1 ? foot.height : 0px) + 2px;
+    min-height: Theme.header-height + 5 * Theme.row-height;
+    border-width: 1px;
+    border-color: Theme.stroke;
+    border-radius: Theme.radius-control;
+    clip: true;
+    accessible-role: table;
+    accessible-label: root.label;
+
+    // Measures only.
+    Rectangle {
+        width: 0px;
+        height: 0px;
+        visible: false;
+        m0 := Text { text: root.widest[0]; font-size: Theme.text-body; }
+        m1 := Text { text: root.widest[1]; font-size: Theme.text-body; }
+        m2 := Text { text: root.widest[2]; font-size: Theme.text-body; }
+        m3 := Text { text: root.widest[3]; font-size: Theme.text-body; }
+        h0 := Text { text: root.columns[0].title; font-size: Theme.text-caption; font-weight: Theme.weight-strong; }
+        h1 := Text { text: root.columns[1].title; font-size: Theme.text-caption; font-weight: Theme.weight-strong; }
+        h2 := Text { text: root.columns[2].title; font-size: Theme.text-caption; font-weight: Theme.weight-strong; }
+        h3 := Text { text: root.columns[3].title; font-size: Theme.text-caption; font-weight: Theme.weight-strong; }
+    }
+
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        height: Theme.header-height;
+        background: Theme.pane;
+        for c[i] in root.columns: ColumnHeader {
+            x: root.col-x(i) + Theme.space-1;
+            width: root.col-w(i) - Theme.space-1;
+            text: c.title;
+            active: root.sort == i;
+            descending: root.descending;
+            clicked => { root.sort-by(i); }
+        }
+    }
+
+    // Loading, nothing to list, or nothing that matches.
+    if root.lines.length == 0: VerticalLayout {
+        y: Theme.header-height;
+        height: root.height - Theme.header-height;
+        alignment: center;
+        spacing: Theme.space-3;
+        padding: Theme.space-3;
+        if root.loading && !Motion.reduce: HorizontalLayout {
+            alignment: center;
+            Spinner {
+                width: 24px;
+                height: 24px;
+                indeterminate: true;
+            }
+        }
+        Text {
+            text: root.loading ? @tr("Loading...") : root.total == 0 ? root.empty-text : @tr("Nothing matches the search and the filter.");
+            font-size: Theme.text-body;
+            color: Theme.muted-text;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+        if !root.loading && root.total > 0: HorizontalLayout {
+            alignment: center;
+            Btn {
+                text: @tr("Show all {}", root.total);
+                clicked => { root.clear(); }
+            }
+        }
+    }
+
+    // One stop for Tab: the arrows, Home, End, Page Up and Page Down move the selected line, Left
+    // and Right fold and unfold a group, Space and Enter do either.
+    keys := FocusScope {
+        x: 0px;
+        y: Theme.header-height;
+        width: root.width;
+        height: root.height - Theme.header-height - (root.pages > 1 ? foot.height : 0px);
+        enabled: root.lines.length > 0;
+        key-pressed(e) => {
+            InputMode.keyboard = true;
+            if (e.text == Key.UpArrow) { root.select(root.selected - 1); return accept; }
+            if (e.text == Key.DownArrow) { root.select(root.selected + 1); return accept; }
+            if (e.text == Key.Home) { root.select(0); return accept; }
+            if (e.text == Key.End) { root.select(root.lines.length - 1); return accept; }
+            if (e.text == Key.PageUp) { root.select(root.selected - 10); return accept; }
+            if (e.text == Key.PageDown) { root.select(root.selected + 10); return accept; }
+            if (root.selected >= 0 && root.selected < root.lines.length && root.lines[root.selected].group) {
+                if (e.text == " " || e.text == "\n"
+                    || (e.text == Key.LeftArrow && !root.lines[root.selected].folded)
+                    || (e.text == Key.RightArrow && root.lines[root.selected].folded)) {
+                    root.fold(root.lines[root.selected].key);
+                    return accept;
+                }
+            }
+            reject
+        }
+        view := ScrollView {
+            width: 100%;
+            height: 100%;
+            content-width: self.width;
+            content-height: root.lines.length * Theme.row-height;
+            for l[i] in root.lines: line := Rectangle {
+                y: i * Theme.row-height;
+                width: root.width;
+                height: Theme.row-height;
+                background: i == root.selected ? Theme.selected-fill : l.group ? Theme.info-neutral-bg : touch.has-hover ? Theme.subtle-hover : transparent;
+                accessible-role: list-item;
+                accessible-label: l.group ? l.shown + ", " + @tr("{n} file" | "{n} files" % l.count)
+                    : root.columns.length > 1 ? l.shown + ", " + l.cells[1] : l.shown;
+                accessible-item-selected: i == root.selected;
+                accessible-expandable: l.group;
+                accessible-expanded: l.group && !l.folded;
+                accessible-action-default => {
+                    root.select(i);
+                    if (l.group) {
+                        root.fold(l.key);
+                    }
+                }
+                Rectangle {
+                    y: 0px;
+                    height: 1px;
+                    background: Theme.stroke;
+                }
+                if i == root.selected: Rectangle {
+                    x: 0px;
+                    width: 3px;
+                    height: 16px;
+                    border-radius: 1.5px;
+                    background: Palette.accent-background;
+                }
+                touch := TouchArea {
+                    mouse-cursor: l.group ? pointer : default;
+                    clicked => {
+                        InputMode.keyboard = false;
+                        keys.focus();
+                        root.select(i);
+                        if (l.group) {
+                            root.fold(l.key);
+                        }
+                    }
+                }
+                if l.group: HorizontalLayout {
+                    padding-left: Theme.space-3;
+                    padding-right: Theme.space-3;
+                    spacing: Theme.space-2;
+                    Icon {
+                        width: 12px;
+                        height: 12px;
+                        cross-axis-self-alignment: center;
+                        tint: Theme.muted-text;
+                        source: l.folded ? @image-url("../icons/chevron-right.svg") : @image-url("../icons/chevron-down.svg");
+                    }
+                    group-name := Text {
+                        text: l.cells[0];
+                        font-size: Theme.text-body;
+                        font-weight: Theme.weight-strong;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        min-width: 0px;
+                        max-width: self.preferred-width;
+                        accessible-role: none;
+                    }
+                    Text {
+                        text: l.count;
+                        font-size: Theme.text-body;
+                        color: Theme.muted-text;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        accessible-role: none;
+                    }
+                }
+                if !l.group: Rectangle {
+                    for c[n] in root.columns: Rectangle {
+                        property <bool> cut: cell.preferred-width > cell.width + 0.5px;
+                        x: root.col-x(n) + Theme.space-3 + (n == 0 ? root.indent : 0px);
+                        width: root.col-w(n) - Theme.space-3 - (n == 0 ? root.indent : 0px);
+                        HorizontalLayout {
+                            spacing: Theme.space-2;
+                            if c.status: Icon {
+                                width: 14px;
+                                height: 14px;
+                                cross-axis-self-alignment: center;
+                                tint: Theme.status-color(l.tone);
+                                source: l.tone == "success" ? @image-url("../icons/arrow-down-tray.svg")
+                                    : l.tone == "caution" ? @image-url("../icons/exclamation-triangle.svg")
+                                    : l.tone == "attention" ? @image-url("../icons/arrow-path.svg")
+                                    : @image-url("../icons/check.svg");
+                            }
+                            cell := Text {
+                                text: l.cells[n];
+                                font-size: Theme.text-body;
+                                color: c.status ? Theme.status-color(l.tone) : Palette.foreground;
+                                vertical-alignment: center;
+                                overflow: elide;
+                                min-width: 0px;
+                                horizontal-stretch: 1;
+                                accessible-role: none;
+                            }
+                        }
+                        // In a group the name is the file's own; the tooltip has the whole path.
+                        TipTrigger {
+                            tip: !touch.has-hover || touch.mouse-x < parent.x || touch.mouse-x > parent.x + parent.width ? ""
+                                : n == 0 && (parent.cut || root.grouped) ? l.shown : parent.cut ? cell.text : "";
+                            hovered: self.tip != "";
+                            ax: parent.absolute-position.x;
+                            ay: parent.absolute-position.y;
+                            ah: parent.height;
+                        }
+                    }
+                }
+            }
+        }
+        if keys.has-focus && InputMode.keyboard: Rectangle {
+            border-width: Theme.focus-ring-width;
+            border-radius: Theme.radius-control;
+            border-color: Theme.focus-ring;
+        }
+    }
+
+    foot := Rectangle {
+        visible: root.pages > 1;
+        x: 0px;
+        y: root.height - self.height;
+        width: root.width;
+        height: Theme.header-height;
+        background: Theme.pane;
+        if root.pages > 1: HorizontalLayout {
+            padding-left: Theme.space-3;
+            padding-right: Theme.space-1;
+            spacing: Theme.space-1;
+            Text {
+                text: root.matched == root.total ? @tr("Page {} of {}", root.page + 1, root.pages) : @tr("Page {} of {}, {} of {} match", root.page + 1, root.pages, root.matched, root.total);
+                font-size: Theme.text-caption;
+                color: Theme.muted-text;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            RowAction {
+                cross-axis-self-alignment: center;
+                icon: @image-url("../icons/chevron-left.svg");
+                label: @tr("Previous page");
+                enabled: root.page > 0;
+                clicked => { root.show-page(root.page - 1); }
+            }
+            RowAction {
+                cross-axis-self-alignment: center;
+                icon: @image-url("../icons/chevron-right.svg");
+                label: @tr("Next page");
+                enabled: root.page < root.pages - 1;
+                clicked => { root.show-page(root.page + 1); }
+            }
         }
     }
 }

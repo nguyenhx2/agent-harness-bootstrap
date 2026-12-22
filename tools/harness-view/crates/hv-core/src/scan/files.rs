@@ -82,7 +82,7 @@ fn key_of(root: &Path, p: &Path) -> Option<String> {
         Ok(r) => r.to_string_lossy().replace('\\', "/"),
         Err(_) => {
             // The watcher may report `C:\x` for a root canonicalised as `\\?\C:\x`, or the reverse.
-            let plain = |q: &Path| q.to_str().map(|s| s.strip_prefix(r"\\?\").unwrap_or(s).replace('\\', "/"));
+            let plain = |q: &Path| q.to_str().map(|_| crate::paths::shown(q).replace('\\', "/"));
             let (r, q) = (plain(root)?, plain(p)?);
             let rest = q.strip_prefix(r.trim_end_matches('/'))?;
             if !rest.is_empty() && !rest.starts_with('/') {

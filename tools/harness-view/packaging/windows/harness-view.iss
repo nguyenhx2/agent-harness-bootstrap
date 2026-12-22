@@ -24,14 +24,14 @@
 [Setup]
 ; Never change AppId: upgrades and the uninstaller find the installed copy by it.
 AppId={{9C41E5E9-1055-4781-8A85-0F11CA5D89F6}
-AppName=harness-view
+AppName=Harness View
 AppVersion={#AppVersion}
-AppVerName=harness-view {#AppVersion}
+AppVerName=Harness View {#AppVersion}
 AppPublisher=nguyenhx2
 AppPublisherURL=https://github.com/nguyenhx2/agent-harness-bootstrap
 VersionInfoVersion={#AppVersion}
-VersionInfoProductName=harness-view
-VersionInfoDescription=harness-view Setup
+VersionInfoProductName=Harness View
+VersionInfoDescription=Harness View Setup
 ; Per user, no administrator rights and no way to ask for them: the updater writes in {app}.
 PrivilegesRequired=lowest
 DefaultDirName={localappdata}\Programs\harness-view
@@ -41,7 +41,7 @@ DisableProgramGroupPage=yes
 ChangesEnvironment=yes
 SetupIconFile=..\..\assets\icon.ico
 UninstallDisplayIcon={app}\harness-view-app.exe
-UninstallDisplayName=harness-view
+UninstallDisplayName=Harness View
 OutputBaseFilename=harness-view-windows-x64-setup
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -58,14 +58,14 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "ja"; MessagesFile: "compiler:Languages\Japanese.isl"
 
 [CustomMessages]
-en.AddToPath=Add harness-view to PATH, so the command line works in every new terminal
-ja.AddToPath=harness-view を PATH に追加する (新しいターミナルでコマンドを使えます)
-en.NewerInstalled=harness-view %1 is installed, which is newer than this installer (%2). Nothing was changed. To go back to an older version, uninstall harness-view first; your settings are kept.
-ja.NewerInstalled=このインストーラー (%2) より新しい harness-view %1 がインストールされています。何も変更していません。古いバージョンに戻すには、先に harness-view をアンインストールしてください。設定は残ります。
-en.PortableHere=The folder %1 holds a portable copy of harness-view. Nothing was changed. Move that folder somewhere else, then run this installer again.
-ja.PortableHere=フォルダー %1 には harness-view のポータブル版があります。何も変更していません。そのフォルダーを別の場所に移してから、もう一度インストーラーを実行してください。
-en.CloseFirst=harness-view is running. Close it, then choose Retry.
-ja.CloseFirst=harness-view が実行中です。終了してから「再試行」を選んでください。
+en.AddToPath=Add Harness View to PATH, so the command line works in every new terminal
+ja.AddToPath=Harness View を PATH に追加する (新しいターミナルでコマンドを使えます)
+en.NewerInstalled=Harness View %1 is installed, which is newer than this installer (%2). Nothing was changed. To go back to an older version, uninstall Harness View first; your settings are kept.
+ja.NewerInstalled=このインストーラー (%2) より新しい Harness View %1 がインストールされています。何も変更していません。古いバージョンに戻すには、先に Harness View をアンインストールしてください。設定は残ります。
+en.PortableHere=The folder %1 holds a portable copy of Harness View. Nothing was changed. Move that folder somewhere else, then run this installer again.
+ja.PortableHere=フォルダー %1 には Harness View のポータブル版があります。何も変更していません。そのフォルダーを別の場所に移してから、もう一度インストーラーを実行してください。
+en.CloseFirst=Harness View is running. Close it, then choose Retry.
+ja.CloseFirst=Harness View が実行中です。終了してから「再試行」を選んでください。
 
 [Tasks]
 Name: "addtopath"; Description: "{cm:AddToPath}"; Flags: unchecked
@@ -80,6 +80,8 @@ Type: filesandordirs; Name: "{app}\.hv-previous"
 Type: filesandordirs; Name: "{app}\.hv-stage-*"
 Type: files; Name: "{app}\.*.hv-old"
 Type: files; Name: "{app}\.*.hv-new"
+; 2.0.0 named its shortcut after the command. Without this an upgrade would leave two of them.
+Type: files; Name: "{userprograms}\harness-view.lnk"
 
 [Files]
 ; ignoreversion: the downgrade check below decides, for all the files together.
@@ -92,10 +94,10 @@ Source: "{#Stage}\THIRD-PARTY.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Stage}\VERSION"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{userprograms}\harness-view"; Filename: "{app}\harness-view-app.exe"; WorkingDir: "{app}"
+Name: "{userprograms}\Harness View"; Filename: "{app}\harness-view-app.exe"; WorkingDir: "{app}"
 
 [Run]
-Filename: "{app}\harness-view-app.exe"; Description: "{cm:LaunchProgram,harness-view}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\harness-view-app.exe"; Description: "{cm:LaunchProgram,Harness View}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 ; Only what the self-update made in {app}. The user's data folder is another folder and is never

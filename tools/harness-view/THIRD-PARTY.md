@@ -1,11 +1,11 @@
 # Third-party notices
 
-harness-view is licensed under AGPL-3.0-only (see `LICENSE.md` at the repository root). It
+Harness View is licensed under AGPL-3.0-only (see `LICENSE.md` at the repository root). It
 contains or links the following work by others. Each archive of a release carries this file.
 
 ## ccsk (Claude Session Keeper) - MIT
 
-Parts of harness-view 2.0 are adapted from ccsk, a desktop app by the same owner. Every adapted
+Parts of Harness View 2.0 are adapted from ccsk, a desktop app by the same owner. Every adapted
 file starts with a line `// Adapted from ccsk (MIT), <original path>.` (or `#` in Python): the
 paths, store, log and i18n modules of `hv-core`, parts of its update module (`hv-core/src/update/`), the line styles and the toolbar of its graph (`hv-core/src/layout/line.rs`, `hv-app/ui/graph/toolbar.slint`, `key.slint`), its activity reader and estimates (`hv-core/src/activity/`, `usage.rs`, `costs.rs`, `timeline.rs`, `hv-app/ui/activity/`), the shared Slint components in
 `crates/hv-app/ui/common/`, the renderer choice in `crates/hv-app/src/app.rs`, the catalogue extractor `i18n/extract.py` and the gate
@@ -47,6 +47,37 @@ https://github.com/slint-ui/slint.
 The interface icons in `crates/hv-app/ui/icons/` are [Heroicons](https://heroicons.com) v2.2.0,
 Copyright (c) Tailwind Labs, Inc., MIT licence. `crates/hv-app/ui/icons/SOURCES.md` lists each
 file and where it came from.
+
+## lobe-icons - MIT
+
+The four provider icons (`crates/hv-app/ui/icons/provider-*.svg`) are from
+[lobe-icons](https://github.com/lobehub/lobe-icons), `@lobehub/icons-static-svg` 1.107.0. Claude,
+OpenAI, Gemini and Z.AI are trademarks of their owners. The app shows the marks only to name the
+provider of a model; no owner endorses or sponsors it.
+
+```text
+MIT License
+
+Copyright (c) 2023 LobeHub
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ## Rust crates
 

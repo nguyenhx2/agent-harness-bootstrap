@@ -80,7 +80,7 @@ function saveManifest(m) {
 
 async function voice(key, lang, force) {
   const out = narrationFile(lang);
-  const text = narrationText(readScript(lang));
+  const text = narrationText(readScript(lang), lang);
   const m = loadManifest();
   const same = m.narration?.[lang]?.text_sha256 === sha(text);
   if (existsSync(out) && !force) {
@@ -122,7 +122,7 @@ const langs = picked.length ? picked : LANGS;
 if (args.includes('--plan')) {
   let n = 0;
   for (const l of langs) {
-    const text = narrationText(readScript(l));
+    const text = narrationText(readScript(l), l);
     const len = [...text].length;
     n += len;
     const have = loadManifest().narration?.[l]?.text_sha256 === sha(text) && existsSync(narrationFile(l));

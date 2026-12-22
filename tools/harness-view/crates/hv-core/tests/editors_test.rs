@@ -198,7 +198,8 @@ fn a_file_changed_on_disk_after_opening_is_not_overwritten() {
     let v = send(&mut st, &s, Msg::Save);
     assert!(!v.problem.is_empty());
     assert_eq!(fs::read_to_string(root.join("AGENTS.md")).unwrap(), "# Someone else\n");
-    // Reopened, the same edit lands.
+    // Reopened, once the refused draft is given up, the same edit lands.
+    send(&mut st, &s, Msg::Discard);
     send(&mut st, &s, Msg::OpenInstruction("instr:agents".into()));
     send(&mut st, &s, Msg::InstructionText("# Replaced\n".into()));
     let v = send(&mut st, &s, Msg::Save);

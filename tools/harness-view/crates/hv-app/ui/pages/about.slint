@@ -2,6 +2,7 @@
 // rollback, the withdrawn notice, and the licences and credits. Everything here is filled from
 // hv_core::view::about; the page decides nothing.
 
+import { Product } from "../globals.slint";
 import { ProgressIndicator, AboutSlint, Palette } from "std-widgets.slint";
 import { ScrollView } from "../common/scroll.slint";
 import { Theme } from "../common/theme.slint";
@@ -53,7 +54,7 @@ export component AboutPage inherits Rectangle {
             alignment: start;
             PageHeader {
                 title: @tr("About");
-                subtitle: @tr("harness\u{2011}view {}", AboutState.version);
+                subtitle: Product.name + " " + AboutState.version;
             }
             if AboutState.withdrawn: InfoBar {
                 stacked: root.stack;
@@ -65,12 +66,12 @@ export component AboutPage inherits Rectangle {
                 title: @tr("Updates");
                 Text {
                     text: AboutState.headline;
-                    font-size: 14px;
+                    font-size: Theme.text-body;
                     wrap: word-wrap;
                 }
                 if AboutState.detail != "" && !AboutState.withdrawn: Text {
                     text: AboutState.detail;
-                    font-size: 14px;
+                    font-size: Theme.text-body;
                     color: AboutState.kind == 9 ? Theme.critical : Theme.muted-text;
                     wrap: word-wrap;
                 }
@@ -86,13 +87,13 @@ export component AboutPage inherits Rectangle {
                 }
                 if AboutState.skipped: Text {
                     text: @tr("You chose to skip this version; a newer one will be announced again.");
-                    font-size: 12px;
+                    font-size: Theme.text-caption;
                     color: Theme.muted-text;
                     wrap: word-wrap;
                 }
                 if AboutState.previous-note != "" && AboutState.kind != 5 && AboutState.kind != 6: Text {
                     text: AboutState.previous-note;
-                    font-size: 14px;
+                    font-size: Theme.text-body;
                     color: Theme.muted-text;
                     wrap: word-wrap;
                 }
@@ -120,7 +121,7 @@ export component AboutPage inherits Rectangle {
                     if AboutState.previous != "" && AboutState.kind != 5 && AboutState.kind != 6: Btn {
                         icon: @image-url("../icons/chevron-left.svg");
                         text: @tr("Go back to {}", AboutState.previous);
-                        tip: @tr("Put the previous version back; it starts the next time you open harness\u{2011}view");
+                        tip: @tr("Put the previous version back; it starts the next time you open {}", Product.name);
                         clicked => { AboutState.rollback(); }
                     }
                     if AboutState.install-blocked != "" || AboutState.kind == 9: Btn {
@@ -133,7 +134,7 @@ export component AboutPage inherits Rectangle {
                     spacing: 8px;
                     Text {
                         text: @tr("What version {} brings", AboutState.offer);
-                        font-size: 14px;
+                        font-size: Theme.text-body;
                         font-weight: 600;
                         wrap: word-wrap;
                     }
@@ -156,7 +157,7 @@ export component AboutPage inherits Rectangle {
                 }
                 Text {
                     text: @tr("Updates are checked against a manifest signed with the project's release key. A download whose size or SHA\u{2011}256 differs from it is never installed.");
-                    font-size: 12px;
+                    font-size: Theme.text-caption;
                     color: Theme.muted-text;
                     wrap: word-wrap;
                 }
@@ -170,12 +171,12 @@ export component AboutPage inherits Rectangle {
                         alignment: start;
                         Text {
                             text: c.name;
-                            font-size: 14px;
+                            font-size: Theme.text-body;
                             font-weight: 600;
                         }
                         Text {
                             text: c.licence;
-                            font-size: 12px;
+                            font-size: Theme.text-caption;
                             font-family: Theme.mono-font;
                             color: Theme.muted-text;
                             vertical-alignment: center;
@@ -183,7 +184,7 @@ export component AboutPage inherits Rectangle {
                     }
                     Text {
                         text: c.text;
-                        font-size: 14px;
+                        font-size: Theme.text-body;
                         color: Theme.muted-text;
                         wrap: word-wrap;
                     }

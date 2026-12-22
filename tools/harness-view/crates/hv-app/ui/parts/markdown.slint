@@ -40,7 +40,7 @@ component Prose inherits StyledText {
 
 component CodeBox inherits Rectangle {
     in property <string> code;
-    border-radius: 6px;
+    border-radius: Theme.radius-card;
     border-width: 1px;
     border-color: Theme.code-border;
     background: Theme.code-bg;
@@ -49,7 +49,7 @@ component CodeBox inherits Rectangle {
         Text {
             text: root.code;
             font-family: Theme.mono-font;
-            font-size: 13px;
+            font-size: Theme.text-body;
             color: Theme.code-text;
             wrap: word-wrap;
         }
@@ -94,7 +94,7 @@ export component MarkdownBlocks inherits VerticalLayout {
                 accessible-checked: b.done;
                 if b.done: Text {
                     text: "\u{2713}";
-                    font-size: 11px;
+                    font-size: Theme.text-caption;
                     color: Palette.accent-foreground;
                     horizontal-alignment: center;
                     vertical-alignment: center;
@@ -113,7 +113,7 @@ export component MarkdownBlocks inherits VerticalLayout {
         if b.kind == 5: HorizontalLayout {
           alignment: start;
           Rectangle {
-            border-radius: 6px;
+            border-radius: Theme.radius-card;
             border-width: 1px;
             border-color: Theme.stroke;
             GridLayout {
@@ -123,7 +123,7 @@ export component MarkdownBlocks inherits VerticalLayout {
                 Row {
                     for h in b.header: StyledText {
                         text: h;
-                        default-font-size: 12px;
+                        default-font-size: Theme.text-caption;
                         default-color: Theme.muted-text;
                     }
                 }

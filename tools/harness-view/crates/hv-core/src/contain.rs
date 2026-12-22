@@ -28,7 +28,7 @@ pub fn within_root(root: &Path, target: &Path) -> Result<PathBuf, String> {
     let root_c = root
         .canonicalize()
         .map_err(|e| format!("refused: the repository root cannot be resolved ({e})"))?;
-    let shown = target.strip_prefix(root).unwrap_or(target).display().to_string();
+    let shown = crate::paths::shown(target.strip_prefix(root).unwrap_or(target));
     let mut existing = target.to_path_buf();
     let mut tail: Vec<OsString> = Vec::new();
     // symlink_metadata, not exists(): a dangling link exists as a link, and
@@ -65,7 +65,7 @@ pub fn within_root(root: &Path, target: &Path) -> Result<PathBuf, String> {
 /// stays where it is. `within_root` would follow that last link too, and a
 /// hook that links to `scripts/x.sh` would then quarantine `scripts/x.sh`.
 pub fn entry_within_root(root: &Path, target: &Path) -> Result<PathBuf, String> {
-    let shown = target.strip_prefix(root).unwrap_or(target).display().to_string();
+    let shown = crate::paths::shown(target.strip_prefix(root).unwrap_or(target));
     let (Some(name), Some(parent)) = (target.file_name(), target.parent()) else {
         return Err(format!("refused: {shown} is not a file path"));
     };
@@ -87,9 +87,9 @@ pub fn entry_within_root(root: &Path, target: &Path) -> Result<PathBuf, String> 
 pub fn writable_file(root: &Path, target: &Path) -> Result<PathBuf, String> {
     let path = entry_within_root(root, target)?;
     if fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_symlink()) {
-        let shown = target.strip_prefix(root).unwrap_or(target).display().to_string();
+        let shown = crate::paths::shown(target.strip_prefix(root).unwrap_or(target));
         let to = fs::read_link(&path)
-            .map(|t| format!(" (it points to {})", t.display()))
+            .map(|t| format!(" (it points to {})", crate::paths::shown(&t)))
             .unwrap_or_default();
         return Err(format!(
             "refused: {shown} is a symbolic link{to}; harness-view does not write through a \
@@ -108,12 +108,12 @@ pub fn writable_file(root: &Path, target: &Path) -> Result<PathBuf, String> {
 /// touched, wherever it points. The directory is created if missing, after it
 /// has been checked.
 pub fn replaceable_file(root: &Path, target: &Path) -> Result<PathBuf, String> {
-    let shown = target.strip_prefix(root).unwrap_or(target).display().to_string();
+    let shown = crate::paths::shown(target.strip_prefix(root).unwrap_or(target));
     let (Some(name), Some(parent)) = (target.file_name(), target.parent()) else {
         return Err(format!("refused: {shown} is not a file path"));
     };
     let dir = within_root(root, parent)?;
-    fs::create_dir_all(&dir).map_err(|e| format!("could not create {}: {e}", dir.display()))?;
+    fs::create_dir_all(&dir).map_err(|e| format!("could not create {}: {e}", crate::paths::shown(&dir)))?;
     // Checked again now that it exists, so a link planted while it was being
     // created is seen too.
     let dir = within_root(root, &dir)?;

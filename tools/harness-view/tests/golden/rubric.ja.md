@@ -1,4 +1,4 @@
-# harness-view 採点基準（ルーブリック）
+# Harness View 採点基準（ルーブリック）
 
 <!-- 生成ファイル: `harness-view rubric --lang ja > RUBRIC.ja.md`。手で編集しない。src/rubric.rs が正本で、tests/rubric_test.rs が一致を検査する。 -->
 

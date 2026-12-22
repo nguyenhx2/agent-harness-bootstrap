@@ -171,10 +171,10 @@ pub fn drop_later<T: Send + 'static>(what: T) {
 
 /// Why a folder cannot be shown, in the UI language.
 pub fn problem(e: &CoreError) -> String {
-    let shown = |p: &Path| hv_core::view::tabs::plain(p);
+    let shown = |p: &Path| hv_core::paths::shown(p);
     match e {
         CoreError::NoHarness(p) => trf(
-            "{} has no .claude/ folder. Choose the root of a repository that ran harness-bootstrap.",
+            "{} has no .claude/ folder. Choose the root of a repository that ran Harness Bootstrap.",
             &[&shown(p)],
         ),
         CoreError::NotFound(p) => trf("{} does not exist or cannot be read.", &[&shown(p)]),
@@ -231,7 +231,7 @@ impl Scan {
         let watcher = match Watcher::start(&root, move |paths| post.send(Cmd::FsChanged(paths))) {
             Ok(w) => Some(w),
             Err(e) => {
-                hv_core::log::warn(format!("watch {}: {e}", root.display()));
+                hv_core::log::warn(format!("watch {}: {e}", hv_core::paths::shown(&root)));
                 None
             }
         };

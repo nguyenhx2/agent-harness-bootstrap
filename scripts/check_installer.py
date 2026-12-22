@@ -12,10 +12,13 @@ Read, on every push, on any system - the script must
   2. lay down exactly the files the updater may replace (hv-core's archive.rs), each with
      ignoreversion, and never the portable marker;
   3. delete nothing but its own files and what the self-update leaves in {app}: no entry names the
-     user's data folder, and every delete starts with `{app}\\.`;
+     user's data folder, and every delete starts with `{app}\\.`, except the Start menu shortcut
+     2.0.0 made under its old name;
   4. offer PATH as an unticked task, and carry each message in English and Japanese;
   5. refuse an Inno Setup it was not written for;
-  6. have no `{ }` comment in [Code]: `{app}` inside one ends it early.
+  6. have no `{ }` comment in [Code]: `{app}` inside one ends it early;
+  7. show people "Harness View" in Windows' list of apps, the Start menu and the file properties, and
+     take away the shortcut 2.0.0 made, so an upgrade leaves one.
 
 Run, in CI on Windows only (it changes the user's PATH, Start menu and installed programs):
 
@@ -50,6 +53,8 @@ ARCHIVE_RS = TOOL / "crates" / "hv-core" / "src" / "update" / "archive.rs"
 PATHS_RS = TOOL / "crates" / "hv-core" / "src" / "paths.rs"
 APP_ID = "9C41E5E9-1055-4781-8A85-0F11CA5D89F6"
 EXES = ("harness-view.exe", "harness-view-app.exe")
+PRODUCT = "Harness View"
+OLD_SHORTCUT = r"{userprograms}\harness-view.lnk"  # what 2.0.0 laid down
 
 SETUP = {
     "AppId": "{{" + APP_ID + "}",
@@ -58,6 +63,9 @@ SETUP = {
     "DisableDirPage": "yes",
     "ChangesEnvironment": "yes",
     "OutputBaseFilename": INSTALLER.removesuffix(".exe"),
+    "AppName": PRODUCT,
+    "UninstallDisplayName": PRODUCT,
+    "VersionInfoProductName": PRODUCT,
 }
 MACHINE_WIDE = re.compile(r"\{(?:auto|common|commonpf|win|sys)\w*\}|\bHK(?:LM|A|CR|U)\b", re.I)
 PARAM = re.compile(r'(\w+):\s*(?:"((?:[^"]|"")*)"|([^;]*))')
@@ -120,9 +128,16 @@ def read_script(text: str, files: set[str], marker: str) -> list[str]:
 
     for name in ("InstallDelete", "UninstallDelete"):
         for e in entries(sec.get(name, [])):
+            if name == "InstallDelete" and e == {"Type": "files", "Name": OLD_SHORTCUT}:
+                continue
             if not e.get("Name", "").startswith("{app}\\."):
                 problems.append(f"[{name}] deletes {e.get('Name')!r}: only what the self-update "
                                 f"leaves in {{app}} (names with a leading dot) may go")
+    icons = [e.get("Name") for e in entries(sec.get("Icons", []))]
+    if icons != ["{userprograms}\\" + PRODUCT]:
+        problems.append(f"[Icons] makes {icons}, expected one Start menu shortcut {PRODUCT!r}")
+    if OLD_SHORTCUT not in [e.get("Name") for e in entries(sec.get("InstallDelete", []))]:
+        problems.append("an upgrade of 2.0.0 would leave its old shortcut beside the new one")
     if re.search(r"\{localappdata\}\\harness-view", text, re.I):
         problems.append("the script names the user's data folder; it must never touch it")
     if re.search(r"\b(?:DelTree|DeleteFile|RemoveDir)\s*\(", "\n".join(sec.get("Code", []))):
@@ -176,6 +191,14 @@ DEFECTS: tuple[tuple[str, str, str, str], ...] = (
     ("no check of the Inno Setup version", "EncodeVer(7,0,0)", "EncodeVer(9,0,0)", "outside 6.3"),
     ("another file name", "OutputBaseFilename=harness-view-", "OutputBaseFilename=hv-",
      "OutputBaseFilename"),
+    ("the command's name in the list of apps", "UninstallDisplayName=Harness View",
+     "UninstallDisplayName=harness-view", "UninstallDisplayName"),
+    ("a shortcut under the old name", '{userprograms}\\Harness View"', '{userprograms}\\harness-view"',
+     "[Icons] makes"),
+    ("the old shortcut left behind", 'Type: files; Name: "{userprograms}\\harness-view.lnk"\n', "",
+     "old shortcut beside"),
+    ("another shortcut deleted", 'Name: "{userprograms}\\harness-view.lnk"',
+     'Name: "{userprograms}\\*.lnk"', "[InstallDelete] deletes"),
     ("a block comment", "// A program that runs", "{ A program that runs", "block comment"),
 )
 
@@ -235,7 +258,8 @@ class Cycle:
         self.app = local / "Programs" / "harness-view"
         self.data = local / "harness-view"
         self.menu = pathlib.Path(os.environ["APPDATA"]) / \
-            "Microsoft/Windows/Start Menu/Programs/harness-view.lnk"
+            "Microsoft/Windows/Start Menu/Programs/Harness View.lnk"
+        self.old_menu = self.menu.with_name("harness-view.lnk")
         self.problems: list[str] = []
 
     def want(self, ok: bool, what: str) -> None:
@@ -255,6 +279,22 @@ class Cycle:
     def uninstall(self) -> int:
         return subprocess.run([str(self.app / "unins000.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES",
                                "/NORESTART"], timeout=300).returncode
+
+    def listed(self) -> list[str]:
+        """The names under which Windows lists this product among the installed apps."""
+        import winreg
+        found = []
+        base = r"Software\Microsoft\Windows\CurrentVersion\Uninstall"
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, base) as k:
+            for n in range(winreg.QueryInfoKey(k)[0]):
+                with winreg.OpenKey(k, winreg.EnumKey(k, n)) as one:
+                    try:
+                        name = winreg.QueryValueEx(one, "DisplayName")[0]
+                    except FileNotFoundError:
+                        continue
+                    if re.match(r"harness.view", name, re.I):
+                        found.append(name)
+        return found
 
     def on_path(self) -> int:
         value = user_path()
@@ -281,6 +321,7 @@ class Cycle:
             self.want(said == f"{exe[:-4]} {self.version}" or (exe == EXES[1] and not said),
                       f"{exe} starts from there: {said!r}")
         self.want(self.menu.is_file(), "there is a Start menu entry")
+        self.want(self.listed() == [PRODUCT], f"Windows lists it once as {PRODUCT}: {self.listed()}")
         self.want(self.on_path() == 1, "the ticked task put the folder on PATH once")
         probe = self.app / ".write-check"
         probe.write_text("x", encoding="utf-8")
@@ -297,7 +338,10 @@ class Cycle:
         self.want((self.app / "VERSION").read_text(encoding="utf-8").strip() == "99.0.0"
                   and kept.is_dir(), "the refusal changed nothing")
         (self.app / "VERSION").write_text("0.0.2\n", encoding="utf-8")
+        shutil.copyfile(self.menu, self.old_menu)  # as 2.0.0 named it
         self.want(self.install() == 0, "an older copy is upgraded in place")
+        self.want(self.menu.is_file() and not self.old_menu.exists() and self.listed() == [PRODUCT],
+                  f"the upgrade leaves one shortcut and one entry in the list: {self.listed()}")
         self.want((self.app / "VERSION").read_text(encoding="utf-8").strip() == self.version
                   and not list(self.app.glob(".*")), "the upgrade starts clean")
         self.want(self.on_path() == 1, "the upgrade did not add the folder to PATH again")

@@ -31,7 +31,7 @@ component Lane inherits VerticalLayout {
     spacing: 2px;
     Text {
         text: root.lane.label;
-        font-size: 11px;
+        font-size: Theme.text-caption;
         font-family: Theme.mono-font;
         color: Theme.muted-text;
         wrap: word-wrap;
@@ -53,7 +53,7 @@ component Lane inherits VerticalLayout {
             y: (track.height - 8px) / 2;
             width: 8px;
             height: 8px;
-            border-radius: 4px;
+            border-radius: Theme.radius-control;
             background: m.code == 0 ? Theme.critical : m.code == 1 ? Theme.caution : Theme.success;
         }
     }
@@ -64,7 +64,7 @@ export component Timeline inherits VerticalLayout {
     spacing: 6px;
     Text {
         text: @tr("The last hour");
-        font-size: 11px;
+        font-size: Theme.text-caption;
         color: Theme.muted-text;
     }
     for l in root.lanes: Lane {

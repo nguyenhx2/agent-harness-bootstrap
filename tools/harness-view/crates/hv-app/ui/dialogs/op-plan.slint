@@ -4,11 +4,11 @@
 // `Dialogs.open == "op-plan"`.
 
 import { LineEdit } from "std-widgets.slint";
-import { ScrollView } from "../common/scroll.slint";
 import { Theme } from "../common/theme.slint";
-import { MetaDialog } from "../common/dialog.slint";
+import { MetaDialog, DialogBody, DialogFoot } from "../common/dialog.slint";
 import { Btn } from "../common/button.slint";
-import { FilterChip } from "../common/chip.slint";
+import { FormField, CodeBlock } from "../common/form.slint";
+import { Picker, Segmented } from "../common/picker.slint";
 import { InfoBar } from "../common/infobar.slint";
 import { OperationsState, OpArg } from "../pages/operations.slint";
 
@@ -16,28 +16,24 @@ export global OpPlanDialogState {
     in property <string> title;
 }
 
-component Label inherits Text {
-    font-weight: 600;
-    wrap: word-wrap;
-}
-
-component ArgField inherits VerticalLayout {
+component ArgField inherits FormField {
     in property <OpArg> arg;
-    spacing: 6px;
-    Label { text: arg.required ? arg.label : @tr("{} (optional)", arg.label); }
-    if arg.kind == "enum": FlexboxLayout {
-        spacing: 6px;
-        if !arg.required: FilterChip {
-            text: @tr("Any");
-            no-count: true;
-            selected: arg.value == "";
-            clicked => { OperationsState.set-arg(arg.name, ""); }
+    in property <length> room;
+    label: arg.required ? arg.label : @tr("{} (optional)", arg.label);
+    if arg.kind == "enum": HorizontalLayout {
+        alignment: start;
+        if arg.values.length <= 5: Segmented {
+            label: root.label;
+            choices: arg.values;
+            value: arg.value;
+            room: root.room;
+            chosen(v) => { OperationsState.set-arg(arg.name, v); }
         }
-        for v in arg.values: FilterChip {
-            text: v;
-            no-count: true;
-            selected: arg.value == v;
-            clicked => { OperationsState.set-arg(arg.name, v); }
+        if arg.values.length > 5: Picker {
+            label: root.label;
+            choices: arg.values;
+            value: arg.value;
+            chosen(v) => { OperationsState.set-arg(arg.name, v); }
         }
     }
     if arg.kind != "enum": LineEdit {
@@ -48,94 +44,75 @@ component ArgField inherits VerticalLayout {
     }
 }
 
+component FieldLabel inherits Text {
+    font-weight: Theme.weight-strong;
+    wrap: word-wrap;
+}
+
 export component OpPlanDialog inherits MetaDialog {
     title: OperationsState.plan-title;
     subtitle: OperationsState.plan-summary;
-    card-w: 720px;
-    content-pref: lay.preferred-width + 16px;
+    card-w: Theme.dialog-medium;
     close => { OperationsState.close-plan(); }
-    ScrollView {
-        content-width: self.visible-width;
-        preferred-height: lay.preferred-height;
-        min-height: 120px;
-        vertical-stretch: 1;
-        lay := VerticalLayout {
-            // A full-window dialog gives the content more height than it wants: keep it at the top.
-            alignment: start;
-            spacing: 14px;
-            padding-right: 12px;
-            for a in OperationsState.plan-args: ArgField { arg: a; }
-            if OperationsState.plan-command != "": VerticalLayout {
-                spacing: 6px;
-                Label { text: OperationsState.plan-kind == "handoff" ? @tr("The command") : @tr("What runs"); }
-                Rectangle {
-                    border-width: 1px;
-                    border-color: Theme.stroke;
-                    border-radius: 4px;
-                    background: Theme.pane;
-                    VerticalLayout {
-                        padding: 8px;
-                        Text {
-                            text: OperationsState.plan-command;
-                            font-family: Theme.mono-font;
-                            font-size: 12px;
-                            wrap: word-wrap;
-                        }
-                    }
-                }
-            }
-            if OperationsState.plan-kind != "handoff": VerticalLayout {
-                spacing: 6px;
-                Label { text: @tr("What it may write"); }
-                if OperationsState.plan-writes.length == 0: Text {
-                    text: @tr("Nothing: it only reads.");
-                    wrap: word-wrap;
-                }
-                for w in OperationsState.plan-writes: Text {
-                    text: w;
-                    font-family: Theme.mono-font;
-                    font-size: 12px;
-                    wrap: word-wrap;
-                }
-                if OperationsState.plan-writes.length > 0: Text {
-                    text: OperationsState.plan-hashed == 0 ? @tr("None of these exist yet. If one appears before the run, it is refused.")
-                        : @tr("{} files there now were fingerprinted. If any changes before the run, it is refused.", OperationsState.plan-hashed);
-                    font-size: 12px;
-                    color: Theme.muted-text;
-                    wrap: word-wrap;
-                }
-            }
-            if OperationsState.plan-kind == "handoff": Text {
-                text: @tr("This needs a person's judgment, so the app runs nothing. Run the command in a terminal in the repository.");
+    DialogBody {
+        for a in OperationsState.plan-args: ArgField {
+            arg: a;
+            room: root.content-w;
+        }
+        if OperationsState.plan-command != "": VerticalLayout {
+            spacing: Theme.space-2;
+            FieldLabel { text: OperationsState.plan-kind == "handoff" ? @tr("The command") : @tr("What runs"); }
+            CodeBlock { text: OperationsState.plan-command; }
+        }
+        if OperationsState.plan-kind != "handoff": VerticalLayout {
+            spacing: Theme.space-2;
+            FieldLabel { text: @tr("What it may write"); }
+            if OperationsState.plan-writes.length == 0: Text {
+                text: @tr("Nothing: it only reads.");
                 wrap: word-wrap;
             }
-            if OperationsState.plan-problem != "": InfoBar {
-                severity: "caution";
-                title: @tr("Not ready to run");
-                message: OperationsState.plan-problem;
+            for w in OperationsState.plan-writes: Text {
+                text: w;
+                font-family: Theme.mono-font;
+                font-size: Theme.text-caption;
+                wrap: word-wrap;
             }
-            if OperationsState.plan-confirm == "hard" && OperationsState.plan-problem == "": VerticalLayout {
-                spacing: 4px;
-                Text {
-                    text: @tr("This touches hooks, settings.json or a guard. To go on, type:");
-                    color: Theme.critical;
-                    wrap: word-wrap;
-                }
-                Text {
-                    text: OperationsState.plan-phrase-shown;
-                    font-family: Theme.mono-font;
-                    font-weight: 600;
-                }
-                LineEdit {
-                    text <=> OperationsState.plan-typed;
-                    accessible-label: @tr("Confirmation phrase");
-                }
+            if OperationsState.plan-writes.length > 0: Text {
+                text: OperationsState.plan-hashed == 0 ? @tr("None of these exist yet. If one appears before the run, it is refused.")
+                    : @tr("{} files there now were fingerprinted. If any changes before the run, it is refused.", OperationsState.plan-hashed);
+                font-size: Theme.text-caption;
+                color: Theme.muted-text;
+                wrap: word-wrap;
+            }
+        }
+        if OperationsState.plan-kind == "handoff": Text {
+            text: @tr("This needs a person's judgment, so the app runs nothing. Run the command in a terminal in the repository.");
+            wrap: word-wrap;
+        }
+        if OperationsState.plan-problem != "": InfoBar {
+            severity: "caution";
+            title: @tr("Not ready to run");
+            message: OperationsState.plan-problem;
+        }
+        if OperationsState.plan-confirm == "hard" && OperationsState.plan-problem == "": VerticalLayout {
+            spacing: 4px;
+            Text {
+                text: @tr("This touches hooks, settings.json or a guard. To go on, type:");
+                color: Theme.critical;
+                wrap: word-wrap;
+            }
+            Text {
+                text: OperationsState.plan-phrase-shown;
+                font-family: Theme.mono-font;
+                font-weight: 600;
+            }
+            LineEdit {
+                text <=> OperationsState.plan-typed;
+                accessible-label: @tr("Confirmation phrase");
             }
         }
     }
-    HorizontalLayout {
-        spacing: 8px;
-        alignment: end;
+    DialogFoot {
         Btn {
             text: @tr("Close");
             clicked => { OperationsState.close-plan(); }

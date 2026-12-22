@@ -133,7 +133,7 @@
       <li><a href="#orchestrator"><span class="toc__n" aria-hidden="true">04</span>変更に合わせた手順</a></li>
       <li><a href="#fit"><span class="toc__n" aria-hidden="true">05</span>目的に合うロースター</a></li>
       <li><a href="#floor"><span class="toc__n" aria-hidden="true">06</span>要求の遮断</a></li>
-      <li><a href="#viewer"><span class="toc__n" aria-hidden="true">07</span>harness-view</a></li>
+      <li><a href="#viewer"><span class="toc__n" aria-hidden="true">07</span>Harness View</a></li>
       <li><a href="#install"><span class="toc__n" aria-hidden="true">08</span>導入する</a></li>
       <li><a href="#use"><span class="toc__n" aria-hidden="true">09</span>動かす</a></li>
       <li><a href="#tuning"><span class="toc__n" aria-hidden="true">10</span>狭く変える</a></li>
@@ -173,7 +173,7 @@
       <dl class="record">
         <div><dt>ガードレール評価</dt><dd><b>569/569</b> <span class="u-quiet">フック形式ごと、厳格フック有効</span></dd></div>
         <div><dt>ライセンス</dt><dd><b>AGPL-3.0</b> <span class="u-quiet">商用含め無償</span></dd></div>
-        <div><dt>最新版</dt><dd><b>v2.0.0</b> <span class="u-quiet">バイナリ同梱</span></dd></div>
+        <div><dt>最新版</dt><dd><b>v2.0.1</b> <span class="u-quiet">バイナリ同梱</span></dd></div>
         <div><dt>移植アダプタ</dt><dd><b>34/34</b> <span class="u-quiet">Cursor と Codex</span></dd></div>
       </dl>
     </div>
@@ -186,8 +186,8 @@
 
       <ul class="clips">
         <li class="clip clip--lead">
-          <h3><svg aria-hidden="true"><use href="#i-play"/></svg>Agent Harness Bootstrap の概要 <span class="dur">~86秒</span></h3>
-          <p>エージェントが main に強制プッシュし、フックがそれを止めます。そのフックがどこから来て、誰が作業を担い、どう始めるのかを紹介します。日本語のナレーションと字幕付きです。</p>
+          <h3><svg aria-hidden="true"><use href="#i-play"/></svg>Agent Harness Bootstrap の概要 <span class="dur">~105秒</span></h3>
+          <p>ハーネスは、エージェントを正しい方向へ走らせます。資料が一つの仕様書になり、プロジェクトに合うチームが組まれ、あなたが何を決めるのかを紹介します。日本語のナレーションと字幕付きです。</p>
           <video src="https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/ja/00-intro.mp4" poster="https://nguyenhx2.github.io/agent-harness-bootstrap/video/gif/ja/00-intro-poster.png" controls preload="metadata" playsinline width="1920" height="1080"></video>
           <p class="clip__links">
             <a href="https://nguyenhx2.github.io/agent-harness-bootstrap/video/mp4/ja/00-intro.mp4">MP4 を開く</a>
@@ -236,7 +236,7 @@
         </li>
         <li>
           <h3 class="q"><svg aria-hidden="true"><use href="#i-lens"/></svg><span>自分の <code>.claude/</code> が結局何を強制しているのか、もう分からない。</span></h3>
-          <p class="a"><b>これが答えます</b><a href="#viewer">harness-view</a> がディスクから読み取り、採点し、配線されていない部分をすべて名指しします。</p>
+          <p class="a"><b>これが答えます</b><a href="#viewer">Harness View</a> がディスクから読み取り、採点し、配線されていない部分をすべて名指しします。</p>
         </li>
       </ul>
     </div>
@@ -249,15 +249,15 @@
 
       <ul class="pieces">
         <li>
-          <h3><svg aria-hidden="true"><use href="#i-doc"/></svg>spec-builder</h3>
+          <h3><svg aria-hidden="true"><use href="#i-doc"/></svg>Spec Builder</h3>
           <p>アイデア、議事録、既存文書の山を、安定した要件 ID を持つ一つの契約に変換します。要件を勝手に作ることはなく、書かれていないことはフラグの立った未解決事項になります。</p>
         </li>
         <li>
-          <h3><svg aria-hidden="true"><use href="#i-frame"/></svg>harness-bootstrap</h3>
+          <h3><svg aria-hidden="true"><use href="#i-frame"/></svg>Harness Bootstrap</h3>
           <p>リポジトリの目的を尋ね、中身を読み、それに合う <code>.claude/</code> ハーネスを組み立てます。目的に応じた席、実在するパスに紐づくルール、遮断するフック。</p>
         </li>
         <li>
-          <h3><svg aria-hidden="true"><use href="#i-eye"/></svg>harness-view</h3>
+          <h3><svg aria-hidden="true"><use href="#i-eye"/></svg>Harness View</h3>
           <p>その結果を読み取って描画し、採点し、任意の部分を無効化できるようにします。モデルは介在しないので、アプリと CI の結果が食い違うことはありません。</p>
         </li>
       </ul>
@@ -282,7 +282,7 @@
           <input type="radio" name="dn" id="dn-4">
           <label for="dn-4"><i class="dot"></i>デリバリーループ</label>
           <input type="radio" name="dn" id="dn-5">
-          <label for="dn-5"><i class="dot"></i>harness-view</label>
+          <label for="dn-5"><i class="dot"></i>Harness View</label>
         </fieldset>
 
         <svg class="dgm dn__h" viewBox="0 0 960 164" aria-hidden="true" focusable="false">
@@ -326,7 +326,7 @@
           <g class="node-g" data-lv="5">
             <rect class="n-box" x="789" y="34" width="150" height="62" rx="3"/>
             <text class="n-code" x="801" y="52">S4 TOOL</text>
-            <text class="n-name" x="801" y="70">harness-view</text>
+            <text class="n-name" x="801" y="70">Harness View</text>
             <text class="n-sub" x="801" y="84">モデルは介在しない</text>
             <path class="seg-base" d="M864 96V122"/><path class="seg-live" pathLength="1" d="M864 96V122"/>
             <rect class="tap" x="858" y="122" width="12" height="12" rx="2"/>
@@ -374,7 +374,7 @@
           <g class="node-g" data-lv="5">
             <rect class="n-box" x="8" y="441" width="220" height="62" rx="3"/>
             <text class="n-code" x="20" y="462">S4 TOOL</text>
-            <text class="n-name" x="20" y="479">harness-view</text>
+            <text class="n-name" x="20" y="479">Harness View</text>
             <text class="n-sub" x="20" y="493">モデルは介在しない</text>
             <path class="seg-base" d="M228 472H244"/><path class="seg-live" pathLength="1" d="M228 472H244"/>
             <rect class="tap" x="244" y="466" width="12" height="12" rx="2"/>
@@ -424,7 +424,7 @@
           <p class="rd__out"><span>書き出し</span> コードや文書と、再開の起点になるタスクボード</p>
         </div>
         <div class="rd" data-rd="5">
-          <p class="rd__k">段階 S4 <b>harness-view</b></p>
+          <p class="rd__k">段階 S4 <b>Harness View</b></p>
           <p class="rd__t">ディスク上のハーネスを読み取って描画します。モデルは介在しません。</p>
           <ul>
             <li>すべての配線を示すフロー表示とグラフ表示。どのノードも開けるファイル</li>
@@ -875,10 +875,10 @@
     </div>
   </section>
 
-  <!-- ============================================================ 7. harness-view -->
+  <!-- ============================================================ 7. Harness View -->
   <section class="sec" id="viewer" aria-labelledby="viewer-h">
     <div class="wrap">
-      <h2 id="viewer-h">harness-view が読み戻す</h2>
+      <h2 id="viewer-h">Harness View が読み戻す</h2>
       <p class="intro prose">ネイティブのデスクトップアプリ (Rust + Slint) と、コマンドラインツールです。ディスク上のハーネスを読み、実際にどう配線されているかを見せます。モデルも判断も介在しません。ネットワークを使うのは、更新の確認、更新、スキルの導入でリリースを取得するときだけです。</p>
 
       <figure class="vwfig">
@@ -955,12 +955,12 @@
       <div class="shots">
         <figure class="shot">
           <img src="docs/assets/harness-view-flow-ja.png" width="1440" height="900" loading="lazy" decoding="async"
-               alt="実在プロジェクトの harness-view グラフ。左に指示ファイルとルール、中央にフックとスキル、右にエージェント席が並び、下にツールバーがある">
+               alt="実在プロジェクトの Harness View グラフ。左に指示ファイルとルール、中央にフックとスキル、右にエージェント席が並び、下にツールバーがある">
           <figcaption><b>グラフ</b>には、列で並べる配置からマインドマップまで五つの配置と、四つの線の種類があります。すべての色、バッジ、線の意味は「図の見方」で確認でき、ノードをクリックすると、つながりをたどれます。モックではなく実在のハーネスです。ノード 219、エッジ 655。</figcaption>
         </figure>
         <figure class="shot">
           <img src="docs/assets/harness-view-assess-ja.png" width="1440" height="900" loading="lazy" decoding="async"
-               alt="harness-view の Assess タブ。実在ハーネスを 100 点満点中 98 点と採点し、ボード健全性・契約・コスト管理・ドキュメント品質・安全性・トレーサビリティのカテゴリ別バーと、直し方を添えた medium 一件と low 二件の検出結果を表示">
+               alt="Harness View の Assess タブ。実在ハーネスを 100 点満点中 98 点と採点し、ボード健全性・契約・コスト管理・ドキュメント品質・安全性・トレーサビリティのカテゴリ別バーと、直し方を添えた medium 一件と low 二件の検出結果を表示">
           <figcaption><b>Assess</b> は素朴なルールエンジンで、実在のハーネスを 98/100 と採点し、その導出をカテゴリごとに見せます。減点にはそれぞれ、ルール、根拠、直し方が付きます。ノードを名指しする検出結果は、グラフ上で場所を示せます。</figcaption>
         </figure>
       </div>
@@ -970,7 +970,7 @@
           <h3><svg aria-hidden="true"><use href="#i-term"/></svg>コマンド</h3>
         </div>
         <div class="listing">
-          <div class="scroller scroller--code" tabindex="0" role="region" aria-label="harness-view のコマンド"><pre><code>harness-view-app    [path]                <span class="cmt"># ウィンドウ。path なしはフォルダ選択</span>
+          <div class="scroller scroller--code" tabindex="0" role="region" aria-label="Harness View のコマンド"><pre><code>harness-view-app    [path]                <span class="cmt"># ウィンドウ。path なしはフォルダ選択</span>
 harness-view scan   [path]                <span class="cmt"># .claude/state/harness-graph.json を書き出す</span>
 harness-view watch  [path]                <span class="cmt"># .claude/・docs/・.agent-base/ の変更で再構築</span>
 harness-view assess [path] [--json]       <span class="cmt"># 採点し、high があれば exit 1</span>
@@ -1061,7 +1061,7 @@ unzip agent-harness-bootstrap.zip -d ~/.claude/skills/</code></pre></div>
           <a href="https://github.com/nguyenhx2/agent-harness-bootstrap/blob/main/tools/harness-view/README.ja.md">README</a>
           にあります。macOS の <code>.app</code> と Linux の AppImage はありません。</p>
         <div class="listing">
-          <div class="scroller scroller--code" tabindex="0" role="region" aria-label="harness-view をソースから構築"><pre><code>cargo install --locked --path tools/harness-view/crates/hv-cli   <span class="cmt"># 自分で構築する場合: harness-view</span>
+          <div class="scroller scroller--code" tabindex="0" role="region" aria-label="Harness View をソースから構築"><pre><code>cargo install --locked --path tools/harness-view/crates/hv-cli   <span class="cmt"># 自分で構築する場合: harness-view</span>
 cargo install --locked --path tools/harness-view/crates/hv-app   <span class="cmt"># harness-view-app</span></code></pre></div>
         </div>
       </div>

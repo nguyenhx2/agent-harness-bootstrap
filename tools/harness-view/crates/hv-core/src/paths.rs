@@ -117,9 +117,19 @@ fn real_exe() -> Option<PathBuf> {
         return Some(exe);
     }
     let real = exe.canonicalize().ok()?;
-    // Windows answers `\\?\C:\...`; the path is shown to the user, so take the plain form.
-    let plain = real.to_str().and_then(|r| r.strip_prefix(r"\\?\")).filter(|r| r.as_bytes().get(1) == Some(&b':')).map(PathBuf::from);
-    Some(plain.unwrap_or(real))
+    Some(if real.to_str().is_some() { PathBuf::from(shown(&real)) } else { real })
+}
+
+/// `p` as people read it: without the `\\?\` that Windows puts before a canonical path, so
+/// `C:\repo`, and `\\server\share\repo` for `\\?\UNC\server\share\repo`. Every path in a message, a
+/// page or the output goes through here.
+pub fn shown(p: &Path) -> String {
+    let s = p.to_string_lossy();
+    let Some(rest) = s.strip_prefix(r"\\?\") else { return s.into_owned() };
+    match rest.get(..4) {
+        Some(unc) if unc.eq_ignore_ascii_case(r"UNC\") => format!(r"\\{}", &rest[4..]),
+        _ => rest.to_string(),
+    }
 }
 
 /// The folder a copy with this executable is unpacked in: the executable's own, or for a macOS
@@ -162,7 +172,7 @@ pub fn data_problem() -> Option<String> {
 pub(crate) fn describe_problem(dir: &Path, why: &str) -> String {
     crate::i18n::trf(
         "This portable copy cannot write its data folder {} ({}). Settings, logs and caches are not saved, and nothing is saved elsewhere. Move the whole folder to a place you can write to, or set HV_HOME.",
-        &[&dir.display(), &why],
+        &[&shown(dir), &why],
     )
 }
 
@@ -281,6 +291,26 @@ mod tests {
         let said = describe_problem(&data, &e.to_string());
         assert!(said.contains(&data.display().to_string()) && said.contains("HV_HOME"), "{said}");
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_path_is_shown_without_the_verbatim_prefix() {
+        for (path, want) in [
+            (r"\\?\C:\Users\me\repo", r"C:\Users\me\repo"),
+            (r"\\?\UNC\server\share\repo", r"\\server\share\repo"),
+            (r"\\?\unc\server\share", r"\\server\share"),
+            (r"\\server\share\repo", r"\\server\share\repo"),
+            (r"C:\UNC\x", r"C:\UNC\x"),
+            (r"\\?\C:", "C:"),
+            ("/home/me/repo", "/home/me/repo"),
+            ("", ""),
+        ] {
+            assert_eq!(shown(Path::new(path)), want);
+        }
+        assert_eq!(shown(Path::new("\\\\?\\\u{65e5}\u{672c}")), "\u{65e5}\u{672c}", "a cut inside a character");
+        // What Windows really answers.
+        let real = std::env::temp_dir().canonicalize().unwrap();
+        assert!(!shown(&real).contains('?'), "{}", shown(&real));
     }
 
     #[test]

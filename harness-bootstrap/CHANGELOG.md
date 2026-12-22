@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 This skill is released together with `spec-builder` under one repo version - see
 [`docs/RELEASING.md`](../docs/RELEASING.md).
 
+## [2.0.1] - 2026-12-23
+
+No change to the skill. The version moves with the Harness View release.
+
 ## [2.0.0] - 2026-12-22
 
 One reviewer by default, the other seats opt-in, and `harness-view` as the only graph scanner.

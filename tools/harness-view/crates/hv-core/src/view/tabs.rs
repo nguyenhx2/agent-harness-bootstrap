@@ -1,5 +1,6 @@
 //! The open folders as tabs (ADR 0012): which one a message is for, and what a tab is called.
 
+use crate::paths::shown;
 use std::path::{Component, Path, PathBuf};
 
 /// One opening of a folder. Never used twice in a run: the same folder opened again gets a new
@@ -26,20 +27,11 @@ pub struct Tab {
     pub has_plan: bool,
 }
 
-/// `path` as the user knows it: Windows answers a canonical path with a `\\?\` prefix.
-pub fn plain(path: &Path) -> String {
-    let p = path.display().to_string();
-    match p.strip_prefix(r"\\?\UNC\") {
-        Some(share) => format!(r"\\{share}"),
-        None => p.strip_prefix(r"\\?\").map(str::to_string).unwrap_or(p),
-    }
-}
-
 fn parts(p: &Path) -> Vec<String> {
     p.components()
         .filter_map(|c| match c {
             Component::Normal(n) => Some(n.to_string_lossy().into_owned()),
-            Component::Prefix(_) => Some(plain(Path::new(c.as_os_str()))),
+            Component::Prefix(_) => Some(shown(Path::new(c.as_os_str()))),
             _ => None,
         })
         .collect()
@@ -57,7 +49,7 @@ pub fn names(roots: &[PathBuf]) -> Vec<String> {
     all.iter()
         .enumerate()
         .map(|(i, p)| {
-            let Some(name) = p.last() else { return plain(&roots[i]) };
+            let Some(name) = p.last() else { return shown(&roots[i]) };
             let same: Vec<&Vec<String>> = all.iter().enumerate().filter(|(j, q)| *j != i && q.last() == Some(name)).map(|(_, q)| q).collect();
             if same.is_empty() {
                 return name.clone();
@@ -82,12 +74,5 @@ mod tests {
         assert_eq!(n(&["/work/site", "/home/site", "/home/api"]), ["site (work)", "site (home)", "api"]);
         assert_eq!(n(&["/a/x/site", "/b/x/site", "/b/y/site"]), ["site (a/x)", "site (b/x)", "site (y)"]);
         assert_eq!(n(&["/x/site", "/b/x/site"]), ["site (x)", "site (b/x)"]);
-    }
-
-    #[test]
-    fn a_path_is_shown_in_its_plain_form() {
-        assert_eq!(plain(Path::new(r"\\?\C:\work\site")), r"C:\work\site");
-        assert_eq!(plain(Path::new(r"\\?\UNC\server\share\site")), r"\\server\share\site");
-        assert_eq!(plain(Path::new("/work/site")), "/work/site");
     }
 }

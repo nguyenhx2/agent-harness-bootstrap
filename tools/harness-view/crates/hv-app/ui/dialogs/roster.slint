@@ -1,94 +1,85 @@
-// The roster editor (slice B2): an agent's model, effort, tools and description. Only the keys
-// that change are written, line by line, and the body is never touched (hv_core::agentedit).
+// The seat editor (slice B2): an agent's model, effort, description and tools. Only the keys that
+// change are written, line by line, and the body is never touched (hv_core::agentedit).
 // ui/app.slint shows `RosterDialog` while `Dialogs.open == "roster"`.
 
-import { CheckBox, TextEdit } from "std-widgets.slint";
-import { ScrollView } from "../common/scroll.slint";
+import { TextEdit } from "std-widgets.slint";
 import { Theme } from "../common/theme.slint";
-import { MetaDialog } from "../common/dialog.slint";
-import { ActBtn } from "../common/button.slint";
-import { FilterChip } from "../common/chip.slint";
-import { EditorState, EditorFoot, EditorButtons } from "../parts/editors.slint";
-
-export global RosterDialogState {
-    in property <string> title;
-}
-
-component Label inherits Text {
-    font-weight: 600;
-    wrap: word-wrap;
-}
+import { MetaDialog, DialogBody } from "../common/dialog.slint";
+import { Btn } from "../common/button.slint";
+import { FormField } from "../common/form.slint";
+import { Picker, Segmented } from "../common/picker.slint";
+import { CheckList } from "../common/checklist.slint";
+import { EditorState, EditorChanges, EditorButtons } from "../parts/editors.slint";
 
 export component RosterDialog inherits MetaDialog {
     title: EditorState.title;
     subtitle: EditorState.file;
-    card-w: 760px;
-    content-pref: lay.preferred-width + 16px;
-    ScrollView {
-        content-width: self.visible-width;
-        preferred-height: lay.preferred-height;
-        min-height: 120px;
-        vertical-stretch: 1;
-        lay := VerticalLayout {
-            // A full-window dialog gives the content more height than it wants: keep it at the top.
-            alignment: start;
-            spacing: 14px;
-            padding-right: 12px;
+    card-w: Theme.dialog-wide;
+    asking: EditorState.asking;
+    keep => { EditorState.keep-editing(); }
+    discard => { EditorState.discard(); }
+    DialogBody {
+        FormField {
+            label: @tr("Model");
             HorizontalLayout {
-                spacing: 8px;
-                Label {
-                    text: @tr("Model");
-                    vertical-alignment: center;
+                spacing: Theme.space-2;
+                alignment: start;
+                Picker {
+                    label: @tr("Model");
+                    choices: EditorState.models;
+                    value: EditorState.model-value;
+                    placeholder: @tr("Not set");
+                    search-hint: @tr("Search the models");
+                    chosen(v) => { EditorState.model(v); }
                 }
-                Rectangle { horizontal-stretch: 1; }
-                ActBtn {
-                    kind: "subtle";
+                Btn {
                     text: @tr("Edit models and tools");
                     tip: @tr("Correct the list the pickers offer, for this repository");
                     clicked => { EditorState.open-reference(); }
                 }
             }
-            FlexboxLayout {
-                spacing: 6px;
-                for c in EditorState.models: FilterChip {
-                    text: c.label;
-                    no-count: true;
-                    selected: c.on;
-                    clicked => { EditorState.model(c.value); }
+        }
+        if EditorState.efforts.length > 0: FormField {
+            label: @tr("Effort");
+            HorizontalLayout {
+                alignment: start;
+                Segmented {
+                    label: @tr("Effort");
+                    choices: EditorState.efforts;
+                    value: EditorState.effort-value;
+                    room: root.content-w;
+                    chosen(v) => { EditorState.effort(v); }
                 }
             }
-            if EditorState.efforts.length > 0: Label { text: @tr("Effort"); }
-            if EditorState.efforts.length > 0: FlexboxLayout {
-                spacing: 6px;
-                for c in EditorState.efforts: FilterChip {
-                    text: c.label;
-                    no-count: true;
-                    selected: c.on;
-                    clicked => { EditorState.effort(c.value); }
-                }
-            }
-            Label { text: @tr("Tools"); }
-            FlexboxLayout {
-                // Room between one tool and the next, so each box reads with its own name.
-                spacing-horizontal: 20px;
-                spacing-vertical: 2px;
-                for c in EditorState.tools: CheckBox {
-                    horizontal-stretch: 0;
-                    text: c.label;
-                    checked: c.on;
-                    toggled => { EditorState.tool(c.value, self.checked); }
-                }
-            }
-            Label { text: @tr("Description"); }
+        }
+        FormField {
+            label: @tr("Description");
+            error: EditorState.description == "" ? @tr("Empty: the file keeps the description it has.") : "";
             TextEdit {
                 text <=> EditorState.description;
                 wrap: word-wrap;
-                min-height: 72px;
+                height: 72px;
                 accessible-label: @tr("Description");
                 edited(t) => { EditorState.description-edited(t); }
             }
-            EditorFoot { }
+        }
+        FormField {
+            label: @tr("Tools");
+            CheckList {
+                groups: EditorState.tool-groups;
+                widest: EditorState.tool-widest;
+                search-hint: @tr("Search the tools");
+                count-text: EditorState.tool-count;
+                empty-text: @tr("No tool matches.");
+                query <=> EditorState.tool-query;
+                chosen-only: EditorState.tools-chosen-only;
+                room: root.content-w;
+                toggled(v, on) => { EditorState.tool(v, on); }
+                search(t) => { EditorState.tool-search(t); }
+                show-chosen(on) => { EditorState.tools-chosen(on); }
+            }
         }
     }
+    EditorChanges { }
     EditorButtons { }
 }

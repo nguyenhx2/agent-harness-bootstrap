@@ -53,16 +53,22 @@ C = (36, (52, 55, 60, 62))
 GM = (31, (50, 53, 58, 65))
 ASUS = (33, (52, 55, 57, 62))
 
-# Harmony, pulse positions in eighths, kick positions in quarters.
+# Per scene: harmony, pulse positions in eighths, kick positions in quarters, level. One low note
+# with the horse; a light pulse while the spec is written; the question left open; a working rhythm
+# from the measuring on; the full theme only once the plan is approved.
 PARTS = {
-    "stop": ((OPEN, OPEN, BB, ASUS), (0, 5), ()),
-    "build": ((DM, BB, F, C), (0, 3, 6), (0,)),
-    "work": ((DM, C, BB, C), (0, 2, 3, 5, 6), (0, 2)),
-    "graph": ((BB, F, C, DM), (0, 3, 4, 6), (0, 2.5)),
-    "score": ((GM, DM, BB, ASUS, DM, F), (0, 3, 6), (0, 2)),
-    "update": ((BB, C, DM, F), (0, 3, 5), (0,)),
-    "again": ((OPEN, BB, ASUS), (0, 5), ()),
-    "start": ((DM, BB, F, C), (0, 2, 3, 5, 7), (0, 2)),
+    "horse": ((OPEN, BB), (), (), .8),
+    "spec": ((DM, BB, F, C), (0, 5), (), .8),
+    "gap": ((GM, ASUS), (0,), (), .6),
+    "measure": ((DM, BB, F, C), (0, 3, 6), (0,), .9),
+    "fit": ((BB, C, DM, F), (0, 3, 5, 6), (0,), .95),
+    "parts": ((DM, BB, F, C), (0, 3, 6), (0, 2), .95),
+    "plan": ((GM, ASUS), (0, 5), (), .7),
+    "inside": ((DM, F, BB, C), (0, 2, 3, 5, 6), (0, 2), 1),
+    "guard": ((DM, F, BB, C), (0, 2, 3, 5, 6), (0, 2), 1),
+    "review": ((BB, C, DM, F), (0, 3, 5, 6), (0, 2), 1),
+    "run": ((BB, F, C, DM), (0, 2, 3, 5, 7), (0, 2), 1.1),
+    "end": ((BB, C, DM), (0, 3), (0,), .9),
 }
 
 # Attack, release, exponential decay rate, nominal low-pass corner.
@@ -104,15 +110,14 @@ def arrange(bus, timing, play):
     end = timing["beats"]["end"]
     sections = {int(s["start"] / BAR + .5): s["id"] for s in timing["scenes"]}
     kick = drop(.36, 96, 49, 35, 12)
-    section, first = "stop", 0
+    section, first = "horse", 0
     for bar in range(int(np.ceil(end / BAR))):
         if bar in sections:
             section, first = sections[bar], bar
-        chords, steps, kicks = PARTS[section]
+        chords, steps, kicks, level = PARTS[section]
         index = bar - first
         root, notes = chords[index % len(chords)]
         at = bar * BAR
-        level = .58 if section in ("stop", "again") else 1
         for i, note in enumerate(notes):
             play(at, note, "pad", 2.58, .043 * level, (i - 1.5) * .25)
         play(at, root, "bass", 1.97, .103 * level)
@@ -145,66 +150,93 @@ def air(rng, t, low, high):
 
 
 def effects(bus, dry, b, play, rng):
-    t = timebase(1.2)
-    for side in (-1, 1):
-        rise = t / 1.2
-        sweep = (1 - rise) * air(rng, t, 4100, 5300)
-        sweep += rise * air(rng, t, 6500, 9900)
-        sweep *= rise ** 2
-        for blow in ("hit", "strike"):
-            place(dry, b[blow] - 1.2, sweep * envelope(t, .1, .004), .028, side)
-        u = timebase(.54)
-        place(bus, b["pass"], air(rng, u, 4800, 7500) * envelope(u, .19, .35),
-              .012, side)
-
-    thump = drop(.55, 125, 45, 19, 7.8)
-    t = timebase(.19)
-    metal = sum(np.sin(TAU * f * t) for f in (827, 4583, 6247, 7919))
-    metal *= envelope(t, .0008, .05) * np.exp(-32 * t)
-    for at, gain in ((b["hit"], 1), (b["node"], 10 ** (-10 / 20)), (b["strike"], .8)):
-        place(dry, at, thump, .55 * gain)
-        place(dry, at, metal, .078 * gain)
+    def swell(at, duration, low, high, gain):
+        t = timebase(duration)
+        rise = t / duration
+        for side in (-1, 1):
+            sweep = (1 - rise) * air(rng, t, low, low * 1.3) + rise * air(rng, t, high, high * 1.4)
+            place(bus, at, sweep * rise ** 1.6 * envelope(t, .1, .12), gain, side * .8)
 
     def click(at, hz, gain, pan=0):
         place(dry, at, drop(.055, hz * 1.7, hz, 155, 86), gain, pan)
 
-    for i in range(2):
-        click(b["exit"] + i * .105, 280 - i * 54, .102)
-        click(b["lock"] + i * .045, 640 - i * 210, .125, .3 * (2 * i - 1))
-        play(b["review"] + i * .22, 57 + i * 5, "pulse", .46, .09)
-    for i in range(3):
-        click(b["verify"] + i * .35, 830, .073)
-        click(b["write"] + i * .12, 490, .052)
-
-    for name, duration in (("title", 1.65), ("seal", b["end"] - b["seal"])):
-        t = timebase(max(.1, duration))
-        swell = envelope(t, duration * .84, min(.42, duration * .25))
-        for i, note in enumerate((50, 57, 65, 69)):
-            sound = tone(note, "pad", duration + .6, i - 2)[:len(t)]
-            place(bus, b[name], sound * swell, .067, (i - 1.5) * .36)
-
-    t = timebase(.6)
-    chirp = np.sin(TAU * (320 * t + 440 * t**2))
-    place(bus, b["scan"], chirp * envelope(t, .07, .14), .038)
-    for name in ("fix", "fix2"):
-        place(bus, b[name], drop(.21, 760, 294, 14, 11), .097)
-
-    def motif(name, notes, spacing, gain, voice="bell", length=.72):
+    def motif(at, notes, spacing, gain, voice="bell", length=.72):
         for i, note in enumerate(notes):
             pan = (i / max(1, len(notes) - 1) - .5) * .48
-            play(b[name] + i * spacing, note, voice, length, gain, pan)
+            play(at + i * spacing, note, voice, length, gain, pan)
 
-    for name in ("approve", "install"):
-        motif(name, (62, 69), .16, .105, "warm", 1.05)
-    motif("merge", (65, 74), .18, .113, "warm", 1.2)
-    motif("run", (57, 62), .135, .085, "warm", .92)
-    motif("write", (74, 77, 81), .12, .115, "pulse", .24)
-    motif("light", (62, 65, 67, 69, 72, 74, 77), .2, .07)
-    click(b["select"], 530, .095)
-    play(b["select"], 81, "bell", .85, .15)
-    motif("check1", (74, 81), .17, .13)
-    motif("check2", (77, 81, 84), .18, .165, "ring", 2.5)
-    place(bus, b["back"], tone(74, "bell", .56)[::-1], .113, -.21)
+    def touch(at, gain, pan=0):
+        # The harness: soft metal, the only sound it has wherever a part of it closes.
+        t = timebase(.9)
+        ring = sum(np.sin(TAU * f * t) * np.exp(-d * t) / n
+                   for n, (f, d) in enumerate(((587.3, 5), (1318.5, 7), (2217, 11), (3520, 16)), 1))
+        place(bus, at, ring * envelope(t, .003, .3), gain, pan)
+
+    # A low note, then the light on the rein.
+    play(.05, 26, "bass", 3.2, .2)
+    swell(b["rein"], b["frame"] - b["rein"], 3600, 6200, .012)
+    touch(b["rein"], .045, .3)
+    touch(b["frame"], .06, -.3)
+    motif(b["frame"], (62, 69, 74), .22, .085, "ring", 1.8)
+    swell(b["sources"] - .5, 1.3, 2800, 4800, .011)
+
+    # Lines falling into place, then the page read by two readers.
+    for i in range(9):
+        click(b["align"] + .35 + .07 * i, 520 + 46 * i, .034, (i % 3 - 1) * .4)
+    motif(b["readers"], (69, 74), .2, .085, "warm", 1.1)
+
+    # A question hangs on a second and a fourth; the answer resolves it.
+    motif(b["probe"], (64, 67), .3, .07, "ring", 1.6)
+    motif(b["flag"], (64, 70), .16, .09, "ring", 1.8)
+    motif(b["answer"], (65, 69, 74), .13, .11, "warm", 1.6)
+    click(b["answer"] + .55, 640, .07)
+
+    # Measuring, and the shape it leaves.
+    duration = b["outline"] - b["scan"]
+    t = timebase(duration)
+    tone_ = np.sin(TAU * (196 * t + 60 * t ** 2 / duration))
+    place(bus, b["scan"], tone_ * envelope(t, .25, .4), .03)
+    for i in range(int(duration / .17)):
+        click(b["scan"] + i * .17, 760, .018, -.6 + 1.2 * i * .17 / duration)
+    for i in range(2):
+        click(b["outline"] + .3 + .2 * i, 430, .07, .3)
+    for name, note in (("code", 62), ("research", 65), ("strategy", 67), ("docs", 69), ("settle", 62)):
+        click(b[name], 470, .066)
+        play(b[name], note, "warm", .8, .07)
+
+    for i, name in enumerate(("rules", "hooks", "board")):
+        click(b[name], 300, .13, (i - 1) * .4)
+        touch(b[name], .05, (i - 1) * .4)
+    click(b["plan"], 560, .05)
+
+    # One press, a warm chord, and the parts turn solid behind it.
+    click(b["approve"], 420, .15)
+    motif(b["approve"] + .04, (57, 62, 65, 69), .05, .1, "warm", 2.2)
+    motif(b["approve"] + .3, (74, 77, 81), .14, .075, "ring", 2)
+    touch(b["approve"] + .25, .06)
+
+    motif(b["module"] + .4, (74, 81), .14, .08)
+    # Refused: short and low, and the music does not stop for it.
+    swell(b["launch"], b["hit"] - b["launch"], 3400, 5600, .011)
+    place(dry, b["hit"], drop(.32, 112, 46, 24, 12), .36)
+    t = timebase(.16)
+    metal = sum(np.sin(TAU * f * t) for f in (827, 3583, 5247))
+    place(dry, b["hit"], metal * envelope(t, .0008, .05) * np.exp(-34 * t), .036)
+
+    for i in range(4):
+        click(b["read"] + .5 + i * (b["passed"] - b["read"] - .7) / 4, 690, .024, .2)
+    motif(b["passed"], (69, 74), .12, .085, "bell", .9)
+    click(b["merge"], 420, .15)
+    swell(b["merge"] + .1, .85, 3000, 6400, .012)
+    motif(b["merge"] + .95, (62, 69, 74, 77, 81), .07, .1, "warm", 2)
+    touch(b["merge"] + .95, .06, .4)
+
+    motif(b["graph"] + .4, (62, 65, 69, 72, 74, 77), .16, .055)
+    swell(b["back"], 2.3, 2600, 6000, .016)
+    motif(b["back"] + 1.5, (62, 69, 74, 81), .2, .09, "ring", 2.4)
+    touch(b["title"] + .9, .055, -.3)
+    for i in range(2):
+        click(b["commands"] + .16 * i, 500, .06, -.3)
 
 
 def room(bus, rng):
@@ -247,12 +279,6 @@ def render(lang):
     effects(bus, dry, timing["beats"], play, rng)
     room(bus, rng)
 
-    # Gate the room return too. Only the dry signature survives the cut.
-    hit = samples(timing["beats"]["hit"])
-    lo = max(0, hit - samples(.009))
-    hi = min(len(bus), hit + samples(.57))
-    t = (np.arange(lo, hi) - hit) / RATE
-    bus[lo:hi] *= (ease(-t / .009) + ease((t - .35) / .22))[:, None]
     bus += dry
     fade = min(len(bus), samples(.42))
     bus[-fade:] *= ease(np.linspace(1, 0, fade))[:, None]
@@ -272,7 +298,10 @@ def render(lang):
             high = drive
     bus *= drive / peak
     np.tanh(bus, out=bus)
-    bus *= 32767 * target / np.tanh(drive)
+    # How far the whole score sits below that, in dB: more under the Japanese voice, which speaks
+    # more softly (measure-mix.mjs is the check).
+    under = 10 ** ({"en": -1, "ja": -3}[lang] / 20)
+    bus *= 32767 * under * target / np.tanh(drive)
     path = ROOT / "audio" / f"score.{lang}.wav"
     path.parent.mkdir(exist_ok=True)
     with wave.open(str(path), "wb") as wav:

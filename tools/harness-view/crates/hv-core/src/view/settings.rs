@@ -107,7 +107,7 @@ impl PageView for Page {
     fn build(_snap: &Snapshot, _state: &State, env: &Env) -> View {
         View {
             data_problem: paths::data_problem().unwrap_or_default(),
-            ..view(&env.config, paths::data_dir().display().to_string(), paths::is_portable(), paths::data_mode())
+            ..view(&env.config, paths::shown(&paths::data_dir()), paths::is_portable(), paths::data_mode())
         }
     }
 

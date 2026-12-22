@@ -7,6 +7,39 @@ This tool is versioned and released together with the two skills under one repo 
 [`docs/RELEASING.md`](../../docs/RELEASING.md). Its `Cargo.toml` version is gate-enforced against
 that number, so the binary can never report a version the release does not carry.
 
+## [2.0.1] - 2026-12-23
+
+The reported screens are rebuilt on one set of controls, and the app has a proper name.
+
+### Fixed
+
+- **An unsaved seat no longer disappears.** "Edit models and tools" keeps the seat's draft and comes back
+  to it, with the changed list to choose from.
+- **Closing a changed editor asks first.** Esc, a click outside, Close and closing the window ask "Discard changes?", with
+  "Keep editing" as the default. An unchanged editor closes at once.
+- **Models and tools:** another vendor or kind starts an empty entry, so an id never moves to a vendor it
+  was not typed for. Choosing an entry fills in all of its fields. A tool's description and group are
+  saved; before, what was typed for a tool was dropped.
+- **A dialog is never wider than it needs.** It was as wide as its longest line; it now has one of three
+  widths, and its buttons stay in sight while the content scrolls.
+- **Text is 14 px throughout.** Text without a size of its own was drawn at 12 px beside 14 px controls.
+- **Contrast in the light theme:** the colours of hooks, commands, rules, modules, documents and disabled
+  items in the graph are darker, so their white labels can be read.
+
+### Changed
+
+- **The app is called Harness View** in its window, menus, installer, shortcut and file properties, and the
+  skills Harness Bootstrap and Spec Builder. The command, the file names and the folders stay
+  `harness-view`. The installer replaces the shortcut and the list entry of 2.0.0.
+- **The seat editor** has one column of labelled fields: a searchable model list, the effort as a row of
+  choices, and the tools as a list with a search, groups and "Selected only". What a save changes stays in
+  sight above its buttons, here and in the steps editor.
+- **Models and tools** shows the vendors by name with their icons, a searchable list of entries, and what
+  a save does in words. The JSON is one click away.
+- **The plan of a skill install is a table.** Your changed files come first, the counts filter it, the
+  files are grouped by folder, and the status stands next to the name.
+- **The instruction editor** gives the whole dialog to the text; the changes are its second view.
+
 ## [2.0.0] - 2026-12-22
 
 The browser viewer becomes a desktop app, and this tool becomes the only scanner of the harness

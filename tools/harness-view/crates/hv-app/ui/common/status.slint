@@ -12,7 +12,7 @@ export component StatusItem inherits Rectangle {
     in property <string> label;
     in property <string> tip;
     callback clicked;
-    border-radius: 4px;
+    border-radius: Theme.radius-control;
     min-width: lay.preferred-width;
     horizontal-stretch: 0;
     background: touch.pressed ? Theme.subtle-pressed : touch.has-hover ? Theme.subtle-hover : transparent;
@@ -48,7 +48,7 @@ export component StatusItem inherits Rectangle {
     }
     if focus.has-focus && InputMode.keyboard: Rectangle {
         border-width: Theme.focus-ring-width;
-        border-radius: 4px;
+        border-radius: Theme.radius-control;
         border-color: Theme.focus-ring;
     }
     TipTrigger {
@@ -108,7 +108,7 @@ export component StatusBar inherits Rectangle {
             }
             Text {
                 text: !compact ? words : update-state == "downloading" ? round(update-progress * 100) + "%" : update-version;
-                font-size: 12px;
+                font-size: Theme.text-caption;
                 font-weight: 600;
                 color: Palette.accent-background;
                 vertical-alignment: center;
@@ -130,7 +130,7 @@ export component StatusBar inherits Rectangle {
             }
             Text {
                 text: compact ? errors : @tr("Errors: {}", errors);
-                font-size: 12px;
+                font-size: Theme.text-caption;
                 color: Theme.critical;
                 vertical-alignment: center;
                 accessible-role: none;
@@ -144,7 +144,7 @@ export component StatusBar inherits Rectangle {
             }
             Text {
                 text: @tr("Version {}", version);
-                font-size: 12px;
+                font-size: Theme.text-caption;
                 color: Theme.muted-text;
                 vertical-alignment: center;
                 accessible-role: none;

@@ -76,8 +76,8 @@ fn main() {
     {
         let mut res = winresource::WindowsResource::new();
         res.set_icon("../../assets/icon.ico");
-        res.set("ProductName", "harness-view");
-        res.set("FileDescription", "harness-view desktop app");
+        res.set("ProductName", "Harness View");
+        res.set("FileDescription", "Harness View");
         res.set("CompanyName", "nguyenhx2");
         let license = std::env::var("CARGO_PKG_LICENSE").unwrap_or_default();
         if license.is_empty() {

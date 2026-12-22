@@ -27,7 +27,7 @@ component KeyNode inherits Rectangle {
     name := Text {
         visible: false;
         text: data.label;
-        font-size: 12px;
+        font-size: Theme.text-caption;
         accessible-role: none;
     }
     count := Text {
@@ -58,7 +58,7 @@ component KeyBadge inherits Rectangle {
     in property <GraphKeyRow> data;
     width: words.preferred-width + 8px;
     height: 17px;
-    border-radius: 4px;
+    border-radius: Theme.radius-control;
     background: GraphLook.badge-bg(data.value);
     words := Text {
         text: data.label;
@@ -114,7 +114,7 @@ export component GraphKey inherits Rectangle {
     out property <length> full-width: body.preferred-width;
     out property <length> full-height: body.preferred-height + 45px;
 
-    border-radius: 8px;
+    border-radius: Theme.radius-card;
     border-width: 1px;
     border-color: Theme.stroke;
     background: Theme.flyout;

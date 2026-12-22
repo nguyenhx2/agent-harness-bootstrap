@@ -6,7 +6,7 @@
 
 - **`spec-builder`** は、あなたにも AI にも読める仕様を書きます。
 - **`harness-bootstrap`** は、リポジトリに合ったエージェントチームを組みます。
-- **`harness-view`** は結果を見せ、採点し、どの部分でもオフにできます。
+- **Harness View** は結果を見せ、採点し、どの部分でもオフにできます。
 
 この Wiki は**リファレンス**です。なぜこれが必要なのかは
 [README](https://github.com/nguyenhx2/agent-harness-bootstrap/blob/main/README.ja.md) に、短縮版は
@@ -21,7 +21,7 @@ flowchart TD
     SPEC[/"docs/specs/ 契約"/]
     HB["harness-bootstrap"]
     H[/".claude/ ハーネス"/]
-    HV["harness-view"]
+    HV["Harness View"]
 
     IN --> SB --> SPEC --> HB
     CODE --> HB
@@ -67,7 +67,7 @@ Wiki の UI での編集は次のビルドで上書きされます。元のア�
 安定した要件 ID を持つ一つの契約にします。`harness-bootstrap` はコードを読み、それに合った
 `.claude/` ハーネスを組みます。契約と実在するモジュールから導いた編成、実在するパスに限定した
 ルール、助言ではなくブロックするフックです。ガードレールはシェルスクリプトと終了コードなので、
-安全の下限がモデルに左右されることはありません。`harness-view` は結果を読んで採点し、こちらも
+安全の下限がモデルに左右されることはありません。Harness View は結果を読んで採点し、こちらも
 モデルを使いません。
 
 ## 自分で走らせられる証拠

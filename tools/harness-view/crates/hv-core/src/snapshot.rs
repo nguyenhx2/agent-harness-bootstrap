@@ -61,8 +61,8 @@ pub enum CoreError {
 impl std::fmt::Display for CoreError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            CoreError::NotFound(p) => write!(f, "{} does not exist or cannot be read", p.display()),
-            CoreError::NoHarness(p) => write!(f, "{} has no .claude/ folder", p.display()),
+            CoreError::NotFound(p) => write!(f, "{} does not exist or cannot be read", crate::paths::shown(p)),
+            CoreError::NoHarness(p) => write!(f, "{} has no .claude/ folder", crate::paths::shown(p)),
             CoreError::Failed(e) => write!(f, "the scan failed: {e}"),
         }
     }

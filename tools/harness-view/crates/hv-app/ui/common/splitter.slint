@@ -25,7 +25,7 @@ export component PaneSplitter inherits Rectangle {
 
     width: 8px;
     background: split-touch.has-hover || split-touch.pressed ? Theme.subtle-hover : transparent;
-    border-radius: 4px;
+    border-radius: Theme.radius-control;
     accessible-role: none;
     accessible-label: root.tip;
 
@@ -37,7 +37,7 @@ export component PaneSplitter inherits Rectangle {
     }
     Rectangle {
         width: 2px;
-        height: 32px;
+        height: Theme.control-height;
         border-radius: 1px;
         background: split-touch.has-hover || split-touch.pressed || (focus.has-focus && InputMode.keyboard) ? Palette.accent-background : Theme.stroke;
     }
@@ -74,7 +74,7 @@ export component PaneSplitter inherits Rectangle {
     }
     if focus.has-focus && InputMode.keyboard: Rectangle {
         border-width: Theme.focus-ring-width;
-        border-radius: 4px;
+        border-radius: Theme.radius-control;
         border-color: Theme.focus-ring;
     }
     TipTrigger {

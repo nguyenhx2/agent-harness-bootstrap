@@ -489,7 +489,7 @@ impl<P: Fn(Out)> Loop<P> {
             }
             Err(e) => {
                 let message = workspace::problem(&e);
-                hv_core::log::warn(format!("open {}: {e}", asked.display()));
+                hv_core::log::warn(format!("open {}: {e}", hv_core::paths::shown(asked)));
                 if let Some(id) = self.fallback.take() {
                     self.activate(id);
                 } else if self.active.is_none() {
@@ -629,7 +629,7 @@ impl<P: Fn(Out)> Loop<P> {
                 Some(Tab {
                     id,
                     name,
-                    path: tabs::plain(&w.root),
+                    path: hv_core::paths::shown(&w.root),
                     changed: w.changed && self.active != Some(id),
                     busy: (w.scanning && w.fresh) || (self.active == Some(id) && !w.is_warm() && w.failed.is_empty()),
                     running: self.operations.contains(&id),

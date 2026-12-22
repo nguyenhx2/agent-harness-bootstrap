@@ -2,7 +2,7 @@
 
 **English** · [[日本語|Harness-View-ja]]
 
-A harness you cannot inspect is one you trust on faith. `harness-view` reads what is on disk,
+A harness you cannot inspect is one you trust on faith. Harness View reads what is on disk,
 renders it, scores it, and lets you switch parts of it off.
 
 **No model is involved.** The app and a CI run therefore cannot disagree about the answer.
@@ -69,9 +69,18 @@ app is the one that can fail a build.
 - **Plan** appears when the repo has `docs/tasks/master-plan.md`, with each task's board
   status, or `DRIFT` when the board disagrees with itself.
 
-Every node is a file. Click it for the real content, formatted or raw. Selecting an agent also lets
-you edit its `model`, `effort`, `tools` and `description` from pickers, and a command's steps can be
-reordered, switched off or retitled in place.
+Every node is a file. Click it for the real content, formatted or raw.
+
+## What you can edit
+
+- **Edit seat**, on an agent: the model from a searchable list, the effort as a row of choices, the
+  description, and the tools as a list with a search, groups and "Selected only". **Edit models and
+  tools** changes what those lists offer, for this repository, and keeps the seat's draft.
+- **Edit steps**, on a command: move a step up or down, switch it off, retitle it or add one.
+- **Edit file**, on an instruction file: the text, with the changes as a second view.
+
+A save shows what it changes first. Closing an editor with something unsaved in it asks "Discard
+changes?", with "Keep editing" as the default.
 
 ## The app
 
@@ -81,7 +90,9 @@ Japanese.
 - **Activity** is off until you enable it for a repository. It keeps no prompt, reply or tool output.
 - **Operations** runs only the scripts the app shipped with, never the repository's copy, and shows
   the plan first.
-- **Skills** installs and updates both skills from the signed release, listing every file first.
+- **Skills** installs and updates both skills from the signed release. The plan is a table of every
+  file, shown before anything is written: your changed files come first, the counts filter it, and
+  the files are grouped by folder.
 
 ## Updating
 
@@ -120,7 +131,7 @@ mostly for eighteen rules loading in every session and seats renamed without the
 
 ## Where the data comes from
 
-`.claude/state/harness-graph.json`, which the run writes. The schema is versioned, and harness-view
+`.claude/state/harness-graph.json`, which the run writes. The schema is versioned, and Harness View
 is the file's only writer: the generated harness neither writes it nor reads it.
 
 That file is not an input to the run. It is what the run leaves behind, which is why `state` sits

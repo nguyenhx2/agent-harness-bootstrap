@@ -357,7 +357,7 @@ fn keep_aside(layout: &Layout, aside: &[String], version: &str) -> std::io::Resu
         if e.path() != to && e.file_name() != KEPT {
             let gone = if e.path().is_dir() { std::fs::remove_dir_all(e.path()) } else { std::fs::remove_file(e.path()) };
             if let Err(why) = gone {
-                crate::log::warn(format!("update: {} was not deleted: {why}", e.path().display()));
+                crate::log::warn(format!("update: {} was not deleted: {why}", crate::paths::shown(&e.path())));
             }
         }
     }

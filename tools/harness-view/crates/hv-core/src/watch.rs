@@ -58,7 +58,7 @@ const NEST_WATCH_MAX: usize = 4096;
 
 /// The CLI entry point: rebuild until interrupted.
 pub fn watch(root: PathBuf) -> Result<(), String> {
-    println!("harness-view: watching {} (Ctrl+C to stop)", root.display());
+    println!("harness-view: watching {} (Ctrl+C to stop)", crate::paths::shown(&root));
     run(
         &root,
         |r| match r {
@@ -295,7 +295,7 @@ fn resync(
             continue;
         }
         let mode = if rec { RecursiveMode::Recursive } else { RecursiveMode::NonRecursive };
-        watcher.watch(&p, mode).map_err(|e| format!("watch {}: {e}", p.display()))?;
+        watcher.watch(&p, mode).map_err(|e| format!("watch {}: {e}", crate::paths::shown(&p)))?;
         registered.insert(p.clone(), rec);
         added.push(p);
     }

@@ -17,6 +17,7 @@ pub mod about;
 pub mod cjk;
 pub mod activity;
 pub mod assess;
+pub mod compare;
 pub mod detail;
 pub mod editors;
 pub mod harness;

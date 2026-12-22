@@ -86,7 +86,7 @@ pub const AGENT_CAP: usize = 512 * 1024;
 
 /// Caps on the values themselves. A description is prose and gets room; a model
 /// id, an effort and a tool name are slugs and do not.
-const SLUG_CAP: usize = 200;
+pub(crate) const SLUG_CAP: usize = 200;
 const TEXT_CAP: usize = 8_000;
 const TOOLS_CAP: usize = 200;
 
@@ -715,7 +715,7 @@ pub fn merged(root: &Path) -> Result<Value, String> {
 // the reference: CRUD on the overlay
 // ---------------------------------------------------------------------------
 
-fn check_id(kind: &str, v: &str) -> Result<String, String> {
+pub(crate) fn check_id(kind: &str, v: &str) -> Result<String, String> {
     let t = v.trim();
     if t.is_empty() {
         return Err(format!("refused: a {kind} needs an id"));

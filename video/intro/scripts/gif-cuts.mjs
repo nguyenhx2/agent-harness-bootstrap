@@ -8,12 +8,12 @@ import path from 'node:path';
 import {HERE, LANGS} from './script.mjs';
 
 const CUTS = [
-  [['hit', -1.3], ['hit', 2.2]], // the push, stopped
-  [['exit', -0.6], ['exit', 1.5]], // by a hook, named
-  [['select', -0.9], ['select', 1.5]], // the same hook in the app
-  [['check1', -0.7], ['check1', 1.0]], // the score climbs
-  [['check2', -0.3], ['check2', 1.3]],
-  [['run', -0.2], ['run', 2.0]], // how to start
+  [['frame', -0.1], ['frame', 1.2]], // the light on the rein draws the frame
+  [['align', 0.9], ['readers', 1.0]], // one spec, for people and AI
+  [['approve', -0.4], ['approve', 1.6]], // approved, and only then solid
+  [['hit', -0.3], ['hit', 1.4]], // a hook refuses
+  [['merge', -0.3], ['merge', 1.7]], // a person merges
+  [['commands', 0.4], ['commands', 2.7]], // the harness, the horse, and how to start
 ];
 
 const lang = process.argv[2];
