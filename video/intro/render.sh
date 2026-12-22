@@ -3,9 +3,10 @@
 # --generate is passed.
 #
 #   bash video/intro/render.sh                      # derive figures, time captions, render, encode
-#   bash video/intro/render.sh --generate [voice|lines|questions|music|sfx|all] [en|ja] [--force]
-#                                                   # call ElevenLabs first (costs credit; cached
-#                                                   # assets are skipped unless --force)
+#   bash video/intro/render.sh --generate [en|ja] [--force]
+#                                                   # record the voice with ElevenLabs first (costs
+#                                                   # credit; a cached recording is skipped unless
+#                                                   # --force)
 #
 # Writes, per language, the 1080p MP4, the README GIF and its poster:
 #   en: video/mp4/00-intro.mp4     video/gif/00-intro.gif     video/gif/00-intro-poster.png
@@ -14,7 +15,8 @@
 # are release assets and are served by Pages); see video/README.md.
 #
 # The picture and the mix are rendered by the fframes crate in fframes/ (Rust, pinned toolchain).
-# Needs: Rust (rustup), ffmpeg on PATH, node 22 (timing and audio scripts), Python 3.13, curl.
+# Needs: Rust (rustup), ffmpeg on PATH, node 22 (timing and audio scripts), Python 3.13 with numpy
+# (scripts/score.py), curl.
 # On Windows the crate links a shared FFmpeg build: set FFMPEG_DIR and LIBCLANG_PATH and put
 # "$FFMPEG_DIR/bin" on PATH first (video/README.md, "Rendering").
 set -euo pipefail
@@ -30,10 +32,11 @@ if [ "${1:-}" = "--generate" ]; then
   node scripts/generate-audio.mjs "$@"
 fi
 
-# Figures first: they may have moved in the repo since the last render. Then the timing, which also
-# measures the cached voice and music to set the mix. Neither calls an API.
+# Figures first: they may have moved in the repo since the last render. Then the timing, from the
+# cached voice, and the music and effects, synthesised to that timing. None of them calls an API.
 "${PY[@]}" derive_figures.py >/dev/null
 node scripts/build-timing.mjs
+"${PY[@]}" scripts/score.py
 
 # The typefaces: fetched once into fframes/fonts/, each checked against the sha256 in fonts.lock.
 mkdir -p fframes/fonts
@@ -64,8 +67,8 @@ for LANG_ in en ja; do
   A="$HERE/$O"       # absolute: for the crate, which runs from fframes/
   mkdir -p "$O"
 
-  # Poster: the end of the opening, where the whole idea is on screen at once.
-  POSTER_FRAME=$(node -e "const t=require('./data/timing.$LANG_.json');const s=t.scenes.find(x=>x.id==='open');console.log(Math.round((s.end-0.4)*30))")
+  # Poster: the command stopped at the gate, the whole idea in one picture.
+  POSTER_FRAME=$(node -e "const t=require('./data/timing.$LANG_.json');console.log(Math.round((t.beats.hit+1.4)*30))")
   rm -rf "$O/still"
   intro --lang "$LANG_" frame "$POSTER_FRAME" -o "$A/still"
   mv "$O/still/$POSTER_FRAME.png" "$O/poster.png"

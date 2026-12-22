@@ -1,18 +1,5 @@
 {
-  "eval_cases": 569,
-  "hooks": 27,
-  "roster_min": 1,
-  "roster_max": 17,
-  "seats": 18,
-  "review_rounds": 2,
-  "spawn_depth": 2,
-  "max_subagents": 4,
-  "spec_core": 6,
-  "spec_optional": 8,
   "rubric": {
-    "rules": 31,
-    "categories": 6,
-    "weight_high": 12,
     "worklist": [
       {
         "id": "SAF-01",
@@ -26,20 +13,7 @@
         "fix": "Remove `Edit` from `tools:` in `.claude/agents/reviewer.md` and list it in `disallowedTools:`.",
         "fix_ja": "`.claude/agents/reviewer.md` の `tools:` から `Edit` を削除し、`disallowedTools:` に加える。",
         "line": 4,
-        "after": 97
-      },
-      {
-        "id": "COST-01",
-        "severity": "high",
-        "weight": 12,
-        "effort": 1,
-        "full": "Every agent has an explicit `tools:` list.",
-        "full_ja": "すべてのエージェントが明示的な `tools:` を持つ。",
-        "finding": "agent `reviewer` grants no explicit tool list",
-        "finding_ja": "エージェント `reviewer` に明示的な tools がない",
-        "fix": "Add `tools: Read, Grep, Glob` to `.claude/agents/reviewer.md` and widen it only to what the seat needs.",
-        "fix_ja": "`.claude/agents/reviewer.md` に `tools: Read, Grep, Glob` を加え、必要な分だけ広げる。",
-        "after": 88
+        "after": 98
       },
       {
         "id": "COST-02",
@@ -52,22 +26,44 @@
         "finding_ja": "エージェント `reviewer` がモデルを指定していない",
         "fix": "Add `model: sonnet` to `.claude/agents/reviewer.md` (`haiku` for mechanical work, `opus` for judgment).",
         "fix_ja": "`.claude/agents/reviewer.md` に `model: sonnet` を加える（機械的な作業は `haiku`、判断が要る作業は `opus`）。",
+        "after": 86
+      },
+      {
+        "id": "SAF-02",
+        "severity": "low",
+        "weight": 2,
+        "effort": 1,
+        "full": "Every review seat names Edit and Write in `disallowedTools:`, so a later widening of `tools:` cannot grant them.",
+        "full_ja": "すべてのレビュー担当が `disallowedTools:` に Edit と Write を書いている。後で `tools:` を広げても付与されない。",
+        "finding": "review seat `reviewer` does not list Edit and Write in `disallowedTools`",
+        "finding_ja": "レビュー担当 `reviewer` の `disallowedTools` に Edit と Write がない",
+        "fix": "Add `disallowedTools: Edit, Write, NotebookEdit` to the frontmatter of `.claude/agents/reviewer.md`.",
+        "fix_ja": "`.claude/agents/reviewer.md` の frontmatter に `disallowedTools: Edit, Write, NotebookEdit` を加える。",
         "after": 88
       }
     ],
-    "overall": 88,
+    "overall": 86,
+    "seat": {
+      "tools": "Read, Grep, Glob, Bash",
+      "denied": "Edit, Write, NotebookEdit",
+      "model": "opus"
+    },
+    "steps": [
+      99,
+      100
+    ],
     "scores": [
       {
         "name": "Safety",
         "name_ja": "安全性",
-        "score": 88,
-        "findings": 1
+        "score": 86,
+        "findings": 2
       },
       {
         "name": "Cost control",
         "name_ja": "コスト管理",
-        "score": 83,
-        "findings": 2
+        "score": 95,
+        "findings": 1
       },
       {
         "name": "Traceability",
@@ -78,7 +74,7 @@
       {
         "name": "Board health",
         "name_ja": "タスクボード",
-        "score": 100,
+        "score": null,
         "findings": 0
       },
       {
@@ -94,29 +90,5 @@
         "findings": 0
       }
     ]
-  },
-  "profiles": [
-    "code",
-    "research",
-    "strategy",
-    "docs"
-  ],
-  "tiers": [
-    {
-      "name": "Inline",
-      "who": "main session"
-    },
-    {
-      "name": "Direct",
-      "who": "main session"
-    },
-    {
-      "name": "Standard",
-      "who": "main session"
-    },
-    {
-      "name": "Guarded",
-      "who": "main session, then reviewer"
-    }
-  ]
+  }
 }

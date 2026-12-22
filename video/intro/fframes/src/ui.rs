@@ -1067,8 +1067,9 @@ fn emit(tree: &TaffyTree<usize>, texts: &[TextData], el: &El, b: &Built, px: f32
         Kind::Box => {}
     }
     if el.clip {
-        // The length of the document so far is unique to this element.
-        let id = out.len();
+        // A frame is made of several documents, so the id is unique across them all.
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let id = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let _ = write!(
             out,
             "<clipPath id=\"c{id}\"><rect x=\"{x}\" y=\"{y}\" width=\"{w}\" height=\"{h}\" rx=\"{r}\"/></clipPath><g clip-path=\"url(#c{id})\">"

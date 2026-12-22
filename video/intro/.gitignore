@@ -5,3 +5,5 @@ audio/*.paced.mp3
 fframes/target/
 fframes/target-tmp/
 fframes/fonts/
+# Synthesised by scripts/score.py on every render.
+audio/score.*.wav
