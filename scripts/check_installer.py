@@ -287,7 +287,8 @@ class Cycle:
         kept = self.app / ".hv-previous" / "0.0.1"
         kept.mkdir(parents=True)
         (kept / EXES[0]).write_text("old", encoding="utf-8")
-        (self.app / f".{EXES[0]}.hv-old").write_text("old", encoding="utf-8")
+        for left in (f".{EXES[0]}.hv-old", f".{EXES[1]}.hv-new", ".hv-swap", ".hv-update.lock"):
+            (self.app / left).write_text("old", encoding="utf-8")
         (self.app / "VERSION").write_text("99.0.0\n", encoding="utf-8")
         self.want(self.install() == 7, "a copy that updated itself past this version is refused")
         self.want((self.app / "VERSION").read_text(encoding="utf-8").strip() == "99.0.0"

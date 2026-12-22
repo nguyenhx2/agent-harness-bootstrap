@@ -315,11 +315,6 @@ fn check_review_seats(c: &Ctx, out: &mut Vec<Finding>) {
         let text = file.as_deref().map(|f| c.text(f)).unwrap_or_default();
         let id = format!("agent:{name}");
         let tools = Ctx::list(n, "tools");
-        let writes = |t: &str| {
-            ["Edit", "Write", "NotebookEdit"]
-                .iter()
-                .any(|b| t == *b || t.starts_with(&format!("{b}(")))
-        };
         let kept: Vec<String> = tools.iter().filter(|t| !writes(t)).cloned().collect();
         let fixable = !kept.is_empty() && kept.iter().all(|t| tool_ok(t));
         for bad in tools.iter().filter(|t| writes(t)) {
@@ -454,6 +449,35 @@ fn check_hook_wiring(c: &Ctx, out: &mut Vec<Finding>) {
     }
 }
 
+/// The tool grant lets a seat change files.
+fn writes(tool: &str) -> bool {
+    ["Edit", "Write", "NotebookEdit"].iter().any(|b| tool == *b || tool.starts_with(&format!("{b}(")))
+}
+
+/// The seats a command's text sends work to: the name in backticks right after "dispatch" (with at
+/// most an article between), and every review seat it names in backticks. The graph cannot say
+/// this: it has no edge to a seat that is not installed.
+fn dispatched_seats(text: &str) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    for line in text.lines() {
+        let parts: Vec<&str> = line.split('`').collect();
+        for i in (1..parts.len()).step_by(2) {
+            let name = parts[i];
+            // An unclosed backtick is not a name.
+            let seat = i + 1 < parts.len()
+                && name.starts_with(|c: char| c.is_ascii_lowercase())
+                && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+            let before = parts[i - 1].trim_end().to_ascii_lowercase();
+            let before = ["the", "a", "an"].iter().find_map(|a| before.strip_suffix(&format!(" {a}"))).unwrap_or(&before);
+            let sent = ["dispatch", "dispatches"].iter().any(|v| before.ends_with(v));
+            if seat && (sent || crate::scan::is_review_seat(name)) {
+                out.insert(name.to_string());
+            }
+        }
+    }
+    out
+}
+
 /// Safety: the four layers the gate requires. Missing any one is reported
 /// individually so the fix is obvious.
 fn check_guardrail_layers(c: &Ctx, out: &mut Vec<Finding>, purposes: &[String]) {
@@ -532,11 +556,16 @@ fn check_guardrail_layers(c: &Ctx, out: &mut Vec<Finding>, purposes: &[String]) 
 
     // Match the ROLE, not one project's spelling of it: `/review-changes`,
     // `/review-pr` and `/mr-review` are all the same gate.
+    let agents: Vec<&Value> = c.of_type("agent").into_iter().filter(|n| !Ctx::disabled(n)).collect();
     let has_review_cmd = c.of_type("command").iter().any(|n| {
         let name = Ctx::name(n);
-        !Ctx::disabled(n) && (name.starts_with("review") || name.ends_with("-review"))
+        !Ctx::disabled(n) && (name.starts_with("review") || name.ends_with("-review")) && {
+            // A command that sends the diff to seats is a gate only while one of them is there.
+            // One that names no seat does the review itself, and counts as it is.
+            let seats = dispatched_seats(&Ctx::file(n).map(|f| c.text(&f)).unwrap_or_default());
+            seats.is_empty() || seats.iter().any(|s| agents.iter().any(|a| Ctx::name(a) == s))
+        }
     });
-    let agents: Vec<&Value> = c.of_type("agent").into_iter().filter(|n| !Ctx::disabled(n)).collect();
     let has_reviewer_seat = agents.iter().any(|n| crate::scan::is_review_seat(Ctx::name(n)));
     if !has_review_cmd && !has_reviewer_seat {
         out.push(Finding::new("no-review-gate", "", "").at(Some(".claude/agents/".into()), None));
@@ -546,17 +575,15 @@ fn check_guardrail_layers(c: &Ctx, out: &mut Vec<Finding>, purposes: &[String]) 
 
     // A deliverable that is not code still needs a seat that only reads it.
     if purposes.iter().any(|p| p != "code") {
+        // A checking seat that is there but can write is SAF-01's finding, with the same fix.
+        let reported = agents.iter().any(|n| read_only_seat(Ctx::name(n)) && Ctx::list(n, "tools").iter().any(|t| writes(t)));
         let read_only_checker = agents.iter().any(|n| {
             let tools = Ctx::list(n, "tools");
             crate::scan::is_review_seat(Ctx::name(n))
                 && !tools.is_empty()
-                && !tools.iter().any(|t| {
-                    ["Edit", "Write", "NotebookEdit"]
-                        .iter()
-                        .any(|b| t == b || t.starts_with(&format!("{b}(")))
-                })
+                && !tools.iter().any(|t| writes(t))
         });
-        if !read_only_checker {
+        if !read_only_checker && !reported {
             out.push(Finding::new("noncode-checker", "", "").at(Some(".claude/agents/".into()), None));
         }
     }
@@ -828,7 +855,8 @@ pub fn blank_line_in_table(text: &str) -> Option<usize> {
 /// What the repository is for: `code`, `research`, `strategy`, `docs`, in that
 /// order, and where that came from. The scaffolder records its `purpose_*`
 /// flags in the vars.json `/harness-update` reuses; without one the roster
-/// says it - a `researcher` means research, a dev or review seat means code.
+/// says it - a `researcher` means research, a dev or review seat means code. Beside a code seat a
+/// `researcher` or `strategist` says nothing: a code harness gets both with the `long` flag.
 /// Nothing recognisable means code, the scaffolder's own default.
 pub fn purposes(root: &Path, graph: &Value) -> (Vec<String>, &'static str) {
     const ORDER: &[&str] = &["code", "research", "strategy", "docs"];
@@ -873,6 +901,10 @@ pub fn purposes(root: &Path, graph: &Value) -> (Vec<String>, &'static str) {
             }
             _ => {}
         }
+    }
+    if set.contains("code") {
+        set.remove("research");
+        set.remove("strategy");
     }
     if root.join(".claude/state/code-graph.json").is_file() {
         set.insert("code".to_string());

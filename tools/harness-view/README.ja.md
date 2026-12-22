@@ -140,13 +140,15 @@ Claude Code 自身のフォルダー(`~/.claude`)です。
 
 2.0.0 で `serve` は削除されました。`harness-view serve` と引数なしの `harness-view` は、
 `serve was removed in 2.0.0 - start harness-view-app instead` の一行を表示して終了コード 2 で終わります。
+Windows で `harness-view` をダブルクリックした場合はアプリを開きます。
 転送ポート(SSH、devcontainer、Codespaces)越しのリモート利用には代わりがありません。ヘッドレスの
 用途はコマンドラインが担います。全体は[変更履歴](CHANGELOG.md)を参照してください。
 
 ### 3. ソースからビルドする(Rust が必要)
 
 ```
-cargo install --path tools/harness-view
+cargo install --locked --path tools/harness-view/crates/hv-cli   # harness-view
+cargo install --locked --path tools/harness-view/crates/hv-app   # harness-view-app
 ```
 
 ### 日常的な呼び出し方
@@ -491,7 +493,7 @@ OpenAI Codex、Gemini CLI、Z.AI GLM)とそのモデルとツールを収録し�
 ```
 cargo test --workspace --locked   # scanner fixtures, determinism, golden CLI output,
                                   # toggle round trips, step parser, the orchestrator-kit fixture
-cargo build --release
+cargo build --release -p harness-view -p harness-view-app
 ```
 
 依存関係は意図的に小さく、監査しやすくしてあります。ライセンス付きの全一覧は

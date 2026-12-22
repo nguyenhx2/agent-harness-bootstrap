@@ -4,8 +4,8 @@
 # "untrusted comment:"). At most two: the current key and the next one, so a key can be rotated by
 # one release that both accept. Lines starting with # are comments.
 #
-# Empty on purpose until the maintainer generates the release key (docs/RELEASING.md, "The signing
-# key"). With no key here every update is refused, and the release job's `hv-release verify` step
-# fails, so no 2.0 release can ship unsigned.
+# The first signs the releases. The second is its replacement, kept offline; it helps only the
+# copies that were built with it here, so it has to be pinned before the first is lost
+# (docs/RELEASING.md, "The signing key"). With no key at all every update would be refused.
 RWSCdi5ohOiHzi32Z4WzXDLAPPyHrl5G3PIe/tma6lPoV7QWc0t243GD
 RWSvF99OgxyQ2T+Idb5SAGONZ0KJpB1HHIzM+f50EGLazP+8AWWDGqVW

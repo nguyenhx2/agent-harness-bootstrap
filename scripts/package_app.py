@@ -79,6 +79,7 @@ def pack(folder: pathlib.Path, out: pathlib.Path, target: str) -> pathlib.Path:
             for p in files:
                 info = zipfile.ZipInfo(f"{folder.name}/{p.name}")
                 info.compress_type = zipfile.ZIP_DEFLATED
+                info.create_system = 3  # Unix wherever this runs, or the modes below mean nothing
                 info.external_attr = (stat.S_IFREG | mode[p]) << 16
                 z.writestr(info, p.read_bytes())
         return made

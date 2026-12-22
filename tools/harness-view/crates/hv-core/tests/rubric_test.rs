@@ -261,10 +261,27 @@ fn purposes_decide_which_rules_apply() {
            disallowedTools: Edit, Write\n---\n");
     assert!(!checks(&run(&d)).contains("noncode-checker"));
 
+    // one that can write is reported by SAF-01 alone, not charged a second time here
+    write(&d, ".claude/agents/checker.md",
+          "---\nname: checker\nmodel: opus\neffort: high\nmaxTurns: 20\ntools: Read, Grep, Edit\n\
+           disallowedTools: Write\n---\n");
+    let found = checks(&run(&d));
+    assert!(found.contains("reviewer-readonly") && !found.contains("noncode-checker"), "{found:?}");
+    write(&d, ".claude/agents/checker.md",
+          "---\nname: checker\nmodel: opus\neffort: high\nmaxTurns: 20\ntools: Read, Grep\n\
+           disallowedTools: Edit, Write\n---\n");
+
     // a code repo is not asked for a deliverable checker
     let code = run(&code_repo("purpose-code"));
     assert_eq!(code["purposes"]["list"], serde_json::json!(["code"]));
     assert!(!checks(&code).contains("noncode-checker"));
+    // nor one the `long` flag gave a researcher and a strategist
+    let long = code_repo("purpose-long");
+    for seat in ["researcher", "strategist"] {
+        write(&long, &format!(".claude/agents/{seat}.md"),
+              &format!("---\nname: {seat}\nmodel: sonnet\neffort: medium\nmaxTurns: 20\ntools: Read, Write\n---\n"));
+    }
+    assert_eq!(run(&long)["purposes"]["list"], serde_json::json!(["code"]));
     // and an explicit purpose overrides detection
     let g = scan::scan(&d);
     let forced = assess::assess_with(&d, &g, Some(vec!["code".into()]));

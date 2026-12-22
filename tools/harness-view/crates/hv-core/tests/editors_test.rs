@@ -125,9 +125,27 @@ fn every_hard_item_the_plan_names_is_hard_at_the_gate() {
         let ext = if *kind == "hook" { "sh" } else { "md" };
         fs::create_dir_all(root.join(".claude").join(dir)).unwrap();
         fs::write(root.join(".claude").join(dir).join(format!("{name}.{ext}")), "x\n").unwrap();
-        let e = hv_core::toggle::toggle(&root, kind, name, false, "", true, "").unwrap_err();
-        assert_eq!(e.code, 403, "{kind}/{name}: {}", e.msg);
+        // In any case: on Windows and macOS another spelling reaches the same file.
+        for name in [name.to_string(), name.to_uppercase()] {
+            let e = hv_core::toggle::toggle(&root, kind, &name, false, "", true, "").unwrap_err();
+            assert_eq!(e.code, 403, "{kind}/{name}: {}", e.msg);
+        }
     }
+}
+
+/// The user is told what a protected item does before it is switched off, not only that it is a
+/// click away; an ordinary item and switching something on say nothing.
+#[test]
+fn a_soft_protected_item_says_what_it_protects() {
+    let sb = Sandbox::new();
+    let root = sb.repo("fixture");
+    fs::write(root.join(".claude/hooks/Check-Commit-Msg.sh"), "#!/bin/sh\nexit 0\n").unwrap();
+    let s = snap(&root);
+    let plan = |id: &str| send(&mut State::default(), &s, Msg::Toggle(id.into())).toggle.expect("a plan");
+    let t = plan("hook:Check-Commit-Msg");
+    assert_eq!((t.tier, t.protects.as_str()), (Tier::Soft, "It enforces the conventional-commit contract."));
+    assert!(plan("agent:app-dev").protects.contains("routing table"));
+    assert_eq!(plan("rule:testing").protects, "");
 }
 
 #[test]

@@ -3,7 +3,8 @@
 //!
 //! When it checks: once the window is first on screen, then every four hours while it is on
 //! screen, never twice within 15 minutes (the last check time lives in `update/state.json`, so a
-//! restart does not check again either), and only while Settings allows it. "Check now" always
+//! restart does not check again either), and only while Settings allows it. A check that failed
+//! does not count as the last one: it is tried again after 15 minutes. "Check now" always
 //! checks; the API request carries the ETag of the last answer, so an unchanged one costs
 //! GitHub's rate limit nothing. It installs only when told to, which the About page does after the
 //! user confirmed.
@@ -19,6 +20,23 @@ use std::time::{Duration, Instant};
 
 const EVERY: u64 = 4 * 60 * 60;
 const AT_MOST: u64 = 15 * 60;
+
+/// Whether to check on its own now. `phase`: where the last check left things; `since`: seconds
+/// since the last check that got an answer, in any run; `tried`: since the last one this run
+/// started, whatever came of it.
+fn due(phase: &Phase, since: u64, tried: Option<u64>) -> bool {
+    if tried.is_some_and(|t| t < AT_MOST) {
+        return false;
+    }
+    match phase {
+        // Installed or rolled back: the status stays until the restart.
+        Phase::Installed { .. } | Phase::RolledBack { .. } => false,
+        Phase::Checking | Phase::Downloading { .. } | Phase::Installing { .. } => false,
+        Phase::Failed(_) => true,
+        Phase::Idle => since >= AT_MOST,
+        _ => since >= EVERY,
+    }
+}
 
 pub enum Job {
     CheckNow,
@@ -46,32 +64,27 @@ struct Runner<N: Fn(&Status)> {
     layout: Option<Layout>,
     state: State,
     status: Status,
+    /// When this run last started a check.
+    tried: Option<Instant>,
 }
 
 impl<N: Fn(&Status)> Runner<N> {
     fn post(&mut self, phase: Phase) {
         self.status.phase = phase;
-        self.status.previous = if self.layout.as_ref().is_some_and(|l| update::has_previous(l, &self.state)) {
-            self.state.previous.clone()
-        } else {
-            String::new()
-        };
+        self.status.previous = self.layout.as_ref().and_then(update::has_previous).unwrap_or_default();
+        self.status.previous_withdrawn = self.state.withdrew(&self.status.previous);
         (self.notify)(&self.status);
         let _ = self.worker.send(Cmd::Feed(Feed::Update(self.status.clone())));
     }
 
-    fn save(&self) {
+    fn check(&mut self, fetch: &HttpFetch) {
+        self.post(Phase::Checking);
+        self.tried = Some(Instant::now());
+        let up = Updater::for_this_copy(fetch);
+        let phase = up.check(&mut self.state);
         if let Some(l) = &self.layout {
             self.state.save(l);
         }
-    }
-
-    fn check(&mut self, fetch: &HttpFetch) {
-        self.post(Phase::Checking);
-        let up = Updater::for_this_copy(fetch);
-        let phase = up.check(&mut self.state);
-        self.state.checked_at = update::now();
-        self.save();
         if let Phase::Failed(p) = &phase {
             hv_core::log::warn(format!("update check: {}", hv_core::log::one_line(&format!("{p:?}"))));
         }
@@ -116,7 +129,7 @@ impl<N: Fn(&Status)> Runner<N> {
     fn rollback(&mut self, fetch: &HttpFetch) {
         let Some(layout) = self.layout.clone() else { return };
         let up = Updater::for_this_copy(fetch);
-        match up.rollback(&layout, &mut self.state) {
+        match up.rollback(&layout, &self.status.previous) {
             Ok(v) => {
                 hv_core::log::log(format!("update: rolled back to {v}"));
                 self.post(Phase::RolledBack { version: v });
@@ -133,8 +146,8 @@ fn run(rx: Receiver<Job>, worker: Sender<Cmd>, on_screen: Arc<AtomicBool>, notif
     }
     let work = layout.clone().map(|l| l.work).unwrap_or_else(|| hv_core::paths::data_dir().join("update"));
     let state = State::load(&Layout { install: Default::default(), work });
-    let status = Status { phase: Phase::Idle, previous: String::new(), can_self_update: layout.is_some() };
-    let mut job = Runner { worker, notify, layout, state, status };
+    let status = Status { phase: Phase::Idle, previous: String::new(), previous_withdrawn: false, can_self_update: layout.is_some() };
+    let mut job = Runner { worker, notify, layout, state, status, tried: None };
     job.post(Phase::Idle);
     let fetch = HttpFetch::new();
     // The first look comes soon after start, the rest every half minute.
@@ -154,13 +167,35 @@ fn run(rx: Receiver<Job>, worker: Sender<Cmd>, on_screen: Arc<AtomicBool>, notif
             Some(_) => {}
             None => {
                 let since = update::now().saturating_sub(job.state.checked_at);
-                let due = matches!(job.status.phase, Phase::Idle) && since >= AT_MOST || since >= EVERY;
-                // Installed or rolled back: the status stays until the restart.
-                let settled = matches!(job.status.phase, Phase::Installed { .. } | Phase::RolledBack { .. });
-                if due && !busy && !settled && on_screen.load(Ordering::Relaxed) && Config::load().update.enabled {
+                let tried = job.tried.map(|t| t.elapsed().as_secs());
+                if due(&job.status.phase, since, tried) && on_screen.load(Ordering::Relaxed) && Config::load().update.enabled {
                     job.check(&fetch);
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hv_core::update::Problem;
+
+    #[test]
+    fn a_failed_check_is_tried_again_after_a_quarter_of_an_hour_not_every_half_minute() {
+        let failed = Phase::Failed(Problem::Offline("no network".into()));
+        // The last answer is a day old, so without `tried` every tick would check.
+        assert!(!due(&failed, 86_400, Some(30)) && !due(&failed, 86_400, Some(AT_MOST - 1)));
+        assert!(due(&failed, 86_400, Some(AT_MOST)));
+        // Nor does a recent answer put the retry off for four hours.
+        assert!(due(&failed, 3_600, Some(AT_MOST)));
+    }
+
+    #[test]
+    fn a_check_that_got_an_answer_is_repeated_every_four_hours_and_once_after_a_restart() {
+        let fine = Phase::UpToDate { latest: "2.0.0".into() };
+        assert!(!due(&fine, EVERY - 1, Some(EVERY - 1)) && due(&fine, EVERY, Some(EVERY)));
+        assert!(!due(&Phase::Idle, AT_MOST - 1, None) && due(&Phase::Idle, AT_MOST, None));
+        assert!(!due(&Phase::Installed { version: "2.0.1".into() }, u64::MAX, None));
     }
 }

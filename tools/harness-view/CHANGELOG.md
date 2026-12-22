@@ -14,8 +14,9 @@ graph. Read "Upgrading from 1.x" first.
 
 ### Upgrading from 1.x
 
-- **`serve` is removed,** and a bare `harness-view` starts nothing: both print one line and exit 2.
-  Start `harness-view-app <path>`, and take `serve` out of scripts.
+- **`serve` is removed,** and a bare `harness-view` starts nothing: in a terminal both print one line and
+  exit 2. Start `harness-view-app <path>`, and take `serve` out of scripts. On Windows a double-click
+  on `harness-view` opens the app.
 - **No remote use through a forwarded port** (SSH, devcontainer, Codespaces). `scan`, `watch`,
   `assess [--json]` and `rubric` cover a headless machine.
 - **Nothing else refreshes the graph.** The harness no longer ships `harness-graph.py`, so run
@@ -38,7 +39,8 @@ graph. Read "Upgrading from 1.x" first.
   the signed release, showing every file first.
 - **Signed self-update.** `harness-view update [--check | --apply | --rollback]` and the app accept
   only a minisign-signed `manifest.json`, check size and SHA-256, and keep the previous version.
-  `HARNESS_VIEW_NO_UPDATE=1` turns it off.
+  `HARNESS_VIEW_NO_UPDATE=1` turns it off. An update that was cut short is undone at the next start,
+  and a later release may add files or artifact kinds without stranding a 2.0 copy.
 
 ### Added: installer and portable copy
 
@@ -73,6 +75,9 @@ graph. Read "Upgrading from 1.x" first.
 - **The archives lacked `LICENSE` and `THIRD-PARTY.md`**, which the README said they hold.
 - **A fresh harness scored 97** because `assess` counted `spec-check.py`, named conditionally by
   three commands, as a missing script (also in 1.25.0).
+- **`assess` gave 100 to a harness that had lost its only reviewer.** A review command whose seats
+  are all missing or switched off is now `no-review-gate`. A researcher beside a code seat no longer
+  changes the detected purpose, and SAF-13 no longer repeats SAF-01.
 
 ### Removed: `harness-view serve` (migration)
 

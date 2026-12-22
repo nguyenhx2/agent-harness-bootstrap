@@ -1098,7 +1098,8 @@ unzip agent-harness-bootstrap.zip -d ~/.claude/skills/</code></pre></div>
           <a href="https://github.com/nguyenhx2/agent-harness-bootstrap/blob/main/tools/harness-view/README.md#the-first-start-windows-and-macos-warn">README</a>
           says how to check a download. There is no macOS <code>.app</code> bundle and no Linux AppImage.</p>
         <div class="listing">
-          <div class="scroller scroller--code" tabindex="0" role="region" aria-label="Build harness-view from source"><pre><code>cargo install --path tools/harness-view   <span class="cmt"># or build it yourself</span></code></pre></div>
+          <div class="scroller scroller--code" tabindex="0" role="region" aria-label="Build harness-view from source"><pre><code>cargo install --locked --path tools/harness-view/crates/hv-cli   <span class="cmt"># or build it yourself: harness-view</span>
+cargo install --locked --path tools/harness-view/crates/hv-app   <span class="cmt"># harness-view-app</span></code></pre></div>
         </div>
       </div>
     </div>

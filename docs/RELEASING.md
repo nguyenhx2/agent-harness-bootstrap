@@ -126,6 +126,7 @@ reaches the user.
 | Every app archive starts from the unpacked copy, and only the portable one keeps its data beside it | `package_app.py --check` in the `binaries` job and on three systems in `eval.yml` |
 | The Windows installer is per user, deletes only its own files, and survives install, upgrade, a refused downgrade and uninstall | `check_installer.py`: the script on every push (`eval.yml`), the compiled installer in the `binaries` job and the Windows leg of `eval.yml` |
 | Every app archive holds both executables and nothing the updater refuses | `hv-release verify --dir` runs the client's own archive rules on each one |
+| A copy of 2.0.0 can still update to this release | `check_release_assets.py` runs `client_2_0.py`, a frozen copy of that client's rules, on the manifest and every app archive |
 | The withdrawn list never drops a version the last published manifest withdrew | `hv-release manifest --previous` |
 | The manifest is signed and the shipped app can verify it | `hv-release sign` in the `sign` job, then `hv-release verify` with the key compiled into `hv-core` |
 | Only a tag push signs with the release key, in the `release-signing` environment, with no build in that job and no secret beside any build | `check_workflows.py` |
@@ -157,6 +158,17 @@ GitHub's asset digests, the `.sha256` files and the release notes are never cons
 updater would refuse, drops a withdrawn version, is not signed, or does not verify under the key
 compiled into the app is never published.
 
+### What a later release may change
+
+Copies of 2.0.0 update themselves with the code they have, which nobody can change any more. A later
+release may add a kind of download to the manifest and a plain file (text, data) to the top folder
+of the app archive; a 2.0 copy ignores the first and skips the second, so the program must run
+without that file. It may not add a program or library to the archive, add a folder, rename an
+executable, change the archive format or raise the manifest's `schema`: every 2.0 copy would refuse
+it, and `check_release_assets.py` fails the release first. `scripts/client_2_0.py` and its table are
+frozen; do not edit them to get a release out. The rule and the way out are in
+`tools/harness-view/docs/adr/0004-update-trust-model.md`, "Forward compatibility".
+
 ### What a release holds for harness-view
 
 | Asset | Manifest kind | Who installs it |
@@ -185,7 +197,7 @@ MINISIGN_PASSWORD='<a long passphrase>' cargo run -p hv-release -- keygen --out 
 ```
 
 1. Put the printed public key line into `tools/harness-view/crates/hv-core/src/update/keys.txt`
-   and commit it. Until that file holds a key, every update is refused and the `sign` job fails.
+   and commit it. A build without a key refuses every update, and the `sign` job fails.
 2. Create the environment (Settings, Environments, New environment) named `release-signing`:
    - **Deployment branches and tags**: selected tags only, the rule `v*`. No branch may deploy to
      it, so a workflow started from a branch never reaches its secrets.
@@ -196,8 +208,18 @@ MINISIGN_PASSWORD='<a long passphrase>' cargo run -p hv-release -- keygen --out 
    `MINISIGN_PASSWORD` with the passphrase. If an earlier setup put them in the repository
    secrets, delete them there.
 4. Generate a second key the same way, add its public line to `keys.txt` as the second line, and
-   keep both its files offline. It is the way out if the first key is lost: one release signed with
-   the old key that carries both public keys lets every copy move to the new one.
+   keep both its files offline, apart from the first. **This has to ship while the first key still
+   exists.** A copy trusts only the keys it was built with, so a second key made after the first is
+   lost reaches nobody. A copy that knows only the lost key has to be updated by hand.
+
+Replacing the first key, whether it is lost, leaked or just old:
+
+1. Put the second key and its passphrase into the two secrets of `release-signing`. Every copy built
+   with both keys verifies what it signs; nothing has to be signed with the old key.
+2. Generate a third key, and make `keys.txt` hold the second and the third, in that order. The next
+   release then carries both, and the way out exists again. Copies that skip that release still
+   verify later ones as long as the second key signs them.
+3. If the first key leaked, say so in the release notes: copies that were not updated still trust it.
 
 A key made with the `minisign` tool works as well, as long as it is Ed25519: the app verifies with
 `minisign-verify`, which reads only Ed25519 signatures.
