@@ -870,7 +870,7 @@ html:not(.js) .toc { border-bottom: 1px solid var(--line); padding-bottom: 0.5re
   padding: 0;
   list-style: none;
 }
-@media (min-width: 44rem) { .versus { grid-template-columns: 1fr 1fr; gap: var(--s-2); } }
+.versus { grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); column-gap: var(--s-2); }
 .versus > li { padding-top: 0.7rem; border-top: 2px solid var(--edge); }
 .versus > li + li { border-top-color: var(--accent-text); }
 .versus h3 { font-size: var(--t--1); font-family: var(--mono); font-weight: 500; letter-spacing: 0.02em; }

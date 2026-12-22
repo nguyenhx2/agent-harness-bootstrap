@@ -252,7 +252,7 @@
         </li>
         <li>
           <h3><svg aria-hidden="true"><use href="#i-eye"/></svg>harness-view</h3>
-          <p>その結果を読み取って描画し、採点し、任意の部分を無効化できるようにします。モデルは介在しないので、ブラウザと CI の結果が食い違うことはありません。</p>
+          <p>その結果を読み取って描画し、採点し、任意の部分を無効化できるようにします。モデルは介在しないので、アプリと CI の結果が食い違うことはありません。</p>
         </li>
       </ul>
     </div>
@@ -402,8 +402,8 @@
           <p class="rd__t">まず目的、次にコードベース、そのうえで契約の周りにハーネスを組み立てます。</p>
           <ul>
             <li>18 のエージェントから目的と証拠で席を選び、それぞれに完全なフロントマター - model、effort、tools、disallowedTools、ターン上限、memory、isolation、事前読み込みのスキル、席固有のフック</li>
-            <li>17 のルール、うち 10 は対象パスでのみ読み込み</li>
-            <li>27 のフックと 25 のコマンド。より厳格なフックと CI ゲートは任意で有効化</li>
+            <li>18 のルール、うち 11 は対象パスでのみ読み込み</li>
+            <li>27 のフックと 26 のコマンド。より厳格なフックと CI ゲートは任意で有効化</li>
           </ul>
           <p class="rd__out"><span>書き出し</span> .claude/ - エージェント、ルール、フック、コマンド、スクリプト、設定</p>
         </div>
@@ -434,7 +434,7 @@
   <section class="sec tr" id="orchestrator" aria-labelledby="orch-h">
     <div class="wrap">
       <h2 id="orch-h">手順の重さは変更の大きさで決まる</h2>
-      <p class="intro prose">何かを割り当てる前に、その変更を四つの階層のどれかに置き、階層が確認の厚さを決めます。どの階層でもメインセッションが作業し、オーケストレーターは任意です。</p>
+      <p class="intro prose">何かを割り当てる前に、その変更を四つの階層のどれかに置き、階層が確認の厚さを決めます。どの階層でもメインセッションが作業します。コードのハーネスに導入される席は、読み取り専用の <code>reviewer</code> 一つです。</p>
 
       <figure class="tr__fig">
         <div class="plate">
@@ -595,9 +595,9 @@
             <p class="rd__t">スキーマ・認可・金銭・公開契約・マイグレーション・デプロイ・個人データに触れる。</p>
             <ul>
               <li>メインセッションが作業し、その後に独立した読み取り専用のレビュアーが読む - 必須で、省略できない</li>
-              <li>新しい FR では、実装の前に <code>spec-guardian</code> がスコープを固定する</li>
+              <li>新しい FR では、実装の前に <code>/spec-lock</code> がスコープと受け入れ基準を固定する</li>
               <li><code>/implement-fr FR-NN</code> がその一連の流れ</li>
-              <li>オーケストレーターは任意: 頼んだときだけ、複数のドメインやリポジトリにまたがるミッションに使う</li>
+              <li>オーケストレーターは任意のチームパックにだけ含まれ、複数のドメインやリポジトリにまたがるミッションに使う</li>
             </ul>
             <p class="rd__out"><span>結果</span> テストと独立レビュー、そのどれも省略できない</p>
           </div>
@@ -611,7 +611,7 @@
         </li>
         <li>
           <h3><svg aria-hidden="true"><use href="#i-route"/></svg>委任には上限がある</h3>
-          <p>委任するのはオーケストレーターだけで、どこまで深く、どこまで広く展開できるかは
+          <p>席が自分から委任することはありません。委任するのはメインセッションだけで、チームパックを選んだ場合はオーケストレーターも加わります。どこまで深く、どこまで広く展開できるかは
             <code>settings.json</code> の <code>CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH</code> と
             <code>CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS</code> で決まります。プロンプト任せにはしません。</p>
         </li>
@@ -627,10 +627,10 @@
   <section class="sec" id="fit" aria-labelledby="fit-h">
     <div class="wrap">
       <h2 id="fit-h">ロースターは目的に合わせて決まる</h2>
-      <p class="intro prose">コード、調査、戦略、ドキュメント、あるいはその組み合わせ。目的が土台を決め、契約と実在するモジュールが残りを決めます。リポジトリを選ぶと、ロースターが確定します。</p>
+      <p class="intro prose">コード、調査、戦略、ドキュメント、あるいはその組み合わせ。コードのリポジトリは、読み取り専用のレビュアー一席から始まります。チームパックとデータベースの席は任意です。リポジトリを選ぶと、ロースターが確定します。</p>
 
-      <!-- 各タリーは harness-bootstrap/scripts/scaffold.py 自身の effective_flags() と wanted() で次のフラグ集合から導出: purpose_docs / purpose_strategy / purpose_code /
-           purpose_code+db+tests / purpose_code+db+db_engineer+db_seeder+tests+long+merge_gate。開発エージェントはモジュールごとに別途生成され、18 席には含まれない。 -->
+      <!-- 各タリーは harness-bootstrap/scripts/scaffold.py 自身の effective_flags() と wanted() で次のフラグ集合から導出: purpose_docs / purpose_strategy / purpose_code+db+tests /
+           purpose_code+db+db_engineer+db_seeder+tests+long / 同じ構成に team_pack+merge_gate。開発エージェント (チームパックのみ) はモジュールごとに別途生成され、18 席には含まれない。 -->
       <figure class="fit">
         <div class="plate">
           <p class="plate__head">テーラー <b>N2</b> <span>証拠が入り、ロースターが出る</span></p>
@@ -642,11 +642,11 @@
             <input type="radio" name="fit" id="fit-2">
             <label for="fit-2"><i class="dot"></i>戦略のリポジトリ</label>
             <input type="radio" name="fit" id="fit-3">
-            <label for="fit-3"><i class="dot"></i>単一サービス、DB なし</label>
+            <label for="fit-3"><i class="dot"></i>Web アプリ、DB、テストあり</label>
             <input type="radio" name="fit" id="fit-4">
-            <label for="fit-4"><i class="dot"></i>Web アプリ、DB、テスト</label>
+            <label for="fit-4"><i class="dot"></i>モノレポ、長期運用</label>
             <input type="radio" name="fit" id="fit-5">
-            <label for="fit-5"><i class="dot"></i>モノレポ、長期運用</label>
+            <label for="fit-5"><i class="dot"></i>同じ構成にチームパック</label>
           </fieldset>
 
           <svg class="dgm" viewBox="0 0 360 124" style="--on:1" aria-hidden="true" focusable="false">
@@ -674,48 +674,48 @@
           </svg>
 
           <ul class="fit__grid">
-            <li class="seat" data-p="1 2 3 4 5" style="--i:0">orchestrator</li>
+            <li class="seat" data-p="5" style="--i:0">orchestrator</li>
             <li class="seat" data-p="1 2" style="--i:1">checker</li>
             <li class="seat" data-p="1" style="--i:2">writer</li>
-            <li class="seat" data-p="2 5" style="--i:3">researcher</li>
-            <li class="seat" data-p="2 5" style="--i:4">strategist</li>
-            <li class="seat" data-p="3 4 5" style="--i:5">spec-guardian</li>
-            <li class="seat" data-p="3 4 5" style="--i:6">ba-analyst</li>
-            <li class="seat" data-p="3 4 5" style="--i:7">code-reviewer</li>
-            <li class="seat" data-p="3 4 5" style="--i:8">security-reviewer</li>
-            <li class="seat" data-p="3 4 5" style="--i:9">debugger</li>
-            <li class="seat" data-p="3 4 5" style="--i:10">devops</li>
-            <li class="seat" data-p="4 5" style="--i:11">qa-test</li>
-            <li class="seat" data-p="4 5" style="--i:12">data-modeler</li>
-            <li class="seat" data-p="5" style="--i:13">db-engineer</li>
-            <li class="seat" data-p="5" style="--i:14">db-seeder</li>
-            <li class="seat" data-p="5" style="--i:15">history-tracker</li>
+            <li class="seat" data-p="2 4 5" style="--i:3">researcher</li>
+            <li class="seat" data-p="2 4 5" style="--i:4">strategist</li>
+            <li class="seat" data-p="5" style="--i:5">spec-guardian</li>
+            <li class="seat" data-p="5" style="--i:6">ba-analyst</li>
+            <li class="seat" data-p="5" style="--i:7">code-reviewer</li>
+            <li class="seat" data-p="5" style="--i:8">security-reviewer</li>
+            <li class="seat" data-p="5" style="--i:9">debugger</li>
+            <li class="seat" data-p="5" style="--i:10">devops</li>
+            <li class="seat" data-p="5" style="--i:11">qa-test</li>
+            <li class="seat" data-p="5" style="--i:12">data-modeler</li>
+            <li class="seat" data-p="4 5" style="--i:13">db-engineer</li>
+            <li class="seat" data-p="4 5" style="--i:14">db-seeder</li>
+            <li class="seat" data-p="4 5" style="--i:15">history-tracker</li>
             <li class="seat" data-p="5" style="--i:16">merge-manager</li>
-            <li class="seat" data-p="" style="--i:17">reviewer</li>
+            <li class="seat" data-p="3 4" style="--i:17">reviewer</li>
           </ul>
         </div>
 
         <figcaption>
           <div class="rdset">
             <div class="rd" data-rd="1">
-              <p class="tally">18 席のうち <b>3</b> 席を導入 <span class="u-quiet">15 席は空のまま</span></p>
+              <p class="tally">18 席のうち <b>2</b> 席を導入 <span class="u-quiet">16 席は空のまま</span></p>
               <p class="rd__out"><span>理由</span> ドキュメントの目的には執筆役と読み取り専用の検証役が付く。コードがないので開発・テスト・コードレビューの席はない</p>
             </div>
             <div class="rd" data-rd="2">
-              <p class="tally">18 席のうち <b>4</b> 席を導入 <span class="u-quiet">14 席は空のまま</span></p>
+              <p class="tally">18 席のうち <b>3</b> 席を導入 <span class="u-quiet">15 席は空のまま</span></p>
               <p class="rd__out"><span>理由</span> 戦略には計画の二席と、提言をあえて攻撃する検証役が付く</p>
             </div>
             <div class="rd" data-rd="3">
-              <p class="tally">18 席のうち <b>7</b> 席を導入 <span class="u-quiet">11 席は空のまま</span></p>
-              <p class="rd__out"><span>理由</span> 契約にもツリーにもデータベースやテストの席を正当化するものがない。実在モジュールごとに開発エージェントが一つ付く</p>
+              <p class="tally">18 席のうち <b>1</b> 席を導入 <span class="u-quiet">17 席は空のまま</span></p>
+              <p class="rd__out"><span>理由</span> 読み取り専用のレビュアー一席が、コード・セキュリティ・受け入れ基準を見る。コード、テスト、マイグレーションはメインセッションが書く</p>
             </div>
             <div class="rd" data-rd="4">
-              <p class="tally">18 席のうち <b>9</b> 席を導入 <span class="u-quiet">9 席は空のまま</span></p>
-              <p class="rd__out"><span>理由</span> データベースがデータモデラーを呼び込み、テストを選んだので qa-test が入る</p>
+              <p class="tally">18 席のうち <b>6</b> 席を導入 <span class="u-quiet">12 席は空のまま</span></p>
+              <p class="rd__out"><span>理由</span> 長期の作業には計画の二席と履歴係、本格的なデータベース作業にはエンジニアとシーダーが付く</p>
             </div>
             <div class="rd" data-rd="5">
               <p class="tally">18 席のうち <b>15</b> 席を導入 <span class="u-quiet">3 席は空のまま</span></p>
-              <p class="rd__out"><span>理由</span> 長期の作業が計画の二席と履歴係を、並行する PR がマージ管理役を正当化する</p>
+              <p class="rd__out"><span>理由</span> チームパックはオーケストレーターと名前のある席を加え、レビューを二席に分ける。並行する PR があればマージ管理役も付けられる</p>
             </div>
           </div>
 
@@ -725,8 +725,8 @@
               <p>リポジトリを一行も読まないうちに全席。全席分のコンテキストを払い、持ち主のいない席は一般論の助言になります。</p>
             </li>
             <li>
-              <h3>実行が導入するのは 18 席のうち 3〜17 席</h3>
-              <p>ルールは実在するパスにスコープされるため、ルール本文の 66% が既定セッションの外に出ます。</p>
+              <h3>実行が導入するのは 18 席のうち 1〜17 席</h3>
+              <p>ルールは実在するパスにスコープされるため、ルール本文の 67% が既定セッションの外に出ます。</p>
               <p class="src"><code>scripts/check_numbers.py</code> と <code>benchmark/benchmark.py --json</code> による算出</p>
             </li>
           </ul>
@@ -826,7 +826,7 @@
           <div class="rd rd--stop" data-rd="3">
             <p class="rd__k">層 3 で停止 <b>生成境界</b></p>
             <p class="rd__t">サブエージェントが別のサブエージェントを起動しようとする。</p>
-            <p class="rd__out"><span>結果</span> 却下 - 委任するのはオーケストレーターだけ、それも上限の内側で</p>
+            <p class="rd__out"><span>結果</span> 却下 - 席は席を起動できない。委任は上限の内側だけ</p>
           </div>
           <div class="rd" data-rd="4">
             <p class="rd__k">五層すべてを通過 <b>レビュー保留</b></p>
@@ -873,7 +873,7 @@
   <section class="sec" id="viewer" aria-labelledby="viewer-h">
     <div class="wrap">
       <h2 id="viewer-h">harness-view が読み戻す</h2>
-      <p class="intro prose">ディスク上のハーネスを読み、実際にどう配線されているかを見せる小さな Rust バイナリです。モデルもネットワークも判断も介在しません。</p>
+      <p class="intro prose">ネイティブのデスクトップアプリ (Rust + Slint) と、コマンドラインツールです。ディスク上のハーネスを読み、実際にどう配線されているかを見せます。モデルも判断も介在せず、ネットワークを使うのは更新の確認だけです。</p>
 
       <figure class="vwfig">
       <div class="plate">
@@ -901,8 +901,8 @@
           <text class="n-name" x="36" y="152">.claude/state/harness-graph.json</text>
 
           <rect class="n-box" x="8" y="178" width="104" height="46" rx="3"/>
-          <text class="n-code" x="18" y="195">SERVE</text>
-          <text class="n-name" x="18" y="209">ローカル UI</text>
+          <text class="n-code" x="18" y="195">APP</text>
+          <text class="n-name" x="18" y="209">ウィンドウ</text>
           <text class="n-sub" x="18" y="220">フロー + グラフ</text>
 
           <rect class="n-box" x="118" y="178" width="104" height="46" rx="3"/>
@@ -916,15 +916,15 @@
           <text class="n-sub" x="238" y="220">変更のたびに</text>
 
           <rect class="n-box" x="44" y="262" width="252" height="44" rx="3"/>
-          <text class="n-code" x="56" y="279">WRITE BACK - SAME ORIGIN ONLY</text>
+          <text class="n-code" x="56" y="279">WRITE BACK - ON YOUR CLICK</text>
           <text class="n-name" x="56" y="293">トグル / ステップ / ロースター</text>
-          <text class="n-sub" x="56" y="303">127.0.0.1 のみ</text>
+          <text class="n-sub" x="56" y="303">ファイル名のみ、リポジトリ内</text>
         </svg>
       </div>
       <figcaption class="vw__cap">
-        <p><b>ここにモデルの意見はありません。</b><code>scan</code> はバイト単位で安定したグラフ - ソート済み、タイムスタンプなし - を書き出し、その下の三つのコマンドは同じファイルの三通りの読み方です。
-          Assess タブと CI の <code>harness-view assess</code> は同じエンジンです。</p>
-        <p>ページが加える変更は、すべて一つの狭い扉から戻ります。サーバーは <code>127.0.0.1</code> にのみバインドし、変更を伴うリクエストは same-origin でなければなりません。</p>
+        <p><b>ここにモデルの意見はありません。</b><code>scan</code> はバイト単位で安定したグラフ - ソート済み、タイムスタンプなし - を書き出し、アプリ、採点、監視は同じファイル群の三通りの読み方です。
+          Assess ページと CI の <code>harness-view assess</code> は同じエンジンです。</p>
+        <p>アプリはネットワークポートを開きません。書き込みが受け取るのはパスではなくファイル名だけで、保護された制御には確認フレーズの手入力が必要です。</p>
       </figcaption>
       </figure>
 
@@ -954,7 +954,7 @@
         </figure>
         <figure class="shot">
           <img src="docs/assets/harness-view-assess.png" width="1456" height="790" loading="lazy" decoding="async"
-               alt="harness-view の Assess タブ。実在ハーネスを 100 点満点中 99 点と採点し、ボード健全性・契約・コスト管理・ドキュメント品質・安全性・トレーサビリティのカテゴリ別バーと、直し方を添えた low の検出結果二件を表示">
+               alt="harness-view の Assess 画面。実在ハーネスを 100 点満点中 98 点と採点し、ボード健全性・契約・コスト管理・ドキュメント品質・安全性・トレーサビリティのカテゴリ別バーと、直し方を添えた検出結果三件を表示">
           <figcaption><b>Assess</b> は素朴なルールエンジンで、実在のハーネスを 98/100 と採点し、その導出をカテゴリごとに見せます。減点にはそれぞれ、ルール、根拠、直し方が付きます。ノードを名指しする検出結果は、グラフ上で場所を示せます。</figcaption>
         </figure>
       </div>
@@ -964,13 +964,14 @@
           <h3><svg aria-hidden="true"><use href="#i-term"/></svg>コマンド</h3>
         </div>
         <div class="listing">
-          <div class="scroller scroller--code" tabindex="0" role="region" aria-label="harness-view のコマンド"><pre><code>harness-view                              <span class="cmt"># 現在のフォルダを配信し、ブラウザを開く</span>
+          <div class="scroller scroller--code" tabindex="0" role="region" aria-label="harness-view のコマンド"><pre><code>harness-view-app    [path]                <span class="cmt"># ウィンドウ。path なしはフォルダ選択</span>
 harness-view scan   [path]                <span class="cmt"># .claude/state/harness-graph.json を書き出す</span>
-harness-view serve  [path] [--port 7420]  <span class="cmt"># ローカル UI</span>
 harness-view watch  [path]                <span class="cmt"># .claude/・docs/・.agent-base/ の変更で再構築</span>
-harness-view assess [path] [--json]       <span class="cmt"># 採点し、high があれば exit 1</span></code></pre></div>
+harness-view assess [path] [--json]       <span class="cmt"># 採点し、high があれば exit 1</span>
+harness-view rubric [--lang ja]           <span class="cmt"># 採点の根拠となるルーブリックを表示</span>
+harness-view update [--check | --apply | --rollback]  <span class="cmt"># 署名を検証する自己更新</span></code></pre></div>
         </div>
-        <p>安全性モデルと全エンドポイントを含む詳細は
+        <p><code>harness-view serve</code> は 2.0.0 で削除されました。安全性モデルを含む詳細は
           <a href="https://github.com/nguyenhx2/agent-harness-bootstrap/blob/main/tools/harness-view/README.md">tools/harness-view/README.md</a>
           にあります。</p>
       </div>
@@ -1040,8 +1041,16 @@ unzip agent-harness-bootstrap.zip -d ~/.claude/skills/</code></pre></div>
           <h3><svg aria-hidden="true"><use href="#i-eye"/></svg>ビューア</h3>
           <p class="tag tag--q">任意</p>
         </div>
-        <p>各リリースには Windows・macOS・Linux 向けの単体実行ファイルが添付され、Web UI も埋め込まれています。
-          Windows ではリポジトリに置いてダブルクリックするだけです。ハーネス側がこれを必要とすることはありません。</p>
+        <p>各<a href="https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest">リリース</a>には、Windows・macOS・Linux 向けのデスクトップアプリとコマンドラインが添付されています。画面は日本語と英語に対応します。ハーネス側がこれを必要とすることはありません。</p>
+        <dl class="states">
+          <div><dt>インストーラー</dt><dd>Windows 用。ユーザー単位で、管理者権限は不要です: <code style="white-space:nowrap">...-setup.exe</code></dd></div>
+          <div><dt>アーカイブ</dt><dd>プラットフォームごとに一つ。展開して <code>harness-view-app</code> を起動します。</dd></div>
+          <div><dt>ポータブル版</dt><dd><code style="white-space:nowrap">-portable</code> のアーカイブは、設定とデータをプログラムの隣に置きます。</dd></div>
+          <div><dt>更新</dt><dd>アプリ内、または <code style="white-space:nowrap">harness-view update --apply</code> で。署名されたマニフェストを検証してから適用し、<code style="white-space:nowrap">--rollback</code> で直前の版に戻せます。</dd></div>
+        </dl>
+        <p>プログラムはコード署名されていないため、初回起動時に Windows と macOS が警告します。ダウンロードの確認方法は
+          <a href="https://github.com/nguyenhx2/agent-harness-bootstrap/blob/main/tools/harness-view/README.ja.md">README</a>
+          にあります。macOS の <code>.app</code> と Linux の AppImage はありません。</p>
         <div class="listing">
           <div class="scroller scroller--code" tabindex="0" role="region" aria-label="harness-view をソースから構築"><pre><code>cargo install --path tools/harness-view   <span class="cmt"># 自分で構築する場合</span></code></pre></div>
         </div>
@@ -1089,13 +1098,14 @@ unzip agent-harness-bootstrap.zip -d ~/.claude/skills/</code></pre></div>
           <div class="scroller scroller--code" tabindex="0" role="region" aria-label="更新コマンド"><pre><code>/plugin update harness-bootstrap@agent-harness-bootstrap   <span class="cmt"># スキル</span>
 /harness-bootstrap:harness-update                          <span class="cmt"># このリポジトリのハーネス</span></code></pre></div>
         </div>
-        <p>更新はコードを読み直し、記録済みの回答でスキャフォルダを再実行し、すべてのファイルを三つの状態のいずれかとして報告します。</p>
+        <p>更新はコードを読み直し、記録済みの回答でスキャフォルダを再実行し、すべてのファイルを状態ごとに報告します。</p>
         <dl class="states">
           <div><dt>ADDED</dt><dd>新しいスキル版で増えたもの。書き込まれます。</dd></div>
           <div><dt>KEPT</dt><dd>両側で同一。そのまま残ります。</dd></div>
           <div><dt>CONFLICT</dt><dd>あなたが編集したもの。そのまま残り、一件ずつ解消するキューに載ります。</dd></div>
+          <div><dt>RETIRED</dt><dd>配布されなくなったもの (旧グラフスキャナなど)。報告するだけで、削除はしません。</dd></div>
         </dl>
-        <p>無効化した制御は無効のまま残り、エージェントのスコープや <code>coding-standards.md</code> などの執筆済みの内容には、そのキューを通してしか触れません。</p>
+        <p>無効化した制御は無効のまま残り、エージェントのスコープや <code>coding-standards.md</code> などの執筆済みの内容には、そのキューを通してしか触れません。2.0 より前に作ったハーネスは、今ある席をすべて保ちます。レビュアー一席の構成に移すには <code style="white-space:nowrap">--prune team_pack</code> を使います。まずドライランで確認できます。</p>
       </div>
     </div>
   </section>
@@ -1141,7 +1151,7 @@ unzip agent-harness-bootstrap.zip -d ~/.claude/skills/</code></pre></div>
         </li>
       </ul>
 
-      <p class="note">どのコマンドも、レビュアーに書き込み権限を与えること、オーケストレーター以外の席に起動を許すこと、レビューゲートを外すことはしません。</p>
+      <p class="note">どのコマンドも、レビュアーに書き込み権限を与えること、席に起動の権限を与えること (持つのはチームパックのオーケストレーターだけ)、レビューゲートを外すことはしません。</p>
     </div>
   </section>
 

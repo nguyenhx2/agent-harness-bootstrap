@@ -27,7 +27,8 @@ the claim, mechanism first, and only then asks the visitor to install:
    the diff, capped spawns, and task state as one command.
 5. **The roster is sized to the purpose** - N2, the tailor, over five purpose presets.
 6. **Watch a request get stopped** - N3, the control route.
-7. **harness-view reads it back** - N5, what the scanner reads, the two shipped screenshots.
+7. **harness-view reads it back** - N5, what the scanner reads, what the app and the command line
+   do with it, the two shipped screenshots.
 8. **Install it** - plugin route first, zip second, the viewer last.
 9. **Run it** - the first run, day to day, and moving to a new version.
 10. **Change the harness, narrowly** - the eight post-bootstrap commands, one line each.
@@ -192,8 +193,8 @@ Five authored SVG diagrams, inline in the markup so CSS can reach their internal
   a change that reached the MR without passing the gate, which is the one thing this drawing must
   not say. Like N1 it is drawn twice: four lanes side by side from 56rem, and below that the lanes
   stacked between two rails, because four lanes across a phone shrink their labels past reading.
-- **N5, the viewer route** - `.claude/` on disk into `scan`, out to `serve`, `assess` and `watch`,
-  and back to disk through the one same-origin write-back door. It carries no picker, so it ships
+- **N5, the viewer route** - `.claude/` on disk into `scan`, out to the app, `assess` and `watch`,
+  and back to disk only on a click, by bare file name. It carries no picker, so it ships
   energized (`style="--on:1"`) like N2.
 
 Each net is `aria-hidden`; the accessible content is the picker plus the readout, which states in
