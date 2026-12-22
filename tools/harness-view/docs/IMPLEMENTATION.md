@@ -261,8 +261,8 @@ rebuilt; `write_cache` (temp file, rename, no fsync) for what can. Everything li
 | File | Writer | Holds | Rebuilt from |
 |---|---|---|---|
 | `config.json` | `write_atomic` | settings, per-repository preferences, opt-ins | not rebuildable |
-| `update/state.json` | `write_atomic` | last check time, ETag, pending or previous version | not rebuildable |
-| `update/staging/`, `update/previous/<version>/` | plain files | download in progress, rollback copy | - |
+| `update/state.json` | `write_atomic` | last check time, ETag, previous version and its digests, newest verified version, withdrawn versions | not rebuildable |
+| `update/update.lock` | system file lock | held while an update or a rollback runs | - |
 | `scan-cache/<root id>.json` | `write_cache` | per input file: size, time, parsed facts | the repository |
 | `layout/<root id>.json` | `write_cache` | dragged node positions | defaults |
 | `activity/<root id>.json` | `write_cache` | cursors and per-session summaries, no text | transcripts and state |
@@ -270,6 +270,11 @@ rebuilt; `write_cache` (temp file, rename, no fsync) for what can. Everything li
 | `scripts/<version>/` | plain files, hash-checked before each run | bundled skill scripts | the binary |
 | `ops-log/<root id>.jsonl` | append | one line per operation run | not rebuildable, not critical |
 | `harness-view.log` | append, size-capped | the log | - |
+
+Two folders of the updater live beside the executables instead, so an elevated update never
+installs a file a less privileged process could have written (ADR 0004, review note):
+`.hv-stage-<random>/` (the download and the unpacked files, removed afterwards) and
+`.hv-previous/<version>/` (the rollback copy).
 
 In the repository the app writes only what an operation the user confirmed writes. It does not
 write `.claude/state/harness-graph.json` on its own; that stays the job of `scan`, `watch` and the
