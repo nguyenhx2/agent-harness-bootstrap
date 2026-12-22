@@ -283,7 +283,7 @@ export component SkillsPage inherits Rectangle {
             if SkillsState.message != "": InfoBar {
                 stacked: root.stack;
                 severity: SkillsState.message-error ? "critical" : "success";
-                title: SkillsState.message-error ? @tr("Not installed") : @tr("Installed");
+                title: SkillsState.message-error ? @tr("Installation failed") : @tr("Installed");
                 message: SkillsState.message;
             }
             if SkillsState.has-plan: PlanPanel {

@@ -160,6 +160,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_message(txt(&v.message));
     g.set_id(s(&v.id));
     g.set_kind(s(&v.kind));
+    g.set_kind_label(txt(&v.kind_label));
     g.set_label(txt(&v.label));
     g.set_disabled(v.disabled);
     g.set_file(txt(&v.file));

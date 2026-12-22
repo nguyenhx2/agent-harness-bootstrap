@@ -111,9 +111,53 @@ pub fn unbroken_md(md: &str) -> String {
     out
 }
 
+/// `text` with each inline code span (`` `x` ``, as the rubric writes them) shown as quoted
+/// text: `「x」` in Japanese, `“x”` otherwise. A page that draws plain text would show the
+/// backticks themselves. An unclosed backtick is left as it is.
+pub fn code_quoted(text: &str, ja: bool) -> String {
+    let (open, close) = if ja { ('\u{300c}', '\u{300d}') } else { ('\u{201c}', '\u{201d}') };
+    let mut out = String::with_capacity(text.len() + 8);
+    let mut rest = text;
+    while let Some(k) = rest.find('`') {
+        let n = rest[k..].chars().take_while(|&c| c == '`').count();
+        let fence = &rest[k..k + n];
+        let body = &rest[k + n..];
+        // The closing fence: the same run of backticks, not part of a longer one.
+        let mut at = 0;
+        let end = loop {
+            match body[at..].find(fence) {
+                Some(f) => {
+                    let start = at + f;
+                    let run = body[start..].chars().take_while(|&c| c == '`').count();
+                    if run == n {
+                        break Some(start);
+                    }
+                    at = start + run;
+                }
+                None => break None,
+            }
+        };
+        out.push_str(&rest[..k]);
+        match end {
+            Some(e) => {
+                out.push(open);
+                out.push_str(body[..e].trim_matches(' '));
+                out.push(close);
+                rest = &body[e + n..];
+            }
+            None => {
+                out.push_str(fence);
+                rest = body;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{unbroken, unbroken_md};
+    use super::{code_quoted, unbroken, unbroken_md};
     use crate::markdown::escape;
 
     /// The ASCII hyphens left: each is a place a line may break.
@@ -168,5 +212,14 @@ mod tests {
         assert!(u.contains(&format!("[設{j}定]")), "{u}");
         assert!(u.contains("](docs/設定.md)"), "the link destination changed: {u}");
         assert!(u.contains(&format!("`エ{j}デ{j}ィ{j}タ{j}ー`")), "{u}");
+    }
+
+    #[test]
+    fn code_spans_show_as_quotes_in_the_page_language() {
+        assert_eq!(code_quoted("Add `status: Pending` to `x.md`.", false), "Add \u{201c}status: Pending\u{201d} to \u{201c}x.md\u{201d}.");
+        assert_eq!(code_quoted("`protect-harness` を導入", true), "\u{300c}protect-harness\u{300d} を導入");
+        assert_eq!(code_quoted("a `` b`c `` d", false), "a \u{201c}b`c\u{201d} d");
+        assert_eq!(code_quoted("no code here", true), "no code here");
+        assert_eq!(code_quoted("open ` only", false), "open ` only");
     }
 }

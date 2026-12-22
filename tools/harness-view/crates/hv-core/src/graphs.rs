@@ -19,6 +19,7 @@
 //! open. Both readers accept the older shapes the scanner accepts (`files` as a count, an edge as
 //! a `[from, to]` pair).
 
+use crate::i18n::trf;
 use crate::layout::{GraphInput, InEdge, InNode, fit_label};
 use crate::model::Graph;
 use serde_json::Value;
@@ -126,10 +127,10 @@ pub fn load(root: &Path, source: Source, harness_now: &str) -> Loaded {
         Err(_) => return empty(FileState::Missing),
     };
     if !meta.is_file() {
-        return empty(FileState::Broken(format!("{} is not a regular file", source.file())));
+        return empty(FileState::Broken(trf("{} is not a regular file", &[&source.file()])));
     }
     if meta.len() > MAX_BYTES {
-        return empty(FileState::Broken(format!("{} is larger than {MAX_BYTES} bytes", source.file())));
+        return empty(FileState::Broken(trf("{} is larger than {} bytes", &[&source.file(), &MAX_BYTES])));
     }
     let bytes = match std::fs::read(&path) {
         Ok(b) => b,
@@ -137,7 +138,7 @@ pub fn load(root: &Path, source: Source, harness_now: &str) -> Loaded {
     };
     let v: Value = match serde_json::from_slice(&bytes) {
         Ok(v) => v,
-        Err(e) => return empty(FileState::Broken(format!("{}: not JSON ({e})", source.file()))),
+        Err(e) => return empty(FileState::Broken(trf("{}: not JSON ({})", &[&source.file(), &e]))),
     };
     let input = match source {
         Source::Code => code_input(&v),
@@ -145,7 +146,7 @@ pub fn load(root: &Path, source: Source, harness_now: &str) -> Loaded {
         Source::Harness => harness_input(&v),
     };
     if input.nodes.is_empty() && !v.is_object() {
-        return empty(FileState::Broken(format!("{}: not a graph", source.file())));
+        return empty(FileState::Broken(trf("{}: not a graph", &[&source.file()])));
     }
     let written = meta.modified().ok();
     let state = match source {

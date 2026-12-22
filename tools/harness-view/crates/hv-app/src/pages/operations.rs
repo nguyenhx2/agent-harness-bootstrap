@@ -185,7 +185,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
             g.set_run_state(s(&r.state));
             g.set_run_label(txt(state_label(&r.state)));
             g.set_run_done(r.done);
-            let secs = format!("{:.1} s", r.elapsed_ms as f64 / 1000.0);
+            let secs = trf("{} s", &[&format!("{:.1}", r.elapsed_ms as f64 / 1000.0)]);
             g.set_run_summary(txt(match r.code {
                 Some(c) => trf("exit {}, {}", &[&c, &secs]),
                 None => secs,

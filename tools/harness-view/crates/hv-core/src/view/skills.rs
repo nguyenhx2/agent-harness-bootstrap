@@ -129,7 +129,8 @@ fn install_row(n: usize, i: &Install, app: &str) -> Row {
         tool: i.tool.label().to_string(),
         scope: scope_text(i.scope),
         path: i.path.display().to_string(),
-        version: i.version.clone().unwrap_or_else(|| tr("unknown")),
+        // No version: the status says so ("Version unknown"); the version column stays empty.
+        version: i.version.clone().unwrap_or_default(),
         status,
         status_text,
         action,

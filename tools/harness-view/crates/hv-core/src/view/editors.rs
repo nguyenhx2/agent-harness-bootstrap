@@ -355,11 +355,11 @@ pub fn diff(old: &str, new: &str, context: usize) -> Vec<DiffLine> {
 
 /// Read a file an editor opens, under the cap.
 fn read_capped(path: &Path) -> Result<String, String> {
-    let len = std::fs::metadata(path).map_err(|e| format!("could not read {}: {e}", path.display()))?.len();
+    let len = std::fs::metadata(path).map_err(|e| trf("could not read {}: {}", &[&path.display(), &e]))?.len();
     if len > EDIT_CAP {
         return Err(trf("This file is larger than the {} KB an editor opens.", &[&(EDIT_CAP / 1024)]));
     }
-    std::fs::read_to_string(path).map_err(|e| format!("could not read {}: {e}", path.display()))
+    std::fs::read_to_string(path).map_err(|e| trf("could not read {}: {}", &[&path.display(), &e]))
 }
 
 fn node<'a>(snap: &'a Snapshot, id: &str) -> Result<&'a Node, String> {
@@ -684,7 +684,7 @@ impl State {
                 if out.trim().is_empty() {
                     return Err(tr("refused: the command would be empty - disable it instead"));
                 }
-                crate::toggle::atomic_write(&self.path, &out).map_err(|e| format!("write failed: {e}"))?;
+                crate::toggle::atomic_write(&self.path, &out).map_err(|e| trf("write failed: {}", &[&e]))?;
                 Ok(trf("wrote {}", &[&self.view.file]))
             }
             Open::Roster => {
@@ -977,7 +977,7 @@ const AGENTS: &str = include_str!("../../../../tests/fixture/AGENTS.md");
 fn preset_steps(edited: bool) -> View {
     let mut st = State { original: DEPLOY.to_string(), parsed: Some(steps::parse(DEPLOY)), ..State::default() };
     st.view.open = Open::Steps;
-    st.view.title = "Steps of /deploy".into();
+    st.view.title = trf("Steps of /{}", &[&"deploy"]);
     st.view.file = ".claude/commands/deploy.md".into();
     if edited {
         if let Some(p) = st.parsed.as_mut() {
@@ -996,7 +996,7 @@ fn preset_roster() -> View {
     let front = crate::agentedit::read_frontmatter(APP_DEV).unwrap_or_default();
     let mut st = State { original: APP_DEV.to_string(), agent_front: front, ..State::default() };
     st.view.open = Open::Roster;
-    st.view.title = "Seat app-dev".into();
+    st.view.title = trf("Seat {}", &[&"app-dev"]);
     st.view.file = ".claude/agents/app-dev.md".into();
     let reference = crate::agentedit::seed_value().unwrap_or(Value::Null);
     let cc = reference.get("vendors").and_then(|v| v.get("claude-code")).cloned().unwrap_or(Value::Null);
@@ -1018,7 +1018,7 @@ fn preset_roster() -> View {
 fn preset_instruction() -> View {
     let mut st = State { original: AGENTS.to_string(), ..State::default() };
     st.view.open = Open::Instruction;
-    st.view.title = "Edit AGENTS.md".into();
+    st.view.title = trf("Edit {}", &[&"AGENTS.md"]);
     st.view.file = "AGENTS.md".into();
     st.view.text = AGENTS.replace("\r\n", "\n").replacen("# ", "# Contract: ", 1);
     st.refresh();
@@ -1030,7 +1030,7 @@ fn preset_reference() -> View {
     let vendors: Vec<String> = reference.get("vendors").and_then(Value::as_object).map(|m| m.keys().cloned().collect()).unwrap_or_default();
     let mut st = State { reference, ..State::default() };
     st.view.open = Open::Reference;
-    st.view.title = "Models and tools".into();
+    st.view.title = tr("Models and tools");
     st.view.file = ".claude/state/references.json".into();
     st.view.reference = ReferenceView {
         op: "upsert".into(),

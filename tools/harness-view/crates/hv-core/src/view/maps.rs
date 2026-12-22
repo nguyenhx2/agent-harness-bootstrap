@@ -398,7 +398,7 @@ impl PageView for Page {
             }),
             ("stale", || preset(Source::Code, generated_code_graph(36, 6), FileState::Stale("src/billing/invoice.ts".into()), &[])),
             ("broken", || {
-                preset(Source::Code, serde_json::Value::Null, FileState::Broken(".claude/state/code-graph.json: not JSON (EOF while parsing a value at line 1 column 0)".into()), &[])
+                preset(Source::Code, serde_json::Value::Null, FileState::Broken(trf("{}: not JSON ({})", &[&".claude/state/code-graph.json", &"EOF while parsing a value at line 1 column 0"])), &[])
             }),
             ("clustered", || preset(Source::Code, generated_code_graph(600, 12), FileState::Fresh, &[])),
             ("expanded", || preset(Source::Code, generated_code_graph(600, 12), FileState::Fresh, &["packages"])),

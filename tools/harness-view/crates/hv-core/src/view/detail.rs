@@ -10,6 +10,7 @@
 //! The file is read on the worker, once per selection and snapshot: the Harness page is rebuilt on
 //! every pan and zoom of the graph, and the cache keeps that from re-reading the disk each frame.
 
+use super::harness::{edge_label, kind_label, node_label};
 use super::{Env, PageView, Placeholder};
 use crate::i18n::{tr, trf};
 use crate::markdown::{self, LinkTarget};
@@ -68,7 +69,7 @@ pub struct Neighbour {
     pub id: String,
     pub label: String,
     pub kind: String,
-    /// The edge type, as the graph names it.
+    /// The edge type in the UI language.
     pub edge: String,
     /// True for an edge from the selected node, false for one into it.
     pub outgoing: bool,
@@ -104,6 +105,8 @@ pub struct View {
     pub message: String,
     pub id: String,
     pub kind: String,
+    /// The kind's name in the UI language.
+    pub kind_label: String,
     pub label: String,
     pub disabled: bool,
     /// The repository path shown, the node's file or a linked one; "" when the node has none.
@@ -135,7 +138,7 @@ fn meta_text(v: &Value) -> String {
 
 fn facts(n: &Node) -> Vec<Fact> {
     let mut out = vec![
-        Fact { label: tr("Kind"), value: n.kind.as_str().to_string(), mono: false },
+        Fact { label: tr("Kind"), value: kind_label(n.kind.as_str()), mono: false },
         Fact { label: tr("Id"), value: n.id.clone(), mono: true },
     ];
     if let Some(f) = &n.file {
@@ -168,11 +171,11 @@ fn neighbours(g: &Graph, id: &str) -> Vec<Neighbour> {
         };
         let (label, kind) = g
             .node(other)
-            .map(|n| (n.label.clone(), n.kind.as_str().to_string()))
+            .map(|n| (node_label(&n.id, &n.label), n.kind.as_str().to_string()))
             .unwrap_or_else(|| (other.clone(), String::new()));
         let edge = match &e.ty {
             crate::model::EdgeType::Other(s) => s.clone(),
-            t => format!("{t:?}").to_lowercase(),
+            t => edge_label(&format!("{t:?}").to_lowercase()),
         };
         out.push(Neighbour { id: other.clone(), label, kind, edge, outgoing });
     }
@@ -245,7 +248,8 @@ pub fn from_parts(g: &Graph, state: &State, p: Option<&Preview>) -> View {
         message: String::new(),
         id: n.id.clone(),
         kind: n.kind.as_str().to_string(),
-        label: n.label.clone(),
+        kind_label: kind_label(n.kind.as_str()),
+        label: node_label(&n.id, &n.label),
         disabled: n.disabled,
         file: state.file.clone().or_else(|| n.file.clone()).unwrap_or_default(),
         followed: state.file.is_some(),
