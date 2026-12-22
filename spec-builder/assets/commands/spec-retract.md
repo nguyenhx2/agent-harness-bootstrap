@@ -42,6 +42,9 @@ Procedure:
    retracted source defined are marked disputed in `docs/context/glossary.md`. Check
    traceability: `python .claude/scripts/docs-graph.py --check` - the orphan list it prints is the
    checklist of things the retraction orphaned. Then `python .claude/scripts/spec-check.py --write`: withdrawn FRs leave
-   the confirmation sheet and keep their entry in `index.json` with the new status.
+   the confirmation sheet and keep their entry in `index.json` with the new status. Before and after,
+`python .claude/scripts/spec-check.py --impact HEAD` lists what the change touched: every FR whose
+content moved, with the criteria, tasks and tests that cite it. That list is the blast radius's
+checklist; a task or test that recorded `FR-nn@<hash>` shows up as "spec changed since".
 6. **Report**: the blast radius, what converted vs corrected vs stayed, blocked tasks, orphans.
    Record in `docs/context/tool-changelog.md`.
