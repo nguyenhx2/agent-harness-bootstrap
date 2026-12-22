@@ -239,10 +239,12 @@ def case_apply_failure_rolls_back(t: pathlib.Path, script: pathlib.Path = SCAFFO
     scaffold = load_scaffold(script)
     target = t / "repo"
     write(target / "kept.md", "old\n")
+    write(target / "gone.md", "removed by this plan\n")
     write(target / "blocker", "a FILE where the plan needs a folder\n")
     before = snapshot(target)
     plan = [scaffold.Planned("new.md", target / "new.md", b"new\n", False),
             scaffold.Planned("kept.md", target / "kept.md", b"replaced\n", False),
+            scaffold.Planned("gone.md", target / "gone.md", None, False),
             scaffold.Planned("blocker/x.md", target / "blocker" / "x.md", b"x\n", False)]
     try:
         scaffold.apply_plan(plan, target)
@@ -358,12 +360,13 @@ import scaffold
 from pathlib import Path
 real = os.replace
 def fake(src, dst):
-    if Path(src).name == "new-0001":
+    if Path(src).name == "new-0002":
         os._exit(9)                      # killed mid-run: no except, no finally
     return real(src, dst)
 os.replace = fake
 target = Path(sys.argv[2])
 scaffold.apply_plan([scaffold.Planned("kept.md", target / "kept.md", b"replaced\\n", False),
+                     scaffold.Planned("gone.md", target / "gone.md", None, False),
                      scaffold.Planned("sub/new.md", target / "sub" / "new.md", b"new\\n", False)],
                     target)
 """
@@ -372,6 +375,7 @@ scaffold.apply_plan([scaffold.Planned("kept.md", target / "kept.md", b"replaced\
 def case_killed_run_is_recoverable(t: pathlib.Path, script: pathlib.Path = SCAFFOLD) -> str | None:
     target = t / "repo"
     write(target / "kept.md", "old\n")
+    write(target / "gone.md", "removed by the killed run\n")
     before = snapshot(target)
     killer = write(t / "kill.py", KILL)
     rc, out, err = run([str(killer), str(script.parent), str(target)])
