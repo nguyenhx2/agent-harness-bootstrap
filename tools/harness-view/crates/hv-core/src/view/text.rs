@@ -1,6 +1,8 @@
 //! Text on its way to the screen. Slint wraps at a hyphen as readily as at a space, so a name
 //! like `code-reviewer`, a model id like `claude-opus-5-6`, a date or a path could split in the
-//! middle. The maintainer's rule is to wrap between tokens, never inside one.
+//! middle. The maintainer's rule is to wrap between tokens, never inside one. Japanese has no
+//! spaces to wrap at, and Slint breaks it between any two characters, so a Japanese phrase is
+//! held together with word joiners (`super::cjk`).
 
 /// The text as it should be drawn: every hyphen that joins a token to what follows it becomes a
 /// non-breaking hyphen (U+2011, present in Segoe UI, Yu Gothic UI, Meiryo and Cascadia Mono),
@@ -8,9 +10,16 @@
 /// or at the end is left alone (a prose dash or a list bullet), and so is every other character:
 /// a long path can still break after a `/`.
 ///
+/// Japanese in the text gets the phrase rule of `super::cjk::join`: a katakana word, a kanji
+/// compound or a number with its counter never splits, and a line breaks between phrases.
+///
 /// For display only. An id, a key, a value sent back to hv-core or the text of an editable field
 /// keeps its ASCII hyphens.
 pub fn unbroken(text: &str) -> String {
+    super::cjk::join(&hyphens_held(text))
+}
+
+fn hyphens_held(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 4);
     let mut it = text.chars().peekable();
     while let Some(c) = it.next() {
@@ -32,19 +41,35 @@ pub fn unbroken_md(md: &str) -> String {
     let c: Vec<char> = md.chars().collect();
     let joins = |k: usize| c.get(k).is_some_and(|n| !n.is_whitespace());
     let mut out = String::with_capacity(md.len() + 4);
+    // Text waiting for the Japanese phrase pass. Every boundary it is flushed at (a backtick, a
+    // link's `](`) is ASCII punctuation, where the pass would join nothing anyway.
+    let mut text = String::new();
+    let flush = |out: &mut String, text: &mut String| {
+        out.push_str(&super::cjk::join(text));
+        text.clear();
+    };
     let mut i = 0;
     while i < c.len() {
         match c[i] {
             '\\' if i + 1 < c.len() => {
                 if c[i + 1] == '-' && joins(i + 2) {
-                    out.push('\u{2011}');
+                    text.push('\u{2011}');
                 } else {
-                    out.push(c[i]);
-                    out.push(c[i + 1]);
+                    text.push(c[i]);
+                    text.push(c[i + 1]);
                 }
                 i += 2;
             }
+            // A bare `](` closes a link's text (a text bracket is escaped): its destination is
+            // copied exactly, up to the `)` that ends it (`markdown` percent-encodes any other).
+            ']' if c.get(i + 1) == Some(&'(') => {
+                flush(&mut out, &mut text);
+                let end = c[i..].iter().position(|&x| x == ')').map_or(c.len(), |k| i + k + 1);
+                out.extend(&c[i..end]);
+                i = end;
+            }
             '`' => {
+                flush(&mut out, &mut text);
                 // A code span: a fence of n backticks, its text, the same fence.
                 let n = c[i..].iter().take_while(|&&x| x == '`').count();
                 let body = i + n;
@@ -77,11 +102,12 @@ pub fn unbroken_md(md: &str) -> String {
                 }
             }
             ch => {
-                out.push(ch);
+                text.push(ch);
                 i += 1;
             }
         }
     }
+    flush(&mut out, &mut text);
     out
 }
 
@@ -113,7 +139,7 @@ mod tests {
         assert_eq!(unbroken("- item"), "- item");
         assert_eq!(unbroken("ends with x-"), "ends with x-");
         assert_eq!(unbroken("`code-reviewer` - x-"), "`code\u{2011}reviewer` - x-");
-        assert_eq!(unbroken("日本語-テスト"), "日本語\u{2011}テスト");
+        assert_eq!(unbroken("日本語-テスト").replace('\u{2060}', ""), "日本語\u{2011}テスト");
         assert_eq!(unbroken(""), "");
     }
 
@@ -129,5 +155,18 @@ mod tests {
         assert!(u.contains("\\- end"), "{u}");
         // A literal backslash before a hyphen is still a backslash.
         assert_eq!(unbroken_md(&escape("a\\-b")), "a\\\\\u{2011}b");
+    }
+
+    #[test]
+    fn japanese_phrases_are_held_in_text_and_markdown_but_never_in_a_link_destination() {
+        let j = '\u{2060}';
+        assert_eq!(unbroken("ファイル"), format!("フ{j}ァ{j}イ{j}ル"));
+        assert_eq!(unbroken("code-reviewer"), "code\u{2011}reviewer", "ASCII gets no joiner");
+        let md = format!("{} [{}](docs/設定.md) `エディター`", escape("設定を開く"), escape("設定"));
+        let u = unbroken_md(&md);
+        assert!(u.starts_with(&format!("設{j}定{j}を開{j}く")), "{u}");
+        assert!(u.contains(&format!("[設{j}定]")), "{u}");
+        assert!(u.contains("](docs/設定.md)"), "the link destination changed: {u}");
+        assert!(u.contains(&format!("`エ{j}デ{j}ィ{j}タ{j}ー`")), "{u}");
     }
 }

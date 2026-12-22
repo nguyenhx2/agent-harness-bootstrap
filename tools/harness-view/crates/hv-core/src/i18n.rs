@@ -146,7 +146,9 @@ fn system_locale() -> String {
     "en".into()
 }
 
-/// msgid -> msgstr of a .po file (singular entries; fuzzy and empty ones are left out).
+/// msgid -> msgstr of a .po file (singular entries; fuzzy and empty ones are left out). Each
+/// translation gets the Japanese phrase pass (`view::cjk::join`), the same one `hv-app`'s build
+/// script applies to the catalogue it bundles, so text from `tr` and from `@tr` wraps alike.
 fn parse_po(po: &str) -> HashMap<String, String> {
     let mut map = HashMap::new();
     let (mut id, mut text) = (String::new(), String::new());
@@ -155,7 +157,7 @@ fn parse_po(po: &str) -> HashMap<String, String> {
     let mut fuzzy = false;
     let mut flush = |id: &mut String, text: &mut String, fuzzy: &mut bool| {
         if !id.is_empty() && !text.is_empty() && !*fuzzy {
-            map.insert(std::mem::take(id), std::mem::take(text));
+            map.insert(std::mem::take(id), crate::view::cjk::join(text));
         }
         id.clear();
         text.clear();
@@ -224,11 +226,21 @@ mod tests {
     #[test]
     fn reads_po_entries() {
         let po = "msgid \"\"\nmsgstr \"Content-Type: text/plain\\n\"\n\n#: x\nmsgid \"Open\"\nmsgstr \"\u{958b}\u{304f}\"\n\nmsgid \"Two \"\n\"lines\"\nmsgstr \"\"\n\"\u{4e8c}\u{884c}\"\n\n#, fuzzy\nmsgid \"Old\"\nmsgstr \"\u{53e4}\"\n";
-        let m = parse_po(po);
+        let m: HashMap<String, String> = parse_po(po).into_iter().map(|(k, v)| (k, v.replace('\u{2060}', ""))).collect();
         assert_eq!(m.get("Open").map(String::as_str), Some("\u{958b}\u{304f}"));
         assert_eq!(m.get("Two lines").map(String::as_str), Some("\u{4e8c}\u{884c}"));
         assert!(!m.contains_key("Old"));
         assert!(!m.contains_key(""));
+    }
+
+    #[test]
+    fn a_translation_wraps_between_phrases_only() {
+        let po = "msgid \"Open the file\"\nmsgstr \"\u{30d5}\u{30a1}\u{30a4}\u{30eb}\u{3092}\u{958b}\u{304f}\"\n";
+        let j = '\u{2060}';
+        assert_eq!(
+            parse_po(po).get("Open the file").map(String::as_str),
+            Some(format!("\u{30d5}{j}\u{30a1}{j}\u{30a4}{j}\u{30eb}{j}\u{3092}\u{958b}{j}\u{304f}").as_str())
+        );
     }
 
     #[test]

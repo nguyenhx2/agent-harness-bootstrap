@@ -13,6 +13,7 @@ use crate::snapshot::Snapshot;
 use std::sync::Arc;
 
 pub mod about;
+pub mod cjk;
 pub mod activity;
 pub mod assess;
 pub mod detail;
