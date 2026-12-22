@@ -47,7 +47,7 @@ reads its prices and model ids from one file.
 
 ### Changed
 
-- **Leaner session start.** A default scaffold went from ~8,421 tokens in v1.23.0 to
+- **A smaller opening context.** A default scaffold went from ~8,421 tokens in v1.23.0 to
   ~6,371 now (-24%), because each rule has one home, the hooks README is split from its
   reference and command and agent descriptions are trimmed. A first source touch adds ~13,100
   tokens of path-scoped rules, loaded only then. The read-path figures moved with it (-32%, 158,516 bytes).
