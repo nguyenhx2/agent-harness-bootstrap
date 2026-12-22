@@ -150,9 +150,8 @@ fn scalar(v: Option<&Json>) -> Option<String> {
 impl HarnessDigest {
     pub fn from_snapshot(snap: &Snapshot) -> HarnessDigest {
         let root = snap.root.as_path();
-        let shown = snap.root.display().to_string();
         let mut d = HarnessDigest {
-            root: slashes(shown.strip_prefix(r"\\?\").unwrap_or(&shown)),
+            root: slashes(&crate::paths::shown(root)),
             name: root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
             generation: snap.generation,
             ..HarnessDigest::default()

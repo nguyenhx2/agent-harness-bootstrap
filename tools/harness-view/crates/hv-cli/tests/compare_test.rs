@@ -54,6 +54,18 @@ fn a_folder_that_cannot_be_scanned_exits_1_and_wrong_arguments_exit_2() {
     let (code, out, err) = run(&[&a, &sb.home]);
     assert_eq!((code, out.as_str()), (1, ""));
     assert!(err.contains("has no .claude/ folder"), "{err}");
+    assert!(!err.contains(r"\\?\"), "the verbatim prefix is shown: {err}");
+    // `scan` and `assess` say it too, and so does a folder given in its verbatim form.
+    let real = sb.home.canonicalize().unwrap();
+    for command in ["scan", "assess", "watch"] {
+        let out = Command::new(env!("CARGO_BIN_EXE_harness-view")).arg(command).arg(&real).output().unwrap();
+        let err = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(err.contains("has no .claude/") && !err.contains(r"\\?\"), "{command}: {err}");
+    }
+    let (_, out, _) = run(&[&a.canonicalize().unwrap(), &a]);
+    assert!(out.contains("differences: 0\n") && !out.contains("?"), "{out}");
+    let (_, _, err) = run(&[&a, &real.join("nowhere")]);
+    assert!(err.contains("nowhere") && !err.contains(r"\\?\"), "{err}");
     for args in [vec![a.as_path()], vec![&a, &a, &a], vec![&a, &a, Path::new("--lang")]] {
         let (code, out, err) = run(&args);
         assert_eq!((code, out.as_str()), (2, ""), "{args:?}");

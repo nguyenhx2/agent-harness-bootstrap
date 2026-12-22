@@ -43,15 +43,15 @@ fn digest(b: &[u8]) -> String {
 /// Write every bundled file whose copy on disk is missing or differs. Returns the folder.
 pub fn ensure() -> Result<PathBuf, String> {
     let d = dir();
-    fs::create_dir_all(&d).map_err(|e| format!("could not create {}: {e}", d.display()))?;
+    fs::create_dir_all(&d).map_err(|e| format!("could not create {}: {e}", crate::paths::shown(&d)))?;
     for (name, bytes) in FILES {
         let p = d.join(name);
         if fs::read(&p).ok().is_some_and(|on| digest(&on) == digest(bytes)) {
             continue;
         }
         let tmp = d.join(format!(".{name}.tmp"));
-        fs::write(&tmp, bytes).map_err(|e| format!("could not write {}: {e}", tmp.display()))?;
-        fs::rename(&tmp, &p).map_err(|e| format!("could not place {}: {e}", p.display()))?;
+        fs::write(&tmp, bytes).map_err(|e| format!("could not write {}: {e}", crate::paths::shown(&tmp)))?;
+        fs::rename(&tmp, &p).map_err(|e| format!("could not place {}: {e}", crate::paths::shown(&p)))?;
     }
     Ok(d)
 }
@@ -63,7 +63,7 @@ pub fn verify(d: &std::path::Path) -> Result<(), String> {
         if digest(&on) != digest(bytes) {
             return Err(format!(
                 "refused: the bundled {name} in {} is not the one this app shipped; nothing was run",
-                d.display()
+                crate::paths::shown(&d)
             ));
         }
     }

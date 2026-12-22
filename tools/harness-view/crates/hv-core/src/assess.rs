@@ -1263,9 +1263,7 @@ pub fn assess_cached(fx: &crate::scan::Files, graph: &Value, purpose_override: O
     let na = not_applicable(&c);
     let skipped: Vec<&str> = rubric::RULES.iter().filter(|r| !applies(r, &purposes)).map(|r| r.id).collect();
 
-    // Without the strip a canonicalized Windows path printed as `//?/D:/...`.
-    let shown = root.display().to_string();
-    let root_text = shown.strip_prefix(r"\\?\").unwrap_or(&shown).replace('\\', "/");
+    let root_text = crate::paths::shown(root).replace('\\', "/");
     json!({
         "version": 1,
         "root": root_text,
@@ -1293,8 +1291,8 @@ pub fn assess_cli(root: &Path, o: &CliOpts) -> Result<i32, String> {
     let mut a = assess_with(root, &graph, o.purposes.clone());
     let since = match &o.since {
         Some(p) => {
-            let t = fs::read_to_string(p).map_err(|e| format!("--since {}: {e}", p.display()))?;
-            let prev: Value = serde_json::from_str(&t).map_err(|e| format!("--since {}: {e}", p.display()))?;
+            let t = fs::read_to_string(p).map_err(|e| format!("--since {}: {e}", crate::paths::shown(p)))?;
+            let prev: Value = serde_json::from_str(&t).map_err(|e| format!("--since {}: {e}", crate::paths::shown(p)))?;
             Some(diff(&prev, &a))
         }
         None => None,

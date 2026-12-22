@@ -196,7 +196,7 @@ fn source(s: &Source) -> SourceView {
     let Some(folder) = &s.folder else { return SourceView::default() };
     let mut v = SourceView {
         name: folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
-        folder: folder.display().to_string(),
+        folder: crate::paths::shown(folder),
         status: SourceStatus::Loading,
         score: None,
     };

@@ -43,7 +43,7 @@ fn usage() -> ! {
 fn open_app() -> i32 {
     let app = hv_core::paths::exe_dir().unwrap_or_default().join(format!("harness-view-app{}", std::env::consts::EXE_SUFFIX));
     let Err(e) = std::process::Command::new(&app).spawn() else { return 0 };
-    eprintln!("harness-view: this is the command line program. The window is harness-view-app, which could not be started: {}: {e}", app.display());
+    eprintln!("harness-view: this is the command line program. The window is harness-view-app, which could not be started: {}: {e}", hv_core::paths::shown(&app));
     eprintln!("Press Enter to close.");
     let _ = std::io::stdin().read_line(&mut String::new());
     2
@@ -139,7 +139,7 @@ fn main() {
     if needs_harness && !path.join(".claude").is_dir() {
         eprintln!(
             "harness-view: {} has no .claude/ directory - point it at a repo that ran harness-bootstrap",
-            path.display()
+            hv_core::paths::shown(&path)
         );
         exit(1);
     }

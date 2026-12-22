@@ -128,7 +128,7 @@ fn install_row(n: usize, i: &Install, app: &str) -> Row {
         skill: i.skill.clone(),
         tool: i.tool.label().to_string(),
         scope: scope_text(i.scope),
-        path: i.path.display().to_string(),
+        path: crate::paths::shown(&i.path),
         // No version: the status says so ("Version unknown"); the version column stays empty.
         version: i.version.clone().unwrap_or_default(),
         status,
@@ -144,7 +144,7 @@ fn target_row(n: usize, t: &Target, app: &str) -> Row {
         skill: t.skill.clone(),
         tool: t.tool.label().to_string(),
         scope: scope_text(t.scope),
-        path: t.path.display().to_string(),
+        path: crate::paths::shown(&t.path),
         version: String::new(),
         status: Status::Unknown,
         status_text: tr("Not installed"),
@@ -176,7 +176,7 @@ fn plan_view(p: &Plan) -> PlanView {
     };
     PlanView {
         title: trf("Install {} {}", &[&p.skill, &p.version]),
-        dir: p.dir.display().to_string(),
+        dir: crate::paths::shown(&p.dir),
         summary,
         files,
         kept: p.kept.clone(),
