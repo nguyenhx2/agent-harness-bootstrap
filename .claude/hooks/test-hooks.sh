@@ -84,7 +84,7 @@ run "an edit with no import in it" 0 "$STDLIB" \
 run "a SHIPPED ASSET, template for another project" 0 "$STDLIB" \
   "$(edit_payload Edit "$ROOT/harness-bootstrap/assets/scripts/x.py" 'import requests')"
 run "a vendored file under node_modules" 0 "$STDLIB" \
-  "$(edit_payload Edit "$ROOT/scripts/capture/node_modules/a/b.py" 'import requests')"
+  "$(edit_payload Edit "$ROOT/site/node_modules/a/b.py" 'import requests')"
 run "a file that is not Python" 0 "$STDLIB" \
   "$(edit_payload Edit "$ROOT/scripts/notes.md" 'import requests')"
 

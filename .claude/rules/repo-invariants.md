@@ -44,12 +44,16 @@ Not in `harness-graph.json`, not in `references.json`, not in `RENDERED.json`, n
 `CAPTURED.json`. These files are prompt-cache prefix content and they are committed: one volatile
 byte cold-misses the cache on every future run and makes every diff noise.
 
-## 5. Scanned repository text never reaches `innerHTML`
+## 5. Scanned repository text never becomes markup or code
 
-`tools/harness-view` renders another repository's file contents into a page. Everything from disk
-goes through `createElement` + `textContent`. Links are limited to `https?://`. Grep before
-believing this still holds - and grep only tells the truth if the file is text, which is why a raw
-control byte in a source file is treated as a defect (`scripts/check_js.py`).
+`tools/harness-view` shows another repository's file contents in a window. Everything from disk
+reaches Slint only as a plain string property (a `Text` value) or through
+`StyledText::from_markdown`; it is never used as a translation format string and never becomes
+Slint source. No HTML is built from it anywhere: the 1.x browser page (`innerHTML`, `createElement`
+and `textContent`) was removed with `serve` in 2.0.0. A link opens only when it is `https?://` or a
+file inside the repository root. Grep before believing this still holds - and grep only tells the
+truth if the file is text, which is why a raw control byte in a source file is treated as a defect
+(`scripts/check_js.py` checks the JavaScript that remains).
 
 ## 6. Two skills, one version
 

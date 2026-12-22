@@ -40,7 +40,6 @@ sha2 = "0.11.3"
 slint = { version = "=1.19.1", features = ["unstable-winit-030"] }
 slint-build = "=1.19.1"
 tar = { version = "0.4.46", default-features = false }
-tiny_http = "0.12"
 unicode-width = "0.2.3"
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Storage_FileSystem", "Win32_System_Console"] }

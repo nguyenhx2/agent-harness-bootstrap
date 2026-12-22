@@ -275,7 +275,8 @@ def validate(root: pathlib.Path, required: str | None) -> tuple[list[str], dict[
 
     # The harness-view UI screenshots burn the running binary's version into their
     # footer pixels, where no text gate can see it: the shipped assess screenshot read
-    # v1.12.0 for two releases while the release page said v1.14.0. The retake script
+    # v1.12.0 for two releases while the release page said v1.14.0. The retake
+    # (HV_DEV_SNAPSHOT in a debug build of the app)
     # records what it captured in docs/assets/CAPTURED.json; a release whose screenshots
     # were captured by any other version ships a picture of the wrong product.
     cap = root / "docs" / "assets" / "CAPTURED.json"
@@ -285,7 +286,7 @@ def validate(root: pathlib.Path, required: str | None) -> tuple[list[str], dict[
         if required and cap_v and cap_v != required:
             errs.append(f"docs/assets/CAPTURED.json: the UI screenshots were captured from "
                         f"v{cap_v}, the release is {required} - retake them "
-                        "(scripts/capture/capture-screens.mjs) so the footer in the "
+                        "(the app: HV_DEV_SNAPSHOT=<file.png>, ADR 0009) so the footer in the "
                         "pixels matches the release")
     elif required:
         errs.append("docs/assets/CAPTURED.json is missing - the UI screenshots have no "

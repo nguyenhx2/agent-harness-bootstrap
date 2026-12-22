@@ -84,7 +84,7 @@ npx skills add nguyenhx2/agent-harness-bootstrap --skill harness-bootstrap --ski
 から使っているプラットフォーム用の `harness-view` を入手して実行します。
 
 ```text
-harness-view serve .     # ライブのグラフと Assess タブ (http://127.0.0.1:7420/)
+harness-view-app .       # ライブのグラフと Assess ページを、デスクトップのウィンドウで
 harness-view assess .    # 同じ採点をターミナルで: 指摘ごとにルール、ファイルと行、直し方
 ```
 
@@ -205,7 +205,7 @@ Codex、Cursor、VS Code、Copilot、Kiro は [`docs/PLUGIN.ja.md`](docs/PLUGIN.
 
 ### 7. 「出来上がったハーネスは確認しきれず、直すのも遅い。採点基準も曖昧」
 
-`harness-view assess` は素朴なルールエンジンで、ブラウザのタブと CI は同じエンジンを使います。
+`harness-view assess` は素朴なルールエンジンで、アプリの Assess ページと CI は同じエンジンを使います。
 
 - **優先順位付きの作業リスト。** 指摘をルールごとにまとめ、重み x 件数 / 手間 の順に並べる。各カードは、そのルールを片付けたら全体スコアがいくつになるかを示す。
 - **ワンクリック修正。** 安全な場合だけ (モデルの固定、effort の設定、レビュアーから書き込みツールを外す)。エージェントエディタが受け付ける編集に限って提示される。

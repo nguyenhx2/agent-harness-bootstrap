@@ -1,5 +1,5 @@
 //! harness-view: deterministic analyzer for a repo bootstrapped with the
-//! harness-bootstrap skill. Subcommands: scan, serve, watch. No AI involved;
+//! harness-bootstrap skill. Subcommands: scan, watch, assess, rubric, update. No AI involved;
 //! it only reads files and reports relationships.
 
 // No `unwrap()` outside tests: repository text reaches almost every function
@@ -11,7 +11,6 @@
 // behaviour, kept out of the edition commit so pending fixes to those files merge cleanly.
 #![allow(clippy::collapsible_if)]
 
-use harness_view::serve;
 use hv_core::{assess, rubric, scan, watch, VERSION};
 use std::path::PathBuf;
 use std::process::exit;
@@ -23,7 +22,6 @@ fn usage() -> ! {
         "harness-view {VERSION}\n\
          usage:\n  \
          harness-view scan  [path] [-o out.json]   write .claude/state/harness-graph.json\n  \
-         harness-view serve [path] [--port 7420]   local web UI (Flow + Graph views, toggles)\n  \
          harness-view watch [path]                 rebuild the graph when a scanner input changes\n  \
          harness-view assess [path] [--json] [--lang ja] [--since prev.json] [--purpose code,docs]\n  \
                                                    score the harness; exit 1 on a high finding\n  \
@@ -32,8 +30,7 @@ fn usage() -> ! {
                                                    check for, install or undo a verified update\n  \
          harness-view --version                    print the version\n\
          \n\
-         Run with no arguments (or double-click the executable) to serve the\n\
-         current directory and open it in a browser."
+         The window is harness-view-app; `serve` was removed in 2.0.0."
     );
     exit(2)
 }
@@ -54,33 +51,26 @@ fn main() {
         exit(update_cmd::run(&args[1..]));
     }
 
-    // Double-click case: a GUI launch passes no arguments and the console window
-    // closes the instant the process exits, so a bare usage error would flash and
-    // vanish. Serving the current directory is the useful default, and it keeps
-    // the window alive with the URL printed in it.
-    let launched_bare = args.is_empty();
-    let cmd = if launched_bare { String::from("serve") } else { args[0].clone() };
-    let cmd = &cmd;
+    // ADR 0008: `serve` and a bare launch used to start a web server. Neither starts anything
+    // now, and a removed command that fell through to the generic usage text would read as a
+    // broken install, so both say what happened and where to go instead.
+    if args.is_empty() || args[0] == "serve" {
+        eprintln!("harness-view: `serve` was removed in 2.0.0 - start harness-view-app instead");
+        exit(2);
+    }
+    let cmd = &args[0];
     let mut path = PathBuf::from(".");
     let mut out: Option<PathBuf> = None;
-    let mut port: u16 = 7420;
-    let mut json_out = false;
+        let mut json_out = false;
     let mut ja = false;
     let mut since: Option<PathBuf> = None;
     let mut purpose: Option<Vec<String>> = None;
-    let mut i = if launched_bare { 0 } else { 1 };
+    let mut i = 1;
     while i < args.len() {
         match args[i].as_str() {
             "-o" | "--out" => {
                 i += 1;
                 out = args.get(i).map(PathBuf::from);
-            }
-            "--port" => {
-                i += 1;
-                port = args
-                    .get(i)
-                    .and_then(|p| p.parse().ok())
-                    .unwrap_or_else(|| usage());
             }
             "--json" => json_out = true,
             "--lang" => {
@@ -113,19 +103,13 @@ fn main() {
         return;
     }
     let path = path.canonicalize().unwrap_or(path);
-    // The .claude/ precondition belongs to the commands that ACT on one named
-    // path, not to the one that opens a window.
+    // The .claude/ precondition belongs to the commands that ACT on one named path.
     //
     // scan writes a graph file, assess prints a score, watch rebuilds on change:
     // each answers a question about the path it was given, and the honest answer
     // to "analyse this directory that has no harness" is a refusal. A graph file
     // full of nothing, or a score computed from nothing, is worse than an error
     // because it looks like a result.
-    //
-    // serve answers nothing on its own. It is a window, and the folder it looks
-    // at is chosen in the UI, so where the executable happens to sit must not
-    // decide whether it runs at all - a double-clicked binary in Downloads used
-    // to print this line and close, which is the same as not starting.
     let needs_harness = matches!(cmd.as_str(), "scan" | "assess" | "watch");
     if needs_harness && !path.join(".claude").is_dir() {
         eprintln!(
@@ -146,32 +130,6 @@ fn main() {
             Ok(code) => std::process::exit(code),
             Err(e) => { eprintln!("harness-view: {e}"); std::process::exit(2); }
         },
-        "serve" => {
-            // Bind BEFORE opening the browser. The port asked for is not always the port bound -
-            // a reserved or busy port falls back to the next candidate - and opening the browser
-            // first pointed it at a URL nothing was ever going to answer.
-            match serve::bind(port) {
-                Ok((server, bound)) => {
-                    if launched_bare {
-                        open_browser(bound);
-                    }
-                    if let Err(e) = serve::serve_with(server, bound, path) {
-                        eprintln!("harness-view: serve failed: {e}");
-                        if launched_bare {
-                            pause("Press Enter to close");
-                        }
-                        exit(1);
-                    }
-                }
-                Err(e) => {
-                    eprintln!("harness-view: serve failed: {e}");
-                    if launched_bare {
-                        pause("Press Enter to close");
-                    }
-                    exit(1);
-                }
-            }
-        }
         "watch" => {
             if let Err(e) = watch::watch(path) {
                 eprintln!("harness-view: watch failed: {e}");
@@ -180,26 +138,4 @@ fn main() {
         }
         _ => usage(),
     }
-}
-
-
-/// Hand the URL to the desktop's default handler. Best effort by design: if it
-/// fails the server is still up and the URL is on screen, so the launch is not
-/// worse than not trying.
-fn open_browser(port: u16) {
-    let url = format!("http://127.0.0.1:{port}/");
-    let _ = if cfg!(windows) {
-        std::process::Command::new("cmd").args(["/C", "start", "", &url]).spawn()
-    } else if cfg!(target_os = "macos") {
-        std::process::Command::new("open").arg(&url).spawn()
-    } else {
-        std::process::Command::new("xdg-open").arg(&url).spawn()
-    };
-}
-
-/// Keep a double-clicked console window open long enough to read the error.
-fn pause(msg: &str) {
-    eprintln!("{msg}");
-    let mut s = String::new();
-    let _ = std::io::stdin().read_line(&mut s);
 }

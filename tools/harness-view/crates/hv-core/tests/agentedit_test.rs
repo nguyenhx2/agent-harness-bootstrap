@@ -9,7 +9,7 @@
 
 use hv_core::agentedit;
 use serde_json::{json, Map, Value};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 fn tmp(name: &str) -> PathBuf {
     let p = std::env::temp_dir().join(format!("hv-agentedit-{name}"));
@@ -515,112 +515,6 @@ fn bad_reference_requests_are_refused() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// The pure JS half of the editor, run for real under node - the same
-/// arrangement steps_test.rs uses, and for the same reason: a Rust
-/// reimplementation would only prove that two implementations agree, and the one
-/// that ships would be the untested one. Node is optional here as everywhere
-/// else in this crate.
-#[test]
-fn the_javascript_editor_logic_runs_under_node() {
-    if std::process::Command::new("node").arg("--version").output().is_err() {
-        eprintln!("skipping: node is not on PATH");
-        return;
-    }
-    let module = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../hv-cli/src/ui-agent.js")
-        .to_string_lossy()
-        .replace('\\', "/");
-    let src = format!(
-        r#"
-const assert = require("assert");
-const ed = require("{module}");
-
-const reference = {{ vendors: {{
-  "claude-code": {{ label: "Claude Code", efforts: ["low","high"],
-    models: [{{id:"opus",label:"Opus",verified:true}},{{id:"sonnet",label:"Sonnet",verified:true}}],
-    tools: [{{name:"Read",desc:"reads",category:"read",permission:"no",verified:true}},
-            {{name:"Bash",desc:"runs",category:"execute",permission:"yes",verified:true}},
-            {{name:"Agent",desc:"spawns",category:"agent",permission:"no",verified:true}}] }},
-  "zai-glm": {{ label: "Z.AI", efforts: [],
-    models: [{{id:"glm-4.5-air",label:"Air",verified:false}}], tools: [] }},
-}} }};
-
-// the frontmatter string the graph carries becomes a list, in file order
-assert.deepStrictEqual(ed.agentToolList("Read, Grep, Bash"), ["Read","Grep","Bash"]);
-assert.deepStrictEqual(ed.agentToolList(["Read","Grep"]), ["Read","Grep"]);
-assert.deepStrictEqual(ed.agentToolList(""), []);
-
-// the vendor is inferred from the model the file names
-assert.strictEqual(ed.agentGuessVendor(reference, "sonnet"), "claude-code");
-assert.strictEqual(ed.agentGuessVendor(reference, "glm-4.5-air"), "zai-glm");
-assert.strictEqual(ed.agentGuessVendor(reference, "who-knows", "zai-glm"), "zai-glm");
-assert.strictEqual(ed.agentGuessVendor(reference, "who-knows"), "claude-code");
-
-const node = {{ id: "agent:qa-test", file: ".claude/agents/qa-test.md", meta: {{
-  model: "sonnet", effort: "high", tools: "Bash, Read, Mystery", description: "d" }} }};
-const m = ed.agentEditorModel(node, reference, "");
-assert.strictEqual(m.vendor, "claude-code");
-assert.strictEqual(m.hasEfforts, true);
-// every tool row carries what the user asked to see
-assert.strictEqual(m.tools[0].desc, "reads");
-assert.strictEqual(m.tools[1].category, "execute");
-assert.strictEqual(m.tools[1].permission, "yes");
-// ticked exactly what the file named, and nothing else
-assert.deepStrictEqual(m.tools.filter(t => t.checked).map(t => t.name), ["Read","Bash"]);
-// a tool the reference has never heard of is kept, not silently stripped
-assert.deepStrictEqual(m.strangers, ["Mystery"]);
-// a vendor with no efforts does not offer the field
-assert.strictEqual(ed.agentEditorModel(
-  {{ id: "agent:x", meta: {{ model: "glm-4.5-air" }} }}, reference, "").hasEfforts, false);
-
-// A vendor the user PICKED wins over the vendor the model implies. This is the
-// live bug the fourth argument exists for: without it the picker moved to Z.AI
-// while the catalogue underneath stayed Claude Code's, because the file still
-// said `model: sonnet` and inference quietly won.
-const forced = ed.agentEditorModel(node, reference, "", "zai-glm");
-assert.strictEqual(forced.vendor, "zai-glm");
-assert.strictEqual(forced.hasEfforts, false);
-assert.deepStrictEqual(forced.models.map(m => m.id), ["glm-4.5-air"]);
-// and the seat's own tools are still carried, as strangers, not dropped
-assert.deepStrictEqual(forced.strangers, ["Bash","Read","Mystery"]);
-// a forced vendor that is not in the reference falls back to inference rather
-// than to an empty catalogue
-assert.strictEqual(ed.agentEditorModel(node, reference, "", "no-such-vendor").vendor, "claude-code");
-
-// order: what was there stays where it was, new picks append in catalogue order
-assert.deepStrictEqual(
-  ed.agentToolSelection(["Bash","Read"], ["Read","Bash","Agent"], ["Read","Bash","Agent"]),
-  ["Bash","Read","Agent"]);
-// unticking removes only what was unticked
-assert.deepStrictEqual(
-  ed.agentToolSelection(["Bash","Read"], ["Bash"], ["Read","Bash"]), ["Bash"]);
-
-// only changed keys are sent
-const before = {{ model: "sonnet", effort: "high", description: "d", tools: ["Read"] }};
-assert.deepStrictEqual(
-  ed.agentChangedKeys(before, {{ model: "opus", effort: "high", description: "d", tools: ["Read"] }}),
-  {{ model: "opus" }});
-assert.deepStrictEqual(ed.agentChangedKeys(before, before), {{}});
-
-// an unverified entry is marked, and a seed entry says nothing
-assert.deepStrictEqual(ed.agentProvenance({{ verified: false }}), ["unverified"]);
-assert.deepStrictEqual(ed.agentProvenance({{ verified: true }}), []);
-assert.deepStrictEqual(ed.agentProvenance({{ verified: false, custom: true }}), ["added here","unverified"]);
-console.log("ok");
-"#
-    );
-    let dir = std::env::temp_dir().join("hv-agentedit-js");
-    let _ = std::fs::create_dir_all(&dir);
-    let file = dir.join("check.js");
-    std::fs::write(&file, src).unwrap();
-    let out = std::process::Command::new("node").arg(&file).output().unwrap();
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(out.status.success(), "node rejected the editor logic:\n{stdout}\n{stderr}");
-    assert!(stdout.contains("ok"), "{stdout}");
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
 /// Every model and effort level the shipped reference offers for Claude Code -
 /// `fable` and `max` among them since #66 - saves through the agent editor and
 /// reads back out of the scanned graph unchanged.
@@ -656,38 +550,5 @@ fn every_seed_model_and_effort_saves_and_round_trips() {
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(text.contains("\nmodel: fable\n") && text.contains("\neffort: max\n"), "{text}");
 
-    // and the page's editor, given the real merged reference, recognises both:
-    // the vendor is inferred from `fable`, the option is preselected, and `max`
-    // is an effort it offers.
-    if std::process::Command::new("node").arg("--version").output().is_err() {
-        eprintln!("skipping the page half: node is not on PATH");
-        let _ = std::fs::remove_dir_all(&root);
-        return;
-    }
-    let module = Path::new(env!("CARGO_MANIFEST_DIR")).join("../hv-cli/src/ui-agent.js").to_string_lossy().replace('\\', "/");
-    let reference = agentedit::merged(&root).unwrap();
-    let src = format!(
-        r#"
-const assert = require("assert");
-const ed = require("{module}");
-const reference = {reference};
-const m = ed.agentEditorModel({{ id: "agent:qa-test", meta: {{ model: "fable", effort: "max" }} }}, reference, "");
-assert.strictEqual(m.vendor, "claude-code");
-assert.deepStrictEqual(m.models.filter(x => x.selected).map(x => x.id), ["fable"]);
-assert.ok(m.efforts.includes("max"), "max is not offered: " + m.efforts);
-assert.strictEqual(m.effort, "max");
-assert.deepStrictEqual(
-  ed.agentChangedKeys({{ model: "opus", effort: "high", description: "d", tools: [] }},
-                      {{ model: "fable", effort: "max", description: "d", tools: [] }}),
-  {{ model: "fable", effort: "max" }});
-console.log("ok");
-"#
-    );
-    let file = root.join("check.js");
-    std::fs::write(&file, src).unwrap();
-    let out = std::process::Command::new("node").arg(&file).output().unwrap();
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(out.status.success(), "the page editor rejected fable/max:\n{stdout}\n{stderr}");
     let _ = std::fs::remove_dir_all(&root);
 }
