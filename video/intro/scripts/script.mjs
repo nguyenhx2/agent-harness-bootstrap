@@ -37,9 +37,10 @@ export function readScript(lang = 'en') {
   return spoken;
 }
 
-// The exact string sent to the voice: every cue, in order, joined by one space.
-export function narrationText(scenes) {
-  return scenes.flatMap((s) => s.cues).join(' ');
+// The exact string sent to the voice: every cue, in order. English cues are joined by one space,
+// Japanese ones by nothing, as each language is written.
+export function narrationText(scenes, lang) {
+  return scenes.flatMap((s) => s.cues).join(lang === 'ja' ? '' : ' ');
 }
 
 export function sha(s) {

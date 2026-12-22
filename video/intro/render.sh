@@ -3,7 +3,7 @@
 # --generate is passed.
 #
 #   bash video/intro/render.sh
-#                                                   # derive figures, time captions, render, encode
+#                                                   # time captions, render, encode
 #   bash video/intro/render.sh --generate [en|ja] [--force]
 #                                                   # record the voice with ElevenLabs first (costs
 #                                                   # credit; a cached recording is skipped unless
@@ -33,9 +33,8 @@ if [ "${1:-}" = "--generate" ]; then
   node scripts/generate-audio.mjs "$@"
 fi
 
-# Figures first: they may have moved in the repo since the last render. Then the timing, from the
-# cached voice, and the music and effects, synthesised to that timing. None of them calls an API.
-"${PY[@]}" derive_figures.py >/dev/null
+# The timing, from the cached voice, then the music and effects, synthesised to that timing. Neither
+# calls an API.
 node scripts/build-timing.mjs
 "${PY[@]}" scripts/score.py
 
@@ -68,8 +67,8 @@ for LANG_ in en ja; do
   A="$HERE/$O"       # absolute: for the crate, which runs from fframes/
   mkdir -p "$O"
 
-  # Poster: the command stopped at the gate, the whole idea in one picture.
-  POSTER_FRAME=$(node -e "const t=require('./data/timing.$LANG_.json');console.log(Math.round((t.beats.hit+1.4)*30))")
+  # Poster: the finished harness and the horse, the whole idea in one picture.
+  POSTER_FRAME=$(node -e "const t=require('./data/timing.$LANG_.json');console.log(Math.round((t.beats.back+2.6)*30))")
   rm -rf "$O/still"
   intro --lang "$LANG_" --mark frame "$POSTER_FRAME" -o "$A/still"
   mv "$O/still/$POSTER_FRAME.png" "$O/poster.png"

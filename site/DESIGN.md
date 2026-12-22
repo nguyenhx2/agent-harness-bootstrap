@@ -52,7 +52,7 @@ had all become sections of this page or footer links; it survived as the footer 
 
 The intro is the only clip the project ships. The Manim explainers (01 to 07) and their HTML
 animations were retired: every one had drifted from what the skills do, and what only 07
-covered (Skill Discovery and Skill Wire) is now said in the intro. So the disclosure of "deeper
+covered (Skill Discovery and Skill Wire) moved to the intro of that time. So the disclosure of "deeper
 clips" is gone rather than emptied. The intro plays inline here, and `/video/` is that same clip
 given a page of its own, in both languages, not a gallery.
 

@@ -182,7 +182,7 @@
 <main>
   <div class="wrap">
     <h1 data-i18n="title">The idea, in one clip</h1>
-    <p class="lede" data-i18n="lede">An agent force-pushes to main. The prompt doesn't stop it; a hook does. Where that hook comes from, who does the work around it, and how to start.</p>
+    <p class="lede" data-i18n="lede">An agent team is powerful. A harness lets it run in the right direction. How your documents become one spec, how a team is fitted to your project, and who approves and merges.</p>
 
     <div class="stage">
       <div>
@@ -213,7 +213,7 @@
 
 <footer>
   <div class="wrap">
-    <p data-i18n="footer">Narration, captions and scene cuts all come from one script per language, video/intro/SCRIPT.md and SCRIPT.ja.md. Every figure on screen is derived from the repository, never typed.</p>
+    <p data-i18n="footer">Narration, captions and scene cuts all come from one script per language, video/intro/SCRIPT.md and SCRIPT.ja.md.</p>
   </div>
 </footer>
 
@@ -225,7 +225,7 @@
   var T = {
     en: {
       title: 'The idea, in one clip',
-      lede: "An agent force-pushes to main. The prompt doesn't stop it; a hook does. Where that hook comes from, who does the work around it, and how to start.",
+      lede: "An agent team is powerful. A harness lets it run in the right direction. How your documents become one spec, how a team is fitted to your project, and who approves and merges.",
       captions: 'Captions are burned in, so sound is optional.',
       chapters: 'Chapters',
       noChapters: 'Chapters load when the page is served over the web.',
@@ -233,16 +233,17 @@
       mp4: 'Open the MP4',
       deck: 'The slides',
       landing: 'Back to the site',
-      footer: 'Narration, captions and scene cuts all come from one script per language, video/intro/SCRIPT.md and SCRIPT.ja.md. Every figure on screen is derived from the repository, never typed.',
+      footer: 'Narration, captions and scene cuts all come from one script per language, video/intro/SCRIPT.md and SCRIPT.ja.md.',
       length: 'Length',
       // A chapter per scene of SCRIPT.md, by its heading.
-      scene: {stop: 'The command that was stopped', build: 'What builds the harness', work: 'Who does the work',
-              graph: 'The harness on your desktop', score: 'Score it, fix it', update: 'Updates you can undo',
-              again: 'Stopped again', start: 'How to start'}
+      scene: {horse: 'Power and direction', spec: 'Documents become one spec', gap: 'Open questions stay open',
+              measure: 'Your code and spec, measured', fit: 'A team for the purpose', parts: 'Rules, hooks, task board',
+              plan: 'You approve the plan', inside: 'The team at work', guard: 'Rules and hooks',
+              review: 'Review, and your merge', run: 'The harness lets them run', end: 'How to start'}
     },
     ja: {
       title: '1本のクリップで伝える考え方',
-      lede: 'エージェントが main に強制プッシュ。止めたのはプロンプトではなく、フックでした。そのフックがどこから来て、誰が作業を担い、どう始めるのかを紹介します。',
+      lede: 'エージェントの力を、正しい方向へ走らせるハーネス。資料が一つの仕様書になり、プロジェクトに合うチームが組まれ、承認とマージをあなたが決めるまでを紹介します。',
       captions: '字幕は映像に焼き込まれているため、音声なしでも視聴できます。',
       chapters: 'チャプター',
       noChapters: 'チャプターは Web 経由で表示したときに読み込まれます。',
@@ -250,11 +251,12 @@
       mp4: 'MP4 を開く',
       deck: 'スライド',
       landing: 'サイトに戻る',
-      footer: 'ナレーション、字幕、場面の切り替えは、言語ごとに 1 本の台本 (video/intro/SCRIPT.md と SCRIPT.ja.md) から作られます。画面上の数値はすべてリポジトリから導出され、手入力はしていません。',
+      footer: 'ナレーション、字幕、場面の切り替えは、言語ごとに 1 本の台本 (video/intro/SCRIPT.md と SCRIPT.ja.md) から作られます。',
       length: '長さ',
-      scene: {stop: '止められたコマンド', build: 'ハーネスの組み込み', work: '作業の担当',
-              graph: 'デスクトップで見るハーネス', score: '採点して直す', update: '元に戻せる更新',
-              again: 'もう一度、ブロック', start: '始め方'}
+      scene: {horse: '力と方向', spec: '資料が一つの仕様書に', gap: '未決は未決のまま',
+              measure: 'コードと仕様書を読む', fit: '目的に合うチーム', parts: 'ルール、フック、タスクボード',
+              plan: '計画を承認する', inside: 'チームが働く', guard: 'ルールとフック',
+              review: 'レビューとマージ', run: '正しい方向へ走らせる', end: '始め方'}
     }
   };
   var SRC = {
