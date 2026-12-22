@@ -7,8 +7,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/guard-stdlib-only.sh",
-            "timeout": 15
+            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/guard-stdlib-only.sh\"",
+            "timeout": 15,
+            "onFailure": "block"
           }
         ]
       },
@@ -17,13 +18,15 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/guard-pr-merge.sh",
-            "timeout": 30
+            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/guard-pr-merge.sh\"",
+            "timeout": 30,
+            "onFailure": "block"
           },
           {
             "type": "command",
-            "command": "bash .claude/hooks/guard-no-ai-trailer.sh",
-            "timeout": 10
+            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/guard-no-ai-trailer.sh\"",
+            "timeout": 10,
+            "onFailure": "block"
           }
         ]
       }
@@ -34,7 +37,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/media-sync-reminder.sh",
+            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/media-sync-reminder.sh\"",
             "timeout": 10
           }
         ]
