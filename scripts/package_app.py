@@ -210,8 +210,12 @@ def self_test() -> list[str]:
                         problems.append(f"{made.name}: wrong modes {modes}")
                 into = d / f"u{portable}"
                 into.mkdir()
-                with zipfile.ZipFile(made) if suffix(target) else tarfile.open(made) as a:
-                    a.extractall(into, **({} if suffix(target) else {"filter": "data"}))
+                if suffix(target):
+                    with zipfile.ZipFile(made) as z:
+                        z.extractall(into)
+                else:
+                    with tarfile.open(made) as t:
+                        t.extractall(into, filter="data")
                 top = into / name
                 if found := contents(top, target, "2.0.0", portable):
                     problems.append(f"{made.name}: a good archive was refused: {found}")

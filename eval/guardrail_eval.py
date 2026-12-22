@@ -3227,11 +3227,11 @@ def run_hook_log_suite(workdir: pathlib.Path, flavor: str,
     same_as_off("log is a directory")
     log.rmdir()
     if os.name != "nt":
-        os.chmod(state, 0o555)
+        os.chmod(state, 0o500)
         try:
             same_as_off("read-only state")
         finally:
-            os.chmod(state, 0o755)
+            os.chmod(state, 0o700)
         log.unlink(missing_ok=True)
     held = lib.read_bytes()
     lib.unlink()
