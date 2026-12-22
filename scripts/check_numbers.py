@@ -160,17 +160,22 @@ def flag_sync() -> list[str]:
     skill = (ROOT / "harness-bootstrap/SKILL.md").read_text(encoding="utf-8")
     intake = (ROOT / "harness-bootstrap/reference/intake.md").read_text(encoding="utf-8")
 
-    def window(text: str, anchor: str, span: int) -> str:
+    def window(text: str, anchor: str, span: int, end: str = "") -> str:
         # Asides in parentheses are dropped: "(needs ci)" beside another flag is not `ci` on the
         # list, and it used to stand in for a flag that had gone missing from it.
+        # `end` closes the list where the prose after it names flags again.
         i = text.find(anchor)
-        return re.sub(r"\([^()]*\)", "", text[i:i + span]) if i != -1 else ""
+        if i == -1:
+            return ""
+        found = text[i:i + span]
+        return re.sub(r"\([^()]*\)", "", found.split(end)[0] if end else found)
 
     # Each source states the set once, in its own shape. Search the enumeration rather than the
     # whole file: a flag mentioned in passing elsewhere is not the same as being on the list.
     sources = {
         "manifest.json _comment": window(comment, "Flags:", 1000),
-        "SKILL.md": window(skill, "Flags gate conditional assets", 800),
+        "SKILL.md": window(skill, "Flags gate conditional assets", 800,
+                           end="The scaffolder refuses"),
         "intake.md": window(intake, "Flags are exactly:", 600),
     }
 
