@@ -2461,10 +2461,6 @@ msgstr ""
 msgid "Not everything was deleted"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:280
-msgid "Not from this app or changed since, stays as it is"
-msgstr ""
-
 #: crates/hv-core/src/view/operations.rs:96
 msgid "Not in this folder"
 msgstr ""
@@ -4410,7 +4406,7 @@ msgid "To delete"
 msgstr ""
 
 #: crates/hv-core/src/view/tools/add.rs:464
-msgid "To go on, type {} in the field above the files."
+msgid "To go on, type \"{}\" in the field above the files."
 msgstr ""
 
 #: crates/hv-core/src/view/tools/add.rs:489
@@ -4926,6 +4922,10 @@ msgstr ""
 
 #: crates/hv-core/src/view/tools/add.rs:485
 msgid "Yours"
+msgstr ""
+
+#: crates/hv-core/src/view/tools/add.rs:280
+msgid "Yours, stays as it is"
 msgstr ""
 
 #: crates/hv-core/src/view/key.rs:213

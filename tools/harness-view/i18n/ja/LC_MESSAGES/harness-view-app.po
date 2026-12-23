@@ -2463,10 +2463,6 @@ msgstr "まだ確認していません。"
 msgid "Not everything was deleted"
 msgstr "削除できなかったものがあります"
 
-#: crates/hv-core/src/view/tools/add.rs:280
-msgid "Not from this app or changed since, stays as it is"
-msgstr "このアプリの作成ではないか、その後変更されたため、そのまま残る"
-
 #: crates/hv-core/src/view/operations.rs:96
 msgid "Not in this folder"
 msgstr "このフォルダーでは不可"
@@ -4412,8 +4408,8 @@ msgid "To delete"
 msgstr "削除予定"
 
 #: crates/hv-core/src/view/tools/add.rs:464
-msgid "To go on, type {} in the field above the files."
-msgstr "続けるには、ファイル一覧の上の欄に {} と入力してください。"
+msgid "To go on, type \"{}\" in the field above the files."
+msgstr ""
 
 #: crates/hv-core/src/view/tools/add.rs:489
 msgid "To put back"
@@ -4929,6 +4925,10 @@ msgstr "自分で加えた変更"
 #: crates/hv-core/src/view/tools/add.rs:485
 msgid "Yours"
 msgstr "ご自身のもの"
+
+#: crates/hv-core/src/view/tools/add.rs:280
+msgid "Yours, stays as it is"
+msgstr "ご自身のもの、そのまま残る"
 
 #: crates/hv-core/src/view/key.rs:213
 msgid "Zoom at the pointer"

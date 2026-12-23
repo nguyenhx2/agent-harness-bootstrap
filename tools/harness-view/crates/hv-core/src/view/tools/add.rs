@@ -277,7 +277,7 @@ fn fate(f: &PlanFile, c: &Change) -> (String, &'static str, i64, &'static str) {
     let failed = c.outcome.failed.as_ref().is_some_and(|(p, _)| is(p));
     let done = c.outcome.done.iter().any(is);
     match (f.action, c.phase) {
-        (Action::Conflict, _) => (tr("Not from this app or changed since, stays as it is"), "conflict", 1, "caution"),
+        (Action::Conflict, _) => (tr("Yours, stays as it is"), "conflict", 1, "caution"),
         (Action::Keep, _) => (tr("Already up to date"), "keep", 5, "neutral"),
         (_, Phase::Partly) if failed && !done => (tr("Stopped here, not written"), "left", 0, "critical"),
         (_, Phase::Partly) if !done => (tr("Not reached, not written"), "left", 0, "caution"),
@@ -461,7 +461,7 @@ pub fn view(report: &Value, c: &Change) -> ChangeView {
                 _ => trf("To add: {0}. To update: {1}. To delete: {2}. The list of these files, {3}, is written too.", &[&add, &update, &remove, &RECORD]),
             };
             if !v.phrase.is_empty() {
-                v.subtitle = format!("{} {}", v.subtitle, trf("To go on, type {} in the field above the files.", &[&v.phrase.replace(' ', "\u{a0}")]));
+                v.subtitle = format!("{} {}", v.subtitle, trf("To go on, type \"{}\" in the field above the files.", &[&v.phrase.replace(' ', "\u{a0}")]));
             }
         }
         plan_rows(p, c)
@@ -533,7 +533,7 @@ mod tests {
         assert_eq!(v.sections[0].lines.len(), super::super::limits(codex));
         assert!(v.sections[1].lines[0].1.contains("a skill has the same name"));
         assert_eq!(v.cautions.iter().map(|c| c.0.as_str()).collect::<Vec<_>>(), ["1 file is yours and stays as it is"]);
-        assert_eq!(cell(&v, ".codex/agents/review.toml"), "Not from this app or changed since, stays as it is");
+        assert_eq!(cell(&v, ".codex/agents/review.toml"), "Yours, stays as it is");
         assert_eq!(v.action, "Change 4 files");
 
         let v = change("add-opencode");
@@ -547,7 +547,7 @@ mod tests {
         assert_eq!((v.tone.as_str(), v.can_undo, v.can_retry), ("success", true, false));
         assert!(v.said_text.starts_with("4 files were written"), "{}", v.said_text);
         assert_eq!(cell(&v, ".codex/agents/dev.toml"), "Added");
-        assert_eq!(cell(&v, ".codex/agents/review.toml"), "Not from this app or changed since, stays as it is");
+        assert_eq!(cell(&v, ".codex/agents/review.toml"), "Yours, stays as it is");
         let v = change("add-partly");
         assert_eq!((v.tone.as_str(), v.can_undo), ("critical", true));
         assert_eq!(cell(&v, ".agents/skills/notes/SKILL.md"), "Stopped here, not written");
