@@ -12,6 +12,12 @@ use std::sync::{Mutex, MutexGuard};
 
 static LOCK: Mutex<()> = Mutex::new(());
 
+thread_local! {
+    /// This thread has a sandbox. A second one would wait for the first without an end, and every
+    /// other test behind it.
+    static HERE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 pub struct Sandbox {
     pub dir: PathBuf,
     pub home: PathBuf,
@@ -24,7 +30,9 @@ const VARS: [&str; 3] = ["HV_HOME", "CLAUDE_CONFIG_DIR", "HARNESS_VIEW_NO_UPDATE
 
 impl Sandbox {
     pub fn new() -> Sandbox {
+        assert!(!HERE.get(), "this test has a sandbox already: drop it before the next one");
         let guard = LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        HERE.set(true);
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!("hv-sandbox-{}-{n}", std::process::id()));
@@ -61,6 +69,7 @@ impl Default for Sandbox {
 
 impl Drop for Sandbox {
     fn drop(&mut self) {
+        HERE.set(false);
         // SAFETY: still under LOCK (the guard is dropped after this body).
         unsafe {
             for (k, v) in &self.saved {
@@ -143,6 +152,15 @@ fn copy_tree(src: &Path, dst: &Path, skip: &[PathBuf]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// It waited for itself before, and a whole run hung without a word.
+    #[test]
+    fn a_second_sandbox_on_one_thread_fails_at_once() {
+        let first = Sandbox::new();
+        assert!(std::panic::catch_unwind(Sandbox::new).is_err());
+        drop(first);
+        Sandbox::new();
+    }
 
     #[test]
     fn paths_panic_outside_a_sandbox_and_point_into_it_inside() {

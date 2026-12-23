@@ -798,6 +798,7 @@ mod tests {
         let a = advise(&detect(&h, None).seen, &clean);
         assert!(!of(&a, &before).propose && !of(&a, &before).may_remove, "{a:?}");
         // Two that are read for sure and are the same: one goes, not both.
+        drop(sb);
         let sb = Sandbox::new();
         let h = homes(&sb);
         std::fs::create_dir_all(h.user.join(".cursor")).unwrap();
