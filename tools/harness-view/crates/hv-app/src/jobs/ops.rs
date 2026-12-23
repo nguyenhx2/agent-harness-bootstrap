@@ -21,7 +21,7 @@ fn running() -> std::sync::MutexGuard<'static, BTreeMap<Option<TabId>, Cancel>> 
 
 /// Dropped when the operation's thread ends, whatever ended it, or never began: its tab is free
 /// again. The worker hears it first, so it cannot take this for the end of the next one.
-struct Over(Post);
+pub struct Over(Post);
 
 impl Drop for Over {
     fn drop(&mut self) {
@@ -30,22 +30,27 @@ impl Drop for Over {
     }
 }
 
+/// Take the place of the one run `post`'s tab may have; `None`: it has one. The run listens to the
+/// `Cancel` and drops the `Over` when it is done.
+pub fn hold(post: &Post) -> Option<(Cancel, Over)> {
+    let cancel = Cancel::default();
+    {
+        let mut all = running();
+        if all.contains_key(&post.tab) {
+            return None;
+        }
+        all.insert(post.tab, cancel.clone());
+    }
+    // Before the first progress: a tab with a run about to start is not closed unasked.
+    post.send(Cmd::Operation(true));
+    Some((cancel, Over(post.clone())))
+}
+
 /// Run `plan` on a new thread, for the tab of `post`: the plan holds its folder, and its progress
 /// goes to that tab whichever is on screen. `typed` is the phrase a hard confirmation asked for.
 /// One runs at a time in a tab.
 pub fn start(post: Post, plan: Arc<Plan>, typed: String) {
-    let tab = post.tab;
-    let cancel = Cancel::default();
-    {
-        let mut all = running();
-        if all.contains_key(&tab) {
-            return;
-        }
-        all.insert(tab, cancel.clone());
-    }
-    // Before the first progress: a tab with a run about to start is not closed unasked.
-    post.send(Cmd::Operation(true));
-    let over = Over(post.clone());
+    let Some((cancel, over)) = hold(&post) else { return };
     let spawned = std::thread::Builder::new().name("hv-op".into()).spawn(move || {
         let _over = over;
         ops::apply(&plan, &typed, &cancel, |e| {

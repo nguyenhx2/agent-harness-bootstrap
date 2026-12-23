@@ -68,7 +68,7 @@ pub struct PlanFile {
     /// What will be written; None for a file that is deleted or left alone.
     pub bytes: Option<Vec<u8>>,
     /// The SHA-256 of the file as it was when the plan was made; None: it was not there.
-    have: Option<String>,
+    pub(crate) have: Option<String>,
 }
 
 /// A file of the harness that gets no counterpart, and the sentence that says why.
@@ -96,7 +96,7 @@ pub struct Plan {
     /// What the user has to type before hooks are written or changed; empty: no typing.
     pub phrase: String,
     /// The sources, as they were when the plan was made.
-    sources: Vec<(String, Option<String>)>,
+    pub(crate) sources: Vec<(String, Option<String>)>,
 }
 
 impl Plan {
@@ -180,7 +180,7 @@ pub fn recorded(root: &Path) -> Vec<String> {
 /// Starts Python; call it from a job thread.
 pub fn plan(root: &Path, tools: &[&str], pointers: Option<bool>, cancel: &Cancel) -> Result<Plan, String> {
     if tools.is_empty() || tools.iter().any(|t| !TOOLS.contains(t)) {
-        return Err(trf("refused: the porter writes no files for {}.", &[&tools.join(", ")]));
+        return Err(trf("refused: the script writes no files for {}.", &[&tools.join(", ")]));
     }
     let root = root.canonicalize().map_err(|e| trf("refused: the folder cannot be read ({}).", &[&e]))?;
     if last(&root).is_some_and(|l| l.unfinished) {
@@ -212,11 +212,11 @@ pub fn plan(root: &Path, tools: &[&str], pointers: Option<bool>, cancel: &Cancel
     match ev.state {
         RunState::Succeeded => {}
         RunState::Cancelled => return Err(tr("Cancelled. Nothing was written.")),
-        RunState::TimedOut => return Err(tr("The porter did not finish in time. Nothing was written.")),
-        _ => return Err(trf("The porter stopped, and nothing was written: {}", &[&format!("{}{}", ev.message, ev.lines.join("\n"))])),
+        RunState::TimedOut => return Err(tr("The script did not finish in time. Nothing was written.")),
+        _ => return Err(trf("The script stopped, and nothing was written: {}", &[&format!("{}{}", ev.message, ev.lines.join("\n"))])),
     }
     let answer = ev.lines.iter().rev().find(|l| l.starts_with('{')).and_then(|l| serde_json::from_str::<Answer>(l).ok());
-    read_answer(root, tools, answer.ok_or_else(|| tr("The porter's plan could not be read. Nothing was written."))?, &stage.0)
+    read_answer(root, tools, answer.ok_or_else(|| tr("The script's plan could not be read. Nothing was written."))?, &stage.0)
 }
 
 /// Bring every tool an earlier run wrote files for up to date: changed sources, new ones, and ones
@@ -224,7 +224,7 @@ pub fn plan(root: &Path, tools: &[&str], pointers: Option<bool>, cancel: &Cancel
 pub fn plan_refresh(root: &Path, cancel: &Cancel) -> Result<Plan, String> {
     let tools = recorded(root);
     if tools.is_empty() {
-        return Err(tr("No tool was added to this harness by the porter yet."));
+        return Err(tr("No tool was added to this harness yet."));
     }
     plan(root, &tools.iter().map(String::as_str).collect::<Vec<_>>(), None, cancel)
 }
@@ -273,9 +273,9 @@ struct AnswerRecord {
 
 /// Turn the porter's answer into a plan, believing nothing in it that can be checked.
 fn read_answer(root: PathBuf, tools: &[&str], a: Answer, stage: &Path) -> Result<Plan, String> {
-    let odd = |path: &str| trf("refused: the porter's plan names {}, which is not a file it may write. Nothing was written.", &[&path]);
+    let odd = |path: &str| trf("refused: the script's plan names {}, which is not a file it may write. Nothing was written.", &[&path]);
     if a.version != 1 {
-        return Err(tr("The porter's plan could not be read. Nothing was written."));
+        return Err(tr("The script's plan could not be read. Nothing was written."));
     }
     let may: Vec<&table::Tool> = table().tools.iter().filter(|t| tools.contains(&t.id.as_str())).collect();
     let staged = |path: &str, want: &Option<String>| -> Result<Vec<u8>, String> {
@@ -422,6 +422,8 @@ pub fn apply(plan: &Plan, typed: &str) -> Result<Outcome, String> {
         return Err(trf("refused: type {} to write the hooks.", &[&plan.phrase]));
     }
     let root = &plan.root;
+    // Gone since the plan: the lock would make a new one.
+    root.canonicalize().map_err(|e| trf("refused: the folder cannot be read ({}).", &[&e]))?;
     let mut held = journal::lock(root)?;
     if last(root).is_some_and(|l| l.unfinished) {
         return Err(tr("An earlier run stopped half way. Undo it first."));
