@@ -905,6 +905,13 @@ fn the_toast_says_how_much_was_copied_and_offers_the_prompt_when_it_was_not() {
     let t = say(12, 12);
     assert_eq!(fake::TEXT.with(|t| t.borrow().clone()), "fix 12 of 12");
     assert!(t.len() == 1 && t[0].severity == "success" && t[0].message.contains("12 findings") && t[0].message.contains("1,234"), "{t:?}");
+    // At the lower right, no higher than its text.
+    let shape = || {
+        let e = ElementHandle::find_by_element_type_name(&ui, "Toast").next().unwrap();
+        (e.size().height, e.absolute_position().y + e.size().height, ui.window().size().to_logical(ui.window().scale_factor()).height)
+    };
+    let (high, bottom, window) = shape();
+    assert!(high > 60.0 && high < 200.0 && bottom <= window && bottom > window - 40.0, "{high} px high, down to {bottom} of {window}");
     // The limit left some out: it says so, and stays until it is dismissed.
     let t = say(9, 12);
     assert!(t.len() == 1 && t[0].severity == "caution" && t[0].title.contains("9 of 12") && t[0].message.contains("32,000"), "{t:?}");
