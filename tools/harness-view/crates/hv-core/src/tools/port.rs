@@ -213,7 +213,12 @@ pub fn plan(root: &Path, tools: &[&str], pointers: Option<bool>, cancel: &Cancel
         RunState::Succeeded => {}
         RunState::Cancelled => return Err(tr("Cancelled. Nothing was written.")),
         RunState::TimedOut => return Err(tr("The script did not finish in time. Nothing was written.")),
-        _ => return Err(trf("The script stopped, and nothing was written: {}", &[&format!("{}{}", ev.message, ev.lines.join("\n"))])),
+        _ => {
+            // The last line says what happened; the rest is for the log.
+            crate::log::warn(format!("tools: port.py stopped: {}\n{}", ev.message, ev.lines.join("\n")));
+            let why = ev.lines.iter().rev().map(|l| l.trim()).find(|l| !l.is_empty()).unwrap_or(&ev.message);
+            return Err(trf("The script stopped, and nothing was written: {}", &[&why]));
+        }
     }
     let answer = ev.lines.iter().rev().find(|l| l.starts_with('{')).and_then(|l| serde_json::from_str::<Answer>(l).ok());
     read_answer(root, tools, answer.ok_or_else(|| tr("The script's plan could not be read. Nothing was written."))?, &stage.0)

@@ -2407,7 +2407,7 @@ msgstr "表示できるタスクファイルがありません"
 msgid "No tool matches."
 msgstr "一致するツールはありません。"
 
-#: crates/hv-core/src/tools/port.rs:227
+#: crates/hv-core/src/tools/port.rs:232
 msgid "No tool was added to this harness yet."
 msgstr "このハーネスには、追加したツールがまだありません。"
 
@@ -3899,7 +3899,7 @@ msgstr "指示ファイルにエージェントの名前がある"
 msgid "The interface icons, by Tailwind Labs."
 msgstr "画面のアイコン (Tailwind Labs 作)。"
 
-#: crates/hv-core/src/tools/port.rs:529
+#: crates/hv-core/src/tools/port.rs:534
 msgid "The kept original of {} is missing or damaged."
 msgstr "{} の保存された元のファイルがないか、壊れています。"
 
@@ -4083,11 +4083,11 @@ msgstr "スキャンに失敗しました: {}"
 msgid "The script did not finish in time. Nothing was written."
 msgstr "スクリプトが時間内に終わりませんでした。何も書き込んでいません。"
 
-#: crates/hv-core/src/tools/port.rs:216
+#: crates/hv-core/src/tools/port.rs:220
 msgid "The script stopped, and nothing was written: {}"
 msgstr "スクリプトが止まりました。何も書き込んでいません: {}"
 
-#: crates/hv-core/src/tools/port.rs:219
+#: crates/hv-core/src/tools/port.rs:224
 msgid "The script's plan could not be read. Nothing was written."
 msgstr "スクリプトの計画を読み取れませんでした。何も書き込んでいません。"
 
@@ -4195,7 +4195,7 @@ msgstr "コードグラフはまだありません"
 msgid "There is no docs graph yet"
 msgstr "ドキュメントグラフはまだありません"
 
-#: crates/hv-core/src/tools/port.rs:511
+#: crates/hv-core/src/tools/port.rs:516
 msgid "There is no run to undo on this folder."
 msgstr "このフォルダーに、元に戻せる実行はありません。"
 
@@ -4351,7 +4351,7 @@ msgstr "このハーネスにあるもの: {}"
 msgid "This is a binary file ({} bytes); it is not shown."
 msgstr "バイナリファイル ({} バイト) のため表示しません。"
 
-#: crates/hv-core/src/tools/port.rs:518
+#: crates/hv-core/src/tools/port.rs:523
 msgid "This is not a path inside the folder."
 msgstr "このフォルダーの中のパスではありません。"
 
@@ -5246,7 +5246,7 @@ msgstr "拒否: 計画が操作と一致しなくなりました。計画を作�
 msgid "refused: the script writes no files for {}."
 msgstr "拒否: スクリプトは {} のファイルを作成しません。"
 
-#: crates/hv-core/src/tools/port.rs:276
+#: crates/hv-core/src/tools/port.rs:281
 msgid "refused: the script's plan names {}, which is not a file it may write. Nothing was written."
 msgstr "拒否: スクリプトの計画に、書き込みを許可されていない {} が含まれています。何も書き込んでいません。"
 
@@ -5254,7 +5254,7 @@ msgstr "拒否: スクリプトの計画に、書き込みを許可されてい�
 msgid "refused: type {} to run this operation."
 msgstr "拒否: この操作を実行するには {} と入力してください。"
 
-#: crates/hv-core/src/tools/port.rs:422
+#: crates/hv-core/src/tools/port.rs:427
 msgid "refused: type {} to write the hooks."
 msgstr "拒否: フックを書き込むには {} と入力してください。"
 
@@ -5532,7 +5532,7 @@ msgstr "計画の作成後に {} が変更されました。これ以上は書�
 msgid "{} changed after this file was written, so the map below may be missing what changed. Build it again with the command below."
 msgstr "このファイルの書き出し後に {} が変更されたため、下のマップには変更が反映されていない可能性があります。下のコマンドで作り直してください。"
 
-#: crates/hv-core/src/tools/port.rs:494
+#: crates/hv-core/src/tools/port.rs:499
 msgid "{} changed while the run was going on."
 msgstr "実行中に {} が変更されました。"
 
@@ -5552,7 +5552,7 @@ msgstr "{} 件のコピーを移動しました。スキルのページから元
 msgid "{} could not be created ({})."
 msgstr "{} を作成できませんでした ({})。"
 
-#: crates/hv-core/src/tools/port.rs:502
+#: crates/hv-core/src/tools/port.rs:507
 msgid "{} could not be deleted ({})."
 msgstr "{} を削除できませんでした ({})。"
 

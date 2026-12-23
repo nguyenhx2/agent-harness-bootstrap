@@ -2405,7 +2405,7 @@ msgstr ""
 msgid "No tool matches."
 msgstr ""
 
-#: crates/hv-core/src/tools/port.rs:227
+#: crates/hv-core/src/tools/port.rs:232
 msgid "No tool was added to this harness yet."
 msgstr ""
 
@@ -3897,7 +3897,7 @@ msgstr ""
 msgid "The interface icons, by Tailwind Labs."
 msgstr ""
 
-#: crates/hv-core/src/tools/port.rs:529
+#: crates/hv-core/src/tools/port.rs:534
 msgid "The kept original of {} is missing or damaged."
 msgstr ""
 
@@ -4081,11 +4081,11 @@ msgstr ""
 msgid "The script did not finish in time. Nothing was written."
 msgstr ""
 
-#: crates/hv-core/src/tools/port.rs:216
+#: crates/hv-core/src/tools/port.rs:220
 msgid "The script stopped, and nothing was written: {}"
 msgstr ""
 
-#: crates/hv-core/src/tools/port.rs:219
+#: crates/hv-core/src/tools/port.rs:224
 msgid "The script's plan could not be read. Nothing was written."
 msgstr ""
 
@@ -4193,7 +4193,7 @@ msgstr ""
 msgid "There is no docs graph yet"
 msgstr ""
 
-#: crates/hv-core/src/tools/port.rs:511
+#: crates/hv-core/src/tools/port.rs:516
 msgid "There is no run to undo on this folder."
 msgstr ""
 
@@ -4349,7 +4349,7 @@ msgstr ""
 msgid "This is a binary file ({} bytes); it is not shown."
 msgstr ""
 
-#: crates/hv-core/src/tools/port.rs:518
+#: crates/hv-core/src/tools/port.rs:523
 msgid "This is not a path inside the folder."
 msgstr ""
 
@@ -5244,7 +5244,7 @@ msgstr ""
 msgid "refused: the script writes no files for {}."
 msgstr ""
 
-#: crates/hv-core/src/tools/port.rs:276
+#: crates/hv-core/src/tools/port.rs:281
 msgid "refused: the script's plan names {}, which is not a file it may write. Nothing was written."
 msgstr ""
 
@@ -5252,7 +5252,7 @@ msgstr ""
 msgid "refused: type {} to run this operation."
 msgstr ""
 
-#: crates/hv-core/src/tools/port.rs:422
+#: crates/hv-core/src/tools/port.rs:427
 msgid "refused: type {} to write the hooks."
 msgstr ""
 
@@ -5530,7 +5530,7 @@ msgstr ""
 msgid "{} changed after this file was written, so the map below may be missing what changed. Build it again with the command below."
 msgstr ""
 
-#: crates/hv-core/src/tools/port.rs:494
+#: crates/hv-core/src/tools/port.rs:499
 msgid "{} changed while the run was going on."
 msgstr ""
 
@@ -5550,7 +5550,7 @@ msgstr ""
 msgid "{} could not be created ({})."
 msgstr ""
 
-#: crates/hv-core/src/tools/port.rs:502
+#: crates/hv-core/src/tools/port.rs:507
 msgid "{} could not be deleted ({})."
 msgstr ""
 
