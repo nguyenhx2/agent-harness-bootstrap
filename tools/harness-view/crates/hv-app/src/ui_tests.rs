@@ -2261,6 +2261,37 @@ fn the_tree_of_the_plan_builds_only_the_rows_in_view() {
     assert!(show(Some(2500)).iter().any(|l| l.contains("row 2500")), "the chosen row is not in view");
 }
 
+/// A long title takes more lines and is never cut, and the row grows with it.
+#[test]
+fn a_long_title_of_the_plan_takes_the_lines_it_needs() {
+    let (_sb, ui, _rx) = window();
+    show_preset(&ui, "plan", "open");
+    let Some(Built::Plan(mut v)) = hv_core::view::preset("plan", "open").unwrap().into_iter().find(|v| matches!(v, Built::Plan(_))) else { panic!() };
+    v.tree.rows.iter_mut().for_each(|r| r.title = "paging to exhaustion, retry with a fallback ".repeat(8));
+    crate::state::with(|st| pages::plan::apply(&ui, st, v.clone()));
+    for width in [1440.0, 1024.0, 375.0] {
+        ui.window().set_size(slint::LogicalSize::new(width, 900.0));
+        (0..4).for_each(|_| pass(20));
+        let rows = ElementHandle::find_by_element_type_name(&ui, "PlanLine").collect::<Vec<_>>();
+        assert!(rows.iter().all(|r| r.size().height >= 50.0), "at {width}: {:?}", rows.iter().map(|r| r.size().height).collect::<Vec<_>>());
+        let mut ends = rows.iter().map(|r| (r.absolute_position().y, r.size().height)).collect::<Vec<_>>();
+        ends.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert!(ends.windows(2).all(|w| (w[0].0 + w[0].1 - w[1].0).abs() < 1.0), "at {width} the rows stand on each other");
+    }
+    // The chosen row stays in view when the rows grow with less width.
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    v.tree.rows = v.tree.rows.iter().cycle().take(60).cloned().enumerate().map(|(i, r)| hv_core::view::plan::tree::Row { name: format!("row {i}."), ..r }).collect();
+    v.at = Some(40);
+    crate::state::with(|st| pages::plan::apply(&ui, st, v));
+    for width in [1440.0, 1000.0, 700.0] {
+        ui.window().set_size(slint::LogicalSize::new(width, 900.0));
+        (0..4).for_each(|_| pass(20));
+        let row = ElementHandle::find_by_element_type_name(&ui, "PlanLine").find(|e| e.accessible_label().is_some_and(|l| l.contains("row 40.")));
+        let (y, h) = row.map(|e| (e.absolute_position().y, e.size().height)).unwrap_or((-1.0, 0.0));
+        assert!(y > 100.0 && y + h <= 900.0, "at {width} the chosen row is at {y}, {h} high");
+    }
+}
+
 /// The title has the room; with less of it the phase, the priority and the owner go, and in a narrow
 /// window a row has two lines. The id and the status are there at every width.
 #[test]
@@ -2305,6 +2336,7 @@ fn the_tree_of_the_plan_works_from_the_keyboard() {
     key(&ui, "\n");
     assert!(matches!(&plan_msgs(&rx)[..], [Plan::In(_), Plan::OpenLink(to)] if to.starts_with("hv:task/")));
     press(&ui, Key::Menu);
+    pass(20);
     assert_eq!(asked(&rx).into_iter().map(|a| a.0).collect::<Vec<_>>(), [Target::Task("task:TASK-01".into())]);
 }
 

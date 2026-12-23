@@ -129,8 +129,9 @@ over the same plans and compares (`hv-core/tests/plan_rows.rs`).
 
 ## Consequences
 
-- A row has one height, so a long title is cut in it; the tooltip and the preview have all of it. With
-  little room the phase, the priority and the owner go, in this order, never the id or the status; in a
+- A long title, and the goal of a phase, take more lines and are never cut, so rows differ in height. The
+  list still builds only those in view. A column is as wide as its longest entry, and two owners may
+  stand on two lines. With little room the phase, the priority and the owner go, in this order, never the id or the status; in a
   narrow list a row has two lines.
 - The count on the Tasks tab can differ from 2.1.0: rows that were lost are there, rows that were no
   tasks are not. The sample has 127 tasks, where 2.1.0 said 123: 118 rows, the 9 after the comment, and

@@ -198,7 +198,8 @@ fn row(r: &tree::Row) -> PlanRow {
         spoken: s(words(&[&r.name, &r.title, &r.status_label, &r.owner, &r.priority], ", ")),
         status: s(tree::word(&r.status)),
         status_label: txt(&r.status_label),
-        owner: txt(&r.owner),
+        // A line may end between two owners.
+        owner: txt(r.owner.replace('+', "+\u{200b}").replace('/', "/\u{200b}")),
         priority: txt(&r.priority),
         phase: txt(&r.phase),
         done: r.done as i32,

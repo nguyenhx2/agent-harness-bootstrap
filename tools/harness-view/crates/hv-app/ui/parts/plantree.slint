@@ -1,7 +1,7 @@
 // The tasks of the plan as a tree (ADR 0018). The rows come flat and in order from
-// hv_core::view::plan::tree, only those that are open, all of one height, so a ListView builds just
-// the ones on screen. The headings sort the tasks of each group. A column is as wide as its longest
-// text; the title has what is left. With little room the phase, the priority and the owner go, in
+// hv_core::view::plan::tree, only those that are open, so a ListView builds just the ones on
+// screen. The headings sort the tasks of each group. A column is as wide as its longest text; the
+// title has what is left, and takes more lines rather than being cut. With little room the phase, the priority and the owner go, in
 // this order, and in a narrow list a row has two lines: what it is, and its title under it. The
 // preview has all of it.
 
@@ -72,6 +72,24 @@ component Cell inherits Text {
     accessible-role: none;
 }
 
+// Text that takes the lines it needs, the first one level with the cells beside it.
+component Wrapped inherits VerticalLayout {
+    in property <string> text;
+    in property <color> color: Palette.foreground;
+    in property <length> pad;
+    padding-top: root.pad;
+    padding-bottom: root.pad;
+    alignment: start;
+    min-width: 0px;
+    Text {
+        text: root.text;
+        color: root.color;
+        wrap: word-wrap;
+        min-width: 0px;
+        accessible-role: none;
+    }
+}
+
 component Quiet inherits Cell {
     font-size: Theme.text-caption;
     color: Theme.muted-text;
@@ -126,7 +144,10 @@ component PlanLine inherits Rectangle {
     in property <length> priority-w;
     in property <length> phase-w;
     in property <bool> two-lines;
+    // Above and below the text of a row of one line.
+    in property <length> pad;
     in property <bool> cursor;
+    height: max(root.two-lines ? Theme.row-height + Theme.space-5 : Theme.row-height, body.preferred-height);
     callback clicked();
     callback toggled();
     callback menu(length, length);
@@ -164,7 +185,7 @@ component PlanLine inherits Rectangle {
             }
         }
     }
-    HorizontalLayout {
+    body := HorizontalLayout {
         padding-left: Theme.space-2 + line.depth * root.indent;
         // Clear of the scroll bar.
         padding-right: root.two-lines ? Theme.space-4 : 0px;
@@ -172,7 +193,7 @@ component PlanLine inherits Rectangle {
         Rectangle {
             width: 16px;
             if line.can-open: Icon {
-                y: (parent.height - self.height) / 2;
+                y: ((root.two-lines ? parent.height : Theme.row-height) - self.height) / 2;
                 width: 12px;
                 height: 12px;
                 source: line.expanded ? @image-url("../icons/chevron-down.svg") : @image-url("../icons/chevron-right.svg");
@@ -184,69 +205,84 @@ component PlanLine inherits Rectangle {
             padding-right: Theme.space-3;
             spacing: Theme.space-3;
             Cell {
+                cross-axis-self-alignment: start;
+                height: Theme.row-height;
                 text: line.name;
                 font-weight: Theme.weight-strong;
                 overflow: clip;
                 horizontal-stretch: 0;
             }
-            goal := Cell {
+            Wrapped {
                 text: line.title;
                 color: Theme.muted-text;
-                min-width: 0px;
+                pad: root.pad;
                 horizontal-stretch: 1;
-                property <bool> short: self.width < self.preferred-width - 0.5px;
-                init => { root.cut = self.short; }
-                changed short => { root.cut = self.short; }
             }
             if line.status-label != "": HorizontalLayout {
+                cross-axis-self-alignment: start;
+                height: Theme.row-height;
                 spacing: Theme.space-2;
                 horizontal-stretch: 0;
                 StateDot { cross-axis-self-alignment: center; status: line.status; }
                 Quiet { text: line.status-label; overflow: clip; }
             }
-            Progress { bar: true; done: line.done; total: line.total; }
+            Progress { cross-axis-self-alignment: start; height: Theme.row-height; bar: true; done: line.done; total: line.total; }
         }
         if !root.two-lines && !root.group: HorizontalLayout {
             horizontal-stretch: 1;
             spacing: 6px;
             if !root.dep: Cell {
+                cross-axis-self-alignment: start;
+                height: Theme.row-height;
                 width: root.id-w;
                 text: line.name;
             }
-            if root.dep: Quiet { text: root.relation; overflow: clip; horizontal-stretch: 0; }
+            if root.dep: Quiet { cross-axis-self-alignment: start; height: Theme.row-height; text: root.relation; overflow: clip; horizontal-stretch: 0; }
             if root.dep: Cell {
+                cross-axis-self-alignment: start;
+                height: Theme.row-height;
                 text: line.name;
                 color: line.go != "" ? Palette.accent-background : Palette.foreground;
                 horizontal-stretch: 0;
                 min-width: 0px;
             }
-            if line.problem || line.noted: Mark { cross-axis-self-alignment: center; problem: line.problem; }
-            Cell {
+            if line.problem || line.noted: VerticalLayout {
+                cross-axis-self-alignment: start;
+                height: Theme.row-height;
+                alignment: center;
+                Mark { problem: line.problem; }
+            }
+            Wrapped {
                 text: line.title;
                 color: root.dep || line.status == "Superseded" || line.status == "Canceled" ? Theme.muted-text : Palette.foreground;
-                min-width: 0px;
+                pad: root.pad;
                 horizontal-stretch: 1;
-                property <bool> short: self.width < self.preferred-width - 0.5px;
-                init => { root.cut = self.short; }
-                changed short => { root.cut = self.short; }
             }
         }
         if !root.two-lines && !root.group: HorizontalLayout {
             horizontal-stretch: 0;
             HorizontalLayout {
+                cross-axis-self-alignment: start;
+                height: Theme.row-height;
                 width: root.status-w;
                 spacing: Theme.space-2;
                 alignment: start;
                 if line.status-label != "": StateDot { cross-axis-self-alignment: center; status: line.status; }
                 Cell { text: line.status-label; }
             }
-            if root.owner-w > 0px: Cell { width: root.owner-w; text: line.owner; }
-            if root.priority-w > 0px: Cell { width: root.priority-w; text: line.priority; }
-            if root.phase-w > 0px: Cell { width: root.phase-w; text: line.phase; }
+            if root.owner-w > 0px: HorizontalLayout {
+                width: root.owner-w;
+                padding-right: Theme.space-4;
+                Wrapped { pad: root.pad; text: line.owner; }
+            }
+            if root.priority-w > 0px: Cell { cross-axis-self-alignment: start; height: Theme.row-height; width: root.priority-w; text: line.priority; }
+            if root.phase-w > 0px: Cell { cross-axis-self-alignment: start; height: Theme.row-height; width: root.phase-w; text: line.phase; }
         }
         if root.two-lines: VerticalLayout {
             horizontal-stretch: 1;
             alignment: center;
+            padding-top: 6px;
+            padding-bottom: 6px;
             spacing: 2px;
             HorizontalLayout {
                 spacing: 6px;
@@ -257,6 +293,9 @@ component PlanLine inherits Rectangle {
                     color: root.dep && line.go != "" ? Palette.accent-background : Palette.foreground;
                     min-width: 0px;
                     horizontal-stretch: 0;
+                    property <bool> short: self.width < self.preferred-width - 0.5px;
+                    init => { root.cut = self.short; }
+                    changed short => { root.cut = self.short; }
                 }
                 if line.problem || line.noted: Mark { cross-axis-self-alignment: center; problem: line.problem; }
                 Rectangle { horizontal-stretch: 1; }
@@ -264,13 +303,9 @@ component PlanLine inherits Rectangle {
                 if !root.group && line.status-label != "": StateDot { cross-axis-self-alignment: center; status: line.status; }
                 if !root.group: Quiet { text: line.status-label; overflow: clip; horizontal-stretch: 0; }
             }
-            if line.title != "": Cell {
+            if line.title != "": Wrapped {
                 text: line.title;
                 color: root.group || root.dep ? Theme.muted-text : Palette.foreground;
-                min-width: 0px;
-                property <bool> short: self.width < self.preferred-width - 0.5px;
-                init => { root.cut = self.short; }
-                changed short => { root.cut = self.short; }
             }
         }
     }
@@ -287,7 +322,7 @@ component PlanLine inherits Rectangle {
         border-color: Theme.focus-ring;
     }
     TipTrigger {
-        tip: root.cut || line.problem || line.noted ? line.tip : "";
+        tip: root.cut ? line.name + "\n" + line.tip : line.problem || line.noted ? line.tip : "";
         hovered: touch.has-hover;
         ax: root.absolute-position.x + Theme.space-5;
         ay: root.absolute-position.y;
@@ -315,9 +350,12 @@ export component PlanTree inherits Rectangle {
 
     out property <int> cursor;
     property <bool> two-lines: root.width < 620px;
+    // The rows are not of one height: this is the least, for a page of the keyboard.
     property <length> row-h: two-lines ? Theme.row-height + Theme.space-5 : Theme.row-height;
+    // Counts the menu key: the row it stands on knows its place.
+    property <int> menu-asked;
     property <length> indent: two-lines ? 12px : 16px;
-    property <length> gap: Theme.space-5;
+    property <length> gap: Theme.space-4;
     property <length> id-w: max(m-id.preferred-width, n-task.preferred-width + 16px);
     property <length> status-w: max(m-status.preferred-width + 10px + Theme.space-2, n-status.preferred-width + 16px) + gap;
     property <length> owner-want: max(m-owner.preferred-width, n-owner.preferred-width + 16px) + gap;
@@ -361,11 +399,7 @@ export component PlanTree inherits Rectangle {
     }
 
     function show(i: int) {
-        if (root.row-h * i < -list.content-y) {
-            list.content-y = -root.row-h * i;
-        } else if (root.row-h * (i + 1) > list.visible-height - list.content-y) {
-            list.content-y = min(0px, list.visible-height - root.row-h * (i + 1));
-        }
+        list.ensure-row-visible(i, ScrollBehavior.instant);
     }
     function go(i: int) {
         root.cursor = clamp(i, 0, max(0, root.rows.length - 1));
@@ -408,6 +442,11 @@ export component PlanTree inherits Rectangle {
     changed page => {
         if (root.at >= 0) { root.show(root.at); }
     }
+    // The preview takes room: the rows take more lines then, and the chosen one would move away.
+    property <length> across: list.visible-width;
+    changed across => {
+        if (root.at >= 0) { root.show(root.at); }
+    }
 
     keys := FocusScope {
         key-pressed(e) => {
@@ -416,7 +455,8 @@ export component PlanTree inherits Rectangle {
             if (root.rows.length == 0) { return reject; }
             if (Menus.is-key(e)) {
                 TipHost.shown = false;
-                root.ask(root.cursor, list.absolute-position.x + Theme.space-5, list.absolute-position.y + list.content-y + (root.cursor + 1) * root.row-h);
+                root.show(root.cursor);
+                root.menu-asked += 1;
                 return accept;
             }
             if (e.text == Key.DownArrow) { root.go(root.cursor + 1); return accept; }
@@ -514,8 +554,14 @@ export component PlanTree inherits Rectangle {
                 vertical-stretch: 1;
                 list := ListView {
                     for row[i] in root.rows: PlanLine {
-                        height: root.row-h;
                         line: row;
+                        pad: max(0px, (Theme.row-height - m-id.preferred-height) / 2);
+                        property <int> asked: root.menu-asked;
+                        changed asked => {
+                            if (i == root.cursor) {
+                                root.ask(i, self.absolute-position.x + Theme.space-5, self.absolute-position.y + self.height);
+                            }
+                        }
                         indent: root.indent;
                         id-w: root.id-w;
                         status-w: root.status-w;

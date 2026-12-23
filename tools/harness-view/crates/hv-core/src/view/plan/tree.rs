@@ -365,7 +365,8 @@ pub fn tree(p: &Plan, ask: &Ask) -> Tree {
     let widest = Widest {
         id: longest(&|t| t.id.clone()),
         status: longest(&|t| status_label(&t.status)),
-        owner: longest(&|t| t.owner.clone()),
+        // Several owners may stand on several lines.
+        owner: p.tasks.iter().flat_map(|t| t.owner.split_inclusive(['+', ',', '/', '&'])).map(str::trim).max_by_key(|s| UnicodeWidthStr::width(*s)).unwrap_or_default().to_string(),
         priority: longest(&|t| t.priority.clone()),
         phase: longest(&|t| t.phase.clone()),
     };

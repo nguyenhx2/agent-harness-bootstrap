@@ -600,7 +600,7 @@ msgstr "ボード"
 msgid "Board and spec"
 msgstr "ボードと仕様"
 
-#: crates/hv-app/ui/pages/plan.slint:334
+#: crates/hv-app/ui/pages/plan.slint:338
 msgid "Board check"
 msgstr "ボードのチェック"
 
@@ -940,7 +940,7 @@ msgstr "コードグラフ"
 msgid "Codex calls its custom prompts deprecated and points to skills, so a command is copied for it as a skill. It is called by its skill name, not with a slash."
 msgstr "Codex はカスタムプロンプトを非推奨とし、スキルを使うよう案内しているため、コマンドはスキルとしてコピーされます。スラッシュではなく、スキル名で呼び出します。"
 
-#: crates/hv-app/ui/pages/plan.slint:289
+#: crates/hv-app/ui/pages/plan.slint:209
 msgid "Collapse all"
 msgstr "すべて折りたたむ"
 
@@ -1214,7 +1214,7 @@ msgstr "拒否"
 msgid "Deny list"
 msgstr "拒否リスト"
 
-#: crates/hv-core/src/view/plan.rs:627
+#: crates/hv-core/src/view/plan.rs:630
 msgid "Dependency problems"
 msgstr "依存関係の問題"
 
@@ -1238,7 +1238,7 @@ msgstr "元と異なる"
 msgid "Differences"
 msgstr "違い"
 
-#: crates/hv-core/src/view/plan.rs:627
+#: crates/hv-core/src/view/plan.rs:630
 msgid "Differs from its file"
 msgstr "ファイルと不一致"
 
@@ -1478,7 +1478,7 @@ msgstr "すべて"
 msgid "Exit code"
 msgstr "終了コード"
 
-#: crates/hv-app/ui/pages/plan.slint:283
+#: crates/hv-app/ui/pages/plan.slint:203
 msgid "Expand all"
 msgstr "すべて展開"
 
@@ -1910,7 +1910,7 @@ msgstr "Conventional Commits の規約を守らせています。"
 msgid "It goes with this folder, for everyone who works in it."
 msgstr "このフォルダーに属し、ここで作業する全員が使います。"
 
-#: crates/hv-core/src/view/plan/tree.rs:414
+#: crates/hv-core/src/view/plan/tree.rs:415
 msgid "It has a file and no row in the plan."
 msgstr "ファイルはありますが、計画に行がありません。"
 
@@ -2182,7 +2182,7 @@ msgstr "主な理由"
 msgid "Maps"
 msgstr "マップ"
 
-#: crates/hv-core/src/view/plan.rs:691
+#: crates/hv-core/src/view/plan.rs:694
 msgid "Master plan"
 msgstr "マスタープラン"
 
@@ -2335,7 +2335,7 @@ msgstr "名前"
 msgid "Name shown"
 msgstr "表示名"
 
-#: crates/hv-app/ui/parts/plantree.slint:132
+#: crates/hv-app/ui/parts/plantree.slint:157
 msgid "Needed by"
 msgstr "これを待っているタスク"
 
@@ -2399,7 +2399,7 @@ msgstr "次のページ"
 msgid "No"
 msgstr "いいえ"
 
-#: crates/hv-app/ui/pages/plan.slint:328
+#: crates/hv-app/ui/pages/plan.slint:332
 msgid "No Board health finding: every task has a status, and the board agrees with its files."
 msgstr "Board health の指摘はありません。すべてのタスクに状態があり、ボードとファイルが一致しています。"
 
@@ -2427,7 +2427,7 @@ msgstr "クリップボードのプログラム (wl-copy、xclip、xsel) が見�
 msgid "No comparison"
 msgstr "比較できません"
 
-#: crates/hv-core/src/view/plan.rs:407
+#: crates/hv-core/src/view/plan.rs:408
 msgid "No document in docs has a heading for it."
 msgstr "docs の中に、この ID の見出しを持つ文書がありません。"
 
@@ -2435,7 +2435,7 @@ msgstr "docs の中に、この ID の見出しを持つ文書がありません
 msgid "No editor is open."
 msgstr "開いているエディターはありません。"
 
-#: crates/hv-core/src/view/plan.rs:440
+#: crates/hv-core/src/view/plan.rs:441
 msgid "No file of this task was found in docs/tasks, so there is only what the plan says."
 msgstr "docs/tasks にこのタスクのファイルがないため、計画の記載だけを表示しています。"
 
@@ -2511,7 +2511,7 @@ msgstr "リリースはまだ公開されていません。"
 msgid "No status"
 msgstr "状態なし"
 
-#: crates/hv-app/ui/parts/plantree.slint:108
+#: crates/hv-app/ui/parts/plantree.slint:130
 msgid "No tasks"
 msgstr "タスクなし"
 
@@ -2647,7 +2647,7 @@ msgstr "書き込みなし"
 msgid "Note"
 msgstr "メモ"
 
-#: crates/hv-app/ui/pages/plan.slint:275
+#: crates/hv-app/ui/pages/plan.slint:195
 msgid "Nothing"
 msgstr "なし"
 
@@ -2835,7 +2835,7 @@ msgstr "選んだフォルダーだけをこのアプリのフォルダーに移
 msgid "Only the rules directly in .claude/rules/ are copied, so this one has no copy."
 msgstr "コピーされるのは .claude/rules/ の直下のルールだけなので、このルールのコピーはありません。"
 
-#: crates/hv-core/src/view/plan/tree.rs:426
+#: crates/hv-core/src/view/plan/tree.rs:427
 msgid "Only the task file says so."
 msgstr "タスクファイルにのみ書かれています。"
 
@@ -2867,7 +2867,7 @@ msgstr "コードとドキュメントのマップを見るには、フォルダ
 msgid "Open a folder to see its harness as a graph."
 msgstr "ハーネスをグラフで見るには、フォルダーを開いてください。"
 
-#: crates/hv-core/src/view/plan.rs:880
+#: crates/hv-core/src/view/plan.rs:883
 msgid "Open a folder to see its master plan."
 msgstr "マスタープランを見るには、フォルダーを開いてください。"
 
@@ -2903,7 +2903,7 @@ msgstr "ドキュメントを開く"
 msgid "Open the download page"
 msgstr "ダウンロードページを開く"
 
-#: crates/hv-app/ui/pages/plan.slint:360
+#: crates/hv-app/ui/pages/plan.slint:364
 msgid "Open them on the Assess page"
 msgstr "評価ページで開く"
 
@@ -2955,7 +2955,7 @@ msgstr "総合スコア {}/100"
 msgid "Overview"
 msgstr "概要"
 
-#: crates/hv-app/ui/pages/plan.slint:275
+#: crates/hv-app/ui/pages/plan.slint:195
 msgid "Owner"
 msgstr "担当"
 
@@ -3003,7 +3003,7 @@ msgstr "権限と設定"
 msgid "Permissions differ: {}"
 msgstr "権限が異なります: {}"
 
-#: crates/hv-app/ui/pages/plan.slint:275
+#: crates/hv-app/ui/pages/plan.slint:195
 msgid "Phase"
 msgstr "フェーズ"
 
@@ -3055,7 +3055,7 @@ msgstr "前のフォルダー"
 msgid "Previous page"
 msgstr "前のページ"
 
-#: crates/hv-app/ui/pages/plan.slint:275
+#: crates/hv-app/ui/pages/plan.slint:195
 msgid "Priority"
 msgstr "優先度"
 
@@ -3171,7 +3171,7 @@ msgstr "フォルダーを読み取っています..."
 msgid "Reading the maps..."
 msgstr "マップを読み込んでいます..."
 
-#: crates/hv-app/ui/pages/plan.slint:400
+#: crates/hv-app/ui/pages/plan.slint:404
 msgid "Reading the plan..."
 msgstr "計画を読み込んでいます..."
 
@@ -3467,7 +3467,7 @@ msgstr "実行を検索"
 msgid "Search the sessions"
 msgstr "セッションを検索"
 
-#: crates/hv-app/ui/pages/plan.slint:211
+#: crates/hv-app/ui/pages/plan.slint:240
 msgid "Search the tasks"
 msgstr "タスクを検索"
 
@@ -3583,7 +3583,7 @@ msgstr "重大度"
 msgid "Shipped"
 msgstr "同梱"
 
-#: crates/hv-app/ui/pages/plan.slint:317
+#: crates/hv-app/ui/pages/plan.slint:321
 msgid "Show"
 msgstr "表示"
 
@@ -3755,7 +3755,7 @@ msgstr "起動しています..."
 msgid "State"
 msgstr "状態"
 
-#: crates/hv-app/ui/pages/plan.slint:275
+#: crates/hv-app/ui/pages/plan.slint:195
 msgid "Status"
 msgstr "状態"
 
@@ -3839,7 +3839,7 @@ msgstr "TIERS"
 msgid "Tags"
 msgstr "タグ"
 
-#: crates/hv-app/ui/parts/plantree.slint:444
+#: crates/hv-app/ui/parts/plantree.slint:394
 msgid "Task"
 msgstr "タスク"
 
@@ -3847,7 +3847,7 @@ msgstr "タスク"
 msgid "Task of {}"
 msgstr "{} のタスク"
 
-#: crates/hv-app/ui/pages/plan.slint:430
+#: crates/hv-app/ui/pages/plan.slint:434
 msgid "Tasks"
 msgstr "タスク"
 
@@ -3883,7 +3883,7 @@ msgstr "アーカイブに {} がありません。"
 msgid "The archive holds an unexpected entry: {}"
 msgstr "アーカイブに想定外のエントリがあります: {}"
 
-#: crates/hv-app/ui/pages/plan.slint:321
+#: crates/hv-app/ui/pages/plan.slint:325
 msgid "The assessment has no finding about the board."
 msgstr "ボードについての指摘はありません。"
 
@@ -3891,7 +3891,7 @@ msgstr "ボードについての指摘はありません。"
 msgid "The board disagrees with itself about this task"
 msgstr "このタスクについて、ボードの内容に矛盾があります"
 
-#: crates/hv-app/ui/pages/plan.slint:327
+#: crates/hv-app/ui/pages/plan.slint:331
 msgid "The board is consistent"
 msgstr "ボードに矛盾はありません"
 
@@ -4155,11 +4155,11 @@ msgstr "このフォルダーの選択肢に表示されなくなります。こ
 msgid "The plan and the task file disagree"
 msgstr "計画とタスクファイルの状態が一致しません"
 
-#: crates/hv-app/ui/pages/plan.slint:432
+#: crates/hv-app/ui/pages/plan.slint:436
 msgid "The plan as written"
 msgstr "計画の原文"
 
-#: crates/hv-app/ui/pages/plan.slint:419
+#: crates/hv-app/ui/pages/plan.slint:423
 msgid "The plan cannot be shown"
 msgstr "計画を表示できません"
 
@@ -4167,11 +4167,11 @@ msgstr "計画を表示できません"
 msgid "The plan has this id more than once."
 msgstr "この ID は計画に 2 回以上あります。"
 
-#: crates/hv-app/ui/pages/plan.slint:257
+#: crates/hv-app/ui/pages/plan.slint:286
 msgid "The plan lists no tasks, and docs/tasks has no task files."
 msgstr "計画にタスクがなく、docs/tasks にもタスクファイルがありません。"
 
-#: crates/hv-core/src/view/plan.rs:702
+#: crates/hv-core/src/view/plan.rs:705
 msgid "The plan lists no tasks, so these are the task files in docs/tasks."
 msgstr "計画にタスクがないため、docs/tasks のタスクファイルを表示しています。"
 
@@ -4239,7 +4239,7 @@ msgstr "スコアは同じ"
 msgid "The same version stays in {}."
 msgstr "同じバージョンが {} に残ります。"
 
-#: crates/hv-core/src/view/plan.rs:892
+#: crates/hv-core/src/view/plan.rs:895
 msgid "The scan failed: the folder could not be read."
 msgstr "スキャンに失敗しました: フォルダーを読み取れませんでした。"
 
@@ -4263,7 +4263,7 @@ msgstr "スクリプトの計画を読み取れませんでした。何も書き
 msgid "The scripts cannot run"
 msgstr "スクリプトを実行できません"
 
-#: crates/hv-core/src/view/plan.rs:700
+#: crates/hv-core/src/view/plan.rs:703
 msgid "The search and the filter were cleared: they hid {}."
 msgstr "{} が隠れていたため、検索と絞り込みを解除しました。"
 
@@ -4371,7 +4371,7 @@ msgstr "ドキュメントグラフはまだありません"
 msgid "There is no run to undo on this folder."
 msgstr "このフォルダーに、元に戻せる実行はありません。"
 
-#: crates/hv-core/src/view/plan/tree.rs:415
+#: crates/hv-core/src/view/plan/tree.rs:416
 msgid "There is no such task."
 msgstr "このタスクは存在しません。"
 
@@ -4499,7 +4499,7 @@ msgstr "このフォルダーには .claude/ フォルダーがないため、�
 msgid "This folder has no .claude/ folder, so there is nothing to map."
 msgstr "このフォルダーには .claude/ フォルダーがないため、マップの対象がありません。"
 
-#: crates/hv-core/src/view/plan.rs:643
+#: crates/hv-core/src/view/plan.rs:646
 msgid "This folder has no {}, so there is no plan to show."
 msgstr "このフォルダーには {} がないため、表示する計画がありません。"
 
@@ -4579,7 +4579,7 @@ msgstr "階層"
 msgid "Timed out"
 msgstr "タイムアウト"
 
-#: crates/hv-app/ui/parts/plantree.slint:450
+#: crates/hv-app/ui/parts/plantree.slint:509
 msgid "Title"
 msgstr "タイトル"
 
@@ -4853,7 +4853,7 @@ msgstr "待機中"
 msgid "Waiting for output."
 msgstr "出力を待っています。"
 
-#: crates/hv-app/ui/parts/plantree.slint:132
+#: crates/hv-app/ui/parts/plantree.slint:157
 msgid "Waits for"
 msgstr "待っているタスク"
 
@@ -5606,7 +5606,7 @@ msgstr "{0}個のノードを表示、{1}個は凡例で非表示"
 msgid "{0} of {1} copies were moved away. Below is why the others were not."
 msgstr "{1} 件中 {0} 件のコピーを移動しました。残りを移動しなかった理由は下に表示しています。"
 
-#: crates/hv-app/ui/parts/plantree.slint:108
+#: crates/hv-app/ui/parts/plantree.slint:130
 msgid "{0} of {1} done"
 msgstr "{1} 件中 {0} 件完了"
 
@@ -5618,7 +5618,7 @@ msgstr "指摘 {1} 件中 {0} 件、{2} 文字。残りは 1 つのプロンプ�
 msgid "{0} of {1} parts of this harness reach it, and it has no documented place for the rest"
 msgstr "このハーネスの {1} 個の部分のうち {0} 個が届き、残りは置き場所の記載がありません"
 
-#: crates/hv-app/ui/pages/plan.slint:236
+#: crates/hv-app/ui/pages/plan.slint:265
 msgid "{0} of {1} tasks"
 msgstr "{1} 件中 {0} 件のタスク"
 
@@ -5683,7 +5683,7 @@ msgid "{n} session is running"
 msgid_plural "{n} sessions are running"
 msgstr[0] "実行中のセッション {n} 件"
 
-#: crates/hv-app/ui/pages/plan.slint:316
+#: crates/hv-app/ui/pages/plan.slint:320
 msgid "{n} task has another status in its own file"
 msgid_plural "{n} tasks have another status in their own file"
 msgstr[0] "タスクファイルの状態が計画と異なるタスク {n} 件"
@@ -5760,7 +5760,7 @@ msgstr "{} を作成できませんでした ({})。"
 msgid "{} could not be deleted ({})."
 msgstr "{} を削除できませんでした ({})。"
 
-#: crates/hv-core/src/view/plan.rs:650
+#: crates/hv-core/src/view/plan.rs:653
 msgid "{} could not be read."
 msgstr "{} を読み取れませんでした。"
 
@@ -5860,7 +5860,7 @@ msgstr "重大度「高」の指摘{}件が B だけにあります"
 msgid "{} hooks differ"
 msgstr "フック{}件が異なります"
 
-#: crates/hv-core/src/view/plan.rs:452
+#: crates/hv-core/src/view/plan.rs:455
 msgid "{} in the task file"
 msgstr "{}（タスクファイル）"
 
@@ -5936,7 +5936,7 @@ msgstr "{} を保存しました。"
 msgid "{} is still running in this folder. Closing the tab stops it."
 msgstr "このフォルダーで {} がまだ実行中です。タブを閉じると停止します。"
 
-#: crates/hv-core/src/view/plan.rs:649
+#: crates/hv-core/src/view/plan.rs:652
 msgid "{} is {} KB, over what the preview reads."
 msgstr "{} は {} KB あり、プレビューで読める大きさを超えています。"
 
