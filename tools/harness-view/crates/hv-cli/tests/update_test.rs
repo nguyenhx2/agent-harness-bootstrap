@@ -843,6 +843,25 @@ fn a_swap_under_way_is_not_read_as_an_installed_version() {
     assert!(disk.look() && disk.version == "1.0.1");
 }
 
+/// Issue #113: Windows' list of apps names the version that is installed, after the installer's.
+#[cfg(windows)]
+#[test]
+fn windows_lists_the_version_an_update_and_a_rollback_leave() {
+    use hv_core::update::listed::registry::private::Listed;
+    let w = World::new();
+    w.good(Format::Zip);
+    let list = Listed::new(&w.sb.dir.join("hive"), &w.layout.install, OLD);
+    assert_eq!(w.install(OLD), Ok(NEW.to_string()));
+    assert_eq!(list.version(), NEW);
+    let fetch = FolderFetch::new(&w.rel);
+    assert_eq!(updater(&w, &fetch, NEW).rollback(&w.layout, OLD), Ok(OLD.to_string()));
+    assert_eq!(list.version(), OLD);
+    // An update that was refused leaves the list alone.
+    w.publish("99.0.0", Format::Zip, b"no archive", |_| {}, |_| {}, &w.key);
+    assert!(w.install(OLD).is_err());
+    assert_eq!(list.version(), OLD);
+}
+
 /// The same finding for what the checks have seen: a process saves what it learned and keeps what
 /// others saved meanwhile.
 #[test]

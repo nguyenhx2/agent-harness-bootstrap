@@ -174,6 +174,10 @@ fn run(rx: Receiver<Job>, worker: Post, on_screen: Arc<AtomicBool>, notify: impl
     let running = hv_core::version();
     let mut disk = OnDisk::new(update::this_install(), &running);
     disk.look();
+    if let Some(l) = &layout {
+        // An update made by a version that did not follow the list itself.
+        update::listed::follow(&l.install, &disk.version);
+    }
     let status = Status {
         phase: Phase::Idle,
         previous: String::new(),

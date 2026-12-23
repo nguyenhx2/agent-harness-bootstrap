@@ -28,6 +28,7 @@
 pub mod apply;
 pub mod archive;
 pub mod fetch;
+pub mod listed;
 pub mod manifest;
 pub mod verify;
 
@@ -614,6 +615,7 @@ impl<'a> Updater<'a> {
         state.absorb(State::load(layout));
         let result = self.install_locked(layout, state, progress);
         if let Ok(v) = &result {
+            listed::follow(&layout.install, v);
         }
         state.save(layout);
         result
@@ -655,6 +657,7 @@ impl<'a> Updater<'a> {
             return if shown == current { Ok(current) } else { Err(Refusal::NoPrevious.into()) };
         }
         apply::rollback(layout, &kept, &current)?;
+        listed::follow(&layout.install, &kept.version);
         Ok(kept.version)
     }
 }

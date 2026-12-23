@@ -115,7 +115,8 @@ const
   OpenReadWrite = $0002;
 
 // The version of the copy in {app}, as the archive's VERSION file says it: the self-update
-// replaces that file too, while the version Windows lists is the one the installer wrote.
+// replaces that file too. The version Windows lists is not read: the app only tries to keep it right
+// (hv-core, update/listed.rs), and Setup writes it again.
 function InstalledVersion: String;
 var
   S: AnsiString;
