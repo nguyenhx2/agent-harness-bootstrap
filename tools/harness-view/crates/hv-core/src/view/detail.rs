@@ -12,19 +12,23 @@
 
 use super::harness::{Backing, kind_label, node_label};
 use super::{Env, PageView, Placeholder};
+use crate::code::Code;
+use crate::frontmatter::Field;
 use crate::i18n::{tr, trf};
 use crate::markdown::{self, LinkTarget};
 use crate::model::{Graph, Node, NodeKind};
-use crate::preview::{self, Line, Preview};
+use crate::preview::{self, Preview};
 use crate::snapshot::Snapshot;
 use serde_json::Value;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 pub enum Msg {
     /// The selected node id; "" clears the selection.
     Select(String),
     /// Show the file's text as it is, or rendered.
     ShowRaw(bool),
+    /// Print JSON with two spaces, or show it as the file has it.
+    Tidy(bool),
     /// A link clicked in the rendered file: a web address or a repository path.
     OpenLink(String),
     /// Back from a linked file to the node's own file.
@@ -35,6 +39,7 @@ pub enum Msg {
 pub struct State {
     pub node: String,
     pub raw: bool,
+    pub tidy: bool,
     /// A file opened from a link, shown instead of the node's own.
     pub file: Option<String>,
     /// The last file read and what it gave.
@@ -87,11 +92,9 @@ pub struct Neighbour {
 pub enum Shown {
     #[default]
     None,
-    Markdown { frontmatter: Vec<(String, String)>, blocks: Vec<markdown::Block> },
-    /// JSON or YAML as an indented tree.
-    Tree(Vec<Line>),
-    /// The text as it is (a script, or the raw view).
-    Text(String),
+    Markdown { frontmatter: Vec<Field>, blocks: Vec<markdown::Block> },
+    /// A text in its colours, with line numbers.
+    Code(Arc<Code>),
     /// Why there is nothing to show (too large, binary, refused, missing), in the UI language.
     Note(String),
 }
@@ -126,6 +129,9 @@ pub struct View {
     pub raw: bool,
     /// The raw toggle means something: the file renders differently from its text.
     pub can_raw: bool,
+    /// The file is JSON printed with two spaces: the line numbers count the lines shown.
+    pub tidy: bool,
+    pub can_tidy: bool,
     pub actions: Actions,
 }
 
@@ -213,19 +219,13 @@ pub(crate) fn actions(n: &Node) -> Actions {
 }
 
 /// What the file area shows for `p`.
-pub fn shown(p: &Preview, raw: bool) -> (Shown, bool) {
-    let can_raw = matches!(p, Preview::Markdown { .. } | Preview::Json { .. } | Preview::Yaml { .. });
-    if raw {
-        if let Some(src) = p.source() {
-            return (Shown::Text(src.to_string()), can_raw);
-        }
-    }
-    let s = match p {
-        Preview::Markdown { frontmatter, blocks, .. } => {
+pub fn shown(p: &Preview, raw: bool, tidy: bool) -> Shown {
+    match p {
+        Preview::Markdown { frontmatter, blocks, .. } if !raw => {
             Shown::Markdown { frontmatter: frontmatter.clone(), blocks: blocks.clone() }
         }
-        Preview::Json { lines, .. } | Preview::Yaml { lines, .. } => Shown::Tree(lines.clone()),
-        Preview::Text { source } => Shown::Text(source.clone()),
+        Preview::Json { tidy: t, .. } if tidy => Shown::Code(t.clone()),
+        Preview::Markdown { code, .. } | Preview::Json { code, .. } | Preview::Text { code } => Shown::Code(code.clone()),
         Preview::Binary { bytes } => Shown::Note(trf("This is a binary file ({} bytes); it is not shown.", &[bytes])),
         Preview::TooLarge { bytes } => Shown::Note(trf(
             "This file is {} KB, over the {} KB the preview reads. Open it in an editor.",
@@ -235,8 +235,7 @@ pub fn shown(p: &Preview, raw: bool) -> (Shown, bool) {
             "This file is outside what the preview may read: .claude/, docs/, .agent-base/ and the instruction files.",
         )),
         Preview::Missing(path) => Shown::Note(trf("{} is not there.", &[path])),
-    };
-    (s, can_raw)
+    }
 }
 
 /// The view of node `id` in `g`, with its file's preview `p` (None: the node has no file).
@@ -252,7 +251,8 @@ pub fn from_parts(g: &Graph, state: &State, p: Option<&Preview>) -> View {
             ..View::default()
         };
     };
-    let (shown, can_raw) = p.map(|p| shown(p, state.raw)).unwrap_or_default();
+    let shown = p.map(|p| shown(p, state.raw, state.tidy)).unwrap_or_default();
+    let can_tidy = matches!(p, Some(Preview::Json { .. }));
     View {
         status: Status::Normal,
         message: String::new(),
@@ -267,7 +267,9 @@ pub fn from_parts(g: &Graph, state: &State, p: Option<&Preview>) -> View {
         neighbours: neighbours(g, &n.id),
         shown,
         raw: state.raw,
-        can_raw,
+        can_raw: matches!(p, Some(Preview::Markdown { .. })),
+        tidy: state.tidy && can_tidy,
+        can_tidy,
         actions: actions(n),
     }
 }
@@ -286,6 +288,7 @@ impl PageView for Page {
                 }
             }
             Msg::ShowRaw(on) => state.raw = on,
+            Msg::Tidy(on) => state.tidy = on,
             Msg::Back => state.file = None,
             Msg::OpenLink(href) => {
                 let base = state
@@ -348,6 +351,11 @@ impl PageView for Page {
             ("raw", || preset_node("agent:app-dev", APP_DEV, true)),
             ("command", || preset_node("cmd:deploy", DEPLOY, false)),
             ("json", || preset_node("settings", SETTINGS, false)),
+            ("json-tidy", || {
+                let state = State { node: "settings".into(), tidy: true, ..State::default() };
+                let line = SETTINGS.1.lines().map(str::trim).collect::<String>();
+                from_parts(&preset_graph(), &state, Some(&preview::from_bytes(SETTINGS.0, line.into_bytes())))
+            }),
             ("instruction", || preset_node("instr:agents", AGENTS, false)),
             ("too-large", || {
                 let g = preset_graph();
@@ -397,7 +405,13 @@ mod tests {
         assert!(v.can_raw);
         assert_eq!(v.actions, Actions { toggle: Some(false), steps: false, roster: true, instruction: false });
         let raw = preset_node("agent:app-dev", APP_DEV, true);
-        assert!(matches!(raw.shown, Shown::Text(ref t) if t.starts_with("---")));
+        assert!(matches!(raw.shown, Shown::Code(ref c) if c.text().starts_with("---")));
+        // JSON is shown as it is on disk until it is asked for in a tidy form.
+        let json = preset_node("settings", SETTINGS, false);
+        assert!(json.can_tidy && !json.tidy && !json.can_raw);
+        assert!(matches!(json.shown, Shown::Code(ref c) if c.text() == SETTINGS.1));
+        let tidy = Page::presets().iter().find(|p| p.0 == "json-tidy").unwrap().1();
+        assert!(tidy.tidy && matches!(tidy.shown, Shown::Code(ref c) if c.len() > 5));
     }
 
     #[test]

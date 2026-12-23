@@ -11,6 +11,7 @@ use super::{Env, PageView, Placeholder};
 use crate::i18n::{current, tr, trf};
 use crate::markdown::Block;
 use crate::model::{Graph, NodeKind};
+use crate::frontmatter;
 use crate::preview::{self, Preview};
 use crate::snapshot::Snapshot;
 use crate::table::{self, Query, Row};
@@ -260,7 +261,7 @@ fn detail(tasks: &[Task], id: &str, g: &Graph, read: &dyn Fn(&str) -> Preview) -
         return Some(d);
     }
     match read(&d.file) {
-        Preview::Markdown { frontmatter, blocks, .. } => (d.facts, d.blocks) = (frontmatter, blocks),
+        Preview::Markdown { frontmatter, blocks, .. } => (d.facts, d.blocks) = (frontmatter::pairs(&frontmatter), blocks),
         Preview::TooLarge { bytes } => d.note = trf("{} is {} KB, over what the preview reads.", &[&d.file, &bytes.div_ceil(1024)]),
         _ => d.note = trf("{} could not be read.", &[&d.file]),
     }
@@ -401,8 +402,10 @@ pub fn from_parts(p: &Preview, g: &Graph, assessment: &Value, state: &State, rea
         file: FILE.into(),
         title: frontmatter
             .iter()
-            .find(|(k, _)| k == "title")
-            .map(|(_, v)| v.clone())
+            .find_map(|f| match &f.value {
+                frontmatter::Value::Text(t) if f.key == "title" => Some(t.clone()),
+                _ => None,
+            })
             .unwrap_or_else(|| tr("Master plan")),
         // The plan as written can be long: only while its tab is on screen.
         blocks: if state.tab == Tab::Written { blocks.clone() } else { Vec::new() },

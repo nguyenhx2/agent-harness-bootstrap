@@ -20,7 +20,7 @@ use hv_core::ops::RunState;
 use hv_core::snapshot::{CoreError, check_root};
 use hv_core::view::actions::{self, Act, Entry, Facts, Target};
 use hv_core::view::tabs::{self, Tab, TabId};
-use hv_core::view::{AppStates, Built, Canvas, Env, Feed, HarnessLook, Msg, PageId, PageView, Placeholder, editors, harness, maps, operations, assess, placeholder, skills};
+use hv_core::view::{AppStates, Built, Canvas, Env, Feed, HarnessLook, Msg, PageId, PageView, Placeholder, editors, harness, maps, operations, assess, placeholder, skills, status};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -132,6 +132,8 @@ pub enum Out {
     Saved(Result<(), String>),
     /// The recently opened roots, most recent first.
     Recent(Vec<PathBuf>),
+    /// The status bar; sent only when it differs from the last one.
+    Status(Box<status::View>),
 }
 
 pub struct Activated {
@@ -193,10 +195,12 @@ impl Drop for Worker {
 
 fn run<P: Fn(Out)>(rx: Receiver<Mail>, mut l: Loop<P>) {
     l.start();
+    l.post_status();
     while let Ok(mail) = rx.recv() {
         if !l.handle(mail) {
             break;
         }
+        l.post_status();
     }
 }
 
@@ -229,6 +233,8 @@ struct Loop<P: Fn(Out)> {
     generation: u64,
     clock: u64,
     next_id: u64,
+    /// The status bar as the window has it.
+    status: Option<status::View>,
 }
 
 impl<P: Fn(Out)> Loop<P> {
@@ -254,6 +260,7 @@ impl<P: Fn(Out)> Loop<P> {
             generation: 0,
             clock: 0,
             next_id: 1,
+            status: None,
         }
     }
 
@@ -858,6 +865,21 @@ impl<P: Fn(Out)> Loop<P> {
     }
 
     // Views.
+
+    fn post_status(&mut self) {
+        let w = self.shown();
+        let v = status::view(&status::Facts {
+            snap: w.snap.as_deref().filter(|_| w.failed.is_empty()),
+            reading: w.scanning,
+            read_at: w.read_at.as_ref().filter(|_| w.failed.is_empty()),
+            page: w.page,
+            env: &w.env,
+        });
+        if self.status.as_ref() != Some(&v) {
+            self.status = Some(v.clone());
+            (self.post)(Out::Status(Box::new(v)));
+        }
+    }
 
     fn build_if(&mut self, tab: Option<TabId>) {
         if tab == self.active {

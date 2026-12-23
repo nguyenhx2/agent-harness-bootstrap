@@ -1,0 +1,232 @@
+// The themes of previewed files (ADR 0017): a list over the page, opened from the status bar and
+// from Settings. Up, Down or the pointer show a theme on every preview at once; Enter or a click
+// keeps it, Esc or a click beside the list puts the old one back. Line numbers and wrapping are
+// switched here and nowhere else.
+
+import { Palette, Switch } from "std-widgets.slint";
+import { Theme, InputMode } from "../common/theme.slint";
+import { Icon } from "../common/icon.slint";
+import { ScrollView } from "../common/scroll.slint";
+import { Code, CodeView, PreviewTheme } from "code.slint";
+
+component Line inherits Rectangle {
+    in property <PreviewTheme> item;
+    in property <bool> hot;
+    in property <bool> kept;
+    callback entered();
+    callback chosen();
+    height: Theme.row-height;
+    preferred-width: lay.preferred-width;
+    border-radius: Theme.radius-control;
+    background: root.hot ? Theme.selected-fill : transparent;
+    accessible-role: list-item;
+    accessible-label: item.name;
+    accessible-description: item.note;
+    accessible-item-selected: root.hot;
+    accessible-action-default => { root.chosen(); }
+    lay := HorizontalLayout {
+        padding-left: Theme.space-3;
+        padding-right: Theme.space-3;
+        spacing: Theme.space-3;
+        Rectangle {
+            width: 16px;
+            if root.kept: Icon {
+                source: @image-url("../icons/check.svg");
+                tint: Palette.accent-background;
+            }
+        }
+        // Its colours in small.
+        Rectangle {
+            width: 28px;
+            height: 18px;
+            cross-axis-self-alignment: center;
+            border-radius: Theme.radius-control;
+            border-width: 1px;
+            border-color: Theme.control-border;
+            background: item.ground;
+            Rectangle { x: 6px; y: 5px; width: 9px; height: 2px; background: item.accent; }
+            Rectangle { x: 6px; y: 10px; width: 15px; height: 2px; background: item.text; }
+        }
+        Text {
+            text: item.name;
+            min-width: self.preferred-width;
+            font-weight: root.kept ? Theme.weight-strong : Theme.weight-normal;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: item.note;
+            min-width: self.preferred-width;
+            font-size: Theme.text-caption;
+            color: Theme.muted-text;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        // Not `has-hover`: a list that opens under a resting pointer changes nothing.
+        moved => {
+            InputMode.keyboard = false;
+            root.entered();
+        }
+        clicked => { root.chosen(); }
+    }
+}
+
+component Choice inherits HorizontalLayout {
+    in property <string> text;
+    in property <bool> checked;
+    callback toggled(bool);
+    forward-focus: switch;
+    spacing: Theme.space-3;
+    Text {
+        horizontal-stretch: 1;
+        text: root.text;
+        min-width: self.preferred-width;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+    switch := Switch {
+        checked: root.checked;
+        accessible-label: root.text;
+        toggled => { root.toggled(self.checked); }
+    }
+}
+
+// Place it once over the window, under `if Code.picking`.
+export component ThemePicker inherits Rectangle {
+    forward-focus: list;
+    init => { list.focus(); }
+    // A click beside it is not for what lies there.
+    TouchArea {
+        clicked => { Code.cancel(); }
+        scroll-event(e) => { accept }
+    }
+    card := Rectangle {
+        width: min(max(rows.preferred-width, feet.preferred-width, title.preferred-width) + 2 * Theme.space-3 + 2px, root.width - 2 * Theme.space-2);
+        height: min(rows-h + rest, root.height - Theme.status-height - 2 * Theme.space-2);
+        x: root.width - self.width - Theme.space-2;
+        y: root.height - Theme.status-height - self.height - Theme.space-2;
+        property <length> rows-h: Code.themes.length * Theme.row-height;
+        // The sample goes first when the window is low.
+        property <bool> roomy: root.height >= rows-h + 340px;
+        property <length> rest: title.preferred-height + feet.preferred-height + 3 * Theme.space-3 + Theme.space-2;
+        border-radius: Theme.radius-card;
+        border-width: 1px;
+        border-color: Theme.stroke;
+        background: Theme.flyout;
+        drop-shadow-blur: 16px;
+        drop-shadow-offset-y: 4px;
+        drop-shadow-color: #00000040;
+        accessible-role: groupbox;
+        accessible-label: title.text;
+        TouchArea { }
+        FocusScope {
+            capture-key-pressed(e) => {
+                if (e.text == Key.Escape) {
+                    Code.cancel();
+                    return accept;
+                }
+                // The keys stay here: the page behind is only looked at.
+                if (e.text == Key.Tab) {
+                    InputMode.keyboard = true;
+                    if (list.has-focus) { numbers.focus(); root.stop = 1; }
+                    else if (root.stop == 1) { wrap.focus(); root.stop = 2; }
+                    else { list.focus(); root.stop = 0; }
+                    return accept;
+                }
+                if (e.text == Key.Backtab) {
+                    InputMode.keyboard = true;
+                    if (list.has-focus) { wrap.focus(); root.stop = 2; }
+                    else if (root.stop == 2) { numbers.focus(); root.stop = 1; }
+                    else { list.focus(); root.stop = 0; }
+                    return accept;
+                }
+                reject
+            }
+            title := Text {
+                x: Theme.space-3;
+                y: Theme.space-3;
+                width: card.width - 2 * Theme.space-3;
+                text: Code.for-dark ? @tr("Preview theme for the dark look") : @tr("Preview theme for the light look");
+                font-weight: Theme.weight-strong;
+                wrap: word-wrap;
+            }
+            list := FocusScope {
+                x: Theme.space-3;
+                y: title.y + title.height + Theme.space-2;
+                width: card.width - 2 * Theme.space-3;
+                height: max(Theme.row-height, card.height - self.y - feet.height - 2 * Theme.space-3);
+                accessible-role: AccessibleRole.list;
+                accessible-label: title.text;
+                key-pressed(e) => {
+                    InputMode.keyboard = true;
+                    if (e.text == Key.DownArrow) {
+                        root.go(Code.hot + 1);
+                    } else if (e.text == Key.UpArrow) {
+                        root.go(Code.hot - 1);
+                    } else if (e.text == Key.Home || e.text == Key.PageUp) {
+                        root.go(0);
+                    } else if (e.text == Key.End || e.text == Key.PageDown) {
+                        root.go(Code.themes.length - 1);
+                    } else if (e.text == "\n" || e.text == " ") {
+                        Code.keep();
+                    }
+                    accept
+                }
+                view := ScrollView {
+                    width: 100%;
+                    height: 100%;
+                    content-width: self.visible-width;
+                    content-height: card.rows-h;
+                    rows := VerticalLayout {
+                        width: view.visible-width;
+                        alignment: start;
+                        for t[i] in Code.themes: Line {
+                            item: t;
+                            hot: i == Code.hot;
+                            kept: i == Code.kept;
+                            entered => { if (i != Code.hot) { Code.try(i); } }
+                            chosen => { Code.try(i); Code.keep(); }
+                        }
+                    }
+                }
+                if self.has-focus && InputMode.keyboard: Rectangle {
+                    border-width: Theme.focus-ring-width;
+                    border-radius: Theme.radius-control;
+                    border-color: Theme.focus-ring;
+                }
+            }
+            feet := VerticalLayout {
+                x: Theme.space-3;
+                y: card.height - self.height - Theme.space-3;
+                width: card.width - 2 * Theme.space-3;
+                height: self.preferred-height;
+                spacing: Theme.space-2;
+                if card.roomy: CodeView {
+                    doc: Code.sample;
+                    label: @tr("Sample");
+                }
+                numbers := Choice {
+                    text: @tr("Line numbers");
+                    checked: Code.numbers;
+                    toggled(on) => { Code.set-numbers(on); }
+                }
+                wrap := Choice {
+                    text: @tr("Wrap long lines");
+                    checked: Code.wrap;
+                    toggled(on) => { Code.set-wrap(on); }
+                }
+            }
+        }
+    }
+    property <int> stop;
+    function go(i: int) {
+        list.focus();
+        Code.try(clamp(i, 0, Code.themes.length - 1));
+        view.content-y = clamp(view.content-y, min(0px, view.visible-height - (Code.hot + 1) * Theme.row-height), 0px - Code.hot * Theme.row-height);
+    }
+}

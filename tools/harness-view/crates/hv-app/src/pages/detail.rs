@@ -5,9 +5,9 @@ use super::Ctx;
 use crate::convert::{s, txt};
 use crate::state::{Rows, UiState};
 use crate::worker::Cmd;
-use crate::{AppWindow, DetailFact, DetailLink, DetailState, MdBlock, MdRow, TreeLine};
+use crate::{AppWindow, DetailFact, DetailLink, DetailState, FrontField, MdBlock, MdRow};
+use hv_core::frontmatter::{Field, Value};
 use hv_core::markdown::{Align, Block, Inline};
-use hv_core::preview::LineKind;
 use hv_core::view::detail::{Msg, Shown, Status, View};
 use hv_core::view::text::{unbroken, unbroken_md};
 use hv_core::view::Msg as PageMsg;
@@ -20,9 +20,8 @@ use std::cell::RefCell;
 struct DetailRows {
     facts: Rows<DetailFact>,
     neighbours: Rows<DetailLink>,
-    frontmatter: Rows<DetailFact>,
+    frontmatter: Rows<FrontField>,
     blocks: Rows<MdBlock>,
-    lines: Rows<TreeLine>,
 }
 
 thread_local! {
@@ -45,7 +44,8 @@ pub fn md_blocks(blocks: &[Block]) -> Vec<MdBlock> {
     let empty = StyledText::from_plain_text("");
     blocks
         .iter()
-        .map(|b| {
+        .enumerate()
+        .map(|(i, b)| {
             let mut m = MdBlock {
                 kind: 1,
                 level: 0,
@@ -53,7 +53,10 @@ pub fn md_blocks(blocks: &[Block]) -> Vec<MdBlock> {
                 marker: s(""),
                 done: false,
                 text: empty.clone(),
-                code: s(""),
+                note: s(""),
+                above: 2,
+                code: ModelRc::default(),
+                lang: s(""),
                 align: ModelRc::default(),
                 header: ModelRc::default(),
                 rows: ModelRc::default(),
@@ -62,7 +65,8 @@ pub fn md_blocks(blocks: &[Block]) -> Vec<MdBlock> {
                 Block::Heading { level, text } => {
                     m.kind = 0;
                     m.level = i32::from(*level);
-                    m.text = styled(text);
+                    m.text = crate::code::bold(&styled(text));
+                    m.above = 3;
                 }
                 Block::Paragraph(text) => m.text = styled(text),
                 Block::ListItem { depth, marker, text } => {
@@ -77,9 +81,10 @@ pub fn md_blocks(blocks: &[Block]) -> Vec<MdBlock> {
                     m.done = *done;
                     m.text = styled(text);
                 }
-                Block::Code { text, .. } => {
+                Block::Code { lang, code } => {
                     m.kind = 4;
-                    m.code = txt(text);
+                    m.lang = s(lang);
+                    m.code = crate::code::doc(code);
                 }
                 Block::Table { align, header, rows } => {
                     m.kind = 5;
@@ -104,27 +109,51 @@ pub fn md_blocks(blocks: &[Block]) -> Vec<MdBlock> {
                     m.text = styled(text);
                 }
                 Block::Rule => m.kind = 7,
-                Block::Html(text) => {
+                Block::Html(code) => {
                     m.kind = 8;
-                    m.code = txt(text);
+                    m.lang = s("HTML");
+                    m.code = crate::code::doc(code);
                 }
+                Block::Comment(text) => {
+                    m.kind = 9;
+                    m.note = txt(text);
+                }
+            }
+            let entry = |b: Option<&Block>| matches!(b, Some(Block::ListItem { .. } | Block::TaskItem { .. }));
+            if i == 0 {
+                m.above = 0;
+            } else if entry(Some(b)) && entry(blocks.get(i - 1)) {
+                m.above = 1;
             }
             m
         })
         .collect()
 }
 
-fn line_kind(k: LineKind) -> i32 {
-    match k {
-        LineKind::Open => 0,
-        LineKind::Close => 1,
-        LineKind::String => 2,
-        LineKind::Number => 3,
-        LineKind::Bool => 4,
-        LineKind::Null => 5,
-        LineKind::Comment => 6,
-        LineKind::Other => 7,
-    }
+/// The head of a Markdown file as the rows `FrontMatter` draws.
+pub fn front_fields(fields: &[Field]) -> Vec<FrontField> {
+    fields
+        .iter()
+        .map(|f| {
+            let mut row = FrontField { key: txt(&f.key), note: txt(&f.note), ..FrontField::default() };
+            match &f.value {
+                Value::Text(t) => row.text = txt(t),
+                Value::List(items) => {
+                    row.kind = 1;
+                    row.items = ModelRc::new(VecModel::from(items.iter().map(txt).collect::<Vec<_>>()));
+                }
+                Value::Block(code) => {
+                    row.kind = 2;
+                    row.code = crate::code::doc(code);
+                }
+                Value::Note(t) => {
+                    row.kind = 3;
+                    row.text = txt(t);
+                }
+            }
+            row
+        })
+        .collect()
 }
 
 pub fn wire(ui: &AppWindow, ctx: &Ctx) {
@@ -135,13 +164,14 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
         g.set_neighbours(r.neighbours.model());
         g.set_frontmatter(r.frontmatter.model());
         g.set_blocks(r.blocks.model());
-        g.set_lines(r.lines.model());
     });
     let send = |ctx: &Ctx, m: Msg| ctx.send(Cmd::Page(PageMsg::Detail(m)));
     let c = ctx.clone();
     g.on_select(move |id| send(&c, Msg::Select(id.to_string())));
     let c = ctx.clone();
     g.on_show_raw(move |on| send(&c, Msg::ShowRaw(on)));
+    let c = ctx.clone();
+    g.on_show_tidy(move |on| send(&c, Msg::Tidy(on)));
     let c = ctx.clone();
     g.on_open_link(move |href| send(&c, Msg::OpenLink(href.to_string())));
     let c = ctx.clone();
@@ -167,32 +197,23 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_followed(v.followed);
     g.set_raw(v.raw);
     g.set_can_raw(v.can_raw);
+    g.set_tidy(v.tidy);
+    g.set_can_tidy(v.can_tidy);
     g.set_can_toggle(v.actions.toggle.is_some());
     g.set_toggle_enables(v.actions.toggle == Some(true));
     g.set_can_steps(v.actions.steps);
     g.set_can_roster(v.actions.roster);
     g.set_can_instruction(v.actions.instruction);
-    let (shown, mut front, mut blocks, mut lines, mut text, mut note) =
-        (0, Vec::new(), Vec::new(), Vec::new(), String::new(), String::new());
+    let (shown, mut front, mut blocks, mut code, mut note) = (0, Vec::new(), Vec::new(), ModelRc::default(), String::new());
     let shown = match &v.shown {
         Shown::None => shown,
         Shown::Markdown { frontmatter, blocks: b } => {
-            front = frontmatter
-                .iter()
-                .map(|(k, val)| DetailFact { label: txt(k), value: txt(val), mono: false })
-                .collect();
+            front = front_fields(frontmatter);
             blocks = md_blocks(b);
             1
         }
-        Shown::Tree(l) => {
-            lines = l
-                .iter()
-                .map(|x| TreeLine { depth: x.depth as i32, key: txt(&x.key), value: txt(&x.value), kind: line_kind(x.kind) })
-                .collect();
-            2
-        }
-        Shown::Text(t) => {
-            text = t.clone();
+        Shown::Code(c) => {
+            code = crate::code::doc(c);
             3
         }
         Shown::Note(n) => {
@@ -201,7 +222,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         }
     };
     g.set_shown(shown);
-    g.set_text(txt(&text));
+    g.set_code(code);
     g.set_note(txt(&note));
     ROWS.with(|r| {
         let r = r.borrow();
@@ -214,6 +235,5 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         );
         r.frontmatter.sync(front);
         r.blocks.sync(blocks);
-        r.lines.sync(lines);
     });
 }

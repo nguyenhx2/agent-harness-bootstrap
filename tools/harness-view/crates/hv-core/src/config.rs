@@ -18,6 +18,12 @@ pub struct Config {
     pub language: String,
     /// "system", "light" or "dark".
     pub theme: String,
+    /// The themes of previewed files (`themes`), for the light and for the dark look of the window.
+    pub preview_light: String,
+    pub preview_dark: String,
+    /// Line numbers beside a previewed file, and long lines broken to the width there is.
+    pub preview_numbers: bool,
+    pub preview_wrap: bool,
     /// "default" or "software".
     pub renderer: String,
     /// Most recent first, at most `MAX_RECENT`.
@@ -54,6 +60,10 @@ impl Default for Config {
         Config {
             language: "system".into(),
             theme: "system".into(),
+            preview_light: crate::themes::LIGHT.into(),
+            preview_dark: crate::themes::DARK.into(),
+            preview_numbers: true,
+            preview_wrap: true,
             renderer: "default".into(),
             recent_roots: Vec::new(),
             last_root: None,

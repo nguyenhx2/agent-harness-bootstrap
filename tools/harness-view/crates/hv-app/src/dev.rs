@@ -15,6 +15,8 @@
 //! | `HV_DEV_OPEN=picker:<label>` | open the list of the picker with that label |
 //! | `HV_DEV_OPEN=tab:<n>[:open]` | on Assess, Plan, Tools and Activity: that tab, and the first line of its table opened, or `:<key>` for the line with that key |
 //! | `HV_DEV_OPEN=context:<x>,<y>:<kind>[:<key>]` | with a real folder: open the menu of that thing there |
+//! | `HV_DEV_OPEN=themes:<n>` | open the list of preview themes with that line shown, from 0 |
+//! | `HV_DEV_PREVIEW=<id>[,nowrap][,nonumbers]` | the preview theme (hv_core::themes), and lines as they are |
 //! | `HV_DEV_OPEN=pages` | open the navigation of a narrow window |
 //! | `HV_DEV_TABS=<n>` or `marks` | with a preset: that many folders in the strip, or one of each mark |
 //! | `HV_DEV_DATA_DIR=<text>` | show this as the data folder, so a picture names nobody's user folder |
@@ -101,6 +103,18 @@ pub fn own_data_folder() -> OwnData {
 /// A background run draws with the renderer a user gets, still off screen.
 pub fn default_renderer() -> bool {
     var("HV_DEV_RENDERER").is_some_and(|v| v == "default")
+}
+
+/// The previews of this run instead of the ones the config names.
+pub fn preview(config: &mut hv_core::config::Config) {
+    let Some(v) = var("HV_DEV_PREVIEW") else { return };
+    for part in v.split(',') {
+        match part {
+            "nowrap" => config.preview_wrap = false,
+            "nonumbers" => config.preview_numbers = false,
+            id => (config.preview_light, config.preview_dark) = (id.into(), id.into()),
+        }
+    }
 }
 
 /// What the Settings page shows as the data folder instead of the real one.
@@ -198,6 +212,10 @@ pub fn apply_preset(ui: &AppWindow, st: &mut UiState, page: &str, state: &str) -
     if open {
         crate::tabs::list(ui, st, &tabs(), Some(TabId(1)));
     }
+    let mut config = hv_core::config::Config::default();
+    config.theme = ui.get_theme().to_string();
+    let env = hv_core::view::Env::new(std::sync::Arc::new(config));
+    crate::statusbar::apply(ui, &hv_core::view::status::preset(id, open, &env));
     crate::pages::apply(ui, st, u64::MAX, views);
     if let Some(id) = selected {
         ui.global::<Selection>().set_node(s(&id));
@@ -326,6 +344,11 @@ pub fn snapshot_later(ui: &AppWindow, out: PathBuf) {
                 if let [x, y] = at[..] {
                     ui.global::<crate::Menus>().invoke_open(s(kind), s(key), x, y);
                 }
+            }
+            if let Some(n) = open.strip_prefix("themes:") {
+                let g = ui.global::<crate::Code>();
+                g.invoke_pick(ui.global::<crate::Theme>().get_dark());
+                g.invoke_try(n.parse().unwrap_or(0));
             }
             if let Some(label) = open.strip_prefix("picker:") {
                 ui.global::<crate::Pick>().set_open_now(s(label));

@@ -4,7 +4,6 @@
 use super::*;
 use crate::compare::Summary;
 use crate::config::{Config, TabPrefs};
-use std::sync::Arc;
 
 pub enum Kind {
     Loading,
@@ -155,7 +154,8 @@ pub fn view(kind: Kind) -> View {
             select(&mut s, Domain::Rules, Property::Content);
             let old = "# Testing\n\nEvery change comes with a test.\nRun the whole suite before a commit.\n\nA flaky test is a bug.\n";
             let new = "---\npaths: [\"src/**\"]\n---\n# Testing\n\nEvery change comes with a test.\nRun the tests of the package you changed.\n\nA flaky test is a bug.\n";
-            s.lines = Some(Ok(super::super::editors::diff(old, new, 2)));
+            let lines = super::super::editors::diff(old, new, 2);
+            s.lines = Some(Ok(Arc::new(Code::of_diff(&lines, old, new, Lang::Markdown))));
             s
         }
         Kind::Changed => {

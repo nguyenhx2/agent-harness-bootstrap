@@ -12,6 +12,7 @@ import { Btn, ActBtn, RowAction, LinkText } from "common/button.slint";
 import { FilterChip, CountChip, StatusPill } from "common/chip.slint";
 import { InfoBar } from "common/infobar.slint";
 import { FormField, Disclosure, CodeBlock } from "common/form.slint";
+import { CodeRow, CodeText, CodeMeasure } from "parts/code.slint";
 import { Picker, Segmented, ChoiceItem } from "common/picker.slint";
 import { CheckList, CheckGroup } from "common/checklist.slint";
 import { SettingsCard, AboutCard, FeatureRow, UpdateNotesView } from "common/card.slint";
@@ -290,6 +291,24 @@ component Tables inherits Part {
     }
 }
 
+// A row of previewed text as high and as wide as it wants to be, for the test that Rust breaks lines
+// where the window would (src/code_tests.rs).
+component CodeWide inherits Rectangle {
+    in property <CodeRow> line;
+    height: 1px;
+    width: words.preferred-width;
+    words := CodeText { said: root.line; cols: 1000; }
+}
+component CodeCase inherits VerticalLayout {
+    in property <CodeRow> line;
+    in property <int> cols;
+    CodeText { said: root.line; cols: root.cols; }
+    HorizontalLayout {
+        alignment: start;
+        CodeWide { line: root.line; }
+    }
+}
+
 export component GalleryWindow inherits Window {
     // "light", "dark" or "" (as the system).
     in property <string> theme;
@@ -297,6 +316,8 @@ export component GalleryWindow inherits Window {
     // One part alone: "buttons", "chips", "bars", "forms", "nav", "logos", "tables", "dialog" or "asking"; "" shows all but
     // the dialogs, which take the focus and scroll the page to themselves.
     in property <string> only;
+    in property <[CodeRow]> code;
+    in property <int> code-columns;
     in property <TableData> grouped;
     in property <TableData> ticked;
     in property <TableData> none;
@@ -338,6 +359,10 @@ export component GalleryWindow inherits Window {
             if root.only == "" || root.only == "forms": Forms { }
             if root.only == "" || root.only == "nav": Navigation { }
             if root.only == "" || root.only == "logos": Logos { }
+            if root.only == "code": VerticalLayout {
+                alignment: start;
+                for r in root.code: CodeCase { line: r; cols: root.code-columns; }
+            }
             if root.only == "dialog" || root.only == "asking": DialogCase { asking: root.only == "asking"; }
             if root.only == "" || root.only == "tables": Tables {
                 grouped: root.grouped;
@@ -346,6 +371,7 @@ export component GalleryWindow inherits Window {
             }
         }
     }
+    CodeMeasure { }
     MenuLayer { }
     TipLayer {
         width: 100%;

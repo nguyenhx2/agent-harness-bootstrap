@@ -21,6 +21,7 @@
 
 use super::assess::{Chip, chips};
 use super::{Env, PageView, Placeholder};
+use crate::code::{Code, Lang};
 use crate::i18n::{tr, trf};
 use crate::model::{Node, NodeKind};
 use crate::providers::provider;
@@ -29,6 +30,7 @@ use crate::steps;
 use crate::table::{self, Row};
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 #[derive(Debug)]
 pub enum Msg {
@@ -118,6 +120,8 @@ pub enum DiffKind {
 pub struct DiffLine {
     pub kind: DiffKind,
     pub text: String,
+    /// Which line it is, from 0: of the old text when it was removed, else of the new one.
+    pub at: usize,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -258,7 +262,7 @@ pub struct View {
     /// The instruction editor's text.
     pub text: String,
     /// What a save would change; empty when nothing would.
-    pub diff: Vec<DiffLine>,
+    pub diff: Arc<Code>,
     pub changed: bool,
     /// Something was typed or chosen that closing would lose, whether or not it can be saved.
     pub dirty: bool,
@@ -374,28 +378,28 @@ pub fn diff(old: &str, new: &str, context: usize) -> Vec<DiffLine> {
         let (mut i, mut j) = (0, 0);
         while i < n || j < m {
             if i < n && j < m && am[i] == bm[j] {
-                mid.push(DiffLine { kind: DiffKind::Same, text: am[i].to_string() });
+                mid.push(DiffLine { kind: DiffKind::Same, text: am[i].to_string(), at: pre + j });
                 i += 1;
                 j += 1;
             } else if i < n && (j == m || t[(i + 1) * (m + 1) + j] >= t[i * (m + 1) + j + 1]) {
                 // A removal before the addition that replaces it, as a unified diff reads.
-                mid.push(DiffLine { kind: DiffKind::Removed, text: am[i].to_string() });
+                mid.push(DiffLine { kind: DiffKind::Removed, text: am[i].to_string(), at: pre + i });
                 i += 1;
             } else {
-                mid.push(DiffLine { kind: DiffKind::Added, text: bm[j].to_string() });
+                mid.push(DiffLine { kind: DiffKind::Added, text: bm[j].to_string(), at: pre + j });
                 j += 1;
             }
         }
     } else {
-        mid.extend(am.iter().map(|l| DiffLine { kind: DiffKind::Removed, text: l.to_string() }));
-        mid.extend(bm.iter().map(|l| DiffLine { kind: DiffKind::Added, text: l.to_string() }));
+        mid.extend(am.iter().enumerate().map(|(i, l)| DiffLine { kind: DiffKind::Removed, text: l.to_string(), at: pre + i }));
+        mid.extend(bm.iter().enumerate().map(|(i, l)| DiffLine { kind: DiffKind::Added, text: l.to_string(), at: pre + i }));
     }
-    let mut all: Vec<DiffLine> = a[..pre].iter().map(|l| DiffLine { kind: DiffKind::Same, text: l.to_string() }).collect();
+    let mut all: Vec<DiffLine> = a[..pre].iter().enumerate().map(|(i, l)| DiffLine { kind: DiffKind::Same, text: l.to_string(), at: i }).collect();
     all.extend(mid);
-    all.extend(a[a.len() - suf..].iter().map(|l| DiffLine { kind: DiffKind::Same, text: l.to_string() }));
+    all.extend(a[a.len() - suf..].iter().enumerate().map(|(i, l)| DiffLine { kind: DiffKind::Same, text: l.to_string(), at: b.len() - suf + i }));
     if !all.iter().any(|l| l.kind != DiffKind::Same) {
         // Only line endings or a final newline differ.
-        return if old == new { Vec::new() } else { vec![DiffLine { kind: DiffKind::Skipped, text: tr("only line endings change") }] };
+        return if old == new { Vec::new() } else { vec![DiffLine { kind: DiffKind::Skipped, text: tr("only line endings change"), at: 0 }] };
     }
     let near: Vec<bool> = (0..all.len())
         .map(|i| {
@@ -409,7 +413,7 @@ pub fn diff(old: &str, new: &str, context: usize) -> Vec<DiffLine> {
     for (l, keep) in all.into_iter().zip(near) {
         if keep {
             if skipped > 0 {
-                out.push(DiffLine { kind: DiffKind::Skipped, text: trf("{} unchanged lines", &[&skipped]) });
+                out.push(DiffLine { kind: DiffKind::Skipped, text: trf("{} unchanged lines", &[&skipped]), at: 0 });
                 skipped = 0;
             }
             out.push(l);
@@ -418,7 +422,7 @@ pub fn diff(old: &str, new: &str, context: usize) -> Vec<DiffLine> {
         }
     }
     if skipped > 0 {
-        out.push(DiffLine { kind: DiffKind::Skipped, text: trf("{} unchanged lines", &[&skipped]) });
+        out.push(DiffLine { kind: DiffKind::Skipped, text: trf("{} unchanged lines", &[&skipped]), at: 0 });
     }
     out
 }
@@ -558,11 +562,12 @@ impl State {
     fn refresh(&mut self) {
         match self.proposed() {
             Ok(new) => {
-                self.view.diff = diff(&self.original, &new, 3);
+                let lang = Lang::of_file(&self.view.file, &new);
+                self.view.diff = Arc::new(Code::of_diff(&diff(&self.original, &new, 3), &self.original, &new, lang));
                 self.view.changed = new != self.original;
             }
             Err(e) => {
-                self.view.diff.clear();
+                self.view.diff = Arc::default();
                 self.view.changed = false;
                 self.view.problem = e;
             }

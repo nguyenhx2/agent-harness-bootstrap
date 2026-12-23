@@ -28,6 +28,7 @@ pub mod operations;
 pub mod plan;
 pub mod settings;
 pub mod skills;
+pub mod status;
 pub mod tabs;
 pub mod text;
 pub mod tools;

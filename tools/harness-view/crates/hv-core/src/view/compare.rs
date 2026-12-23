@@ -9,8 +9,8 @@
 
 mod words;
 
-use super::editors::{DiffKind, DiffLine};
 use super::{tabs, Env, PageView, Placeholder, Presets};
+use crate::code::{Code, Lang, Mark};
 use crate::compare::{diff, Comparison, Domain, HarnessDigest, Place, Property, Row, Side, State as RowState, Value};
 use crate::i18n::{current, tr, trf};
 use crate::paths::shown;
@@ -18,9 +18,7 @@ use crate::snapshot::Snapshot;
 use crate::table;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-
-/// Lines of a file difference shown at once.
-const MOST_LINES: usize = 400;
+use std::sync::Arc;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Which {
@@ -86,7 +84,7 @@ pub struct State {
     table: table::Query,
     selected: String,
     /// The texts of `selected`, already as lines, or why there are none.
-    lines: Option<Result<Vec<DiffLine>, String>>,
+    lines: Option<Result<Arc<Code>, String>>,
     /// Of the two digests; computed once per reading, not per keystroke in the search.
     result: Option<Comparison>,
 }
@@ -211,7 +209,7 @@ pub struct Detail {
     pub b: SideDetail,
     /// The two files whose text the page still waits for.
     pub files: Option<(PathBuf, PathBuf)>,
-    pub lines: Vec<DiffLine>,
+    pub lines: Arc<Code>,
     /// Said where the lines would be.
     pub lines_note: String,
     /// The row as text, for the clipboard.
@@ -395,7 +393,9 @@ pub fn update(state: &mut State, msg: Msg, root: &Path, env: &Env) {
         }
         Msg::Texts { key, texts } => {
             if key == state.selected {
-                state.lines = Some(texts.map(|(a, b)| super::editors::diff(&a, &b, 2)));
+                let place = state.result.iter().flat_map(|c| &c.rows).find(|r| self::key(r) == key).and_then(|r| r.place_b.as_ref()?.file.as_deref());
+                let lang = Lang::of_file(place.unwrap_or(""), texts.as_ref().map_or("", |t| &t.1));
+                state.lines = Some(texts.map(|(a, b)| Arc::new(Code::of_diff(&super::editors::diff(&a, &b, 2), &a, &b, lang))));
             }
         }
     }
@@ -738,15 +738,12 @@ fn detail(r: &Row, state: &State, v: &View) -> Detail {
                 None => d.lines_note = tr("The text of this file cannot be shown."),
             },
             Some(Err(why)) => d.lines_note = why.clone(),
-            Some(Ok(lines)) if lines.iter().all(|l| matches!(l.kind, DiffKind::Same | DiffKind::Skipped)) => {
+            Some(Ok(lines)) if (0..lines.len()).all(|i| matches!(lines.mark(i), Mark::Same | Mark::Note)) => {
                 d.lines_note = tr("The two files are the same by now. Read the folders again.");
             }
             Some(Ok(lines)) => {
-                d.lines = lines.iter().take(MOST_LINES).cloned().collect();
+                d.lines = lines.clone();
                 d.lines_note = tr("+ is only in B, - is only in A");
-                if lines.len() > MOST_LINES {
-                    d.lines_note = format!("{}. {}", d.lines_note, trf("The first {} of {} lines are shown.", &[&MOST_LINES, &lines.len()]));
-                }
             }
         }
     }

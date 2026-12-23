@@ -52,7 +52,9 @@ pub mod view;
 
 // Stubs, one per later slice (IMPLEMENTATION.md section 3.2).
 pub mod activity;
+pub mod code;
 pub mod costs;
+pub mod frontmatter;
 pub mod graphs;
 pub mod layout;
 pub mod markdown;
@@ -63,6 +65,7 @@ pub mod providers;
 pub mod skills;
 pub mod steps;
 pub mod table;
+pub mod themes;
 pub mod timeline;
 pub mod tools;
 pub mod update;
