@@ -61,20 +61,20 @@ when the file sets it, flattened so a viewer can print it without knowing it:
 | `cacheTtl` | `experimental.cacheTtl` |
 | `name` | only when `name:` differs from the file name - Claude Code dispatches by `name:` |
 | `spawns` | the names inside `Agent(a, b)` (or `Task(...)`) in `tools`, built-ins included |
-| `spawnAllowlist` | the lines of `.claude/hooks/spawn-allowlist`, on the seat whose frontmatter hook reads that file (else on `orchestrator`) |
+| `spawnAllowlist` | the lines of `.claude/hooks/spawn-allowlist`, on the agent whose frontmatter hook reads that file (else on `orchestrator`) |
 
 `tools` is split on commas outside parentheses, so `Agent(a, b)` stays one entry.
 A UTF-8 BOM before the opening `---` is ignored.
 
 ### Hook meta
 
-A hook is registered by settings.json or by a seat's own frontmatter `hooks:`.
+A hook is registered by settings.json or by an agent's own frontmatter `hooks:`.
 `event` and `matcher` are the first registration (settings.json first);
 `events` lists every distinct `"<Event> <matcher>"` when there is more than one.
 `blocking` is true when any registration is on `PreToolUse` or
 `PermissionRequest`, the events whose exit 2 stops a tool call. `scope` lists the
-seats that register it when settings.json does not: such a hook fires only while
-that seat runs.
+agents that register it when settings.json does not: such a hook fires only while
+that agent runs.
 
 ### Task board
 
@@ -139,18 +139,18 @@ code-graph.json. The type enum is closed:
 
 | type | meaning |
 |---|---|
-| `triggers` | settings.json registration fires the hook; from an agent, the seat's own frontmatter registers it |
+| `triggers` | settings.json registration fires the hook; from an agent, its own frontmatter registers it |
 | `enforces` | the hook's own text names the rule |
 | `gates` | an unconditional (non-path-scoped) rule applies to the agent |
-| `spawns` | the seat can start the agent: exactly the seats `Agent(a, b)` names, else every other seat for `orchestrator` or a bare `Agent`/`Task` grant |
-| `reviews` | a review seat gates the merge request: the scaffolder's reviewer names, any name ending `reviewer`, `-checker`, `auditor`, `critic` or `verifier`, and `checker` and `editor` |
+| `spawns` | the agent can start the other: exactly the agents `Agent(a, b)` names, else every other agent for `orchestrator` or a bare `Agent`/`Task` grant |
+| `reviews` | a review agent gates the merge request: the scaffolder's reviewer names, any name ending `reviewer`, `-checker`, `auditor`, `critic` or `verifier`, and `checker` and `editor` |
 | `escalates` | the merge-request gate ends at the human |
 | `invokes` | commands are human entry points |
 | `runs` | a file references the script; from a command, every `.claude/scripts/<name>.py` counts even when missing, so the dangling edge is the finding |
-| `owns` | the agent owns the module (code-graph owner), or owns the task (its `owner:` frontmatter). A co-owned task written `a+b` emits one edge per named seat; a seat that has no agent node emits none. |
+| `owns` | the agent owns the module (code-graph owner), or owns the task (its `owner:` frontmatter). A co-owned task written `a+b` emits one edge per named agent; a name that has no agent node emits none. |
 | `references` | module imports module; task mentions module |
 | `briefs` | an instruction file names the agent |
-| `cites` | an instruction file points at the rule by its `.claude/rules/<name>.md` path; any file but a hook points at a review checklist by its `.claude/review/<name>.md` path, which from a seat means the seat reads it |
+| `cites` | an instruction file points at the rule by its `.claude/rules/<name>.md` path; any file but a hook points at a review checklist by its `.claude/review/<name>.md` path, which from an agent means the agent reads it |
 | `imports` | an instruction file `@`-imports another (`CLAUDE.md` -> `AGENTS.md`) |
 | `routes` | a routing-tier row names the agent that runs that tier |
 | `uses` | a file names a skill |
@@ -166,7 +166,7 @@ counts; a single word in prose never does.
 ### Golden files
 
 `tests/golden/` holds the expected graph for `tests/fixture`, `tests/kit-fixture` (every subagent
-field, seat-registered hooks, the task board) and the edge-case tree written by
+field, agent-registered hooks, the task board) and the edge-case tree written by
 `crates/hv-cli/tests/edge_golden_test.rs`; `cargo test` fails on any byte of difference.
 
 ## disabled.json (toggle record)
@@ -219,7 +219,7 @@ Written by Harness View only; no timestamp. Every text field has a `_ja` twin.
 - `key` identifies a finding across two runs (`check|node|name|extra`); `since`
   matches on it. `since.graph` (the app only) lists `nodes_added`,
   `nodes_removed`, `edges_added` and `edges_removed`.
-- `name` is what the finding is about (a seat, a rule, a task, a file) and `extra` its second value
+- `name` is what the finding is about (an agent, a rule, a task, a file) and `extra` its second value
   (a tool, a line, a count): the two that `title`, `why` and `fix` are written with. Either may be
   empty. Read them from here, not out of `key`, whose parts may themselves hold a `|` (2.1.0).
 - `action` is `{"endpoint": "agent", "label", "label_ja", "body"}`: the roster edit

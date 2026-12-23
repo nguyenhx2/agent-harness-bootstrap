@@ -30,7 +30,7 @@ and it comes in three parts that work in order:
 |---|---|---|
 | [**Spec Builder**](spec-builder/) | A Claude Code skill | Turns an idea, a transcript, legacy docs or a half-written spec into one contract: requirements with stable IDs and checkable acceptance criteria, a one-page sheet a human confirms, and an index an agent reads. Anything unstated is flagged, never invented. |
 | [**Harness Bootstrap**](harness-bootstrap/) | A Claude Code skill | Reads your codebase and that contract, then builds the `.claude/` harness that fits it: a team sized to the repo's purpose and modules, rules that load only where they apply, and hooks that **block in the shell**. |
-| [**Harness View**](tools/harness-view/) | A Rust binary, one per platform on every [release](https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest) | Draws the whole harness as a live graph and scores it against a published rubric. Every finding names its rule, the file and line, and the fix, and no model is involved. It opens several projects at once, compares two of them, and also reads harnesses this repo did not build. |
+| [**Harness View**](tools/harness-view/) | A Rust binary, one per platform on every [release](https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest) | Draws the whole harness as a live graph and scores it against a published rubric. Every finding names its rule, the file and line, and the fix, and no model is involved. It shows the task plan as a tree, opens several projects at once, compares two of them, and also reads harnesses this repo did not build. |
 
 **Stop prompting your agents to behave. Give them a harness that enforces it.**
 
@@ -226,7 +226,7 @@ Read [`spec-builder/SKILL.md`](spec-builder/SKILL.md) and
 
 | Mechanism | What it shows | Where |
 |---|---|---|
-| Harness View | Every agent, rule, hook, command and module as a live graph read off disk; toggle any part off safely | [`tools/harness-view`](tools/harness-view/README.md) |
+| Harness View | Every agent, rule, hook, command and module as a live graph read off disk, and the task plan as a tree with links; toggle any part off safely | [`tools/harness-view`](tools/harness-view/README.md) |
 | Run history (always) | `agent-history` archives every finished subagent run; detail level set with `/harness-tune` | [`TUNING.md`](docs/TUNING.md#harness-tune) |
 | `agent-trace` (`long`) | Which rule entered context and why, which subagent started, what auto mode refused | [Opt-in hooks](harness-bootstrap/assets/claude/hooks/README.md#opt-in-hooks-one-per-scenario) |
 | `harness-check.py` (always) | Every link between parts points at something real: registered hooks exist, every named agent exists, the tier table matches the agents | [`harness-check.py`](harness-bootstrap/assets/scripts/harness-check.py) |

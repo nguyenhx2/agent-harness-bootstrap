@@ -146,9 +146,10 @@ invented content. `spec-check.py` regenerates both views and fails when either f
 ### Q6. "I want to understand and control how the agents work." - slide 15
 
 Harness View reads what is on disk with no model in the loop: a live graph of every agent, rule,
-hook, command and module; several projects open at once, and a comparison of two of them; toggles that park a rule, hook or seat (a protected control needs a human
-to type the phrase); run history from `agent-history`, and `agent-trace` for which rule loaded and
-why; `harness-check.py` proves every cross-link points at something real.
+hook, command and module; the task plan as a tree with links; files in the colours of a theme you
+choose; a status bar on every page; several projects open at once, and a comparison of two of them;
+toggles that park a rule, hook or agent (a protected control needs a human to type the phrase); run
+history from `agent-history`, and `agent-trace` for which rule loaded and why; `harness-check.py` proves every cross-link points at something real.
 
 ### Q7. "Once built, it is too much to check, and the score is vague." - slide 16
 

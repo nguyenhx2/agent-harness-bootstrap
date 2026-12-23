@@ -274,7 +274,7 @@ harness-view update [--check | --apply | --rollback]
 
 ```
 $ harness-view scan D:/Projects/msboost
-harness-view: 219 nodes, 655 edges -> D:\Projects\ost\.claude\state\harness-graph.json
+harness-view: 219 nodes, 655 edges -> D:\Projects\msboost\.claude\state\harness-graph.json
 
 $ harness-view watch D:/Projects/msboost
 harness-view: watching D:\Projects\msboost (Ctrl+C to stop)

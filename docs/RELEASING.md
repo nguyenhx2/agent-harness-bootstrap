@@ -46,7 +46,7 @@ reaches the user.
 | File | Why it matters | Checked by |
 |---|---|---|
 | `harness-bootstrap/SKILL.md`, `spec-builder/SKILL.md` (`version:`) | An installed skill identifies itself | `validate_release.py`, `package.py --check` |
-| `tools/harness-view/Cargo.toml` | Compiled into the binary (`--version`, Windows VERSIONINFO, page footer) | `validate_release.py`, the `binaries` job |
+| `tools/harness-view/Cargo.toml` | Compiled into the binary (`--version`, Windows VERSIONINFO, the status bar and About page) | `validate_release.py`, the `binaries` job |
 | `tools/harness-view/Cargo.lock` | The `binaries` job builds `--locked`; a stale lock fails every platform after the tag is pushed. Run `cargo update --workspace` | `validate_release.py` |
 | `.claude-plugin/marketplace.json` | The only field a `/plugin update` reads; without the bump, plugin users never get the release | `validate_release.py X.Y.Z` |
 | `plugins/` (generated) | The Cursor, Codex and Agent Plugins copies of the skills | `build_plugins.py --check` |

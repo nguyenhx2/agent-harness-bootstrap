@@ -437,6 +437,7 @@
           <p class="rd__t">Reads the harness off disk and renders it, with no model in the loop.</p>
           <ul>
             <li>A graph of every wire and a tree of the files behind it</li>
+            <li>The task plan as a tree, with what each task waits for</li>
             <li>A deterministic score with each finding named</li>
           </ul>
           <p class="rd__out"><span>writes</span> a score, and a named finding for each problem</p>
@@ -956,7 +957,7 @@
 
           <rect class="n-box" x="44" y="262" width="252" height="44" rx="3"/>
           <text class="n-code" x="56" y="279">WRITE BACK - ON YOUR CLICK</text>
-          <text class="n-name" x="56" y="293">toggle / steps / roster</text>
+          <text class="n-name" x="56" y="293">toggle / steps / agents</text>
           <text class="n-sub" x="56" y="303">bare names, inside the repo</text>
         </svg>
       </div>
@@ -979,28 +980,38 @@
         <li>
           <h3><svg aria-hidden="true"><use href="#i-steps"/></svg>Every field, every event</h3>
           <p>Every documented subagent frontmatter field, hooks on any event from
-            <code>settings.json</code> or a seat's own <code>hooks:</code>, and <code>skills:</code>
+            <code>settings.json</code> or an agent's own <code>hooks:</code>, and <code>skills:</code>
             preloads and <code>Agent(a, b)</code> grants drawn as edges.</p>
         </li>
         <li>
           <h3><svg aria-hidden="true"><use href="#i-doc"/></svg>Several projects at once</h3>
           <p>Each folder opens in a tab of its own, and they come back after a restart. Compare two of them to
-            see which seats, models, rules, hooks and findings differ.</p>
+            see which agents, models, rules, hooks and findings differ.</p>
         </li>
         <li>
           <h3><svg aria-hidden="true"><use href="#i-lens"/></svg>Board drift, named</h3>
           <p>A task whose folder, status and board row disagree is marked <code>DRIFT</code> in the graph
             and counted against board health.</p>
         </li>
+        <li>
+          <h3><svg aria-hidden="true"><use href="#i-steps"/></svg>The plan as a tree</h3>
+          <p>Phases, their tasks, and what each task waits for. Every task, agent, requirement and file it
+            names is a link.</p>
+        </li>
+        <li>
+          <h3><svg aria-hidden="true"><use href="#i-eye"/></svg>Files in colour</h3>
+          <p>Previews have line numbers and the colours of a theme you know from VS Code. Pick one in the status
+            bar, which also shows the score and when the folder was read.</p>
+        </li>
       </ul>
 
       <div class="shots">
         <figure class="shot">
           <img src="docs/assets/harness-view-flow.png" width="1440" height="900" loading="lazy" decoding="async"
-               alt="Harness View graph of a real project in the Organized arrangement: columns with headings for you and the gate, instructions, rules, commands and agents, a legend with an icon for every type above, and a toolbar below">
+               alt="Harness View graph of a real project in the Organized arrangement: columns with headings for you and the gate, instructions, rules, commands and agents, a legend with an icon for every type above, and a toolbar and a status bar below">
           <figcaption><b>The graph</b> has five arrangements, from ordered columns to a mind map, and four line
-            styles. A key explains every colour, badge and line, and pointing at a node shows what it is
-            connected to. A real harness, not a mock-up: 219 nodes, 655 edges.</figcaption>
+            styles, and draws every link. A key explains every colour, badge and line, and pointing at a node
+            lights its links. A real harness, not a mock-up: 219 nodes, 655 edges.</figcaption>
         </figure>
         <figure class="shot">
           <img src="docs/assets/harness-view-assess.png" width="1440" height="900" loading="lazy" decoding="async"

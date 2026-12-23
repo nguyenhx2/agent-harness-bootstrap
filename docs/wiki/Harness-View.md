@@ -103,6 +103,10 @@ A right click, the Menu key or Shift+F10 opens a menu on a tab, a node, a file, 
 skill. The shortcuts are in the
 [README](https://github.com/nguyenhx2/agent-harness-bootstrap/blob/main/tools/harness-view/README.md#menus-and-shortcuts).
 
+- **The status bar** on every page says when the folder was read, its score, and whether activity is on.
+  A click opens the page behind the item.
+- **Previews** of code and data have colours and line numbers. Choose one of ten themes in the status bar
+  or in Settings; the page shows each theme while you point at it.
 - **Activity** is off until you turn it on for a folder. It says whether something runs now, and lists
   the sessions and what the hooks decided. It keeps no prompt, reply or tool output.
 - **Operations** runs only the scripts the app shipped with, never the folder's copy, and shows the plan
