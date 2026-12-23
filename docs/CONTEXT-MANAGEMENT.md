@@ -105,6 +105,7 @@ Direct and Standard work does not: its record is the commit and the report.
 
 - **`docs/tasks/master-plan.md`**, the board: one row per task with ID, title, owner, dependencies,
   priority, phase and status. The board allocates task IDs, never the brief.
+  An ID may end in one lowercase letter: `TASK-048b` is a task of its own, not `TASK-048`.
 - **`docs/tasks/<state>/TASK-NNN-<slug>.md`**, one file per task from `docs/templates/TASK.md`:
   status, goal, inputs, acceptance criteria, decisions and blockers, a **checkpoint** (next step,
   last green commit, open questions) and the **session log**. Older log rows fold into

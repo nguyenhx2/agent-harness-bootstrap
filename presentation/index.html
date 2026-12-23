@@ -1032,9 +1032,12 @@ const S = [
  alt:{en:"Harness View drawing a harness as a live graph of agents, rules, hooks and commands", vi:"Harness View vẽ một harness thành graph trực tiếp gồm agent, rule, hook và command", ja:"Harness View がエージェント・ルール・フック・コマンドをライブグラフとして描いた画面"},
  side:[
   {ic:"i-flow", t:{en:"A live graph", vi:"Graph trực tiếp", ja:"ライブグラフ"}, d:{en:"Every agent, rule, hook, command and module, wired from the files themselves.", vi:"Mọi agent, rule, hook, command và module, nối từ chính các file.", ja:"エージェント・ルール・フック・コマンド・モジュールを、ファイル自体から配線。"}},
-  {ic:"i-grid", t:{en:"Toggles", vi:"Bật tắt", ja:"切替"}, d:{en:"Park a rule, hook or seat. A protected control needs a human to type the phrase.", vi:"Gác một rule, hook hay vai. Điều khiển được bảo vệ cần con người gõ câu xác nhận.", ja:"ルール・フック・エージェントを停止。保護された制御は人間が合い言葉を打つ必要がある。"}},
+  {ic:"i-grid", t:{en:"Toggles", vi:"Bật tắt", ja:"切替"}, d:{en:"Park a rule, hook or agent. A protected control needs a human to type the phrase.", vi:"Gác một rule, hook hay agent. Điều khiển được bảo vệ cần con người gõ câu xác nhận.", ja:"ルール・フック・エージェントを停止。保護された制御は人間が合い言葉を打つ必要がある。"}},
   {ic:"i-clock", t:{en:"Run history", vi:"Lịch sử chạy", ja:"実行履歴"}, d:{en:"<code>agent-history</code> archives every finished subagent run; <code>agent-trace</code> logs which rule loaded and why.", vi:"<code>agent-history</code> lưu mọi lần subagent chạy xong; <code>agent-trace</code> ghi rule nào được nạp và vì sao.", ja:"<code>agent-history</code> が全サブエージェント実行を保存し、<code>agent-trace</code> がどのルールがなぜ読まれたかを記録。"}},
   {ic:"i-target", t:{en:"<code>harness-check.py</code>", vi:"<code>harness-check.py</code>", ja:"<code>harness-check.py</code>"}, d:{en:"Proves every cross-link points at something real.", vi:"Chứng minh mọi liên kết chéo trỏ tới thứ có thật.", ja:"すべての相互参照が実在するものを指すことを証明。"}}],
+ note:{en:"The same window shows the task plan as a tree with links and opens files in the colours of a theme you choose. Every page has a status bar.",
+       vi:"Cùng cửa sổ đó hiển thị kế hoạch task dạng cây có liên kết và mở file với màu của theme bạn chọn. Trang nào cũng có thanh trạng thái.",
+       ja:"同じウィンドウで、タスクの計画をリンク付きのツリーで表示し、選んだテーマの配色でファイルを開けます。どのページにもステータスバーがあります。"},
  nav:{en:"6 · Control", vi:"6 · Kiểm soát", ja:"6 · 制御"}},
 
 /* 16 - Q7 assess */
@@ -1047,7 +1050,7 @@ const S = [
  alt:{en:"The Harness View Assess page, with the score, the AI tools the harness works with and the findings to fix first", vi:"Trang Assess của Harness View, với điểm số, các công cụ AI mà harness dùng được và những phát hiện cần sửa trước", ja:"Harness View の評価ページ。スコア、対応する AI ツール、先に直す所見"},
  side:[
   {ic:"i-chart", t:{en:"Fix these first", vi:"Sửa cái này trước", ja:"まずこれを直す"}, d:{en:"Findings grouped by rule, ordered by weight x count / effort.", vi:"Phát hiện gom theo luật, xếp theo trọng số x số lượng / công sức.", ja:"所見をルールごとにまとめ、重み x 件数 / 手間で並べる。"}},
-  {ic:"i-target", t:{en:"From finding to fix", vi:"Từ phát hiện tới chỗ sửa", ja:"指摘から修正へ"}, d:{en:"Change a seat in the editor, or copy one prompt that has your AI agent fix the findings.", vi:"Sửa một vai trong trình sửa, hoặc sao chép một prompt để AI agent của bạn sửa các phát hiện.", ja:"エディターでエージェントを変更するか、AIエージェントに修正を任せるプロンプトをコピー。"}},
+  {ic:"i-target", t:{en:"From finding to fix", vi:"Từ phát hiện tới chỗ sửa", ja:"指摘から修正へ"}, d:{en:"Change an agent in the editor, or copy one prompt that has your AI agent fix the findings.", vi:"Sửa một agent trong trình sửa, hoặc sao chép một prompt để AI agent của bạn sửa các phát hiện.", ja:"エディターでエージェントを変更するか、AIエージェントに修正を任せるプロンプトをコピー。"}},
   {ic:"i-clock", t:{en:"Since a saved report", vi:"Từ một báo cáo đã lưu", ja:"保存したレポートからの変化"}, d:{en:"Score before and after, findings fixed and new.", vi:"Điểm trước và sau, phát hiện đã sửa và mới.", ja:"前後のスコア、解消した所見と新しい所見。"}},
   {ic:"i-doc", t:{en:"A published rubric", vi:"Rubric công khai", ja:"公開ルーブリック"}, d:{en:"Six categories, each with its own arithmetic, a rule ID, <code>file:line</code> evidence and the fix.", vi:"Sáu hạng mục, mỗi hạng mục có phép tính riêng, mã luật, bằng chứng <code>file:line</code> và cách sửa.", ja:"6カテゴリそれぞれに計算式、ルールID、<code>file:line</code> の証拠、修正方法。"}}],
  note:{en:"Captured on a real harness of 219 nodes and 655 edges; the rubric scores the harness 98/100.",

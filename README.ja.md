@@ -30,7 +30,7 @@
 |---|---|---|
 | [**Spec Builder**](spec-builder/) | Claude Code スキル | アイデア、議事録、既存資料、書きかけの仕様を一つの契約にまとめます。安定した ID と検証可能な受け入れ基準を持つ要件、人が確認する 1 ページのシート、エージェントが読む索引。書かれていないことは推測せず、必ず明示します。 |
 | [**Harness Bootstrap**](harness-bootstrap/) | Claude Code スキル | コードベースと契約を読み、それに合った `.claude/` ハーネスを組み立てます。リポジトリの目的とモジュールに合わせた規模のチーム、必要な場所でだけ読み込まれるルール、そして**シェルでブロックする**フック。 |
-| [**Harness View**](tools/harness-view/) | Rust 製バイナリ (各[リリース](https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest)に各プラットフォーム版) | ハーネス全体をライブのグラフで描き、公開ルーブリックで採点します。指摘ごとにルール、ファイルと行、直し方を示し、モデルは介在しません。複数のプロジェクトを同時に開き、二つを比較できます。このリポジトリ以外で作られたハーネスも読めます。 |
+| [**Harness View**](tools/harness-view/) | Rust 製バイナリ (各[リリース](https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest)に各プラットフォーム版) | ハーネス全体をライブのグラフで描き、公開ルーブリックで採点します。指摘ごとにルール、ファイルと行、直し方を示し、モデルは介在しません。タスクの計画をツリーで表示し、複数のプロジェクトを同時に開き、二つを比較できます。このリポジトリ以外で作られたハーネスも読めます。 |
 
 **エージェントに「守って」と頼むのをやめ、守らせるハーネスを与える。**
 
@@ -213,7 +213,7 @@ Codex、Cursor、VS Code、Copilot、Kiro は [`docs/PLUGIN.ja.md`](docs/PLUGIN.
 
 | 仕組み | 何が見えるか | 場所 |
 |---|---|---|
-| Harness View | すべてのエージェント、ルール、フック、コマンド、モジュールを、ディスクから読んだライブのグラフで。どの部品も安全にオフにできる | [`tools/harness-view`](tools/harness-view/README.ja.md) |
+| Harness View | すべてのエージェント、ルール、フック、コマンド、モジュールを、ディスクから読んだライブのグラフで。タスクの計画はリンク付きのツリーで。どの部品も安全にオフにできる | [`tools/harness-view`](tools/harness-view/README.ja.md) |
 | 実行履歴 (常時) | `agent-history` が終了したサブエージェントの実行をすべて保存。詳細度は `/harness-tune` で設定 | [`TUNING.ja.md`](docs/TUNING.ja.md#harness-tune) |
 | `agent-trace` (`long`) | どのルールがなぜコンテキストに入ったか、どのサブエージェントが起動したか、auto モードが何を拒否したか | [オプトインのフック](harness-bootstrap/assets/claude/hooks/README.md#opt-in-hooks-one-per-scenario) |
 | `harness-check.py` (常時) | 部品同士のつながりがすべて実在するものを指しているか: 登録済みフックの実体、名前の挙がったエージェント、ティア表とエージェントの一致 | [`harness-check.py`](harness-bootstrap/assets/scripts/harness-check.py) |
