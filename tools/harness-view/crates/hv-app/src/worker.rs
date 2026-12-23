@@ -215,6 +215,8 @@ struct Loop<P: Fn(Out)> {
     operations: HashSet<TabId>,
     /// The font as a page measured it, for the folders opened later.
     metrics: Option<Metrics>,
+    /// The window is narrow, which a page says only when that changes: for every folder too.
+    narrow: bool,
     /// Closed tabs, the last one at the end.
     closed: Vec<TabPrefs>,
     on_screen: bool,
@@ -241,6 +243,7 @@ impl<P: Fn(Out)> Loop<P> {
             node: None,
             operations: HashSet::new(),
             metrics: None,
+            narrow: false,
             closed: Vec::new(),
             on_screen,
             scans: 0,
@@ -394,6 +397,13 @@ impl<P: Fn(Out)> Loop<P> {
                 self.metrics = Some(m);
                 for w in self.tabs.iter_mut().chain([&mut self.home]) {
                     measured(w, &mut self.app, m);
+                }
+                self.build_if(tab);
+            }
+            Msg::Harness(harness::Msg::Narrow(on)) => {
+                self.narrow = on;
+                for w in self.tabs.iter_mut().chain([&mut self.home]) {
+                    w.states.harness.narrow = on;
                 }
                 self.build_if(tab);
             }
@@ -586,6 +596,7 @@ impl<P: Fn(Out)> Loop<P> {
         if let Some(m) = self.metrics {
             measured(&mut w, &mut self.app, m);
         }
+        w.states.harness.narrow = self.narrow;
         self.tabs.push(w);
         id
     }

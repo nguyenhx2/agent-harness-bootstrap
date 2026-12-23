@@ -4,7 +4,7 @@ msgstr ""
 "Language: ja\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: crates/hv-core/src/view/key.rs:215
+#: crates/hv-core/src/view/key.rs:220
 msgid "+ and -"
 msgstr "+ と -"
 
@@ -32,7 +32,7 @@ msgstr "重大度「高」の指摘1件が B だけにあります"
 msgid "1 hook differs"
 msgstr "フック1件が異なります"
 
-#: crates/hv-app/ui/pages/harness.slint:386
+#: crates/hv-app/ui/pages/harness.slint:438
 msgid "1 match"
 msgstr "1件一致"
 
@@ -59,6 +59,10 @@ msgstr "1件を読み取れませんでした"
 #: crates/hv-core/src/view/compare.rs:533
 msgid "A and B are the same folder"
 msgstr "A と B が同じフォルダーです"
+
+#: crates/hv-core/src/view/key.rs:128
+msgid "A command, or a seat that may start the agent, hands it work"
+msgstr "コマンド、またはそのエージェントを起動できるエージェントが、作業を渡す"
 
 #: crates/hv-core/src/view/key.rs:70
 msgid "A document"
@@ -240,6 +244,10 @@ msgstr "すべて"
 msgid "All hooks off"
 msgstr "すべてのフックを無効化"
 
+#: crates/hv-app/ui/graph/toolbar.slint:370
+msgid "All lines are shown. Click to show only those of the node you point at"
+msgstr "すべての線を表示しています。クリックすると、指したノードの線だけを表示します"
+
 #: crates/hv-app/ui/tabs.slint:263
 msgid "All open folders"
 msgstr "開いているすべてのフォルダー"
@@ -292,7 +300,7 @@ msgstr "インストール済みのスキル"
 msgid "An instruction file, such as AGENTS.md: read at the start of every session"
 msgstr "AGENTS.md などの指示ファイル。毎回セッションの開始時に読み込まれます"
 
-#: crates/hv-app/src/worker.rs:651
+#: crates/hv-app/src/worker.rs:662
 msgid "An operation"
 msgstr "操作"
 
@@ -304,7 +312,7 @@ msgstr "操作の実行中です。終わってからインストールしてく
 msgid "Another Harness View is updating this copy right now."
 msgstr "別の Harness View がこのコピーを更新中です。"
 
-#: crates/hv-core/src/view/actions.rs:657
+#: crates/hv-core/src/view/actions.rs:661
 msgid "Another change is running or waiting for an answer."
 msgstr "別の変更が実行中か、回答を待っています。"
 
@@ -328,19 +336,19 @@ msgstr "適用"
 msgid "Arrange again"
 msgstr "もう一度配置"
 
-#: crates/hv-app/ui/graph/toolbar.slint:368
+#: crates/hv-app/ui/graph/toolbar.slint:382
 msgid "Arrange again: put every dragged node back where the arrangement places it"
 msgstr "もう一度配置: ドラッグしたノードをすべて配置どおりの位置に戻す"
 
-#: crates/hv-app/ui/graph/toolbar.slint:367
+#: crates/hv-app/ui/graph/toolbar.slint:381
 msgid "Arrange again: put the nodes in columns; they then stay where you drag them"
 msgstr "もう一度配置: ノードを列に並べ直す。その後はドラッグした位置に留まります"
 
-#: crates/hv-app/ui/graph/toolbar.slint:330
+#: crates/hv-app/ui/graph/toolbar.slint:334
 msgid "Arrangement: {}. Click to choose how the nodes are placed"
 msgstr "配置: {}。クリックしてノードの並べ方を選ぶ"
 
-#: crates/hv-core/src/view/key.rs:213
+#: crates/hv-core/src/view/key.rs:218
 msgid "Arrow keys"
 msgstr "矢印キー"
 
@@ -384,15 +392,15 @@ msgstr "B のスコアが{}点低い"
 msgid "B was read and does not have it."
 msgstr "B を読み取りましたが、B にはありません。"
 
-#: crates/hv-app/ui/parts/detail.slint:300
+#: crates/hv-app/ui/parts/detail.slint:297
 msgid "Back"
 msgstr "戻る"
 
-#: crates/hv-app/ui/pages/harness.slint:211
+#: crates/hv-app/ui/pages/harness.slint:233
 msgid "Back to the graph"
 msgstr "グラフに戻る"
 
-#: crates/hv-app/ui/graph/canvas.slint:448
+#: crates/hv-app/ui/graph/canvas.slint:563
 msgid "Back to the left"
 msgstr "左へ戻る"
 
@@ -400,7 +408,7 @@ msgstr "左へ戻る"
 msgid "Back to the list"
 msgstr "一覧に戻る"
 
-#: crates/hv-app/ui/parts/detail.slint:301
+#: crates/hv-app/ui/parts/detail.slint:298
 msgid "Back to the node's own file"
 msgstr "ノード自身のファイルに戻る"
 
@@ -408,7 +416,7 @@ msgstr "ノード自身のファイルに戻る"
 msgid "Back to the seat"
 msgstr "席に戻る"
 
-#: crates/hv-app/ui/graph/canvas.slint:462
+#: crates/hv-app/ui/graph/canvas.slint:577
 msgid "Back to the top"
 msgstr "上へ戻る"
 
@@ -632,15 +640,15 @@ msgstr "同じ作者による Claude Session Keeper。更新、アクティビ�
 msgid "Clear the selection"
 msgstr "選択を解除"
 
-#: crates/hv-core/src/view/key.rs:212
+#: crates/hv-core/src/view/key.rs:217
 msgid "Click a node"
 msgstr "ノードをクリック"
 
-#: crates/hv-app/ui/graph/legend.slint:85
+#: crates/hv-app/ui/graph/legend.slint:83
 msgid "Click to hide every {}"
 msgstr "クリックしてすべての{}を非表示"
 
-#: crates/hv-app/ui/graph/legend.slint:85
+#: crates/hv-app/ui/graph/legend.slint:83
 msgid "Click to show every {}"
 msgstr "クリックしてすべての{}を表示"
 
@@ -652,15 +660,15 @@ msgstr "閉じる"
 msgid "Close (Esc)"
 msgstr "閉じる (Esc)"
 
-#: crates/hv-app/ui/graph/key.slint:165
+#: crates/hv-app/ui/graph/key.slint:168
 msgid "Close the Key"
 msgstr "「図の見方」を閉じる"
 
-#: crates/hv-core/src/view/key.rs:217
+#: crates/hv-core/src/view/key.rs:222
 msgid "Close the Key, then the details, then clear the selection"
 msgstr "「図の見方」、詳細の順に閉じ、最後に選択を解除"
 
-#: crates/hv-app/ui/pages/harness.slint:212
+#: crates/hv-app/ui/pages/harness.slint:234
 msgid "Close the detail pane (Esc)"
 msgstr "詳細ペインを閉じる (Esc)"
 
@@ -692,7 +700,7 @@ msgstr "{} を閉じる"
 msgid "Close {}?"
 msgstr "{} を閉じますか?"
 
-#: crates/hv-core/src/view/maps.rs:135
+#: crates/hv-core/src/view/maps.rs:136
 msgid "Code graph"
 msgstr "コードグラフ"
 
@@ -700,15 +708,15 @@ msgstr "コードグラフ"
 msgid "Collapse all types"
 msgstr "すべての種別を折りたたむ"
 
-#: crates/hv-app/ui/graph/toolbar.slint:384
+#: crates/hv-app/ui/graph/toolbar.slint:398
 msgid "Collapse all: fold each type into one card with a count"
 msgstr "すべて折りたたむ: 種別ごとに、数の付いた 1 枚のカードにまとめる"
 
-#: crates/hv-app/ui/graph/toolbar.slint:334
+#: crates/hv-app/ui/graph/toolbar.slint:338
 msgid "Columns from left to right, by type of node"
 msgstr "ノードの種別ごとに、左から右へ列で並べる"
 
-#: crates/hv-app/ui/graph/toolbar.slint:340
+#: crates/hv-app/ui/graph/toolbar.slint:344
 msgid "Columns that follow the links from left to right"
 msgstr "リンクの向きに沿って、左から右へ列で並べる"
 
@@ -752,7 +760,7 @@ msgstr "{} との比較: 総合スコアは以前 {}、現在 {}"
 msgid "Confirmation phrase"
 msgstr "確認用の語句"
 
-#: crates/hv-app/ui/parts/detail.slint:283
+#: crates/hv-app/ui/parts/detail.slint:280
 msgid "Connections ({})"
 msgstr "接続 ({})"
 
@@ -862,11 +870,11 @@ msgstr "GitHub に接続できませんでした: {}"
 msgid "Could not write the skill: {}"
 msgstr "スキルを書き込めませんでした: {}"
 
-#: crates/hv-app/ui/graph/toolbar.slint:268
+#: crates/hv-app/ui/graph/toolbar.slint:272
 msgid "Curved"
 msgstr "曲線"
 
-#: crates/hv-core/src/view/harness.rs:355
+#: crates/hv-core/src/view/harness.rs:599
 msgid "DRIFT"
 msgstr "DRIFT"
 
@@ -914,7 +922,7 @@ msgstr "違い"
 msgid "Differs from its file"
 msgstr "ファイルと不一致"
 
-#: crates/hv-app/ui/parts/detail.slint:246
+#: crates/hv-app/ui/parts/detail.slint:243
 msgid "Disable"
 msgstr "無効にする"
 
@@ -922,7 +930,7 @@ msgstr "無効にする"
 msgid "Disable {}?"
 msgstr "{} を無効にしますか?"
 
-#: crates/hv-app/ui/parts/detail.slint:217
+#: crates/hv-app/ui/parts/detail.slint:214
 msgid "Disabled: parked in .claude/disabled/, not loaded by any tool."
 msgstr "無効: .claude/disabled/ に退避中で、どのツールにも読み込まれません。"
 
@@ -942,7 +950,7 @@ msgstr "閉じる"
 msgid "Dispatch name"
 msgstr "呼び出し名"
 
-#: crates/hv-core/src/view/maps.rs:136
+#: crates/hv-core/src/view/maps.rs:137
 msgid "Docs graph"
 msgstr "ドキュメントグラフ"
 
@@ -974,15 +982,15 @@ msgstr "{} をダウンロードして検証しています..."
 msgid "Downloading version {}..."
 msgstr "バージョン {} をダウンロードしています..."
 
-#: crates/hv-core/src/view/key.rs:210
+#: crates/hv-core/src/view/key.rs:215
 msgid "Drag a node"
 msgstr "ノードをドラッグ"
 
-#: crates/hv-core/src/view/key.rs:209
+#: crates/hv-core/src/view/key.rs:214
 msgid "Drag the background"
 msgstr "背景をドラッグ"
 
-#: crates/hv-app/ui/pages/harness.slint:550
+#: crates/hv-app/ui/pages/harness.slint:612
 msgid "Drag to resize the detail pane"
 msgstr "ドラッグで詳細ペインの幅を変更"
 
@@ -990,7 +998,7 @@ msgstr "ドラッグで詳細ペインの幅を変更"
 msgid "Drag to resize the details"
 msgstr "ドラッグで詳細の幅を変更"
 
-#: crates/hv-app/ui/pages/harness.slint:296
+#: crates/hv-app/ui/pages/harness.slint:322
 msgid "Drawing the harness..."
 msgstr "ハーネスを描画しています..."
 
@@ -1002,7 +1010,7 @@ msgstr "どの操作も、何を実行し何を書き込むかを先に計画と
 msgid "Each skill under .claude/skills/ is well formed and wired into the harness."
 msgstr ".claude/skills/ の各スキルが正しい形式で、ハーネスに組み込まれているか確認します。"
 
-#: crates/hv-app/ui/parts/detail.slint:239
+#: crates/hv-app/ui/parts/detail.slint:236
 msgid "Edit file"
 msgstr "ファイルを編集"
 
@@ -1010,11 +1018,11 @@ msgstr "ファイルを編集"
 msgid "Edit models and tools"
 msgstr "モデルとツールを編集"
 
-#: crates/hv-app/ui/parts/detail.slint:233
+#: crates/hv-app/ui/parts/detail.slint:230
 msgid "Edit seat"
 msgstr "席を編集"
 
-#: crates/hv-app/ui/parts/detail.slint:227
+#: crates/hv-app/ui/parts/detail.slint:224
 msgid "Edit steps"
 msgstr "ステップを編集"
 
@@ -1022,7 +1030,7 @@ msgstr "ステップを編集"
 msgid "Edit the step's text"
 msgstr "ステップの文面を編集"
 
-#: crates/hv-app/ui/parts/detail.slint:240
+#: crates/hv-app/ui/parts/detail.slint:237
 msgid "Edit this instruction file, with the change shown before it is saved"
 msgstr "この指示ファイルを編集 (保存前に変更内容を表示)"
 
@@ -1034,7 +1042,7 @@ msgstr "{} を編集"
 msgid "Effort"
 msgstr "effort"
 
-#: crates/hv-app/ui/graph/toolbar.slint:267
+#: crates/hv-app/ui/graph/toolbar.slint:271
 msgid "Elbow"
 msgstr "直角"
 
@@ -1046,7 +1054,7 @@ msgstr "要件を聞き出し、仕様一式のひな形を作ります。人に
 msgid "Empty: the file keeps the description it has."
 msgstr "空のため、ファイルの説明は今のまま残ります。"
 
-#: crates/hv-app/ui/parts/detail.slint:246
+#: crates/hv-app/ui/parts/detail.slint:243
 msgid "Enable"
 msgstr "有効にする"
 
@@ -1062,11 +1070,11 @@ msgstr "有効"
 msgid "Ended"
 msgstr "終了"
 
-#: crates/hv-core/src/view/key.rs:214
+#: crates/hv-core/src/view/key.rs:219
 msgid "Enter"
 msgstr "Enter"
 
-#: crates/hv-core/src/view/key.rs:217
+#: crates/hv-core/src/view/key.rs:222
 msgid "Esc"
 msgstr "Esc"
 
@@ -1086,7 +1094,7 @@ msgstr "イベント"
 msgid "Events"
 msgstr "イベント"
 
-#: crates/hv-app/ui/pages/harness.slint:539
+#: crates/hv-app/ui/pages/harness.slint:601
 msgid "Every kind is hidden. Turn one on in the legend above."
 msgstr "すべての種別が非表示です。凡例でどれかをオンにしてください。"
 
@@ -1098,11 +1106,11 @@ msgstr "ハーネスの各部分をつなぐリンクが、すべて実在する
 msgid "Every task file, its board row and its folder agree."
 msgstr "各タスクファイルと、そのボードの行、フォルダーが一致しているか確認します。"
 
-#: crates/hv-core/src/view/actions.rs:511
+#: crates/hv-core/src/view/actions.rs:515
 msgid "Every type is folded already."
 msgstr "すべての種別が折りたたまれています。"
 
-#: crates/hv-core/src/view/actions.rs:510
+#: crates/hv-core/src/view/actions.rs:514
 msgid "Every type is open already."
 msgstr "すべての種別が展開されています。"
 
@@ -1114,11 +1122,11 @@ msgstr "すべて"
 msgid "Expand all types"
 msgstr "すべての種別を展開"
 
-#: crates/hv-app/ui/graph/toolbar.slint:376
+#: crates/hv-app/ui/graph/toolbar.slint:390
 msgid "Expand all: show every node of every type"
 msgstr "すべて展開: すべての種別のノードを 1 つずつ表示"
 
-#: crates/hv-app/ui/parts/detail.slint:260
+#: crates/hv-app/ui/parts/detail.slint:257
 msgid "Facts"
 msgstr "属性"
 
@@ -1150,7 +1158,7 @@ msgstr "変更されるファイル"
 msgid "Files of the plan"
 msgstr "計画のファイル"
 
-#: crates/hv-app/ui/pages/harness.slint:373
+#: crates/hv-app/ui/pages/harness.slint:425
 msgid "Find a node by name"
 msgstr "名前でノードを検索"
 
@@ -1170,7 +1178,7 @@ msgstr "指摘"
 msgid "Fit the graph to the panel"
 msgstr "グラフをパネルに合わせる"
 
-#: crates/hv-app/ui/graph/toolbar.slint:322
+#: crates/hv-app/ui/graph/toolbar.slint:326
 msgid "Fit the graph to the panel, with labels you can read (0)"
 msgstr "ラベルが読める大きさでグラフをパネルに合わせる (0)"
 
@@ -1194,6 +1202,10 @@ msgstr "すべて折りたたむ"
 msgid "Fold {} again"
 msgstr "{} を折りたたむ"
 
+#: crates/hv-app/ui/pages/harness.slint:404
+msgid "Folder"
+msgstr "フォルダー"
+
 #: crates/hv-app/ui/pages/compare.slint:118
 msgid "Folder A"
 msgstr "フォルダー A"
@@ -1202,7 +1214,7 @@ msgstr "フォルダー A"
 msgid "Folder B"
 msgstr "フォルダー B"
 
-#: crates/hv-app/src/worker.rs:694
+#: crates/hv-app/src/worker.rs:705
 msgid "Folders left open: {}. An operation runs there, or an edit is not saved."
 msgstr "開いたままのフォルダー: {}。操作が実行中か、編集が保存されていません。"
 
@@ -1222,7 +1234,7 @@ msgstr "開いているリポジトリが対象です。「アクティビティ
 msgid "Forbidden tools"
 msgstr "禁止されたツール"
 
-#: crates/hv-app/ui/graph/toolbar.slint:266
+#: crates/hv-app/ui/graph/toolbar.slint:270
 msgid "Free"
 msgstr "自由"
 
@@ -1246,15 +1258,15 @@ msgstr "先にエントリに id を付けてください。"
 msgid "Go back to {}"
 msgstr "{} に戻す"
 
-#: crates/hv-core/src/view/key.rs:213
+#: crates/hv-core/src/view/key.rs:218
 msgid "Go to the next linked node that way"
 msgstr "その方向にある、リンク先のノードへ移動"
 
-#: crates/hv-app/ui/graph/canvas.slint:138
+#: crates/hv-app/ui/graph/canvas.slint:160
 msgid "Graph"
 msgstr "グラフ"
 
-#: crates/hv-app/ui/graph/toolbar.slint:280
+#: crates/hv-app/ui/graph/toolbar.slint:284
 msgid "Graph tools"
 msgstr "グラフのツール"
 
@@ -1265,6 +1277,10 @@ msgstr "灰色で取り消し線: オフ"
 #: crates/hv-app/ui/dialogs/reference.slint:106
 msgid "Group"
 msgstr "グループ"
+
+#: crates/hv-app/ui/pages/harness.slint:398
+msgid "Group by"
+msgstr "グループ化"
 
 #: crates/hv-app/ui/pages/skills.slint:430
 msgid "Group by copy"
@@ -1294,10 +1310,6 @@ msgstr "保護しているもの"
 msgid "HARNESS_VIEW_NO_UPDATE is set, so this copy never checks."
 msgstr "HARNESS_VIEW_NO_UPDATE が設定されているため、このインストールは更新を確認しません。"
 
-#: crates/hv-core/src/view/key.rs:128
-msgid "Hands work to an agent"
-msgstr "エージェントに作業を渡す"
-
 #: crates/hv-app/ui/nav.slint:35
 msgid "Harness"
 msgstr "ハーネス"
@@ -1306,7 +1318,7 @@ msgstr "ハーネス"
 msgid "Harness View is up to date."
 msgstr "Harness View は最新です。"
 
-#: crates/hv-core/src/view/maps.rs:137
+#: crates/hv-core/src/view/maps.rs:138
 msgid "Harness graph file"
 msgstr "ハーネスグラフ"
 
@@ -1322,11 +1334,11 @@ msgstr "非表示"
 msgid "Hide this type"
 msgstr "この種別を隠す"
 
-#: crates/hv-core/src/view/actions.rs:531
+#: crates/hv-core/src/view/actions.rs:535
 msgid "Hide this type: {}"
 msgstr "この種別を隠す: {}"
 
-#: crates/hv-app/ui/graph/toolbar.slint:265
+#: crates/hv-app/ui/graph/toolbar.slint:269
 msgid "Hierarchical"
 msgstr "階層"
 
@@ -1346,6 +1358,10 @@ msgstr "このハーネスが書き出したフックの判定"
 msgid "Hooks"
 msgstr "フック"
 
+#: crates/hv-core/src/view/harness.rs:322
+msgid "Hooks and settings"
+msgstr "フックと設定"
+
 #: crates/hv-core/src/view/key.rs:172
 msgid "How a node is drawn"
 msgstr "ノードの描かれ方"
@@ -1358,7 +1374,7 @@ msgstr "採点のしくみ"
 msgid "How the score is computed"
 msgstr "スコアの計算方法"
 
-#: crates/hv-core/src/view/harness.rs:240
+#: crates/hv-core/src/view/harness.rs:447
 msgid "Human"
 msgstr "人"
 
@@ -1430,6 +1446,10 @@ msgstr "インストール中"
 msgid "Instruction files"
 msgstr "指示ファイル"
 
+#: crates/hv-core/src/view/harness.rs:317
+msgid "Instructions"
+msgstr "指示ファイル"
+
 #: crates/hv-core/src/view/compare/words.rs:76
 msgid "Isolation"
 msgstr "分離"
@@ -1446,7 +1466,7 @@ msgstr "AI ガバナンスの基本ルールが書かれています。"
 msgid "It enforces the conventional-commit contract."
 msgstr "Conventional Commits の規約を守らせています。"
 
-#: crates/hv-core/src/view/actions.rs:565
+#: crates/hv-core/src/view/actions.rs:569
 msgid "It has no file of its own."
 msgstr "専用のファイルはありません。"
 
@@ -1454,15 +1474,15 @@ msgstr "専用のファイルはありません。"
 msgid "It is a roster seat the orchestrator's routing table still lists, so parking it leaves a dispatch pointing at nothing."
 msgstr "orchestrator の振り分け表に載っている担当なので、無効にすると呼び出し先がなくなります。"
 
-#: crates/hv-core/src/view/actions.rs:480
+#: crates/hv-core/src/view/actions.rs:484
 msgid "It is being read now."
 msgstr "読み込み中です。"
 
-#: crates/hv-core/src/view/actions.rs:617
+#: crates/hv-core/src/view/actions.rs:621
 msgid "It is not about one node."
 msgstr "1 つのノードについての指摘ではありません。"
 
-#: crates/hv-core/src/view/actions.rs:664
+#: crates/hv-core/src/view/actions.rs:668
 msgid "It is not installed there yet."
 msgstr "まだインストールされていません。"
 
@@ -1470,15 +1490,15 @@ msgstr "まだインストールされていません。"
 msgid "It is parked in .claude/disabled/ and recorded in disabled.json, so enabling it restores it exactly."
 msgstr ".claude/disabled/ に退避して disabled.json に記録するので、有効にすれば元どおりに戻ります。"
 
-#: crates/hv-core/src/view/actions.rs:538
+#: crates/hv-core/src/view/actions.rs:542
 msgid "It is switched off. Enable it to edit it."
 msgstr "無効になっています。編集するには有効にしてください。"
 
-#: crates/hv-core/src/view/actions.rs:489
+#: crates/hv-core/src/view/actions.rs:493
 msgid "It is the first one."
 msgstr "先頭にあります。"
 
-#: crates/hv-core/src/view/actions.rs:490
+#: crates/hv-core/src/view/actions.rs:494
 msgid "It is the last one."
 msgstr "末尾にあります。"
 
@@ -1518,11 +1538,11 @@ msgstr "専用のスクリプト"
 msgid "Keep editing"
 msgstr "編集を続ける"
 
-#: crates/hv-app/ui/graph/key.slint:124
+#: crates/hv-app/ui/graph/key.slint:127
 msgid "Key"
 msgstr "図の見方"
 
-#: crates/hv-app/ui/graph/toolbar.slint:289
+#: crates/hv-app/ui/graph/toolbar.slint:293
 msgid "Key: what the colours, badges and lines mean"
 msgstr "図の見方: 色、バッジ、線の意味"
 
@@ -1530,7 +1550,7 @@ msgstr "図の見方: 色、バッジ、線の意味"
 msgid "Kind"
 msgstr "種別"
 
-#: crates/hv-core/src/view/harness.rs:344
+#: crates/hv-core/src/view/harness.rs:588
 msgid "LIB"
 msgstr "LIB"
 
@@ -1558,7 +1578,7 @@ msgstr "ライセンスとクレジット"
 msgid "Light"
 msgstr "ライト"
 
-#: crates/hv-core/src/view/key.rs:211
+#: crates/hv-core/src/view/key.rs:216
 msgid "Light its links"
 msgstr "そのリンクを強調"
 
@@ -1570,15 +1590,23 @@ msgstr "ライト、ダーク、またはシステムと同じ。"
 msgid "Lines"
 msgstr "線"
 
-#: crates/hv-app/ui/graph/toolbar.slint:351
+#: crates/hv-app/ui/graph/toolbar.slint:355
 msgid "Lines: {}. Click to choose how the links are drawn"
 msgstr "線: {}。クリックしてリンクの描き方を選ぶ"
 
-#: crates/hv-app/ui/graph/toolbar.slint:337
+#: crates/hv-app/ui/graph/toolbar.slint:341
 msgid "Linked nodes pulled together, the same picture every time"
 msgstr "リンクのあるノードを近くに集める。いつも同じ図になります"
 
-#: crates/hv-app/ui/pages/harness.slint:360
+#: crates/hv-app/ui/parts/filetree.slint:310
+msgid "Links in"
+msgstr "入るリンク"
+
+#: crates/hv-app/ui/parts/filetree.slint:311
+msgid "Links out"
+msgstr "出るリンク"
+
+#: crates/hv-app/ui/pages/harness.slint:386
 msgid "List"
 msgstr "一覧"
 
@@ -1646,11 +1674,11 @@ msgstr "メニュー ({})"
 msgid "Menu of {}"
 msgstr "{} のメニュー"
 
-#: crates/hv-core/src/view/harness.rs:241
+#: crates/hv-core/src/view/harness.rs:448
 msgid "Merge request"
 msgstr "マージリクエスト"
 
-#: crates/hv-app/ui/graph/toolbar.slint:265
+#: crates/hv-app/ui/graph/toolbar.slint:269
 msgid "Mind map"
 msgstr "マインドマップ"
 
@@ -1666,7 +1694,7 @@ msgstr "モデル ID"
 msgid "Model to remove"
 msgstr "削除するモデル"
 
-#: crates/hv-app/ui/parts/detail.slint:234
+#: crates/hv-app/ui/parts/detail.slint:231
 msgid "Model, effort, tools and description of this agent"
 msgstr "このエージェントのモデル、effort、ツール、説明"
 
@@ -1678,11 +1706,15 @@ msgstr "モデルとツール"
 msgid "Module edges from the source, written to the code map and its state file."
 msgstr "ソースからモジュール間のエッジを求め、コードマップとその状態ファイルに書き込みます。"
 
-#: crates/hv-app/ui/graph/canvas.slint:469
+#: crates/hv-core/src/view/harness.rs:324
+msgid "Modules"
+msgstr "モジュール"
+
+#: crates/hv-app/ui/graph/canvas.slint:584
 msgid "More below"
 msgstr "下へ続く"
 
-#: crates/hv-app/ui/graph/canvas.slint:455
+#: crates/hv-app/ui/graph/canvas.slint:570
 msgid "More to the right"
 msgstr "右へ続く"
 
@@ -1698,7 +1730,7 @@ msgstr "タスクを移動"
 msgid "Move down"
 msgstr "下へ移動"
 
-#: crates/hv-app/ui/parts/detail.slint:247
+#: crates/hv-app/ui/parts/detail.slint:244
 msgid "Move it back from .claude/disabled/ and restore its registration"
 msgstr ".claude/disabled/ から戻して登録を復元"
 
@@ -1710,7 +1742,7 @@ msgstr "タブを左へ移動"
 msgid "Move the tab right"
 msgstr "タブを右へ移動"
 
-#: crates/hv-core/src/view/key.rs:209
+#: crates/hv-core/src/view/key.rs:214
 msgid "Move the view"
 msgstr "表示位置を移動"
 
@@ -1718,7 +1750,7 @@ msgstr "表示位置を移動"
 msgid "Move up"
 msgstr "上へ移動"
 
-#: crates/hv-core/src/view/key.rs:206
+#: crates/hv-core/src/view/key.rs:211
 msgid "Moving around"
 msgstr "操作方法"
 
@@ -1822,7 +1854,7 @@ msgstr "指摘はありません。該当するルールはすべて合格です
 msgid "No folder chosen"
 msgstr "フォルダーが選ばれていません"
 
-#: crates/hv-core/src/view/actions.rs:469
+#: crates/hv-core/src/view/actions.rs:473
 msgid "No folder was closed since the app started."
 msgstr "アプリの起動後に閉じたフォルダーはありません。"
 
@@ -1834,7 +1866,7 @@ msgstr "フックの判定はまだありません。"
 msgid "No hook log yet: the hooks write .claude/state/hook-log.jsonl from their next decision once activity is on. A harness without .claude/hooks/lib/hook-log never writes it."
 msgstr "フックのログはまだありません。アクティビティをオンにすると、次の判定からフックが .claude/state/hook-log.jsonl に書き込みます。.claude/hooks/lib/hook-log がないハーネスは書き込みません。"
 
-#: crates/hv-app/ui/pages/harness.slint:522
+#: crates/hv-app/ui/pages/harness.slint:584
 msgid "No node matches."
 msgstr "一致するノードはありません。"
 
@@ -1866,7 +1898,7 @@ msgstr "表示できるタスクファイルがありません"
 msgid "No tool matches."
 msgstr "一致するツールはありません。"
 
-#: crates/hv-app/ui/graph/toolbar.slint:338
+#: crates/hv-app/ui/graph/toolbar.slint:342
 msgid "Nodes stay where you drag them, and nothing moves by itself"
 msgstr "ノードはドラッグした位置に留まり、勝手に動くことはありません"
 
@@ -1881,6 +1913,10 @@ msgstr "なし"
 #: crates/hv-app/ui/dialogs/op-plan.slint:81
 msgid "None of these exist yet. If one appears before the run, it is refused."
 msgstr "これらはまだ存在しません。実行前にどれかが現れた場合、実行は拒否されます。"
+
+#: crates/hv-core/src/view/tree.rs:210
+msgid "Not a file"
+msgstr "ファイルではないもの"
 
 #: crates/hv-app/ui/dialogs/repo.slint:57
 msgid "Not a harness"
@@ -1946,7 +1982,7 @@ msgstr "書き込まれていません。このコピーの結果が返ってき
 msgid "Note"
 msgstr "メモ"
 
-#: crates/hv-app/ui/app.slint:144
+#: crates/hv-app/ui/app.slint:145
 msgid "Nothing can be saved"
 msgstr "何も保存できません"
 
@@ -1986,7 +2022,7 @@ msgstr "この種類に違いはありません。"
 msgid "Nothing to save: the file would not change."
 msgstr "保存するものはありません。ファイルは変わりません。"
 
-#: crates/hv-app/ui/parts/detail.slint:186
+#: crates/hv-app/ui/parts/detail.slint:183
 msgid "Nothing to show"
 msgstr "表示するものはありません"
 
@@ -2018,7 +2054,7 @@ msgstr "まだありません。"
 msgid "Nothing: it only reads."
 msgstr "なし (読み取りのみ)"
 
-#: crates/hv-core/src/view/harness.rs:337
+#: crates/hv-core/src/view/harness.rs:581
 msgid "OFF"
 msgstr "無効"
 
@@ -2030,6 +2066,10 @@ msgstr "件数"
 msgid "Older than {}"
 msgstr "{} より古い"
 
+#: crates/hv-core/src/view/key.rs:207
+msgid "On the heading of a column: the same link to every node under it, drawn as one line"
+msgstr "列の見出しに表示。その列のすべてのノードへの同じリンクを、1 本の線で表す"
+
 #: crates/hv-app/src/toasts.rs:131
 msgid "One finding, {} characters. Paste it into your AI agent, opened in this repository."
 msgstr "指摘 1 件、{} 文字。このリポジトリを開いた AI エージェントに貼り付けてください。"
@@ -2038,7 +2078,7 @@ msgstr "指摘 1 件、{} 文字。このリポジトリを開いた AI エー�
 msgid "One instruction file loads the other"
 msgstr "指示ファイルが、もう一方の指示ファイルを読み込む"
 
-#: crates/hv-app/ui/graph/toolbar.slint:358
+#: crates/hv-app/ui/graph/toolbar.slint:362
 msgid "One straight line from side to side"
 msgstr "端から端まで 1 本の直線"
 
@@ -2062,7 +2102,7 @@ msgstr "B だけ"
 msgid "Only letters, digits, dash, underscore, dot and colon."
 msgstr "使えるのは英数字、ハイフン、アンダースコア、ドット、コロンだけです。"
 
-#: crates/hv-core/src/view/actions.rs:545
+#: crates/hv-core/src/view/actions.rs:549
 msgid "Only what is in the .claude folder can be changed here."
 msgstr "ここで変更できるのは .claude フォルダーの中のものだけです。"
 
@@ -2082,11 +2122,11 @@ msgstr "ハーネスの評価を見るには、リポジトリを開いてくだ
 msgid "Open a repository to see its activity."
 msgstr "アクティビティを見るには、リポジトリを開いてください。"
 
-#: crates/hv-core/src/view/maps.rs:406
+#: crates/hv-core/src/view/maps.rs:419
 msgid "Open a repository to see its code and docs maps."
 msgstr "コードとドキュメントのマップを見るには、リポジトリを開いてください。"
 
-#: crates/hv-core/src/view/harness.rs:885
+#: crates/hv-core/src/view/harness.rs:1236
 msgid "Open a repository to see its harness as a graph."
 msgstr "ハーネスをグラフで見るには、リポジトリを開いてください。"
 
@@ -2094,7 +2134,7 @@ msgstr "ハーネスをグラフで見るには、リポジトリを開いてく
 msgid "Open a repository to see its master plan."
 msgstr "マスタープランを見るには、リポジトリを開いてください。"
 
-#: crates/hv-core/src/view/detail.rs:330
+#: crates/hv-core/src/view/detail.rs:332
 msgid "Open a repository to see the details of its harness."
 msgstr "ハーネスの詳細を見るには、リポジトリを開いてください。"
 
@@ -2142,11 +2182,11 @@ msgstr "リポジトリを開いています..."
 msgid "Operations"
 msgstr "操作"
 
-#: crates/hv-app/ui/graph/toolbar.slint:266
+#: crates/hv-app/ui/graph/toolbar.slint:270
 msgid "Organized"
 msgstr "整列"
 
-#: crates/hv-core/src/view/actions.rs:554
+#: crates/hv-core/src/view/actions.rs:558
 msgid "Other hooks load it; it is not registered itself."
 msgstr "ほかのフックが読み込むもので、それ自体は登録されていません。"
 
@@ -2178,11 +2218,11 @@ msgstr "{} / {} ページ"
 msgid "Page {} of {}, {} of {} match"
 msgstr "{} / {} ページ、{} / {} 件が一致"
 
-#: crates/hv-app/ui/app.slint:128
+#: crates/hv-app/ui/app.slint:129
 msgid "Pages"
 msgstr "ページ"
 
-#: crates/hv-app/ui/parts/detail.slint:248
+#: crates/hv-app/ui/parts/detail.slint:245
 msgid "Park it in .claude/disabled/; enabling restores it exactly"
 msgstr ".claude/disabled/ に退避 (有効にすると元どおりに戻ります)"
 
@@ -2230,7 +2270,7 @@ msgstr "予定"
 msgid "Plugin"
 msgstr "プラグイン"
 
-#: crates/hv-core/src/view/key.rs:211
+#: crates/hv-core/src/view/key.rs:216
 msgid "Point at a node"
 msgstr "ノードにポインターを合わせる"
 
@@ -2286,7 +2326,7 @@ msgstr "目的"
 msgid "Purposes: {}"
 msgstr "目的: {}"
 
-#: crates/hv-core/src/view/key.rs:210
+#: crates/hv-core/src/view/key.rs:215
 msgid "Put it somewhere else. Arrange again puts it back"
 msgstr "別の場所に移動。「もう一度配置」で元に戻ります"
 
@@ -2302,7 +2342,7 @@ msgstr "Python 3 が見つかりません (python3、python、py -3)。スクリ
 msgid "Python 3 was not found."
 msgstr "Python 3 が見つかりません。"
 
-#: crates/hv-app/ui/parts/detail.slint:307
+#: crates/hv-app/ui/parts/detail.slint:304
 msgid "Raw"
 msgstr "原文"
 
@@ -2414,7 +2454,7 @@ msgstr "モデル {} を {} から削除します。"
 msgid "Removes the tool {} from {}."
 msgstr "ツール {} を {} から削除します。"
 
-#: crates/hv-app/ui/parts/detail.slint:307
+#: crates/hv-app/ui/parts/detail.slint:304
 msgid "Rendered"
 msgstr "プレビュー"
 
@@ -2426,7 +2466,7 @@ msgstr "レンダラー"
 msgid "Reopen the folder closed last"
 msgstr "最後に閉じたフォルダーを開き直す"
 
-#: crates/hv-app/ui/parts/detail.slint:228
+#: crates/hv-app/ui/parts/detail.slint:225
 msgid "Reorder, switch off or retitle the command's steps"
 msgstr "コマンドのステップを並べ替え、オフにし、見出しを変更"
 
@@ -2458,15 +2498,15 @@ msgstr "レビュー用チェックリスト"
 msgid "Reviewers"
 msgstr "レビュー担当"
 
-#: crates/hv-app/ui/graph/toolbar.slint:357
+#: crates/hv-app/ui/graph/toolbar.slint:361
 msgid "Right‑angled turns with rounded corners"
 msgstr "直角に曲がり、角を丸くした線"
 
-#: crates/hv-app/ui/graph/toolbar.slint:267
+#: crates/hv-app/ui/graph/toolbar.slint:271
 msgid "Rounded elbow"
 msgstr "直角 (角丸)"
 
-#: crates/hv-app/ui/graph/toolbar.slint:335
+#: crates/hv-app/ui/graph/toolbar.slint:339
 msgid "Rows from the top down, each node above those it leads to"
 msgstr "上から下へ段で並べ、リンク元をリンク先より上に置く"
 
@@ -2522,7 +2562,7 @@ msgstr "保存"
 msgid "Save a report with harness‑view assess ‑‑json, fix some findings, then choose the file here: the page shows the score before and now, which findings are new and which are fixed. The file is only read."
 msgstr "harness‑view assess ‑‑json でレポートを保存し、指摘をいくつか直してから、ここでそのファイルを選んでください。以前と現在のスコア、新しい指摘、解消した指摘を表示します。ファイルは読み取るだけです。"
 
-#: crates/hv-app/src/worker.rs:597
+#: crates/hv-app/src/worker.rs:608
 msgid "Save or close the open editor first. The folder stays the same until then."
 msgstr "先に、開いているエディターを保存するか閉じてください。それまでフォルダーは切り替わりません。"
 
@@ -2610,7 +2650,7 @@ msgstr "実行前に、何を実行し何を書き込むかを正確に確認"
 msgid "See what changed since an earlier assessment"
 msgstr "以前の評価からの変化を見る"
 
-#: crates/hv-core/src/view/detail.rs:246
+#: crates/hv-core/src/view/detail.rs:248
 msgid "Select a node in the graph to see its details here."
 msgstr "グラフでノードを選ぶと、ここに詳細が表示されます。"
 
@@ -2622,7 +2662,7 @@ msgstr "更新できるものをすべて選択"
 msgid "Select all {} shown"
 msgstr "表示中の {} 件をすべて選択"
 
-#: crates/hv-core/src/view/key.rs:212
+#: crates/hv-core/src/view/key.rs:217
 msgid "Select it and show its details. A click on the background clears that"
 msgstr "選択して詳細を表示。背景をクリックすると解除します"
 
@@ -2694,6 +2734,14 @@ msgstr "表示"
 msgid "Show a task's words on request"
 msgstr "要求時にタスクの本文を表示"
 
+#: crates/hv-app/ui/graph/canvas.slint:599
+msgid "Show all"
+msgstr "すべて表示"
+
+#: crates/hv-app/ui/graph/toolbar.slint:371
+msgid "Show all lines at once"
+msgstr "すべての線を一度に表示"
+
 #: crates/hv-app/ui/common/table.slint:426
 msgid "Show all {}"
 msgstr "{} 件すべてを表示"
@@ -2742,15 +2790,15 @@ msgstr "コマンドを表示"
 msgid "Show the details"
 msgstr "詳細を表示"
 
-#: crates/hv-core/src/view/key.rs:214
+#: crates/hv-core/src/view/key.rs:219
 msgid "Show the details of the selected node, or open the folded card"
 msgstr "選択したノードの詳細を表示、または折りたたんだカードを展開"
 
-#: crates/hv-app/ui/parts/detail.slint:308
+#: crates/hv-app/ui/parts/detail.slint:305
 msgid "Show the file rendered"
 msgstr "ファイルをプレビュー表示"
 
-#: crates/hv-app/ui/parts/detail.slint:308
+#: crates/hv-app/ui/parts/detail.slint:305
 msgid "Show the file's text as it is"
 msgstr "ファイルのテキストをそのまま表示"
 
@@ -2782,7 +2830,7 @@ msgstr "スキル"
 msgid "Skip this version"
 msgstr "このバージョンをスキップ"
 
-#: crates/hv-app/ui/graph/toolbar.slint:355
+#: crates/hv-app/ui/graph/toolbar.slint:359
 msgid "Smooth curves between the nodes"
 msgstr "ノードの間をなめらかな曲線で結ぶ"
 
@@ -2805,10 +2853,6 @@ msgstr "更新されなかったコピーがあります"
 #: ../../harness-bootstrap/assets/operations.json:harness-check
 msgid "Stage"
 msgstr "ステージ"
-
-#: crates/hv-core/src/view/key.rs:133
-msgid "Starts the command"
-msgstr "コマンドを開始する"
 
 #: crates/hv-app/ui/pages/compare.slint:263
 msgid "State"
@@ -2850,11 +2894,11 @@ msgstr "停止しました"
 msgid "Stops reading and deletes what was kept for this repository"
 msgstr "読み取りを止め、このリポジトリについて保存したものを削除します"
 
-#: crates/hv-app/ui/graph/toolbar.slint:268
+#: crates/hv-app/ui/graph/toolbar.slint:272
 msgid "Straight"
 msgstr "直線"
 
-#: crates/hv-app/ui/graph/toolbar.slint:356
+#: crates/hv-app/ui/graph/toolbar.slint:360
 msgid "Straight runs with right‑angled turns"
 msgstr "直線と直角の曲がりで結ぶ"
 
@@ -2866,7 +2910,7 @@ msgstr "A と B を入れ替え"
 msgid "Switched off, or a hook that no settings file registers"
 msgstr "オフ、またはどの設定ファイルにも登録されていないフック"
 
-#: crates/hv-core/src/view/harness.rs:370
+#: crates/hv-core/src/view/harness.rs:614
 msgid "TIERS"
 msgstr "TIERS"
 
@@ -2890,7 +2934,7 @@ msgstr "タスクと計画"
 msgid "Text"
 msgstr "本文"
 
-#: crates/hv-core/src/view/actions.rs:518
+#: crates/hv-core/src/view/actions.rs:522
 msgid "The Key explains the graph."
 msgstr "図の見方はグラフの説明です。"
 
@@ -2954,7 +2998,7 @@ msgstr "変更を加える前に、ダウンロードを署名付きのリリー
 msgid "The file changed on disk since this editor opened it. Close the editor and open it again to edit the current text."
 msgstr "このエディターで開いた後に、ディスク上のファイルが変更されました。エディターを閉じて開き直し、現在の内容を編集してください。"
 
-#: crates/hv-core/src/view/actions.rs:604
+#: crates/hv-core/src/view/actions.rs:608
 msgid "The file is not there."
 msgstr "ファイルがありません。"
 
@@ -2966,15 +3010,15 @@ msgstr "ファイルを置き換えられなかったため、何も変更して
 msgid "The first {} of {} lines are shown."
 msgstr "{}行目までを表示しています（全{}行）。"
 
-#: crates/hv-core/src/view/actions.rs:484
+#: crates/hv-core/src/view/actions.rs:488
 msgid "The folder is not there."
 msgstr "フォルダーがありません。"
 
-#: crates/hv-core/src/view/maps.rs:172
+#: crates/hv-core/src/view/maps.rs:173
 msgid "The harness changed after this file was written, so the map below shows an older state. Write it again with the command below."
 msgstr "このファイルの書き出し後にハーネスが変更されたため、下のマップは古い状態です。下のコマンドで書き出し直してください。"
 
-#: crates/hv-core/src/view/maps.rs:151
+#: crates/hv-core/src/view/maps.rs:152
 msgid "The harness graph has not been written to a file"
 msgstr "ハーネスグラフはまだファイルに書き出されていません"
 
@@ -3014,7 +3058,7 @@ msgstr "前回の再構築に失敗しました"
 msgid "The last rebuild failed; this is the assessment from before it."
 msgstr "表示中の評価は失敗前のものです。"
 
-#: crates/hv-core/src/view/harness.rs:925
+#: crates/hv-core/src/view/harness.rs:1280
 msgid "The last rebuild failed; this is the graph from before it."
 msgstr "表示中のグラフは失敗前のものです。"
 
@@ -3022,7 +3066,7 @@ msgstr "表示中のグラフは失敗前のものです。"
 msgid "The latest release is {}."
 msgstr "最新リリースは {} です。"
 
-#: crates/hv-core/src/view/actions.rs:509
+#: crates/hv-core/src/view/actions.rs:513
 msgid "The list has nothing to arrange."
 msgstr "リストには配置するものがありません。"
 
@@ -3066,7 +3110,7 @@ msgstr "計画を表示できません"
 msgid "The plan has no task index with a Task and a Status column."
 msgstr "計画に、Task 列と Status 列を持つタスク一覧がありません。"
 
-#: crates/hv-core/src/view/actions.rs:640
+#: crates/hv-core/src/view/actions.rs:644
 msgid "The plan names it, but it has no task file."
 msgstr "プランに名前はありますが、タスク ファイルがありません。"
 
@@ -3134,7 +3178,7 @@ msgstr "Guarded 階層の席: 最も多くの確認を行う作業"
 msgid "The seat of the Standard tier: normal work"
 msgstr "Standard 階層の席: 通常の作業"
 
-#: crates/hv-app/ui/graph/toolbar.slint:336
+#: crates/hv-app/ui/graph/toolbar.slint:340
 msgid "The selected node in the middle, its links on both sides"
 msgstr "選択したノードを中央に置き、リンク先を両側に広げる"
 
@@ -3161,6 +3205,10 @@ msgstr "システムのクリップボードのプログラムが受け取りま
 #: crates/hv-core/src/view/key.rs:135
 msgid "The task or the module uses the module"
 msgstr "タスクやモジュールが、そのモジュールを使う"
+
+#: crates/hv-core/src/view/key.rs:206
+msgid "The text names the command, the agent or the hook. That alone does not say that it starts it"
+msgstr "文中でコマンド、エージェント、フックの名前を挙げている。それだけでは起動するとは限らない"
 
 #: crates/hv-core/src/view/compare.rs:738
 msgid "The text of this file cannot be shown."
@@ -3198,15 +3246,15 @@ msgstr "ウィンドウを開けませんでした: {}"
 msgid "Theme"
 msgstr "テーマ"
 
-#: crates/hv-core/src/view/maps.rs:149
+#: crates/hv-core/src/view/maps.rs:150
 msgid "There is no code graph yet"
 msgstr "コードグラフはまだありません"
 
-#: crates/hv-core/src/view/maps.rs:150
+#: crates/hv-core/src/view/maps.rs:151
 msgid "There is no docs graph yet"
 msgstr "ドキュメントグラフはまだありません"
 
-#: crates/hv-core/src/view/actions.rs:495
+#: crates/hv-core/src/view/actions.rs:499
 msgid "There is none to the right."
 msgstr "右側にはありません。"
 
@@ -3250,11 +3298,11 @@ msgstr "作業を階層に割り振る表が、このファイルにあります
 msgid "This file is larger than the {} KB an editor opens."
 msgstr "このファイルは、エディターで開ける {} KB を超えています。"
 
-#: crates/hv-core/src/view/detail.rs:232
+#: crates/hv-core/src/view/detail.rs:234
 msgid "This file is outside what the preview may read: .claude/, docs/, .agent-base/ and the instruction files."
 msgstr "このファイルはプレビューで読める範囲 (.claude/、docs/、.agent-base/、指示ファイル) の外にあります。"
 
-#: crates/hv-core/src/view/detail.rs:228
+#: crates/hv-core/src/view/detail.rs:230
 msgid "This file is {} KB, over the {} KB the preview reads. Open it in an editor."
 msgstr "このファイルは {} KB あり、プレビューの上限 {} KB を超えています。エディターで開いてください。"
 
@@ -3262,7 +3310,7 @@ msgstr "このファイルは {} KB あり、プレビューの上限 {} KB を�
 msgid "This folder"
 msgstr "このフォルダー"
 
-#: crates/hv-app/ui/app.slint:161
+#: crates/hv-app/ui/app.slint:162
 msgid "This folder cannot be read"
 msgstr "このフォルダーを読み取れません"
 
@@ -3274,11 +3322,11 @@ msgstr "このフォルダーにはありません。"
 msgid "This folder has no .claude/ folder, so there is no harness to assess."
 msgstr "このフォルダーには .claude/ フォルダーがないため、評価するハーネスがありません。"
 
-#: crates/hv-core/src/view/harness.rs:898
+#: crates/hv-core/src/view/harness.rs:1249
 msgid "This folder has no .claude/ folder, so there is no harness to draw."
 msgstr "このフォルダーには .claude/ フォルダーがないため、描画するハーネスがありません。"
 
-#: crates/hv-core/src/view/detail.rs:343
+#: crates/hv-core/src/view/detail.rs:345
 msgid "This folder has no .claude/ folder, so there is no harness to show."
 msgstr "このフォルダーには .claude/ フォルダーがないため、表示するハーネスがありません。"
 
@@ -3286,11 +3334,11 @@ msgstr "このフォルダーには .claude/ フォルダーがないため、�
 msgid "This folder has no .claude/ folder, so there is no harness to watch."
 msgstr "このフォルダーには .claude/ フォルダーがないため、監視するハーネスがありません。"
 
-#: crates/hv-core/src/view/maps.rs:418
+#: crates/hv-core/src/view/maps.rs:431
 msgid "This folder has no .claude/ folder, so there is nothing to map."
 msgstr "このフォルダーには .claude/ フォルダーがないため、マップの対象がありません。"
 
-#: crates/hv-core/src/view/detail.rs:227
+#: crates/hv-core/src/view/detail.rs:229
 msgid "This is a binary file ({} bytes); it is not shown."
 msgstr "バイナリファイル ({} バイト) のため表示しません。"
 
@@ -3314,7 +3362,7 @@ msgstr "このリポジトリ"
 msgid "This repository cannot be assessed"
 msgstr "このリポジトリは評価できません"
 
-#: crates/hv-app/ui/pages/harness.slint:327
+#: crates/hv-app/ui/pages/harness.slint:353
 msgid "This repository cannot be drawn"
 msgstr "このリポジトリは描画できません"
 
@@ -3322,7 +3370,7 @@ msgstr "このリポジトリは描画できません"
 msgid "This repository cannot be mapped"
 msgstr "このリポジトリのマップを作成できません"
 
-#: crates/hv-core/src/view/maps.rs:154
+#: crates/hv-core/src/view/maps.rs:155
 msgid "This repository has neither {0} nor {1}, the script that builds it. Update the harness with Harness Bootstrap, then run the command below from the repository root."
 msgstr "このリポジトリには {0} も、それを作るスクリプト {1} もありません。Harness Bootstrap でハーネスを更新してから、リポジトリのルートで下のコマンドを実行してください。"
 
@@ -3330,7 +3378,7 @@ msgstr "このリポジトリには {0} も、それを作るスクリプト {1}
 msgid "This repository has no {}, so there is no plan to show."
 msgstr "このリポジトリには {} がないため、表示する計画がありません。"
 
-#: crates/hv-core/src/view/maps.rs:158
+#: crates/hv-core/src/view/maps.rs:159
 msgid "This repository has no {}. Run the command below from the repository root; the map appears here as soon as the file exists."
 msgstr "このリポジトリには {} がありません。リポジトリのルートで下のコマンドを実行してください。ファイルができるとすぐ、ここにマップが表示されます。"
 
@@ -3406,7 +3454,7 @@ msgstr "ツール"
 msgid "Top folder"
 msgstr "最上位のフォルダー"
 
-#: crates/hv-app/ui/app.slint:163
+#: crates/hv-app/ui/app.slint:164
 msgid "Try again"
 msgstr "再試行"
 
@@ -3631,7 +3679,7 @@ msgstr "バージョン {} の内容"
 msgid "What you changed here is not saved yet."
 msgstr "ここで変更した内容は、まだ保存されていません。"
 
-#: crates/hv-core/src/view/key.rs:208
+#: crates/hv-core/src/view/key.rs:213
 msgid "Wheel"
 msgstr "ホイール"
 
@@ -3736,9 +3784,17 @@ msgstr "はい"
 msgid "Yes, but HV_HOME decides the data folder"
 msgstr "はい (ただしデータフォルダーは HV_HOME で決まります)"
 
+#: crates/hv-core/src/view/harness.rs:316
+msgid "You and the gate"
+msgstr "あなたとゲート"
+
 #: crates/hv-app/ui/pages/about.slint:101
 msgid "You chose to skip this version; a newer one will be announced again."
 msgstr "このバージョンはスキップしました。より新しいバージョンが出たら、またお知らせします。"
+
+#: crates/hv-core/src/view/key.rs:133
+msgid "You start the command"
+msgstr "あなたがコマンドを開始する"
 
 #: crates/hv-core/src/view/key.rs:64
 msgid "You: the one who approves the merge and starts the commands"
@@ -3756,23 +3812,23 @@ msgstr "変更を置き換え"
 msgid "Your changes"
 msgstr "自分の変更"
 
-#: crates/hv-core/src/view/key.rs:208
+#: crates/hv-core/src/view/key.rs:213
 msgid "Zoom at the pointer"
 msgstr "ポインターの位置で拡大・縮小"
 
-#: crates/hv-app/ui/graph/toolbar.slint:314
+#: crates/hv-app/ui/graph/toolbar.slint:318
 msgid "Zoom in (+)"
 msgstr "拡大 (+)"
 
-#: crates/hv-core/src/view/key.rs:215
+#: crates/hv-core/src/view/key.rs:220
 msgid "Zoom in and out"
 msgstr "拡大・縮小"
 
-#: crates/hv-app/ui/graph/toolbar.slint:299
+#: crates/hv-app/ui/graph/toolbar.slint:303
 msgid "Zoom out (-)"
 msgstr "縮小 (-)"
 
-#: crates/hv-app/ui/graph/toolbar.slint:307
+#: crates/hv-app/ui/graph/toolbar.slint:311
 msgid "Zoom {}%. Click for 100%"
 msgstr "倍率 {}%。クリックで 100%"
 
@@ -3780,15 +3836,19 @@ msgstr "倍率 {}%。クリックで 100%"
 msgid "agent"
 msgstr "エージェント"
 
+#: crates/hv-core/src/view/harness.rs:809
+msgid "all {0}: {1}"
+msgstr "{0} 件すべて: {1}"
+
 #: crates/hv-core/src/view/compare/words.rs:121
 msgid "always"
 msgstr "常に"
 
-#: crates/hv-app/ui/graph/canvas.slint:420
+#: crates/hv-app/ui/graph/canvas.slint:520
 msgid "blocked"
 msgstr "ブロック中"
 
-#: crates/hv-core/src/view/harness.rs:249
+#: crates/hv-core/src/view/harness.rs:456
 msgid "briefs"
 msgstr "指示する"
 
@@ -3800,19 +3860,19 @@ msgstr "パスごと"
 msgid "cancelled"
 msgstr "キャンセル"
 
-#: crates/hv-core/src/view/actions.rs:436
+#: crates/hv-core/src/view/actions.rs:440
 msgid "cannot be read"
 msgstr "読み取り不可"
 
-#: crates/hv-core/src/view/actions.rs:440
+#: crates/hv-core/src/view/actions.rs:444
 msgid "changed"
 msgstr "変更あり"
 
-#: crates/hv-core/src/view/harness.rs:218
+#: crates/hv-core/src/view/harness.rs:425
 msgid "checklist"
 msgstr "チェックリスト"
 
-#: crates/hv-core/src/view/harness.rs:250
+#: crates/hv-core/src/view/harness.rs:457
 msgid "cites"
 msgstr "引用する"
 
@@ -3820,7 +3880,7 @@ msgstr "引用する"
 msgid "code"
 msgstr "コード"
 
-#: crates/hv-core/src/view/harness.rs:219
+#: crates/hv-core/src/view/harness.rs:426
 msgid "command"
 msgstr "コマンド"
 
@@ -3828,7 +3888,7 @@ msgstr "コマンド"
 msgid "could not read {}: {}"
 msgstr "{} を読み取れません: {}"
 
-#: crates/hv-core/src/view/harness.rs:251
+#: crates/hv-core/src/view/harness.rs:458
 msgid "delegates"
 msgstr "委任する"
 
@@ -3836,7 +3896,7 @@ msgstr "委任する"
 msgid "disabled"
 msgstr "無効"
 
-#: crates/hv-core/src/view/harness.rs:228
+#: crates/hv-core/src/view/harness.rs:435
 msgid "doc"
 msgstr "ドキュメント"
 
@@ -3844,7 +3904,7 @@ msgstr "ドキュメント"
 msgid "docs"
 msgstr "ドキュメント"
 
-#: crates/hv-app/ui/graph/canvas.slint:420
+#: crates/hv-app/ui/graph/canvas.slint:520
 msgid "done"
 msgstr "完了"
 
@@ -3852,11 +3912,11 @@ msgstr "完了"
 msgid "effort {}"
 msgstr "手間 {}"
 
-#: crates/hv-core/src/view/harness.rs:252
+#: crates/hv-core/src/view/harness.rs:459
 msgid "enforces"
 msgstr "強制する"
 
-#: crates/hv-core/src/view/harness.rs:253
+#: crates/hv-core/src/view/harness.rs:460
 msgid "escalates"
 msgstr "エスカレートする"
 
@@ -3872,15 +3932,15 @@ msgstr "終了コード {}、{}"
 msgid "failed"
 msgstr "失敗"
 
-#: crates/hv-core/src/view/harness.rs:230
+#: crates/hv-core/src/view/harness.rs:437
 msgid "folder"
 msgstr "フォルダー"
 
-#: crates/hv-core/src/view/harness.rs:221
+#: crates/hv-core/src/view/harness.rs:428
 msgid "gate"
 msgstr "ゲート"
 
-#: crates/hv-core/src/view/harness.rs:254
+#: crates/hv-core/src/view/harness.rs:461
 msgid "gates"
 msgstr "ゲートする"
 
@@ -3896,15 +3956,15 @@ msgstr "harness-view {} (プロセス内)"
 msgid "high"
 msgstr "高"
 
-#: crates/hv-core/src/view/harness.rs:220
+#: crates/hv-core/src/view/harness.rs:427
 msgid "hook"
 msgstr "フック"
 
-#: crates/hv-core/src/view/harness.rs:222
+#: crates/hv-core/src/view/harness.rs:429
 msgid "human"
 msgstr "人"
 
-#: crates/hv-core/src/view/harness.rs:255
+#: crates/hv-core/src/view/harness.rs:462
 msgid "imports"
 msgstr "取り込む"
 
@@ -3916,11 +3976,11 @@ msgstr "ライブラリにある"
 msgid "info"
 msgstr "情報"
 
-#: crates/hv-core/src/view/harness.rs:215
+#: crates/hv-core/src/view/harness.rs:422
 msgid "instruction"
 msgstr "指示ファイル"
 
-#: crates/hv-core/src/view/harness.rs:256
+#: crates/hv-core/src/view/harness.rs:463
 msgid "invokes"
 msgstr "呼び出す"
 
@@ -3940,11 +4000,11 @@ msgstr "低"
 msgid "medium"
 msgstr "中"
 
-#: crates/hv-core/src/view/actions.rs:435
+#: crates/hv-core/src/view/actions.rs:439
 msgid "missing"
 msgstr "見つかりません"
 
-#: crates/hv-core/src/view/harness.rs:226
+#: crates/hv-core/src/view/harness.rs:433
 msgid "module"
 msgstr "モジュール"
 
@@ -3955,6 +4015,10 @@ msgstr "{} を {} に移動"
 #: crates/hv-app/ui/pages/assess.slint:187
 msgid "n/a"
 msgstr "n/a"
+
+#: crates/hv-core/src/view/harness.rs:491
+msgid "names"
+msgstr "名前を挙げる"
 
 #: crates/hv-core/src/ops/mod.rs:560
 msgid "no native operation {}"
@@ -3972,7 +4036,7 @@ msgstr "未作成"
 msgid "not registered"
 msgstr "未登録"
 
-#: crates/hv-core/src/view/actions.rs:438
+#: crates/hv-core/src/view/actions.rs:442
 msgid "not saved"
 msgstr "未保存"
 
@@ -4000,7 +4064,7 @@ msgstr "古い"
 msgid "overall, out of 100"
 msgstr "総合 (100点満点)"
 
-#: crates/hv-core/src/view/harness.rs:257
+#: crates/hv-core/src/view/harness.rs:464
 msgid "owns"
 msgstr "所有する"
 
@@ -4008,7 +4072,7 @@ msgstr "所有する"
 msgid "read from the roster"
 msgstr "席の構成から判定"
 
-#: crates/hv-core/src/view/actions.rs:439
+#: crates/hv-core/src/view/actions.rs:443
 msgid "reading"
 msgstr "読み込み中"
 
@@ -4020,11 +4084,11 @@ msgstr "ファイルを読み取っています"
 msgid "recorded in vars.json"
 msgstr "vars.json の記録"
 
-#: crates/hv-core/src/view/harness.rs:258
+#: crates/hv-core/src/view/harness.rs:465
 msgid "references"
 msgstr "参照する"
 
-#: crates/hv-core/src/view/harness.rs:259
+#: crates/hv-core/src/view/harness.rs:466
 msgid "refers"
 msgstr "言及する"
 
@@ -4068,23 +4132,23 @@ msgstr "登録済み"
 msgid "research"
 msgstr "調査"
 
-#: crates/hv-core/src/view/harness.rs:260
+#: crates/hv-core/src/view/harness.rs:467
 msgid "reviews"
 msgstr "レビューする"
 
-#: crates/hv-core/src/view/harness.rs:261
+#: crates/hv-core/src/view/harness.rs:468
 msgid "routes"
 msgstr "振り分ける"
 
-#: crates/hv-core/src/view/harness.rs:217
+#: crates/hv-core/src/view/harness.rs:424
 msgid "rule"
 msgstr "ルール"
 
-#: crates/hv-app/ui/graph/canvas.slint:419
+#: crates/hv-app/ui/graph/canvas.slint:519
 msgid "running"
 msgstr "実行中"
 
-#: crates/hv-core/src/view/harness.rs:262
+#: crates/hv-core/src/view/harness.rs:469
 msgid "runs"
 msgstr "実行する"
 
@@ -4096,7 +4160,7 @@ msgstr "ハーネスをスキャンしています"
 msgid "score after it {}"
 msgstr "修正後のスコア {}"
 
-#: crates/hv-core/src/view/harness.rs:224
+#: crates/hv-core/src/view/harness.rs:431
 msgid "script"
 msgstr "スクリプト"
 
@@ -4104,23 +4168,23 @@ msgstr "スクリプト"
 msgid "seat {}"
 msgstr "席 {}"
 
-#: crates/hv-core/src/view/harness.rs:223
+#: crates/hv-core/src/view/harness.rs:430
 msgid "settings"
 msgstr "設定"
 
-#: crates/hv-core/src/view/harness.rs:225
+#: crates/hv-core/src/view/harness.rs:432
 msgid "skill"
 msgstr "スキル"
 
-#: crates/hv-core/src/view/harness.rs:263
+#: crates/hv-core/src/view/harness.rs:470
 msgid "sources"
 msgstr "読み込む"
 
-#: crates/hv-core/src/view/harness.rs:264
+#: crates/hv-core/src/view/harness.rs:471
 msgid "spawns"
 msgstr "起動する"
 
-#: crates/hv-core/src/view/harness.rs:229
+#: crates/hv-core/src/view/harness.rs:436
 msgid "state"
 msgstr "状態"
 
@@ -4132,11 +4196,11 @@ msgstr "戦略"
 msgid "succeeded"
 msgstr "成功"
 
-#: crates/hv-app/ui/graph/node.slint:118
+#: crates/hv-app/ui/graph/node.slint:140
 msgid "switched off"
 msgstr "オフ"
 
-#: crates/hv-core/src/view/harness.rs:227
+#: crates/hv-core/src/view/harness.rs:434
 msgid "task"
 msgstr "タスク"
 
@@ -4152,7 +4216,7 @@ msgstr "タスクファイルでは {}"
 msgid "timed out"
 msgstr "タイムアウト"
 
-#: crates/hv-core/src/view/harness.rs:265
+#: crates/hv-core/src/view/harness.rs:472
 msgid "triggers"
 msgstr "発火させる"
 
@@ -4168,11 +4232,11 @@ msgstr "不明なエラー"
 msgid "unreadable"
 msgstr "読み取り不可"
 
-#: crates/hv-core/src/view/harness.rs:266
+#: crates/hv-core/src/view/harness.rs:473
 msgid "uses"
 msgstr "使う"
 
-#: crates/hv-app/ui/graph/canvas.slint:419
+#: crates/hv-app/ui/graph/canvas.slint:519
 msgid "waiting"
 msgstr "待機中"
 
@@ -4184,7 +4248,7 @@ msgstr "書き込みに失敗しました: {}"
 msgid "wrote {}"
 msgstr "{} を書き込みました"
 
-#: crates/hv-app/ui/pages/harness.slint:342
+#: crates/hv-app/ui/pages/harness.slint:368
 msgid "{0} nodes shown, {1} hidden by the legend"
 msgstr "{0}個のノードを表示、{1}個は凡例で非表示"
 
@@ -4192,9 +4256,13 @@ msgstr "{0}個のノードを表示、{1}個は凡例で非表示"
 msgid "{0} of {1} findings, {2} characters. The rest did not fit in one prompt: fix these, assess again, then copy again."
 msgstr "指摘 {1} 件中 {0} 件、{2} 文字。残りは 1 つのプロンプトに収まりませんでした。これらを直して再評価し、もう一度コピーしてください。"
 
-#: crates/hv-app/ui/parts/detail.slint:109
+#: crates/hv-app/ui/parts/detail.slint:108
 msgid "{0} {1}"
 msgstr "{0} {1}"
+
+#: crates/hv-app/ui/graph/heading.slint:50
+msgid "{0}: {1}"
+msgstr "{0}: {1}"
 
 #: crates/hv-app/ui/pages/maps.slint:290
 msgid "{0}: {1} nodes and {2} edges"
@@ -4204,7 +4272,7 @@ msgstr "{0}: ノード {1}、エッジ {2}"
 msgid "{0}: {1} nodes and {2} edges, folded into {3} parts"
 msgstr "{0}: ノード {1}、エッジ {2} ({3}グループに折りたたみ)"
 
-#: crates/hv-app/ui/parts/detail.slint:109
+#: crates/hv-app/ui/parts/detail.slint:108
 msgid "{1} {0} this"
 msgstr "{1} から {0}"
 
@@ -4250,11 +4318,11 @@ msgstr "{} ({})"
 msgid "{} ({}) cannot be read any more"
 msgstr "{} ({}) を読み取れなくなりました"
 
-#: crates/hv-app/ui/app.slint:56
+#: crates/hv-app/ui/app.slint:57
 msgid "{} - {}"
 msgstr "{} - {}"
 
-#: crates/hv-core/src/view/maps.rs:166
+#: crates/hv-core/src/view/maps.rs:167
 msgid "{} cannot be read"
 msgstr "{} を読み取れません"
 
@@ -4270,7 +4338,7 @@ msgstr "{} は読み取った後に変更されました"
 msgid "{} changed after the plan was made. Nothing more was written; plan again."
 msgstr "計画の作成後に {} が変更されました。これ以上は書き込んでいません。計画をやり直してください。"
 
-#: crates/hv-core/src/view/maps.rs:174
+#: crates/hv-core/src/view/maps.rs:175
 msgid "{} changed after this file was written, so the map below may be missing what changed. Build it again with the command below."
 msgstr "このファイルの書き出し後に {} が変更されたため、下のマップには変更が反映されていない可能性があります。下のコマンドで作り直してください。"
 
@@ -4350,7 +4418,7 @@ msgstr "{} は {} KB を超えるため、ここでは本文を比較しませ�
 msgid "{} is larger than {} bytes"
 msgstr "{} は {} バイトを超えています"
 
-#: crates/hv-core/src/view/detail.rs:248
+#: crates/hv-core/src/view/detail.rs:250
 msgid "{} is no longer in the harness."
 msgstr "{} はもうハーネスにありません。"
 
@@ -4378,11 +4446,11 @@ msgstr "{} はエージェントではありません。"
 msgid "{} is not an instruction file this editor knows."
 msgstr "{} はこのエディターが扱える指示ファイルではありません。"
 
-#: crates/hv-core/src/view/detail.rs:235
+#: crates/hv-core/src/view/detail.rs:237
 msgid "{} is not there."
 msgstr "{} が見つかりません。"
 
-#: crates/hv-core/src/view/maps.rs:170
+#: crates/hv-core/src/view/maps.rs:171
 msgid "{} is out of date"
 msgstr "{} は古くなっています"
 
@@ -4398,7 +4466,11 @@ msgstr "このフォルダーで {} がまだ実行中です。タブを閉じ�
 msgid "{} is {} KB, over what the preview reads."
 msgstr "{} は {} KB あり、プレビューで読める大きさを超えています。"
 
-#: crates/hv-app/ui/pages/harness.slint:386
+#: crates/hv-app/ui/graph/canvas.slint:595
+msgid "{} links, shown when you point at a node"
+msgstr "リンク {} 本。ノードを指すと表示されます"
+
+#: crates/hv-app/ui/pages/harness.slint:438
 msgid "{} matches"
 msgstr "{}件一致"
 
@@ -4406,7 +4478,7 @@ msgstr "{}件一致"
 msgid "{} min ago"
 msgstr "{}分前"
 
-#: crates/hv-app/ui/pages/harness.slint:343
+#: crates/hv-app/ui/pages/harness.slint:369
 msgid "{} nodes"
 msgstr "{}個のノード"
 
@@ -4490,9 +4562,17 @@ msgstr "{}、降順"
 msgid "{}, {} running"
 msgstr "{}、実行中 {}"
 
-#: crates/hv-core/src/view/maps.rs:167
+#: crates/hv-core/src/view/maps.rs:168
 msgid "{}. Build it again with the command below."
 msgstr "{}。下のコマンドで作り直してください。"
+
+#: crates/hv-app/ui/graph/heading.slint:149
+msgid "{}. Click to fold the column into one card"
+msgstr "{}。クリックすると列を 1 枚のカードにまとめます"
+
+#: crates/hv-app/ui/graph/heading.slint:149
+msgid "{}. Click to open the column"
+msgstr "{}。クリックすると列を開きます"
 
 #: crates/hv-app/ui/pages/assess.slint:187
 msgid "{}/100"

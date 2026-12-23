@@ -463,6 +463,106 @@ fn labels_can_be_read_on_every_colour_of_the_graph() {
     }
 }
 
+/// The renderer keeps every glyph at every size it has drawn. Any zoom, reached by any steps, must
+/// give text one of a few whole sizes, and never one larger than its share of the box.
+#[test]
+fn any_zoom_draws_text_in_a_few_whole_sizes() {
+    let (_sb, ui, _rx) = window();
+    let look = ui.global::<crate::GraphLook>();
+    let mut sizes = std::collections::BTreeSet::new();
+    let mut asked = 0;
+    for start in 0..40 {
+        let mut zoom = 0.15 + start as f32 * 0.0037;
+        while zoom <= 3.0 {
+            for base in [9.5, 10.2, 11.0, 12.0] {
+                let px = look.invoke_whole_px(base, zoom);
+                assert!(px >= 1.0 && (px <= base * zoom + 0.02 || px == 1.0), "{base} at {zoom}: {px}");
+                sizes.insert((px * 100.0) as i32);
+                asked += 1;
+            }
+            zoom *= 1.1;
+        }
+    }
+    assert!(asked > 4000 && sizes.len() <= 36, "{} sizes for {asked} texts", sizes.len());
+    // The fitted zoom draws a label at 11 px, not at 10 for a rounding error.
+    assert_eq!(look.invoke_whole_px(12.0, 11.0 / 12.0), 11.0);
+}
+
+/// A node outside the trace is a ghost: its name still has the contrast of any text.
+#[test]
+fn a_ghost_node_can_still_be_read() {
+    let (_sb, ui, _rx) = window();
+    for theme in ["dark", "light"] {
+        ui.set_theme(theme.into());
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+        let t = ui.global::<crate::Theme>();
+        let ground = t.get_graph_ground();
+        let kinds = hv_core::view::harness::LEGEND_ORDER.iter().map(|k| (*k, t.invoke_kind_color((*k).into())));
+        for (kind, colour) in kinds.chain([("disabled", t.get_kind_disabled()), ("other", t.get_kind_other())]) {
+            let (fill, border) = (over(t.invoke_ghost_fill(colour), ground), over(t.invoke_ghost_border(colour), ground));
+            let r = contrast(over(t.get_muted_text(), ground), fill);
+            assert!(r >= 4.5, "{theme} {kind}: the name on a ghost has a contrast of {r:.2}");
+            assert!(contrast(border, over(ground, ground)) > contrast(fill, over(ground, ground)), "{theme} {kind}: the border does not show");
+        }
+    }
+}
+
+/// Every kind of the legend has an icon of its own, and each file is there and says where it is from.
+/// The renderer draws a rounded box that clips, and anything with an `opacity`, on a picture of its
+/// own first. On the graph that picture has another size at every zoom step, so none may be there.
+#[test]
+fn nothing_on_the_graph_is_drawn_on_a_picture_of_its_own() {
+    let files = [
+        ("canvas", include_str!("../ui/graph/canvas.slint")),
+        ("node", include_str!("../ui/graph/node.slint")),
+        ("heading", include_str!("../ui/graph/heading.slint")),
+    ];
+    let mut boxes = 0;
+    for (name, text) in files {
+        // One entry per open brace: does this element clip, is it round?
+        let mut open = vec![(false, false)];
+        for (n, line) in text.lines().enumerate().map(|(n, l)| (n + 1, l.trim())).filter(|(_, l)| !l.starts_with("//")) {
+            assert!(!line.starts_with("opacity:"), "{name}:{n}: an opacity");
+            let top = open.last_mut().unwrap();
+            top.0 |= line.starts_with("clip: true");
+            top.1 |= line.starts_with("border-radius:");
+            assert!(*top != (true, true), "{name}:{n}: a rounded box that clips");
+            boxes += usize::from(line.starts_with("clip: true"));
+            for c in line.chars() {
+                match c {
+                    '{' => open.push((false, false)),
+                    '}' => drop(open.pop()),
+                    _ => {}
+                }
+            }
+        }
+        assert_eq!(open.len(), 1, "{name}: the braces do not match");
+    }
+    assert!(boxes >= 3, "the clipping boxes are not found: {boxes}");
+}
+
+#[test]
+fn every_kind_has_an_icon_with_a_known_source() {
+    let theme = include_str!("../ui/common/theme.slint");
+    let sources = include_str!("../ui/icons/SOURCES.md");
+    let body = theme.split_once("function kind-icon(").unwrap().1.split_once("\n    }").unwrap().0;
+    let mut seen = std::collections::BTreeSet::new();
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ui/icons");
+    for kind in hv_core::view::harness::LEGEND_ORDER {
+        let line = body.lines().find(|l| l.contains(&format!("\"{kind}\""))).unwrap_or_else(|| panic!("{kind} has no icon"));
+        let file = line.split_once("../icons/").unwrap().1.split_once('"').unwrap().0;
+        assert!(seen.insert(file), "{file} stands for two kinds");
+        // The graph draws the same icon as a line.
+        let outline = crate::pages::harness::kind_outline(kind);
+        let svg = std::fs::read_to_string(folder.join(file)).unwrap();
+        assert!(outline.len() > 20 && svg.contains(&format!(" d=\"{outline}\"")), "{kind}: the graph draws another icon than {file}");
+    }
+    for file in body.match_indices("../icons/").map(|(i, m)| body[i + m.len()..].split_once('"').unwrap().0) {
+        assert!(folder.join(file).is_file(), "{file} is not in ui/icons");
+        assert!(sources.contains(&format!("| {file} |")), "{file} has no row in SOURCES.md");
+    }
+}
+
 fn contrast(a: [f32; 3], b: [f32; 3]) -> f32 {
     let lum = |c: [f32; 3]| {
         let l = c.map(|v| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) });
@@ -532,6 +632,7 @@ fn the_graph_toolbar_works_and_leaves_the_graph_free() {
         }
         assert!(!shown(&ui, AccessibleRole::Button, "More below") && g.get_pan_y() < 0.0, "{w}: the end was not reached");
         let top = ElementHandle::find_by_element_type_name(&ui, "GraphCanvas").next().expect("the canvas").absolute_position().y;
+        let top = top + if g.get_columns().row_count() > 0 { 28.0 } else { 0.0 };
         let end = top + g.get_pan_y() + 1500.0 * g.get_zoom();
         assert!(end <= y, "{w}: the graph ends at {end}, under the toolbar at {y}");
     }
@@ -574,6 +675,179 @@ fn the_graph_toolbar_works_and_leaves_the_graph_free() {
     }
 }
 
+/// The tree by keyboard: Right opens a folder or goes into it, Left closes it or goes to the one above,
+/// Up, Down, Home and End move, Enter and Space open a folder and choose a node.
+#[test]
+fn the_file_tree_works_from_the_keyboard() {
+    use hv_core::view::harness::Msg;
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "tree")));
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+    let sent = || -> Vec<String> {
+        let say = |m| match m {
+            Msg::OpenGroup(k, on) => Some(format!("{}{k}", if on { "+" } else { "-" })),
+            Msg::Select(id) => Some(id),
+            _ => None,
+        };
+        harness_msgs(&rx).into_iter().filter_map(say).collect()
+    };
+    let go = |keys: &[Key]| {
+        keys.iter().for_each(|k| press(&ui, *k));
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+        sent()
+    };
+    // The selected node is in view although the list opened at its top. The list makes its rows in one
+    // turn and knows its height in the next.
+    (0..3).for_each(|_| i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20)));
+    let lines = || -> Vec<String> { ElementHandle::find_by_element_type_name(&ui, "FileLine").filter_map(|e| e.accessible_label()).map(String::from).collect() };
+    assert!(shown(&ui, AccessibleRole::ListItem, &unbroken("load-testing/SKILL.md, skill")), "{:?}", lines());
+    sent();
+    assert_eq!(go(&[Key::Home]), Vec::<String>::new(), "keys do nothing before the list has the focus");
+    // It stays in view, whole, when the list gets lower: nothing but the height changed.
+    let bottom = |e: ElementHandle| e.absolute_position().y + e.size().height;
+    for h in [900.0, 560.0, 900.0] {
+        ui.window().set_size(slint::LogicalSize::new(1440.0, h));
+        (0..3).for_each(|_| i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20)));
+        let row = bottom(labelled(&ui, AccessibleRole::ListItem, &unbroken("load-testing/SKILL.md, skill")));
+        let tree = bottom(ElementHandle::find_by_element_type_name(&ui, "FileTree").next().unwrap());
+        assert!(row <= tree + 0.5, "{h}: the selected row ends at {row}, the list at {tree}");
+    }
+    labelled(&ui, AccessibleRole::ListItem, &unbroken("load-testing/SKILL.md, skill")).invoke_accessible_default_action();
+    assert_eq!(sent(), ["skill:load-testing"]);
+    // The window behaves as if the worker had not answered: a folder stays as it was.
+    assert_eq!(go(&[Key::Home, Key::Return]), ["-.claude/"]);
+    assert_eq!(go(&[Key::RightArrow, Key::Space]), ["-.claude/agents/"], "Right goes into an open folder");
+    assert_eq!(go(&[Key::DownArrow, Key::Return]), ["agent:accessibility-dev"]);
+    assert_eq!(go(&[Key::LeftArrow]), Vec::<String>::new(), "Left on a file only goes to its folder");
+    assert_eq!(go(&[Key::LeftArrow]), ["-.claude/agents/"], "Left closes an open folder");
+    assert_eq!(go(&[Key::DownArrow, Key::UpArrow, Key::Return]), ["-.claude/agents/"]);
+    assert_eq!(go(&[Key::End, Key::Return]), ["gate:Merge request"]);
+    // Closed in the worker's answer: Right opens it.
+    let list = ui.global::<crate::HarnessState>().get_list();
+    let mut first = list.row_data(0).unwrap();
+    first.expanded = false;
+    list.set_row_data(0, first);
+    assert_eq!(go(&[Key::Home, Key::RightArrow]), ["+.claude/"]);
+}
+
+/// Every column has its heading in the window: named where there is room, never one over another, and
+/// a click or the keyboard folds the column.
+#[test]
+fn a_heading_names_its_column_and_folds_it() {
+    use hv_core::view::harness::Msg;
+    let (_sb, ui, rx) = window();
+    let heads = |ui: &AppWindow| -> Vec<ElementHandle> { ElementHandle::find_by_element_type_name(ui, "ColumnHeading").collect() };
+    for (w, h) in [(1440.0, 900.0), (1024.0, 768.0), (480.0, 720.0)] {
+        ui.window().set_size(slint::LogicalSize::new(w, h));
+        crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "quiet")));
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+        let mut at: Vec<(f32, f32)> = heads(&ui).iter().map(|e| (e.absolute_position().x, e.size().width)).collect();
+        at.sort_by(|a, b| a.0.total_cmp(&b.0));
+        // Those of the columns in the window: nearly all, or two where it is narrow.
+        assert!(at.len() >= if w >= 1440.0 { 6 } else { 2 }, "{w}: {at:?}");
+        assert!(at.windows(2).all(|p| p[0].0 + p[0].1 <= p[1].0 + 0.5), "{w}: headings overlap: {at:?}");
+        assert!(at.iter().all(|p| p.1 >= 34.0), "{w}: {at:?}");
+    }
+    // Zoomed out, a column is narrower than its name: the name goes, and nothing runs into the next.
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "quiet")));
+    let spans = |zoom: f32| {
+        ui.global::<crate::HarnessState>().set_zoom(zoom);
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+        let mut at: Vec<(f32, f32)> = heads(&ui).iter().map(|e| (e.absolute_position().x, e.size().width)).collect();
+        at.sort_by(|a, b| a.0.total_cmp(&b.0));
+        at
+    };
+    let (named, at, farthest) = (spans(1.0), spans(0.3), spans(0.15));
+    assert!(at.iter().map(|p| p.1).sum::<f32>() < named.iter().map(|p| p.1).sum::<f32>() - 100.0, "no name went: {named:?} {at:?}");
+    for at in [at, farthest] {
+        assert!(at.len() == 7 && at.windows(2).all(|p| p[0].0 + p[0].1 <= p[1].0 + 0.5), "headings overlap when zoomed out: {at:?}");
+    }
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "quiet")));
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+    let folds = || harness_msgs(&rx).into_iter().filter_map(|m| if let Msg::FoldColumn(c, on) = m { Some((c, on)) } else { None }).collect::<Vec<_>>();
+    folds();
+    labelled(&ui, AccessibleRole::Button, "Rules: 23").invoke_accessible_default_action();
+    assert_eq!(folds(), [(2, true)]);
+    // By keyboard: from the graph, Tab comes to a heading, and Space folds its column.
+    let canvas = ElementHandle::find_by_element_type_name(&ui, "GraphCanvas").next().unwrap().absolute_position();
+    let position = slint::LogicalPosition::new(canvas.x + 3.0, canvas.y + 200.0);
+    let button = slint::platform::PointerEventButton::Left;
+    let found = (1..40).any(|n| {
+        ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
+        ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+        (0..n).for_each(|_| press(&ui, Key::Tab));
+        press(&ui, Key::Space);
+        !folds().is_empty()
+    });
+    assert!(found, "no heading is reached by Tab");
+}
+
+/// With the software renderer the many lines wait while the graph moves, and then come back.
+#[test]
+fn many_lines_wait_while_the_graph_moves_and_come_back() {
+    let (_sb, ui, _rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "normal")));
+    let step = |ms| i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(ms));
+    step(300);
+    let g = ui.global::<crate::HarnessState>();
+    let move_it = || g.set_pan_x(g.get_pan_x() + 5.0);
+    move_it();
+    step(20);
+    assert!(!g.get_moving(), "the GPU draws them all the time");
+    g.set_still_lines(true);
+    for _ in 0..2 {
+        move_it();
+        step(20);
+        assert!(g.get_moving(), "the lines are drawn at every step");
+        step(400);
+        assert!(!g.get_moving(), "the lines did not come back");
+    }
+}
+
+/// The state of a running node stands beside it: not under the headings, not on the node above.
+#[test]
+fn the_state_of_a_node_is_said_beside_it() {
+    let (_sb, ui, _rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "live")));
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+    for (state, node) in [("waiting", "code-reviewer"), ("running", "orchestrator"), ("blocked", "protect-secrets")] {
+        let word = labelled(&ui, AccessibleRole::Text, state);
+        let node = ElementHandle::find_by_element_type_name(&ui, "GraphNode").find(|e| e.accessible_label().is_some_and(|l| l.starts_with(&unbroken(node)))).unwrap();
+        assert!((middle(&word) - middle(&node)).abs() < 1.5, "{state} is not on the line of its node");
+        assert!(word.absolute_position().x + word.size().width <= node.absolute_position().x, "{state} lies on its node");
+    }
+}
+
+/// A quiet graph says so in words, and one click on either button brings every line.
+#[test]
+fn a_quiet_graph_says_how_to_see_its_lines() {
+    use hv_core::view::harness::Msg;
+    let (_sb, ui, rx) = window();
+    let lines = || harness_msgs(&rx).into_iter().filter_map(|m| if let Msg::AllLines(on) = m { Some(on) } else { None }).collect::<Vec<_>>();
+    for (w, h) in [(1440.0, 900.0), (1024.0, 768.0), (480.0, 720.0)] {
+        ui.window().set_size(slint::LogicalSize::new(w, h));
+        crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "quiet")));
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+        lines();
+        labelled(&ui, AccessibleRole::Button, "Show all").invoke_accessible_default_action();
+        labelled(&ui, AccessibleRole::Button, "Show all lines at once").invoke_accessible_default_action();
+        assert_eq!(lines(), [true, true], "{w}");
+        let hint = "511 links, shown when you point at a node";
+        assert!(w < 1440.0 || shown(&ui, AccessibleRole::Text, hint), "{w}: the sentence is missing");
+    }
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "normal")));
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+    lines();
+    assert!(!shown(&ui, AccessibleRole::Button, "Show all"), "a small graph shows its lines");
+    labelled(&ui, AccessibleRole::Button, "All lines are shown. Click to show only those of the node you point at").invoke_accessible_default_action();
+    assert_eq!(lines(), [false]);
+}
+
 /// The Key opens beside the graph with every row, no text runs out of it, and it closes.
 #[test]
 fn the_key_shows_every_row_in_full() {
@@ -594,6 +868,9 @@ fn the_key_shows_every_row_in_full() {
             assert!(e.absolute_position().x + e.size().width <= right, "{w}: cut off: {label}");
             assert!(e.size().width > 60.0, "{w}: no room for {label}");
         }
+        // A sample node carries the icon the graph draws, as path commands.
+        let samples: Vec<_> = ui.global::<crate::HarnessState>().get_key_rows().iter().filter(|r| r.sample == "node").collect();
+        assert!(samples.len() > 10 && samples.iter().all(|r| r.icon.to_lowercase().starts_with('m') && r.icon.len() > 20), "{samples:?}");
         labelled(&ui, AccessibleRole::Button, "Close the Key").invoke_accessible_default_action();
         assert!(!shown(&ui, AccessibleRole::Groupbox, "Key"));
     }
@@ -1335,7 +1612,7 @@ fn a_page_title_stands_at_the_same_place_on_every_page() {
     for w in [480.0, 1024.0, 1700.0] {
         ui.window().set_size(slint::LogicalSize::new(w, 900.0));
         let mut at = Vec::new();
-        for (page, title) in [("maps", "Maps"), ("operations", "Operations"), ("skills", "Skills"), ("settings", "Settings"), ("about", "About"), ("compare", "Compare")] {
+        for (page, title) in [("harness", "Harness"), ("maps", "Maps"), ("operations", "Operations"), ("skills", "Skills"), ("settings", "Settings"), ("about", "About"), ("compare", "Compare")] {
             crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, page, "normal")));
             wait();
             let e = labelled(&ui, AccessibleRole::Text, title);
@@ -1428,6 +1705,38 @@ fn a_right_click_on_the_graph_asks_for_a_menu_and_leaves_the_graph_as_it_is() {
     assert!(nodes > 0 && ground > 0, "{nodes} menus of a node, {ground} of the canvas");
     assert_eq!(others, 0, "a right click did something to the graph");
     assert!((h.get_pan_x(), h.get_pan_y(), h.get_zoom(), h.get_selected()) == was, "the graph moved, or a node was selected");
+}
+
+#[test]
+fn the_rows_of_the_list_have_the_menus_of_what_they_are() {
+    use slint::platform::PointerEventButton as Button;
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "tree")));
+    (0..4).for_each(|_| i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20)));
+    let asked = || -> Vec<Target> { rx.try_iter().filter_map(|m| if let Cmd::Menu { target, .. } = m.cmd { Some(target) } else { None }).collect() };
+    let click = |name: &str, button| {
+        let e = ElementHandle::find_by_element_type_name(&ui, "FileLine").find(|e| e.accessible_label().is_some_and(|l| l.starts_with(&unbroken(name)))).unwrap();
+        let position = slint::LogicalPosition::new(e.absolute_position().x + 60.0, middle(&e));
+        ui.window().dispatch_event(WindowEvent::PointerMoved { position });
+        ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
+        ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+    };
+    asked();
+    click("load-testing/SKILL.md, skill", Button::Right);
+    assert_eq!(asked(), [Target::Node("skill:load-testing".into())]);
+    // The keyboard is on the row the menu was of; at the top is a folder, which is a path.
+    press(&ui, Key::Menu);
+    assert_eq!(asked(), [Target::Node("skill:load-testing".into())]);
+    press(&ui, Key::Home);
+    press(&ui, Key::Menu);
+    assert_eq!(asked(), [Target::File(".claude/".into())]);
+    // A right click opens a menu and nothing else.
+    rx.try_iter().count();
+    press(&ui, Key::End);
+    press(&ui, Key::Home);
+    click(".claude/: ", Button::Right);
+    assert!(harness_msgs(&rx).is_empty(), "a right click opened or closed the folder");
 }
 
 #[test]

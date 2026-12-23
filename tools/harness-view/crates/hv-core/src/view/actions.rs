@@ -342,6 +342,10 @@ impl Target {
             "map-node" => Target::MapNode(key),
             "seat" => Target::Seat(key),
             "file" => Target::File(key),
+            // A group of the harness list (view::tree): a folder is a path; a kind, and the nodes
+            // without a file, are not, and have what the page has.
+            "group" if key.starts_with(':') => Target::Canvas,
+            "group" => Target::File(key),
             "finding" => Target::Finding(key),
             "rule" => Target::Rule(key),
             "task" => Target::Task(key),
@@ -791,6 +795,12 @@ mod tests {
         assert!(!get(&b.menu("file", "../../secret.txt"), Act::Reveal).enabled());
         assert!(get(&b.menu("file", "../../secret.txt"), Act::Reveal).arg.is_empty());
         assert!(get(&b.menu("file", "AGENTS.md"), Act::Reveal).enabled());
+        // A folder of the list is a path too; a kind there is not.
+        let m = b.menu("group", ".claude/agents/");
+        assert_eq!(get(&m, Act::CopyPath).arg, ".claude/agents/");
+        assert!(get(&m, Act::Reveal).enabled() && std::path::Path::new(&get(&m, Act::Reveal).arg).is_dir());
+        assert!(!get(&b.menu("group", "../"), Act::Reveal).enabled());
+        assert_eq!(Target::parse("group", &crate::view::tree::kind_key("agent")), Some(Target::Canvas));
         assert_eq!(get(&b.menu("file", "AGENTS.md"), Act::ShowInHarness).arg, "instr:agents");
     }
 
@@ -813,7 +823,7 @@ mod tests {
         assert!(!get(&b.menu("task", "TASK-99"), Act::ShowInHarness).enabled());
         let m = b.menu("canvas", "");
         assert!(!get(&m, Act::ExpandAll).enabled() && get(&m, Act::CollapseAll).enabled() && get(&m, Act::ShowKey).enabled());
-        b.states.harness.list = true;
+        b.states.harness.list = Some(true);
         let m = b.menu("canvas", "");
         assert!(!get(&m, Act::Fit).enabled() && get(&m, Act::ShowGraph).enabled());
     }

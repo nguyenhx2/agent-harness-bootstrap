@@ -10,7 +10,7 @@
 //! The file is read on the worker, once per selection and snapshot: the Harness page is rebuilt on
 //! every pan and zoom of the graph, and the cache keeps that from re-reading the disk each frame.
 
-use super::harness::{edge_label, kind_label, node_label};
+use super::harness::{Backing, kind_label, node_label};
 use super::{Env, PageView, Placeholder};
 use crate::i18n::{tr, trf};
 use crate::markdown::{self, LinkTarget};
@@ -168,6 +168,8 @@ fn facts(n: &Node) -> Vec<Fact> {
 
 fn neighbours(g: &Graph, id: &str) -> Vec<Neighbour> {
     let mut out: Vec<Neighbour> = Vec::new();
+    let backing = Backing::of(g);
+    let kind_of = |id: &str| g.node(id).map(|n| n.kind.as_str().to_string()).unwrap_or_default();
     for e in &g.edges {
         let (other, outgoing) = if e.from == id {
             (&e.to, true)
@@ -182,7 +184,7 @@ fn neighbours(g: &Graph, id: &str) -> Vec<Neighbour> {
             .unwrap_or_else(|| (other.clone(), String::new()));
         let edge = match &e.ty {
             crate::model::EdgeType::Other(s) => s.clone(),
-            t => edge_label(&format!("{t:?}").to_lowercase()),
+            t => backing.word(&format!("{t:?}").to_lowercase(), &e.from, &kind_of(&e.from), &e.to),
         };
         out.push(Neighbour { id: other.clone(), label, kind, edge, outgoing });
     }
@@ -386,7 +388,10 @@ mod tests {
         let v = preset_node("agent:app-dev", APP_DEV, false);
         assert_eq!(v.status, Status::Normal);
         assert!(v.facts.iter().any(|f| f.label == "model"), "{:?}", v.facts);
-        assert!(v.neighbours.iter().any(|n| n.id == "agent:code-reviewer" && n.outgoing && n.edge == "delegates"));
+        // The file names the reviewer, and nothing says that this seat may start it.
+        assert!(v.neighbours.iter().any(|n| n.id == "agent:code-reviewer" && n.outgoing && n.edge == "names"));
+        let deploy = preset_node("cmd:deploy", DEPLOY, false);
+        assert!(deploy.neighbours.iter().any(|n| n.id == "agent:code-reviewer" && n.outgoing && n.edge == "delegates"));
         assert!(v.neighbours.iter().any(|n| n.id == "agent:orchestrator" && !n.outgoing && n.edge == "spawns"));
         assert!(matches!(v.shown, Shown::Markdown { .. }));
         assert!(v.can_raw);
