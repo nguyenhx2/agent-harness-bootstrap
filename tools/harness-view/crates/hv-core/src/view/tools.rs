@@ -439,6 +439,40 @@ pub fn from_report(report: &Value, state: &State) -> View {
     }
 }
 
+/// A tool on the overview of the Assess page.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Mark {
+    pub id: String,
+    pub name: String,
+    pub state: String,
+    pub tone: String,
+    /// The main reason and the number of limits.
+    pub hint: String,
+}
+
+/// "Works with": the tools this harness reaches at least in part, and the names of the others.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct WorksWith {
+    pub tools: Vec<Mark>,
+    pub not_set_up: String,
+    /// The harness has no guards: said beside states that look good. Empty: it has.
+    pub note: String,
+}
+
+pub fn works_with(report: &Value) -> WorksWith {
+    let v = from_report(report, &State::default());
+    let (set_up, rest): (Vec<_>, Vec<_>) = v.table.lines.iter().partition(|l| l.tone != state_tone("none"));
+    let mark = |l: &&table::Line| Mark {
+        id: l.key.clone(),
+        name: l.cells[0].clone(),
+        state: l.cells[1].clone(),
+        tone: l.tone.clone(),
+        hint: trf("{0}. Limits: {1}", &[&l.cells[2], &l.cells[4]]),
+    };
+    let names: Vec<String> = rest.iter().map(|l| l.cells[0].replace(' ', "\u{a0}")).collect();
+    WorksWith { tools: set_up.iter().map(mark).collect(), not_set_up: names.join("\u{a0}\u{b7} "), note: v.no_guards.title }
+}
+
 impl PageView for Page {
     type State = State;
     type Msg = Msg;
@@ -497,7 +531,7 @@ fn opened(id: &str) -> State {
 }
 
 /// The recorded report of `tests/tools-fixture`: preset data compiled in.
-fn fixture() -> Value {
+pub(super) fn fixture() -> Value {
     serde_json::from_str(include_str!("../../../../tests/golden/tools/report.json")).unwrap_or(Value::Null)
 }
 
@@ -674,6 +708,16 @@ mod tests {
         assert!(s.unfolded.is_empty());
         let missing = part(&s, "rules");
         assert_eq!(missing.files, [File { path: ".cursor/rules/".into(), note: "23 files, not there".into() }]);
+    }
+
+    #[test]
+    fn the_overview_names_the_tools_and_does_not_hide_that_there_are_no_guards() {
+        let w = works_with(&fixture());
+        assert_eq!(w.tools.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), ["claude-code", "codex", "antigravity", "opencode", "cursor", "copilot", "devin"]);
+        assert_eq!(w.tools[2].hint, "Nothing in this folder stops a call. Limits: 6");
+        assert_eq!((w.not_set_up.as_str(), w.note.as_str()), ("Gemini\u{a0}CLI", ""));
+        assert_eq!(works_with(&only_instructions()).note, "This harness has no guards");
+        assert_eq!(works_with(&Value::Null), WorksWith::default());
     }
 
     #[test]

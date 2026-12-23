@@ -1396,6 +1396,12 @@ fn the_tools_page_opens_a_tool_and_says_what_stops_it() {
     show_preset(&ui, "tools", "only-instructions");
     assert!(said("This harness has no guards") && said("This harness has: Instructions 1"));
     assert!(said("It does not have: Rules \u{b7} Agents \u{b7} Skills \u{b7} Commands \u{b7} Guards \u{b7} Deny list"));
+    // From the overview of the assessment a tool opens on this page.
+    show_preset(&ui, "assess", "normal");
+    sent();
+    labelled(&ui, AccessibleRole::Button, "Codex, Partly set up").invoke_accessible_default_action();
+    assert!(matches!(&sent()[..], [Tools::Open(id)] if id == "codex"));
+    assert_eq!(ui.global::<crate::Nav>().get_page(), PageId::Tools.index());
     // The open tool of a narrow window has the page, and still says it.
     ui.window().set_size(slint::LogicalSize::new(480.0, 6000.0));
     show_preset(&ui, "tools", "only-instructions-tool");

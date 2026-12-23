@@ -260,6 +260,8 @@ pub struct View {
     pub counts: Counts,
     pub categories: Vec<Category>,
     pub fix_first: Vec<FixItem>,
+    /// The AI tools this harness reaches, as the Tools page has them.
+    pub works_with: super::tools::WorksWith,
     /// Every finding; the table below shows a page of them.
     pub findings: Vec<Finding>,
     pub table: table::View,
@@ -653,6 +655,7 @@ impl PageView for Page {
         v.prompt_ja = prompt_ja(env);
         v.preview = preview(&snap.assessment, state, v.prompt_ja, prompt::program());
         v.diagnostics = snap.diagnostics.clone();
+        v.works_with = super::tools::works_with(&snap.tools);
         v
     }
 
@@ -672,7 +675,7 @@ impl PageView for Page {
         &[
             ("loading", || Page::placeholder(Placeholder::Loading)),
             ("empty", || Page::placeholder(Placeholder::NoRepository)),
-            ("normal", || from_assessment(&preset_assessment(FIXTURE), &State::default())),
+            ("normal", || View { works_with: super::tools::works_with(&super::tools::fixture()), ..from_assessment(&preset_assessment(FIXTURE), &State::default()) }),
             ("error", || {
                 Page::placeholder(Placeholder::Failed(tr("This folder has no .claude/ folder, so there is no harness to assess.")))
             }),

@@ -416,7 +416,7 @@ msgstr "確認が必要"
 msgid "Assess"
 msgstr "評価"
 
-#: crates/hv-app/ui/pages/assess.slint:646
+#: crates/hv-app/ui/pages/assess.slint:686
 msgid "Assessing the harness..."
 msgstr "ハーネスを評価しています..."
 
@@ -560,7 +560,7 @@ msgstr "更新できません"
 msgid "Cannot run here"
 msgstr "ここでは実行不可"
 
-#: crates/hv-app/ui/pages/assess.slint:233
+#: crates/hv-app/ui/pages/assess.slint:249
 msgid "Capped at the Safety score while a high Safety finding is open."
 msgstr "Safety に重大度「高」の指摘が残っている間は、Safety の点数が上限になります。"
 
@@ -568,15 +568,15 @@ msgstr "Safety に重大度「高」の指摘が残っている間は、Safety �
 msgid "Capped by safety"
 msgstr "安全性による上限"
 
-#: crates/hv-app/ui/pages/assess.slint:304
+#: crates/hv-app/ui/pages/assess.slint:343
 msgid "Categories"
 msgstr "カテゴリー"
 
-#: crates/hv-app/ui/pages/assess.slint:429
+#: crates/hv-app/ui/pages/assess.slint:469
 msgid "Category"
 msgstr "カテゴリ"
 
-#: crates/hv-app/ui/pages/assess.slint:544
+#: crates/hv-app/ui/pages/assess.slint:584
 msgid "Change"
 msgstr "変化"
 
@@ -604,7 +604,7 @@ msgstr "変更点"
 msgid "Changes in {}: +{} -{}"
 msgstr "{} の変更: +{} -{}"
 
-#: crates/hv-app/ui/pages/assess.slint:540
+#: crates/hv-app/ui/pages/assess.slint:580
 msgid "Changes since the report"
 msgstr "レポート以降の変化"
 
@@ -704,11 +704,11 @@ msgstr "Claude Code のトランスクリプト形式は公開されていませ
 msgid "Claude Session Keeper, by the same owner: the update, activity and interface parts are adapted from it."
 msgstr "同じ作者による Claude Session Keeper。更新、アクティビティ、画面の各部分はここから取り入れています。"
 
-#: crates/hv-app/ui/common/toollogo.slint:108
+#: crates/hv-app/ui/common/toollogo.slint:174
 msgid "Claude and Claude Code are trademarks of Anthropic, PBC. Codex and OpenAI are trademarks of OpenAI. Antigravity and Gemini are trademarks of Google LLC. OpenCode is a trademark of Anomaly. Cursor is a trademark of Anysphere, Inc. GitHub Copilot is a trademark of GitHub, Inc. Windsurf and Devin are trademarks of their owner. Harness View shows each logo only to name the tool a harness file is for. No owner endorses or sponsors Harness View. The licence of each file covers the drawing, not the mark."
 msgstr "Claude および Claude Code は Anthropic, PBC の商標です。Codex および OpenAI は OpenAI の商標です。Antigravity および Gemini は Google LLC の商標です。OpenCode は Anomaly の商標です。Cursor は Anysphere, Inc. の商標です。GitHub Copilot は GitHub, Inc. の商標です。Windsurf および Devin はそれぞれの所有者の商標です。Harness View がロゴを表示するのは、ハーネスのファイルがどのツール向けかを示すためだけです。いずれの所有者も Harness View を推奨または後援していません。各ファイルのライセンスは図版に適用され、商標には適用されません。"
 
-#: crates/hv-app/ui/pages/assess.slint:474
+#: crates/hv-app/ui/pages/assess.slint:514
 msgid "Clear the selection"
 msgstr "選択を解除"
 
@@ -808,11 +808,11 @@ msgstr "圧縮回数"
 msgid "Compare"
 msgstr "比較"
 
-#: crates/hv-app/ui/pages/assess.slint:680
+#: crates/hv-app/ui/pages/assess.slint:720
 msgid "Compare with a report"
 msgstr "レポートと比較"
 
-#: crates/hv-app/ui/pages/assess.slint:504
+#: crates/hv-app/ui/pages/assess.slint:544
 msgid "Compare with a saved report"
 msgstr "保存したレポートと比較"
 
@@ -820,11 +820,11 @@ msgstr "保存したレポートと比較"
 msgid "Compare with another folder"
 msgstr "別のフォルダーと比較"
 
-#: crates/hv-app/ui/pages/assess.slint:522
+#: crates/hv-app/ui/pages/assess.slint:562
 msgid "Compare with another report"
 msgstr "別のレポートと比較"
 
-#: crates/hv-app/ui/pages/assess.slint:515
+#: crates/hv-app/ui/pages/assess.slint:555
 msgid "Compared with {}: overall {} before, {} now"
 msgstr "{} との比較: 総合スコアは以前 {}、現在 {}"
 
@@ -876,11 +876,11 @@ msgstr "コピー"
 msgid "Copy a prompt that fixes it"
 msgstr "修正用プロンプトをコピー"
 
-#: crates/hv-app/ui/pages/assess.slint:377
+#: crates/hv-app/ui/pages/assess.slint:417
 msgid "Copy a prompt that fixes this finding"
 msgstr "この指摘を直すプロンプトをコピーします"
 
-#: crates/hv-app/ui/pages/assess.slint:295
+#: crates/hv-app/ui/pages/assess.slint:334
 msgid "Copy a prompt that fixes {}"
 msgstr "{} を直すプロンプトをコピーします"
 
@@ -888,21 +888,21 @@ msgstr "{} を直すプロンプトをコピーします"
 msgid "Copy prompt"
 msgstr "プロンプトをコピー"
 
-#: crates/hv-app/ui/pages/assess.slint:382
+#: crates/hv-app/ui/pages/assess.slint:422
 msgid "Copy prompt for all {0} of {1}"
 msgstr "{1} の {0} 件すべてのプロンプトをコピー"
 
-#: crates/hv-app/ui/pages/assess.slint:630
+#: crates/hv-app/ui/pages/assess.slint:670
 msgid "Copy prompt for the {n} finding"
 msgid_plural "Copy prompt for all {n} findings"
 msgstr[0] "指摘 {n} 件のプロンプトをコピー"
 
-#: crates/hv-app/ui/pages/assess.slint:462
+#: crates/hv-app/ui/pages/assess.slint:502
 msgid "Copy prompt for the {n} selected"
 msgid_plural "Copy prompt for the {n} selected"
 msgstr[0] "選択した {n} 件のプロンプトをコピー"
 
-#: crates/hv-app/ui/pages/assess.slint:249
+#: crates/hv-app/ui/pages/assess.slint:265
 msgid "Copy prompt writes the findings, where they are and what each fix must reach as one text. Paste it into your AI agent, opened in this folder, and it can fix them."
 msgstr "「プロンプトをコピー」は、指摘とその場所、修正で満たすべき条件を 1 つの文章にまとめます。このフォルダーを開いた AI エージェントに貼り付ければ、修正を任せられます。"
 
@@ -1054,7 +1054,7 @@ msgstr "呼び出し名"
 msgid "Docs graph"
 msgstr "ドキュメントグラフ"
 
-#: crates/hv-app/ui/pages/tools.slint:220
+#: crates/hv-app/ui/pages/tools.slint:221
 msgid "Documentation"
 msgstr "ドキュメント"
 
@@ -1062,7 +1062,7 @@ msgstr "ドキュメント"
 msgid "Done"
 msgstr "完了"
 
-#: crates/hv-app/ui/pages/assess.slint:399
+#: crates/hv-app/ui/pages/assess.slint:439
 msgid "Done when"
 msgstr "完了の条件"
 
@@ -1286,15 +1286,15 @@ msgstr "計画のファイル"
 msgid "Find a node by name"
 msgstr "名前でノードを検索"
 
-#: crates/hv-app/ui/pages/assess.slint:427
+#: crates/hv-app/ui/pages/assess.slint:467
 msgid "Finding"
 msgstr "指摘"
 
-#: crates/hv-app/ui/pages/assess.slint:360
+#: crates/hv-app/ui/pages/assess.slint:400
 msgid "Finding {}"
 msgstr "指摘 {}"
 
-#: crates/hv-app/ui/pages/assess.slint:421
+#: crates/hv-app/ui/pages/assess.slint:461
 msgid "Findings"
 msgstr "指摘"
 
@@ -1306,15 +1306,15 @@ msgstr "グラフをパネルに合わせる"
 msgid "Fit the graph to the panel, with labels you can read (0)"
 msgstr "ラベルが読める大きさでグラフをパネルに合わせる (0)"
 
-#: crates/hv-app/ui/pages/assess.slint:398
+#: crates/hv-app/ui/pages/assess.slint:438
 msgid "Fix"
 msgstr "修正方法"
 
-#: crates/hv-app/ui/pages/assess.slint:255
+#: crates/hv-app/ui/pages/assess.slint:294
 msgid "Fix these first"
 msgstr "まず直すもの"
 
-#: crates/hv-core/src/view/assess.rs:447
+#: crates/hv-core/src/view/assess.rs:449
 msgid "Fixed"
 msgstr "解消"
 
@@ -1426,7 +1426,7 @@ msgstr "種類でまとめる"
 msgid "Group by purpose"
 msgstr "目的でまとめる"
 
-#: crates/hv-app/ui/pages/assess.slint:423
+#: crates/hv-app/ui/pages/assess.slint:463
 msgid "Group by rule"
 msgstr "ルールごとにまとめる"
 
@@ -1438,7 +1438,7 @@ msgstr "状態ごとにまとめる"
 msgid "Guarded by"
 msgstr "保護しているもの"
 
-#: crates/hv-app/ui/pages/tools.slint:244
+#: crates/hv-app/ui/pages/tools.slint:245
 msgid "Guards"
 msgstr "ガード"
 
@@ -1506,11 +1506,11 @@ msgstr "フックと設定"
 msgid "How a node is drawn"
 msgstr "ノードの描かれ方"
 
-#: crates/hv-app/ui/pages/assess.slint:681
+#: crates/hv-app/ui/pages/assess.slint:721
 msgid "How it is scored"
 msgstr "採点のしくみ"
 
-#: crates/hv-app/ui/pages/assess.slint:560
+#: crates/hv-app/ui/pages/assess.slint:600
 msgid "How the score is computed"
 msgstr "スコアの計算方法"
 
@@ -1594,7 +1594,7 @@ msgstr "既定ブランチへの直接コミットを防いでいます。"
 msgid "It carries the AI-governance ground rules."
 msgstr "AI ガバナンスの基本ルールが書かれています。"
 
-#: crates/hv-app/ui/pages/tools.slint:319
+#: crates/hv-app/ui/pages/tools.slint:320
 msgid "It does not have: {}"
 msgstr "このハーネスにないもの: {}"
 
@@ -1710,7 +1710,7 @@ msgstr "LIB"
 msgid "Language"
 msgstr "言語"
 
-#: crates/hv-app/ui/pages/assess.slint:119
+#: crates/hv-app/ui/pages/assess.slint:135
 msgid "Language of the prompt"
 msgstr "プロンプトの言語"
 
@@ -1742,7 +1742,7 @@ msgstr "ライト、ダーク、またはシステムと同じ。"
 msgid "Limit"
 msgstr "制限"
 
-#: crates/hv-app/ui/pages/tools.slint:245
+#: crates/hv-app/ui/pages/tools.slint:246
 msgid "Limits"
 msgstr "制限"
 
@@ -1794,7 +1794,7 @@ msgstr "実行中"
 msgid "Loaded"
 msgstr "読み込み"
 
-#: crates/hv-app/ui/common/table.slint:421
+#: crates/hv-app/ui/common/table.slint:423
 msgid "Loading..."
 msgstr "読み込み中..."
 
@@ -1810,7 +1810,7 @@ msgstr "インストール済みのスキルを探しています..."
 msgid "MCP servers"
 msgstr "MCP サーバー"
 
-#: crates/hv-app/ui/pages/tools.slint:243
+#: crates/hv-app/ui/pages/tools.slint:244
 msgid "Main reason"
 msgstr "主な理由"
 
@@ -1958,7 +1958,7 @@ msgstr "{} が把握しているどのツールにも、どちらのスキルも
 msgid "Never for this kind"
 msgstr "この種類は表示しない"
 
-#: crates/hv-core/src/view/assess.rs:447
+#: crates/hv-core/src/view/assess.rs:449
 msgid "New"
 msgstr "新規"
 
@@ -1986,7 +1986,7 @@ msgstr "このアプリより新しいため、そのままにします。"
 msgid "Next folder"
 msgstr "次のフォルダー"
 
-#: crates/hv-app/ui/common/table.slint:714
+#: crates/hv-app/ui/common/table.slint:715
 msgid "Next page"
 msgstr "次のページ"
 
@@ -2014,7 +2014,7 @@ msgstr "まだ変更はありません。"
 msgid "No clipboard program was found (wl-copy, xclip or xsel)."
 msgstr "クリップボードのプログラム (wl-copy、xclip、xsel) が見つかりません。"
 
-#: crates/hv-app/ui/pages/assess.slint:533
+#: crates/hv-app/ui/pages/assess.slint:573
 msgid "No comparison"
 msgstr "比較できません"
 
@@ -2026,11 +2026,11 @@ msgstr "開いているエディターはありません。"
 msgid "No file of this task was found in docs/tasks, so there is only what the plan says."
 msgstr "docs/tasks にこのタスクのファイルがないため、計画の記載だけを表示しています。"
 
-#: crates/hv-app/ui/pages/assess.slint:205
+#: crates/hv-app/ui/pages/assess.slint:221
 msgid "No finding"
 msgstr "指摘なし"
 
-#: crates/hv-app/ui/pages/assess.slint:246
+#: crates/hv-app/ui/pages/assess.slint:262
 msgid "No findings. Every rule that applies passes."
 msgstr "指摘はありません。該当するルールはすべて合格です。"
 
@@ -2146,7 +2146,7 @@ msgstr "未インストール"
 msgid "Not installed yet"
 msgstr "まだインストールされていません"
 
-#: crates/hv-app/ui/pages/assess.slint:567
+#: crates/hv-app/ui/pages/assess.slint:607
 msgid "Not measured"
 msgstr "測っていないこと"
 
@@ -2174,6 +2174,10 @@ msgstr "未設定"
 msgid "Not set up"
 msgstr "未設定"
 
+#: crates/hv-app/ui/pages/assess.slint:284
+msgid "Not set up: {}"
+msgstr "未設定: {}"
+
 #: crates/hv-app/ui/pages/skills.slint:340
 msgid "Not updated"
 msgstr "更新されていません"
@@ -2190,7 +2194,7 @@ msgstr "メモ"
 msgid "Nothing can be saved"
 msgstr "何も保存できません"
 
-#: crates/hv-app/ui/pages/assess.slint:542
+#: crates/hv-app/ui/pages/assess.slint:582
 msgid "Nothing changed since the report."
 msgstr "レポート以降の変化はありません。"
 
@@ -2218,7 +2222,7 @@ msgstr "両方のフォルダーを読み取れるまで、比較は行われま
 msgid "Nothing is running. The last activity was {}."
 msgstr "実行中のものはありません。最後の活動: {}。"
 
-#: crates/hv-app/ui/common/table.slint:421
+#: crates/hv-app/ui/common/table.slint:423
 msgid "Nothing matches the search and the filter."
 msgstr "検索と絞り込みに一致するものはありません。"
 
@@ -2290,7 +2294,7 @@ msgstr "{} より古い"
 msgid "On a condition"
 msgstr "条件付き"
 
-#: crates/hv-app/ui/pages/tools.slint:210
+#: crates/hv-app/ui/pages/tools.slint:211
 msgid "On each computer"
 msgstr "各コンピューターで必要なこと"
 
@@ -2310,7 +2314,7 @@ msgstr "指示ファイルが、もう一方の指示ファイルを読み込む
 msgid "One straight line from side to side"
 msgstr "端から端まで 1 本の直線"
 
-#: crates/hv-app/ui/pages/assess.slint:631
+#: crates/hv-app/ui/pages/assess.slint:671
 msgid "One text that tells an AI agent what to fix in this folder and how to check it"
 msgstr "このフォルダーで直すことと確認の方法を AI エージェントに伝える 1 つの文章です"
 
@@ -2346,7 +2350,7 @@ msgstr "フォルダーを開く"
 msgid "Open a folder to run operations on it."
 msgstr "操作を実行するには、フォルダーを開いてください。"
 
-#: crates/hv-core/src/view/assess.rs:664
+#: crates/hv-core/src/view/assess.rs:667
 msgid "Open a folder to see how its harness scores."
 msgstr "ハーネスの評価を見るには、フォルダーを開いてください。"
 
@@ -2370,7 +2374,7 @@ msgstr "マスタープランを見るには、フォルダーを開いてくだ
 msgid "Open a folder to see the details of its harness."
 msgstr "ハーネスの詳細を見るには、フォルダーを開いてください。"
 
-#: crates/hv-core/src/view/tools.rs:472
+#: crates/hv-core/src/view/tools.rs:506
 msgid "Open a folder to see which AI tools its harness reaches."
 msgstr "フォルダーを開くと、そのハーネスがどの AI ツールに届くか表示されます。"
 
@@ -2378,7 +2382,7 @@ msgstr "フォルダーを開くと、そのハーネスがどの AI ツール�
 msgid "Open a terminal here"
 msgstr "ここでターミナルを開く"
 
-#: crates/hv-app/ui/pages/assess.slint:667
+#: crates/hv-app/ui/pages/assess.slint:707
 msgid "Open another folder"
 msgstr "別のフォルダーを開く"
 
@@ -2438,11 +2442,11 @@ msgstr "ほかのフックが読み込むもので、それ自体は登録され
 msgid "Other tools"
 msgstr "その他のツール"
 
-#: crates/hv-app/ui/pages/assess.slint:224
+#: crates/hv-app/ui/pages/assess.slint:240
 msgid "Overall score {} out of 100"
 msgstr "総合スコア {}/100"
 
-#: crates/hv-app/ui/pages/assess.slint:678
+#: crates/hv-app/ui/pages/assess.slint:718
 msgid "Overview"
 msgstr "概要"
 
@@ -2450,11 +2454,11 @@ msgstr "概要"
 msgid "Owner"
 msgstr "担当"
 
-#: crates/hv-app/ui/common/table.slint:698
+#: crates/hv-app/ui/common/table.slint:699
 msgid "Page {} of {}"
 msgstr "{} / {} ページ"
 
-#: crates/hv-app/ui/common/table.slint:698
+#: crates/hv-app/ui/common/table.slint:699
 msgid "Page {} of {}, {} of {} match"
 msgstr "{} / {} ページ、{} / {} 件が一致"
 
@@ -2530,7 +2534,7 @@ msgstr "ポータブル版"
 msgid "Present"
 msgstr "あり"
 
-#: crates/hv-app/ui/pages/assess.slint:387
+#: crates/hv-app/ui/pages/assess.slint:427
 msgid "Preview"
 msgstr "プレビュー"
 
@@ -2538,7 +2542,7 @@ msgstr "プレビュー"
 msgid "Previous folder"
 msgstr "前のフォルダー"
 
-#: crates/hv-app/ui/common/table.slint:707
+#: crates/hv-app/ui/common/table.slint:708
 msgid "Previous page"
 msgstr "前のページ"
 
@@ -2566,7 +2570,7 @@ msgstr "項目"
 msgid "Purposes"
 msgstr "目的"
 
-#: crates/hv-app/ui/pages/assess.slint:620
+#: crates/hv-app/ui/pages/assess.slint:660
 msgid "Purposes: {}"
 msgstr "目的: {}"
 
@@ -2614,7 +2618,7 @@ msgstr "{0} に確認、バージョン {1}"
 msgid "Read on {}"
 msgstr "{} に確認"
 
-#: crates/hv-app/ui/pages/assess.slint:388
+#: crates/hv-app/ui/pages/assess.slint:428
 msgid "Read the prompt before it is copied"
 msgstr "コピーする前にプロンプトを読みます"
 
@@ -2626,7 +2630,7 @@ msgstr "条件付きで読まれる"
 msgid "Reading"
 msgstr "読み取り"
 
-#: crates/hv-app/ui/pages/tools.slint:287
+#: crates/hv-app/ui/pages/tools.slint:288
 msgid "Reading the folder..."
 msgstr "フォルダーを読み取っています..."
 
@@ -2798,7 +2802,7 @@ msgstr "直角 (角丸)"
 msgid "Rows from the top down, each node above those it leads to"
 msgstr "上から下へ段で並べ、リンク元をリンク先より上に置く"
 
-#: crates/hv-app/ui/pages/assess.slint:428
+#: crates/hv-app/ui/pages/assess.slint:468
 msgid "Rule"
 msgstr "ルール"
 
@@ -2850,7 +2854,7 @@ msgstr "サンドボックス"
 msgid "Save"
 msgstr "保存"
 
-#: crates/hv-app/ui/pages/assess.slint:498
+#: crates/hv-app/ui/pages/assess.slint:538
 msgid "Save a report with harness‑view assess ‑‑json, fix some findings, then choose the file here: the page shows the score before and now, which findings are new and which are fixed. The file is only read."
 msgstr "harness‑view assess ‑‑json でレポートを保存し、指摘をいくつか直してから、ここでそのファイルを選んでください。以前と現在のスコア、新しい指摘、解消した指摘を表示します。ファイルは読み取るだけです。"
 
@@ -2866,7 +2870,7 @@ msgstr "フォルダーを再スキャン"
 msgid "Scan the harness and write the graph file other tools read."
 msgstr "ハーネスをスキャンし、他のツールが読むグラフファイルを書き出します。"
 
-#: crates/hv-app/ui/pages/assess.slint:215
+#: crates/hv-app/ui/pages/assess.slint:231
 msgid "Score"
 msgstr "スコア"
 
@@ -2886,7 +2890,7 @@ msgstr "スクリプトは {} で、このアプリに同梱されたコピー�
 msgid "Search"
 msgstr "検索"
 
-#: crates/hv-app/ui/pages/assess.slint:541
+#: crates/hv-app/ui/pages/assess.slint:581
 msgid "Search the changes"
 msgstr "変化を検索"
 
@@ -2898,7 +2902,7 @@ msgstr "違いを検索"
 msgid "Search the files"
 msgstr "ファイルを検索"
 
-#: crates/hv-app/ui/pages/assess.slint:422
+#: crates/hv-app/ui/pages/assess.slint:462
 msgid "Search the findings"
 msgstr "指摘を検索"
 
@@ -2942,7 +2946,7 @@ msgstr "席 {}"
 msgid "Seats"
 msgstr "席"
 
-#: crates/hv-app/ui/pages/assess.slint:497
+#: crates/hv-app/ui/pages/assess.slint:537
 msgid "See what changed since an earlier assessment"
 msgstr "以前の評価からの変化を見る"
 
@@ -2954,7 +2958,7 @@ msgstr "グラフでノードを選ぶと、ここに詳細が表示されます
 msgid "Select all that can be updated"
 msgstr "更新できるものをすべて選択"
 
-#: crates/hv-app/ui/pages/assess.slint:449
+#: crates/hv-app/ui/pages/assess.slint:489
 msgid "Select all {} shown"
 msgstr "表示中の {} 件をすべて選択"
 
@@ -2962,7 +2966,7 @@ msgstr "表示中の {} 件をすべて選択"
 msgid "Select it and show its details. A click on the background clears that"
 msgstr "選択して詳細を表示。背景をクリックすると解除します"
 
-#: crates/hv-app/ui/common/table.slint:580
+#: crates/hv-app/ui/common/table.slint:582
 msgid "Select {}"
 msgstr "{} を選択"
 
@@ -2998,7 +3002,7 @@ msgstr "このフォルダーのセッション、エージェント、ツール
 msgid "Set up"
 msgstr "設定済み"
 
-#: crates/hv-app/ui/pages/tools.slint:321
+#: crates/hv-app/ui/pages/tools.slint:322
 msgid "Set up means that what this harness has reaches the tool. It does not mean that the harness is complete."
 msgstr "「設定済み」は、このハーネスにあるものがツールに届くという意味です。ハーネスに必要なものがそろっているという意味ではありません。"
 
@@ -3026,7 +3030,7 @@ msgstr "設定、キャッシュ、ログの保存先です。移動するには
 msgid "Several unnamed entries differ, and which became which cannot be told."
 msgstr "名前のない項目が複数異なり、どれがどれに変わったのか判断できません。"
 
-#: crates/hv-app/ui/pages/assess.slint:426
+#: crates/hv-app/ui/pages/assess.slint:466
 msgid "Severity"
 msgstr "重大度"
 
@@ -3050,7 +3054,7 @@ msgstr "すべて表示"
 msgid "Show all lines at once"
 msgstr "すべての線を一度に表示"
 
-#: crates/hv-app/ui/common/table.slint:430
+#: crates/hv-app/ui/common/table.slint:432
 msgid "Show all {}"
 msgstr "{} 件すべてを表示"
 
@@ -3074,7 +3078,7 @@ msgstr "B で表示"
 msgid "Show in the file manager"
 msgstr "ファイル マネージャーで表示"
 
-#: crates/hv-app/ui/pages/assess.slint:393
+#: crates/hv-app/ui/pages/assess.slint:433
 msgid "Show in the harness"
 msgstr "ハーネスで表示"
 
@@ -3106,7 +3110,7 @@ msgstr "ファイルをプレビュー表示"
 msgid "Show the file's text as it is"
 msgstr "ファイルのテキストをそのまま表示"
 
-#: crates/hv-app/ui/pages/assess.slint:201
+#: crates/hv-app/ui/pages/assess.slint:217
 msgid "Show the findings of {}"
 msgstr "{} の指摘を表示"
 
@@ -3190,7 +3194,7 @@ msgstr "/{} のステップ"
 msgid "Stop"
 msgstr "停止"
 
-#: crates/hv-app/ui/pages/assess.slint:527
+#: crates/hv-app/ui/pages/assess.slint:567
 msgid "Stop comparing"
 msgstr "比較をやめる"
 
@@ -3330,7 +3334,7 @@ msgstr "ファイルを置き換えられなかったため、何も変更して
 msgid "The first {} of {} lines are shown."
 msgstr "{}行目までを表示しています（全{}行）。"
 
-#: crates/hv-app/ui/pages/tools.slint:212
+#: crates/hv-app/ui/pages/tools.slint:213
 msgid "The folder does not show whether this is done."
 msgstr "済んでいるかどうかは、フォルダーからはわかりません。"
 
@@ -3414,11 +3418,11 @@ msgstr "ウィンドウの表示言語です。すぐに切り替わります。
 msgid "The last hour"
 msgstr "直近1時間"
 
-#: crates/hv-app/ui/pages/assess.slint:673
+#: crates/hv-app/ui/pages/assess.slint:713
 msgid "The last rebuild failed"
 msgstr "前回の再構築に失敗しました"
 
-#: crates/hv-core/src/view/assess.rs:707
+#: crates/hv-core/src/view/assess.rs:710
 msgid "The last rebuild failed; this is the assessment from before it."
 msgstr "表示中の評価は失敗前のものです。"
 
@@ -3538,7 +3542,7 @@ msgstr "残りは 1 つのプロンプトの上限 {} 文字に収まりませ�
 msgid "The rule limits what the agent may do"
 msgstr "エージェントにできることをルールが制限する"
 
-#: crates/hv-app/ui/pages/assess.slint:575
+#: crates/hv-app/ui/pages/assess.slint:615
 msgid "The rules"
 msgstr "ルール一覧"
 
@@ -3614,7 +3618,7 @@ msgstr "階層の表が、エージェントに作業を割り振る"
 msgid "The toolkit the window is drawn with."
 msgstr "ウィンドウの描画に使っているツールキット。"
 
-#: crates/hv-app/ui/pages/tools.slint:306
+#: crates/hv-app/ui/pages/tools.slint:307
 msgid "The tools cannot be shown"
 msgstr "ツールを表示できません"
 
@@ -3714,7 +3718,7 @@ msgstr "このファイルは {} KB あり、プレビューの上限 {} KB を�
 msgid "This folder"
 msgstr "このフォルダー"
 
-#: crates/hv-app/ui/pages/assess.slint:665
+#: crates/hv-app/ui/pages/assess.slint:705
 msgid "This folder cannot be assessed"
 msgstr "このフォルダーは評価できません"
 
@@ -3738,7 +3742,7 @@ msgstr "このフォルダーにはありません。"
 msgid "This folder has neither {0} nor {1}, the script that builds it. Update the harness with Harness Bootstrap, then run the command below in this folder."
 msgstr "このフォルダーには {0} も、それを作るスクリプト {1} もありません。Harness Bootstrap でハーネスを更新してから、このフォルダーで下のコマンドを実行してください。"
 
-#: crates/hv-core/src/view/assess.rs:677
+#: crates/hv-core/src/view/assess.rs:680
 msgid "This folder has no .claude/ folder, so there is no harness to assess."
 msgstr "このフォルダーには .claude/ フォルダーがないため、評価するハーネスがありません。"
 
@@ -3778,7 +3782,7 @@ msgstr "このフォルダーのハーネスには {} がありません。/harn
 msgid "This harness has no guards"
 msgstr "このハーネスにはガードがありません"
 
-#: crates/hv-app/ui/pages/tools.slint:318
+#: crates/hv-app/ui/pages/tools.slint:319
 msgid "This harness has: {}"
 msgstr "このハーネスにあるもの: {}"
 
@@ -4060,7 +4064,7 @@ msgstr "2つのフォルダーのハーネスの違いです。どちらも読�
 msgid "What differs that matters"
 msgstr "重要な違い"
 
-#: crates/hv-app/ui/pages/tools.slint:274
+#: crates/hv-app/ui/pages/tools.slint:275
 msgid "What each AI tool gets from the harness of this folder"
 msgstr "このフォルダーのハーネスから各 AI ツールに届くもの"
 
@@ -4160,7 +4164,7 @@ msgstr "プロンプトを送信したとき"
 msgid "When you turn it on, this app reads these files while this page is on screen. It keeps ids, agent types, models, tool names, token counts and times; never prompts, replies or tool output. The choice is stored in this app's own settings, not in the folder."
 msgstr "オンにすると、このページが表示されている間、アプリがこれらのファイルを読み取ります。保持するのは ID、エージェントの種類、モデル、ツール名、トークン数、時刻だけで、プロンプト、応答、ツールの出力は保持しません。この選択はフォルダーではなく、このアプリ自身の設定に保存されます。"
 
-#: crates/hv-app/ui/pages/assess.slint:403
+#: crates/hv-app/ui/pages/assess.slint:443
 msgid "Where"
 msgstr "場所"
 
@@ -4168,13 +4172,17 @@ msgstr "場所"
 msgid "Which gates the change on this branch needs, from its diff and, given a task, the task's acceptance criteria."
 msgstr "このブランチの変更に必要なゲートを、差分と、タスクを指定した場合はその受け入れ基準から求めます。"
 
-#: crates/hv-app/ui/pages/assess.slint:397
+#: crates/hv-app/ui/pages/assess.slint:437
 msgid "Why it matters"
 msgstr "重要な理由"
 
 #: crates/hv-core/src/view/key.rs:202
 msgid "Words on the lines of the selected node"
 msgstr "選択したノードの線に付く言葉"
+
+#: crates/hv-app/ui/pages/assess.slint:271
+msgid "Works with"
+msgstr "対応ツール"
 
 #: ../../harness-bootstrap/assets/operations.json:spec-builder
 msgid "Write or extend the spec"
@@ -4313,7 +4321,7 @@ msgstr "チェックリスト"
 msgid "cites"
 msgstr "引用する"
 
-#: crates/hv-core/src/view/assess.rs:340
+#: crates/hv-core/src/view/assess.rs:342
 msgid "code"
 msgstr "コード"
 
@@ -4345,7 +4353,7 @@ msgstr "無効"
 msgid "doc"
 msgstr "ドキュメント"
 
-#: crates/hv-core/src/view/assess.rs:343
+#: crates/hv-core/src/view/assess.rs:345
 msgid "docs"
 msgstr "ドキュメント"
 
@@ -4353,7 +4361,7 @@ msgstr "ドキュメント"
 msgid "done"
 msgstr "完了"
 
-#: crates/hv-app/ui/pages/assess.slint:277
+#: crates/hv-app/ui/pages/assess.slint:316
 msgid "effort {}"
 msgstr "手間 {}"
 
@@ -4389,7 +4397,7 @@ msgstr "harness-view scan と harness-view assess はウィンドウなしで使
 msgid "harness-view {} (in process)"
 msgstr "harness-view {} (プロセス内)"
 
-#: crates/hv-app/ui/pages/assess.slint:135
+#: crates/hv-app/ui/pages/assess.slint:151
 msgid "high"
 msgstr "高"
 
@@ -4409,7 +4417,7 @@ msgstr "取り込む"
 msgid "in the library"
 msgstr "ライブラリにある"
 
-#: crates/hv-app/ui/pages/assess.slint:136
+#: crates/hv-app/ui/pages/assess.slint:152
 msgid "info"
 msgstr "情報"
 
@@ -4433,11 +4441,11 @@ msgstr "たった今"
 msgid "looking for the folder"
 msgstr "フォルダーを探しています"
 
-#: crates/hv-app/ui/pages/assess.slint:136
+#: crates/hv-app/ui/pages/assess.slint:152
 msgid "low"
 msgstr "低"
 
-#: crates/hv-app/ui/pages/assess.slint:135
+#: crates/hv-app/ui/pages/assess.slint:151
 msgid "medium"
 msgstr "中"
 
@@ -4453,7 +4461,7 @@ msgstr "モジュール"
 msgid "move {} to {}"
 msgstr "{} を {} に移動"
 
-#: crates/hv-app/ui/pages/assess.slint:187
+#: crates/hv-app/ui/pages/assess.slint:203
 msgid "n/a"
 msgstr "n/a"
 
@@ -4493,7 +4501,7 @@ msgstr "なし"
 msgid "nothing differs"
 msgstr "違いなし"
 
-#: crates/hv-app/ui/pages/assess.slint:205
+#: crates/hv-app/ui/pages/assess.slint:221
 msgid "nothing to assess"
 msgstr "評価対象なし"
 
@@ -4509,7 +4517,7 @@ msgstr "開いています: {}"
 msgid "out of date"
 msgstr "古い"
 
-#: crates/hv-app/ui/pages/assess.slint:227
+#: crates/hv-app/ui/pages/assess.slint:243
 msgid "overall, out of 100"
 msgstr "総合 (100点満点)"
 
@@ -4517,7 +4525,7 @@ msgstr "総合 (100点満点)"
 msgid "owns"
 msgstr "所有する"
 
-#: crates/hv-core/src/view/assess.rs:351
+#: crates/hv-core/src/view/assess.rs:353
 msgid "read from the roster"
 msgstr "席の構成から判定"
 
@@ -4529,7 +4537,7 @@ msgstr "読み込み中"
 msgid "reading its files"
 msgstr "ファイルを読み取っています"
 
-#: crates/hv-core/src/view/assess.rs:352
+#: crates/hv-core/src/view/assess.rs:354
 msgid "recorded in vars.json"
 msgstr "vars.json の記録"
 
@@ -4573,7 +4581,7 @@ msgstr "拒否: {} は引数 {} を取りません。"
 msgid "registered"
 msgstr "登録済み"
 
-#: crates/hv-core/src/view/assess.rs:341
+#: crates/hv-core/src/view/assess.rs:343
 msgid "research"
 msgstr "調査"
 
@@ -4601,7 +4609,7 @@ msgstr "実行する"
 msgid "scanning its harness"
 msgstr "ハーネスをスキャンしています"
 
-#: crates/hv-app/ui/pages/assess.slint:277
+#: crates/hv-app/ui/pages/assess.slint:316
 msgid "score after it {}"
 msgstr "修正後のスコア {}"
 
@@ -4633,7 +4641,7 @@ msgstr "起動する"
 msgid "state"
 msgstr "状態"
 
-#: crates/hv-core/src/view/assess.rs:342
+#: crates/hv-core/src/view/assess.rs:344
 msgid "strategy"
 msgstr "戦略"
 
@@ -4645,7 +4653,7 @@ msgstr "オフ"
 msgid "task"
 msgstr "タスク"
 
-#: crates/hv-core/src/view/assess.rs:353
+#: crates/hv-core/src/view/assess.rs:355
 msgid "the default"
 msgstr "既定"
 
@@ -4709,6 +4717,10 @@ msgstr "{0}、元のファイル: {1}"
 msgid "{0}, {1}"
 msgstr "{0}、{1}"
 
+#: crates/hv-core/src/view/tools.rs:470
+msgid "{0}. Limits: {1}"
+msgstr "{0}。制限: {1}"
+
 #: crates/hv-core/src/view/tools.rs:286
 msgid "{0}. {1}"
 msgstr "{0}。{1}"
@@ -4734,7 +4746,7 @@ msgid "{n} agent at work"
 msgid_plural "{n} agents at work"
 msgstr[0] "作業中のエージェント {n} 件"
 
-#: crates/hv-app/ui/common/table.slint:492
+#: crates/hv-app/ui/common/table.slint:494
 msgid "{n} file"
 msgid_plural "{n} files"
 msgstr[0] "{n} ファイル"
@@ -4903,7 +4915,7 @@ msgstr "{} はステップエディターで開けるコマンドではありま
 msgid "{} is not a regular file"
 msgstr "{} は通常のファイルではありません"
 
-#: crates/hv-core/src/view/assess.rs:640
+#: crates/hv-core/src/view/assess.rs:642
 msgid "{} is not a report written by harness-view assess --json."
 msgstr "{} は harness-view assess --json が書き出したレポートではありません。"
 
@@ -5015,11 +5027,11 @@ msgstr "モデルか effort が異なる席が{}件"
 msgid "{} seats with other tools"
 msgstr "ツールが異なる席が{}件"
 
-#: crates/hv-app/ui/pages/assess.slint:456
+#: crates/hv-app/ui/pages/assess.slint:496
 msgid "{} selected"
 msgstr "{} 件を選択中"
 
-#: crates/hv-app/ui/pages/assess.slint:456
+#: crates/hv-app/ui/pages/assess.slint:496
 msgid "{} selected, {} of them not shown"
 msgstr "{} 件を選択中 (うち {} 件は非表示)"
 
@@ -5071,7 +5083,7 @@ msgstr "{}。クリックすると列を 1 枚のカードにまとめます"
 msgid "{}. Click to open the column"
 msgstr "{}。クリックすると列を開きます"
 
-#: crates/hv-app/ui/pages/assess.slint:187
+#: crates/hv-app/ui/pages/assess.slint:203
 msgid "{}/100"
 msgstr "{}/100"
 

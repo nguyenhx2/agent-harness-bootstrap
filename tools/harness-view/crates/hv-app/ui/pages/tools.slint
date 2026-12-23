@@ -8,7 +8,7 @@ import { PageHeader } from "../common/card.slint";
 import { Btn, ActBtn, LinkText } from "../common/button.slint";
 import { StatusPill } from "../common/chip.slint";
 import { InfoBar } from "../common/infobar.slint";
-import { ProviderIcon } from "../common/provider.slint";
+import { ToolLogo, ToolTrademarks } from "../common/toollogo.slint";
 import { PaneSplitter } from "../common/splitter.slint";
 import { TableData, TablePane, DetailPane, EmptyNote, Fact, Facts, FileName } from "../common/tablepane.slint";
 import { WindowSize } from "../globals.slint";
@@ -181,11 +181,11 @@ component Detail inherits DetailPane {
     FlexboxLayout {
         spacing: Theme.space-2;
         cross-axis-alignment: center;
-        // The place of the tool's logo. An id the app has no drawing for shows the neutral chip.
-        ProviderIcon {
-            icon: d.id;
-            width: 20px;
-            height: 20px;
+        ToolLogo {
+            tool: d.id;
+            name: d.name;
+            size: 24px;
+            full: true;
         }
         StatusPill {
             status: d.tone;
@@ -197,6 +197,7 @@ component Detail inherits DetailPane {
         spacing: Theme.space-1;
         for r in ToolsState.reasons: Line { text: r; }
     }
+    // The place of what can be done for this tool, once hv-core can: Add, Refresh, Undo.
     if d.guards != "": InfoBar {
         severity: "caution";
         // The room is the pane's, not the window's.
@@ -328,5 +329,6 @@ export component ToolsPage inherits Rectangle {
             message: ToolsState.no-guards-text;
         }
         if ToolsState.status == 2: Tools { vertical-stretch: 1; }
+        if ToolsState.status == 2: ToolTrademarks { vertical-stretch: 0; }
     }
 }

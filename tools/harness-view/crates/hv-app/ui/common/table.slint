@@ -16,7 +16,7 @@ import { Palette, Spinner } from "std-widgets.slint";
 import { Theme, InputMode, Motion } from "theme.slint";
 import { Icon } from "icon.slint";
 import { Btn, RowAction } from "button.slint";
-import { ProviderIcon } from "provider.slint";
+import { ToolLogo } from "toollogo.slint";
 import { ScrollView } from "scroll.slint";
 import { Menus } from "menu.slint";
 import { TipHost, TipTrigger } from "tip.slint";
@@ -244,12 +244,14 @@ export component DataTable inherits Rectangle {
     callback menu(string, length, length);
 
     property <length> icon-w: 14px + Theme.space-2;
+    // The plate of a ToolLogo of the usual size.
+    property <length> logo-w: 20px;
     property <length> indent: grouped ? 12px + Theme.space-2 : 0px;
     pure function hidden(i: int) -> bool {
         return i >= columns.length || columns[i].hide-below > root.width;
     }
     pure function extra(i: int) -> length {
-        return (columns[i].status || columns[i].mark != "" ? icon-w : 0px) + (columns[i].mark == "board" && noted ? icon-w : 0px) + (i == 0 ? indent : 0px);
+        return (columns[i].mark == "tool" ? logo-w + Theme.space-2 : columns[i].status || columns[i].mark != "" ? icon-w : 0px) + (columns[i].mark == "board" && noted ? icon-w : 0px) + (i == 0 ? indent : 0px);
     }
     // What each column needs: its longest text or its title, and the space around it.
     property <length> need-0: hidden(0) ? 0px : max(m0.preferred-width + extra(0), h0.preferred-width + 16px) + Theme.space-2 + Theme.space-5;
@@ -627,11 +629,10 @@ export component DataTable inherits Rectangle {
                                     border-color: Theme.neutral;
                                 }
                             }
-                            if c.mark == "tool": ProviderIcon {
-                                width: 14px;
-                                height: 14px;
-                                cross-axis-self-alignment: center;
-                                icon: l.key;
+                            if c.mark == "tool": Rectangle {
+                                width: root.logo-w;
+                                // The name is the cell's own text, which is cut with a tooltip.
+                                ToolLogo { x: 0px; tool: l.key; name: ""; }
                             }
                             if c.mark == "state": Icon {
                                 width: 14px;

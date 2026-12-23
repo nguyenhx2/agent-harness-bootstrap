@@ -10,6 +10,7 @@ import { WindowSize } from "../globals.slint";
 import { PageHeader, SectionTitle, AboutCard } from "../common/card.slint";
 import { Btn, ActBtn } from "../common/button.slint";
 import { CountChip } from "../common/chip.slint";
+import { ToolChip } from "../common/toollogo.slint";
 import { MenuArea } from "../common/menu.slint";
 import { FitComboBox } from "../common/combo.slint";
 import { InfoBar } from "../common/infobar.slint";
@@ -32,6 +33,15 @@ export struct AssessFix {
     count: int,
     effort: int,
     after: int,
+}
+
+// An AI tool this harness reaches; `tone` is a key of Theme.status-color.
+export struct AssessTool {
+    id: string,
+    name: string,
+    state: string,
+    tone: string,
+    hint: string,
 }
 
 // The finding beside the table; an empty `key`: none.
@@ -75,6 +85,10 @@ export global AssessState {
     in property <int> total-findings;
     in property <[AssessCategory]> categories;
     in property <[AssessFix]> fix-first;
+    in property <[AssessTool]> tools;
+    // The names of the tools it does not reach, and what stands beside the states: no guards.
+    in property <string> tools-not-set-up;
+    in property <string> tools-note;
     in property <TableData> findings;
     in property <int> ticked;
     in property <int> ticked-hidden;
@@ -108,6 +122,8 @@ export global AssessState {
     callback compare();
     callback clear-compare();
     callback jump(string);
+    // This tool on the Tools page.
+    callback open-tool(string);
     callback open-repo();
 }
 
@@ -251,6 +267,29 @@ component ScoreCard inherits AboutCard {
     if AssessState.total-findings > 0: PromptLanguage { }
 }
 
+component WorksWithCard inherits AboutCard {
+    title: @tr("Works with");
+    FlexboxLayout {
+        spacing: Theme.space-2;
+        for t in AssessState.tools: ToolChip {
+            tool: t.id;
+            name: t.name;
+            state: t.state;
+            tone: t.tone;
+            tip: t.hint;
+            clicked => { AssessState.open-tool(t.id); }
+        }
+    }
+    if AssessState.tools-not-set-up != "": Muted {
+        text: @tr("Not set up: {}", AssessState.tools-not-set-up);
+    }
+    if AssessState.tools-note != "": Text {
+        text: AssessState.tools-note;
+        color: Theme.caution;
+        wrap: word-wrap;
+    }
+}
+
 component FixFirstCard inherits AboutCard {
     title: @tr("Fix these first");
     for x[i] in AssessState.fix-first: Rectangle {
@@ -320,6 +359,7 @@ component Overview inherits ScrollView {
             spacing: Theme.space-4;
             alignment: start;
             ScoreCard { }
+            if AssessState.tools.length > 0 || AssessState.tools-not-set-up != "": WorksWithCard { }
             if AssessState.fix-first.length > 0: FixFirstCard { }
         }
         VerticalLayout {

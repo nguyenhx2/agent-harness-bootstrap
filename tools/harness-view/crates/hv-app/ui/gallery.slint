@@ -18,7 +18,7 @@ import { SettingsCard, AboutCard, FeatureRow, UpdateNotesView } from "common/car
 import { FitComboBox, LangPicker } from "common/combo.slint";
 import { NavItem } from "common/nav.slint";
 import { ProviderIcon } from "common/provider.slint";
-import { ToolLogo, ToolTrademarks } from "common/toollogo.slint";
+import { ToolLogo, ToolChip, ToolTrademarks } from "common/toollogo.slint";
 import { Field } from "common/field.slint";
 import { MetaDialog, DialogBody, DialogPinned, DialogFoot } from "common/dialog.slint";
 import { PageHeader, SectionTitle } from "common/page.slint";
@@ -198,6 +198,10 @@ component Logos inherits Part {
     }
     for s in [16px, 24px, 48px]: Wrap {
         for t in ["antigravity", "opencode", "cursor", "copilot"]: ToolLogo { tool: t; size: s; full: true; }
+    }
+    Wrap {
+        ToolChip { tool: "codex"; name: "Codex"; state: "Partly set up"; tone: "caution"; tip: "Why, and how many limits"; }
+        ToolChip { tool: "devin"; name: "Devin (Windsurf)"; state: "Set up"; tone: "success"; }
     }
     ToolTrademarks { }
 }

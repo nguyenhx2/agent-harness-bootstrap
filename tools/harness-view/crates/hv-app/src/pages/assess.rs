@@ -4,9 +4,9 @@ use super::Ctx;
 use crate::convert::{int, s, texts, txt};
 use crate::state::UiState;
 use crate::worker::Cmd;
-use crate::{AppWindow, AssessCategory, AssessDetail, AssessFix, AssessRule, AssessState, Dialogs, Nav, PromptDialogState, Selection, table, toasts};
+use crate::{AppWindow, AssessCategory, AssessDetail, AssessFix, AssessRule, AssessState, AssessTool, Dialogs, Nav, PromptDialogState, Selection, table, toasts};
 use hv_core::view::assess::{Msg, Status, Tab, View, What, rule_of_group};
-use hv_core::view::{Msg as PageMsg, PageId};
+use hv_core::view::{Msg as PageMsg, PageId, tools};
 use slint::ComponentHandle;
 
 /// What a copy button named: `AssessState.copy`.
@@ -26,6 +26,7 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     crate::state::with(|st| {
         g.set_categories(st.assess.categories.model());
         g.set_fix_first(st.assess.fix_first.model());
+        g.set_tools(st.assess.tools.model());
         g.set_rubric(st.assess.rubric.model());
         g.set_not_measured(st.assess.not_measured.model());
     });
@@ -98,6 +99,12 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
         ui.global::<Selection>().set_node(node);
         ui.global::<Nav>().invoke_navigate(PageId::Harness.index());
     });
+    let (c, weak) = (ctx.clone(), ui.as_weak());
+    g.on_open_tool(move |id| {
+        let Some(ui) = weak.upgrade() else { return };
+        c.send(Cmd::Page(PageMsg::Tools(tools::Msg::Open(id.to_string()))));
+        ui.global::<Nav>().invoke_navigate(PageId::Tools.index());
+    });
     let weak = ui.as_weak();
     g.on_open_repo(move || {
         if let Some(ui) = weak.upgrade() {
@@ -148,6 +155,10 @@ pub fn apply(ui: &AppWindow, st: &mut UiState, v: View) {
     g.set_changes(st.assess.changes.data(&changes.table, &changes.chips, 1));
 
     let r = &st.assess;
+    let w = &v.works_with;
+    g.set_tools_not_set_up(txt(&w.not_set_up));
+    g.set_tools_note(txt(&w.note));
+    r.tools.sync(w.tools.iter().map(|t| AssessTool { id: s(&t.id), name: txt(&t.name), state: txt(&t.state), tone: s(&t.tone), hint: txt(&t.hint) }).collect());
     r.categories.sync(
         v.categories
             .iter()
