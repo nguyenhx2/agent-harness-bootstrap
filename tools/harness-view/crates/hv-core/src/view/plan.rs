@@ -1024,6 +1024,16 @@ mod tests {
         assert_eq!(b.tell(Msg::FoldAll(true)).tree.rows.len(), 5 + 4);
     }
 
+    /// The text of a task links to the others and not to the task itself.
+    #[test]
+    fn the_text_of_a_task_has_no_link_to_itself() {
+        let mut b = Bench::new(PLAN);
+        std::fs::write(b.svc.current().root.join("docs/tasks/active/TASK-01.md"), "# TASK-01: sign in\n\nAfter TASK-01 comes TASK-02.\n").unwrap();
+        let d = b.tell(Msg::Open("TASK-01".into())).detail.unwrap();
+        let md = d.blocks.iter().filter_map(|b| if let Block::Heading { text, .. } | Block::Paragraph(text) = b { Some(text.md.as_str()) } else { None }).collect::<Vec<_>>().join(" ");
+        assert!(md.contains("TASK") && md.contains(&Go::Task("TASK-02".into()).href()) && !md.contains(&Go::Task("TASK-01".into()).href()), "{md}");
+    }
+
     #[test]
     fn a_search_and_a_filter_keep_the_parents_of_what_they_find() {
         let mut b = Bench::new(PLAN);
