@@ -84,7 +84,7 @@ fn editors_preset(name: &str) -> View {
     }
 }
 
-fn apply(ui: &AppWindow, v: View) {
+pub(crate) fn apply(ui: &AppWindow, v: View) {
     crate::state::with(|st| editors::apply(ui, st, v));
 }
 
@@ -110,8 +110,12 @@ pub(crate) fn shown(ui: &AppWindow, role: AccessibleRole, label: &str) -> bool {
 #[test]
 fn esc_on_an_editor_asks_hv_core_and_a_draft_is_kept_until_it_is_discarded() {
     let (_sb, ui, rx) = window();
-    let v = editors_preset("steps");
+    let mut v = editors_preset("steps");
     assert_eq!(v.open, Open::Steps);
+    // From the list: in the field Esc leaves the field first (steps_tests).
+    v.steps.typing = 0;
+    v.steps.suggestions.clear();
+    v.steps.rows.iter_mut().for_each(|r| r.row.typing = false);
     apply(&ui, v.clone());
     assert_eq!(ui.global::<Dialogs>().get_open(), "steps");
     // The dialog is in the tree (and took the focus as it was created).
@@ -891,7 +895,7 @@ fn a_heading_names_its_column_and_folds_it() {
 
 /// What has the focus: the names and ids of the item's elements, its label, and where it is. The
 /// testing backend has no word for it, so this asks Slint's window.
-fn focused(ui: &AppWindow) -> String {
+pub(crate) fn focused(ui: &AppWindow) -> String {
     let Some(item) = i_slint_core::window::WindowInner::from_pub(ui.window()).focus_item.borrow().upgrade() else { return "nothing".into() };
     let names: Vec<String> = item.element_type_names_and_ids(0).unwrap_or_default().iter().map(|(t, id)| format!("{t} {id}")).collect();
     let label = item.accessible_string_property(i_slint_core::accessibility::AccessibleStringProperty::Label).unwrap_or_default();
@@ -1625,7 +1629,7 @@ pub(crate) fn chord(ui: &AppWindow, key: &str, shift: bool) {
     held(Key::Control, false);
 }
 
-fn wait() {
+pub(crate) fn wait() {
     i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(50));
 }
 

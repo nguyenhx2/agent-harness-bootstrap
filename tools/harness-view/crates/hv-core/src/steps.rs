@@ -195,6 +195,12 @@ pub struct Step {
     pub tail: Vec<String>,
     /// Added by `insert_step`: it owns no source lines.
     pub inserted: bool,
+    /// What `stepedit` knows the step by: from 1 in the order of the file; 0 for one that was not
+    /// given any.
+    pub id: i32,
+    /// `text_body` as it was read, line for line beside `raw`: a line of an edited step that still
+    /// reads the same is written back from there.
+    pub source: String,
 }
 
 /// A heading's worth of the command: the prose before its list, and the list.
@@ -212,6 +218,11 @@ pub struct Group {
     /// Set by a reorder, a toggle or an insert. Only a dirty group is renumbered: a save that
     /// never touched a list numbered 1, 2, 3, 5 must not "fix" it any more than it fixes prose.
     pub dirty: bool,
+    /// The lines of the file its list was read from, both ends included; None for a section
+    /// without one. Kept, not worked out from the steps: they can be deleted or go elsewhere.
+    pub span: Option<(usize, usize)>,
+    /// The section's closing prose (see `Step::tail`): it stays when the last step goes.
+    pub tail: Vec<String>,
 }
 
 /// A parsed command file.
@@ -231,7 +242,7 @@ pub struct Parsed {
 
 /// Remove the indentation continuation lines carry only because they sit under a "1. " marker.
 /// Only the COMMON indent goes: a genuinely nested list keeps its relative depth.
-fn dedent(text: &str) -> String {
+pub(crate) fn dedent(text: &str) -> String {
     let lines: Vec<&str> = text.split('\n').collect();
     if lines.len() < 2 {
         return text.to_string();
@@ -392,7 +403,10 @@ pub fn parse(md: &str) -> Parsed {
     }
     close(&mut done, group);
 
-    let groups: Vec<Group> = done.into_iter().map(|b| finish_group(b, &lines)).collect();
+    let mut groups: Vec<Group> = done.into_iter().map(|b| finish_group(b, &lines)).collect();
+    for (st, id) in groups.iter_mut().flat_map(|g| &mut g.steps).zip(1..) {
+        st.id = id;
+    }
     let has_steps = groups.iter().any(|g| !g.steps.is_empty());
     Parsed {
         groups,
@@ -431,8 +445,12 @@ fn finish_group(b: Building, lines: &[String]) -> Group {
             let parts: Vec<&str> = last.text.split('\n').collect();
             let keep = parts.len().saturating_sub(last.tail.len());
             let head = parts.get(..keep).unwrap_or(&[]).join("\n");
-            last.text_body = js_trim_end(&head).to_string();
+            // The prose stands at column zero and hid the indent the step's own lines have.
+            last.text_body = dedent(js_trim_end(&head));
         }
+    }
+    for st in &mut steps {
+        st.source = st.text_body.clone();
     }
     let gaps = (0..steps.len())
         .map(|i| match (i.checked_sub(1).and_then(|p| steps.get(p)), steps.get(i)) {
@@ -443,6 +461,8 @@ fn finish_group(b: Building, lines: &[String]) -> Group {
     Group {
         heading: b.heading,
         intro: js_trim(&b.intro.join("\n")).to_string(),
+        span: steps.first().zip(steps.last()).map(|(a, z)| (a.start, z.end)),
+        tail: steps.last().map(|s| s.tail.clone()).unwrap_or_default(),
         steps,
         gaps,
         dirty: false,
@@ -596,17 +616,13 @@ fn tick_refs(text: &str) -> Vec<(usize, &str)> {
 /// Render one step back to source lines.
 ///
 /// An unedited step is emitted as the bytes it arrived as; only an edited one is rebuilt from
-/// `text_body`, with the indent that step's own continuation lines used. `n` is its position
+/// `text_body`, and of that one only the lines that changed (`edited_lines`). `n` is its position
 /// among the ENABLED steps of its group, applied only when `renumber` is set. A disabled step
 /// keeps the number it had: it has no position in the procedure, and for a switched-off first
 /// step `n` is zero - renumbering it wrote `0.` into the file.
 pub fn render_step(st: &Step, n: usize, renumber: bool) -> Vec<String> {
     let mut out: Vec<String> = if st.edited {
-        let pad = " ".repeat(st.indent.unwrap_or(3));
-        let mut body = st.text_body.split('\n');
-        let mut out = vec![format!("{}. {}", st.num, body.next().unwrap_or(""))];
-        out.extend(body.map(|l| if is_blank(l) { l.to_string() } else { format!("{pad}{l}") }));
-        out
+        edited_lines(st)
     } else {
         // minus the section's closing prose: the serializer re-attaches it to the group so a
         // reorder cannot carry it up the page
@@ -629,6 +645,50 @@ pub fn render_step(st: &Step, n: usize, renumber: bool) -> Vec<String> {
     wrapped
 }
 
+/// The lines of an edited step. One that still reads as it did is written as the bytes it was, its
+/// indent and trailing spaces included; a new one gets the indent the others have.
+fn edited_lines(st: &Step) -> Vec<String> {
+    let new: Vec<&str> = st.text_body.split('\n').collect();
+    let keep = st.raw.len().saturating_sub(st.tail.len());
+    let raw = st.raw.get(..keep).unwrap_or(&[]);
+    // One raw line for each line as shown; an inserted step has none.
+    let old: Vec<&str> = if raw.is_empty() { Vec::new() } else { st.source.split('\n').take(raw.len()).collect() };
+    let same_start = new.iter().zip(&old).take_while(|(a, b)| a == b).count();
+    let most = new.len().min(old.len()) - same_start;
+    let same_end = new.iter().rev().zip(old.iter().rev()).take(most).take_while(|(a, b)| a == b).count();
+    let was = |i: usize| -> Option<usize> {
+        if i < same_start {
+            Some(i)
+        } else if i + same_end >= new.len() {
+            Some(old.len() - (new.len() - i))
+        } else {
+            // The first line has the number in front of it.
+            old.iter().skip(1).position(|o| Some(o) == new.get(i)).map(|k| k + 1)
+        }
+        .filter(|k| (*k == 0) == (i == 0))
+    };
+    // What `dedent` took off every line. Nothing: some line of the step stands at column zero, and
+    // the others show their own indent.
+    let taken = old.iter().zip(raw).skip(1).find(|(o, _)| !is_blank(o)).map(|(o, r)| lead_indent(r).saturating_sub(lead_indent(o)));
+    let pad = match taken {
+        Some(0) => 0,
+        Some(n) => n,
+        None => st.indent.filter(|n| *n > 0).unwrap_or(3),
+    };
+    let ends_a_step = |l: &str| match_step(l).is_some() || match_heading(l).is_some() || is_off_open(l) || is_off_close(l);
+    let mut out = Vec::with_capacity(new.len());
+    for (i, l) in new.iter().enumerate() {
+        out.push(match was(i).and_then(|k| raw.get(k)) {
+            Some(r) => r.clone(),
+            None if i == 0 => format!("{}. {l}", st.num),
+            None if is_blank(l) => l.to_string(),
+            None if pad == 0 && ends_a_step(l) => format!("   {l}"),
+            None => format!("{}{l}", " ".repeat(pad)),
+        });
+    }
+    out
+}
+
 /// The one sanctioned way to change a step's wording. `text` includes the section's closing prose
 /// for the step that owns it and `text_body` does not; assigning `text` by hand would edit the
 /// half serialization ignores.
@@ -649,23 +709,15 @@ pub fn can_disable_step(st: &Step) -> bool {
 /// rewritten; everything else is passed through as the original bytes, so a construct this
 /// parser does not model cannot be damaged by a save that never touched it.
 pub fn serialize(parsed: &Parsed) -> String {
+    serialize_groups(parsed, &parsed.groups)
+}
+
+/// `serialize`, with `groups` in place of the parse's own.
+pub fn serialize_groups(parsed: &Parsed, groups: &[Group]) -> String {
     let mut lines = parsed.lines.clone();
     // Back-to-front, so an earlier group's edit cannot shift the indices a later group uses.
-    let mut groups: Vec<&Group> = parsed.groups.iter().filter(|g| !g.steps.is_empty()).collect();
-    // stable, so ties keep document order as the JS comparator's do
-    groups.sort_by_key(|g| std::cmp::Reverse(g.steps.first().map_or(0, |s| s.start)));
-
-    for g in groups {
-        // The span is decided by the steps that ARE in the file. An inserted step owns no source
-        // lines; excluding it here is what makes its anchoring an optimisation, not the rule.
-        let placed = g.steps.iter().filter(|s| !s.inserted);
-        let (Some(span_start), Some(span_end)) =
-            (placed.clone().map(|s| s.start).min(), placed.map(|s| s.end).max())
-        else {
-            continue; // nothing anchored: nothing to rewrite
-        };
-        // The section's closing prose, taken off whichever step holds it, for the group's end.
-        let tail = g.steps.iter().find(|s| !s.tail.is_empty()).map(|s| s.tail.clone()).unwrap_or_default();
+    for g in groups.iter().rev() {
+        let Some((start, end)) = g.span else { continue };
         let mut out = Vec::new();
         let mut n = 0;
         for (i, st) in g.steps.iter().enumerate() {
@@ -673,14 +725,12 @@ pub fn serialize(parsed: &Parsed) -> String {
                 n += 1;
             }
             // The separator that sat in this slot in the source, whatever it was.
-            if i > 0 {
-                out.extend(g.gaps.get(i).into_iter().flatten().cloned());
-            }
+            out.extend(g.gaps.get(i).into_iter().flatten().cloned());
             out.extend(render_step(st, n, g.dirty));
         }
-        out.extend(tail);
-        let s = span_start.min(lines.len());
-        let e = (span_end + 1).min(lines.len()).max(s);
+        out.extend(g.tail.iter().cloned());
+        let s = start.min(lines.len());
+        let e = (end + 1).min(lines.len()).max(s);
         lines.splice(s..e, out);
     }
     lines.join(&parsed.eol)
@@ -703,7 +753,7 @@ pub fn serialize(parsed: &Parsed) -> String {
 ///
 /// The group is marked dirty, which renumbers it: two steps numbered 4 is worse than no insert.
 pub fn insert_step(group: &mut Group, index: usize, text: &str) -> Result<usize, String> {
-    if group.steps.is_empty() {
+    if group.span.is_none() {
         return Err("a step can only be added to a list that already has one".to_string());
     }
     let body = js_trim_end(&text.replace("\r\n", "\n")).to_string();
@@ -711,8 +761,8 @@ pub fn insert_step(group: &mut Group, index: usize, text: &str) -> Result<usize,
         return Err(issue.to_string());
     }
     let at = index.min(group.steps.len());
-    let anchor = group.steps.get(at.min(group.steps.len() - 1)).map_or(0, |s| s.start);
-    let indent = group.steps.iter().filter_map(|s| s.indent).find(|x| *x > 0).unwrap_or(3);
+    let anchor = group.steps.get(at.min(group.steps.len().saturating_sub(1))).map_or(0, |s| s.start);
+    let indent = list_indent(group);
     let st = Step {
         num: (at + 1).to_string(),
         text: body.clone(),
@@ -725,11 +775,60 @@ pub fn insert_step(group: &mut Group, index: usize, text: &str) -> Result<usize,
         raw: Vec::new(),
         tail: Vec::new(), // the section's closing prose is never a new step's
         inserted: true,
+        ..Step::default()
     };
     group.steps.insert(at, st);
     insert_gap(group, at);
     group.dirty = true;
     Ok(at)
+}
+
+/// The indent the continuation lines of this list have.
+pub fn list_indent(group: &Group) -> usize {
+    group.steps.iter().filter_map(|s| s.indent).find(|x| *x > 0).unwrap_or(3)
+}
+
+fn all_blank(lines: &[String]) -> bool {
+    lines.iter().all(|l| is_blank(l))
+}
+
+/// Take a step out of its list, without the section's closing prose, which stays. Of the two
+/// separators around it one goes; prose that stands in one (after a step that is off) is kept.
+pub fn take_step(group: &mut Group, at: usize) -> Option<Step> {
+    if at >= group.steps.len() {
+        return None;
+    }
+    let mut st = group.steps.remove(at);
+    let mut before = if at < group.gaps.len() { group.gaps.remove(at) } else { Vec::new() };
+    match group.gaps.get_mut(at) {
+        Some(after) if all_blank(after) => *after = before,
+        Some(after) if !all_blank(&before) => {
+            before.append(after);
+            *after = before;
+        }
+        Some(_) => {}
+        None if all_blank(&before) => {}
+        None => {
+            before.append(&mut group.tail);
+            group.tail = before;
+        }
+    }
+    if !st.tail.is_empty() {
+        st.raw.truncate(st.raw.len().saturating_sub(st.tail.len()));
+        st.tail.clear();
+        st.text = st.text_body.clone();
+    }
+    group.dirty = true;
+    Some(st)
+}
+
+/// Put a step into a list at `at` (clamped), with the separator the list uses. The list must have
+/// lines in the file (`Group::span`), or `serialize` has no place for it.
+pub fn put_step(group: &mut Group, at: usize, st: Step) {
+    let at = at.min(group.steps.len());
+    group.steps.insert(at, st);
+    insert_gap(group, at);
+    group.dirty = true;
 }
 
 /// Why a step's text cannot be written as typed, or None when it can. Checked BEFORE the step
@@ -756,7 +855,7 @@ pub fn insert_gap(group: &mut Group, index: usize) {
     let mut tally: Vec<(&Vec<String>, usize)> = Vec::new();
     let mut best: Option<Vec<String>> = None;
     let mut best_n = 0;
-    for g in group.gaps.iter().skip(1) {
+    for g in group.gaps.iter().skip(1).filter(|g| all_blank(g)) {
         let n = match tally.iter_mut().find(|(k, _)| *k == g) {
             Some((_, n)) => {
                 *n += 1;
@@ -782,14 +881,16 @@ pub fn insert_gap(group: &mut Group, index: usize) {
     }
     group.gaps.truncate(group.steps.len());
     match group.gaps.first_mut() {
-        Some(first) => first.clear(),
+        // Prose that came to stand there (`take_step`) is no separator.
+        Some(first) if all_blank(first) => first.clear(),
+        Some(_) => {}
         None => group.gaps.push(Vec::new()), // `gaps[0] = []` on an empty array
     }
 }
 
 /// Move a step within one group, the way the panel's drop does: take it out at `from`, put it in
-/// at `to`, mark the group dirty so `serialize` renumbers it. Gaps stay with their slots. A step
-/// never moves between groups: a precondition dragged into Steps would become an action.
+/// at `to`, mark the group dirty so `serialize` renumbers it. Gaps stay with their slots. Between
+/// groups a step goes with `take_step` and `put_step`.
 /// `from == to` changes nothing and leaves the group clean, as the drop handler does.
 pub fn reorder(parsed: &mut Parsed, group: usize, from: usize, to: usize) -> Result<(), String> {
     let g = parsed.groups.get_mut(group).ok_or_else(|| format!("no step group {group}"))?;

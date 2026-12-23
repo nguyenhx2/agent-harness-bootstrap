@@ -31,6 +31,10 @@ Only the icons the app uses are here.
 | arrow-path.svg | Refresh, rescan; StatusPill "attention" | ccsk |
 | arrow-down-tray.svg | An update to download; install a skill | ccsk |
 | x-mark.svg | Close (dialogs, InfoBar) | ccsk |
+| trash.svg | Delete a step | Heroicons tag |
+| document-duplicate.svg | Duplicate a step | Heroicons tag |
+| arrow-uturn-right.svg | Redo | Heroicons tag |
+| ellipsis-horizontal.svg | The menu of a step | Heroicons tag |
 | check.svg | Done | ccsk |
 | check-circle.svg | InfoBar "success"; StatusPill "success" | ccsk |
 | x-circle.svg | StatusPill "critical" | ccsk |
