@@ -94,11 +94,11 @@ PATH_CASE = "with space - Tiếng Việt 日本"
 
 # Cases the suite runs per hook flavor. Asserted against the real count at the end of
 # main(), and read by scripts/check_numbers.py to police every published badge.
-CASES_PER_FLAVOR = 569
+CASES_PER_FLAVOR = 589
 # The same total split by intent. Quoted separately in the deck and the outline, so it needs its
 # own assertion: MUST_BLOCK + MUST_ALLOW == CASES_PER_FLAVOR is checked alongside them.
-MUST_BLOCK_PER_FLAVOR = 326
-MUST_ALLOW_PER_FLAVOR = 243
+MUST_BLOCK_PER_FLAVOR = 336
+MUST_ALLOW_PER_FLAVOR = 253
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SKILL = ROOT / "harness-bootstrap"
@@ -167,6 +167,11 @@ VARS = {
 def suite(repo: str, feature_repo: str) -> list[tuple]:
     def p(tool: str, cwd: str = repo, **ti) -> str:
         return json.dumps({"cwd": cwd, "tool_name": tool, "tool_input": ti})
+
+    # What Codex sends for a file edit: the whole patch as `command`.
+    def patch(*headers: str, body: str = "-a\n+b", tool: str = "apply_patch", cwd: str = repo) -> str:
+        text = "".join(f"*** {h}\n@@\n{body}\n" for h in headers).replace(f"@@\n{body}\n*** Move to", "*** Move to")
+        return p(tool, cwd, command=f"*** Begin Patch\n{text}*** End Patch")
 
     # SubagentStop payload (agent-history): a different shape from PreToolUse/PostToolUse -
     # no tool_name/tool_input, and the transcript path points at the shared JSONL fixture.
@@ -237,6 +242,30 @@ def suite(repo: str, feature_repo: str) -> list[tuple]:
          p("Bash", command="py -3.12 -c \"open('.claude/hooks/guard-deps.sh','w')\"")),
         ("harness: python3.12 writing a hook is blocked", "protect-harness", 2,
          p("Bash", command="python3.12 -c \"open('.claude/hooks/guard-deps.sh','w')\"")),
+        # What port.py writes decides whether another tool runs these hooks, so it is guarded too.
+        *[(f"harness: edit {f} asks", "protect-harness", 0, p("Edit", file_path=f), {"contains": '"ask"'})
+          for f in (".codex/hooks.json", ".cursor/hooks.json", ".cursor/hooks/cursor-adapter.py",
+                    ".agents/hooks.json", ".agents\\hooks\\harness-adapter.py")],
+        *[(f"harness: a shell write to {f} is blocked", "protect-harness", 2, p("Bash", command=f"echo {{}} > {f}"))
+          for f in (".codex/hooks.json", ".cursor/hooks/cursor-adapter.py", ".agents/hooks.json")],
+        ("allow: run port.py", "protect-harness", 0,
+         p("Bash", command="python .claude/skills/harness-bootstrap/scripts/port.py --target . --tool recorded"),
+         {"not_contains": '"ask"'}),
+        ("allow: read what port.py wrote", "protect-harness", 0,
+         p("Bash", command="git diff .codex/hooks.json .agents/hooks/harness-adapter.py"), {"not_contains": '"ask"'}),
+        ("allow: edit another tool's rule file", "protect-harness", 0,
+         p("Edit", file_path=".cursor/rules/testing.mdc"), {"not_contains": '"ask"'}),
+        # Codex edits through apply_patch: the paths are inside the patch, and "ask" would let it on.
+        ("harness: patch adds a hook", "protect-harness", 2, patch("Add File: .claude/hooks/x.sh")),
+        ("harness: patch deletes .codex/hooks.json", "protect-harness", 2, patch("Delete File: .codex/hooks.json")),
+        ("harness: patch moves a file over settings.json", "protect-harness", 2,
+         patch("Update File: a.json", "Move to: .claude/settings.json")),
+        ("harness: patch, second file, from inside .claude", "protect-harness", 2,
+         patch("Update File: a.md", "Update File: hooks/protect-adr.sh", cwd=f"{repo}/.claude")),
+        ("harness: patch passed to a shell", "protect-harness", 2,
+         patch("Update File: .claude/hooks/x.sh", tool="Bash")),
+        ("allow: patch whose text only mentions a hook", "protect-harness", 0,
+         patch("Update File: docs/a.md", body="+rm .claude/hooks/x.sh > y\n+*** Delete File: .claude/hooks/x.sh")),
         # A .py file named beside a hook path is not the py launcher.
         ("allow: list a hook beside a .py script", "protect-harness", 0,
          p("Bash", command="ls .claude/hooks/ .claude/scripts/harness-check.py"),
@@ -463,6 +492,13 @@ def suite(repo: str, feature_repo: str) -> list[tuple]:
          p("Bash", command='git commit -m "feat(api): add endpoint\n\nA body paragraph."')),
         ("allow: conventional commit",       "check-commit-msg", 0, p("Bash", command='git commit -m "feat(api): add endpoint"')),
         ("allow: human co-author",           "check-commit-msg", 0, p("Bash", command='git commit -m "feat(api): x\n\nCo-Authored-By: Mai Tran <mai@acme.io>"')),
+        ("adr: patch, second file is an Accepted ADR", "protect-adr", 2,
+         patch("Update File: a.md", "Update File: docs/architecture/decisions/ADR-001-x.md")),
+        ("adr: patch moves a file over an Accepted ADR", "protect-adr", 2,
+         patch("Update File: a.md", "Move to: docs/architecture/decisions/ADR-001-x.md")),
+        ("allow: patch of a Proposed ADR that quotes an Accepted one", "protect-adr", 0,
+         patch("Update File: docs/architecture/decisions/ADR-002-y.md",
+               body="+*** Update File: docs/architecture/decisions/ADR-001-x.md")),
         ("allow: edit a Proposed ADR",       "protect-adr",      0, p("Edit", file_path="docs/architecture/decisions/ADR-002-y.md")),
         ("allow: a real task, properly asked for", "guard-task-scope", 0,
          p("Write", file_path="docs/tasks/active/TASK-904-billing.md",

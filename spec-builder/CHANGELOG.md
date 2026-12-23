@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 This skill is released together with `harness-bootstrap` under one repo version - see
 [`docs/RELEASING.md`](../docs/RELEASING.md).
 
+## [2.1.0] - 2026-12-23
+
+No change to the skill. The version moves with the Harness View release.
+
 ## [2.0.2] - 2026-12-23
 
 No change to the skill: it registers no hook. The version moves with the `harness-bootstrap` release.

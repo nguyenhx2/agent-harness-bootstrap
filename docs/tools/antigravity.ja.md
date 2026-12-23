@@ -65,8 +65,6 @@ python ~/.claude/skills/harness-bootstrap/scripts/port.py --target . --tool anti
 - **エージェントのモデル、ツールの一覧、ターン数の上限は引き継がれません。** Antigravity ではツールの
   名前が異なり、ページには、知らない名前があるとエージェントが止まることがあると書かれています。
 - **24,000 バイトを超えるルールは** Antigravity が切り捨てます。ポーターは警告します。
-- **移植されたガードのファイルは守られません。** `protect-harness` が知っているのは `.claude/` なので、
-  `.agents/hooks.json` の編集は通ります。
 
 ## 動作を確かめる
 

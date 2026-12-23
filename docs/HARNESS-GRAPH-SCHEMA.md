@@ -220,7 +220,7 @@ The edge type is named by what the two ends are:
 
 ## Assessment
 
-`harness-view assess --json` (and `GET /assess`) grades this graph and is a different document from
+`harness-view assess --json` grades this graph and is a different document from
 it: findings with rule ids, evidence (`file:line`), a fix, a worklist that orders the rules by value,
 and a `since` block that diffs two assessments. Its shape is in "Assessment" in
 `tools/harness-view/SCHEMA.md` and every rule in `tools/harness-view/RUBRIC.md`.

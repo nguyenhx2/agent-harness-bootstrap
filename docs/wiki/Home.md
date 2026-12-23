@@ -74,7 +74,7 @@ reads the result and scores it, also with no model in the loop.
 ```bash
 python eval/guardrail_eval.py                        # the safety floor, per hook flavour
 python benchmark/benchmark.py                        # harnessed vs a bare repo
-python harness-bootstrap/scripts/port.py --self-test # the Cursor and Codex adapter
+python harness-bootstrap/scripts/port.py --self-test # the adapters of the other AI tools
 python scripts/check_numbers.py                      # every published figure vs the scripts
 ```
 
