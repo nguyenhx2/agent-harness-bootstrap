@@ -290,6 +290,10 @@ msgstr ""
 msgid "An agent seat, from .claude/agents"
 msgstr ""
 
+#: crates/hv-core/src/tools/port.rs:187
+msgid "An earlier run stopped half way. Undo it first."
+msgstr ""
+
 #: crates/hv-app/src/tabs.rs:161
 msgid "An edit in this folder is not saved. Closing the tab loses it."
 msgstr ""
@@ -504,6 +508,10 @@ msgstr ""
 
 #: crates/hv-core/src/view/operations.rs:314
 msgid "Cancelled"
+msgstr ""
+
+#: crates/hv-core/src/tools/port.rs:214
+msgid "Cancelled. Nothing was written."
 msgstr ""
 
 #: crates/hv-core/src/view/skills.rs:384
@@ -1960,6 +1968,10 @@ msgstr ""
 msgid "No tool matches."
 msgstr ""
 
+#: crates/hv-core/src/tools/port.rs:227
+msgid "No tool was added to this harness by the porter yet."
+msgstr ""
+
 #: crates/hv-app/ui/graph/toolbar.slint:342
 msgid "Nodes stay where you drag them, and nothing moves by itself"
 msgstr ""
@@ -2402,6 +2414,10 @@ msgstr ""
 
 #: crates/hv-core/src/ops/mod.rs:521
 msgid "Python 3 was not found."
+msgstr ""
+
+#: crates/hv-core/src/tools/port.rs:189
+msgid "Python 3 was not found. Adding a tool needs it; everything else works without."
 msgstr ""
 
 #: crates/hv-app/ui/parts/detail.slint:304
@@ -3152,6 +3168,10 @@ msgstr ""
 msgid "The interface icons, by Tailwind Labs."
 msgstr ""
 
+#: crates/hv-core/src/tools/port.rs:527
+msgid "The kept original of {} is missing or damaged."
+msgstr ""
+
 #: crates/hv-app/ui/settings/general.slint:40
 msgid "The language of the window. Changes at once."
 msgstr ""
@@ -3230,6 +3250,18 @@ msgstr ""
 
 #: crates/hv-core/src/view/actions.rs:644
 msgid "The plan names it, but it has no task file."
+msgstr ""
+
+#: crates/hv-core/src/tools/port.rs:215
+msgid "The porter did not finish in time. Nothing was written."
+msgstr ""
+
+#: crates/hv-core/src/tools/port.rs:216
+msgid "The porter stopped, and nothing was written: {}"
+msgstr ""
+
+#: crates/hv-core/src/tools/port.rs:219
+msgid "The porter's plan could not be read. Nothing was written."
 msgstr ""
 
 #: crates/hv-app/src/toasts.rs:118
@@ -3380,6 +3412,10 @@ msgstr ""
 msgid "There is no docs graph yet"
 msgstr ""
 
+#: crates/hv-core/src/tools/port.rs:509
+msgid "There is no run to undo on this folder."
+msgstr ""
+
 #: crates/hv-core/src/view/actions.rs:499
 msgid "There is none to the right."
 msgstr ""
@@ -3502,6 +3538,10 @@ msgstr ""
 
 #: crates/hv-core/src/view/detail.rs:229
 msgid "This is a binary file ({} bytes); it is not shown."
+msgstr ""
+
+#: crates/hv-core/src/tools/port.rs:516
+msgid "This is not a path inside the folder."
 msgstr ""
 
 #: crates/hv-app/src/pages/editors.rs:373
@@ -4235,8 +4275,20 @@ msgstr ""
 msgid "refused: the plan no longer matches the operation. Make the plan again."
 msgstr ""
 
+#: crates/hv-core/src/tools/port.rs:183
+msgid "refused: the porter writes no files for {}."
+msgstr ""
+
+#: crates/hv-core/src/tools/port.rs:276
+msgid "refused: the porter's plan names {}, which is not a file it may write. Nothing was written."
+msgstr ""
+
 #: crates/hv-core/src/ops/mod.rs:481
 msgid "refused: type {} to run this operation."
+msgstr ""
+
+#: crates/hv-core/src/tools/port.rs:422
+msgid "refused: type {} to write the hooks."
 msgstr ""
 
 #: crates/hv-core/src/ops/mod.rs:550
@@ -4445,6 +4497,10 @@ msgstr ""
 msgid "{} cannot be read"
 msgstr ""
 
+#: crates/hv-core/src/tools/port.rs:134
+msgid "{} cannot be read ({})."
+msgstr ""
+
 #: crates/hv-core/src/view/editors.rs:1078
 msgid "{} cannot be switched off or on."
 msgstr ""
@@ -4461,8 +4517,20 @@ msgstr ""
 msgid "{} changed after this file was written, so the map below may be missing what changed. Build it again with the command below."
 msgstr ""
 
+#: crates/hv-core/src/tools/port.rs:492
+msgid "{} changed while the run was going on."
+msgstr ""
+
 #: crates/hv-app/ui/dialogs/prompt.slint:25
 msgid "{} characters"
+msgstr ""
+
+#: crates/hv-core/src/tools/port.rs:156
+msgid "{} could not be created ({})."
+msgstr ""
+
+#: crates/hv-core/src/tools/port.rs:500
+msgid "{} could not be deleted ({})."
 msgstr ""
 
 #: crates/hv-core/src/view/plan.rs:265

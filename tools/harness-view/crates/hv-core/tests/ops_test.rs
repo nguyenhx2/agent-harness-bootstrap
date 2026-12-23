@@ -62,6 +62,13 @@ fn every_flag_an_operation_passes_is_declared_by_its_script() {
         let on = std::fs::read(if a.is_file() { a } else { b }).unwrap();
         assert_eq!(&on[..], *bytes, "{name}");
     }
+    // File by file, not the folder: the scaffolder beside them is not part of the app.
+    let porter = ["../../../../harness-bootstrap/scripts/port.py", "../../../../harness-bootstrap/scripts/scaffold_engine.py"];
+    for path in porter {
+        let name = path.rsplit('/').next().unwrap();
+        let (_, bytes) = ops::bundle::PORTER.iter().find(|(n, _)| *n == name).unwrap();
+        assert_eq!(&std::fs::read(crate_dir.join(path)).unwrap()[..], *bytes, "{name}");
+    }
 }
 
 #[test]
