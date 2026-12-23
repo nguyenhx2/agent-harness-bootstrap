@@ -2540,14 +2540,16 @@ fn columns(ui: &AppWindow) -> Vec<f32> {
     cells.iter().filter(|c| c.absolute_position().y == top).map(|c| c.size().width).collect()
 }
 
-/// Turn the wheel over the table with Shift held.
+/// Turn the wheel over the table with Shift held. macOS itself makes a sideways wheel of that, so
+/// Slint turns the axes on the other systems only.
 fn sideways(ui: &AppWindow, by: f32) {
     let at = table_parts(ui).0.absolute_position();
     let position = slint::LogicalPosition::new(at.x + 60.0, at.y + 20.0);
     let text: slint::SharedString = slint::platform::Key::Shift.into();
+    let (delta_x, delta_y) = if cfg!(target_os = "macos") { (by, 0.0) } else { (0.0, by) };
     ui.window().dispatch_event(WindowEvent::PointerMoved { position });
     ui.window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
-    ui.window().dispatch_event(WindowEvent::PointerScrolled { position, delta_x: 0.0, delta_y: by });
+    ui.window().dispatch_event(WindowEvent::PointerScrolled { position, delta_x, delta_y });
     ui.window().dispatch_event(WindowEvent::KeyReleased { text });
     pass(400);
 }
