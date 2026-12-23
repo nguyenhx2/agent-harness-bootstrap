@@ -359,7 +359,9 @@ fn build_inner(
         let unknown = || tr("unknown");
         v.session = s.session_id.clone();
         v.session_title = trf("Session {}", &[&short_id(&s.session_id)]);
+        // The title and the table have its first characters; here it is whole.
         v.session_facts = vec![
+            (tr("Session"), s.session_id.clone()),
             (tr("Model"), s.model.clone().unwrap_or_else(unknown)),
             (tr("Effort"), s.effort.clone().unwrap_or_else(unknown)),
             (tr("Context"), s.context.map(compact).unwrap_or_else(unknown)),
@@ -671,6 +673,7 @@ mod tests {
         assert_eq!(v.sessions.lines[0].key, snap.sessions[0].session_id, "the live one is not first");
         assert_eq!(v.verdicts.lines[0].key, "119", "the newest verdict is not first");
         assert!(v.session == snap.sessions[0].session_id && !v.chosen);
+        assert!(v.session_facts.iter().any(|(_, f)| *f == v.session), "the id is nowhere whole");
         st.sessions.update(table::Msg::Sort(4));
         let v = view(&st);
         let of = |key: &str| total(&snap.sessions.iter().find(|s| s.session_id == key).unwrap().all_usage());

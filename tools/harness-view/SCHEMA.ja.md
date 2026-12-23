@@ -57,7 +57,7 @@ scan` と `watch`) が `.claude/state/harness-graph.json` に書き出す。2.0.
 | `disallowedTools`、`skills` | リスト |
 | `mcpServers` | サーバー名のリスト (文字列の項目、またはインライン定義のキー) |
 | `hooks` | `"<Event> [<matcher>] -> <hook name or command>"` のリスト。登録 1 件につき 1 項目 |
-| `initialPrompt` | 文字列。上限 300 文字 |
+| `initialPrompt` | 文字列。省略なしの全文 |
 | `cacheTtl` | `experimental.cacheTtl` |
 | `name` | `name:` がファイル名と異なる場合のみ。Claude Code は `name:` でディスパッチするため |
 | `spawns` | `tools` 内の `Agent(a, b)` (または `Task(...)`) に書かれた名前。組み込みエージェントも含む |

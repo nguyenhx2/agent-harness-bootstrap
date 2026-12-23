@@ -21,6 +21,28 @@ fn has_edge(graph: &Value, from: &str, to: &str, ty: &str) -> bool {
     })
 }
 
+/// The detail pane shows what the graph holds, so the graph holds the whole text.
+#[test]
+fn the_graph_cuts_no_text_and_no_list_of_a_file() {
+    let sb = hv_core::testkit::Sandbox::new();
+    let long = format!("{} end", "word ".repeat(300).trim_end());
+    let write = |tail: &str, text: String| {
+        let p = sb.dir.join(".claude").join(tail);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, text).unwrap();
+    };
+    write("agents/dev.md", format!("---\ndescription: {long}\ninitialPrompt: |\n  # {long}\n\n  {long}\nhooks:\n  Stop:\n    - hooks:\n        - type: command\n          command: echo {long}\n---\n"));
+    let paths: Vec<String> = (0..12).map(|i| format!("src/{i}/**")).collect();
+    write("rules/r.md", format!("---\npaths: [{}]\n---\n", paths.join(", ")));
+    let g = scan::scan(&sb.dir);
+    let meta = |id: &str| g["nodes"].as_array().unwrap().iter().find(|n| n["id"] == id).unwrap()["meta"].clone();
+    let dev = meta("agent:dev");
+    assert_eq!(dev["description"], long.as_str());
+    assert_eq!(dev["initialPrompt"], format!("# {long}\n\n{long}"));
+    assert_eq!(dev["hooks"], serde_json::json!([format!("Stop -> echo {long}")]));
+    assert_eq!(meta("rule:r")["paths"], serde_json::json!(paths));
+}
+
 #[test]
 fn scan_finds_expected_nodes() {
     let g = scan::scan(&fixture());

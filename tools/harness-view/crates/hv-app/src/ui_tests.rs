@@ -1774,3 +1774,29 @@ fn the_files_in_the_details_and_the_rules_to_fix_first_have_their_menu() {
     assert_eq!(menus("assess", "selected"), [Target::File(".claude/settings.json".into())]);
     assert_eq!(menus("plan", "task"), [Target::File("docs/tasks/active/TASK-01.md".into())]);
 }
+
+#[test]
+fn a_path_the_maps_page_has_no_room_for_is_whole_in_its_tooltip() {
+    let (_sb, ui, _rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(480.0, 900.0));
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "maps", "normal")));
+    let m = ui.global::<crate::MapsState>();
+    let hover = |path: &str| {
+        let wait = |ms| i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(ms));
+        // The pointer leaves before another path is selected, as it does for a click elsewhere.
+        ui.window().dispatch_event(WindowEvent::PointerMoved { position: slint::LogicalPosition::new(1.0, 1.0) });
+        wait(50);
+        m.set_selected("file".into());
+        m.set_selected_label(path.into());
+        wait(50);
+        let e = ElementHandle::find_by_element_id(&ui, "MapsPage::chosen").next().expect("the selected path");
+        let position = slint::LogicalPosition::new(e.absolute_position().x + 5.0, middle(&e));
+        ui.window().dispatch_event(WindowEvent::PointerMoved { position });
+        (0..4).for_each(|_| wait(300));
+        let t = ui.global::<crate::TipHost>();
+        if t.get_shown() { t.get_text().to_string() } else { String::new() }
+    };
+    let long = format!("src/{}end.rs", "a-folder/".repeat(20));
+    assert_eq!(hover(&long), long);
+    assert_eq!(hover("src/a.rs"), "", "a path in full needs no tooltip");
+}

@@ -4,8 +4,27 @@
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 
-/// Minimal line-based YAML-subset frontmatter parser: `key: value` pairs and
-/// block lists. Good enough for the harness's own agent/rule files; anything
+/// A text value that goes on in the indented lines under its key.
+enum Long {
+    /// `key: words` or `key: >`: one line break is a space.
+    Folded,
+    /// `key: |`: every line break stays, and what is indented deeper than this.
+    Literal(Option<usize>),
+}
+
+/// How the value `val` of a key goes on, and what of it stands beside the key: `>-` is not text.
+fn long(val: &str) -> (Long, &str) {
+    let head = val.split_whitespace().next().unwrap_or_default();
+    let marks = |c: char| head.strip_prefix(c).is_some_and(|r| r.chars().all(|c| matches!(c, '+' | '-' | '1'..='9')));
+    match () {
+        _ if marks('>') => (Long::Folded, ""),
+        _ if marks('|') => (Long::Literal(None), ""),
+        _ => (Long::Folded, val),
+    }
+}
+
+/// Minimal line-based YAML-subset frontmatter parser: `key: value` pairs, text
+/// over several lines and block lists. Good enough for the harness's own agent/rule files; anything
 /// it cannot read is simply absent from the node meta.
 pub(crate) fn frontmatter(text: &str) -> BTreeMap<String, Value> {
     let mut out = BTreeMap::new();
@@ -19,7 +38,38 @@ pub(crate) fn frontmatter(text: &str) -> BTreeMap<String, Value> {
     }
     let mut cur_key: Option<String> = None;
     let mut cur_list: Vec<String> = Vec::new();
+    // The key whose text may go on, and the empty lines since its last words.
+    let mut open: Option<(String, Long)> = None;
+    let mut gap = 0;
     for line in lines {
+        if let Some((key, how)) = &mut open {
+            let words = line.trim();
+            if words.is_empty() {
+                gap += 1;
+                continue;
+            }
+            if line.starts_with([' ', '\t'])
+                && let Some(Value::String(text)) = out.get_mut(key.as_str())
+            {
+                let started = !text.is_empty();
+                match how {
+                    Long::Folded if started && gap == 0 => text.push(' '),
+                    Long::Folded if started => text.push_str(&"\n".repeat(gap)),
+                    Long::Literal(_) if started => text.push_str(&"\n".repeat(gap + 1)),
+                    _ => {}
+                }
+                gap = 0;
+                match how {
+                    Long::Folded => text.push_str(words),
+                    Long::Literal(indent) => {
+                        let lead = line.len() - line.trim_start_matches([' ', '\t']).len();
+                        text.push_str(line[lead.min(*indent.get_or_insert(lead))..].trim_end());
+                    }
+                }
+                continue;
+            }
+            open = None;
+        }
         if line.trim() == "---" {
             break;
         }
@@ -50,7 +100,11 @@ pub(crate) fn frontmatter(text: &str) -> BTreeMap<String, Value> {
             if val.is_empty() {
                 cur_key = Some(key);
             } else {
-                out.insert(key, Value::String(val));
+                let (how, beside) = long(&val);
+                out.insert(key.clone(), Value::String(beside.to_string()));
+                // `key: # words` is a comment, not a text that goes on.
+                open = (!val.starts_with('#')).then_some((key, how));
+                gap = 0;
             }
         }
     }
@@ -62,23 +116,19 @@ pub(crate) fn frontmatter(text: &str) -> BTreeMap<String, Value> {
     out
 }
 
-/// Frontmatter `description:`, trimmed and capped. The sidebar shows it, so a
-/// runaway value must not push the rest of the panel off screen; the full text
-/// is one Preview click away.
+/// The text of the frontmatter key `key`, trimmed and whole, `None` when there is none. A
+/// description is what routes work to a seat or a skill, and the detail pane, which scrolls, is
+/// where it is read.
+pub(crate) fn whole(fm: &BTreeMap<String, Value>, key: &str) -> Option<String> {
+    let Some(Value::String(s)) = fm.get(key) else { return None };
+    let text = unquote(s);
+    let text = if s.trim().starts_with('\'') { text.replace("''", "'") } else { text };
+    let text = text.trim();
+    (!text.is_empty()).then(|| text.to_string())
+}
+
 pub(crate) fn description(fm: &BTreeMap<String, Value>) -> Option<String> {
-    let raw = match fm.get("description") {
-        Some(Value::String(s)) => unquote(s),
-        _ => return None,
-    };
-    let d = raw.trim().to_string();
-    if d.is_empty() {
-        return None;
-    }
-    Some(if d.chars().count() > 300 {
-        d.chars().take(300).collect::<String>() + "..."
-    } else {
-        d
-    })
+    whole(fm, "description")
 }
 
 /// Drop a trailing YAML comment from a scalar: `Done # Active | Blocked` -> `Done`.
@@ -352,4 +402,37 @@ pub fn slug_tokens(text: &str) -> Vec<String> {
         .map(|t| t.trim_matches(|c: char| !c.is_ascii_alphanumeric()).to_string())
         .filter(|t| !t.is_empty())
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn of(front: &str) -> BTreeMap<String, Value> {
+        frontmatter(&format!("---\n{front}\n---\nbody\n"))
+    }
+
+    #[test]
+    fn a_description_is_whole_however_long_and_over_however_many_lines() {
+        let long = format!("{} end", "word ".repeat(400).trim_end());
+        assert_eq!(description(&of(&format!("description: {long}"))).unwrap(), long);
+        let text = |front: &str| description(&of(front)).unwrap();
+        assert_eq!(text("description: Reviews the code\n  after a change.\nmodel: opus"), "Reviews the code after a change.");
+        assert_eq!(text("description: \"one\n  two\"\nmodel: opus"), "one two");
+        assert_eq!(text("description: 'the owner''s'"), "the owner's");
+        for mark in [">", ">-", ">+", ">2", "> # folded"] {
+            assert_eq!(text(&format!("description: {mark}\n  one\n  - two\n\n  # three\nmodel: opus")), "one - two\n# three", "{mark}");
+        }
+        assert_eq!(text("description: |-\n  one\n    two\n\n  three\nmodel: opus"), "one\n  two\n\nthree");
+    }
+
+    #[test]
+    fn the_key_after_a_long_text_is_read_and_a_list_or_a_nested_key_is_not_text() {
+        let fm = of("description: >\n  one\n  tools: not a key\n\nmodel: opus\ntools:\n  - Read\n  - Grep\nhooks: # below\n  Stop: x\ncolor: red");
+        assert_eq!(fm["description"], "one tools: not a key");
+        assert_eq!((&fm["model"], &fm["color"]), (&Value::from("opus"), &Value::from("red")));
+        assert_eq!(fm["tools"], serde_json::json!(["Read", "Grep"]));
+        assert_eq!(fm["hooks"], "# below");
+        assert!(description(&of("description: >-\nmodel: opus")).is_none());
+    }
 }

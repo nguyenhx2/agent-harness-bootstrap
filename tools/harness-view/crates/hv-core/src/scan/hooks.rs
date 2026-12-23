@@ -56,22 +56,13 @@ impl HookReg {
     pub fn summary(&self) -> String {
         let target = match &self.hook {
             Some(h) => h.clone(),
-            None => cap(&self.command, 120),
+            None => self.command.trim().to_string(),
         };
         if self.matcher == "*" || self.matcher.is_empty() {
             format!("{} -> {target}", self.event)
         } else {
             format!("{} {} -> {target}", self.event, self.matcher)
         }
-    }
-}
-
-pub(crate) fn cap(s: &str, n: usize) -> String {
-    let s = s.trim();
-    if s.chars().count() > n {
-        s.chars().take(n).collect::<String>() + "..."
-    } else {
-        s.to_string()
     }
 }
 

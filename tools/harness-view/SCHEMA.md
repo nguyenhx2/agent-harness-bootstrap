@@ -57,7 +57,7 @@ when the file sets it, flattened so a viewer can print it without knowing it:
 | `disallowedTools`, `skills` | list |
 | `mcpServers` | list of server names (a string item, or the key of an inline definition) |
 | `hooks` | list of `"<Event> [<matcher>] -> <hook name or command>"`, one per registration |
-| `initialPrompt` | string, capped at 300 characters |
+| `initialPrompt` | string, whole |
 | `cacheTtl` | `experimental.cacheTtl` |
 | `name` | only when `name:` differs from the file name - Claude Code dispatches by `name:` |
 | `spawns` | the names inside `Agent(a, b)` (or `Task(...)`) in `tools`, built-ins included |

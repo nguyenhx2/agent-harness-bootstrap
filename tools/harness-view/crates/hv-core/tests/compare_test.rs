@@ -138,10 +138,9 @@ fn a_seat_is_compared_property_by_property() {
     assert_eq!(c.summary.domains[&Domain::Seats].of(State::Changed), 1);
 }
 
-/// The graph keeps 300 characters of a description and eight paths of a rule; a difference after
-/// that is still a difference.
+/// A difference at the end of a long description, or in the ninth path of a rule, is one.
 #[test]
-fn what_the_graph_cuts_off_is_compared_in_full() {
+fn a_long_description_and_many_paths_are_compared_in_full() {
     let sb = Sandbox::new();
     let make = |name: &str, end: &str| {
         let r = sb.dir.join(name);
