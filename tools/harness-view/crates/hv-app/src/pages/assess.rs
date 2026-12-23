@@ -4,23 +4,80 @@ use super::Ctx;
 use crate::convert::{int, s, texts, txt};
 use crate::state::UiState;
 use crate::worker::Cmd;
-use crate::{AppWindow, AssessCategory, AssessChange, AssessFinding, AssessFix, AssessRule, AssessState, Dialogs, Nav, Selection};
-use hv_core::view::assess::{Msg, Status, View};
+use crate::{AppWindow, AssessCategory, AssessDetail, AssessFix, AssessRule, AssessState, Dialogs, Nav, PromptDialogState, Selection, table, toasts};
+use hv_core::view::assess::{Msg, Status, Tab, View, What, rule_of_group};
 use hv_core::view::{Msg as PageMsg, PageId};
 use slint::ComponentHandle;
+
+/// What a copy button named: `AssessState.copy`.
+fn what(kind: &str, key: &str) -> What {
+    match kind {
+        "one" => What::One(key.into()),
+        "rule" => What::Rule(key.into()),
+        "group" => What::Rule(rule_of_group(key).into()),
+        "ticked" => What::Ticked,
+        "board" => What::Board,
+        _ => What::All,
+    }
+}
 
 pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     let g = ui.global::<AssessState>();
     crate::state::with(|st| {
         g.set_categories(st.assess.categories.model());
         g.set_fix_first(st.assess.fix_first.model());
-        g.set_findings(st.assess.findings.model());
-        g.set_changes(st.assess.changes.model());
         g.set_rubric(st.assess.rubric.model());
         g.set_not_measured(st.assess.not_measured.model());
     });
+    // One closure per message: the page says what happened, hv-core decides.
     let c = ctx.clone();
-    g.on_set_filter(move |f| c.send(Cmd::Page(PageMsg::Assess(Msg::Filter(f.to_string())))));
+    let tell = move |m: Msg| c.send(Cmd::Page(PageMsg::Assess(m)));
+    let t = tell.clone();
+    g.on_show_tab(move |i| t(Msg::Show(Tab::from_index(i))));
+    let t = tell.clone();
+    g.on_ask(move |what, value| {
+        if let Some(m) = table::asked(&what, &value) {
+            t(Msg::Table(m));
+        }
+    });
+    let t = tell.clone();
+    g.on_ask_changes(move |what, value| {
+        if let Some(m) = table::asked(&what, &value) {
+            t(Msg::ChangesTable(m));
+        }
+    });
+    let t = tell.clone();
+    g.on_find(move |words| t(Msg::Find(words.to_string())));
+    let t = tell.clone();
+    g.on_tick(move |k, on| t(Msg::Tick(k.to_string(), on)));
+    let t = tell.clone();
+    g.on_tick_shown(move |on| t(Msg::TickShown(on)));
+    let t = tell.clone();
+    g.on_clear_ticks(move || t(Msg::ClearTicks));
+    let t = tell.clone();
+    g.on_open(move |k| t(Msg::Open(k.to_string())));
+    let t = tell.clone();
+    g.on_preview(move |kind, key| t(Msg::Preview(Some(what(&kind, &key)))));
+    let t = tell.clone();
+    g.on_set_prompt_lang(move |i| t(Msg::PromptLang(if i == 1 { "ja" } else { "en" }.into())));
+    let c = ctx.clone();
+    g.on_copy(move |kind, key| c.send(Cmd::CopyPrompt(what(&kind, &key))));
+    let d = ui.global::<PromptDialogState>();
+    let weak = ui.as_weak();
+    d.on_copy(move || {
+        if let Some(ui) = weak.upgrade() {
+            toasts::copy_shown(&ui);
+            ui.global::<PromptDialogState>().invoke_close();
+        }
+    });
+    let (t, weak) = (tell.clone(), ui.as_weak());
+    d.on_close(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        ui.global::<Dialogs>().set_open(s(""));
+        if ui.global::<PromptDialogState>().get_live() {
+            t(Msg::Preview(None));
+        }
+    });
     let c = ctx.clone();
     g.on_compare(move || {
         // The folder this was asked in, also when another tab is clicked beside the file dialog.
@@ -33,10 +90,8 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
             here.send(Cmd::Page(PageMsg::Assess(Msg::Compare(path))));
         }
     });
-    let c = ctx.clone();
-    g.on_clear_compare(move || c.send(Cmd::Page(PageMsg::Assess(Msg::ClearCompare))));
-    let c = ctx.clone();
-    g.on_toggle_rubric(move |on| c.send(Cmd::Page(PageMsg::Assess(Msg::ShowRubric(on)))));
+    let t = tell.clone();
+    g.on_clear_compare(move || t(Msg::ClearCompare));
     let weak = ui.as_weak();
     g.on_jump(move |node| {
         let Some(ui) = weak.upgrade() else { return };
@@ -68,24 +123,36 @@ pub fn apply(ui: &AppWindow, st: &mut UiState, v: View) {
     g.set_medium(int(v.counts.medium));
     g.set_low(int(v.counts.low));
     g.set_info(int(v.counts.info));
-    g.set_total_findings(int(v.total_findings as i64));
-    g.set_filter(s(&v.filter));
+    g.set_total_findings(int(v.findings.len() as i64));
+    g.set_tab(v.tab.index());
     g.set_method(txt(&v.method));
-    g.set_show_rubric(v.show_rubric);
     g.set_diagnostics(txt(v.diagnostics.join(" ")));
+    g.set_prompt_lang(i32::from(v.prompt_ja));
+    g.set_ticked(int(v.ticked as i64));
+    g.set_ticked_hidden(int(v.ticked_hidden as i64));
+    g.set_all_ticked(v.all_ticked);
+    g.set_detail(v.detail.as_ref().map(detail).unwrap_or_default());
+    match &v.preview {
+        Some(p) => toasts::show_prompt(ui, &p.text, p.included, p.total, p.chars, true),
+        // Its findings are gone, or another folder is on screen.
+        None if ui.global::<Dialogs>().get_open() == "prompt" && ui.global::<PromptDialogState>().get_live() => ui.global::<Dialogs>().set_open(s("")),
+        None => {}
+    }
     g.set_has_changes(v.changes.is_some());
     let changes = v.changes.unwrap_or_default();
     g.set_changes_source(txt(&changes.source));
     g.set_changes_from(txt(&changes.overall_from));
     g.set_changes_to(txt(&changes.overall_to));
     g.set_changes_problem(txt(&changes.problem));
+    g.set_findings(st.assess.findings.data(&v.table, &v.chips, 1));
+    g.set_changes(st.assess.changes.data(&changes.table, &changes.chips, 1));
 
     let r = &st.assess;
     r.categories.sync(
         v.categories
             .iter()
             .map(|c| AssessCategory {
-                name: txt(&c.name),
+                key: s(&c.label),
                 label: txt(&c.label),
                 applies: c.score.is_some(),
                 score: int(c.score.unwrap_or(0)),
@@ -97,34 +164,13 @@ pub fn apply(ui: &AppWindow, st: &mut UiState, v: View) {
         v.fix_first
             .iter()
             .map(|x| AssessFix {
-                rubric: txt(&x.rubric),
+                rubric: s(&x.rubric),
+                severity: s(&x.severity),
                 text: txt(&x.text),
                 count: int(x.count),
                 effort: int(x.effort),
                 after: int(x.overall_after),
             })
-            .collect(),
-    );
-    r.findings.sync(
-        v.findings
-            .iter()
-            .map(|f| AssessFinding {
-                severity: s(&f.severity),
-                rubric: txt(&f.rubric),
-                category: txt(&f.category),
-                title: txt(&f.title),
-                why: txt(&f.why),
-                fix: txt(&f.fix),
-                evidence: txt(&f.evidence),
-                node: s(&f.node),
-            })
-            .collect(),
-    );
-    r.changes.sync(
-        changes
-            .items
-            .iter()
-            .map(|c| AssessChange { kind: s(&c.kind), rubric: txt(&c.rubric), title: txt(&c.title) })
             .collect(),
     );
     r.rubric.sync(
@@ -134,10 +180,27 @@ pub fn apply(ui: &AppWindow, st: &mut UiState, v: View) {
                 id: txt(&x.id),
                 category: txt(&x.category),
                 severity: s(&x.severity),
-                weight: int(x.weight),
                 text: txt(&x.text),
             })
             .collect(),
     );
     r.not_measured.sync(texts(&v.not_measured));
+}
+
+fn detail(d: &hv_core::view::assess::Detail) -> AssessDetail {
+    let f = &d.finding;
+    AssessDetail {
+        key: s(&f.key),
+        severity: s(&f.severity),
+        rubric: s(&f.rubric),
+        category: txt(&f.category),
+        title: txt(&f.title),
+        why: txt(&f.why),
+        fix: txt(&f.fix),
+        evidence: txt(&f.evidence),
+        file: s(f.evidence.rsplit_once(':').filter(|(_, line)| line.parse::<u32>().is_ok()).map_or(f.evidence.as_str(), |(file, _)| file)),
+        node: s(&f.node),
+        done: txt(&d.done),
+        same_rule: int(d.same_rule as i64),
+    }
 }

@@ -20,7 +20,7 @@ use hv_core::ops::RunState;
 use hv_core::snapshot::{CoreError, check_root};
 use hv_core::view::actions::{self, Act, Entry, Facts, Target};
 use hv_core::view::tabs::{self, Tab, TabId};
-use hv_core::view::{AppStates, Built, Canvas, Env, Feed, HarnessLook, Msg, PageId, PageView, Placeholder, editors, harness, maps, operations, placeholder, skills};
+use hv_core::view::{AppStates, Built, Canvas, Env, Feed, HarnessLook, Msg, PageId, PageView, Placeholder, editors, harness, maps, operations, assess, placeholder, skills};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -69,6 +69,8 @@ pub enum Cmd {
     /// The harness node under the pointer, "" for none.
     Hover(String),
     Page(Msg),
+    /// Write the prompt for these findings (`Out::Prompt`).
+    CopyPrompt(assess::What),
     /// An operation of this folder is about to run, or could not start.
     Operation(bool),
     Feed(Feed),
@@ -120,6 +122,8 @@ pub enum Out {
     Refused(String),
     /// The language now in use, for `slint::select_bundled_translation`.
     Language(&'static str),
+    /// The prompt asked for, to be put on the clipboard.
+    Prompt(Box<hv_core::prompt::Prompt>),
     /// The recently opened roots, most recent first.
     Recent(Vec<PathBuf>),
 }
@@ -351,6 +355,12 @@ impl<P: Fn(Out)> Loop<P> {
                 }
             }
             Cmd::Page(msg) => self.page(tab, msg),
+            Cmd::CopyPrompt(what) => {
+                let Some(w) = self.of(tab) else { return true };
+                let a = w.snapshot().assessment.clone();
+                let p = w.states.assess.prompt(&a, &what, assess::prompt_ja(&w.env), hv_core::prompt::program());
+                (self.post)(Out::Prompt(Box::new(p)));
+            }
             Cmd::Operation(runs) => {
                 if let Some(id) = tab {
                     self.operation(id, runs);
@@ -966,6 +976,48 @@ mod tests {
         let ja = wait_for(&orx, Duration::from_secs(5), |a| a.categories.iter().any(|c| c.name == "Safety" && c.label != "Safety"));
         assert!(ja.is_some(), "the language switch did not rebuild the page in Japanese");
         i18n::set_language("en");
+        drop(w);
+    }
+
+    /// The prompt is written from the folder it was asked in, in the language of prompts and not of
+    /// the window, and a folder that was closed gets none.
+    #[test]
+    fn a_prompt_is_written_from_the_folder_it_was_asked_in() {
+        let sb = Sandbox::new();
+        let root = sb.repo("fixture");
+        let (otx, orx) = mpsc::channel();
+        let w = Worker::spawn(Config::default(), true, move |o| {
+            let _ = otx.send(o);
+        });
+        tell(&w, Cmd::Open(root));
+        let mut findings = Vec::new();
+        assert!(orx.iter().any(|o| last_assess(&shown(o)).is_some_and(|a| {
+            findings = a.findings;
+            a.status == assess::Status::Normal
+        })));
+        let ask = |tab: Option<TabId>, what: assess::What| w.tx.send(Mail { tab, cmd: Cmd::CopyPrompt(what) }).unwrap();
+        let answer = || loop {
+            match orx.recv_timeout(Duration::from_secs(5)) {
+                Ok(Out::Prompt(p)) => return p,
+                Ok(_) => {}
+                Err(e) => panic!("no prompt came: {e}"),
+            }
+        };
+        let here = Some(TabId(1));
+        ask(Some(TabId(9)), assess::What::All);
+        ask(here, assess::What::One(findings[0].key.clone()));
+        let p = answer();
+        assert!(p.total == 1 && p.text.contains(&findings[0].rubric), "a closed folder answered, or another finding: {}", p.text);
+        ask(here, assess::What::All);
+        let en = answer();
+        assert_eq!(en.total, findings.len());
+        let set = assess::Msg::PromptLang("ja".into());
+        w.tx.send(Mail { tab: here, cmd: Cmd::Page(Msg::Assess(set)) }).unwrap();
+        ask(here, assess::What::All);
+        let ja = answer();
+        assert!(ja.total == en.total && ja.text != en.text, "the language of prompts changed nothing");
+        assert_eq!(i18n::current(), "en");
+        assert_eq!(Config::load().prompt_lang, "ja");
         drop(w);
     }
 
