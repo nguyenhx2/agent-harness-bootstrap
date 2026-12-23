@@ -1,0 +1,127 @@
+# ADR 0018 - A plan that is a tree with links, and facts that lead somewhere
+
+- Status: proposed
+- Date: 2026-12-23
+- Issue: #118
+- Builds on: ADR 0002 (pages), 0012 (folder tabs), 0014 (menus)
+
+## Context
+
+The Plan page listed the tasks in a flat table and drew "The plan as written" as one long static table.
+What a task waits for was text (`003,004`), its phase a number whose goal stood on another tab, and
+nothing in the file of a task could be followed. The facts of a node were the scanner's own keys
+(`maxTurns`, `disallowedTools`) with lists run together, and a skill named there could not be opened.
+
+What 18 master plans on one computer hold, which is what the reader has to survive:
+
+| Found | Example |
+|---|---|
+| Dependencies by bare number, by id, with words | `003,004` / `TASK-104, TASK-105` / `TASK-009 contract` / `reviewer pass` |
+| Ids with a letter | `TASK-048b` |
+| Phases that are not numbers, and none | `1A`, `next`, `-` |
+| Several owners | `a+b`, `a + b`, `a, b` |
+| Statuses beside the five | `Superseded`, `Done + deployed` |
+| A comment in the middle of the index | Markdown ends the table there; the rows after it are a table whose *header* is a task. In the 123-task sample 8 tasks were not on the page at all |
+| Another table with a Task and a Status column | `TASK-065 (+068)` in a list of streams, counted as a task of its own |
+| No phases and no dependencies | `ID, Title, Owner, Status, Notes` |
+| Phases and no index | the tasks are only files |
+
+## Decision
+
+### Reading the plan (`view/plan/read.rs`)
+
+1. **An index is a table with a task column and a status column.** Column names are matched in English
+   and Japanese from one list. `ID` is a task column only when the table also has a title. A table whose
+   header cells *are* a row (its first cell is a task id, and it has as many cells as the index before
+   it) goes on with that index.
+2. **A row names one task.** A second table without a title column adds no task that the index has. An
+   id that an index holds twice is shown twice, marked.
+3. **Phases** come from the table with a phase and a goal column, in its order, then the phases only
+   tasks name, then "No phase". `Phase 1`, `1` and `phase 1` are one phase.
+4. **With no index in the plan, the tasks are the task files** the scanner found, and the page says so.
+5. **A dependency is one of four things**: a task of the plan, a file of a task that has no row, an id
+   that is nowhere, or words. Words are kept as words. A bare number is the task whose number it is.
+   `011..015` is a range, at most 100 long. What the plan says and what the task file says are joined;
+   one that only the file states says so.
+6. **Cycles are found once** (Tarjan, with a stack of its own, no recursion) when the graph of the plan
+   is made. Nothing walks the dependencies from a task on, so a cycle cannot hang anything.
+
+### The tree (`view/plan/tree.rs`)
+
+7. A pure function gives flat rows, as `view/tree.rs` does for files, and a `ListView` with rows of one
+   height builds only those on screen. Three levels and no more: a group, its tasks, and under a task
+   what it depends on and what waits for it. **The third level is references, not copies**: it does not
+   open further, and choosing one selects that task where it stands. This is what makes a cycle
+   harmless and keeps "expand all" linear in the number of links.
+8. **Groups**: phase, status, owner, priority, none. A phase shows goal, status and "12 of 30 done".
+   Canceled and superseded tasks are not in the total. A task with two owners is under both. Until the
+   user chooses, a plan without phases is grouped by status.
+9. Inside a group what is worked on or stuck comes first, then the plan's own order.
+10. **Search and filters keep the parents** of what they find and open them. Words found in a phase's
+    own name or goal keep all of it. The filters are the statuses, "Differs from its file" and
+    "Dependency problems" (a cycle, an id that is nowhere, an id twice). The last two are there only
+    when there is something to show.
+11. **What is open is remembered per folder** (`RepoPrefs.plan_open`, `plan_closed`, `plan_group`). A
+    group with nothing left to do starts closed, any other open, a task closed. "Expand all" and
+    "Collapse all" are stored as one mark, `*`, with the exceptions after it, not as a list of ids.
+
+### The preview
+
+12. Beside the tree in a window of 1008 px and more, with a splitter whose width is remembered per
+    folder (`RepoPrefs.plan_pane`). Narrower, it stands in place of the tree with a way back.
+13. **It shows a place, and places have a history.** A place is a task, or a file with an optional
+    section. Every link pushes, Back pops, 50 at most; closing the preview clears it. Choosing in the
+    tree pushes too, so Back always means "what I looked at before".
+14. **Where a link goes**: a dependency selects the task; an owner opens the file of the agent; an FR
+    opens the section of the requirement, found by the first heading in `docs/specs` and then `docs`
+    that holds the id, with a button for the whole file; a path that can be read opens. All reading goes
+    through `preview::read` and its boundary. What does not exist is text with a quiet mark and the
+    reason in its tooltip.
+15. The facts of a task are the plan's and its file's in one list. Where the two differ, the file's
+    value has a line of its own.
+
+### Links in text
+
+16. `markdown` keeps its rule: a link of a repository goes to the web or to a file inside the root, and
+    every other scheme loses its target. The app's own links (`hv:task/...`, `hv:phase/...`, `hv:fr/...`)
+    are added *after* parsing, by `view/links.rs`, to the Markdown source `markdown` wrote. So a file
+    can never write one of them itself: `[x](hv:task/1)` has lost its target by then. Ids inside code
+    and inside a link are left alone.
+17. In "The plan as written" task ids, and the numbers of a dependency column, are links to the task in
+    the tree; the phases of the phase table lead to the phase there. The text itself is not changed.
+
+### Facts (`view/facts.rs`, `ui/parts/facts.slint`)
+
+18. One model for the detail pane of a node and for the preview: a label in words with the file's own
+    key in its tooltip, and a value that is text, Markdown (the description) or a list of chips. A key
+    without words of its own is split at its capitals and underscores, never hidden.
+19. **A chip is a link when a node or a task has that name**: skills, agents (owner, spawns, and the
+    names in `Agent(a, b)`), hooks, commands, files. A right click, and the Menu key, open the ordinary
+    menu of ADR 0014 for it.
+20. **A skill that is named and not found is marked, not accused**: it can be installed for the user or
+    come from a plugin, so the tooltip says that it is not in *this harness*. Tools are never marked:
+    they are not nodes.
+21. Chips wrap between entries. One longer than the pane wraps inside itself; nothing is cut.
+
+### The seam to the new preview components
+
+22. `ui/parts/filebody.slint` (`FileBody`) is the only place of the Plan page that draws the body of a
+    file. It wraps `MarkdownBlocks` now. When the components of feat/preview are there, its inside is
+    replaced and nothing else.
+
+## Consequences
+
+- The table of tasks is gone, and with it sorting by a column header. Grouping and the order of point 9
+  stand in for it. The board check keeps its table.
+- The count on the Tasks tab can differ from 2.1.0: rows that were lost are there, rows that were no
+  tasks are not.
+- An FR is looked up in the headings of the documents once per scan and kept until the next.
+- The first change in the tree writes `config.json`. An older version drops the new fields when it saves.
+
+## Not chosen
+
+- **Dependencies nested without end.** It shows a chain in one look, but repeats tasks, needs a guard
+  against cycles on every path, and grows with the number of paths.
+- **A picture of the dependencies.** The Harness page draws graphs; the question here is "what stops
+  this task", and a list answers it.
+- **Letting the parser keep `hv:` links.** Then any file could point into the app.
