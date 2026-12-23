@@ -98,7 +98,9 @@ pub fn unbroken_md(md: &str) -> String {
                 match close {
                     Some(e) => {
                         out.extend(&c[i..body]);
-                        out.push_str(&unbroken(&c[body..e].iter().collect::<String>()));
+                        // The face of inline code may have no U+2011, and one from another face breaks the
+                        // frame round the code in two. A joiner behind the hyphen holds the line as well.
+                        out.push_str(&unbroken(&c[body..e].iter().collect::<String>()).replace('\u{2011}', "-\u{2060}"));
                         out.extend(&c[e..e + n]);
                         i = e + n;
                     }
@@ -200,7 +202,7 @@ mod tests {
         let md = format!("{} `code-reviewer` [{}](https://example.com/a-b){}", escape("run guard-agent-spawn"), escape("the x-y page"), escape(" - end"));
         let u = unbroken_md(&md);
         assert!(u.contains("guard\u{2011}agent\u{2011}spawn"), "{u}");
-        assert!(u.contains("`code\u{2011}reviewer`"), "{u}");
+        assert!(u.contains("`code-\u{2060}reviewer`"), "{u}");
         assert!(u.contains("x\u{2011}y"), "{u}");
         assert!(u.contains("(https://example.com/a-b)"), "the link destination changed: {u}");
         // The prose dash before a space keeps its escape and stays breakable.

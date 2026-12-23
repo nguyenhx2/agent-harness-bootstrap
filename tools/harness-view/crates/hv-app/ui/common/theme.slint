@@ -37,6 +37,11 @@ export global Theme {
     out property <length> text-caption: 12px;
     out property <length> text-body: 14px;
     out property <length> text-section: 16px;
+    // Between the two, for the second heading of a document.
+    out property <length> text-heading: 18px;
+    // Previewed files, and the height of a line of them (parts/code.slint).
+    out property <length> text-code: 13px;
+    out property <length> code-row: 20px;
     out property <length> text-subtitle: 20px;
     out property <length> text-title: 28px;
     out property <int> weight-normal: 400;
@@ -58,6 +63,8 @@ export global Theme {
     out property <length> control-height: 32px;
     out property <length> row-height: 32px;
     out property <length> header-height: 36px;
+    // The bar along the lower edge of the window.
+    out property <length> status-height: 26px;
 
     // Dialog widths: a question, a form, a form with a list or a text. Never wider than the window
     // less `dialog-margin` a side (common/dialog.slint).

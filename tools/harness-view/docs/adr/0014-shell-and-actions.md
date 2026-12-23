@@ -3,6 +3,7 @@
 - Status: accepted
 - Date: 2026-12-23
 - Amends: ADR 0002, point 1 (navigation, title row)
+- Amended by: ADR 0017 (a status bar is back, for the state of the folder and the preview theme)
 
 ## Context
 
@@ -18,7 +19,8 @@ the only keyboard shortcuts were those of the graph.
    The navigation has two groups, "This folder" and "App", from one list (`ui/nav.slint`). It is a
    pane with names from 1008 px, icons from 640 px, and below that a menu that opens from the bar at
    the top. Every page is in that list, so none can be missing at some width.
-2. **Nothing is said twice.** The title row and the status bar are gone. Reload is in the page
+2. **Nothing is said twice.** The title row and the status bar are gone (ADR 0017 brings a
+   bar back that says what no page header says). Reload is in the page
    header, where the facts it renews stand. A newer version is a mark on About, and on the menu
    button of a narrow window.
 3. **One header for every page** (`ui/common/page.slint`): the title at 20 px, one line of facts, the

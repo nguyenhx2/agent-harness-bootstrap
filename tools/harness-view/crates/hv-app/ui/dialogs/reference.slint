@@ -9,7 +9,8 @@ import { LineEdit } from "std-widgets.slint";
 import { Theme } from "../common/theme.slint";
 import { MetaDialog, DialogBody, DialogPinned } from "../common/dialog.slint";
 import { Btn } from "../common/button.slint";
-import { FormField, Disclosure, CodeBlock, TextArea } from "../common/form.slint";
+import { FormField, Disclosure, TextArea } from "../common/form.slint";
+import { CodeView } from "../parts/code.slint";
 import { InfoBar } from "../common/infobar.slint";
 import { Picker, Segmented } from "../common/picker.slint";
 import { TablePane } from "../common/tablepane.slint";
@@ -192,7 +193,10 @@ export component ReferenceDialog inherits MetaDialog {
             }
         }
         if !root.beside: EntryForm { room: root.content-w; vertical-stretch: 0; }
-        if EditorState.ref-change != "" && root.json: CodeBlock { text: EditorState.ref-change; }
+        if EditorState.ref-change.length > 0 && root.json: CodeView {
+            doc: EditorState.ref-change;
+            label: @tr("Changes");
+        }
     }
     DialogPinned {
         if EditorState.ref-saved != "": InfoBar {

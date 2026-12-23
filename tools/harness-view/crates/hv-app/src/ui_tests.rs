@@ -30,7 +30,7 @@ pub(crate) fn backend() {
     }
 }
 
-fn window() -> (hv_core::testkit::Sandbox, AppWindow, Receiver<Mail>) {
+pub(crate) fn window() -> (hv_core::testkit::Sandbox, AppWindow, Receiver<Mail>) {
     let sb = hv_core::testkit::Sandbox::new();
     backend();
     let ui = AppWindow::new().unwrap();
@@ -42,7 +42,7 @@ fn window() -> (hv_core::testkit::Sandbox, AppWindow, Receiver<Mail>) {
     (sb, ui, rx)
 }
 
-fn tab(id: u64, name: &str) -> Tab {
+pub(crate) fn tab(id: u64, name: &str) -> Tab {
     Tab {
         id: TabId(id),
         name: name.into(),
@@ -97,13 +97,13 @@ fn editor_msgs(rx: &Receiver<Mail>) -> Vec<Msg> {
         .collect()
 }
 
-fn press(ui: &AppWindow, key: Key) {
+pub(crate) fn press(ui: &AppWindow, key: Key) {
     ui.window().dispatch_event(WindowEvent::KeyPressed { text: key.into() });
     ui.window().dispatch_event(WindowEvent::KeyReleased { text: key.into() });
 }
 
 /// Whether an element with this accessible role and label is in the window now.
-fn shown(ui: &AppWindow, role: AccessibleRole, label: &str) -> bool {
+pub(crate) fn shown(ui: &AppWindow, role: AccessibleRole, label: &str) -> bool {
     ElementHandle::find_by_accessible_label(ui, label).any(|e| e.accessible_role() == Some(role))
 }
 
@@ -148,7 +148,7 @@ fn esc_on_an_editor_asks_hv_core_and_a_draft_is_kept_until_it_is_discarded() {
     assert_eq!(ui.global::<Dialogs>().get_open(), "");
 }
 
-fn element(ui: &AppWindow, role: AccessibleRole, label: &str) -> ElementHandle {
+pub(crate) fn element(ui: &AppWindow, role: AccessibleRole, label: &str) -> ElementHandle {
     ElementHandle::find_by_accessible_label(ui, label)
         .find(|e| e.accessible_role() == Some(role))
         .unwrap_or_else(|| panic!("no {role:?} {label:?}"))
@@ -375,7 +375,7 @@ fn middle(e: &ElementHandle) -> f32 {
     e.absolute_position().y + e.size().height / 2.0
 }
 
-fn labelled(ui: &AppWindow, role: AccessibleRole, label: &str) -> ElementHandle {
+pub(crate) fn labelled(ui: &AppWindow, role: AccessibleRole, label: &str) -> ElementHandle {
     ElementHandle::find_by_accessible_label(ui, label).find(|e| e.accessible_role() == Some(role)).unwrap_or_else(|| panic!("no {role:?} {label}"))
 }
 
@@ -1261,16 +1261,16 @@ fn a_comparison_is_narrowed_opened_and_followed_through_hv_core() {
     assert_eq!((mail.tab, ui.global::<crate::Nav>().get_page()), (Some(TabId(2)), PageId::Compare.index()));
 }
 
-fn show_preset(ui: &AppWindow, page: &str, state: &str) {
+pub(crate) fn show_preset(ui: &AppWindow, page: &str, state: &str) {
     crate::state::with(|st| assert!(crate::dev::apply_preset(ui, st, page, state), "no preset {page}:{state}"));
     pass(20);
 }
 
-fn pass(ms: u64) {
+pub(crate) fn pass(ms: u64) {
     i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(ms));
 }
 
-fn key(ui: &AppWindow, text: &str) {
+pub(crate) fn key(ui: &AppWindow, text: &str) {
     ui.window().dispatch_event(WindowEvent::KeyPressed { text: text.into() });
     ui.window().dispatch_event(WindowEvent::KeyReleased { text: text.into() });
 }
@@ -1362,7 +1362,7 @@ fn the_toast_says_how_much_was_copied_and_offers_the_prompt_when_it_was_not() {
         (e.size().height, e.absolute_position().y + e.size().height, ui.window().size().to_logical(ui.window().scale_factor()).height)
     };
     let (high, bottom, window) = shape();
-    assert!(high > 60.0 && high < 200.0 && bottom <= window && bottom > window - 40.0, "{high} px high, down to {bottom} of {window}");
+    assert!(high > 60.0 && high < 200.0 && bottom <= window - 26.0 && bottom > window - 66.0, "{high} px high, down to {bottom} of {window}");
     // The limit left some out: it says so, and stays until it is dismissed.
     let t = say(9, 12);
     assert!(t.len() == 1 && t[0].severity == "caution" && t[0].title.contains("9 of 12") && t[0].message.contains("32,000"), "{t:?}");
@@ -1577,7 +1577,7 @@ fn a_line_of_a_table_has_the_menu_of_what_it_shows() {
 }
 
 /// Press and release a mouse button in the middle of `e`.
-fn click(ui: &AppWindow, e: &ElementHandle, button: slint::platform::PointerEventButton) {
+pub(crate) fn click(ui: &AppWindow, e: &ElementHandle, button: slint::platform::PointerEventButton) {
     let (p, s) = (e.absolute_position(), e.size());
     let position = slint::LogicalPosition::new(p.x + s.width / 2.0, p.y + s.height / 2.0);
     ui.window().dispatch_event(WindowEvent::PointerMoved { position });
@@ -1586,7 +1586,7 @@ fn click(ui: &AppWindow, e: &ElementHandle, button: slint::platform::PointerEven
 }
 
 /// A key with Ctrl, and Shift.
-fn chord(ui: &AppWindow, key: &str, shift: bool) {
+pub(crate) fn chord(ui: &AppWindow, key: &str, shift: bool) {
     let held = |k: Key, down: bool| {
         let text = k.into();
         ui.window().dispatch_event(if down { WindowEvent::KeyPressed { text } } else { WindowEvent::KeyReleased { text } });
@@ -1607,7 +1607,7 @@ fn wait() {
     i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(50));
 }
 
-fn strip(ui: &AppWindow, tabs: Vec<Tab>, active: u64) {
+pub(crate) fn strip(ui: &AppWindow, tabs: Vec<Tab>, active: u64) {
     crate::app::handle(ui, Out::Tabs { tabs, active: Some(TabId(active)) });
     wait();
 }
@@ -1966,7 +1966,7 @@ fn restarting_loses_nothing_and_a_program_that_does_not_start_keeps_the_window()
 fn a_page_title_stands_at_the_same_place_on_every_page() {
     let (_sb, ui, _rx) = window();
     for w in [480.0, 1024.0, 1700.0] {
-        ui.window().set_size(slint::LogicalSize::new(w, 900.0));
+        ui.window().set_size(slint::LogicalSize::new(w, 1100.0));
         let mut at = Vec::new();
         for (page, title) in [("harness", "Harness"), ("maps", "Maps"), ("operations", "Operations"), ("skills", "Skills"), ("settings", "Settings"), ("about", "About"), ("compare", "Compare"), ("tools", "Tools")] {
             crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, page, "normal")));

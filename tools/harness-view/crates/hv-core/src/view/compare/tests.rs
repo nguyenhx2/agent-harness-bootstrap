@@ -211,7 +211,7 @@ fn the_detail_says_what_only_each_side_has_and_waits_for_the_files_of_its_own_ro
     assert!(v.detail.unwrap().lines.is_empty(), "the text of another row is shown");
     let d = t.give(Msg::Texts { key: content, texts: Ok(texts) }).detail.unwrap();
     assert!(d.files.is_none());
-    assert!(d.lines.iter().any(|l| l.kind == DiffKind::Added && l.text == "One more line."));
+    assert!((0..d.lines.len()).any(|i| d.lines.mark(i) == Mark::Added && d.lines.line(i) == "One more line."));
 }
 
 #[test]

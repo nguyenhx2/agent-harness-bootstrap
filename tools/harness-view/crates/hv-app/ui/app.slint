@@ -11,6 +11,9 @@ import { Toast, Echo, EchoLayer } from "common/toast.slint";
 import { InfoBar } from "common/infobar.slint";
 import { TabsState, TabStrip, FolderBar } from "tabs.slint";
 import { NavList, NavMenu } from "nav.slint";
+import { StatusBar, StatusState } from "statusbar.slint";
+import { Code, CodeMeasure } from "parts/code.slint";
+import { ThemePicker } from "parts/themepicker.slint";
 import { Product, Nav, Repo, Selection, Dialogs, Toasts, UpdateNews, WindowSize, DataFolder } from "globals.slint";
 
 import { HarnessPage, HarnessState } from "pages/harness.slint";
@@ -51,7 +54,7 @@ export { Theme, Motion, InputMode, Nav, Repo, Selection, Dialogs, Toasts, Update
 export { HarnessState, AssessState, PlanState, MapsState, ActivityState, OperationsState, SkillsState, SettingsState, AboutState, CompareState, ToolsState, ToolChangeState }
 export { SettingsGeneralState, SettingsUpdatesState, SettingsActivityState, SettingsSkillsState, DetailState, EditorState }
 export { GraphFit, GraphFrame, GraphLook }
-export { TabsState, Menus, Actions, Echo }
+export { TabsState, Menus, Actions, Echo, StatusState, Code }
 export { RepoDialogState, ConfirmDialogState, Pick }
 export { UpdateDialogState, OpPlanDialogState, OpRunDialogState, PromptDialogState }
 
@@ -83,6 +86,7 @@ export component AppWindow inherits Window {
         WindowSize.height = root.height;
         Palette.color-scheme = theme == "dark" ? ColorScheme.dark : theme == "light" ? ColorScheme.light : ColorScheme.unknown;
         shell.focus();
+        Code.dark(Theme.dark);
     }
 
     property <bool> wide: root.width >= Theme.wide-from;
@@ -95,6 +99,16 @@ export component AppWindow inherits Window {
         if (root.dialog == "") {
             shell.focus();
         }
+    }
+    property <bool> picking: Code.picking;
+    changed picking => {
+        if (!root.picking && root.dialog == "") {
+            shell.focus();
+        }
+    }
+    property <bool> is-dark: Theme.dark;
+    changed is-dark => {
+        Code.dark(root.is-dark);
     }
     property <int> page: Nav.page;
     changed page => {
@@ -110,7 +124,7 @@ export component AppWindow inherits Window {
         x: 0;
         y: 0;
         width: root.width;
-        height: root.height;
+        height: root.height - Theme.status-height;
         focus-on-click: false;
         focus-on-tab-navigation: false;
         key-pressed(e) => {
@@ -185,6 +199,12 @@ export component AppWindow inherits Window {
             }
         }
     }
+    // Beside the layout, not in it: nothing it says lays a page out again.
+    StatusBar {
+        x: 0;
+        y: root.height - self.height;
+        width: root.width;
+    }
     NavMenu {
         width: 100%;
         height: 100%;
@@ -206,7 +226,7 @@ export component AppWindow inherits Window {
     // Toasts, newest at the bottom right.
     VerticalLayout {
         x: root.width - self.width - 16px;
-        y: root.height - self.height - 16px;
+        y: root.height - Theme.status-height - self.height - 16px;
         width: min(420px, root.width - 32px);
         // Its own: without one it is as high as the window, and so is the toast in it.
         height: self.preferred-height;
@@ -221,6 +241,8 @@ export component AppWindow inherits Window {
 
     EchoLayer { }
     MenuLayer { }
+    if Code.picking: ThemePicker { width: 100%; height: 100%; }
+    CodeMeasure { }
     // Last, so the tooltip is drawn over everything and kept inside the window.
     TipLayer { }
 }

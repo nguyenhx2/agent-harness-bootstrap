@@ -170,11 +170,15 @@ msgstr ""
 msgid "A linked folder; Harness View does not write through links."
 msgstr ""
 
+#: crates/hv-app/ui/statusbar.slint:203
+msgid "A new version is installed and waits for a restart. Opens About."
+msgstr ""
+
 #: crates/hv-core/src/view/key.rs:68
 msgid "A part of the source code, from the code graph"
 msgstr ""
 
-#: crates/hv-app/ui/settings/general.slint:82
+#: crates/hv-app/ui/settings/general.slint:105
 msgid "A portable copy keeps its data beside the app and writes nothing to your user folder."
 msgstr ""
 
@@ -230,7 +234,7 @@ msgstr ""
 msgid "A tool loses its last copy"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:490
+#: crates/hv-core/src/view/editors.rs:494
 msgid "A tool of the MCP server {}."
 msgstr ""
 
@@ -242,7 +246,7 @@ msgstr ""
 msgid "About"
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:168
+#: crates/hv-core/src/view/plan.rs:169
 msgid "Active"
 msgstr ""
 
@@ -260,6 +264,10 @@ msgstr ""
 
 #: crates/hv-app/ui/pages/activity.slint:306
 msgid "Activity is on, and no Claude Code session of this folder was found. Start one in this folder: it shows here by itself, with its agents, tokens and hook verdicts."
+msgstr ""
+
+#: crates/hv-core/src/view/status.rs:97
+msgid "Activity off"
 msgstr ""
 
 #: crates/hv-app/ui/settings/activity.slint:53
@@ -282,7 +290,7 @@ msgstr ""
 msgid "Added"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:622
+#: crates/hv-core/src/view/editors.rs:627
 msgid "Added or changed here"
 msgstr ""
 
@@ -290,7 +298,7 @@ msgstr ""
 msgid "Added to this harness: {}"
 msgstr ""
 
-#: crates/hv-app/ui/parts/editors.slint:157
+#: crates/hv-app/ui/parts/code.slint:250
 msgid "Added: "
 msgstr ""
 
@@ -302,11 +310,11 @@ msgstr ""
 msgid "Adds a dependency relationship between two tracked tasks."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:806
+#: crates/hv-core/src/view/editors.rs:811
 msgid "Adds the model {} to {}."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:805
+#: crates/hv-core/src/view/editors.rs:810
 msgid "Adds the tool {} to {}."
 msgstr ""
 
@@ -318,7 +326,7 @@ msgstr ""
 msgid "After a tool was used"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:1017
+#: crates/hv-core/src/view/editors.rs:1022
 msgid "Agent {}"
 msgstr ""
 
@@ -362,7 +370,7 @@ msgstr ""
 msgid "All runs"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:489
+#: crates/hv-core/src/view/editors.rs:493
 msgid "All tools of the MCP server {}."
 msgstr ""
 
@@ -422,6 +430,10 @@ msgstr ""
 msgid "An edit in {} is not saved. Save it or discard it, then close the window."
 msgstr ""
 
+#: crates/hv-app/ui/parts/markdown.slint:166
+msgid "An empty block."
+msgstr ""
+
 #: crates/hv-core/src/view/key.rs:67
 msgid "An installed skill"
 msgstr ""
@@ -434,11 +446,11 @@ msgstr ""
 msgid "An older copy can be the one that is used. The newest is {}."
 msgstr ""
 
-#: crates/hv-app/src/worker.rs:672
+#: crates/hv-app/src/worker.rs:679
 msgid "An operation"
 msgstr ""
 
-#: crates/hv-core/src/view/about.rs:278
+#: crates/hv-core/src/view/about.rs:283
 msgid "An operation is running. Install when it has finished."
 msgstr ""
 
@@ -498,6 +510,10 @@ msgstr ""
 msgid "Arrow keys"
 msgstr ""
 
+#: crates/hv-app/ui/parts/detail.slint:327
+msgid "As in the file"
+msgstr ""
+
 #: crates/hv-core/src/view/activity.rs:268
 msgid "Asked"
 msgstr ""
@@ -506,7 +522,7 @@ msgstr ""
 msgid "Asked for"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:454
+#: crates/hv-core/src/view/editors.rs:458
 msgid "Asking and sharing"
 msgstr ""
 
@@ -530,7 +546,7 @@ msgstr ""
 msgid "Assessing the harness..."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:763
+#: crates/hv-core/src/view/editors.rs:768
 msgid "At most {} characters."
 msgstr ""
 
@@ -558,11 +574,11 @@ msgstr ""
 msgid "B was read and does not have it."
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:298
+#: crates/hv-app/ui/parts/detail.slint:305
 msgid "Back"
 msgstr ""
 
-#: crates/hv-app/ui/parts/editors.slint:207
+#: crates/hv-app/ui/parts/editors.slint:167
 msgid "Back to the agent"
 msgstr ""
 
@@ -570,7 +586,7 @@ msgstr ""
 msgid "Back to the graph"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:563
+#: crates/hv-app/ui/graph/canvas.slint:567
 msgid "Back to the left"
 msgstr ""
 
@@ -578,7 +594,7 @@ msgstr ""
 msgid "Back to the list"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:299
+#: crates/hv-app/ui/parts/detail.slint:306
 msgid "Back to the node's own file"
 msgstr ""
 
@@ -590,7 +606,7 @@ msgstr ""
 msgid "Back to the tools"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:577
+#: crates/hv-app/ui/graph/canvas.slint:581
 msgid "Back to the top"
 msgstr ""
 
@@ -658,7 +674,7 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:172
+#: crates/hv-core/src/view/plan.rs:173
 msgid "Canceled"
 msgstr ""
 
@@ -754,7 +770,7 @@ msgstr ""
 msgid "Changes"
 msgstr ""
 
-#: crates/hv-app/ui/parts/editors.slint:182
+#: crates/hv-app/ui/parts/editors.slint:142
 msgid "Changes in {}: +{} -{}"
 msgstr ""
 
@@ -766,7 +782,7 @@ msgstr ""
 msgid "Changes the cells of a Jupyter notebook."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:804
+#: crates/hv-core/src/view/editors.rs:809
 msgid "Changes the model {} of {}."
 msgstr ""
 
@@ -774,7 +790,7 @@ msgstr ""
 msgid "Changes the status, dependencies or details of a task, or deletes it."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:803
+#: crates/hv-core/src/view/editors.rs:808
 msgid "Changes the tool {} of {}."
 msgstr ""
 
@@ -806,7 +822,7 @@ msgstr ""
 msgid "Check the task board"
 msgstr ""
 
-#: crates/hv-core/src/view/about.rs:262
+#: crates/hv-core/src/view/about.rs:267
 msgid "Checking for updates..."
 msgstr ""
 
@@ -830,11 +846,11 @@ msgstr ""
 msgid "Choose another folder on this computer"
 msgstr ""
 
-#: crates/hv-app/src/pages/compare.rs:69
+#: crates/hv-app/src/pages/compare.rs:66
 msgid "Choose folder A"
 msgstr ""
 
-#: crates/hv-app/src/pages/compare.rs:69
+#: crates/hv-app/src/pages/compare.rs:66
 msgid "Choose folder B"
 msgstr ""
 
@@ -954,8 +970,16 @@ msgstr ""
 msgid "Closes a sub-agent (and open descendants) that is no longer needed."
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:136
+#: crates/hv-app/ui/parts/markdown.slint:165
+msgid "Code"
+msgstr ""
+
+#: crates/hv-core/src/view/maps.rs:140
 msgid "Code graph"
+msgstr ""
+
+#: crates/hv-app/ui/parts/markdown.slint:165
+msgid "Code, {}"
 msgstr ""
 
 #: crates/hv-core/src/view/tools.rs:162
@@ -988,6 +1012,10 @@ msgstr ""
 
 #: crates/hv-core/src/view/compare/words.rs:14
 msgid "Commands"
+msgstr ""
+
+#: crates/hv-app/ui/parts/markdown.slint:209
+msgid "Comment: {}"
 msgstr ""
 
 #: crates/hv-core/src/view/activity.rs:368
@@ -1034,7 +1062,7 @@ msgstr ""
 msgid "Confirmation phrase"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:281
+#: crates/hv-app/ui/parts/detail.slint:288
 msgid "Connections ({})"
 msgstr ""
 
@@ -1192,11 +1220,11 @@ msgstr ""
 msgid "Cut"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:599
+#: crates/hv-core/src/view/harness.rs:604
 msgid "DRIFT"
 msgstr ""
 
-#: crates/hv-core/src/view/settings.rs:74
+#: crates/hv-core/src/view/settings.rs:78
 msgid "Dark"
 msgstr ""
 
@@ -1204,7 +1232,7 @@ msgstr ""
 msgid "Dark red: this hook can stop the action"
 msgstr ""
 
-#: crates/hv-app/ui/settings/general.slint:94
+#: crates/hv-app/ui/settings/general.slint:117
 msgid "Data folder"
 msgstr ""
 
@@ -1212,7 +1240,7 @@ msgstr ""
 msgid "Decision"
 msgstr ""
 
-#: crates/hv-core/src/view/settings.rs:76
+#: crates/hv-core/src/view/settings.rs:80
 msgid "Default (GPU)"
 msgstr ""
 
@@ -1276,7 +1304,7 @@ msgstr ""
 msgid "Differences"
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:393
+#: crates/hv-core/src/view/plan.rs:394
 msgid "Differs from its file"
 msgstr ""
 
@@ -1284,15 +1312,15 @@ msgstr ""
 msgid "Differs from its source"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:244
+#: crates/hv-app/ui/parts/detail.slint:251
 msgid "Disable"
 msgstr ""
 
-#: crates/hv-app/src/pages/editors.rs:367
+#: crates/hv-app/src/pages/editors.rs:363
 msgid "Disable {}?"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:214
+#: crates/hv-app/ui/parts/detail.slint:221
 msgid "Disabled: parked in .claude/disabled/, not loaded by any tool."
 msgstr ""
 
@@ -1312,7 +1340,7 @@ msgstr ""
 msgid "Dispatch name"
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:137
+#: crates/hv-core/src/view/maps.rs:141
 msgid "Docs graph"
 msgstr ""
 
@@ -1344,7 +1372,7 @@ msgstr ""
 msgid "Downloading and verifying {}..."
 msgstr ""
 
-#: crates/hv-core/src/view/about.rs:291
+#: crates/hv-core/src/view/about.rs:296
 msgid "Downloading version {}..."
 msgstr ""
 
@@ -1388,11 +1416,11 @@ msgstr ""
 msgid "Each skill under .claude/skills/ is well formed and wired into the harness."
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:230
+#: crates/hv-app/ui/parts/detail.slint:237
 msgid "Edit agent"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:236
+#: crates/hv-app/ui/parts/detail.slint:243
 msgid "Edit file"
 msgstr ""
 
@@ -1400,7 +1428,7 @@ msgstr ""
 msgid "Edit models and tools"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:224
+#: crates/hv-app/ui/parts/detail.slint:231
 msgid "Edit steps"
 msgstr ""
 
@@ -1408,11 +1436,11 @@ msgstr ""
 msgid "Edit the step's text"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:237
+#: crates/hv-app/ui/parts/detail.slint:244
 msgid "Edit this instruction file, with the change shown before it is saved"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:1082
+#: crates/hv-core/src/view/editors.rs:1087
 msgid "Edit {}"
 msgstr ""
 
@@ -1440,11 +1468,11 @@ msgstr ""
 msgid "Empty: the file keeps the description it has."
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:244
+#: crates/hv-app/ui/parts/detail.slint:251
 msgid "Enable"
 msgstr ""
 
-#: crates/hv-app/src/pages/editors.rs:367
+#: crates/hv-app/src/pages/editors.rs:363
 msgid "Enable {}?"
 msgstr ""
 
@@ -1532,7 +1560,7 @@ msgstr ""
 msgid "Expand all: show every node of every type"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:258
+#: crates/hv-app/ui/parts/detail.slint:265
 msgid "Facts"
 msgstr ""
 
@@ -1572,7 +1600,7 @@ msgstr ""
 msgid "Files are missing"
 msgstr ""
 
-#: crates/hv-app/src/pages/editors.rs:383
+#: crates/hv-app/src/pages/editors.rs:379
 msgid "Files it changes"
 msgstr ""
 
@@ -1656,7 +1684,7 @@ msgstr ""
 msgid "Folder B"
 msgstr ""
 
-#: crates/hv-app/src/worker.rs:715
+#: crates/hv-app/src/worker.rs:722
 msgid "Folders left open: {}. An operation runs there, or an edit is not saved."
 msgstr ""
 
@@ -1666,6 +1694,14 @@ msgstr ""
 
 #: crates/hv-app/ui/common/toast.slint:227
 msgid "For 1 hour"
+msgstr ""
+
+#: crates/hv-app/ui/settings/general.slint:82
+msgid "For the dark look"
+msgstr ""
+
+#: crates/hv-app/ui/settings/general.slint:76
+msgid "For the light look"
 msgstr ""
 
 #: crates/hv-app/ui/settings/activity.slint:35
@@ -1680,19 +1716,31 @@ msgstr ""
 msgid "Forbidden tools"
 msgstr ""
 
+#: crates/hv-app/ui/parts/detail.slint:327
+msgid "Format"
+msgstr ""
+
+#: crates/hv-app/ui/parts/detail.slint:318
+msgid "Formatted"
+msgstr ""
+
 #: crates/hv-app/ui/graph/toolbar.slint:270
 msgid "Free"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:26
+#: crates/hv-app/ui/dialogs/reference.slint:27
 msgid "From"
+msgstr ""
+
+#: crates/hv-app/ui/parts/frontmatter.slint:84
+msgid "Front matter"
 msgstr ""
 
 #: crates/hv-core/src/view/compare/words.rs:13
 msgid "Gates"
 msgstr ""
 
-#: crates/hv-app/ui/settings/general.slint:30
+#: crates/hv-app/ui/settings/general.slint:32
 msgid "General"
 msgstr ""
 
@@ -1708,7 +1756,7 @@ msgstr ""
 msgid "GitHub is limiting requests for now. Try again later."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:1117
+#: crates/hv-core/src/view/editors.rs:1122
 msgid "Give the entry an id first."
 msgstr ""
 
@@ -1732,7 +1780,7 @@ msgstr ""
 msgid "Got the output of a background task until Claude Code 2.1.277 removed it; Read opens the output file instead."
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:160
+#: crates/hv-app/ui/graph/canvas.slint:166
 msgid "Graph"
 msgstr ""
 
@@ -1744,7 +1792,7 @@ msgstr ""
 msgid "Grey and struck through: switched off"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:107
+#: crates/hv-app/ui/dialogs/reference.slint:108
 msgid "Group"
 msgstr ""
 
@@ -1760,7 +1808,7 @@ msgstr ""
 msgid "Group by folder"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:23
+#: crates/hv-app/ui/dialogs/reference.slint:24
 msgid "Group by kind"
 msgstr ""
 
@@ -1788,7 +1836,7 @@ msgstr ""
 msgid "Guards"
 msgstr ""
 
-#: crates/hv-core/src/view/about.rs:224
+#: crates/hv-core/src/view/about.rs:229
 msgid "HARNESS_VIEW_NO_UPDATE is set, so this copy never checks."
 msgstr ""
 
@@ -1800,15 +1848,15 @@ msgstr ""
 msgid "Harness View did not start again, so this window stays open: {}"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:491
+#: crates/hv-core/src/view/editors.rs:495
 msgid "Harness View does not know this tool."
 msgstr ""
 
-#: crates/hv-core/src/view/about.rs:266
+#: crates/hv-core/src/view/about.rs:271
 msgid "Harness View is up to date."
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:138
+#: crates/hv-core/src/view/maps.rs:142
 msgid "Harness graph file"
 msgstr ""
 
@@ -1860,7 +1908,7 @@ msgstr ""
 msgid "Hooks"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:322
+#: crates/hv-core/src/view/harness.rs:327
 msgid "Hooks and settings"
 msgstr ""
 
@@ -1880,11 +1928,11 @@ msgstr ""
 msgid "How the score is computed"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:447
+#: crates/hv-core/src/view/harness.rs:452
 msgid "Human"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:27
+#: crates/hv-app/ui/dialogs/reference.slint:28
 msgid "Id"
 msgstr ""
 
@@ -1948,7 +1996,7 @@ msgstr ""
 msgid "Instruction files"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:317
+#: crates/hv-core/src/view/harness.rs:322
 msgid "Instructions"
 msgstr ""
 
@@ -2036,7 +2084,7 @@ msgstr ""
 msgid "It is not installed there yet."
 msgstr ""
 
-#: crates/hv-app/src/pages/editors.rs:371
+#: crates/hv-app/src/pages/editors.rs:367
 msgid "It is parked in .claude/disabled/ and recorded in disabled.json, so enabling it restores it exactly."
 msgstr ""
 
@@ -2060,7 +2108,7 @@ msgstr ""
 msgid "It may hold changes of your own: that could not be checked. {}"
 msgstr ""
 
-#: crates/hv-app/src/pages/editors.rs:369
+#: crates/hv-app/src/pages/editors.rs:365
 msgid "It moves back where it was, and a hook's registration returns to settings.json."
 msgstr ""
 
@@ -2100,7 +2148,7 @@ msgstr ""
 msgid "Keep editing"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:74
+#: crates/hv-app/ui/dialogs/reference.slint:75
 msgid "Keep it"
 msgstr ""
 
@@ -2112,15 +2160,15 @@ msgstr ""
 msgid "Key: what the colours, badges and lines mean"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:154
+#: crates/hv-app/ui/dialogs/reference.slint:155
 msgid "Kind"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:588
+#: crates/hv-core/src/view/harness.rs:593
 msgid "LIB"
 msgstr ""
 
-#: crates/hv-app/ui/settings/general.slint:39
+#: crates/hv-app/ui/settings/general.slint:41
 msgid "Language"
 msgstr ""
 
@@ -2156,7 +2204,7 @@ msgstr ""
 msgid "Licences and credits"
 msgstr ""
 
-#: crates/hv-core/src/view/settings.rs:74
+#: crates/hv-core/src/view/settings.rs:78
 msgid "Light"
 msgstr ""
 
@@ -2164,7 +2212,11 @@ msgstr ""
 msgid "Light its links"
 msgstr ""
 
-#: crates/hv-app/ui/settings/general.slint:54
+#: crates/hv-core/src/view/about.rs:190
+msgid "Light+, Dark+ and Monokai by Microsoft and Colorsublime, GitHub by Primer, Solarized by Ethan Schoonover, Dracula by Dracula Theme, Nord by Sven Greb, One Dark by Binaryify. Their colours, as published."
+msgstr ""
+
+#: crates/hv-app/ui/settings/general.slint:56
 msgid "Light, dark, or the same as the system."
 msgstr ""
 
@@ -2174,6 +2226,10 @@ msgstr ""
 
 #: crates/hv-app/ui/pages/tools.slint:272
 msgid "Limits"
+msgstr ""
+
+#: crates/hv-app/ui/parts/themepicker.slint:223
+msgid "Line numbers"
 msgstr ""
 
 #: crates/hv-core/src/view/key.rs:194
@@ -2320,7 +2376,7 @@ msgstr ""
 msgid "Marks the current task as complete."
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:406
+#: crates/hv-core/src/view/plan.rs:409
 msgid "Master plan"
 msgstr ""
 
@@ -2352,7 +2408,7 @@ msgstr ""
 msgid "Menu of {}"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:448
+#: crates/hv-core/src/view/harness.rs:453
 msgid "Merge request"
 msgstr ""
 
@@ -2360,23 +2416,23 @@ msgstr ""
 msgid "Mind map"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:27
+#: crates/hv-app/ui/dialogs/reference.slint:28
 msgid "Model"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:78
+#: crates/hv-app/ui/dialogs/reference.slint:79
 msgid "Model id"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:231
+#: crates/hv-app/ui/parts/detail.slint:238
 msgid "Model, effort, tools and description of this agent"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:21
+#: crates/hv-app/ui/dialogs/reference.slint:22
 msgid "Models"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:1055
+#: crates/hv-core/src/view/editors.rs:1060
 msgid "Models and tools"
 msgstr ""
 
@@ -2384,15 +2440,15 @@ msgstr ""
 msgid "Module edges from the source, written to the code map and its state file."
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:324
+#: crates/hv-core/src/view/harness.rs:329
 msgid "Modules"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:584
+#: crates/hv-app/ui/graph/canvas.slint:588
 msgid "More below"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:570
+#: crates/hv-app/ui/graph/canvas.slint:574
 msgid "More to the right"
 msgstr ""
 
@@ -2408,7 +2464,7 @@ msgstr ""
 msgid "Move down"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:245
+#: crates/hv-app/ui/parts/detail.slint:252
 msgid "Move it back from .claude/disabled/ and restore its registration"
 msgstr ""
 
@@ -2457,7 +2513,7 @@ msgstr ""
 msgid "Name"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:88
+#: crates/hv-app/ui/dialogs/reference.slint:89
 msgid "Name shown"
 msgstr ""
 
@@ -2489,7 +2545,7 @@ msgstr ""
 msgid "New"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:63
+#: crates/hv-app/ui/dialogs/reference.slint:64
 msgid "New model"
 msgstr ""
 
@@ -2497,7 +2553,7 @@ msgstr ""
 msgid "New step"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:63
+#: crates/hv-app/ui/dialogs/reference.slint:64
 msgid "New tool"
 msgstr ""
 
@@ -2537,7 +2593,7 @@ msgstr ""
 msgid "No answer came for this copy. Try it again to see what is there now."
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:203
+#: crates/hv-app/ui/dialogs/reference.slint:207
 msgid "No change yet."
 msgstr ""
 
@@ -2549,11 +2605,11 @@ msgstr ""
 msgid "No comparison"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:1126
+#: crates/hv-core/src/view/editors.rs:1131
 msgid "No editor is open."
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:259
+#: crates/hv-core/src/view/plan.rs:260
 msgid "No file of this task was found in docs/tasks, so there is only what the plan says."
 msgstr ""
 
@@ -2609,7 +2665,7 @@ msgstr ""
 msgid "No release is published yet."
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:173
+#: crates/hv-core/src/view/plan.rs:174
 msgid "No status"
 msgstr ""
 
@@ -2625,8 +2681,16 @@ msgstr ""
 msgid "No tool was added to this harness yet."
 msgstr ""
 
+#: crates/hv-core/src/view/status.rs:92
+msgid "Nodes of the harness: {}. Links between them: {}. Opens Harness."
+msgstr ""
+
 #: crates/hv-app/ui/graph/toolbar.slint:342
 msgid "Nodes stay where you drag them, and nothing moves by itself"
+msgstr ""
+
+#: crates/hv-core/src/view/status.rs:92
+msgid "Nodes {}, links {}"
 msgstr ""
 
 #: crates/hv-core/src/view/key.rs:168
@@ -2661,7 +2725,7 @@ msgstr ""
 msgid "Not changed"
 msgstr ""
 
-#: crates/hv-core/src/view/about.rs:229
+#: crates/hv-core/src/view/about.rs:234
 msgid "Not checked yet."
 msgstr ""
 
@@ -2713,7 +2777,7 @@ msgstr ""
 msgid "Not ready to run"
 msgstr ""
 
-#: crates/hv-app/ui/parts/editors.slint:168
+#: crates/hv-app/ui/parts/editors.slint:128
 msgid "Not saved"
 msgstr ""
 
@@ -2741,7 +2805,7 @@ msgstr ""
 msgid "Not written"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:96
+#: crates/hv-app/ui/dialogs/reference.slint:97
 msgid "Note"
 msgstr ""
 
@@ -2749,7 +2813,7 @@ msgstr ""
 msgid "Nothing blocks a call of {}"
 msgstr ""
 
-#: crates/hv-app/ui/app.slint:147
+#: crates/hv-app/ui/app.slint:161
 msgid "Nothing can be saved"
 msgstr ""
 
@@ -2801,11 +2865,11 @@ msgstr ""
 msgid "Nothing there"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:1098
+#: crates/hv-core/src/view/editors.rs:1103
 msgid "Nothing to save: the file would not change."
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:183
+#: crates/hv-app/ui/parts/detail.slint:187
 msgid "Nothing to show"
 msgstr ""
 
@@ -2849,7 +2913,7 @@ msgstr ""
 msgid "Nothing: it only reads."
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:581
+#: crates/hv-core/src/view/harness.rs:586
 msgid "OFF"
 msgstr ""
 
@@ -2909,7 +2973,7 @@ msgstr ""
 msgid "Only in B"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:765
+#: crates/hv-core/src/view/editors.rs:770
 msgid "Only letters, digits, dash, underscore, dot and colon."
 msgstr ""
 
@@ -2941,19 +3005,19 @@ msgstr ""
 msgid "Open a folder to see its activity."
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:419
+#: crates/hv-core/src/view/maps.rs:433
 msgid "Open a folder to see its code and docs maps."
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:1236
+#: crates/hv-core/src/view/harness.rs:1259
 msgid "Open a folder to see its harness as a graph."
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:448
+#: crates/hv-core/src/view/plan.rs:451
 msgid "Open a folder to see its master plan."
 msgstr ""
 
-#: crates/hv-core/src/view/detail.rs:332
+#: crates/hv-core/src/view/detail.rs:335
 msgid "Open a folder to see the details of its harness."
 msgstr ""
 
@@ -3021,7 +3085,7 @@ msgstr ""
 msgid "Other hooks load it; it is not registered itself."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:455
+#: crates/hv-core/src/view/editors.rs:459
 msgid "Other tools"
 msgstr ""
 
@@ -3045,11 +3109,11 @@ msgstr ""
 msgid "Page {} of {}, {} of {} match"
 msgstr ""
 
-#: crates/hv-app/ui/app.slint:131
+#: crates/hv-app/ui/app.slint:145
 msgid "Pages"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:246
+#: crates/hv-app/ui/parts/detail.slint:253
 msgid "Park it in .claude/disabled/; enabling restores it exactly"
 msgstr ""
 
@@ -3073,7 +3137,7 @@ msgstr ""
 msgid "Pauses the turn to ask the user a question and waits for their reply."
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:170
+#: crates/hv-core/src/view/plan.rs:171
 msgid "Pending"
 msgstr ""
 
@@ -3097,7 +3161,7 @@ msgstr ""
 msgid "Plan"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:450
+#: crates/hv-core/src/view/editors.rs:454
 msgid "Plan mode"
 msgstr ""
 
@@ -3105,7 +3169,7 @@ msgstr ""
 msgid "Plan the verification"
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:167
+#: crates/hv-core/src/view/plan.rs:168
 msgid "Planned"
 msgstr ""
 
@@ -3121,7 +3185,7 @@ msgstr ""
 msgid "Points to a rule or a checklist to read"
 msgstr ""
 
-#: crates/hv-app/ui/settings/general.slint:81
+#: crates/hv-app/ui/settings/general.slint:104
 msgid "Portable copy"
 msgstr ""
 
@@ -3135,6 +3199,22 @@ msgstr ""
 
 #: crates/hv-app/ui/pages/assess.slint:427
 msgid "Preview"
+msgstr ""
+
+#: crates/hv-app/ui/settings/general.slint:69
+msgid "Preview theme"
+msgstr ""
+
+#: crates/hv-app/ui/parts/themepicker.slint:163
+msgid "Preview theme for the dark look"
+msgstr ""
+
+#: crates/hv-app/ui/parts/themepicker.slint:163
+msgid "Preview theme for the light look"
+msgstr ""
+
+#: crates/hv-core/src/view/about.rs:188
+msgid "Preview themes"
 msgstr ""
 
 #: crates/hv-core/src/view/actions.rs:259
@@ -3213,12 +3293,16 @@ msgstr ""
 msgid "Python 3 was not found. Adding a tool needs it; everything else works without."
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:305
+#: crates/hv-app/ui/parts/detail.slint:312
 msgid "Raw"
 msgstr ""
 
 #: crates/hv-core/src/view/tools.rs:216
 msgid "Read as it is"
+msgstr ""
+
+#: crates/hv-core/src/view/status.rs:78
+msgid "Read at {}"
 msgstr ""
 
 #: crates/hv-app/ui/pages/compare.slint:428
@@ -3249,7 +3333,7 @@ msgstr ""
 msgid "Read under a condition"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:443
+#: crates/hv-core/src/view/editors.rs:447
 msgid "Reading"
 msgstr ""
 
@@ -3305,7 +3389,7 @@ msgstr ""
 msgid "Ready"
 msgstr ""
 
-#: crates/hv-app/src/pages/editors.rs:384
+#: crates/hv-app/src/pages/editors.rs:380
 msgid "Reason (kept in disabled.json)"
 msgstr ""
 
@@ -3365,35 +3449,35 @@ msgstr ""
 msgid "Reload"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:221
+#: crates/hv-app/ui/dialogs/reference.slint:225
 msgid "Remove"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:72
+#: crates/hv-app/ui/dialogs/reference.slint:73
 msgid "Remove {}?"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:122
+#: crates/hv-app/ui/dialogs/reference.slint:123
 msgid "Remove..."
 msgstr ""
 
-#: crates/hv-app/ui/parts/editors.slint:157
+#: crates/hv-app/ui/parts/code.slint:250
 msgid "Removed: "
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:782
+#: crates/hv-core/src/view/editors.rs:787
 msgid "Removes the model {} from {}."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:781
+#: crates/hv-core/src/view/editors.rs:786
 msgid "Removes the tool {} from {}."
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:305
+#: crates/hv-app/ui/parts/detail.slint:312
 msgid "Rendered"
 msgstr ""
 
-#: crates/hv-app/ui/settings/general.slint:67
+#: crates/hv-app/ui/settings/general.slint:90
 msgid "Renderer"
 msgstr ""
 
@@ -3405,7 +3489,7 @@ msgstr ""
 msgid "Reopen the folder closed last"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:225
+#: crates/hv-app/ui/parts/detail.slint:232
 msgid "Reorder, switch off or retitle the command's steps"
 msgstr ""
 
@@ -3509,8 +3593,12 @@ msgstr ""
 msgid "Running"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:446
+#: crates/hv-core/src/view/editors.rs:450
 msgid "Running commands"
+msgstr ""
+
+#: crates/hv-core/src/view/status.rs:73
+msgid "Running: {}. Opens Operations."
 msgstr ""
 
 #: ../../harness-bootstrap/assets/references/models-and-tools.json:PowerShell
@@ -3549,15 +3637,19 @@ msgstr ""
 msgid "SHA-256 of the file"
 msgstr ""
 
-#: crates/hv-core/src/view/settings.rs:69
+#: crates/hv-core/src/view/settings.rs:73
 msgid "Same as the system"
+msgstr ""
+
+#: crates/hv-app/ui/parts/themepicker.slint:220
+msgid "Sample"
 msgstr ""
 
 #: crates/hv-core/src/view/compare/words.rs:95
 msgid "Sandbox"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:221
+#: crates/hv-app/ui/dialogs/reference.slint:225
 msgid "Save"
 msgstr ""
 
@@ -3565,7 +3657,7 @@ msgstr ""
 msgid "Save a report with harness‑view assess ‑‑json, fix some findings, then choose the file here: the page shows the score before and now, which findings are new and which are fixed. The file is only read."
 msgstr ""
 
-#: crates/hv-app/src/worker.rs:618
+#: crates/hv-app/src/worker.rs:625
 msgid "Save or close the open editor first. The folder stays the same until then."
 msgstr ""
 
@@ -3581,7 +3673,7 @@ msgstr ""
 msgid "Schedules a prompt to run once or repeatedly within the current session."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:451
+#: crates/hv-core/src/view/editors.rs:455
 msgid "Scheduling"
 msgstr ""
 
@@ -3589,8 +3681,16 @@ msgstr ""
 msgid "Score"
 msgstr ""
 
+#: crates/hv-core/src/view/status.rs:87
+msgid "Score of the harness: {} of 100. Findings: {}. Opens Assess."
+msgstr ""
+
 #: crates/hv-app/ui/pages/compare.slint:173
 msgid "Score {}"
+msgstr ""
+
+#: crates/hv-core/src/view/status.rs:86
+msgid "Score {}, findings {}"
 msgstr ""
 
 #: crates/hv-core/src/view/compare/words.rs:19
@@ -3621,7 +3721,7 @@ msgstr ""
 msgid "Search the findings"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:22
+#: crates/hv-app/ui/dialogs/reference.slint:23
 msgid "Search the models"
 msgstr ""
 
@@ -3641,7 +3741,7 @@ msgstr ""
 msgid "Search the tasks"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:22
+#: crates/hv-app/ui/dialogs/reference.slint:23
 msgid "Search the tools"
 msgstr ""
 
@@ -3673,7 +3773,7 @@ msgstr ""
 msgid "Searches the web."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:444
+#: crates/hv-core/src/view/editors.rs:448
 msgid "Searching"
 msgstr ""
 
@@ -3681,7 +3781,7 @@ msgstr ""
 msgid "See what changed since an earlier assessment"
 msgstr ""
 
-#: crates/hv-core/src/view/detail.rs:248
+#: crates/hv-core/src/view/detail.rs:247
 msgid "Select a node in the graph to see its details here."
 msgstr ""
 
@@ -3777,15 +3877,15 @@ msgstr ""
 msgid "Settings can hold secrets, so their text is not shown here."
 msgstr ""
 
-#: crates/hv-core/src/view/settings.rs:61
+#: crates/hv-core/src/view/settings.rs:65
 msgid "Settings, caches and the log, kept beside the app. Move the whole program folder to take them along."
 msgstr ""
 
-#: crates/hv-core/src/view/settings.rs:60
+#: crates/hv-core/src/view/settings.rs:64
 msgid "Settings, caches and the log. HV_HOME is set and names this folder."
 msgstr ""
 
-#: crates/hv-core/src/view/settings.rs:62
+#: crates/hv-core/src/view/settings.rs:66
 msgid "Settings, caches and the log. Set HV_HOME to move it."
 msgstr ""
 
@@ -3797,7 +3897,7 @@ msgstr ""
 msgid "Severity"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:497
+#: crates/hv-core/src/view/editors.rs:501
 msgid "Shipped"
 msgstr ""
 
@@ -3809,7 +3909,7 @@ msgstr ""
 msgid "Show a task's words on request"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:599
+#: crates/hv-app/ui/graph/canvas.slint:603
 msgid "Show all"
 msgstr ""
 
@@ -3857,8 +3957,12 @@ msgstr ""
 msgid "Show less"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:214
+#: crates/hv-app/ui/dialogs/reference.slint:218
 msgid "Show the JSON"
+msgstr ""
+
+#: crates/hv-app/ui/parts/detail.slint:328
+msgid "Show the JSON with one entry on each line; the file stays as it is"
 msgstr ""
 
 #: crates/hv-core/src/view/actions.rs:282
@@ -3873,11 +3977,11 @@ msgstr ""
 msgid "Show the details of the selected node, or open the folded card"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:306
+#: crates/hv-app/ui/parts/detail.slint:313
 msgid "Show the file rendered"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:306
+#: crates/hv-app/ui/parts/detail.slint:313
 msgid "Show the file's text as it is"
 msgstr ""
 
@@ -3891,6 +3995,10 @@ msgstr ""
 
 #: crates/hv-app/src/toasts.rs:118
 msgid "Show the prompt"
+msgstr ""
+
+#: crates/hv-app/ui/parts/detail.slint:328
+msgid "Show the text as the file has it, with its line numbers"
 msgstr ""
 
 #: crates/hv-core/src/view/actions.rs:256
@@ -3925,12 +4033,16 @@ msgstr ""
 msgid "Snooze"
 msgstr ""
 
-#: crates/hv-core/src/view/settings.rs:76
+#: crates/hv-core/src/view/settings.rs:80
 msgid "Software (no GPU needed)"
 msgstr ""
 
-#: crates/hv-app/ui/settings/general.slint:68
+#: crates/hv-app/ui/settings/general.slint:91
 msgid "Software drawing works without a GPU driver. Takes effect the next time the app starts."
+msgstr ""
+
+#: crates/hv-app/ui/parts/themepicker.slint:17
+msgid "Some colours of this theme, such as its comments, are hard to read: their contrast is under 4.5 to 1."
 msgstr ""
 
 #: crates/hv-app/ui/pages/skills.slint:413
@@ -3981,6 +4093,10 @@ msgstr ""
 msgid "Status"
 msgstr ""
 
+#: crates/hv-app/ui/statusbar.slint:127
+msgid "Status bar"
+msgstr ""
+
 #: crates/hv-core/src/view/skills/cleanup.rs:245
 msgid "Stays"
 msgstr ""
@@ -3997,7 +4113,7 @@ msgstr ""
 msgid "Step {} text"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:907
+#: crates/hv-core/src/view/editors.rs:912
 msgid "Steps of /{}"
 msgstr ""
 
@@ -4057,7 +4173,11 @@ msgstr ""
 msgid "Switches the agent into read-only planning mode before making changes."
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:614
+#: crates/hv-core/src/view/status.rs:65
+msgid "System"
+msgstr ""
+
+#: crates/hv-core/src/view/harness.rs:619
 msgid "TIERS"
 msgstr ""
 
@@ -4075,6 +4195,10 @@ msgstr ""
 
 #: crates/hv-app/ui/dialogs/instruction.slint:27
 msgid "Text"
+msgstr ""
+
+#: crates/hv-app/ui/parts/code.slint:152
+msgid "Text of the file"
 msgstr ""
 
 #: crates/hv-core/src/view/actions.rs:570
@@ -4105,6 +4229,14 @@ msgstr ""
 msgid "The agent reviews the merge request"
 msgstr ""
 
+#: crates/hv-core/src/view/status.rs:98
+msgid "The app does not follow the work of agents in this folder. Opens Activity."
+msgstr ""
+
+#: crates/hv-core/src/view/status.rs:98
+msgid "The app follows the work of agents in this folder. Opens Activity."
+msgstr ""
+
 #: crates/hv-core/src/update/mod.rs:158
 msgid "The archive has no {}."
 msgstr ""
@@ -4131,6 +4263,10 @@ msgstr ""
 
 #: crates/hv-core/src/view/tools/add.rs:477
 msgid "The change was for {}."
+msgstr ""
+
+#: crates/hv-app/ui/settings/general.slint:70
+msgid "The colours of previewed files, one choice for each look of the window. Line numbers and wrapping are in the same list."
 msgstr ""
 
 #: crates/hv-app/ui/dialogs/op-plan.slint:64
@@ -4169,7 +4305,7 @@ msgstr ""
 msgid "The extra commands of the copy in the skills folder are not loaded: the plugin {} has the same name."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:1091
+#: crates/hv-core/src/view/editors.rs:1096
 msgid "The file changed on disk since this editor opened it. Close the editor and open it again to edit the current text."
 msgstr ""
 
@@ -4197,16 +4333,20 @@ msgstr ""
 msgid "The files that run the guards of the harness for it are not there."
 msgstr ""
 
-#: crates/hv-core/src/view/compare.rs:748
-msgid "The first {} of {} lines are shown."
-msgstr ""
-
 #: crates/hv-app/ui/pages/tools.slint:241
 msgid "The folder does not show whether this is done."
 msgstr ""
 
+#: crates/hv-core/src/view/status.rs:76
+msgid "The folder is being read."
+msgstr ""
+
 #: crates/hv-core/src/view/actions.rs:536
 msgid "The folder is not there."
+msgstr ""
+
+#: crates/hv-core/src/view/status.rs:78
+msgid "The folder was read on {}. Click to read it again."
 msgstr ""
 
 #: crates/hv-core/src/view/tools.rs:271
@@ -4257,11 +4397,11 @@ msgstr ""
 msgid "The guards run only under a condition"
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:173
+#: crates/hv-core/src/view/maps.rs:177
 msgid "The harness changed after this file was written, so the map below shows an older state. Write it again with the command below."
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:152
+#: crates/hv-core/src/view/maps.rs:156
 msgid "The harness graph has not been written to a file"
 msgstr ""
 
@@ -4293,8 +4433,12 @@ msgstr ""
 msgid "The kept original of {} is missing or damaged."
 msgstr ""
 
-#: crates/hv-app/ui/settings/general.slint:40
+#: crates/hv-app/ui/settings/general.slint:42
 msgid "The language of the window. Changes at once."
+msgstr ""
+
+#: crates/hv-core/src/view/status.rs:59
+msgid "The language of the window. Opens Settings."
 msgstr ""
 
 #: crates/hv-core/src/view/tools/add.rs:263
@@ -4317,11 +4461,11 @@ msgstr ""
 msgid "The last rebuild failed; this is the assessment from before it."
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:1280
+#: crates/hv-core/src/view/harness.rs:1304
 msgid "The last rebuild failed; this is the graph from before it."
 msgstr ""
 
-#: crates/hv-core/src/view/about.rs:268
+#: crates/hv-core/src/view/about.rs:273
 msgid "The latest release is {}."
 msgstr ""
 
@@ -4335,6 +4479,10 @@ msgstr ""
 
 #: crates/hv-core/src/view/about.rs:185
 msgid "The logos of the AI tools, from gilbarbara/logos and Wikimedia Commons, drawn as published."
+msgstr ""
+
+#: crates/hv-core/src/view/status.rs:67
+msgid "The look of the window: light, dark or as the system. Opens Settings."
 msgstr ""
 
 #: crates/hv-core/src/update/mod.rs:139
@@ -4377,7 +4525,7 @@ msgstr ""
 msgid "The pages read name no deny list in the folder for this tool. The deny list in .claude/settings.json is not carried over."
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:73
+#: crates/hv-app/ui/dialogs/reference.slint:74
 msgid "The pickers of this folder no longer offer it. Agents that name it are not changed."
 msgstr ""
 
@@ -4409,7 +4557,7 @@ msgstr ""
 msgid "The prompt could not be copied"
 msgstr ""
 
-#: crates/hv-core/src/view/about.rs:190
+#: crates/hv-core/src/view/about.rs:195
 msgid "The provider icons, by LobeHub. The marks are trademarks of their owners, who do not endorse this app."
 msgstr ""
 
@@ -4461,7 +4609,7 @@ msgstr ""
 msgid "The same version stays in {}."
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:460
+#: crates/hv-core/src/view/plan.rs:463
 msgid "The scan failed: the folder could not be read."
 msgstr ""
 
@@ -4489,7 +4637,7 @@ msgstr ""
 msgid "The selected node in the middle, its links on both sides"
 msgstr ""
 
-#: crates/hv-core/src/view/settings.rs:129
+#: crates/hv-core/src/view/settings.rs:138
 msgid "The settings could not be saved."
 msgstr ""
 
@@ -4521,6 +4669,10 @@ msgstr ""
 msgid "The text of this file cannot be shown."
 msgstr ""
 
+#: crates/hv-app/ui/statusbar.slint:174
+msgid "The theme of previewed files. Opens the list of themes."
+msgstr ""
+
 #: crates/hv-core/src/view/key.rs:138
 msgid "The tier table sends work to the agent"
 msgstr ""
@@ -4537,11 +4689,11 @@ msgstr ""
 msgid "The two files are the same by now. Read the folders again."
 msgstr ""
 
-#: crates/hv-core/src/view/about.rs:317
+#: crates/hv-core/src/view/about.rs:322
 msgid "The update check did not get through."
 msgstr ""
 
-#: crates/hv-core/src/view/about.rs:316
+#: crates/hv-core/src/view/about.rs:321
 msgid "The update was refused. Nothing was changed."
 msgstr ""
 
@@ -4549,15 +4701,19 @@ msgstr ""
 msgid "The version before this one is still running. Close it and try again."
 msgstr ""
 
-#: crates/hv-core/src/view/about.rs:306
+#: crates/hv-core/src/view/about.rs:311
 msgid "The version it replaced is kept for a rollback."
 msgstr ""
 
-#: crates/hv-app/src/main.rs:50
+#: crates/hv-app/ui/statusbar.slint:195
+msgid "The version of the app. Opens About."
+msgstr ""
+
+#: crates/hv-app/src/main.rs:53
 msgid "The window could not open: {}"
 msgstr ""
 
-#: crates/hv-app/ui/settings/general.slint:53
+#: crates/hv-app/ui/settings/general.slint:55
 msgid "Theme"
 msgstr ""
 
@@ -4565,11 +4721,15 @@ msgstr ""
 msgid "There is a newer copy in {}, but {} may read only this one. Update it instead."
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:150
+#: crates/hv-app/ui/statusbar.slint:203
+msgid "There is a newer version of the app. Opens About."
+msgstr ""
+
+#: crates/hv-core/src/view/maps.rs:154
 msgid "There is no code graph yet"
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:151
+#: crates/hv-core/src/view/maps.rs:155
 msgid "There is no docs graph yet"
 msgstr ""
 
@@ -4625,7 +4785,7 @@ msgstr ""
 msgid "This copy"
 msgstr ""
 
-#: crates/hv-core/src/view/about.rs:276
+#: crates/hv-core/src/view/about.rs:281
 msgid "This copy cannot replace its own files (a read-only folder, a package or an app bundle). Download the new version instead."
 msgstr ""
 
@@ -4637,7 +4797,11 @@ msgstr ""
 msgid "This file holds the table that sends work to a tier"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:432
+#: crates/hv-app/ui/parts/code.slint:153
+msgid "This file is empty."
+msgstr ""
+
+#: crates/hv-core/src/view/editors.rs:436
 msgid "This file is larger than the {} KB an editor opens."
 msgstr ""
 
@@ -4665,7 +4829,7 @@ msgstr ""
 msgid "This folder cannot be mapped"
 msgstr ""
 
-#: crates/hv-app/ui/app.slint:164
+#: crates/hv-app/ui/app.slint:178
 msgid "This folder cannot be read"
 msgstr ""
 
@@ -4673,7 +4837,7 @@ msgstr ""
 msgid "This folder does not have it."
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:155
+#: crates/hv-core/src/view/maps.rs:159
 msgid "This folder has neither {0} nor {1}, the script that builds it. Update the harness with Harness Bootstrap, then run the command below in this folder."
 msgstr ""
 
@@ -4681,11 +4845,11 @@ msgstr ""
 msgid "This folder has no .claude/ folder, so there is no harness to assess."
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:1249
+#: crates/hv-core/src/view/harness.rs:1272
 msgid "This folder has no .claude/ folder, so there is no harness to draw."
 msgstr ""
 
-#: crates/hv-core/src/view/detail.rs:345
+#: crates/hv-core/src/view/detail.rs:348
 msgid "This folder has no .claude/ folder, so there is no harness to show."
 msgstr ""
 
@@ -4693,15 +4857,15 @@ msgstr ""
 msgid "This folder has no .claude/ folder, so there is no harness to watch."
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:431
+#: crates/hv-core/src/view/maps.rs:445
 msgid "This folder has no .claude/ folder, so there is nothing to map."
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:361
+#: crates/hv-core/src/view/plan.rs:362
 msgid "This folder has no {}, so there is no plan to show."
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:159
+#: crates/hv-core/src/view/maps.rs:163
 msgid "This folder has no {}. Run the command below in this folder; the map appears here as soon as the file exists."
 msgstr ""
 
@@ -4729,7 +4893,7 @@ msgstr ""
 msgid "This is not a path inside the folder."
 msgstr ""
 
-#: crates/hv-app/src/pages/editors.rs:375
+#: crates/hv-app/src/pages/editors.rs:371
 msgid "This item is protected."
 msgstr ""
 
@@ -4757,7 +4921,7 @@ msgstr ""
 msgid "This touches hooks, settings.json or a guard. To go on, type:"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:24
+#: crates/hv-app/ui/dialogs/reference.slint:25
 msgid "This vendor has none yet. Fill in the form to add one."
 msgstr ""
 
@@ -4813,7 +4977,7 @@ msgstr ""
 msgid "Took"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:26
+#: crates/hv-app/ui/dialogs/reference.slint:27
 msgid "Tool"
 msgstr ""
 
@@ -4821,11 +4985,11 @@ msgstr ""
 msgid "Tool logos"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:78
+#: crates/hv-app/ui/dialogs/reference.slint:79
 msgid "Tool name"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:21
+#: crates/hv-app/ui/dialogs/reference.slint:22
 msgid "Tools"
 msgstr ""
 
@@ -4837,7 +5001,7 @@ msgstr ""
 msgid "True only while Cursor's setting \"Include Third-Party Plugins, Skills, and Other Configs\" is on. It is on by default and is not in the folder."
 msgstr ""
 
-#: crates/hv-app/ui/app.slint:166
+#: crates/hv-app/ui/app.slint:180
 msgid "Try again"
 msgstr ""
 
@@ -4906,7 +5070,7 @@ msgstr ""
 msgid "Update"
 msgstr ""
 
-#: crates/hv-core/src/view/about.rs:229
+#: crates/hv-core/src/view/about.rs:234
 msgid "Update checks are off."
 msgstr ""
 
@@ -4987,11 +5151,11 @@ msgstr ""
 msgid "Uses the skill"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:145
+#: crates/hv-app/ui/dialogs/reference.slint:146
 msgid "Vendor"
 msgstr ""
 
-#: crates/hv-core/src/view/about.rs:298
+#: crates/hv-core/src/view/about.rs:303
 msgid "Verifying and installing version {}..."
 msgstr ""
 
@@ -5003,11 +5167,11 @@ msgstr ""
 msgid "Version unknown"
 msgstr ""
 
-#: crates/hv-core/src/view/about.rs:207
+#: crates/hv-core/src/view/about.rs:212
 msgid "Version {} is available."
 msgstr ""
 
-#: crates/hv-core/src/view/about.rs:311
+#: crates/hv-core/src/view/about.rs:316
 msgid "Version {} is back in place."
 msgstr ""
 
@@ -5019,7 +5183,7 @@ msgstr ""
 msgid "Version {} is installed there, newer than this app's {}. It is left as it is."
 msgstr ""
 
-#: crates/hv-core/src/view/about.rs:304
+#: crates/hv-core/src/view/about.rs:309
 msgid "Version {} is installed."
 msgstr ""
 
@@ -5035,11 +5199,11 @@ msgstr ""
 msgid "Version {} was withdrawn"
 msgstr ""
 
-#: crates/hv-core/src/view/about.rs:235
+#: crates/hv-core/src/view/about.rs:240
 msgid "Version {} was withdrawn because of a problem."
 msgstr ""
 
-#: crates/hv-core/src/view/about.rs:209
+#: crates/hv-core/src/view/about.rs:214
 msgid "Version {} was withdrawn because of a problem. Update to {}."
 msgstr ""
 
@@ -5071,7 +5235,7 @@ msgstr ""
 msgid "Waits for one or more sub-agents to reach a final status or produce a mailbox update."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:447
+#: crates/hv-core/src/view/editors.rs:451
 msgid "Web"
 msgstr ""
 
@@ -5103,7 +5267,7 @@ msgstr ""
 msgid "What is shown here was read before that."
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/reference.slint:26
+#: crates/hv-app/ui/dialogs/reference.slint:27
 msgid "What it does"
 msgstr ""
 
@@ -5239,8 +5403,12 @@ msgstr ""
 msgid "Works with"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:452
+#: crates/hv-core/src/view/editors.rs:456
 msgid "Worktrees"
+msgstr ""
+
+#: crates/hv-app/ui/parts/themepicker.slint:228
+msgid "Wrap long lines"
 msgstr ""
 
 #: crates/hv-core/src/view/tools/add.rs:458
@@ -5284,7 +5452,7 @@ msgstr ""
 msgid "Writes/updates a structured to-do list the agent tracks for the current task."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:445
+#: crates/hv-core/src/view/editors.rs:449
 msgid "Writing"
 msgstr ""
 
@@ -5300,11 +5468,11 @@ msgstr ""
 msgid "Yes"
 msgstr ""
 
-#: crates/hv-core/src/view/settings.rs:55
+#: crates/hv-core/src/view/settings.rs:59
 msgid "Yes, but HV_HOME decides the data folder"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:316
+#: crates/hv-core/src/view/harness.rs:321
 msgid "You and the gate"
 msgstr ""
 
@@ -5380,7 +5548,7 @@ msgstr ""
 msgid "agent {}"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:809
+#: crates/hv-core/src/view/harness.rs:837
 msgid "all {0}: {1}"
 msgstr ""
 
@@ -5388,11 +5556,11 @@ msgstr ""
 msgid "always"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:520
+#: crates/hv-app/ui/graph/canvas.slint:524
 msgid "blocked"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:456
+#: crates/hv-core/src/view/harness.rs:461
 msgid "briefs"
 msgstr ""
 
@@ -5412,11 +5580,11 @@ msgstr ""
 msgid "changed after it was copied"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:425
+#: crates/hv-core/src/view/harness.rs:430
 msgid "checklist"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:457
+#: crates/hv-core/src/view/harness.rs:462
 msgid "cites"
 msgstr ""
 
@@ -5424,7 +5592,7 @@ msgstr ""
 msgid "code"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:426
+#: crates/hv-core/src/view/harness.rs:431
 msgid "command"
 msgstr ""
 
@@ -5436,7 +5604,7 @@ msgstr ""
 msgid "could not read {}: {}"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:458
+#: crates/hv-core/src/view/harness.rs:463
 msgid "delegates"
 msgstr ""
 
@@ -5448,7 +5616,7 @@ msgstr ""
 msgid "disabled"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:435
+#: crates/hv-core/src/view/harness.rs:440
 msgid "doc"
 msgstr ""
 
@@ -5456,7 +5624,7 @@ msgstr ""
 msgid "docs"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:520
+#: crates/hv-app/ui/graph/canvas.slint:524
 msgid "done"
 msgstr ""
 
@@ -5464,11 +5632,19 @@ msgstr ""
 msgid "effort {}"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:459
+#: crates/hv-app/ui/parts/frontmatter.slint:47
+msgid "empty"
+msgstr ""
+
+#: crates/hv-app/ui/parts/frontmatter.slint:56
+msgid "empty list"
+msgstr ""
+
+#: crates/hv-core/src/view/harness.rs:464
 msgid "enforces"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:460
+#: crates/hv-core/src/view/harness.rs:465
 msgid "escalates"
 msgstr ""
 
@@ -5476,19 +5652,19 @@ msgstr ""
 msgid "exit {}, {}"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:437
+#: crates/hv-core/src/view/harness.rs:442
 msgid "folder"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:428
+#: crates/hv-core/src/view/harness.rs:433
 msgid "gate"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:461
+#: crates/hv-core/src/view/harness.rs:466
 msgid "gates"
 msgstr ""
 
-#: crates/hv-app/src/main.rs:50
+#: crates/hv-app/src/main.rs:53
 msgid "harness-view scan and harness-view assess work without a window."
 msgstr ""
 
@@ -5500,15 +5676,15 @@ msgstr ""
 msgid "high"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:427
+#: crates/hv-core/src/view/harness.rs:432
 msgid "hook"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:429
+#: crates/hv-core/src/view/harness.rs:434
 msgid "human"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:462
+#: crates/hv-core/src/view/harness.rs:467
 msgid "imports"
 msgstr ""
 
@@ -5520,11 +5696,11 @@ msgstr ""
 msgid "info"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:422
+#: crates/hv-core/src/view/harness.rs:427
 msgid "instruction"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:463
+#: crates/hv-core/src/view/harness.rs:468
 msgid "invokes"
 msgstr ""
 
@@ -5548,6 +5724,10 @@ msgstr ""
 msgid "low"
 msgstr ""
 
+#: crates/hv-app/src/code.rs:326
+msgid "low contrast"
+msgstr ""
+
 #: crates/hv-app/ui/pages/assess.slint:151
 msgid "medium"
 msgstr ""
@@ -5556,11 +5736,11 @@ msgstr ""
 msgid "missing"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:433
+#: crates/hv-core/src/view/harness.rs:438
 msgid "module"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:344
+#: crates/hv-core/src/view/editors.rs:348
 msgid "move {} to {}"
 msgstr ""
 
@@ -5568,7 +5748,7 @@ msgstr ""
 msgid "n/a"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:491
+#: crates/hv-core/src/view/harness.rs:496
 msgid "names"
 msgstr ""
 
@@ -5608,7 +5788,7 @@ msgstr ""
 msgid "nothing to assess"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:400
+#: crates/hv-core/src/view/editors.rs:404
 msgid "only line endings change"
 msgstr ""
 
@@ -5624,7 +5804,7 @@ msgstr ""
 msgid "overall, out of 100"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:464
+#: crates/hv-core/src/view/harness.rs:469
 msgid "owns"
 msgstr ""
 
@@ -5648,15 +5828,15 @@ msgstr ""
 msgid "recorded in vars.json"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:465
+#: crates/hv-core/src/view/harness.rs:470
 msgid "references"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:466
+#: crates/hv-core/src/view/harness.rs:471
 msgid "refers"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:1106
+#: crates/hv-core/src/view/editors.rs:1111
 msgid "refused: the command would be empty - disable it instead"
 msgstr ""
 
@@ -5704,23 +5884,23 @@ msgstr ""
 msgid "research"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:467
+#: crates/hv-core/src/view/harness.rs:472
 msgid "reviews"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:468
+#: crates/hv-core/src/view/harness.rs:473
 msgid "routes"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:424
+#: crates/hv-core/src/view/harness.rs:429
 msgid "rule"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:519
+#: crates/hv-app/ui/graph/canvas.slint:523
 msgid "running"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:469
+#: crates/hv-core/src/view/harness.rs:474
 msgid "runs"
 msgstr ""
 
@@ -5732,27 +5912,27 @@ msgstr ""
 msgid "score after it {}"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:431
+#: crates/hv-core/src/view/harness.rs:436
 msgid "script"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:430
+#: crates/hv-core/src/view/harness.rs:435
 msgid "settings"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:432
+#: crates/hv-core/src/view/harness.rs:437
 msgid "skill"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:470
+#: crates/hv-core/src/view/harness.rs:475
 msgid "sources"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:471
+#: crates/hv-core/src/view/harness.rs:476
 msgid "spawns"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:436
+#: crates/hv-core/src/view/harness.rs:441
 msgid "state"
 msgstr ""
 
@@ -5764,7 +5944,7 @@ msgstr ""
 msgid "switched off"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:434
+#: crates/hv-core/src/view/harness.rs:439
 msgid "task"
 msgstr ""
 
@@ -5780,7 +5960,7 @@ msgstr ""
 msgid "the task file says {}"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:472
+#: crates/hv-core/src/view/harness.rs:477
 msgid "triggers"
 msgstr ""
 
@@ -5796,19 +5976,19 @@ msgstr ""
 msgid "unreadable"
 msgstr ""
 
-#: crates/hv-core/src/view/harness.rs:473
+#: crates/hv-core/src/view/harness.rs:478
 msgid "uses"
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:519
+#: crates/hv-app/ui/graph/canvas.slint:523
 msgid "waiting"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:1108
+#: crates/hv-core/src/view/editors.rs:1113
 msgid "write failed: {}"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:1109
+#: crates/hv-core/src/view/editors.rs:1114
 msgid "wrote {}"
 msgstr ""
 
@@ -5840,7 +6020,7 @@ msgstr ""
 msgid "{0} of {1} parts of this harness reach it, and it has no documented place for the rest"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:108
+#: crates/hv-app/ui/parts/detail.slint:112
 msgid "{0} {1}"
 msgstr ""
 
@@ -5872,7 +6052,7 @@ msgstr ""
 msgid "{0}: {1} nodes and {2} edges, folded into {3} parts"
 msgstr ""
 
-#: crates/hv-app/ui/parts/detail.slint:108
+#: crates/hv-app/ui/parts/detail.slint:112
 msgid "{1} {0} this"
 msgstr ""
 
@@ -5918,7 +6098,7 @@ msgstr ""
 msgid "{} ({}) cannot be read any more"
 msgstr ""
 
-#: crates/hv-app/ui/app.slint:59
+#: crates/hv-app/ui/app.slint:62
 msgid "{} - {}"
 msgstr ""
 
@@ -5942,7 +6122,7 @@ msgstr ""
 msgid "{} are free again."
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:167
+#: crates/hv-core/src/view/maps.rs:171
 msgid "{} cannot be read"
 msgstr ""
 
@@ -5950,7 +6130,7 @@ msgstr ""
 msgid "{} cannot be read ({})."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:1132
+#: crates/hv-core/src/view/editors.rs:1137
 msgid "{} cannot be switched off or on."
 msgstr ""
 
@@ -5966,7 +6146,7 @@ msgstr ""
 msgid "{} changed after the plan was made. Nothing more was written; plan again."
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:175
+#: crates/hv-core/src/view/maps.rs:179
 msgid "{} changed after this file was written, so the map below may be missing what changed. Build it again with the command below."
 msgstr ""
 
@@ -5994,7 +6174,7 @@ msgstr ""
 msgid "{} could not be deleted ({})."
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:265
+#: crates/hv-core/src/view/plan.rs:266
 msgid "{} could not be read."
 msgstr ""
 
@@ -6006,7 +6186,7 @@ msgstr ""
 msgid "{} differ"
 msgstr ""
 
-#: crates/hv-app/src/workspace.rs:189
+#: crates/hv-app/src/workspace.rs:194
 msgid "{} does not exist or cannot be read."
 msgstr ""
 
@@ -6074,11 +6254,11 @@ msgstr ""
 msgid "{} has a name the app cannot read."
 msgstr ""
 
-#: crates/hv-app/src/workspace.rs:185
+#: crates/hv-app/src/workspace.rs:190
 msgid "{} has no .claude/ in it. Choose the folder Harness Bootstrap ran in."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:1062
+#: crates/hv-core/src/view/editors.rs:1067
 msgid "{} has no file."
 msgstr ""
 
@@ -6102,7 +6282,7 @@ msgstr ""
 msgid "{} is a link, and links are not followed."
 msgstr ""
 
-#: crates/hv-core/src/view/about.rs:241
+#: crates/hv-core/src/view/about.rs:246
 msgid "{} is installed. Restart to use it."
 msgstr ""
 
@@ -6114,11 +6294,11 @@ msgstr ""
 msgid "{} is larger than {} bytes"
 msgstr ""
 
-#: crates/hv-core/src/view/detail.rs:250
+#: crates/hv-core/src/view/detail.rs:249
 msgid "{} is no longer in the harness."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:898
+#: crates/hv-core/src/view/editors.rs:903
 msgid "{} is not a command the step editor can open."
 msgstr ""
 
@@ -6134,11 +6314,11 @@ msgstr ""
 msgid "{} is not a text file."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:1005
+#: crates/hv-core/src/view/editors.rs:1010
 msgid "{} is not an agent."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:1070
+#: crates/hv-core/src/view/editors.rs:1075
 msgid "{} is not an instruction file this editor knows."
 msgstr ""
 
@@ -6146,11 +6326,11 @@ msgstr ""
 msgid "{} is not there."
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:171
+#: crates/hv-core/src/view/maps.rs:175
 msgid "{} is out of date"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:880
+#: crates/hv-core/src/view/editors.rs:885
 msgid "{} is removed."
 msgstr ""
 
@@ -6158,7 +6338,7 @@ msgstr ""
 msgid "{} is required."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:880
+#: crates/hv-core/src/view/editors.rs:885
 msgid "{} is saved."
 msgstr ""
 
@@ -6166,7 +6346,7 @@ msgstr ""
 msgid "{} is still running in this folder. Closing the tab stops it."
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:264
+#: crates/hv-core/src/view/plan.rs:265
 msgid "{} is {} KB, over what the preview reads."
 msgstr ""
 
@@ -6174,7 +6354,7 @@ msgstr ""
 msgid "{} keeps both and can offer both."
 msgstr ""
 
-#: crates/hv-app/ui/graph/canvas.slint:595
+#: crates/hv-app/ui/graph/canvas.slint:599
 msgid "{} links, shown when you point at a node"
 msgstr ""
 
@@ -6250,7 +6430,7 @@ msgstr ""
 msgid "{} transcript lines were of a kind this version does not know and were skipped."
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:414
+#: crates/hv-core/src/view/editors.rs:418
 msgid "{} unchanged lines"
 msgstr ""
 
@@ -6282,7 +6462,7 @@ msgstr ""
 msgid "{}, {} running"
 msgstr ""
 
-#: crates/hv-core/src/view/maps.rs:168
+#: crates/hv-core/src/view/maps.rs:172
 msgid "{}. Build it again with the command below."
 msgstr ""
 
@@ -6322,7 +6502,7 @@ msgstr ""
 msgid "{}: {}"
 msgstr ""
 
-#: crates/hv-core/src/view/editors.rs:799
+#: crates/hv-core/src/view/editors.rs:804
 msgid "{}: {} (was: {})"
 msgstr ""
 

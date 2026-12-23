@@ -4,6 +4,7 @@
 use crate::worker::{Cmd, Post};
 use hv_core::i18n::{tr, trf};
 use hv_core::snapshot::{CoreError, Snapshot, SnapshotService};
+use hv_core::view::status::ReadAt;
 use hv_core::view::tabs::TabId;
 use hv_core::view::{Env, PageId, Placeholder, States};
 use hv_core::watch::watcher::Watcher;
@@ -55,6 +56,8 @@ pub struct Workspace {
     pub watcher: Option<Watcher>,
     /// What the pages are built from; the last good one while a new scan runs.
     pub snap: Option<Arc<Snapshot>>,
+    /// When `snap` was read.
+    pub read_at: Option<ReadAt>,
     pub states: States,
     pub env: Env,
     pub page: PageId,
@@ -83,6 +86,7 @@ impl Workspace {
             service: None,
             watcher: None,
             snap: None,
+            read_at: None,
             states: States::default(),
             env,
             page,
@@ -168,6 +172,7 @@ impl Workspace {
         self.service = done.service;
         if let Some(s) = &self.service {
             self.snap = Some(s.current());
+            self.read_at = Some(ReadAt::now());
         }
     }
 }

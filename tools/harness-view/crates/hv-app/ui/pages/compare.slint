@@ -13,7 +13,7 @@ import { TipTrigger } from "../common/tip.slint";
 import { StatusPill } from "../common/chip.slint";
 import { Picker, ChoiceItem } from "../common/picker.slint";
 import { TablePane, TableData, DetailPane, Tick } from "../common/tablepane.slint";
-import { DiffView, DiffRow } from "../parts/editors.slint";
+import { DiffView } from "../parts/editors.slint";
 import { WindowSize } from "../globals.slint";
 
 export struct CompareSource {
@@ -84,7 +84,7 @@ export global CompareState {
     in property <string> detail-note;
     in property <CompareSide> detail-a;
     in property <CompareSide> detail-b;
-    in property <[DiffRow]> diff;
+    in property <[string]> diff;
 
     // The side is `true` for B in all of these.
     callback choose(bool, string);
@@ -414,7 +414,7 @@ component Difference inherits DetailPane {
         color: Theme.muted-text;
         wrap: word-wrap;
     }
-    if CompareState.diff.length > 0: DiffView { rows: CompareState.diff; }
+    if CompareState.diff.length > 0: DiffView { doc: CompareState.diff; }
 }
 
 // What is wrong with what is shown: the same folder twice, a folder that changed or is gone.
