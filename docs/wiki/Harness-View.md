@@ -159,6 +159,10 @@ setting on your machine is listed as a condition, not as a fact.
 The **Tools** page shows the same report as a table, with the parts, files and limits of the chosen tool
 beside it. Assess lists the tools the harness reaches, each with its state.
 
+For Codex, Antigravity and OpenCode the page also adds the tool's files, or updates them. You see every
+file and what the tool does not get before anything is written, your own files stay as they are, and
+**Undo** takes the last change back. It needs Python 3.
+
 ## Where the data comes from
 
 `.claude/state/harness-graph.json`, which the run writes. The schema is versioned, and Harness View

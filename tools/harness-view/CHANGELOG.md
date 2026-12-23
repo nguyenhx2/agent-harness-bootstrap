@@ -27,6 +27,10 @@ findings, and one design for every page.
 - **A Tools page** with the same report (#111): a table of the tools with their logos, and beside it the
   parts, files, limits and conditions of the chosen one. Assess lists those the harness
   reaches.
+- **Add Codex, Antigravity or OpenCode from the Tools page,** or update their files (#111). Every file and
+  what the tool does not get come first, and nothing is written until you confirm; a change of hook files
+  needs typed words. Files you wrote or changed stay. **Undo** puts the last change back and names the
+  files changed since, which stay. It needs Python 3.
 - **Menus and shortcuts** (#107, ADR 0014) on tabs, nodes, files, findings, tasks and skills: right
   click, the Menu key or Shift+F10. An entry that is not possible says why.
 - **Copies of a skill that compete** (#114, ADR 0015): Skills says which AI tool loads a skill more than

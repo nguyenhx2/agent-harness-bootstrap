@@ -21,10 +21,10 @@ to fix.
   can be put back.
 - Copy prompt: one text that tells your AI agent what to fix, where, and how to check it. Take one
   finding, some, or all.
-- Carry a harness over to Antigravity and OpenCode, and its agents and skills to Codex. OpenCode gets no
+- Add Codex, Antigravity or OpenCode to a harness from the new Tools page, and undo it. OpenCode gets no
   guards: nothing blocks a call there.
 - See which AI tools a harness works with, and what each of them cannot take over, with
-  `harness-view tools` or on the new Tools page.
+  `harness-view tools` or on the Tools page.
 
 ### Changed
 
