@@ -16,7 +16,9 @@ import { MarkdownBlocks, MdBlock } from "../parts/markdown.slint";
 // The task beside the table; an empty `id`: none.
 export struct PlanDetail {
     id: string,
+    // The first sentence of the title, and all of it when there is more.
     title: string,
+    text: string,
     status: string,
     // The status word in the UI language.
     status-label: string,
@@ -96,11 +98,15 @@ component PartTitle inherits Text {
 
 component TaskDetail inherits DetailPane {
     property <PlanDetail> d: PlanState.detail;
-    // The title goes under it: in a plan it can be a paragraph, and it scrolls with the rest.
+    // The title goes under it: it can take several lines, and it scrolls with the rest.
     title: d.id;
     Text {
         text: d.title;
         font-weight: Theme.weight-strong;
+        wrap: word-wrap;
+    }
+    if d.text != "": Text {
+        text: d.text;
         wrap: word-wrap;
     }
     StateMark { status: d.status; label: d.status-label; }

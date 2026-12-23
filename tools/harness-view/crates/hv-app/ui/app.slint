@@ -207,6 +207,8 @@ export component AppWindow inherits Window {
         x: root.width - self.width - 16px;
         y: root.height - self.height - 16px;
         width: min(420px, root.width - 32px);
+        // Its own: without one it is as high as the window, and so is the toast in it.
+        height: self.preferred-height;
         spacing: 8px;
         for t[i] in Toasts.list: Toast {
             toast: t;

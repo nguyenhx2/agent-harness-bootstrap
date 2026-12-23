@@ -238,9 +238,10 @@ component Tools inherits HorizontalLayout {
         columns: [
             { title: @tr("Tool"), mark: "tool" },
             { title: @tr("State"), mark: "state" },
-            // A narrow table says of the reason only whether the guards run; the open tool has it whole.
+            // A narrow table says of the reason only whether the guards run, under the name of the
+            // tool; the open tool has it whole.
             { title: @tr("Main reason"), gives: true, hide-below: 680px },
-            { title: @tr("Guards"), gives: true, hide-below: 420px },
+            { title: @tr("Guards") },
             { title: @tr("Limits") },
         ];
         opens: true;

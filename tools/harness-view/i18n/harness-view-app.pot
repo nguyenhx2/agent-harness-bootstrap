@@ -202,7 +202,7 @@ msgstr ""
 msgid "About"
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:164
+#: crates/hv-core/src/view/plan.rs:168
 msgid "Active"
 msgstr ""
 
@@ -454,7 +454,7 @@ msgstr ""
 msgid "Back to the left"
 msgstr ""
 
-#: crates/hv-app/ui/common/tablepane.slint:219
+#: crates/hv-app/ui/common/tablepane.slint:222
 msgid "Back to the list"
 msgstr ""
 
@@ -498,7 +498,7 @@ msgstr ""
 msgid "Board and spec"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:204
+#: crates/hv-app/ui/pages/plan.slint:210
 msgid "Board check"
 msgstr ""
 
@@ -538,7 +538,7 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:168
+#: crates/hv-core/src/view/plan.rs:172
 msgid "Canceled"
 msgstr ""
 
@@ -738,7 +738,7 @@ msgstr ""
 msgid "Close the detail pane (Esc)"
 msgstr ""
 
-#: crates/hv-app/ui/common/tablepane.slint:234
+#: crates/hv-app/ui/common/tablepane.slint:237
 msgid "Close the details"
 msgstr ""
 
@@ -1008,7 +1008,7 @@ msgstr ""
 msgid "Differences"
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:354
+#: crates/hv-core/src/view/plan.rs:393
 msgid "Differs from its file"
 msgstr ""
 
@@ -1424,7 +1424,7 @@ msgstr ""
 msgid "Group by rule"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:153
+#: crates/hv-app/ui/pages/plan.slint:159
 msgid "Group by status"
 msgstr ""
 
@@ -1432,7 +1432,7 @@ msgstr ""
 msgid "Guarded by"
 msgstr ""
 
-#: crates/hv-app/ui/pages/tools.slint:243
+#: crates/hv-app/ui/pages/tools.slint:244
 msgid "Guards"
 msgstr ""
 
@@ -1528,7 +1528,7 @@ msgstr ""
 msgid "In the background"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:122
+#: crates/hv-app/ui/pages/plan.slint:128
 msgid "In the plan"
 msgstr ""
 
@@ -1588,7 +1588,7 @@ msgstr ""
 msgid "It carries the AI-governance ground rules."
 msgstr ""
 
-#: crates/hv-app/ui/pages/tools.slint:318
+#: crates/hv-app/ui/pages/tools.slint:319
 msgid "It does not have: {}"
 msgstr ""
 
@@ -1736,7 +1736,7 @@ msgstr ""
 msgid "Limit"
 msgstr ""
 
-#: crates/hv-app/ui/pages/tools.slint:244
+#: crates/hv-app/ui/pages/tools.slint:245
 msgid "Limits"
 msgstr ""
 
@@ -1788,7 +1788,7 @@ msgstr ""
 msgid "Loaded"
 msgstr ""
 
-#: crates/hv-app/ui/common/table.slint:384
+#: crates/hv-app/ui/common/table.slint:421
 msgid "Loading..."
 msgstr ""
 
@@ -1804,7 +1804,7 @@ msgstr ""
 msgid "MCP servers"
 msgstr ""
 
-#: crates/hv-app/ui/pages/tools.slint:242
+#: crates/hv-app/ui/pages/tools.slint:243
 msgid "Main reason"
 msgstr ""
 
@@ -1812,7 +1812,7 @@ msgstr ""
 msgid "Maps"
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:367
+#: crates/hv-core/src/view/plan.rs:406
 msgid "Master plan"
 msgstr ""
 
@@ -1980,7 +1980,7 @@ msgstr ""
 msgid "Next folder"
 msgstr ""
 
-#: crates/hv-app/ui/common/table.slint:667
+#: crates/hv-app/ui/common/table.slint:714
 msgid "Next page"
 msgstr ""
 
@@ -1988,7 +1988,7 @@ msgstr ""
 msgid "No"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:198
+#: crates/hv-app/ui/pages/plan.slint:204
 msgid "No Board health finding: every task has a status, and the board agrees with its files."
 msgstr ""
 
@@ -2016,7 +2016,7 @@ msgstr ""
 msgid "No editor is open."
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:220
+#: crates/hv-core/src/view/plan.rs:259
 msgid "No file of this task was found in docs/tasks, so there is only what the plan says."
 msgstr ""
 
@@ -2072,11 +2072,11 @@ msgstr ""
 msgid "No release is published yet."
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:169
+#: crates/hv-core/src/view/plan.rs:173
 msgid "No status"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:127
+#: crates/hv-app/ui/pages/plan.slint:133
 msgid "No task file to show"
 msgstr ""
 
@@ -2212,7 +2212,7 @@ msgstr ""
 msgid "Nothing is running. The last activity was {}."
 msgstr ""
 
-#: crates/hv-app/ui/common/table.slint:384
+#: crates/hv-app/ui/common/table.slint:421
 msgid "Nothing matches the search and the filter."
 msgstr ""
 
@@ -2356,7 +2356,7 @@ msgstr ""
 msgid "Open a folder to see its harness as a graph."
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:409
+#: crates/hv-core/src/view/plan.rs:448
 msgid "Open a folder to see its master plan."
 msgstr ""
 
@@ -2392,7 +2392,7 @@ msgstr ""
 msgid "Open the download page"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:230
+#: crates/hv-app/ui/pages/plan.slint:236
 msgid "Open them on the Assess page"
 msgstr ""
 
@@ -2440,15 +2440,15 @@ msgstr ""
 msgid "Overview"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:159
+#: crates/hv-app/ui/pages/plan.slint:165
 msgid "Owner"
 msgstr ""
 
-#: crates/hv-app/ui/common/table.slint:651
+#: crates/hv-app/ui/common/table.slint:698
 msgid "Page {} of {}"
 msgstr ""
 
-#: crates/hv-app/ui/common/table.slint:651
+#: crates/hv-app/ui/common/table.slint:698
 msgid "Page {} of {}, {} of {} match"
 msgstr ""
 
@@ -2472,7 +2472,7 @@ msgstr ""
 msgid "Paths"
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:166
+#: crates/hv-core/src/view/plan.rs:170
 msgid "Pending"
 msgstr ""
 
@@ -2488,7 +2488,7 @@ msgstr ""
 msgid "Permissions differ: {}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:160
+#: crates/hv-app/ui/pages/plan.slint:166
 msgid "Phase"
 msgstr ""
 
@@ -2500,7 +2500,7 @@ msgstr ""
 msgid "Plan the verification"
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:163
+#: crates/hv-core/src/view/plan.rs:167
 msgid "Planned"
 msgstr ""
 
@@ -2532,11 +2532,11 @@ msgstr ""
 msgid "Previous folder"
 msgstr ""
 
-#: crates/hv-app/ui/common/table.slint:660
+#: crates/hv-app/ui/common/table.slint:707
 msgid "Previous page"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:161
+#: crates/hv-app/ui/pages/plan.slint:167
 msgid "Priority"
 msgstr ""
 
@@ -2620,7 +2620,7 @@ msgstr ""
 msgid "Reading"
 msgstr ""
 
-#: crates/hv-app/ui/pages/tools.slint:286
+#: crates/hv-app/ui/pages/tools.slint:287
 msgid "Reading the folder..."
 msgstr ""
 
@@ -2632,7 +2632,7 @@ msgstr ""
 msgid "Reading the maps..."
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:270
+#: crates/hv-app/ui/pages/plan.slint:276
 msgid "Reading the plan..."
 msgstr ""
 
@@ -2912,7 +2912,7 @@ msgstr ""
 msgid "Search the sessions"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:152
+#: crates/hv-app/ui/pages/plan.slint:158
 msgid "Search the tasks"
 msgstr ""
 
@@ -2956,7 +2956,7 @@ msgstr ""
 msgid "Select it and show its details. A click on the background clears that"
 msgstr ""
 
-#: crates/hv-app/ui/common/table.slint:543
+#: crates/hv-app/ui/common/table.slint:580
 msgid "Select {}"
 msgstr ""
 
@@ -2992,7 +2992,7 @@ msgstr ""
 msgid "Set up"
 msgstr ""
 
-#: crates/hv-app/ui/pages/tools.slint:320
+#: crates/hv-app/ui/pages/tools.slint:321
 msgid "Set up means that what this harness has reaches the tool. It does not mean that the harness is complete."
 msgstr ""
 
@@ -3028,7 +3028,7 @@ msgstr ""
 msgid "Shipped"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:187
+#: crates/hv-app/ui/pages/plan.slint:193
 msgid "Show"
 msgstr ""
 
@@ -3044,7 +3044,7 @@ msgstr ""
 msgid "Show all lines at once"
 msgstr ""
 
-#: crates/hv-app/ui/common/table.slint:393
+#: crates/hv-app/ui/common/table.slint:430
 msgid "Show all {}"
 msgstr ""
 
@@ -3160,7 +3160,7 @@ msgstr ""
 msgid "State"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:158
+#: crates/hv-app/ui/pages/plan.slint:164
 msgid "Status"
 msgstr ""
 
@@ -3224,7 +3224,7 @@ msgstr ""
 msgid "TIERS"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:156
+#: crates/hv-app/ui/pages/plan.slint:162
 msgid "Task"
 msgstr ""
 
@@ -3232,7 +3232,7 @@ msgstr ""
 msgid "Task of {}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:151
+#: crates/hv-app/ui/pages/plan.slint:157
 msgid "Tasks"
 msgstr ""
 
@@ -3268,7 +3268,7 @@ msgstr ""
 msgid "The archive holds an unexpected entry: {}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:191
+#: crates/hv-app/ui/pages/plan.slint:197
 msgid "The assessment has no finding about the board."
 msgstr ""
 
@@ -3276,7 +3276,7 @@ msgstr ""
 msgid "The board disagrees with itself about this task"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:197
+#: crates/hv-app/ui/pages/plan.slint:203
 msgid "The board is consistent"
 msgstr ""
 
@@ -3472,19 +3472,19 @@ msgstr ""
 msgid "The pickers of this folder no longer offer it. Seats that name it are not changed."
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:109
+#: crates/hv-app/ui/pages/plan.slint:115
 msgid "The plan and the task file disagree"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:302
+#: crates/hv-app/ui/pages/plan.slint:308
 msgid "The plan as written"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:289
+#: crates/hv-app/ui/pages/plan.slint:295
 msgid "The plan cannot be shown"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:154
+#: crates/hv-app/ui/pages/plan.slint:160
 msgid "The plan has no task index with a Task and a Status column."
 msgstr ""
 
@@ -3536,7 +3536,7 @@ msgstr ""
 msgid "The same score"
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:421
+#: crates/hv-core/src/view/plan.rs:460
 msgid "The scan failed: the folder could not be read."
 msgstr ""
 
@@ -3604,7 +3604,7 @@ msgstr ""
 msgid "The toolkit the window is drawn with."
 msgstr ""
 
-#: crates/hv-app/ui/pages/tools.slint:305
+#: crates/hv-app/ui/pages/tools.slint:306
 msgid "The tools cannot be shown"
 msgstr ""
 
@@ -3748,7 +3748,7 @@ msgstr ""
 msgid "This folder has no .claude/ folder, so there is nothing to map."
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:322
+#: crates/hv-core/src/view/plan.rs:361
 msgid "This folder has no {}, so there is no plan to show."
 msgstr ""
 
@@ -3768,7 +3768,7 @@ msgstr ""
 msgid "This harness has no guards"
 msgstr ""
 
-#: crates/hv-app/ui/pages/tools.slint:317
+#: crates/hv-app/ui/pages/tools.slint:318
 msgid "This harness has: {}"
 msgstr ""
 
@@ -3824,7 +3824,7 @@ msgstr ""
 msgid "Timed out"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:157
+#: crates/hv-app/ui/pages/plan.slint:163
 msgid "Title"
 msgstr ""
 
@@ -4030,7 +4030,7 @@ msgstr ""
 msgid "Waiting for output."
 msgstr ""
 
-#: crates/hv-app/src/pages/plan.rs:123
+#: crates/hv-app/src/pages/plan.rs:124
 msgid "Waits for"
 msgstr ""
 
@@ -4046,7 +4046,7 @@ msgstr ""
 msgid "What differs that matters"
 msgstr ""
 
-#: crates/hv-app/ui/pages/tools.slint:273
+#: crates/hv-app/ui/pages/tools.slint:274
 msgid "What each AI tool gets from the harness of this folder"
 msgstr ""
 
@@ -4635,7 +4635,7 @@ msgstr ""
 msgid "the default"
 msgstr ""
 
-#: crates/hv-app/src/pages/plan.rs:117
+#: crates/hv-app/src/pages/plan.rs:118
 msgid "the task file says {}"
 msgstr ""
 
@@ -4720,7 +4720,7 @@ msgid "{n} agent at work"
 msgid_plural "{n} agents at work"
 msgstr[0] ""
 
-#: crates/hv-app/ui/common/table.slint:455
+#: crates/hv-app/ui/common/table.slint:492
 msgid "{n} file"
 msgid_plural "{n} files"
 msgstr[0] ""
@@ -4740,7 +4740,7 @@ msgid "{n} session is running"
 msgid_plural "{n} sessions are running"
 msgstr[0] ""
 
-#: crates/hv-app/ui/pages/plan.slint:186
+#: crates/hv-app/ui/pages/plan.slint:192
 msgid "{n} task has another status in its own file"
 msgid_plural "{n} tasks have another status in their own file"
 msgstr[0] ""
@@ -4789,7 +4789,7 @@ msgstr ""
 msgid "{} copies differ from their source"
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:226
+#: crates/hv-core/src/view/plan.rs:265
 msgid "{} could not be read."
 msgstr ""
 
@@ -4929,7 +4929,7 @@ msgstr ""
 msgid "{} is still running in this folder. Closing the tab stops it."
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:225
+#: crates/hv-core/src/view/plan.rs:264
 msgid "{} is {} KB, over what the preview reads."
 msgstr ""
 
@@ -5033,11 +5033,11 @@ msgstr ""
 msgid "{}+"
 msgstr ""
 
-#: crates/hv-app/ui/common/table.slint:63
+#: crates/hv-app/ui/common/table.slint:67
 msgid "{}, sorted ascending"
 msgstr ""
 
-#: crates/hv-app/ui/common/table.slint:63
+#: crates/hv-app/ui/common/table.slint:67
 msgid "{}, sorted descending"
 msgstr ""
 

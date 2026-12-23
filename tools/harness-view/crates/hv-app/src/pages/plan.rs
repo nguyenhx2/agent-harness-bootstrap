@@ -111,7 +111,8 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         let t = &d.task;
         g.set_detail(PlanDetail {
             id: s(&t.id),
-            title: txt(&t.title),
+            title: txt(&d.lead),
+            text: txt(&d.text),
             status: s(&t.status),
             status_label: txt(status_label(&t.status)),
             drift: if t.drift { txt(trf("the task file says {}", &[&status_label(&t.file_status)])) } else { s("") },
