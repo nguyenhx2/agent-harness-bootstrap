@@ -204,7 +204,7 @@ export component EditorButtons inherits DialogFoot {
     // What the save does (Theme.tone-color).
     in property <string> tone;
     Btn {
-        text: EditorState.nested ? @tr("Back to the seat") : @tr("Close");
+        text: EditorState.nested ? @tr("Back to the agent") : @tr("Close");
         clicked => { EditorState.close(); }
     }
     Btn {

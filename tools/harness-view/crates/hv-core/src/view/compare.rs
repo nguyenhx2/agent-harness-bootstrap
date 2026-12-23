@@ -611,11 +611,11 @@ fn highlights(c: &Comparison) -> Vec<Highlight> {
 
     let seats = Some(Domain::Seats);
     let seat = |s: RowState| move |r: &Row| r.domain == Domain::Seats && r.state == s;
-    add(count(&seat(RowState::OnlyA)), &|| tr("1 seat only in A"), &|n| trf("{} seats only in A", &[&n]), "attention", seats, Some(RowState::OnlyA));
-    add(count(&seat(RowState::OnlyB)), &|| tr("1 seat only in B"), &|n| trf("{} seats only in B", &[&n]), "attention", seats, Some(RowState::OnlyB));
+    add(count(&seat(RowState::OnlyA)), &|| tr("1 agent only in A"), &|n| trf("{} agents only in A", &[&n]), "attention", seats, Some(RowState::OnlyA));
+    add(count(&seat(RowState::OnlyB)), &|| tr("1 agent only in B"), &|n| trf("{} agents only in B", &[&n]), "attention", seats, Some(RowState::OnlyB));
     let changed = |ps: &'static [Property]| move |r: &Row| seat(RowState::Changed)(r) && r.property.is_some_and(|p| ps.contains(&p));
-    add(count(&changed(&[Property::Model, Property::Effort])), &|| tr("1 seat with another model or effort"), &|n| trf("{} seats with another model or effort", &[&n]), "attention", seats, Some(RowState::Changed));
-    add(count(&changed(&[Property::Tools, Property::DisallowedTools])), &|| tr("1 seat with other tools"), &|n| trf("{} seats with other tools", &[&n]), "attention", seats, Some(RowState::Changed));
+    add(count(&changed(&[Property::Model, Property::Effort])), &|| tr("1 agent with another model or effort"), &|n| trf("{} agents with another model or effort", &[&n]), "attention", seats, Some(RowState::Changed));
+    add(count(&changed(&[Property::Tools, Property::DisallowedTools])), &|| tr("1 agent with other tools"), &|n| trf("{} agents with other tools", &[&n]), "attention", seats, Some(RowState::Changed));
 
     add(count(&|r| r.state == RowState::Unavailable), &|| tr("1 thing could not be read"), &|n| trf("{} things could not be read", &[&n]), "critical", None, Some(RowState::Unavailable));
     out

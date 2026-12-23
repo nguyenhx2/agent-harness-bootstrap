@@ -66,9 +66,11 @@ component EntryForm inherits VerticalLayout {
         }
     }
     if root.removes: InfoBar {
+        // Half a dialog is narrow whatever the window is.
+        stacked: true;
         severity: "caution";
         title: @tr("Remove {}?", EditorState.ref-heading);
-        message: @tr("The pickers of this folder no longer offer it. Seats that name it are not changed.");
+        message: @tr("The pickers of this folder no longer offer it. Agents that name it are not changed.");
         action-text: @tr("Keep it");
         action => { EditorState.ref-field("op", "upsert"); }
     }

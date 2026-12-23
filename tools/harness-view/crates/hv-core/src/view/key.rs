@@ -55,9 +55,9 @@ pub const TONES: [(&str, &str); 13] = [
 fn kind_note(kind: &str) -> Option<String> {
     Some(match kind {
         "instruction" => tr("An instruction file, such as AGENTS.md: read at the start of every session"),
-        "agent" => tr("An agent seat, from .claude/agents"),
+        "agent" => tr("An agent, from .claude/agents"),
         "rule" => tr("A rule, from .claude/rules"),
-        "review" => tr("A review checklist: read by the seats that review, never loaded into a session"),
+        "review" => tr("A review checklist: read by the agents that review, never loaded into a session"),
         "command" => tr("A slash command"),
         "hook" => tr("A hook: a script that runs by itself on an event"),
         "gate" => tr("The merge request, where reviews happen"),
@@ -98,9 +98,9 @@ fn tone_note(tone: &str) -> Option<String> {
         "lib" => tr("Not a hook of its own: a helper that other hooks load"),
         "off" => tr("Switched off, or a hook that no settings file registers"),
         "tiers" => tr("This file holds the table that sends work to a tier"),
-        "tier:Direct" => tr("The seat of the Direct tier: small changes, done at once"),
-        "tier:Standard" => tr("The seat of the Standard tier: normal work"),
-        "tier:Guarded" => tr("The seat of the Guarded tier: work with the most checks"),
+        "tier:Direct" => tr("The agent of the Direct tier: small changes, done at once"),
+        "tier:Standard" => tr("The agent of the Standard tier: normal work"),
+        "tier:Guarded" => tr("The agent of the Guarded tier: work with the most checks"),
         "board:Active" => tr("A task in progress"),
         "board:Blocked" => tr("A task that waits for something"),
         "board:Pending" => tr("A task not started yet"),
@@ -125,7 +125,7 @@ fn edge_note(edge: &str) -> Option<String> {
     Some(match edge {
         "briefs" => tr("The instruction file names the agent"),
         "cites" => tr("Points to a rule or a checklist to read"),
-        "delegates" => tr("A command, or a seat that may start the agent, hands it work"),
+        "delegates" => tr("A command, or an agent that may start this one, hands it work"),
         "enforces" => tr("The hook checks that the rule is followed"),
         "escalates" => tr("The merge request waits for your approval"),
         "gates" => tr("The rule limits what the agent may do"),

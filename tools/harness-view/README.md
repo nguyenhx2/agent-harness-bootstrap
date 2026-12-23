@@ -438,8 +438,8 @@ Every finding is action-oriented. It names:
 - the **evidence**: `file:line` - the key's own line, or the closing `---` where a
   missing key belongs
 - **why** it matters, and the concrete **fix**: a command or an exact edit
-- the **place**: "Show in the harness" selects the node in the graph, also when its type was hidden. A seat's model,
-  effort and tools can be changed there in the seat editor, which shows the change
+- the **place**: "Show in the harness" selects the node in the graph, also when its type was hidden. An agent's model,
+  effort and tools can be changed there in the agent editor, which shows the change
   before you save it. With `--json`, a fix that editor would accept is also in the finding's `action`.
 
 ```
@@ -648,7 +648,7 @@ one is a toggle's job. Refusals come back as plain text the app shows verbatim.
 
 ## Editing the roster
 
-Select an agent and choose **Edit seat**. The dialog is one column of labelled fields: a **Model**
+Select an agent and choose **Edit agent**. The dialog is one column of labelled fields: a **Model**
 list with a search, **Effort** as a row of choices (only for a vendor that has effort levels),
 **Description**, and **Tools** as a list with a search, groups, a count and **Selected only**.
 
@@ -663,9 +663,9 @@ drive letter and a URL all fail a character check before a path exists.
 
 ### Models and tools
 
-**Edit models and tools**, in the seat editor, opens the catalogue behind those lists: four vendors
-(Claude Code, OpenAI Codex, Gemini CLI, Z.AI GLM) with their models and tools. The seat's unsaved
-draft is kept, and **Back to the seat** returns to it with the changed list to choose from.
+**Edit models and tools**, in the agent editor, opens the catalogue behind those lists: four vendors
+(Claude Code, OpenAI Codex, Gemini CLI, Z.AI GLM) with their models and tools. The agent's unsaved
+draft is kept, and **Back to the agent** returns to it with the changed list to choose from.
 
 Choose a **vendor**, and **Models** or **Tools**. The list stands on the left and the form of the chosen
 entry beside it, or under it in a narrow window. **New model** or **New tool** starts an empty form, and

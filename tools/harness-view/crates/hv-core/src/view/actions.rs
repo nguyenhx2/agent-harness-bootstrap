@@ -268,7 +268,7 @@ impl Act {
             Act::Settings => (tr("Settings"), "cog-6-tooth", ctrl(',')),
             Act::Details => (tr("Show the details"), "information-circle", None),
             Act::OpenGroup => (tr("Open this group"), "chevron-double-down", None),
-            Act::EditSeat => (tr("Edit seat"), "pencil-square", None),
+            Act::EditSeat => (tr("Edit agent"), "pencil-square", None),
             Act::EditSteps => (tr("Edit steps"), "pencil-square", None),
             Act::EditFile => (tr("Edit file"), "pencil-square", None),
             Act::SwitchOff => (tr("Disable"), "no-symbol", None),

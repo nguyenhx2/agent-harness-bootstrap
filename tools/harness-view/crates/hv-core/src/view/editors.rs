@@ -1014,7 +1014,7 @@ impl State {
         self.original = text;
         self.path = path;
         self.view.open = Open::Roster;
-        self.view.title = trf("Seat {}", &[&name]);
+        self.view.title = trf("Agent {}", &[&name]);
         self.view.file = format!(".claude/agents/{name}.md");
         Ok(())
     }
@@ -1499,7 +1499,7 @@ impl PageView for Page {
                 let front = crate::agentedit::read_frontmatter(LONG_SEAT).unwrap_or_default();
                 st.original = LONG_SEAT.to_string();
                 st.agent_front = front.clone();
-                st.view.title = trf("Seat {}", &[&"security-reviewer"]);
+                st.view.title = trf("Agent {}", &[&"security-reviewer"]);
                 st.view.file = ".claude/agents/security-reviewer.md".into();
                 st.set_roster("security-reviewer", &front, &crate::agentedit::seed_value().unwrap_or(Value::Null));
                 st.refresh();
@@ -1562,7 +1562,7 @@ fn roster_state() -> State {
     st.set_roster("app-dev", &front, &crate::agentedit::seed_value().unwrap_or(Value::Null));
     st.agent_front = front;
     st.view.open = Open::Roster;
-    st.view.title = trf("Seat {}", &[&"app-dev"]);
+    st.view.title = trf("Agent {}", &[&"app-dev"]);
     st.view.file = ".claude/agents/app-dev.md".into();
     for c in &mut st.view.roster.models {
         c.on = c.value == "opus";

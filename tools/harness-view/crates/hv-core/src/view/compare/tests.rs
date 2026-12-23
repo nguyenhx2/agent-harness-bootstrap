@@ -162,10 +162,10 @@ fn a_line_of_the_summary_lists_exactly_what_it_counts() {
             "Permissions differ: Denied, Default mode",
             "1 gate differs",
             "2 hooks differ",
-            "1 seat only in A",
-            "1 seat only in B",
-            "1 seat with another model or effort",
-            "1 seat with other tools",
+            "1 agent only in A",
+            "1 agent only in B",
+            "1 agent with another model or effort",
+            "1 agent with other tools",
             "1 thing could not be read",
         ]
     );

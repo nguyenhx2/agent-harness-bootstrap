@@ -77,9 +77,9 @@ Almost every node is a file. Click it for the real content, formatted or raw.
 
 ## What you can edit
 
-- **Edit seat**, on an agent: the model from a searchable list, the effort as a row of choices, the
+- **Edit agent**, on an agent: the model from a searchable list, the effort as a row of choices, the
   description, and the tools as a list with a search, groups and "Selected only". **Edit models and
-  tools** changes what those lists offer, for this repository, and keeps the seat's draft.
+  tools** changes what those lists offer, for this repository, and keeps the agent's draft.
 - **Edit steps**, on a command: move a step up or down, switch it off, retitle it or add one.
 - **Edit file**, on an instruction file: the text, with the changes as a second view.
 
