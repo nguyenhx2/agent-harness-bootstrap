@@ -930,7 +930,7 @@ mod tests {
         // Two lists with prose in every place it can stand, beside the real ones.
         let mut files = shipped();
         assert!(files.len() > 30, "{}", files.len());
-        files.push("Top.\n\n1. a\n<!-- harness-view:disabled-step\n2. b\n-->\n\nAfter b.\n\n2. c\n\nClosing one.\n\n## Two\n\nIntro.\n\n<!-- harness-view:disabled-step\n1. d\n-->\nAfter d.\n1. e\n<!-- harness-view:disabled-step\n2. f\n-->\n\nAfter f.\n".into());
+        files.push("Top.\n\n1. a\n<!-- harness-view:disabled-step\n2. b\n-->\n\nAfter b.\n\n2. c\n\nClosing one.\n\n## Two\n\nIntro.\n\n<!-- harness-view:disabled-step\n1. d\n-->\nAfter d.\n1. e\n<!-- harness-view:disabled-step\n2. f\n-->\n\nAfter f.\n\n## Three\n\n<!-- harness-view:disabled-step\n1. g\n-->\nAfter g.\n<!-- harness-view:disabled-step\n2. h\n-->\nAfter h.\n1. i\n".into());
         // The same numbers on every run.
         let mut seed = 7u32;
         let mut pick = |n: usize| {
@@ -1008,6 +1008,18 @@ mod tests {
             e.act(id % 3 + 1, Do::Delete);
             assert_eq!(e.text().unwrap().matches("Between.").count(), 1, "then the next: {}", e.text().unwrap());
         }
+    }
+
+    #[test]
+    fn prose_on_both_sides_of_a_step_is_kept_in_its_order() {
+        let off = |n: &str| format!("<!-- harness-view:disabled-step\n{n}\n-->\n");
+        let raw = format!("{}\nAfter one.\n\n{}\nAfter two.\n\n3. three\n", off("1. one"), off("2. two"));
+        let mut e = open(&raw);
+        e.act(2, Do::Delete);
+        let out = e.text().unwrap();
+        assert!(!out.contains("2. two") && out.contains("\nAfter one.\n\n\nAfter two.\n\n1. three\n"), "{out}");
+        undo_all(&mut e);
+        assert_eq!(e.text().unwrap(), raw);
     }
 
     #[test]

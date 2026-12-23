@@ -57,10 +57,16 @@ impl Bench {
         wait();
     }
 
-    /// The worker answers everything sent, one view for each message.
+    /// The worker answers everything sent, one view for each message. An answer that makes the window
+    /// send again without an end would freeze the app, so it fails here and does not hang.
     fn pump(&mut self) {
         wait();
+        let mut last = Vec::new();
         while let Ok(m) = self.rx.try_recv() {
+            if let Cmd::Page(PageMsg::Editors(m)) = &m.cmd {
+                last.push(format!("{m:?}"));
+            }
+            assert!(last.len() < 200, "the window answers every answer: {:?}", &last[last.len() - 6..]);
             match m.cmd {
                 Cmd::Page(PageMsg::Editors(m)) => self.tell(m),
                 Cmd::Menu { target, at } => crate::actions::show(&self.ui, menu(&target, &self.facts()), at),
@@ -154,9 +160,13 @@ impl Bench {
     }
 
     fn undo_all(&mut self) {
-        while self.state().get_step_can_undo() {
+        for _ in 0..200 {
+            if !self.state().get_step_can_undo() {
+                return;
+            }
             self.chord("z", false);
         }
+        panic!("undo does not come to an end: the keys are not in the editor");
     }
 }
 
@@ -211,6 +221,22 @@ fn steps_are_written_one_after_the_other_from_the_keyboard() {
     assert!(!b.state().get_changed(), "nothing is changed, and Save is on");
     b.chord("Z", true);
     assert!(b.state().get_changed(), "redo does nothing");
+}
+
+#[test]
+fn an_answer_to_an_older_key_never_undoes_a_newer_one() {
+    let mut b = Bench::new(TWO, 1280.0, 800.0);
+    b.key(Key::Return);
+    press(&b.ui, Key::Return);
+    b.letters("new");
+    // The worker has done the Enter and not yet seen a letter.
+    let Ok(Mail { cmd: Cmd::Page(PageMsg::Editors(m)), .. }) = b.rx.try_recv() else { panic!("Enter was not sent") };
+    b.tell(m);
+    assert_eq!(b.state().get_step_text(), "new");
+    b.letters("er");
+    b.pump();
+    assert_eq!(b.state().get_step_text(), "newer");
+    assert_eq!(b.steps()[..3], ["1 alpha", "*2 newer", "3 beta"]);
 }
 
 #[test]

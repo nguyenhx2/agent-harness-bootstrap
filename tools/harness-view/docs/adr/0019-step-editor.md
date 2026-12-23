@@ -42,13 +42,13 @@ as one run of plain text. Writing five steps takes some twenty clicks, and nothi
    does; they are looked up only while the editor is open.
    Esc does the first of these that applies: end a drag, close the suggestions, leave the field,
    close the dialog.
-6. **Undo covers everything**, typing included. A run of typing in one step is
-   one entry, until a second without a letter, a caret somewhere else, or another action. The history is the editor's own and
-   replaces the field's (a bare `TextInput`, without the menu of the standard one), so there is one
-   order. An entry has the lists, the step in the field and its caret. It holds 64 MB of the file it
-   is about and never fewer than 200 changes; when it is full, runs of typing go first, so a deleted
-   step is never typed out of reach. Whether
-   Save is on comes from comparing the text with the file, not from the place in the history.
+6. **Undo covers everything**, typing included. A run of typing in one step is one entry, until a
+   second without a letter, a caret somewhere else, or another action. The history is the editor's
+   own and replaces the field's (a bare `TextInput`, without the menu of the standard one), so there
+   is one order. An entry has the lists, the step in the field and its caret. It holds 64 MB of the
+   file it is about and never fewer than 200 changes; when it is full, runs of typing go first, so a
+   deleted step is never typed out of reach. Whether Save is on comes from comparing the text with
+   the file, not from the place in the history.
 7. **A step may go to another list of the file**, by a drag or by a menu entry that names the list.
    Alt+Up and Alt+Down stop at the end of a list and say so: held down, they would walk a
    precondition into the procedure, which is why the old editor refused it at all. For it, a list
@@ -71,8 +71,8 @@ as one run of plain text. Writing five steps takes some twenty clicks, and nothi
 
 ## What cannot be done says why
 
-The first step of a list cannot go up. A step whose text has `-->` cannot be switched off, because it would end
-the comment that hides it. `-->` typed into a step that is off stops the save, with that reason. A
+The first step of a list cannot go up. A step whose text has `-->` cannot be switched off, because it
+would end the comment that hides it. `-->` typed into a step that is off stops the save, with that reason. A
 file without a numbered list cannot get its first step here, because there is no place for it; a
 list whose steps were all deleted stays in the dialog and can.
 
@@ -83,7 +83,10 @@ list whose steps were all deleted stays in the dialog and can.
 - The Markdown of a step is drawn by the shared `MarkdownBlocks`, used in one component, so the
   preview themes replace it in one place. A link in a step is not followed here: a click edits.
 - The rows are not virtual. The longest shipped command has well under a hundred steps.
-- Typing with a Japanese input method was not tried: the headless tests have none.
+- Typing with a Japanese input method was not tried: the headless tests have none. By the sources of
+  winit 0.30.13 and Slint 1.19.1 the Enter that ends a composition arrives as a commit and not as a
+  key: Windows sends the key as "Process", which has no text and is dropped; macOS and X11 hold it
+  back while they compose. Somebody has to try it once on each.
 - A click puts the caret at the end of the step, not under the pointer: the formatted text and its
   source differ.
 - The screen reader hears the list as one control that names the chosen step, as in the file list.
