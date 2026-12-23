@@ -76,6 +76,12 @@ pub fn data_mode() -> DataMode {
     resolve(var("HV_HOME"), portable_dir(), || Some(PathBuf::new())).map_or(DataMode::PerUser, |(_, m)| m)
 }
 
+/// The data folder is the per-user one of the person at the machine, not one a caller chose: by
+/// `HV_HOME`, by the portable marker, or by moving the system's folder into the temp folder.
+pub fn is_the_users_own() -> bool {
+    data_mode() == DataMode::PerUser && !per_user_dir().starts_with(std::env::temp_dir())
+}
+
 /// This copy carries the portable marker (true also when `HV_HOME` overrides where its data is).
 pub fn is_portable() -> bool {
     portable_dir().is_some()

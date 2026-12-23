@@ -11,7 +11,7 @@
 //! | 2 | manifest and signature at most 256 KiB each | `verify::verify`, `read_capped` |
 //! | 3 | signature valid under a pinned key, before parsing | `verify::verify` |
 //! | 4 | schema 1, version equals the release tag | `verify::open` |
-//! | 5 | newer than the running version and than any verified manifest seen before, not withdrawn by it or by any manifest seen before | `Updater::offer`, `State::remember` |
+//! | 5 | newer than the running version, or the installed one when that is newer, and than any verified manifest seen before, not withdrawn by it or by any manifest seen before | `Updater::offer`, `State::remember` |
 //! | 6 | an artifact for this target | `Updater::offer` |
 //! | 7 | new file; size and streamed SHA-256 equal the manifest's | `download` |
 //! | 8 | only the expected file names, no path; an unknown plain file is skipped, an unknown program refused | `archive::unpack` |
@@ -28,6 +28,7 @@
 pub mod apply;
 pub mod archive;
 pub mod fetch;
+pub mod listed;
 pub mod manifest;
 pub mod verify;
 
@@ -102,6 +103,8 @@ pub enum Refusal {
     Unreadable(String),
     VersionMismatch { tag: String, manifest: String },
     NotNewer { version: String, running: String },
+    /// The files on disk are this version already, whatever the running one is.
+    AlreadyInstalled(String),
     /// A verified manifest of `newest` was seen before: an older signed manifest is a replay.
     Superseded { version: String, newest: String },
     Withdrawn(String),
@@ -138,6 +141,7 @@ impl Refusal {
             Refusal::NotNewer { version, running } => {
                 trf("Version {} is not newer than the running {}.", &[version, running])
             }
+            Refusal::AlreadyInstalled(v) => trf("Version {} is installed already; nothing was replaced.", &[v]),
             Refusal::Superseded { version, newest } => {
                 trf("Version {} is older than {}, which this copy has already seen; an old release is not installed again.", &[version, newest])
             }
@@ -214,8 +218,11 @@ pub struct Offer {
     pub version: String,
     pub notes: String,
     pub artifact: Artifact,
-    /// The running version was withdrawn: say so even if the user skipped this release.
-    pub running_withdrawn: bool,
+    /// The version this one was compared with: the running one, or a newer one that is installed
+    /// and waits for a restart.
+    pub over: String,
+    /// `over` was withdrawn: say so even if the user skipped this release.
+    pub over_withdrawn: bool,
 }
 
 /// Where an update stands, as the app shows it.
@@ -230,7 +237,7 @@ pub enum Phase {
     Available(Offer),
     Downloading { version: String, done: u64, total: u64 },
     Installing { version: String },
-    /// Installed; it runs after a restart.
+    /// Installed; it runs after a restart. A check that finds nothing newer leaves it so.
     Installed { version: String },
     RolledBack { version: String },
     Failed(Problem),
@@ -246,6 +253,67 @@ pub struct Status {
     pub previous_withdrawn: bool,
     /// This copy can replace its own files; otherwise the app points at the download page.
     pub can_self_update: bool,
+    /// The version of the files on disk, as they say it themselves (`OnDisk`). Another one than the
+    /// running one waits for a restart, whatever `phase` says.
+    pub installed: String,
+    /// A verified manifest withdrew that version.
+    pub installed_withdrawn: bool,
+}
+
+/// Where a copy stands whose files on disk are not the version that runs.
+fn waiting(installed: &str, running: &str) -> Phase {
+    let version = installed.to_string();
+    if is_newer(installed, running) { Phase::Installed { version } } else { Phase::RolledBack { version } }
+}
+
+/// `phase` once the files on disk were seen to be `installed` while `running` runs: this process did
+/// not put them there, so what it knew may be over. A newer offer stays, and so does an operation
+/// of its own.
+pub fn seen_on_disk(phase: Phase, installed: &str, running: &str) -> Phase {
+    let stays = match &phase {
+        Phase::Off | Phase::Checking | Phase::Downloading { .. } | Phase::Installing { .. } => true,
+        Phase::Available(o) => is_newer(&o.version, installed),
+        _ => false,
+    };
+    match phase {
+        phase if stays => phase,
+        Phase::Installed { .. } | Phase::RolledBack { .. } | Phase::Available(_) if installed == running => Phase::Idle,
+        phase if installed == running => phase,
+        _ => waiting(installed, running),
+    }
+}
+
+/// The version of the files this process was started from, read from them and not remembered: the
+/// command line or another window may replace them at any time. Asking them means starting a
+/// process, so that is done only when the file has changed.
+#[derive(Debug)]
+pub struct OnDisk {
+    install: Option<std::path::PathBuf>,
+    asked: Option<(u64, std::time::SystemTime)>,
+    pub version: String,
+}
+
+impl OnDisk {
+    /// For the copy in `install`; until it answers, and without one, `running`.
+    pub fn new(install: Option<std::path::PathBuf>, running: &str) -> OnDisk {
+        OnDisk { install, asked: None, version: running.to_string() }
+    }
+
+    /// Look again. True when the version is another one than before.
+    pub fn look(&mut self) -> bool {
+        let Some(dir) = &self.install else { return false };
+        let Some(stamp) = apply::stamp(dir) else { return false };
+        if self.asked == Some(stamp) {
+            return false;
+        }
+        let Some(v) = apply::settled_version(dir) else { return false };
+        // Replaced again while it answered: the next look asks the newer file.
+        if apply::stamp(dir) != Some(stamp) {
+            return false;
+        }
+        self.asked = Some(stamp);
+        std::mem::replace(&mut self.version, v) != self.version
+    }
 }
 
 /// `update/state.json` (written with `write_atomic`, IMPLEMENTATION.md section 8): what this user's
@@ -343,6 +411,16 @@ fn state_lock(layout: &Layout) -> Option<std::fs::File> {
 /// not inside a macOS bundle or an AppImage (those are replaced whole; until packaging (F1) adds
 /// that, they are pointed at the download page).
 pub fn layout_for_this_copy() -> Option<Layout> {
+    let install = this_install()?;
+    let probe = install.join(format!(".hv-write-test-{}", std::process::id()));
+    let writable = std::fs::OpenOptions::new().write(true).create_new(true).open(&probe).is_ok();
+    let _ = std::fs::remove_file(&probe);
+    writable.then(|| Layout { install, work: crate::paths::data_dir().join("update") })
+}
+
+/// The folder both executables of this copy sit in, also when this user cannot write it (a system
+/// package). `None` inside a macOS bundle or an AppImage.
+pub fn this_install() -> Option<std::path::PathBuf> {
     if std::env::var_os("APPIMAGE").is_some() {
         return None;
     }
@@ -350,13 +428,7 @@ pub fn layout_for_this_copy() -> Option<Layout> {
     if install.to_string_lossy().replace('\\', "/").contains(".app/Contents/") {
         return None;
     }
-    if !apply::is_a_copy(&install) {
-        return None;
-    }
-    let probe = install.join(format!(".hv-write-test-{}", std::process::id()));
-    let writable = std::fs::OpenOptions::new().write(true).create_new(true).open(&probe).is_ok();
-    let _ = std::fs::remove_file(&probe);
-    writable.then(|| Layout { install, work: crate::paths::data_dir().join("update") })
+    apply::is_a_copy(&install).then_some(install)
 }
 
 /// A fetched body and its ETag; `None` when the server answered "not modified".
@@ -484,13 +556,10 @@ impl<'a> Updater<'a> {
         Ok(verify::open(&bytes, &sig, &self.keys, version)?)
     }
 
-    /// Checks 5 and 6 on a verified manifest: what this copy would install from it. `state` is
-    /// what earlier verified manifests said (`State::remember`): signatures never expire, so an
-    /// old signed manifest replayed later must not undo a newer one's version or withdrawals.
-    pub fn offer(&self, m: &Manifest, notes: &str, state: &State) -> Result<Offer, Refusal> {
-        self.offer_over(&self.current, m, notes, state)
-    }
-
+    /// Checks 5 and 6 on a verified manifest: what a copy at version `current` would install from
+    /// it. `state` is what earlier verified manifests said (`State::remember`): signatures never
+    /// expire, so an old signed manifest replayed later must not undo a newer one's version or
+    /// withdrawals.
     fn offer_over(&self, current: &str, m: &Manifest, notes: &str, state: &State) -> Result<Offer, Refusal> {
         if !is_newer(&m.version, current) {
             return Err(Refusal::NotNewer { version: m.version.clone(), running: current.to_string() });
@@ -503,19 +572,23 @@ impl<'a> Updater<'a> {
         }
         let target = self.target.as_deref().ok_or(Refusal::NoArtifact)?;
         let artifact = m.app_for(target).ok_or(Refusal::NoArtifact)?.clone();
-        Ok(Offer { version: m.version.clone(), notes: notes.to_string(), artifact, running_withdrawn: state.withdraws(m, current) })
+        Ok(Offer { version: m.version.clone(), notes: notes.to_string(), artifact, over: current.to_string(), over_withdrawn: state.withdraws(m, current) })
     }
 
-    /// One check: the newest release and, when it is newer, its verified offer.
-    pub fn check(&self, state: &mut State) -> Phase {
+    /// One check: the newest release and, when it is newer, its verified offer. `installed` is the
+    /// version of the files on disk (`OnDisk`). When that is newer than the running one the release
+    /// is compared with it, so what waits for a restart is not offered again; and while nothing
+    /// newer than both is out, the answer is that it still waits.
+    pub fn check(&self, state: &mut State, installed: &str) -> Phase {
+        let over = if is_newer(installed, &self.current) { installed } else { &self.current };
         let mut run = || -> Result<Phase, Problem> {
             let latest = self.latest(state)?;
-            if !is_newer(&latest.version, &self.current) {
-                return Ok(Phase::UpToDate { latest: latest.version });
+            if !is_newer(&latest.version, over) {
+                return Ok(if installed == self.current { Phase::UpToDate { latest: latest.version } } else { waiting(installed, &self.current) });
             }
             let m = self.manifest(&latest.version)?;
             state.remember(&m);
-            Ok(Phase::Available(self.offer(&m, &latest.notes, state)?))
+            Ok(Phase::Available(self.offer_over(over, &m, &latest.notes, state)?))
         };
         match run() {
             Ok(phase) => {
@@ -532,15 +605,18 @@ impl<'a> Updater<'a> {
     }
 
     /// Every check from the start, then download, unpack, verify the staged copy and swap it in,
-    /// under the update lock. Returns the installed version. When another harness-view installed
-    /// the newest release already, that is the answer and nothing is replaced: installing it over
-    /// itself would keep it as its own rollback. `progress(done, total)` follows the download.
+    /// under the update lock. Returns the installed version. When the newest release is on disk
+    /// already, put there by this process or another one, it is refused (`AlreadyInstalled`) and
+    /// nothing is downloaded: installing it over itself would keep it as its own rollback. `progress(done, total)` follows the download.
     /// `state` is saved whatever the outcome, so what a verified manifest said is kept.
     pub fn install(&self, layout: &Layout, state: &mut State, progress: &mut dyn FnMut(u64, u64)) -> Result<String, Problem> {
         let _held = apply::lock(layout)?;
         apply::tidy(layout);
         state.absorb(State::load(layout));
         let result = self.install_locked(layout, state, progress);
+        if let Ok(v) = &result {
+            listed::follow(&layout.install, v);
+        }
         state.save(layout);
         result
     }
@@ -551,7 +627,7 @@ impl<'a> Updater<'a> {
         state.remember(&m);
         let current = self.installed(layout);
         if m.version == current {
-            return Ok(m.version);
+            return Err(Refusal::AlreadyInstalled(m.version).into());
         }
         let offer = self.offer_over(&current, &m, &latest.notes, state)?;
         let io = |e: std::io::Error| Problem::Refused(Refusal::Io(e.to_string()));
@@ -581,6 +657,7 @@ impl<'a> Updater<'a> {
             return if shown == current { Ok(current) } else { Err(Refusal::NoPrevious.into()) };
         }
         apply::rollback(layout, &kept, &current)?;
+        listed::follow(&layout.install, &kept.version);
         Ok(kept.version)
     }
 }
@@ -605,6 +682,25 @@ mod tests {
         assert!(!is_skipped("2.1.0", "2.0.1"));
         assert!(!is_skipped("2.1.0", ""));
         assert!(is_skipped("2.0.0", "2.0.1"));
+    }
+
+    fn offered(version: &str) -> Phase {
+        let artifact = Artifact { asset: "a.zip".into(), kind: "app".into(), sha256: String::new(), size: 1, target: "t".into() };
+        Phase::Available(Offer { version: version.into(), notes: String::new(), artifact, over: "2.0.0".into(), over_withdrawn: false })
+    }
+
+    #[test]
+    fn files_another_process_replaced_change_what_this_one_says() {
+        let waits = Phase::Installed { version: "2.0.2".into() };
+        for before in [Phase::Idle, offered("2.0.2"), Phase::UpToDate { latest: "2.0.0".into() }, Phase::Failed(Problem::NoRelease)] {
+            assert_eq!(seen_on_disk(before, "2.0.2", "2.0.0"), waits);
+        }
+        // Something newer than what was installed is still news, and work under way is not cut.
+        assert_eq!(seen_on_disk(offered("2.0.3"), "2.0.2", "2.0.0"), offered("2.0.3"));
+        assert_eq!(seen_on_disk(Phase::Checking, "2.0.2", "2.0.0"), Phase::Checking);
+        // Back to what runs: nothing waits any more.
+        assert_eq!(seen_on_disk(waits, "2.0.0", "2.0.0"), Phase::Idle);
+        assert_eq!(seen_on_disk(Phase::Idle, "1.9.0", "2.0.0"), Phase::RolledBack { version: "1.9.0".into() });
     }
 
     #[test]

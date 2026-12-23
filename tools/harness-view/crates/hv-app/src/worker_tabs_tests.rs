@@ -51,6 +51,7 @@ struct Bench {
     /// The last menu and the last action answered.
     menu: Option<Vec<Entry>>,
     act: Option<Entry>,
+    saved: Option<Result<(), String>>,
     /// Text that marks each folder's own content.
     marks: Vec<(PathBuf, String)>,
 }
@@ -68,7 +69,7 @@ impl Bench {
         let mut l = Loop::new(tx, Config::load(), true, Arc::new(Counters::default()), Some(gate), post);
         l.start();
         let (tabs, page, marks) = (Vec::new(), Vec::new(), Vec::new());
-        Bench { l, mail, out, hold, tabs, shown: None, listed: None, page, last: None, asked: None, refused: 0, menu: None, act: None, marks }
+        Bench { l, mail, out, hold, tabs, shown: None, listed: None, page, last: None, asked: None, refused: 0, menu: None, act: None, saved: None, marks }
     }
 
     /// Hand one mail to the worker, then show what it answers as the window does (app.rs).
@@ -91,6 +92,7 @@ impl Bench {
                 Out::Refused(_) => self.refused += 1,
                 Out::Menu { entries, .. } => self.menu = Some(entries),
                 Out::Act { entry, .. } => self.act = Some(entry),
+                Out::Saved(done) => self.saved = Some(done),
                 _ => {}
             }
         }
@@ -746,4 +748,79 @@ fn closing_the_others_leaves_what_runs_or_is_not_saved() {
     b.cmd(Some(ids[0]), Cmd::Operation(false));
     b.cmd(None, Cmd::CloseOthers { keep: ids[0], right: false });
     assert_eq!((left(&b).len(), b.shown), (2, Some(ids[2])));
+}
+
+/// Issue #113: "I switched tabs back and forth and it showed the update again". What an update left
+/// is one status in every folder, and only the update job changes it: pages and folders, also ones
+/// opened, closed and opened again later, all show the one before.
+#[test]
+fn an_installed_update_stays_installed_on_every_page_and_in_every_folder() {
+    use hv_core::update::{Phase, Status};
+    let sb = Sandbox::new();
+    let mut b = Bench::new();
+    let (ra, rb, rc) = (folder(&sb, &mut b, "alpha"), folder(&sb, &mut b, "beta"), folder(&sb, &mut b, "gamma"));
+    let one = b.open_read(&ra);
+    let two = b.open_read(&rb);
+    let st = |phase, installed: &str| {
+        let installed = installed.to_string();
+        Status { phase, previous: String::new(), previous_withdrawn: false, can_self_update: true, installed, installed_withdrawn: false }
+    };
+    let sentence = "99.1.0 is installed. Restart to use it.";
+    let about = |b: &Bench| {
+        let v = b.page.iter().find_map(|v| if let Built::About(v) = v { Some(v.clone()) } else { None }).expect("About is built");
+        assert_eq!((v.restart.as_str(), v.status_bar.as_str(), v.can_install), (sentence, "restart", false));
+    };
+    // Whatever tab the job was started from, and with another page on screen.
+    b.cmd(Some(one), Cmd::Feed(Feed::Update(st(Phase::Checking, hv_core::VERSION))));
+    b.cmd(None, Cmd::Feed(Feed::Update(st(Phase::Installed { version: "99.1.0".into() }, "99.1.0"))));
+    for _ in 0..2 {
+        for tab in [one, two] {
+            b.cmd(None, Cmd::Activate(tab));
+            for page in PageId::ALL {
+                b.cmd(Some(tab), Cmd::SetPage(page));
+                if matches!(page, PageId::About | PageId::Settings) {
+                    about(&b);
+                }
+            }
+        }
+    }
+    let three = b.open_read(&rc);
+    b.cmd(Some(three), Cmd::SetPage(PageId::About));
+    about(&b);
+    for tab in [one, two, three] {
+        b.cmd(None, Cmd::Close { tab, sure: true });
+    }
+    b.cmd(None, Cmd::SetPage(PageId::About));
+    about(&b);
+    b.cmd(None, Cmd::Reopen);
+    b.until("the folder is back", |b| b.shown.is_some());
+    let back = b.shown;
+    b.cmd(back, Cmd::SetPage(PageId::About));
+    about(&b);
+}
+
+/// A restart never loses the open folders, also when another window wrote its own list meanwhile.
+#[test]
+fn the_open_folders_are_written_down_before_a_restart() {
+    let sb = Sandbox::new();
+    let mut b = Bench::new();
+    let (ra, rb) = (folder(&sb, &mut b, "alpha"), folder(&sb, &mut b, "beta"));
+    b.open_read(&ra);
+    let two = b.open_read(&rb);
+    b.cmd(Some(two), Cmd::SetPage(PageId::About));
+    Config::update(|c| c.set_session(Vec::new(), 0)).unwrap();
+    b.cmd(None, Cmd::SaveSession);
+    assert_eq!(b.saved.take(), Some(Ok(())));
+    let (tabs, active) = Config::load().session();
+    assert_eq!(tabs.iter().map(|t| &t.root).collect::<Vec<_>>(), [&ra, &rb]);
+    assert_eq!((active, tabs[1].page.as_str()), (1, "about"));
+    // With none open the list of the other window stays.
+    let mut empty = Bench::new();
+    empty.cmd(None, Cmd::SaveSession);
+    assert_eq!((empty.saved.take(), Config::load().session().0.len()), (Some(Ok(())), 2));
+    // It cannot be written: the restart hears it.
+    std::fs::remove_file(hv_core::paths::config_file()).unwrap();
+    std::fs::create_dir(hv_core::paths::config_file()).unwrap();
+    b.cmd(None, Cmd::SaveSession);
+    assert!(matches!(b.saved.take(), Some(Err(_))));
 }

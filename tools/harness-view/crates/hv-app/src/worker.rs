@@ -76,6 +76,8 @@ pub enum Cmd {
     /// An operation of this folder is about to run, or could not start.
     Operation(bool),
     Feed(Feed),
+    /// Write down which folders are open, for the program that is about to take over (`Out::Saved`).
+    SaveSession,
     Shutdown,
 }
 
@@ -126,6 +128,8 @@ pub enum Out {
     Language(&'static str),
     /// The prompt asked for, to be put on the clipboard.
     Prompt(Box<hv_core::prompt::Prompt>),
+    /// The open folders are written down, or why not.
+    Saved(Result<(), String>),
     /// The recently opened roots, most recent first.
     Recent(Vec<PathBuf>),
 }
@@ -293,7 +297,7 @@ impl<P: Fn(Out)> Loop<P> {
                 if let Some(from) = self.at(tab) {
                     let w = self.tabs.remove(from);
                     self.tabs.insert(to.min(self.tabs.len()), w);
-                    self.save_session();
+                    let _ = self.save_session();
                     self.post_tabs();
                 }
             }
@@ -330,7 +334,7 @@ impl<P: Fn(Out)> Loop<P> {
                     let name = p.as_str().to_string();
                     let _ = Config::update(|c| c.last_page = name);
                 } else {
-                    self.save_session();
+                    let _ = self.save_session();
                 }
                 self.build_if(tab);
             }
@@ -379,6 +383,12 @@ impl<P: Fn(Out)> Loop<P> {
                 }
             }
             Cmd::Feed(feed) => self.feed(tab, feed),
+            Cmd::SaveSession => {
+                // Another window may have written its own folders since this one last did. With none
+                // open here, what is there stays.
+                let saved = if self.tabs.is_empty() { Ok(()) } else { self.save_session() };
+                (self.post)(Out::Saved(saved));
+            }
         }
         true
     }
@@ -545,7 +555,7 @@ impl<P: Fn(Out)> Loop<P> {
                 self.point_at(id, node);
                 self.activate(id);
                 // Also when an open editor kept the tab in the background.
-                self.save_session();
+                let _ = self.save_session();
                 self.post_tabs();
             }
             Err(e) => {
@@ -645,7 +655,7 @@ impl<P: Fn(Out)> Loop<P> {
         self.start_scan();
         self.show();
         self.post_tabs();
-        self.save_session();
+        let _ = self.save_session();
         self.make_room();
     }
 
@@ -676,7 +686,7 @@ impl<P: Fn(Out)> Loop<P> {
             self.enter(next);
         } else {
             self.post_tabs();
-            self.save_session();
+            let _ = self.save_session();
         }
         workspace::drop_later(w);
     }
@@ -772,13 +782,15 @@ impl<P: Fn(Out)> Loop<P> {
         (self.post)(Out::Recent(self.home.env.config.recent_roots.clone()));
     }
 
-    fn save_session(&mut self) {
+    fn save_session(&mut self) -> Result<(), String> {
         let list = self.tabs.iter().map(|w| TabPrefs { root: w.root.clone(), page: w.page.as_str().into() }).collect();
         let active = self.active.and_then(|id| self.at(id)).unwrap_or(0);
-        if let Err(e) = Config::update(|c| c.set_session(list, active)) {
+        let saved = Config::update(|c| c.set_session(list, active)).map(|_| ()).map_err(|e| e.to_string());
+        if let Err(e) = &saved {
             hv_core::log::warn(format!("save the open folders: {e}"));
         }
         self.reload_config();
+        saved
     }
 
     // Scans.

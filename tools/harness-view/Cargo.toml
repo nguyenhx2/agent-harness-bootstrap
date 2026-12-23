@@ -42,7 +42,7 @@ slint-build = "=1.19.1"
 tar = { version = "0.4.46", default-features = false }
 unicode-width = "0.2.3"
 ureq = { version = "3", default-features = false, features = ["rustls"] }
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Storage_FileSystem", "Win32_System_Console"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_Registry"] }
 winresource = "0.1"
 zip = { version = "9.9", default-features = false, features = ["deflate-flate2"] }
 

@@ -38,12 +38,23 @@ export global AboutState {
     in property <string> install-blocked;
     in property <string> previous;
     in property <string> previous-note;
+    // Another version than the running one is on disk: which, the sentence that says so, and what
+    // to know before restarting into it.
+    in property <string> installed;
+    in property <string> restart;
+    in property <string> restart-note;
+    in property <bool> can-restart;
+    // The new program is being started.
+    in property <bool> restarting;
+    // The withdrawn version `withdrawn` is about.
+    in property <string> over;
     in property <[AboutCredit]> credits;
     callback check-now();
     callback install();
     callback skip();
     callback rollback();
     callback open-page();
+    callback restart-now();
 }
 
 export component AboutPage inherits Rectangle {
@@ -60,8 +71,16 @@ export component AboutPage inherits Rectangle {
             if AboutState.withdrawn: InfoBar {
                 stacked: root.stack;
                 severity: "critical";
-                title: @tr("This version was withdrawn");
+                title: @tr("Version {} was withdrawn", AboutState.over);
                 message: AboutState.detail;
+            }
+            if AboutState.restart != "": InfoBar {
+                stacked: root.stack;
+                severity: AboutState.restart-note != "" ? "caution" : "success";
+                title: AboutState.restart;
+                message: AboutState.restarting ? @tr("Starting it now...") : AboutState.restart-note;
+                action-text: AboutState.can-restart && !AboutState.restarting ? @tr("Restart") : "";
+                action => { AboutState.restart-now(); }
             }
             // One column, and two of the same width in a wide window.
             GridLayout {
@@ -170,6 +189,11 @@ export component AboutPage inherits Rectangle {
                         Field {
                             label: @tr("Version");
                             value: AboutState.version;
+                            mono: true;
+                        }
+                        if AboutState.installed != "": Field {
+                            label: @tr("Installed, used after a restart");
+                            value: AboutState.installed;
                             mono: true;
                         }
                         Field {

@@ -75,9 +75,11 @@ export global DataFolder {
 
 // A newer version of the app, marked where the navigation leads to it (hv_core::view::about).
 export global UpdateNews {
-    // "" for none, else available, downloading or installing.
+    // "" for none, else available, downloading, installing or restart (one is installed and waits).
     in property <string> state;
     in property <string> version;
     out property <string> mark: state == "available" ? @tr("Update") : state == "downloading" ? @tr("Downloading")
-        : state == "installing" ? @tr("Installing") : "";
+        : state == "installing" ? @tr("Installing") : state == "restart" ? @tr("Restart") : "";
+    // Nothing to get any more: marked in another shape and colour than a newer version.
+    out property <bool> ready: state == "restart";
 }

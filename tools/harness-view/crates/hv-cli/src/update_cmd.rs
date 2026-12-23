@@ -3,7 +3,7 @@
 //!
 //! Exit codes: 0 done (or up to date), 1 refused or failed, 2 usage or turned off.
 
-use hv_core::update::{self, HttpFetch, Phase, State, Updater};
+use hv_core::update::{self, HttpFetch, OnDisk, Phase, Problem, Refusal, State, Updater};
 
 pub fn run(args: &[String]) -> i32 {
     let mode = match args {
@@ -30,6 +30,9 @@ pub fn run(args: &[String]) -> i32 {
         // An update that was cut short is undone before anything else is said about this copy.
         update::apply::remove_old_copies(l);
     }
+    // Another one than this process only when it was replaced since it started.
+    let mut installed = OnDisk::new(update::this_install(), &up.current);
+    installed.look();
     let mut state = layout.as_ref().map(State::load).unwrap_or_default();
     let not_here = || {
         eprintln!(
@@ -40,14 +43,18 @@ pub fn run(args: &[String]) -> i32 {
         1
     };
     let code = match mode {
-        "--check" => match up.check(&mut state) {
+        "--check" => match up.check(&mut state, &installed.version) {
+            Phase::Installed { version } | Phase::RolledBack { version } => {
+                println!("harness-view {version} is installed already; this is {}. Start harness-view again to use it", up.current);
+                0
+            }
             Phase::UpToDate { latest } => {
                 println!("harness-view {} is up to date (latest release {latest})", up.current);
                 0
             }
             Phase::Available(o) => {
-                if o.running_withdrawn {
-                    println!("harness-view {} was withdrawn; update to {}", up.current, o.version);
+                if o.over_withdrawn {
+                    println!("harness-view {} was withdrawn; update to {}", o.over, o.version);
                 }
                 println!("harness-view {} is available (running {}). Install it with: harness-view update --apply", o.version, up.current);
                 0
@@ -71,12 +78,14 @@ pub fn run(args: &[String]) -> i32 {
             match up.install(layout, &mut state, &mut progress) {
                 Ok(v) => {
                     println!("harness-view {v} is installed");
-                    if v == up.current {
-                        println!("It was already the newest version; nothing was replaced.");
-                    }
                     if let Some(p) = update::has_previous(layout) {
                         println!("The version before it, {p}, is kept: harness-view update --rollback");
                     }
+                    0
+                }
+                // Not a failure: what was asked for is there.
+                Err(Problem::Refused(Refusal::AlreadyInstalled(v))) => {
+                    println!("harness-view {v} is installed\nIt was already the newest version; nothing was replaced.");
                     0
                 }
                 Err(p) => {
