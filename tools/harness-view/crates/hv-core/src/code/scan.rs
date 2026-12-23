@@ -1175,7 +1175,7 @@ impl<'a> Scan<'a> {
                         continue;
                     }
                     let mut i = from + n;
-                    while i < line && !(self.b[i] == c && !self.b[i - 1].is_ascii_whitespace() && (!double || self.at(i + 1) == c)) {
+                    while i < line && (self.b[i] != c || self.b[i - 1].is_ascii_whitespace() || (double && self.at(i + 1) != c)) {
                         i += 1;
                     }
                     if i < line {

@@ -346,7 +346,8 @@ fn wrap(text: &str, line: u32, base: u32, grid: Grid, out: &mut Vec<Row>) {
     let mut indent = 0.0;
     let (mut start, mut at) = (0, indent);
     // The best places to break after, and the width up to there.
-    let (mut space, mut sign): (Option<(usize, f32)>, Option<(usize, f32)>) = (None, None);
+    let mut space: Option<(usize, f32)> = None;
+    let mut sign: Option<(usize, f32)> = None;
     let mut i = 0;
     let mut inked = false;
     while let Some(c) = text.get(i..).and_then(|t| t.chars().next()) {
