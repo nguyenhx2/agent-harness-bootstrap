@@ -2383,7 +2383,8 @@ fn a_long_title_of_the_plan_takes_the_lines_it_needs() {
         ui.window().set_size(slint::LogicalSize::new(width, 900.0));
         (0..4).for_each(|_| pass(20));
         let rows = ElementHandle::find_by_element_type_name(&ui, "PlanLine").collect::<Vec<_>>();
-        assert!(rows.iter().all(|r| r.size().height >= 50.0), "at {width}: {:?}", rows.iter().map(|r| r.size().height).collect::<Vec<_>>());
+        // One line is 40 at most; two lines are 48 in the narrower letters of macOS.
+        assert!(rows.iter().all(|r| r.size().height > 44.0), "at {width}: {:?}", rows.iter().map(|r| r.size().height).collect::<Vec<_>>());
         let mut ends = rows.iter().map(|r| (r.absolute_position().y, r.size().height)).collect::<Vec<_>>();
         ends.sort_by(|a, b| a.0.total_cmp(&b.0));
         assert!(ends.windows(2).all(|w| (w[0].0 + w[0].1 - w[1].0).abs() < 1.0), "at {width} the rows stand on each other");
