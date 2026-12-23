@@ -2383,7 +2383,8 @@ fn a_long_title_of_the_plan_takes_the_lines_it_needs() {
         ui.window().set_size(slint::LogicalSize::new(width, 900.0));
         (0..4).for_each(|_| pass(20));
         let rows = ElementHandle::find_by_element_type_name(&ui, "PlanLine").collect::<Vec<_>>();
-        assert!(rows.iter().all(|r| r.size().height >= 50.0), "at {width}: {:?}", rows.iter().map(|r| r.size().height).collect::<Vec<_>>());
+        // One line is 40 at most; two lines are 48 in the narrower letters of macOS.
+        assert!(rows.iter().all(|r| r.size().height > 44.0), "at {width}: {:?}", rows.iter().map(|r| r.size().height).collect::<Vec<_>>());
         let mut ends = rows.iter().map(|r| (r.absolute_position().y, r.size().height)).collect::<Vec<_>>();
         ends.sort_by(|a, b| a.0.total_cmp(&b.0));
         assert!(ends.windows(2).all(|w| (w[0].0 + w[0].1 - w[1].0).abs() < 1.0), "at {width} the rows stand on each other");
@@ -2519,6 +2520,149 @@ fn a_link_in_a_text_of_the_plan_goes_where_it_says() {
     g.set_detail_blocks(slint::ModelRc::new(slint::VecModel::from(written)));
     pass(20);
     clicked("the preview");
+}
+
+/// The parts of a table on the page: its own box, and each cell from left to right, row by row.
+fn table_parts(ui: &AppWindow) -> (ElementHandle, Vec<ElementHandle>) {
+    let table = ElementHandle::find_by_element_type_name(ui, "Table").next().expect("no table");
+    let mut cells: Vec<_> = ElementHandle::find_by_element_type_name(ui, "TableCell").collect();
+    cells.sort_by(|a, b| {
+        let (a, b) = (a.absolute_position(), b.absolute_position());
+        a.y.total_cmp(&b.y).then(a.x.total_cmp(&b.x))
+    });
+    (table, cells)
+}
+
+/// The widths of the columns in sight: a cell that is scrolled away is not among the elements.
+fn columns(ui: &AppWindow) -> Vec<f32> {
+    let cells = table_parts(ui).1;
+    let top = cells[0].absolute_position().y;
+    cells.iter().filter(|c| c.absolute_position().y == top).map(|c| c.size().width).collect()
+}
+
+/// Turn the wheel over the table with Shift held.
+fn sideways(ui: &AppWindow, by: f32) {
+    let at = table_parts(ui).0.absolute_position();
+    let position = slint::LogicalPosition::new(at.x + 60.0, at.y + 20.0);
+    let text: slint::SharedString = slint::platform::Key::Shift.into();
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position });
+    ui.window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+    ui.window().dispatch_event(WindowEvent::PointerScrolled { position, delta_x: 0.0, delta_y: by });
+    ui.window().dispatch_event(WindowEvent::KeyReleased { text });
+    pass(400);
+}
+
+/// Show `md` as the plan as written, in a pane of exactly this width.
+fn table_in(ui: &AppWindow, md: &str, pane: f32) {
+    let blocks = pages::detail::md_blocks(&hv_core::markdown::parse(md));
+    ui.global::<crate::PlanState>().set_blocks(slint::ModelRc::new(slint::VecModel::from(blocks)));
+    let mut size = 1000.0;
+    // The navigation goes at some widths, so look again.
+    for _ in 0..6 {
+        ui.window().set_size(slint::LogicalSize::new(size, 900.0));
+        pass(20);
+        let off = pane - table_parts(ui).0.size().width;
+        if off.abs() < 0.01 {
+            return;
+        }
+        size += off;
+    }
+    panic!("no window gives a pane of {pane}");
+}
+
+/// A table is never wider than its pane while its longest words fit side by side, no word is broken,
+/// and it is as wide as it likes where there is room (the owner lost the last column of one).
+#[test]
+fn a_table_shares_its_pane_and_moves_sideways_only_when_its_words_do_not_fit() {
+    let (_sb, ui, _rx) = window();
+    show_preset(&ui, "plan", "written");
+    // Each table, the longest words of its columns, and the panes that are too narrow for those.
+    let tables: [(&str, &[&str], &[f32]); 4] = [
+        (
+            "| Source | How to retrieve | Use for |\n|--|--|--|\n| Cloudflare docs | `cloudflare-docs` search tool or `https://developers.cloudflare.com/` | Limits, pricing, API reference, compatibility dates/flags |\n| Product changelogs | `https://developers.cloudflare.com/changelog/` | Recent changes to limits, features, deprecations |\n",
+            &["changelogs", "`cloudflare.com/`", "compatibility"],
+            &[],
+        ),
+        ("| 項目 | 説明 |\n|--|--|\n| スコアカード | ハーネスの構成を確認し、見つかった問題を重要度の順に一覧で表示します。 |\n| 計画 | タスクの状態と担当のエージェントを表示します。 |\n", &["スコアカード", "エージェントを"], &[]),
+        (
+            "| One | Two | Three | Four |\n|--|--|--|--|\n| internationalization | misunderstandings here | characteristically | incomprehensibilities |\n",
+            &["internationalization", "misunderstandings", "characteristically", "incomprehensibilities"],
+            &[340.0, 420.0],
+        ),
+        ("| Key | Value |\n|--|--|\n| one | two |\n", &["one", "two"], &[]),
+    ];
+    for (md, words, narrow) in tables {
+        // What a column needs for its longest word: a table of that word alone.
+        let needs: Vec<f32> = words
+            .iter()
+            .map(|w| {
+                table_in(&ui, &format!("| x |\n|--|\n| {w} |\n"), 900.0);
+                table_parts(&ui).1[1].size().width
+            })
+            .collect();
+        table_in(&ui, md, 1500.0);
+        let likes = columns(&ui);
+        for pane in [340.0, 420.0, 900.0] {
+            table_in(&ui, md, pane);
+            let (table, cells) = table_parts(&ui);
+            let mut now = columns(&ui);
+            if now.len() < words.len() {
+                // The columns at the other end.
+                sideways(&ui, -5000.0);
+                let end = columns(&ui);
+                now.extend(&end[end.len() - (words.len() - now.len())..]);
+            }
+            let sum: f32 = now.iter().sum();
+            for (i, need) in needs.iter().enumerate() {
+                assert!(now[i] >= need - 0.5, "{} is broken at {pane}: {} of {need}", words[i], now[i]);
+            }
+            let scrolls = narrow.contains(&pane);
+            let bars = |ui: &AppWindow| ElementHandle::find_by_element_type_name(ui, "ScrollBar").filter(|b| b.size().height == 14.0 && b.absolute_position().y > table.absolute_position().y && b.absolute_position().y < table.absolute_position().y + table.size().height).count();
+            assert_eq!(sum > pane, scrolls, "{words:?}: {sum} in {pane}");
+            assert_eq!(bars(&ui), usize::from(scrolls), "{words:?} at {pane}");
+            let low = cells.iter().map(|c| c.absolute_position().y + c.size().height).fold(0.0, f32::max);
+            let bar = if scrolls { 14.0 } else { 0.0 };
+            assert!(low <= table.absolute_position().y + table.size().height - bar + 0.5, "the last row is covered at {pane}");
+            if likes.iter().sum::<f32>() + 2.0 <= pane {
+                assert!(now.iter().zip(&likes).all(|(a, b)| (a - b).abs() < 0.5), "there is room for {likes:?} in {pane}, and it is {now:?}");
+            } else if !scrolls {
+                assert!(sum >= pane - 3.0, "{sum} of {pane} is used: {now:?}");
+            }
+        }
+    }
+    // A short column stays on its line while a long one can give way.
+    let long = "word ".repeat(60);
+    let md = |text: &str| format!("| Name | Text |\n|--|--|\n| two words | {text} |\n");
+    table_in(&ui, &md("word"), 900.0);
+    let first = table_parts(&ui).1[0].size().width;
+    table_in(&ui, &md(&long), 420.0);
+    assert!((table_parts(&ui).1[0].size().width - first).abs() < 0.5);
+}
+
+/// The wheel with Shift moves a table that is too wide sideways, to its last column and no further;
+/// without Shift the page goes on scrolling over it.
+#[test]
+fn a_table_too_wide_for_its_pane_moves_by_the_wheel_with_shift() {
+    let (_sb, ui, _rx) = window();
+    show_preset(&ui, "plan", "written");
+    let row = "| internationalization | misunderstandings | characteristically | incomprehensibilities |\n";
+    table_in(&ui, &format!("| One | Two | Three | Four |\n|--|--|--|--|\n{}", row.repeat(60)), 420.0);
+    let place = || {
+        let (table, cells) = table_parts(&ui);
+        let right = cells.iter().map(|c| c.absolute_position().x + c.size().width).fold(0.0, f32::max);
+        (table.absolute_position(), table.size().width, cells[0].absolute_position(), right)
+    };
+    let (table, width, cell, _) = place();
+    let position = slint::LogicalPosition::new(table.x + 100.0, table.y + 200.0);
+    sideways(&ui, -40.0);
+    let moved = place();
+    assert!((moved.2.x - (cell.x - 40.0)).abs() < 0.5 && moved.0.y == table.y, "{} to {}", cell.x, moved.2.x);
+    sideways(&ui, -5000.0);
+    let end = place();
+    assert!((end.3 - (table.x + width)).abs() < 3.0, "the last column ends at {} in {}", end.3, table.x + width);
+    ui.window().dispatch_event(WindowEvent::PointerScrolled { position, delta_x: 0.0, delta_y: -60.0 });
+    pass(400);
+    assert!((place().0.y - (table.y - 60.0)).abs() < 0.5, "the page does not scroll over a table");
 }
 
 /// The head of a file loses nothing on the way to the window: an empty value says so, and a comment

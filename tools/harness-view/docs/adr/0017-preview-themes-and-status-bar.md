@@ -102,7 +102,11 @@ Three facts bound the design:
 14. **Two components with stable names**, for every page: `MarkdownBlocks` (`ui/parts/markdown.slint`,
     fed by `pages::detail::md_blocks`) and `FrontMatter` (`ui/parts/facts.slint`, fed by
     `pages::detail::fact_rows` from `hv_core::frontmatter::fields` through `facts::of_field`: one
-    component with the facts of a node, ADR 0018 point 23).
+    component with the facts of a node, ADR 0018 point 23). A table is as wide as its columns like
+    and never wider than the pane: the long columns give way by their content
+    (`hv_core::view::text::give_way`), none below its longest word, and only when the words do not
+    fit side by side does the table move sideways in its own frame, by its bar or by Shift and the
+    wheel. Code in a cell may break after `/`, `,`, `{` and a dot between names (`cell_md`).
 15. Front matter is read into values: a text, a list (drawn as chips), or a nested block (drawn as
     YAML in colour). It is a reader for showing, not a YAML parser: what it does not know it shows as
     written, and a test holds that nothing of the head is lost. An HTML comment is one quiet line of muted text, not a code box.
