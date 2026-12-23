@@ -2910,19 +2910,45 @@ fn the_graph_on_screen_is_that_of_the_view_on_screen_after_any_order_of_changes(
         let _ = canvas(ui);
         n
     };
-    // Until the window shows the right picture and the worker has nothing more to say.
-    let rest = |ui: &AppWindow, what: &str| -> (Viewport, Viewport) {
-        let (start, mut calm) = (std::time::Instant::now(), 0);
+    // Everything the worker says until it has done all it was sent before this call. The worker
+    // takes its mail in order and answers in order, so the answer to a question sent last, one that
+    // changes nothing (the menu of the canvas at a place no pointer has), comes after every answer
+    // to what was sent before. No time is waited for: a slow machine only makes this take longer.
+    let marks = Cell::new(0.0f32);
+    let said = |what: &str| -> Vec<Out> {
+        marks.set(marks.get() + 1.0);
+        let mark = (-9000.0, marks.get());
+        worker.tx.send(Mail { tab: crate::state::shown(), cmd: Cmd::Menu { target: Target::Canvas, at: mark } }).unwrap();
+        let mut all = Vec::new();
         loop {
-            let said = drain(ui);
-            match crate::viewport::at_rest() {
-                Ok(at) if said == 0 && calm >= 2 => return at,
-                Ok(_) if said == 0 => calm += 1,
-                _ => calm = 0,
+            let out = orx.recv_timeout(std::time::Duration::from_secs(60)).unwrap_or_else(|_| panic!("{what}: the worker did not get through its mail"));
+            if matches!(&out, Out::Menu { at, .. } if *at == mark) {
+                return all;
             }
-            assert!(start.elapsed().as_secs() < 20, "{what}: the window never came to rest: {:?}", crate::viewport::at_rest());
-            std::thread::sleep(std::time::Duration::from_millis(3));
+            all.push(out);
         }
+    };
+    // Hand them to the window, and let it do what it does before a frame.
+    let take = |ui: &AppWindow, outs: Vec<Out>| -> usize {
+        let built = outs.iter().filter(|o| matches!(o, Out::Built { .. })).count();
+        for out in outs {
+            crate::app::handle(ui, out);
+        }
+        pass(20);
+        let _ = canvas(ui);
+        pass(20);
+        built
+    };
+    // Until the worker has answered everything the window sent, the window has taken that in, and
+    // it had nothing more to ask: a round in which no picture came and no question is open.
+    let rest = |ui: &AppWindow, what: &str| -> (Viewport, Viewport) {
+        for _ in 0..50 {
+            let built = take(ui, said(what));
+            if let (0, Ok(at)) = (built, crate::viewport::at_rest()) {
+                return at;
+            }
+        }
+        panic!("{what}: the window never came to rest: {:?}", crate::viewport::at_rest());
     };
     let start = std::time::Instant::now();
     while !(g.get_status() == 2 && !picture(&ui).is_empty()) {
@@ -2931,35 +2957,42 @@ fn the_graph_on_screen_is_that_of_the_view_on_screen_after_any_order_of_changes(
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
     rest(&ui, "start");
-    let ids = |ui: &AppWindow, maps: bool| -> std::collections::BTreeSet<String> {
+    // The nodes of the picture on screen, and where each stands in its arrangement.
+    let ids = |ui: &AppWindow, maps: bool| -> std::collections::BTreeMap<String, (f32, f32)> {
         let nodes = if maps { ui.global::<crate::MapsState>().get_nodes() } else { ui.global::<crate::HarnessState>().get_nodes() };
-        nodes.iter().map(|n| n.id.to_string()).collect()
+        nodes.iter().map(|n| (n.id.to_string(), (n.x, n.y))).collect()
     };
     // What the worker draws for exactly this viewport, asked beside the window: every node of it
     // that reaches into the canvas is on screen.
     let check = |ui: &AppWindow, what: &str, maps: bool| {
         let (want, _) = rest(ui, what);
+        // The worker has nothing left to say, so what it says now is the answer to this.
         worker.tx.send(Mail { tab: crate::state::shown(), cmd: Cmd::Viewport(want) }).unwrap();
-        let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
-        let nodes = loop {
-            let out = orx.recv_timeout(end.saturating_duration_since(std::time::Instant::now())).unwrap_or_else(|_| panic!("{what}: the worker did not answer"));
-            if let Out::Built { views, .. } = &out {
-                let scene = views.iter().find_map(|v| match v {
+        let mut answer = None;
+        for out in said(what) {
+            let scene = match &out {
+                Out::Built { views, .. } => views.iter().find_map(|v| match v {
                     Built::Harness(h) if !maps && h.asked == want => Some((h.scene.nodes.clone(), h.viewport)),
                     Built::Maps(m) if maps && m.asked == want => Some((m.scene.nodes.clone(), m.viewport)),
                     _ => None,
-                });
-                if let Some((nodes, made_for)) = scene {
-                    assert_eq!(made_for, want, "{what}: the worker made the picture for another view than the one on screen");
-                    break nodes;
-                }
+                }),
+                _ => None,
+            };
+            match scene {
+                Some(s) if answer.is_none() => answer = Some(s),
+                _ => crate::app::handle(ui, out),
             }
-            crate::app::handle(ui, out);
-        };
+        }
+        let (nodes, made_for) = answer.unwrap_or_else(|| panic!("{what}: the worker did not answer for {want:?}"));
+        assert_eq!(made_for, want, "{what}: the worker made the picture for another view than the one on screen");
         let on_screen = ids(ui, maps);
         let (right, under) = (want.x + want.width / want.zoom, want.y + want.height / want.zoom);
-        let missing: Vec<&str> = nodes.iter().filter(|n| n.x < right && n.x + n.w > want.x && n.y < under && n.y + n.h > want.y).filter(|n| !on_screen.contains(&n.id)).map(|n| n.id.as_str()).collect();
+        let in_view = || nodes.iter().filter(|n| n.x < right && n.x + n.w > want.x && n.y < under && n.y + n.h > want.y);
+        let missing: Vec<&str> = in_view().filter(|n| !on_screen.contains_key(&n.id)).map(|n| n.id.as_str()).collect();
         assert!(missing.is_empty(), "{what}: in view at {want:?} and not drawn: {missing:?}");
+        // Drawn where this arrangement has them, not where the one before had.
+        let astray: Vec<&str> = in_view().filter(|n| on_screen.get(&n.id).is_some_and(|at| (at.0 - n.x).abs() > 0.5 || (at.1 - n.y).abs() > 0.5)).map(|n| n.id.as_str()).collect();
+        assert!(astray.is_empty(), "{what}: drawn at the place of another picture: {astray:?}");
         assert!(!nodes.is_empty(), "{what}: the view at {want:?} is empty");
         // And the canvas is where it said it is.
         if !maps {
@@ -2970,7 +3003,7 @@ fn the_graph_on_screen_is_that_of_the_view_on_screen_after_any_order_of_changes(
             // the user may move away from it.
             let selected = g.get_selected().to_string();
             let brought = what.ends_with("\"select\"]") || what.ends_with("\"arrange\"]");
-            assert!(!brought || selected.is_empty() || on_screen.contains(&selected), "{what}: {selected} is selected and not drawn");
+            assert!(!brought || selected.is_empty() || on_screen.contains_key(&selected), "{what}: {selected} is selected and not drawn");
         }
     };
     let ops: [(&str, &dyn Fn(&AppWindow)); 6] = [
@@ -3007,8 +3040,11 @@ fn the_graph_on_screen_is_that_of_the_view_on_screen_after_any_order_of_changes(
             g.invoke_set_arrangement(if g.get_arrangement() == "organized" { "hierarchical" } else { "organized" }.into());
         }),
     ];
-    // Every order of every three of the six. One order in three waits for the worker after each
-    // change; the others do not, so an answer comes back to a window that has moved on.
+    // Every order of every three of the six, with the worker at three speeds. One order in three,
+    // the window is at rest after each change. In the next the worker is slow: its answers come
+    // when all three changes are made, to a window that has moved on, and a change of size is not
+    // waited for. In the third those late pictures come the newest first, which the window must
+    // sort out by itself (`pages::apply` drops a picture older than the one it shows).
     let mut order = Vec::new();
     fn orders(left: &mut Vec<usize>, taken: &mut Vec<usize>, out: &mut Vec<Vec<usize>>) {
         if taken.len() == 3 {
@@ -3028,14 +3064,38 @@ fn the_graph_on_screen_is_that_of_the_view_on_screen_after_any_order_of_changes(
     let mut moved = 0;
     for (n, seq) in order.iter().enumerate() {
         let names: Vec<&str> = seq.iter().map(|&i| ops[i].0).collect();
+        crate::viewport::patience(if n % 3 == 0 { std::time::Duration::from_secs(20) } else { std::time::Duration::ZERO });
         for &i in seq {
             ops[i].1(&ui);
             if n % 3 == 0 {
                 rest(&ui, &format!("{names:?} after {}", ops[i].0));
             } else {
-                drain(&ui);
+                // The window goes on without the worker.
+                pass(20);
+                let _ = canvas(&ui);
+                pass(20);
             }
         }
+        if n % 3 != 0 {
+            let mut late = said(&format!("{names:?}, late"));
+            if n % 3 == 2 {
+                let mut built: Vec<Out> = Vec::new();
+                let mut at = Vec::new();
+                for (i, o) in std::mem::take(&mut late).into_iter().enumerate() {
+                    if matches!(o, Out::Built { .. }) {
+                        at.push(i);
+                        built.push(o);
+                    } else {
+                        late.push(o);
+                    }
+                }
+                for i in at {
+                    late.insert(i, built.pop().unwrap());
+                }
+            }
+            take(&ui, late);
+        }
+        crate::viewport::patience(std::time::Duration::from_secs(20));
         check(&ui, &format!("order {n} {names:?}"), false);
         moved += (crate::viewport::at_rest().unwrap().0.x > 50.0) as usize;
     }
