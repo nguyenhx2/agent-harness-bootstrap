@@ -1,33 +1,18 @@
-// The Operations page (slice B3, ADR 0006): the closed catalogue grouped by purpose, each entry
-// with what it writes and whether this repository can run it, the running operation and the
-// recent runs. The plan and the output are dialogs (op-plan, op-run) that read the same global.
-// Data comes from hv_core::view::operations through `OperationsState`; nothing here decides
-// anything.
+// The Operations page (slice B3, ADR 0006): the closed catalogue as a table grouped by purpose, each
+// entry with what it writes and whether it can run in this folder, the running operation over it,
+// and the recent runs on a tab of their own. The plan and the output are dialogs (op-plan, op-run)
+// that read the same global. Data comes from hv_core::view::operations through `OperationsState`;
+// nothing here decides anything.
 
 import { ChoiceItem } from "../common/picker.slint";
 import { Spinner, Palette } from "std-widgets.slint";
-import { ScrollView } from "../common/scroll.slint";
 import { Theme } from "../common/theme.slint";
-import { PageHeader, SectionTitle } from "../common/card.slint";
+import { PageHeader } from "../common/card.slint";
 import { Btn, ActBtn } from "../common/button.slint";
 import { StatusPill } from "../common/chip.slint";
 import { InfoBar } from "../common/infobar.slint";
+import { TableData, TablePane, PageTabs, EmptyNote } from "../common/tablepane.slint";
 import { WindowSize } from "../globals.slint";
-
-export struct OpItem {
-    id: string,
-    title: string,
-    summary: string,
-    // "native", "script" or "handoff".
-    kind: string,
-    // "none", "soft" or "hard".
-    confirm: string,
-    writes: string,
-    unavailable: string,
-    // The first item of its group: shows the group title above it.
-    group: string,
-    first: bool,
-}
 
 export struct OpArg {
     name: string,
@@ -38,22 +23,18 @@ export struct OpArg {
     value: string,
 }
 
-export struct OpLog {
-    id: string,
-    state: string,
-    label: string,
-    code: string,
-    duration: string,
-}
-
 export global OperationsState {
     in property <bool> ready;
     // 0 loading, 1 empty, 2 normal.
     in property <int> status;
     in property <string> message;
+    // Which Python the scripts run with, or that there is none.
     in property <string> python;
-    in property <[OpItem]> items;
-    in property <[OpLog]> log;
+    in property <bool> python-missing;
+    // 0 the operations, 1 the recent runs.
+    in property <int> tab;
+    in property <TableData> table;
+    in property <TableData> runs;
     // The plan dialog.
     in property <bool> has-plan;
     in property <string> plan-title;
@@ -80,6 +61,9 @@ export global OperationsState {
     in property <int> run-dropped;
     in property <string> run-message;
 
+    callback show-tab(int);
+    callback ask(string, string);
+    callback ask-runs(string, string);
     callback prepare(string);
     callback set-arg(string, string);
     callback close-plan();
@@ -98,193 +82,143 @@ export global OperationsState {
 }
 
 
-component Section inherits SectionTitle {
-    accessible-role: none;
-}
-
-// The title, summary and what an operation writes. Wrapped text in a layout of fixed shape: a
-// grid whose cells move with the window width measured its height for the wrong width, so the
-// card did not grow with the text.
-component OpText inherits VerticalLayout {
-    in property <OpItem> op;
-    spacing: 4px;
-    Text {
-        text: op.title;
-        font-weight: 600;
-        wrap: word-wrap;
-    }
-    Text {
-        text: op.summary;
-        wrap: word-wrap;
-    }
-    Text {
-        text: op.kind == "handoff" ? @tr("Runs nothing here: it shows the command for you to run.")
-            : op.writes == "" ? @tr("Reads only.")
-            : @tr("Writes {}", op.writes);
-        font-size: Theme.text-caption;
-        color: Theme.muted-text;
-        wrap: word-wrap;
-    }
-    if op.unavailable != "": Text {
-        text: op.unavailable;
-        font-size: Theme.text-caption;
-        color: Theme.caution;
-        wrap: word-wrap;
-    }
-}
-
-component OpButton inherits HorizontalLayout {
-    in property <OpItem> op;
-    alignment: start;
-    Btn {
-        text: op.kind == "handoff" ? @tr("Show the command") : @tr("Plan");
-        tip: op.kind == "handoff" ? "" : @tr("See exactly what it runs and writes before it runs");
-        enabled: op.unavailable == "";
-        clicked => { OperationsState.prepare(op.id); }
-    }
-}
-
-component OpCard inherits Rectangle {
-    in property <OpItem> op;
+// The operation that runs, or the last one that did, over both tabs: its state, its time, and the
+// way to its output.
+component RunCard inherits Rectangle {
     border-radius: Theme.radius-card;
     border-width: 1px;
     border-color: Theme.card-border;
     background: Theme.card;
-    property <bool> narrow: WindowSize.width < Theme.narrow-below;
+    vertical-stretch: 0;
+    accessible-role: groupbox;
+    accessible-label: OperationsState.run-title;
     VerticalLayout {
-        // Narrow: the button under the text; wide: beside it.
-        if narrow: VerticalLayout {
-            padding: 12px;
-            spacing: 8px;
-            OpText { op: op; }
-            OpButton { op: op; }
-        }
-        if !narrow: HorizontalLayout {
-            padding: 12px;
-            spacing: 16px;
-            OpText {
-                op: op;
-                horizontal-stretch: 1;
+        padding: Theme.space-3;
+        FlexboxLayout {
+            spacing-horizontal: Theme.space-3;
+            spacing-vertical: Theme.space-2;
+            cross-axis-alignment: center;
+            Text {
+                text: OperationsState.run-title;
+                font-weight: Theme.weight-strong;
+                wrap: word-wrap;
+                accessible-role: none;
             }
-            VerticalLayout {
-                alignment: start;
-                horizontal-stretch: 0;
-                OpButton { op: op; }
+            StatusPill {
+                status: OperationsState.run-status(OperationsState.run-state);
+                label: OperationsState.run-label;
+                font-family: "";
+                min-width: self.preferred-width;
+            }
+            Text {
+                text: OperationsState.run-summary;
+                color: Theme.muted-text;
+            }
+            Btn {
+                text: @tr("Show the output");
+                clicked => { OperationsState.show-run(); }
+            }
+            if !OperationsState.run-done: Btn {
+                danger: true;
+                text: @tr("Stop");
+                clicked => { OperationsState.cancel(); }
             }
         }
     }
 }
 
 export component OperationsPage inherits Rectangle {
-    if OperationsState.status == 0: VerticalLayout {
-        alignment: center;
-        Spinner {
-            indeterminate: true;
-            width: 32px;
-            height: Theme.control-height;
-            x: (parent.width - self.width) / 2;
-        }
-    }
-    if OperationsState.status == 1: VerticalLayout {
+    VerticalLayout {
         padding: WindowSize.page-pad;
-        spacing: 12px;
-        alignment: start;
-        PageHeader { title: @tr("Operations"); }
-        Text {
-            text: OperationsState.message;
+        spacing: Theme.space-4;
+        PageHeader {
+            title: @tr("Operations");
+            subtitle: OperationsState.status == 2 ? @tr("Each one shows what it runs and what it writes before it starts") : "";
+        }
+        if OperationsState.status == 0: VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            Spinner {
+                indeterminate: true;
+                width: 32px;
+                height: Theme.control-height;
+                x: (parent.width - self.width) / 2;
+            }
+        }
+        if OperationsState.status == 1: EmptyNote {
+            vertical-stretch: 0;
+            title: OperationsState.message;
+            HorizontalLayout {
+                alignment: start;
+                Btn {
+                    primary: true;
+                    icon: @image-url("../icons/folder-open.svg");
+                    text: @tr("Open a folder");
+                    clicked => { OperationsState.open-repo(); }
+                }
+            }
+        }
+        if OperationsState.status == 1: Rectangle { vertical-stretch: 1; }
+        if OperationsState.status == 2 && OperationsState.python-missing: InfoBar {
+            severity: "caution";
+            title: @tr("The scripts cannot run");
+            message: OperationsState.python;
+        }
+        if OperationsState.status == 2 && OperationsState.has-run: RunCard { }
+        if OperationsState.status == 2: PageTabs {
+            tabs: [
+                { text: @tr("Operations"), count: OperationsState.table.total },
+                { text: @tr("Recent runs"), count: OperationsState.runs.total },
+            ];
+            current: OperationsState.tab;
+            show(i) => { OperationsState.show-tab(i); }
+        }
+        if OperationsState.status == 2 && OperationsState.tab == 0: TablePane {
+            vertical-stretch: 1;
+            data: OperationsState.table;
+            label: @tr("Operations");
+            search-hint: @tr("Search the operations");
+            group-text: @tr("Group by purpose");
+            columns: [
+                { title: @tr("Operation") },
+                { title: @tr("What it does"), gives: true, hide-below: 640px },
+                { title: @tr("Writes"), gives: true, hide-below: 980px },
+                { title: @tr("Here"), mark: "state" },
+            ];
+            opens: true;
+            action: @tr("Run...");
+            action-icon: @image-url("../icons/bolt.svg");
+            ask(what, value) => { OperationsState.ask(what, value); }
+            open(k) => { OperationsState.prepare(k); }
+            group-action: false;
+            act(k, group) => { OperationsState.prepare(k); }
+        }
+        if OperationsState.status == 2 && OperationsState.tab == 0 && !OperationsState.python-missing: Text {
+            text: OperationsState.python;
+            font-size: Theme.text-caption;
+            color: Theme.muted-text;
             wrap: word-wrap;
         }
-        HorizontalLayout {
-            alignment: start;
-            Btn {
-                primary: true;
-                text: @tr("Open a repository");
-                clicked => { OperationsState.open-repo(); }
-            }
+        if OperationsState.status == 2 && OperationsState.tab == 1 && OperationsState.runs.total == 0: EmptyNote {
+            vertical-stretch: 0;
+            title: @tr("Nothing was run in this folder yet");
+            text: @tr("Each run is listed here with its result, its exit code and how long it took. The list is kept in this app's own data folder.");
         }
-    }
-    if OperationsState.status == 2: ScrollView {
-        content-width: self.visible-width;
-        VerticalLayout {
-            padding: WindowSize.page-pad;
-            spacing: 12px;
-            alignment: start;
-            PageHeader {
-                title: @tr("Operations");
-                subtitle: OperationsState.python;
-            }
-            Text {
-                text: @tr("Each one is planned first: what runs and what it writes. Scripts run from the copies shipped inside this app, never from the repository.");
-                wrap: word-wrap;
-            }
-            if OperationsState.has-run: Rectangle {
-                border-radius: Theme.radius-card;
-                border-width: 1px;
-                border-color: Theme.card-border;
-                background: Theme.card;
-                HorizontalLayout {
-                    padding: 12px;
-                    spacing: 12px;
-                    StatusPill {
-                        status: OperationsState.run-status(OperationsState.run-state);
-                        label: OperationsState.run-label;
-                    }
-                    Text {
-                        text: OperationsState.run-title + " - " + OperationsState.run-summary;
-                        vertical-alignment: center;
-                        wrap: word-wrap;
-                        horizontal-stretch: 1;
-                    }
-                    ActBtn {
-                        text: @tr("Output");
-                        clicked => { OperationsState.show-run(); }
-                    }
-                    if !OperationsState.run-done: Btn {
-                        danger: true;
-                        text: @tr("Cancel");
-                        clicked => { OperationsState.cancel(); }
-                    }
-                }
-            }
-            for op in OperationsState.items: VerticalLayout {
-                spacing: 8px;
-                if op.first: Section {
-                    text: op.group;
-                }
-                OpCard { op: op; }
-            }
-            if OperationsState.log.length > 0: VerticalLayout {
-                spacing: 6px;
-                Section { text: @tr("Recent runs"); }
-                GridLayout {
-                    spacing-horizontal: 16px;
-                    spacing-vertical: 4px;
-                    for r in OperationsState.log: Row {
-                        Text {
-                            text: r.id;
-                            font-family: Theme.mono-font;
-                            horizontal-stretch: 0;
-                        }
-                        HorizontalLayout {
-                            horizontal-stretch: 0;
-                            StatusPill {
-                                status: OperationsState.run-status(r.state);
-                                label: r.label;
-                            }
-                        }
-                        Text {
-                            text: r.code == "" ? "" : @tr("exit {}", r.code);
-                            color: Theme.muted-text;
-                            horizontal-stretch: 0;
-                        }
-                        Text {
-                            text: r.duration;
-                            color: Theme.muted-text;
-                            horizontal-stretch: 1;
-                        }
-                    }
-                }
-            }
+        if OperationsState.status == 2 && OperationsState.tab == 1 && OperationsState.runs.total == 0: Rectangle { vertical-stretch: 1; }
+        if OperationsState.status == 2 && OperationsState.tab == 1 && OperationsState.runs.total > 0: TablePane {
+            vertical-stretch: 1;
+            data: OperationsState.runs;
+            label: @tr("Recent runs");
+            search-hint: @tr("Search the runs");
+            columns: [
+                { title: @tr("Operation"), gives: true },
+                { title: @tr("Result"), mark: "state" },
+                { title: @tr("Exit code"), hide-below: 560px },
+                { title: @tr("Took"), hide-below: 420px },
+                { title: @tr("Ended") },
+            ];
+            menu: "row";
+            ask(what, value) => { OperationsState.ask-runs(what, value); }
         }
     }
 }

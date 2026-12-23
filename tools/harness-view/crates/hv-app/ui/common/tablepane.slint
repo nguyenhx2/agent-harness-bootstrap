@@ -55,6 +55,7 @@ export component TablePane inherits VerticalLayout {
     in property <string> open-key;
     in property <string> action;
     in property <image> action-icon;
+    in property <bool> group-action: true;
     // What a line, and a group, are to the menus (menu.slint): "finding", "task", or "row" for the
     // text of the line. Empty: no menu.
     in property <string> menu;
@@ -123,6 +124,7 @@ export component TablePane inherits VerticalLayout {
         open-key: root.open-key;
         action: root.action;
         action-icon: root.action-icon;
+        group-action: root.group-action;
         // The line asked for is selected by then.
         menu(k, x, y) => {
             if (root.data.lines[table.selected].group ? root.group-menu != "" : root.menu != "") {

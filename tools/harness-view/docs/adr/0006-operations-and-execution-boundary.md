@@ -47,8 +47,9 @@ inspected repository merely because it has an expected name.
    writes inside the repository (the file list is shown), `hard` for anything touching
    `.claude/hooks`, `settings.json` or a guard (a typed phrase, as `/harness-toggle` requires).
 8. One operation at a time per repository. Every run is appended to
-   `<data dir>/ops-log/<root id>.jsonl` with its id, arguments, exit code and duration. The log is
-   outside the repository, so running an operation never dirties the working tree by itself.
+   `<data dir>/ops-log/<root id>.jsonl` with its id, arguments, exit code, duration and the time it
+   ended. The Operations page lists it. The log is outside the repository, so running an operation
+   never dirties the working tree by itself.
 9. **Handoff** shows the exact command, copies it on request and opens a terminal in the repository
    root. The app does not type into the terminal and does not run `claude -p`.
 10. The gate has a self-test: an unknown id, an argument that escapes the root, an argument that
