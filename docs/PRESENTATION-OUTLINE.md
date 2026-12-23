@@ -284,7 +284,7 @@ Nothing is written until the one-screen plan is approved. Point to the repo, the
 
 | Question | Short answer |
 |---|---|
-| *Does this lock us into Claude Code?* | No. It ports to Cursor and Codex with enforcement; `AGENTS.md` is the vendor-neutral contract |
+| *Does this lock us into Claude Code?* | No. It ports to Cursor, Codex and Antigravity with enforcement, and to OpenCode without; `AGENTS.md` is the vendor-neutral contract |
 | *We already have a `.claude/` folder.* | It reconciles, never clobbers. Differences come back as `CONFLICT` |
 | *Our repo is research, not code.* | Purpose profiles: a research repo gets `researcher` and `checker`, verified by sources, with no test or code-review seat |
 | *Can the agent work around a hook?* | The deny list can be; it is a speed bump. Hooks fire before the tool runs and exit 2, git global options included |
