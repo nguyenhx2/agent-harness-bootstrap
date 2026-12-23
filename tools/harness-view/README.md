@@ -365,6 +365,10 @@ The **Tools** page of the app shows the same report as a table, with the chosen 
 first what the harness has: *set up* does not mean that the harness is complete, and one without guards
 says so. **Assess** lists the tools the harness reaches, each with its state, and a click opens them here.
 
+<p align="center">
+  <img src="../../docs/assets/harness-view-tools.png" alt="The Tools page: eight AI tools with their state, the main reason for it, their guards and the number of limits" width="860">
+</p>
+
 ### Add a tool to the harness
 
 For Codex, Antigravity and OpenCode the Tools page has a button that adds the tool, or updates the files

@@ -330,6 +330,10 @@ Claude Code、Codex、Antigravity、OpenCode、Cursor、GitHub Copilot、Gemini 
 あるかです。「設定済み」はハーネスが完全だという意味ではなく、ガードのないハーネスではそのことを表示します。
 **評価** ページには、ハーネスが届くツールが状態とともに並び、クリックするとこのページが開きます。
 
+<p align="center">
+  <img src="../../docs/assets/harness-view-tools-ja.png" alt="ツールページ。8 つの AI ツールの状態、その主な理由、ガード、制限の件数が並ぶ" width="860">
+</p>
+
 ### ハーネスにツールを追加する
 
 Codex、Antigravity、OpenCode については、ツールページのボタンで、ツールを追加するか、以前に追加したファイルを

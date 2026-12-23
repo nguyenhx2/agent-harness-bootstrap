@@ -225,7 +225,7 @@ Codex、Cursor、VS Code、Copilot、Kiro は [`docs/PLUGIN.ja.md`](docs/PLUGIN.
 - **公開された採点表。** 各カテゴリは 100 から始まり、自身の計算式 (`100 - COST-01 1x12 = 88`) を表示する。すべての指摘にルール ID、`file:line` の根拠、修正方法が付く。
 
 <p align="center">
-  <img src="docs/assets/harness-view-assess-ja.png" alt="Harness View の評価ページ。実際のハーネスを 100 点満点中 98 点と採点し、6 つのカテゴリのバーと、ルール、証拠、直し方つきの中程度 1 件と軽微 2 件の指摘を優先順に表示している" width="860">
+  <img src="docs/assets/harness-view-assess-ja.png" alt="Harness View の評価ページ。実際のハーネスを 100 点満点中 98 点と採点し、対応する AI ツールと、中程度 1 件と軽微 2 件の指摘を優先順に表示している。各指摘には AI エージェント向けのプロンプトをコピーするボタンがある" width="860">
 </p>
 
 スクリーンショットは実際のハーネスで、ノード 219、エッジ 655、採点は 98/100 です。

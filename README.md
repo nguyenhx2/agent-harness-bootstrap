@@ -242,7 +242,7 @@ Read [`spec-builder/SKILL.md`](spec-builder/SKILL.md) and
   (`100 - COST-01 1x12 = 88`); every finding carries a rule ID, `file:line` evidence and the fix.
 
 <p align="center">
-  <img src="docs/assets/harness-view-assess.png" alt="Harness View Assess page scoring a real harness 98 out of 100: six category bars, and one medium and two low findings ordered as a fix-first worklist, each with its rule, evidence and fix" width="860">
+  <img src="docs/assets/harness-view-assess.png" alt="Harness View Assess page scoring a real harness 98 out of 100: the AI tools it works with, and one medium and two low findings ordered as a fix-first worklist, each with a button that copies a prompt for an AI agent" width="860">
 </p>
 
 The screenshot is a real harness: 219 nodes, 655 edges, scored 98/100. Read
