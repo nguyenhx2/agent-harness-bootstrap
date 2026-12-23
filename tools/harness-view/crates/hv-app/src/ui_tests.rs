@@ -2576,7 +2576,7 @@ fn table_in(ui: &AppWindow, md: &str, pane: f32) {
 fn a_table_shares_its_pane_and_moves_sideways_only_when_its_words_do_not_fit() {
     let (_sb, ui, _rx) = window();
     show_preset(&ui, "plan", "written");
-    // Each table, the longest words of its columns, and the panes that are too narrow for those.
+    // Each table, the longest words of its columns, and the panes too narrow for those in every font.
     let tables: [(&str, &[&str], &[f32]); 4] = [
         (
             "| Source | How to retrieve | Use for |\n|--|--|--|\n| Cloudflare docs | `cloudflare-docs` search tool or `https://developers.cloudflare.com/` | Limits, pricing, API reference, compatibility dates/flags |\n| Product changelogs | `https://developers.cloudflare.com/changelog/` | Recent changes to limits, features, deprecations |\n",
@@ -2616,7 +2616,10 @@ fn a_table_shares_its_pane_and_moves_sideways_only_when_its_words_do_not_fit() {
             for (i, need) in needs.iter().enumerate() {
                 assert!(now[i] >= need - 0.5, "{} is broken at {pane}: {} of {need}", words[i], now[i]);
             }
-            let scrolls = narrow.contains(&pane);
+            // The letters of each system decide: the first table fits a pane of 340 on Windows, not on Linux.
+            let least = needs.iter().sum::<f32>() + 2.0;
+            let scrolls = least > pane;
+            assert!(scrolls || !narrow.contains(&pane), "{words:?} fit {pane} with {least}");
             let bars = |ui: &AppWindow| ElementHandle::find_by_element_type_name(ui, "ScrollBar").filter(|b| b.size().height == 14.0 && b.absolute_position().y > table.absolute_position().y && b.absolute_position().y < table.absolute_position().y + table.size().height).count();
             assert_eq!(sum > pane, scrolls, "{words:?}: {sum} in {pane}");
             assert_eq!(bars(&ui), usize::from(scrolls), "{words:?} at {pane}");
