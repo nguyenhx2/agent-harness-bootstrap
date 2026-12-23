@@ -104,6 +104,11 @@ pub fn set_shown(tab: Option<TabId>) {
     SHOWN.set(tab);
 }
 
+/// Whether views are being applied right now: nothing can be applied inside that.
+pub fn busy() -> bool {
+    UI_STATE.with(|s| s.try_borrow_mut().is_err())
+}
+
 pub fn with<R>(f: impl FnOnce(&mut UiState) -> R) -> R {
     UI_STATE.with(|s| f(&mut s.borrow_mut()))
 }

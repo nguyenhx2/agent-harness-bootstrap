@@ -1,0 +1,208 @@
+// The status bar (ADR 0017): what is true for the open folder, and the theme of previews, at the
+// lower edge of every page. It stands outside the layout of the window and places its items by
+// arithmetic, so a value that changes moves only the items beside it. An item without room is left
+// out whole, by its rank; no word is ever cut.
+
+import { Palette } from "std-widgets.slint";
+import { Theme, InputMode, Motion } from "common/theme.slint";
+import { Icon } from "common/icon.slint";
+import { TipHost, TipTrigger } from "common/tip.slint";
+import { Code } from "parts/code.slint";
+import { Nav, Dialogs, UpdateNews } from "globals.slint";
+
+export struct StatusItem {
+    // "" when there is nothing to say.
+    text: string,
+    // The whole sentence, with what a click does.
+    tip: string,
+}
+
+export global StatusState {
+    in property <StatusItem> running;
+    in property <StatusItem> read;
+    in property <StatusItem> score;
+    in property <StatusItem> graph;
+    in property <StatusItem> activity;
+    in property <StatusItem> language;
+    in property <StatusItem> look;
+    in property <string> version;
+    // Read the open folder again.
+    callback reload();
+}
+
+// What a screen reader finds of an item; one that is left out is not there.
+component BarButton inherits Rectangle {
+    accessible-role: button;
+}
+
+component BarItem inherits Rectangle {
+    in property <StatusItem> item;
+    in property <image> icon;
+    in property <color> tint: Theme.muted-text;
+    in property <bool> fits;
+    // What it takes when it is shown; 0 with nothing to say.
+    out property <length> needs: item.text == "" ? 0px : 14px + Theme.space-1 + said.preferred-width + 2 * Theme.space-2;
+    out property <bool> here: root.fits && item.text != "";
+    callback clicked();
+    width: root.here ? root.needs : 0px;
+    height: 100%;
+    visible: root.here;
+    background: touch.pressed ? Theme.subtle-pressed : touch.has-hover ? Theme.subtle-hover : transparent;
+    if root.here: BarButton {
+        accessible-label: item.text;
+        accessible-description: item.tip;
+        accessible-action-default => { root.clicked(); }
+    }
+    Icon {
+        x: Theme.space-2;
+        width: 14px;
+        height: 14px;
+        source: root.icon;
+        tint: root.tint;
+    }
+    said := Text {
+        x: Theme.space-2 + 14px + Theme.space-1;
+        width: self.preferred-width;
+        height: 100%;
+        text: item.text;
+        font-size: Theme.text-caption;
+        color: Theme.muted-text;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            InputMode.keyboard = false;
+            TipHost.shown = false;
+            root.clicked();
+        }
+    }
+    keys := FocusScope {
+        // Under a dialog or the theme picker no key comes here.
+        enabled: root.here && Dialogs.open == "" && !Code.picking;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == "\n" || e.text == " ") {
+                InputMode.keyboard = true;
+                TipHost.shown = false;
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    if keys.has-focus && InputMode.keyboard: Rectangle {
+        border-width: Theme.focus-ring-width;
+        border-radius: Theme.radius-control;
+        border-color: Theme.focus-ring;
+    }
+    TipTrigger {
+        tip: item.tip;
+        hovered: touch.has-hover;
+        ax: root.absolute-position.x;
+        ay: root.absolute-position.y;
+        ah: root.height;
+    }
+}
+
+// Place it at the lower edge of the window, after the pages: it is the last stop of the Tab key.
+export component StatusBar inherits Rectangle {
+    property <length> edge: Theme.space-1;
+    property <length> room: root.width - 2 * root.edge;
+    // The first that has to go stands last.
+    property <length> r1: running.needs;
+    property <length> r2: r1 + update.needs;
+    property <length> r3: r2 + theme.needs;
+    property <length> r4: r3 + score.needs;
+    property <length> r5: r4 + read.needs;
+    property <length> r6: r5 + graph.needs;
+    property <length> r7: r6 + activity.needs;
+    property <length> r8: r7 + version.needs;
+    property <length> r9: r8 + look.needs;
+    property <length> r10: r9 + language.needs;
+    height: Theme.status-height;
+    background: Theme.pane;
+    accessible-role: region;
+    accessible-label: @tr("Status bar");
+    Rectangle {
+        y: 0px;
+        height: 1px;
+        background: Theme.stroke;
+    }
+
+    running := BarItem {
+        x: root.edge;
+        fits: root.r1 <= root.room;
+        item: StatusState.running;
+        icon: @image-url("icons/command-line.svg");
+        tint: Theme.attention;
+        clicked => { Nav.navigate(5); }
+    }
+    read := BarItem {
+        x: running.x + running.width;
+        fits: root.r5 <= root.room;
+        item: StatusState.read;
+        icon: @image-url("icons/arrow-path.svg");
+        clicked => { StatusState.reload(); }
+    }
+    score := BarItem {
+        x: read.x + read.width;
+        fits: root.r4 <= root.room;
+        item: StatusState.score;
+        icon: @image-url("icons/clipboard-document-check.svg");
+        clicked => { Nav.navigate(1); }
+    }
+    graph := BarItem {
+        x: score.x + score.width;
+        fits: root.r6 <= root.room;
+        item: StatusState.graph;
+        icon: @image-url("icons/share.svg");
+        clicked => { Nav.navigate(0); }
+    }
+    activity := BarItem {
+        x: graph.x + graph.width;
+        fits: root.r7 <= root.room;
+        item: StatusState.activity;
+        icon: @image-url("icons/bolt.svg");
+        clicked => { Nav.navigate(4); }
+    }
+
+    theme := BarItem {
+        x: language.x - self.width;
+        fits: root.r3 <= root.room;
+        item: { text: Code.name, tip: @tr("The theme of previewed files. Opens the list of themes.") };
+        icon: @image-url("icons/code-bracket.svg");
+        clicked => { Code.pick(Theme.dark); }
+    }
+    language := BarItem {
+        x: look.x - self.width;
+        fits: root.r10 <= root.room;
+        item: StatusState.language;
+        icon: @image-url("icons/language.svg");
+        clicked => { Nav.navigate(7); }
+    }
+    look := BarItem {
+        x: version.x - self.width;
+        fits: root.r9 <= root.room;
+        item: StatusState.look;
+        icon: Theme.dark ? @image-url("icons/moon.svg") : @image-url("icons/sun.svg");
+        clicked => { Nav.navigate(7); }
+    }
+    version := BarItem {
+        x: update.x - self.width;
+        fits: root.r8 <= root.room;
+        item: { text: UpdateNews.mark != "" || Nav.page == 8 ? "" : StatusState.version, tip: @tr("The version of the app. Opens About.") };
+        icon: @image-url("icons/information-circle.svg");
+        clicked => { Nav.navigate(8); }
+    }
+    update := BarItem {
+        x: root.width - root.edge - self.width;
+        fits: root.r2 <= root.room;
+        // About says it itself.
+        item: { text: Nav.page == 8 ? "" : UpdateNews.mark, tip: UpdateNews.ready ? @tr("A new version is installed and waits for a restart. Opens About.") : @tr("There is a newer version of the app. Opens About.") };
+        icon: @image-url("icons/arrow-down-tray.svg");
+        tint: UpdateNews.ready ? Theme.success : Theme.attention;
+        clicked => { Nav.navigate(8); }
+    }
+}

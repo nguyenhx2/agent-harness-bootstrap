@@ -13,7 +13,9 @@ use super::assess::{chips, severities, severity_rank, severity_word, Chip};
 use super::facts::{self, Fact, Said};
 use super::links::{self, Go};
 use super::{detail, harness, Env, PageView, Placeholder};
+use crate::code::Code;
 use crate::config::RepoPrefs;
+use crate::frontmatter::{self, Field};
 use crate::i18n::{current, tr, trf};
 use crate::markdown::{self, Block, LinkTarget};
 use crate::model::{Graph, NodeKind};
@@ -233,6 +235,8 @@ pub struct Detail {
     pub section: bool,
     pub facts: Vec<Fact>,
     pub blocks: Vec<Block>,
+    /// The text of a file that is not Markdown.
+    pub code: Arc<Code>,
     /// Why there is no text of the file.
     pub note: String,
     /// There is something to go back to.
@@ -336,6 +340,15 @@ fn first_sentence(title: &str) -> String {
     format!("{}...", cut.trim_end_matches([' ', ',', ';', ':', '-', '(', '.', '\u{3001}']))
 }
 
+/// What the head of a file says as `key`, in one line.
+fn said_as(head: &[Field], key: &str) -> Option<String> {
+    head.iter().find(|f| f.key == key).and_then(|f| match &f.value {
+        frontmatter::Value::Text(t) => Some(t.clone()),
+        frontmatter::Value::List(l) => Some(l.join(", ")),
+        _ => None,
+    })
+}
+
 /// What the preview is made from.
 struct Sources<'a> {
     plan: &'a Plan,
@@ -412,13 +425,15 @@ impl Sources<'_> {
         out
     }
 
-    /// One line at the top of a file.
-    fn fact(&self, rel: &str, key: &str, value: &str) -> Option<Fact> {
-        if key == "fr" {
-            let c = self.requirements(value);
-            return (!c.is_empty()).then(|| Fact::new(key, Said::Chips(c)));
+    /// A field at the top of a file.
+    fn fact(&self, rel: &str, field: &Field) -> Fact {
+        let mut f = facts::of_field(self.g, rel, field);
+        if field.key == "fr" {
+            let c = self.requirements(&said_as(std::slice::from_ref(field), "fr").unwrap_or_default());
+            if !c.is_empty() {
+                f.said = Said::Chips(c);
+            }
         }
-        let mut f = facts::fact(self.g, rel, key, &Value::String(value.into()))?;
         // A path that can be read opens.
         if let Said::Text(t) = &f.said
             && t.contains('/')
@@ -427,7 +442,7 @@ impl Sources<'_> {
         {
             f.said = Said::Chips(vec![facts::Chip::file(t)]);
         }
-        Some(f)
+        f
     }
 
     fn task(&self, i: usize) -> Detail {
@@ -442,7 +457,7 @@ impl Sources<'_> {
         } else {
             head = self.body(&mut d, &file, None, Some(&Go::Task(task.key.clone())));
         }
-        let of = |key: &str| head.iter().find(|(k, _)| k == key).map(|(_, v)| read::said(v)).unwrap_or_default();
+        let of = |key: &str| said_as(&head, key).map(|v| read::said(&v)).unwrap_or_default();
         // The plan's value, and the file's under it where that is another one.
         let mut add = |key: &str, plan: Vec<facts::Chip>, file: Vec<facts::Chip>| {
             if !plan.is_empty() {
@@ -470,10 +485,12 @@ impl Sources<'_> {
         add("deps", self.deps(i), Vec::new());
         let needed: Vec<_> = self.plan.needed[i].iter().map(|n| self.task_chip(*n, &self.plan.tasks[*n].id)).collect();
         if !needed.is_empty() {
-            d.facts.push(Fact { label: tr("Needed by"), key: String::new(), said: Said::Chips(needed) });
+            d.facts.push(Fact { label: tr("Needed by"), said: Said::Chips(needed), ..Fact::default() });
         }
         let told = ["id", "title", "status", "owner", "agent", "phase", "priority", "deps", "depends_on"];
-        let rest: Vec<Fact> = head.iter().filter(|(k, _)| !told.contains(&k.as_str())).filter_map(|(k, v)| self.fact(&file, k, v)).collect();
+        // The comments of the template and what was left empty say nothing of this task.
+        let empty = |f: &Fact| matches!(&f.said, Said::Comment(_)) || matches!(&f.said, Said::Chips(c) if c.is_empty()) || matches!(&f.said, Said::Text(t) if t.is_empty());
+        let rest: Vec<Fact> = head.iter().filter(|f| !told.contains(&f.key.as_str())).map(|f| Fact { note: String::new(), ..self.fact(&file, f) }).filter(|f| !empty(f)).collect();
         d.facts.extend(rest);
         d.task = Some(task);
         d
@@ -484,29 +501,27 @@ impl Sources<'_> {
         let mut d = Detail { title: section.unwrap_or(rel.rsplit('/').next().unwrap_or(rel)).into(), node: node.map(|n| n.id.clone()).unwrap_or_default(), ..Detail::default() };
         let head = self.body(&mut d, rel, section, section.map(|id| Go::Id(id.into())).as_ref());
         if !d.section {
-            d.facts = head.iter().filter_map(|(k, v)| self.fact(rel, k, v)).collect();
+            d.facts = head.iter().map(|f| self.fact(rel, f)).collect();
         }
         d
     }
 
     /// Read `rel` into `d`; returns the lines at its top.
-    fn body(&self, d: &mut Detail, rel: &str, section: Option<&str>, own: Option<&Go>) -> Vec<(String, String)> {
+    fn body(&self, d: &mut Detail, rel: &str, section: Option<&str>, own: Option<&Go>) -> Vec<Field> {
         d.file = rel.into();
         let mut head = Vec::new();
-        match detail::shown(&(self.read)(rel), false).0 {
-            detail::Shown::Markdown { frontmatter, blocks } => {
+        match (self.read)(rel) {
+            Preview::Markdown { frontmatter, blocks, .. } => {
                 let part = section.map(|id| links::section(&blocks, id)).unwrap_or_default();
                 d.section = !part.is_empty();
                 d.blocks = self.linked(if d.section { part } else { blocks }, own);
                 head = frontmatter;
             }
-            detail::Shown::Note(n) => d.note = n,
-            detail::Shown::Text(text) => d.blocks = vec![Block::Code { lang: String::new(), text }],
-            _ => {
-                if let Some(text) = (self.read)(rel).source() {
-                    d.blocks = vec![Block::Code { lang: String::new(), text: text.into() }];
-                }
-            }
+            p => match detail::shown(self.g, rel, &p, false, false) {
+                detail::Shown::Code(c) => d.code = c,
+                detail::Shown::Note(n) => d.note = n,
+                _ => {}
+            },
         }
         head
     }
@@ -594,9 +609,9 @@ fn board(assessment: &Value) -> Vec<BoardFinding> {
 }
 
 /// The head of the plan file and its blocks, with the rows Markdown lost.
-fn blocks_of(p: &Preview) -> Option<(&[(String, String)], Cow<'_, [Block]>)> {
-    let Preview::Markdown { frontmatter, blocks, source } = p else { return None };
-    let blocks = match read::mended(source) {
+fn blocks_of(p: &Preview) -> Option<(&[Field], Cow<'_, [Block]>)> {
+    let Preview::Markdown { frontmatter, blocks, code } = p else { return None };
+    let blocks = match read::mended(code.text()) {
         Some(whole) => Cow::Owned(markdown::parse_at(FILE, markdown::split_frontmatter(&whole).1)),
         None => Cow::Borrowed(blocks.as_slice()),
     };
@@ -691,7 +706,7 @@ pub fn from_parts(from: &Parts, state: &State) -> View {
         tab: state.tab,
         message: String::new(),
         file: FILE.into(),
-        title: frontmatter.iter().find(|(k, _)| k == "title").map(|(_, v)| v.clone()).unwrap_or_else(|| tr("Master plan")),
+        title: said_as(&frontmatter, "title").unwrap_or_else(|| tr("Master plan")),
         blocks: written,
         tree,
         at,

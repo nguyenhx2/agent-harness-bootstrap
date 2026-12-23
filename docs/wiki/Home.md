@@ -26,15 +26,15 @@ flowchart TD
     CODE --> HB
     HB --> H -->|"scan, score"| HV
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
     class SB,HB mod
     class HV det
     class IN,SPEC,H,CODE art
 ```
 
-Purple runs a model, green is a deterministic program, grey is a file on disk.
+Blue runs a model, violet is a deterministic program, grey is a file on disk.
 
 ## Start here
 
@@ -42,7 +42,7 @@ Purple runs a model, green is a deterministic program, grey is a file on disk.
 |---|---|
 | Install it and run it once | [[Getting Started]] |
 | Understand why the build is small on purpose | [[Tailored Build]] |
-| Look up a seat, a rule, a hook, a command, a flag | the reference pages below |
+| Look up an agent, a rule, a hook, a command, a flag | the reference pages below |
 | See what your harness actually looks like | [[Harness View]] |
 | Work out why something is not firing | [[Troubleshooting]] |
 | Ask the obvious question | [[FAQ]] |
@@ -52,7 +52,7 @@ Purple runs a model, green is a deterministic program, grey is a file on disk.
 These five pages are **generated from the repository** by `scripts/build_wiki.py`, which is why
 their counts can be trusted:
 
-- [[Agent Reference]] - the seats, their model and effort, and when each is installed
+- [[Agent Reference]] - the agents, their model and effort, and when each is installed
 - [[Rule Reference]] - which rules load in every session and which are path-scoped
 - [[Hook Reference]] - what blocks what, and the exit code that does it
 - [[Command Reference]] - every slash command the harness installs

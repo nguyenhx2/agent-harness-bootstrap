@@ -8,7 +8,8 @@
 //!   survive, and every other character of the original is backslash-escaped, so nothing in the
 //!   file can be read as markup the renderer did not get from here. `Inline::plain` is the same
 //!   text without markup, for the plain-text fallback when the renderer refuses the source.
-//! - Raw HTML, inline or as a block, is shown as the text it is. It is never interpreted.
+//! - Raw HTML, inline or as a block, is shown as the text it is. It is never interpreted. A block
+//!   that is one comment is a block of its own kind, for a quieter look.
 //! - A link stays a link only when it goes to `http://` or `https://`, or to a path inside the
 //!   repository (`link_target`). Anything else - `javascript:`, `file:`, `data:`, an absolute
 //!   path, a `..` that climbs out of the root - keeps its text and loses its target.
@@ -16,7 +17,9 @@
 //! Nothing here can panic on input: pulldown-cmark accepts every string, and the walk below only
 //! pushes and pops its own stack.
 
+use crate::code::{Code, Lang};
 use pulldown_cmark::{Alignment, CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
+use std::sync::Arc;
 
 /// Text with its inline formatting, in two forms.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -48,13 +51,15 @@ pub enum Block {
     /// A task-list entry (`- [ ]` or `- [x]`).
     TaskItem { depth: usize, done: bool, text: Inline },
     /// A fenced or indented code block, verbatim. `lang` is the fence's first word, or "".
-    Code { lang: String, text: String },
+    Code { lang: String, code: Arc<Code> },
     Table { align: Vec<Align>, header: Vec<Inline>, rows: Vec<Vec<Inline>> },
     /// A paragraph inside a block quote; `depth` is how many quotes deep.
     Quote { depth: usize, text: Inline },
     Rule,
     /// Raw HTML, shown as its source text.
-    Html(String),
+    Html(Arc<Code>),
+    /// What an HTML comment says, without its signs.
+    Comment(String),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -288,7 +293,7 @@ impl Walk<'_> {
                     let t = self.html.take().unwrap_or_default();
                     let t = t.trim_end().to_string();
                     if !t.is_empty() {
-                        self.out.push(Block::Html(t));
+                        self.out.push(html(t));
                     }
                     return;
                 }
@@ -306,7 +311,8 @@ impl Walk<'_> {
                         if text.ends_with('\n') {
                             text.pop();
                         }
-                        self.out.push(Block::Code { lang, text });
+                        let code = Arc::new(Code::new(Lang::named(&lang), text));
+                        self.out.push(Block::Code { lang, code });
                     }
                     return;
                 }
@@ -530,6 +536,14 @@ impl Walk<'_> {
     }
 }
 
+/// A block of raw HTML: a comment and nothing else, or code.
+fn html(text: String) -> Block {
+    match text.trim().strip_prefix("<!--").and_then(|t| t.split_once("-->")) {
+        Some((inside, "")) => Block::Comment(inside.trim().to_string()),
+        _ => Block::Html(Arc::new(Code::new(Lang::Html, text))),
+    }
+}
+
 /// Finish the innermost open link in `md`: move its stashed destination to the end as
 /// `](url)`, or drop the destination when the link is not kept.
 fn close_link(md: String, keep: bool) -> String {
@@ -627,7 +641,7 @@ mod tests {
         assert!(matches!(&b[6], Block::ListItem { marker, .. } if marker == "2."));
         assert!(matches!(&b[7], Block::TaskItem { done: false, text, .. } if text.plain == "todo"));
         assert!(matches!(&b[8], Block::TaskItem { done: true, .. }));
-        assert_eq!(b[9], Block::Code { lang: "rust".into(), text: "fn main() {}".into() });
+        assert!(matches!(&b[9], Block::Code { lang, code } if lang == "rust" && code.lang() == Lang::Rust && code.text() == "fn main() {}"));
         assert_eq!(b[10], Block::Rule);
         assert!(matches!(&b[11], Block::Quote { depth: 1, text } if text.plain == "quoted"));
     }
@@ -661,7 +675,15 @@ mod tests {
         assert!(p.contains("\\<script\\>"), "{p}");
         let Block::Paragraph(i) = &b[0] else { panic!() };
         assert!(i.plain.contains("<script>alert(1)</script>"));
-        assert_eq!(b[1], Block::Html("<div onclick=\"x\">block</div>".into()));
+        assert!(matches!(&b[1], Block::Html(c) if c.text() == "<div onclick=\"x\">block</div>"));
+    }
+
+    #[test]
+    fn a_comment_alone_is_a_comment_and_one_with_more_is_html() {
+        let b = parse("<!-- one\ntwo -->\n\ntext\n\n<!-- a --> <b>c</b>\n\n<!-- open\n");
+        assert_eq!(b[0], Block::Comment("one\ntwo".into()));
+        assert!(matches!(&b[2], Block::Html(c) if c.text() == "<!-- a --> <b>c</b>"));
+        assert!(matches!(&b[3], Block::Html(c) if c.text() == "<!-- open"));
     }
 
     #[test]

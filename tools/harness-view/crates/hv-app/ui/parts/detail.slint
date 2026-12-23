@@ -8,24 +8,18 @@ import { Spinner, Palette } from "std-widgets.slint";
 import { ScrollView } from "../common/scroll.slint";
 import { Theme } from "../common/theme.slint";
 import { Btn, ActBtn } from "../common/button.slint";
-import { MenuArea, Menus } from "../common/menu.slint";
+import { MenuArea, Menus, Actions } from "../common/menu.slint";
 import { InfoBar } from "../common/infobar.slint";
 import { Icon } from "../common/icon.slint";
 import { TipTrigger } from "../common/tip.slint";
 import { Selection } from "../globals.slint";
 import { MarkdownBlocks, MdBlock } from "markdown.slint";
-import { FactList, FactRow } from "facts.slint";
-import { LineTree, TreeLine } from "linetree.slint";
+import { FactList, FactRow, FrontMatter } from "facts.slint";
+import { CodeView } from "code.slint";
 import { EditorState } from "editors.slint";
 
 export { MdBlock, MdRow } from "markdown.slint";
-export { TreeLine } from "linetree.slint";
-
-export struct DetailFact {
-    label: string,
-    value: string,
-    mono: bool,
-}
+export { FactRow, FactChip } from "facts.slint";
 
 export struct DetailLink {
     id: string,
@@ -49,15 +43,18 @@ export global DetailState {
     in property <bool> followed;
     in property <[FactRow]> facts;
     in property <[DetailLink]> neighbours;
-    // 0 nothing, 1 Markdown, 2 tree (JSON, YAML), 3 text, 4 a note.
+    // 0 nothing, 1 Markdown, 3 a text in its colours, 4 a note.
     in property <int> shown;
-    in property <[DetailFact]> frontmatter;
+    // The head of the file, without what the facts say.
+    in property <[FactRow]> head;
     in property <[MdBlock]> blocks;
-    in property <[TreeLine]> lines;
-    in property <string> text;
+    in property <[string]> code;
     in property <string> note;
     in property <bool> raw;
     in property <bool> can-raw;
+    // JSON, printed with two spaces or as the file has it.
+    in property <bool> tidy;
+    in property <bool> can-tidy;
     // Which editors and toggles apply (slice B2 opens them).
     in property <bool> can-toggle;
     // With can-toggle: true when the node is disabled and the action enables it.
@@ -67,6 +64,7 @@ export global DetailState {
     in property <bool> can-instruction;
     callback select(string);
     callback show-raw(bool);
+    callback show-tidy(bool);
     callback open-link(string);
     // A chip of the facts.
     callback go(string);
@@ -190,7 +188,10 @@ export component DetailPane inherits VerticalLayout {
             message: DetailState.message;
         }
     }
-    if DetailState.status == 3: ScrollView {
+    if DetailState.status == 3: page := ScrollView {
+        function by(d: length) {
+            self.content-y = clamp(self.content-y - d, min(0px, self.visible-height - self.content-height), 0px);
+        }
         // Wrapped text prefers its unwrapped width; the page follows the window instead.
         content-width: self.visible-width;
         VerticalLayout {
@@ -233,7 +234,7 @@ export component DetailPane inherits VerticalLayout {
                 }
                 if DetailState.can-roster: ActBtn {
                     icon: @image-url("../icons/puzzle-piece.svg");
-                    text: @tr("Edit seat");
+                    text: @tr("Edit agent");
                     tip: @tr("Model, effort, tools and description of this agent");
                     clicked => { DetailState.edit-roster(); }
                 }
@@ -244,7 +245,8 @@ export component DetailPane inherits VerticalLayout {
                     clicked => { DetailState.edit-instruction(); }
                 }
                 if DetailState.can-toggle: ActBtn {
-                    kind: DetailState.toggle-enables ? "standard" : "subtle";
+                    // The tone of the menu entry that does the same.
+                    tone: Actions.look(DetailState.toggle-enables ? "switch-on" : "switch-off", Actions.version).tone;
                     icon: DetailState.toggle-enables ? @image-url("../icons/check-circle.svg") : @image-url("../icons/no-symbol.svg");
                     text: DetailState.toggle-enables ? @tr("Enable") : @tr("Disable");
                     tip: DetailState.toggle-enables ? @tr("Move it back from .claude/disabled/ and restore its registration")
@@ -297,55 +299,40 @@ export component DetailPane inherits VerticalLayout {
                         tip: DetailState.raw ? @tr("Show the file rendered") : @tr("Show the file's text as it is");
                         clicked => { DetailState.show-raw(!DetailState.raw); }
                     }
+                    // Said where it is: the numbers then count these lines, not those of the file.
+                    if DetailState.tidy: Text {
+                        text: @tr("Formatted");
+                        font-size: Theme.text-caption;
+                        color: Theme.muted-text;
+                        min-width: self.preferred-width;
+                        vertical-alignment: center;
+                    }
+                    if DetailState.can-tidy: ActBtn {
+                        kind: "subtle";
+                        icon: @image-url("../icons/code-bracket.svg");
+                        text: DetailState.tidy ? @tr("As in the file") : @tr("Format");
+                        tip: DetailState.tidy ? @tr("Show the text as the file has it, with its line numbers") : @tr("Show the JSON with one entry on each line; the file stays as it is");
+                        clicked => { DetailState.show-tidy(!DetailState.tidy); }
+                    }
                 }
-                if DetailState.shown == 1 && DetailState.frontmatter.length > 0: Rectangle {
-                    border-radius: Theme.radius-card;
-                    border-width: 1px;
-                    border-color: Theme.stroke;
-                    GridLayout {
-                        padding: 8px;
-                        spacing-horizontal: 12px;
-                        spacing-vertical: 4px;
-                        for f in DetailState.frontmatter: Row {
-                            Text {
-                                text: f.label;
-                                font-family: Theme.mono-font;
-                                font-size: Theme.text-caption;
-                                color: Theme.muted-text;
-                                horizontal-stretch: 0;
-                                min-width: self.preferred-width;
-                            }
-                            Text {
-                                text: f.value;
-                                font-size: Theme.text-body;
-                                wrap: word-wrap;
-                                horizontal-stretch: 1;
-                            }
-                        }
+                if DetailState.shown == 1 && DetailState.head.length > 0: VerticalLayout {
+                    padding-bottom: Theme.space-3;
+                    FrontMatter {
+                        facts: DetailState.head;
+                        go(to) => { DetailState.go(to); }
+                        link(u) => { DetailState.open-link(u); }
                     }
                 }
                 if DetailState.shown == 1: MarkdownBlocks {
                     blocks: DetailState.blocks;
                     link(u) => { DetailState.open-link(u); }
+                    scroll-by(d) => { page.by(d); }
                 }
-                if DetailState.shown == 2: LineTree {
-                    lines: DetailState.lines;
-                }
-                if DetailState.shown == 3: Rectangle {
-                    border-radius: Theme.radius-card;
-                    border-width: 1px;
-                    border-color: Theme.code-border;
-                    background: Theme.code-bg;
-                    VerticalLayout {
-                        padding: 10px;
-                        Text {
-                            text: DetailState.text;
-                            font-family: Theme.mono-font;
-                            font-size: Theme.text-body;
-                            color: Theme.code-text;
-                            wrap: word-wrap;
-                        }
-                    }
+                if DetailState.shown == 3: CodeView {
+                    doc: DetailState.code;
+                    view-top: page.absolute-position.y;
+                    view-bottom: page.absolute-position.y + page.height;
+                    scroll-by(d) => { page.by(d); }
                 }
                 if DetailState.shown == 4: Text {
                     text: DetailState.note;

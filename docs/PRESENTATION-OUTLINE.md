@@ -58,10 +58,11 @@ Close on the quote slide: *speed creates the advantage; control gets us to the d
 ## 2. The answer (3 min) - slides 5-6
 
 **Slide 5 is the overview diagram** (`docs/assets/harness-overview.svg`, the Japanese deck shows
-`harness-overview.ja.svg`). Walk it left to right: what you bring flows into `spec-builder`, which
-writes one contract; `harness-bootstrap` reads that contract **and the codebase itself** and builds
-six parts (rules, hooks, an agent roster, routing, skills, verification); the work writes state to
-disk (task board, run history, checkpoints); Harness View reads the harness and that state.
+`harness-overview.ja.svg`). Walk it from top to bottom: what you know can go to `spec-builder`, which is optional
+and writes one contract; `harness-bootstrap` reads **the codebase itself**, and the contract if there
+is one; you approve its plan; then the harness is written (rules, guards, agents, skills and commands,
+checks, a task board). Claude Code works inside it, `port.py` adds files for the other AI tools, and
+Harness View shows, scores and changes it.
 
 **Slide 6:** agent = application, harness = operating system, SDK = building blocks, model = CPU.
 With a framework the developer writes the orchestration; with a harness the model makes the plan
@@ -225,7 +226,7 @@ drifts.
 
 | Metric | Before | After | Change |
 |---|---:|---:|---:|
-| Read path (bytes pulled into context) | 234,196 | 171,491 | -27% |
+| Read path (bytes pulled into context) | 234,196 | 171,137 | -27% |
 | Read path (files read) | 24 | 13 | -46% |
 | Write path (bytes the model must author) | 95,064 | 9,456 | -90% |
 

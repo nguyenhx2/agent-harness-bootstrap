@@ -40,10 +40,10 @@ flowchart TD
     R -->|"no"| I
     R -->|"yes"| ON
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
     class P,ON det
     class T,R hum
     class I gate
@@ -57,6 +57,10 @@ flowchart TD
 Until both are done the guards are present and inert. Check this before concluding the port failed.
 
 ## What lands
+
+<p align="center">
+  <img src="../assets/harness-ports.svg" alt="A table of seven parts of a harness and five AI tools. Claude Code: Instructions works, Rules by file works, Guards works, Deny rules works, Agents works, Skills works, Commands works. Codex: Instructions works, Rules by file no, Guards in part, Deny rules no, Agents in part, Skills in part, Commands in part. Antigravity: Instructions works, Rules by file works, Guards in part, Deny rules no, Agents in part, Skills in part, Commands in part. OpenCode: Instructions works, Rules by file no, Guards no, Deny rules no, Agents in part, Skills works, Commands in part. Cursor: Instructions works, Rules by file works, Guards in part, Deny rules no, Agents in part, Skills works, Commands no." width="830">
+</p>
 
 | Path | What it does |
 |---|---|

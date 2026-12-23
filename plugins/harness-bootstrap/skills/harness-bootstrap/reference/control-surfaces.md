@@ -3,7 +3,7 @@
 What matters is **enforced** versus **advisory**. This page says which of the harness's controls are
 which; the quality gate and `docs/CONTEXT-MANAGEMENT.md` cite it.
 
-<img src="../../docs/assets/control-layers.svg" alt="Control layers ranked by hardness: layer 1, settings.json deny rules; layer 2, PreToolUse hooks that exit 2, protect-harness among them; the seat frontmatter, enforced but outside the four; layer 3, the agent-guardrails rule, and layer 4, the review commands, both advisory, as each runs on the model. Below: protect-harness guarding the guards' files, and /harness-toggle with its HARD and SOFT tiers and the .claude/disabled.json ledger">
+<img src="../../docs/assets/security-layers.svg" alt="What an agent's action must pass, from softest to hardest: guidance (the AI decides), agent limits (Claude Code), deny rules (the permission system), guards (a shell script), and above them you. Each layer says what it holds and where it gives way">
 
 ## Enforced: the model does not get a vote
 
@@ -32,8 +32,8 @@ an agent edits `.claude/settings.json`, `.claude/settings.local.json` or anythin
 `.claude/hooks/`, and refuses a shell command that writes there. Without it, a guard is one
 `echo >> .claude/hooks/...` away from `exit 0`; verified live in Claude Code, in
 `bypassPermissions` mode that write went through without the hook and was refused with it. The
-README's [Security by design](../../README.md#security-by-design) section draws all of this as five
-layers.
+README's [Security by design](../../README.md#security-by-design) section names the guards of each
+layer, what each holds and where it gives way.
 
 ## Advisory
 
@@ -55,16 +55,16 @@ the other three.
 ## The runtime band: switching a control off
 
 Every control above can be switched off, deliberately - a guardrail nobody can remove gets routed
-around. Removal is *recorded and graded* by `harness-toggle.py` and the viewer's `POST /toggle`:
+around. Removal is *recorded and graded* by `harness-toggle.py` and by Harness View:
 
 | Tier | What is in it | What it costs to disable |
 |---|---|---|
-| **HARD** | `protect-secrets`, `guard-agent-spawn`, `protect-harness` hooks; `security-privacy`, `agent-guardrails` rules; `/review-changes`; the reviewer seats, and the `orchestrator` and `spec-guardian` where installed | the literal phrase `disable <name>`, compared byte for byte |
+| **HARD** | `protect-secrets`, `guard-agent-spawn`, `protect-harness` hooks; `security-privacy`, `agent-guardrails` rules; `/review-changes`; `/spec-lock`; the reviewer seats, and the `checker`, `orchestrator` and `spec-guardian` where installed | the literal phrase `disable <name>`, compared byte for byte |
 | **SOFT** | `guard-main-commit`, `check-commit-msg`, `protect-adr` hooks; `ai-governance`, `ci` rules; **every** agent seat | an explicit acknowledgement (`--yes` / `confirm_soft`) |
 | unlisted | everything else | nothing beyond the record |
 
 The phrase gates *authorship*, not knowledge. In the CLI the model may relay it only if the user
-typed it, and never composes it; in the browser no model is in the loop, so the human typing it **is**
+typed it, and never composes it; in the app no model is in the loop, so the human typing it **is**
 the gate. Enabling is never gated.
 
 Nothing is deleted. Files move to `.claude/disabled/<kind>/`, a hook's `settings.json` registration
@@ -108,12 +108,12 @@ rule everywhere else.**
 The memory hierarchy (`docs/CONTEXT-MANAGEMENT.md`, section 1) and this ranking are two views of one
 stack.
 
-<img src="../../docs/assets/harness-architecture.svg" alt="Harness reference architecture read bottom-up: the work, the enforcement plane, the state plane, the context plane, the policy plane, the model slot, and orchestration, with every layer below the model slot deterministic and model-agnostic. A band across the bottom shows the observability path: harness-graph.json feeding Harness View with its Flow, Graph, Assess and Master-plan views, no model in the loop">
+<img src="../../docs/assets/harness-architecture.svg" alt="A stack, top to bottom: who works, the model, which can be swapped, then what stays the same: advice, what is loaded, state, enforcement, your repository. Harness View reads all of it and scores it without a model">
 
-Bottom-up: the work, then the enforcement plane (thickest - shell scripts and glob matching, no
-model), the state plane (markdown in git), the context plane (the volatile window), the policy plane
-(advice), and only then the **model** slot, with the seat-tier bindings (`judgment -> opus`,
-`implementation -> sonnet`, `mechanical -> haiku`) drawn as replaceable contents.
+Bottom-up: the repository, then enforcement (shell scripts and glob matching, no model), state
+(markdown in git), what is loaded (the volatile window), advice (rules and instructions), and only
+then the **model** slot. Its contents are the tier bindings (`judgment -> opus`,
+`implementation -> sonnet`, `mechanical -> haiku`), which can be replaced.
 
 **Every layer beneath the slot is model-agnostic.** Swap the tier bindings and the deny list, hooks,
 tool grants, `maxTurns`, board, task files and run archive stay byte-for-byte the same.

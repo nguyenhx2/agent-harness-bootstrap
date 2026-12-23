@@ -20,9 +20,9 @@ flowchart LR
     PC --> CX(["Codex"])
     PA --> CU(["Cursor and others"])
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
     class SK,MK,PC,PA,E,GEN art
     class BP det
     class CC,CX,CU hum

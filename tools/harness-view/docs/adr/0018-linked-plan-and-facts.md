@@ -121,11 +121,22 @@ over the same plans and compares (`hv-core/tests/plan_rows.rs`).
 21. Chips wrap between entries, never inside one. One longer than the pane is cut there, and its tooltip has
     all of it.
 
-### The seam to the new preview components
+### The text of a file
 
 22. `ui/parts/filebody.slint` (`FileBody`) is the only place of the Plan page that draws the body of a
-    file. It wraps `MarkdownBlocks` now. When the components of feat/preview are there, its inside is
-    replaced and nothing else.
+    file: `MarkdownBlocks` for Markdown, `CodeView` for any other text. Both follow the preview theme
+    (ADR 0017), and the links of point 16 are put into the blocks before they get there.
+
+### The head of a file
+
+23. **Facts and front matter are one component.** `facts::of_field` turns a field of the head into a
+    fact, so a skill or an agent named there is a chip with the same link and menu. `FrontMatter` is
+    `FactList` in a frame. A nested block is YAML in colour, a comment is muted, and an empty value says
+    that it is empty.
+24. **The detail pane says each value once** (`facts::apart`). The facts keep the kind, the id, the
+    file, what only the scanner knows, and every value that leads somewhere; the front matter has the
+    rest. A nested block stays there even when the facts have a line for it, because it says more. When
+    a link led to another file, whose head says nothing of the node, the facts have all of them.
 
 ## Consequences
 

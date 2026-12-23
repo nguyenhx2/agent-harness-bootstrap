@@ -325,24 +325,33 @@ fn edges_both_ways_are_one_line_with_two_heads_and_two_labels() {
     assert_eq!(s.labels.iter().map(|l| l.way).collect::<Vec<_>>(), [""]);
 }
 
-/// Above `QUIET_ABOVE` edges a graph rests without lines, and a pointed node brings only its own.
-/// What the user chose wins, and a line that is not on screen is not drawn.
+/// Every line is drawn until the user chooses to rest the graph; then a pointed node brings only
+/// its own. A line that is not on screen is not drawn.
 #[test]
-fn a_large_graph_rests_without_lines() {
+fn a_graph_rests_without_lines_only_when_asked() {
     let v = harness::large_graph();
     let i = harness::input_from(&v, &Graph::from_value(&v), &BTreeSet::new());
     assert_eq!((i.nodes.len(), i.edges.len()), (97, 511));
     let l = layout(&i, Arrangement::Organized, &Metrics::default(), &BTreeMap::new());
     let line = |s: &Scene, style: &str| s.buckets.iter().find(|b| b.style == style).unwrap().d.matches(" C ").count();
     let cut = |n: usize| GraphInput { edges: i.edges[..n].to_vec(), ..i.clone() };
-    for (n, rests) in [(150, false), (151, true)] {
+    // (edges, what the user chose, the software renderer, whether it rests)
+    let cases = [
+        (511, None, false, false),
+        (511, Some(true), false, false),
+        (3, Some(false), false, true),
+        (511, Some(false), false, true),
+        (MANY_LINES, None, true, false),
+        (MANY_LINES + 1, None, true, true),
+        (511, Some(true), true, false),
+    ];
+    for (n, chosen, software, rests) in cases {
         let i = cut(n);
         let l = layout(&i, Arrangement::Organized, &Metrics::default(), &BTreeMap::new());
-        let s = scene(&i, &l, &Draw { quiet: quiet(i.edges.len(), None), ..Draw::default() });
-        assert_eq!(s.lines == 0, rests, "{n} edges: {} lines", s.lines);
+        let s = scene(&i, &l, &Draw { quiet: quiet(i.edges.len(), chosen, software), ..Draw::default() });
+        assert_eq!(s.lines == 0, rests, "{n} edges, {chosen:?}, software {software}: {} lines", s.lines);
         assert_eq!(line(&s, "base") == 0, rests);
     }
-    assert!(!quiet(511, Some(true)) && quiet(3, Some(false)));
     let k = i.find("agent:planner").unwrap();
     let own = pairs(&i, (0..i.edges.len()).filter(|&j| i.edges[j].from == k || i.edges[j].to == k));
     for (hovered, selected) in [("agent:planner", ""), ("", "agent:planner")] {

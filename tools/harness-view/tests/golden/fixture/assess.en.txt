@@ -23,7 +23,7 @@ harness assessment: <ROOT>
     [low CON-03] src/api/CLAUDE.md governs a subtree and says almost nothing
         at: src/api/CLAUDE.md:1
         fix: Write what is different about this subtree into src/api/CLAUDE.md, or delete it.
-    [low SAF-02] review seat `code-reviewer` does not list Edit and Write in `disallowedTools`
+    [low SAF-02] review agent `code-reviewer` does not list Edit and Write in `disallowedTools`
         at: .claude/agents/code-reviewer.md:10
         fix: Add `disallowedTools: Edit, Write, NotebookEdit` to the frontmatter of `.claude/agents/code-reviewer.md`.
     [low SAF-08] deny list does not mention force push

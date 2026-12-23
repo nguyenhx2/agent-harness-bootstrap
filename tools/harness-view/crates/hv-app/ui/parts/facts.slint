@@ -1,5 +1,7 @@
-// Facts of a thing, from hv_core::view::facts: a label in words with the file's own key in its
-// tooltip, and a text, a Markdown text or chips. A chip that leads somewhere is a link, with the
+// Facts of a thing, from hv_core::view::facts: of a node, of a task, and of the head of a Markdown
+// file, which `FrontMatter` puts in a frame (ADR 0017, ADR 0018). Rust fills them with
+// `pages::detail::fact_rows`. Each is a label in words with the file's own key in its
+// tooltip, and a text, a Markdown text, chips or a block of YAML. A chip that leads somewhere is a link, with the
 // ordinary menu of what it leads to; one that should and does not has a quiet mark that says why.
 
 import { Palette } from "std-widgets.slint";
@@ -8,6 +10,7 @@ import { Icon } from "../common/icon.slint";
 import { Menus } from "../common/menu.slint";
 import { TipTrigger } from "../common/tip.slint";
 import { MarkdownBlocks, MdBlock } from "markdown.slint";
+import { CodeView } from "code.slint";
 
 export struct FactChip {
     text: string,
@@ -24,11 +27,14 @@ export struct FactChip {
 export struct FactRow {
     label: string,
     key: string,
-    // 0 text, 1 text in the monospace font, 2 Markdown, 3 chips.
+    // 0 text, 1 text in the monospace font, 2 Markdown, 3 chips, 4 YAML, 5 a comment of the file.
     kind: int,
     text: string,
     blocks: [MdBlock],
     chips: [FactChip],
+    code: [string],
+    // A comment beside the value.
+    note: string,
 }
 
 export component ChipView inherits Rectangle {
@@ -162,22 +168,65 @@ export component FactList inherits GridLayout {
             horizontal-stretch: 1;
             min-width: 0px;
             alignment: start;
-            if f.kind == 0 || f.kind == 1: Text {
+            spacing: Theme.space-1;
+            if f.kind == 0 && f.text == "": Text {
+                text: @tr("empty");
+                color: Theme.muted-text;
+            }
+            if f.kind == 3 && f.chips.length == 0: Text {
+                text: @tr("empty list");
+                color: Theme.muted-text;
+            }
+            if f.kind == 1 || f.kind == 5 || (f.kind == 0 && f.text != ""): Text {
                 text: f.text;
                 font-family: f.kind == 1 ? Theme.mono-font : "";
+                color: f.kind == 5 ? Theme.muted-text : Palette.foreground;
                 wrap: word-wrap;
             }
             if f.kind == 2: MarkdownBlocks {
                 blocks: f.blocks;
                 link(u) => { root.link(u); }
             }
-            if f.kind == 3: FlexboxLayout {
+            if f.kind == 3 && f.chips.length > 0: FlexboxLayout {
                 spacing: Theme.space-1;
                 for c in f.chips: ChipView {
                     chip: c;
                     go(to) => { root.go(to); }
                 }
             }
+            if f.kind == 4: CodeView {
+                doc: f.code;
+                numbered: false;
+                label: f.label;
+            }
+            if f.note != "": Text {
+                text: f.note;
+                font-size: Theme.text-caption;
+                color: Theme.muted-text;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
+// The head of a Markdown file.
+export component FrontMatter inherits Rectangle {
+    in property <[FactRow]> facts;
+    callback go(string);
+    callback link(string);
+    border-radius: Theme.radius-card;
+    border-width: 1px;
+    border-color: Theme.stroke;
+    background: Theme.card;
+    vertical-stretch: 0;
+    accessible-role: groupbox;
+    accessible-label: @tr("Front matter");
+    VerticalLayout {
+        padding: Theme.space-3;
+        FactList {
+            facts: root.facts;
+            go(to) => { root.go(to); }
+            link(u) => { root.link(u); }
         }
     }
 }

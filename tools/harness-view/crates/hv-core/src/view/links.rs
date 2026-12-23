@@ -149,7 +149,7 @@ pub fn each(blocks: &mut [Block], f: &dyn Fn(&Inline) -> Inline) {
         match b {
             Block::Heading { text, .. } | Block::ListItem { text, .. } | Block::TaskItem { text, .. } | Block::Quote { text, .. } | Block::Paragraph(text) => *text = f(text),
             Block::Table { header, rows, .. } => header.iter_mut().chain(rows.iter_mut().flatten()).for_each(|c| *c = f(c)),
-            Block::Code { .. } | Block::Html(_) | Block::Rule => {}
+            Block::Code { .. } | Block::Html(_) | Block::Comment(_) | Block::Rule => {}
         }
     }
 }

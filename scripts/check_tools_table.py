@@ -8,6 +8,8 @@ The table says which AI tools read which files, and Harness View shows its sente
               every part names the page it was read from, and quotes it or says "not stated"
     porter    the files `port.py` writes into a small harness are the files the table calls
               generated, per tool: a program and a table that disagree fail with the path
+    figure    docs/assets/src/harness-ports*.drawio, the picture on the tool pages, shows for each
+              tool and part what the table says: works, in part or no
     pages     every path in the "What lands" table of docs/tools/<tool>.md, for a tool the porter
               writes for, is in the table
 
@@ -34,6 +36,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 TABLE = ROOT / "harness-bootstrap" / "assets" / "tools.json"
 PORT = ROOT / "harness-bootstrap" / "scripts" / "port.py"
 DOCS = ROOT / "docs" / "tools"
+FIGURES = ROOT / "docs" / "assets" / "src"
 
 KINDS = {"native", "native_if", "generated", "own", "none"}
 TEXTS = ("losses", "machine", "warnings")
@@ -201,6 +204,27 @@ def pages(t: dict, docs: dict[str, str]) -> list[str]:
     return bad
 
 
+def figure(t: dict, sources: dict[str, str]) -> list[str]:
+    """The cells of the picture carry ids `<tool>.<part>.<full|part|none>`."""
+    tools = {tool["id"]: tool["parts"] for tool in t["tools"]}
+    bad = [] if sources else ["docs/assets/src: no harness-ports figure"]
+    for name, text in sources.items():
+        cells = [c for c in re.findall(r'id="([\w-]+)\.(\w+)\.(full|part|none)"', text) if c[0] != "key"]
+        drawn = {c[0] for c in cells}
+        if not cells:
+            bad.append(f"{name}: no cell with an id of the form tool.part.state")
+        for tool, part, state in cells:
+            cell = tools.get(tool, {}).get(part)
+            want = None if cell is None else "none" if cell["kind"] in ("own", "none") else "part" if "loss" in cell else "full"
+            if state != want:
+                bad.append(f"{name}: {tool}/{part} is drawn as `{state}`, and the table says `{want}`")
+        for tool in sorted(drawn & set(tools)):
+            missing = sorted(set(tools[tool]) - {p for o, p, _ in cells if o == tool})
+            if missing:
+                bad.append(f"{name}: {tool} has no cell for {', '.join(missing)}")
+    return bad
+
+
 def squeeze(s: str) -> str:
     """A page or a quote without markup and spaces, so that Markdown and HTML compare."""
     s = re.sub(r"(?is)<(script|style|svg|head)\b.*?</\1>", "", s)
@@ -285,6 +309,14 @@ def self_test(t: dict, sources: list[str], wrote: dict[str, set[str]], said: dic
         bad.append("a page with a known path is reported")
     if not pages(t, {"codex.md": "## What landed\n"}):
         bad.append("a page without its table is not reported")
+    drawn = {"f": "".join(f'<c id="codex.{p}.{"none" if c["kind"] in ("own", "none") else "part" if "loss" in c else "full"}"/>'
+                          for p, c in next(o for o in t["tools"] if o["id"] == "codex")["parts"].items())}
+    if figure(t, drawn):
+        bad.append("a figure that agrees with the table is reported")
+    for what, text in (("a wrong cell", drawn["f"].replace(".guards.part", ".guards.full")),
+                       ("a missing cell", drawn["f"].replace("codex.guards.part", "x")), ("an empty figure", "")):
+        if not figure(t, {"f": text}):
+            bad.append(f"{what} in the figure is not reported")
     if squeeze("a [`b`](c) **d**") != squeeze("<p>a <code>b</code>\n<b>d</b>"):
         bad.append("the same sentence in Markdown and in HTML does not compare")
     return bad
@@ -302,7 +334,8 @@ def main() -> int:
         return 1 if problems else 0
     sources, wrote, said = ported()
     docs = {p.name: p.read_text(encoding="utf-8") for p in sorted(DOCS.glob("*.md"))}
-    problems = shape(t) or porter(t, sources, wrote, said) + pages(t, docs)
+    drawn = {p.name: p.read_text(encoding="utf-8") for p in sorted(FIGURES.glob("harness-ports*.drawio"))}
+    problems = shape(t) or porter(t, sources, wrote, said) + pages(t, docs) + figure(t, drawn)
     # The faults are planted into the real table, so a broken table is reported first.
     problems = problems or [f"self-test: {b}" for b in self_test(t, sources, wrote, said)]
     if problems:

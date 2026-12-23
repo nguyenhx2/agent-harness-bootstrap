@@ -72,6 +72,8 @@ export global PlanState {
     in property <PlanDetail> detail;
     in property <[FactRow]> facts;
     in property <[MdBlock]> detail-blocks;
+    // The text of a file that is not Markdown.
+    in property <[string]> detail-code;
     in property <TableData> board;
     in property <int> board-count;
     // Tasks whose own file has another status than the plan.
@@ -178,6 +180,10 @@ component Preview inherits DetailPane {
     }
     if d.file != "" && d.note == "": FileBody {
         blocks: PlanState.detail-blocks;
+        code: PlanState.detail-code;
+        view-top: root.view-top;
+        view-bottom: root.view-bottom;
+        scroll-by(d) => { root.scroll-by(d); }
         link(u) => { PlanState.open-link(u); }
     }
 }
@@ -372,11 +378,15 @@ component Board inherits VerticalLayout {
 component Written inherits ScrollView {
     // Wrapped text prefers its unwrapped width; the page follows the window instead.
     content-width: self.visible-width;
+    function by(d: length) {
+        self.content-y = clamp(self.content-y - d, min(0px, self.visible-height - self.content-height), 0px);
+    }
     VerticalLayout {
         alignment: start;
         padding-right: Theme.space-3;
         FileBody {
             blocks: PlanState.blocks;
+            scroll-by(d) => { root.by(d); }
             link(u) => { PlanState.open-link(u); }
         }
     }

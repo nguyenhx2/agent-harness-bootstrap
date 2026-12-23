@@ -16,8 +16,8 @@ flowchart TD
     D -->|"main へのマージ"| W["wiki.yml が push"]
     W --> R[/"GitHub Wiki"/]
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
     class B,W det
     class A,N,D,R art
 ```

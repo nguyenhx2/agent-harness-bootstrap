@@ -9,11 +9,10 @@ use crate::state::{Rows, UiState};
 use crate::table::Table;
 use crate::worker::{Cmd, Post};
 use crate::{
-    AppWindow, ChoiceItem, CompareHighlight, CompareNotice, ComparePart, CompareSide, CompareSource, CompareState, DiffRow,
+    AppWindow, ChoiceItem, CompareHighlight, CompareNotice, ComparePart, CompareSide, CompareSource, CompareState,
 };
 use hv_core::view::assess::Chip;
 use hv_core::view::compare::{Choice, Msg, SideDetail, SourceStatus, SourceView, Status, View, Which};
-use hv_core::view::editors::DiffKind;
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -26,7 +25,6 @@ struct Local {
     notices: Rows<CompareNotice>,
     highlights: Rows<CompareHighlight>,
     table: Table,
-    diff: Rows<DiffRow>,
     /// The way to the worker; `None` for a preset, which reads nothing.
     ctx: Option<Ctx>,
     /// The folder behind each choice.
@@ -54,7 +52,6 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
         g.set_domains(l.domains.model());
         g.set_notices(l.notices.model());
         g.set_highlights(l.highlights.model());
-        g.set_diff(l.diff.model());
         l.ctx = crate::dev::read().preset.is_none().then(|| ctx.clone());
     });
     let send = |ctx: &Ctx, m: Msg| job::send(&ctx.app(), m);
@@ -133,7 +130,7 @@ fn source(v: &SourceView) -> CompareSource {
 }
 
 fn choice(c: &Choice) -> ChoiceItem {
-    ChoiceItem { value: s(&c.value), label: txt(&c.label), detail: txt(&c.detail), icon: s(""), on: false }
+    ChoiceItem { value: s(&c.value), label: txt(&c.label), detail: txt(&c.detail), ..ChoiceItem::default() }
 }
 
 fn side(d: &SideDetail) -> CompareSide {
@@ -187,20 +184,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         l.highlights.sync(v.highlights.iter().map(|h| CompareHighlight { text: txt(&h.text), tone: s(h.tone) }).collect());
         let chips: Vec<Chip> = v.chips.iter().map(|c| Chip { key: c.key.clone(), label: c.label.clone(), count: c.count, on: c.on }).collect();
         g.set_table(l.table.data(&v.table, &chips, 0));
-        l.diff.sync(
-            d.lines
-                .iter()
-                .map(|x| DiffRow {
-                    kind: match x.kind {
-                        DiffKind::Same => 0,
-                        DiffKind::Added => 1,
-                        DiffKind::Removed => 2,
-                        DiffKind::Skipped => 3,
-                    },
-                    text: txt(&x.text),
-                })
-                .collect(),
-        );
+        g.set_diff(crate::code::doc(&d.lines));
         l.places = [(d.a.root, d.a.node), (d.b.root, d.b.node)];
         l.copy = d.copy;
         let asked = d.files.is_some().then(|| d.key.clone());

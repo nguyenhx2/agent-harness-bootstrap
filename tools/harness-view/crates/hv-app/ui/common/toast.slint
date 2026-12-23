@@ -50,7 +50,7 @@ export component EchoLayer inherits Rectangle {
     if root.shown: Rectangle {
         width: min(said.preferred-width + 2 * Theme.space-4, root.width - 2 * Theme.space-4);
         height: said.preferred-height + 2 * Theme.space-2;
-        y: root.height - self.height - Theme.space-4;
+        y: root.height - self.height - Theme.space-4 - Theme.status-height;
         border-radius: Theme.radius-card;
         border-width: 1px;
         border-color: Theme.stroke;
@@ -246,6 +246,7 @@ export component Toast inherits Rectangle {
                 }
                 s-never := Btn {
                     icon: @image-url("../icons/no-symbol.svg");
+                    tone: "off";
                     text: @tr("Never for this kind");
                     clicked => {
                         root.choosing = false;

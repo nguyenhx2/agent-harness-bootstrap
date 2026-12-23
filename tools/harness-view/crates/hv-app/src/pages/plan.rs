@@ -154,6 +154,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         });
         r.facts.sync(super::detail::fact_rows(&d.facts));
         r.detail.sync(super::detail::md_blocks(&d.blocks));
+        g.set_detail_code(crate::code::doc(&d.code));
         if v.status == Status::Normal && r.pane.replace(Some(v.pane)) != Some(v.pane) {
             g.set_pane_w(if v.pane > 0 { v.pane as f32 } else { 480.0 });
         }

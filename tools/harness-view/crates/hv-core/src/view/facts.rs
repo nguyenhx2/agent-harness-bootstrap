@@ -1,15 +1,18 @@
 //! Facts of a thing (ADR 0018): a label in words, and a value that is text, Markdown or a list of
 //! chips, each of which leads to the node, the task or the file it names. One model for the detail
-//! pane of a node and for the preview of the Plan page.
+//! pane of a node, for the head of a Markdown file and for the preview of the Plan page.
 
 use super::harness::kind_label;
 use super::links::Go;
 use super::plan::read::owners;
+use crate::code::Code;
+use crate::frontmatter::{self, Field};
 use crate::i18n::tr;
 use crate::markdown::{self, Block};
 use crate::model::{Graph, NodeKind};
 use crate::scan::as_list;
 use serde_json::Value;
+use std::sync::Arc;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Said {
@@ -17,7 +20,12 @@ pub enum Said {
     /// A path, an id or a command: drawn in the monospace font.
     Mono(String),
     Rich(Vec<Block>),
+    /// None of them: an empty list.
     Chips(Vec<Chip>),
+    /// A map or a list of maps, as YAML.
+    Code(Arc<Code>),
+    /// A comment on a line of its own in the head of a file.
+    Comment(String),
 }
 
 impl Default for Said {
@@ -32,6 +40,8 @@ pub struct Fact {
     /// What the file calls it, for the tooltip; "" when nothing in a file does.
     pub key: String,
     pub said: Said,
+    /// A comment beside the value in the file.
+    pub note: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -65,7 +75,12 @@ impl Chip {
 
 impl Fact {
     pub fn new(key: &str, said: Said) -> Fact {
-        Fact { label: label(key), key: key.into(), said }
+        Fact { label: label(key), key: key.into(), said, ..Fact::default() }
+    }
+
+    /// One of its chips leads to a node, a task or a file.
+    fn leads(&self) -> bool {
+        matches!(&self.said, Said::Chips(c) if c.iter().any(|c| !c.go.is_empty()))
     }
 }
 
@@ -218,9 +233,40 @@ pub fn fact(g: &Graph, base: &str, key: &str, v: &Value) -> Option<Fact> {
     said.map(|s| Fact::new(key, s))
 }
 
+/// A field of the head of the file `base`. Nothing of it is lost: an empty one is a fact too.
+pub fn of_field(g: &Graph, base: &str, f: &Field) -> Fact {
+    let known = |v: Value| if f.key.is_empty() { None } else { fact(g, base, &f.key, &v).map(|x| x.said) };
+    let said = match &f.value {
+        frontmatter::Value::Text(t) => known(Value::String(t.clone())).unwrap_or_else(|| Said::Text(t.clone())),
+        frontmatter::Value::List(l) => known(l.iter().map(String::as_str).collect()).unwrap_or(Said::Chips(Vec::new())),
+        frontmatter::Value::Block(c) => Said::Code(c.clone()),
+        frontmatter::Value::Note(t) => Said::Comment(t.clone()),
+    };
+    Fact { note: f.note.clone(), ..if f.key.is_empty() { Fact { said, ..Fact::default() } } else { Fact::new(&f.key, said) } }
+}
+
+/// The facts of a node and those of the head of its file, each value in one of them: what leads
+/// somewhere stays with the node, the rest with the file. Two names of one thing count as one
+/// (`max-turns`, `maxTurns`): they have the same words.
+pub fn apart(mut node: Vec<Fact>, mut head: Vec<Fact>) -> (Vec<Fact>, Vec<Fact>) {
+    node.retain(|f| f.key.is_empty() || f.leads() || !head.iter().any(|h| h.label == f.label));
+    head.retain(|h| {
+        let twin = node.iter_mut().find(|f| !f.key.is_empty() && f.label == h.label);
+        // A block says more than the names in it.
+        match twin.filter(|_| !matches!(h.said, Said::Code(_))) {
+            Some(f) => {
+                f.note = h.note.clone();
+                false
+            }
+            None => true,
+        }
+    });
+    (node, head)
+}
+
 /// The facts of a node: what the scanner knows of it, then what its file says.
 pub fn of_node(g: &Graph, n: &crate::model::Node) -> Vec<Fact> {
-    let own = |label: String, said| Fact { label, key: String::new(), said };
+    let own = |label: String, said| Fact { label, said, ..Fact::default() };
     let mut out = vec![own(tr("Kind"), Said::Text(kind_label(n.kind.as_str()))), own(tr("Id"), Said::Mono(n.id.clone()))];
     if let Some(f) = &n.file {
         out.push(own(tr("File"), Said::Mono(f.clone())));
@@ -268,6 +314,31 @@ mod tests {
         for nothing in [json!(""), json!([]), json!("-"), Value::Null] {
             assert_eq!(fact(&graph(), "", "deps", &nothing), None);
         }
+    }
+
+    /// Each value is said once; what leads somewhere is among the facts of the node, and nothing
+    /// of the head is lost.
+    #[test]
+    fn a_value_is_with_the_node_or_with_its_file_and_not_in_both() {
+        let g = graph();
+        let node = |k: &str, v: Value| fact(&g, "", k, &v).unwrap();
+        let facts = vec![
+            Fact { label: "Id".into(), said: Said::Mono("agent:writer".into()), ..Fact::default() },
+            node("description", json!("Writes.")),
+            node("maxTurns", json!(40)),
+            node("skills", json!(["pdf"])),
+            node("hooks", json!(["PreToolUse Edit -> scope-guard"])),
+            node("registered", json!(true)),
+        ];
+        let head = frontmatter::fields("name: writer\ndescription: Writes.\nmax-turns: 40 # enough\nskills: [pdf] # one\ntools: [Read, Edit]\nempty:\nnone: []\n# a remark\nhooks:\n  PreToolUse:\n    - matcher: Edit\n");
+        let head: Vec<Fact> = head.iter().map(|f| of_field(&g, "", f)).collect();
+        let (n, h) = apart(facts, head);
+        let keys = |f: &[Fact]| f.iter().map(|f| f.key.clone()).collect::<Vec<_>>();
+        assert_eq!(keys(&n), ["", "skills", "hooks", "registered"]);
+        assert_eq!(n[1].note, "one");
+        assert_eq!(keys(&h), ["name", "description", "max-turns", "tools", "empty", "none", "", "hooks"]);
+        assert_eq!((h[2].note.as_str(), &h[4].said, &h[5].said, &h[6].said), ("enough", &Said::Text(String::new()), &Said::Chips(Vec::new()), &Said::Comment("a remark".into())));
+        assert!(matches!(&h[7].said, Said::Code(c) if c.text().contains("matcher")));
     }
 
     /// Every field the scanner writes has words of its own, not the split-up key.

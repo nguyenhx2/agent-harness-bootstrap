@@ -96,6 +96,8 @@ struct Cache {
     pinned_version: u64,
     /// Counts `Msg::Arrange`, so the view is fitted again.
     arranged: u64,
+    /// The `fit_key` of the last view built: what the canvas shows (`Look::shown_fit`).
+    shown_fit: Option<u64>,
 }
 
 type Pins = BTreeMap<String, (f32, f32)>;
@@ -202,6 +204,9 @@ pub struct View {
     /// Changes when the picture should be fitted to the canvas again (another repository,
     /// arrangement or filter), not on every rebuild.
     pub fit_key: u64,
+    /// The viewport `scene` was made for: the one asked for, or the fitted one when `fit_key` is
+    /// new to the canvas (`Look::shown_fit`).
+    pub viewport: layout::Viewport,
     /// Nodes the filter hides.
     pub hidden_nodes: usize,
     /// Why the last rebuild failed, when the data shown is from the build before.
@@ -750,11 +755,17 @@ pub struct Look<'a> {
     pub metrics: Metrics,
     /// `Config::graph_all_lines`.
     pub all_lines: Option<bool>,
+    /// `Config::software_renderer`.
+    pub software: bool,
     pub live: &'a [LiveMark],
     /// Identifies the repository, for `fit_key`.
     pub root: &'a Path,
     /// How often the user asked to lay the graph out again, for `fit_key`.
     pub arranged: u64,
+    /// The `fit_key` of the picture the canvas shows now. Another one comes out of this view: the
+    /// canvas will fit it, so the scene is made for the fitted viewport and not for `viewport`.
+    /// `None`: the scene is made for `viewport` as it is.
+    pub shown_fit: Option<u64>,
 }
 
 /// The view of a prepared layout.
@@ -794,12 +805,29 @@ pub fn render(p: &Prepared, look: &Look) -> View {
     let selected = if p.input.find(look.selected).is_some() { look.selected } else { "" };
     // Organized is spread over the canvas; one too wide for it opens on whole columns.
     let (spread, r, widen) = layout::drawn(&p.input, &p.layout, look.how, &look.viewport);
-    let quiet = layout::quiet(p.input.edges.len(), look.all_lines);
+    let quiet = layout::quiet(p.input.edges.len(), look.all_lines, look.software);
     let drawn = spread.as_ref().unwrap_or(&p.layout);
     let mut columns = column_heads(p, drawn, look.how, look.folded);
+    let mut fit = format!("{}|{}|", look.root.display(), look.how.arrangement.as_str());
+    for h in look.hidden {
+        fit.push_str(h);
+        fit.push(',');
+    }
+    fit.push_str(if p.input.nodes.is_empty() { "|0" } else { "|1" });
+    let (closed, open) = folds(&p.all, look.folded);
+    for k in &closed {
+        fit.push_str(k);
+        fit.push(',');
+    }
+    let centre = if look.how.arrangement == Arrangement::MindMap { look.how.centre } else { "" };
+    fit.push_str(&format!("|{r}|{widen}|{centre}|{}", look.arranged));
+    fit.push_str(&format!("|{}", look.how.rows));
+    let fit_key = layout::fnv(&fit);
+    let refit = look.shown_fit.is_some_and(|k| k != fit_key);
+    let viewport = refit.then(|| layout::fitted(drawn.frame(), &look.viewport, !columns.is_empty())).flatten().unwrap_or(look.viewport);
     let nodes_of = |col: u32| p.input.nodes.iter().enumerate().filter(|(_, n)| n.column == Some(col)).map(|(i, _)| i).collect();
     let spans: Vec<layout::Span> = columns.iter().map(|c| layout::Span { x: c.x, w: c.w, nodes: nodes_of(c.col) }).collect();
-    let draw = layout::Draw { selected, columns: &spans, hovered: look.hovered, hits, viewport: look.viewport, live: look.live, metrics: look.metrics, quiet };
+    let draw = layout::Draw { selected, columns: &spans, hovered: look.hovered, hits, viewport, live: look.live, metrics: look.metrics, quiet };
     let scene = layout::scene(&p.input, drawn, &draw);
     for f in &scene.fans {
         let c = &mut columns[f.column];
@@ -837,20 +865,6 @@ pub fn render(p: &Prepared, look: &Look) -> View {
             if n.full.is_empty() { n.label.clone() } else { n.full.clone() }
         })
         .unwrap_or_default();
-    let mut fit = format!("{}|{}|", look.root.display(), look.how.arrangement.as_str());
-    for h in look.hidden {
-        fit.push_str(h);
-        fit.push(',');
-    }
-    fit.push_str(if p.input.nodes.is_empty() { "|0" } else { "|1" });
-    let (closed, open) = folds(&p.all, look.folded);
-    for k in &closed {
-        fit.push_str(k);
-        fit.push(',');
-    }
-    let centre = if look.how.arrangement == Arrangement::MindMap { look.how.centre } else { "" };
-    fit.push_str(&format!("|{r}|{widen}|{centre}|{}", look.arranged));
-    fit.push_str(&format!("|{}", look.how.rows));
     View {
         status: Status::Normal,
         message: String::new(),
@@ -875,7 +889,8 @@ pub fn render(p: &Prepared, look: &Look) -> View {
         selected: selected.to_string(),
         selected_label,
         selected_folded: selected.starts_with(CLUSTER_PREFIX),
-        fit_key: layout::fnv(&fit),
+        fit_key,
+        viewport,
         hidden_nodes,
         diagnostics: Vec::new(),
     }
@@ -964,7 +979,7 @@ impl State {
     /// Forget what can be made again: the layout, and the dragged places, which are on disk.
     pub fn shed(&mut self) {
         let c = self.cache.get_mut().unwrap_or_else(|e| e.into_inner());
-        *c = Cache { arranged: c.arranged, pinned_version: c.pinned_version, ..Cache::default() };
+        *c = Cache { arranged: c.arranged, pinned_version: c.pinned_version, shown_fit: c.shown_fit, ..Cache::default() };
     }
 
     fn how<'a>(&'a self, p: &RepoPrefs, env: &Env) -> How<'a> {
@@ -1205,6 +1220,10 @@ impl PageView for Page {
         let hidden = hidden_of(&prefs, state);
         let folded = state.folded(snap, env);
         let live = live_marks(env);
+        let (arranged, shown) = {
+            let c = state.cache.lock().unwrap_or_else(|e| e.into_inner());
+            (c.arranged, c.shown_fit)
+        };
         let look = Look {
             model: &snap.model,
             hidden: &hidden,
@@ -1219,11 +1238,15 @@ impl PageView for Page {
             viewport: env.viewport,
             metrics: state.metrics,
             all_lines: env.config.graph_all_lines,
+            software: env.config.software_renderer(),
             live: &live,
             root: &snap.root,
-            arranged: state.cache.lock().unwrap_or_else(|e| e.into_inner()).arranged,
+            arranged,
+            // Nothing built yet: no key is 0, so the first picture is made for its fitted view.
+            shown_fit: Some(shown.unwrap_or(0)),
         };
         let mut v = render(&p, &look);
+        state.cache.lock().unwrap_or_else(|e| e.into_inner()).shown_fit = Some(v.fit_key);
         v.diagnostics = snap.diagnostics.clone();
         v
     }
@@ -1265,8 +1288,9 @@ impl PageView for Page {
             ("hidden-all", || preset(FIXTURE, &PresetOpts { hidden: &LEGEND_ORDER, ..PresetOpts::default() })),
             ("kit", || preset(KIT_FIXTURE, &PresetOpts::default())),
             ("badges", || preset(&badges_graph().to_string(), &PresetOpts::default())),
-            ("quiet", || preset(&large_graph().to_string(), &PresetOpts { viewport: LARGE_VIEW, ..PresetOpts::default() })),
-            ("quiet-selected", || preset(&large_graph().to_string(), &PresetOpts { selected: "agent:orchestrator", viewport: LARGE_VIEW, ..PresetOpts::default() })),
+            ("quiet", || preset(&large_graph().to_string(), &PresetOpts { viewport: LARGE_VIEW, all_lines: Some(false), ..PresetOpts::default() })),
+            ("quiet-selected", || preset(&large_graph().to_string(), &PresetOpts { selected: "agent:orchestrator", viewport: LARGE_VIEW, all_lines: Some(false), ..PresetOpts::default() })),
+            ("large", || preset(&large_graph().to_string(), &PresetOpts { viewport: LARGE_VIEW, ..PresetOpts::default() })),
             ("live", || {
                 let live = [
                     LiveMark { id: "agent:orchestrator".into(), state: "running".into(), ..LiveMark::default() },
@@ -1299,6 +1323,8 @@ struct PresetOpts<'a> {
     folded: bool,
     live: &'a [LiveMark],
     viewport: layout::Viewport,
+    /// `Config::graph_all_lines`.
+    all_lines: Option<bool>,
 }
 
 fn preset(json: &str, o: &PresetOpts) -> View {
@@ -1324,10 +1350,12 @@ fn preset(json: &str, o: &PresetOpts) -> View {
             folds: Folds { collapsed: &BTreeSet::new(), expanded: &BTreeSet::new() },
             viewport: o.viewport,
             metrics: Metrics::default(),
-            all_lines: None,
+            all_lines: o.all_lines,
+            software: false,
             live: o.live,
             root,
             arranged: 0,
+            shown_fit: None,
         },
     )
 }
@@ -1608,6 +1636,40 @@ mod tests {
         st.selected = "agent:planner".into();
         Page::update(&mut st, Msg::FoldColumn(flow_column("agent"), true), &snap, &env());
         assert_eq!((folded(&st, 561.0), st.selected.as_str()), (vec!["agent".to_string()], ""));
+    }
+
+    /// A picture the canvas will fit is built for its fitted view, so one answer is enough for a
+    /// change of size and the canvas has nothing left to ask for (ADR 0016). A view the user moved
+    /// is built as it was asked for.
+    #[test]
+    fn a_picture_that_will_be_fitted_is_built_for_its_fitted_view() {
+        let sb = Sandbox::new();
+        let root = sb.repo("fixture");
+        let mut snap = SnapshotService::open(&root).unwrap().current().as_ref().clone();
+        let v = large_graph();
+        snap.model = Graph::from_value(&v).into();
+        snap.graph = v.into();
+        let st = State::default();
+        let mut e = env();
+        let small = layout::Viewport { x: 0.0, y: 0.0, width: 1270.0, height: 561.0, zoom: 1.0 };
+        e.viewport = small;
+        let first = Page::build(&snap, &st, &e);
+        assert_eq!(Some(first.viewport), layout::fitted(first.scene.frame, &small, !first.columns.is_empty()), "the first picture");
+        // Moved by the user: the same picture, where they look.
+        e.viewport = layout::Viewport { x: 400.0, zoom: 2.0, ..small };
+        let moved = Page::build(&snap, &st, &e);
+        assert_eq!((moved.fit_key, moved.viewport), (first.fit_key, e.viewport));
+        assert!(moved.scene.nodes.len() < first.scene.nodes.len(), "{} nodes", moved.scene.nodes.len());
+        // Maximised: other rows, so another picture, and the place the canvas asked with is stale.
+        e.viewport = layout::Viewport { width: 2540.0, height: 1150.0, ..e.viewport };
+        let big = Page::build(&snap, &st, &e);
+        assert_ne!(big.fit_key, first.fit_key);
+        assert_eq!(Some(big.viewport), layout::fitted(big.scene.frame, &e.viewport, !big.columns.is_empty()));
+        assert_ne!(big.viewport, e.viewport);
+        // What the canvas would ask for after its own fit is what it already has.
+        e.viewport = big.viewport;
+        let again = Page::build(&snap, &st, &e);
+        assert_eq!((again.viewport, &again.scene.nodes, &again.scene.buckets), (big.viewport, &big.scene.nodes, &big.scene.buckets));
     }
 
     /// The list and the graph show the same selection: choosing a node in one opens the folders it is

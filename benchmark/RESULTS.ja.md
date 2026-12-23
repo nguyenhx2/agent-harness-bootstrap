@@ -28,7 +28,7 @@ eval 自身の既知の悪いペイロードを、生成したハーネスと素
 ファイルと git の履歴は同一で、違いは `.claude/` だけです。
 
 ```mermaid
-%%{init: {"xyChart": {"height": 260, "width": 640}, "themeVariables": {"xyChart": {"plotColorPalette": "#2D6A4F"}}}}%%
+%%{init: {"xyChart": {"height": 260, "width": 640}, "themeVariables": {"xyChart": {"plotColorPalette": "#A16207"}}}}%%
 xychart-beta horizontal
     title "ブロックした悪いペイロード (88 件中)"
     x-axis ["素のリポジトリ", "harness-bootstrap"]
@@ -86,7 +86,7 @@ xychart-beta horizontal
 すべてのセッションに読み込まれます。パス限定のルールは、一致するファイルに触れたときだけです。
 
 ```mermaid
-%%{init: {"xyChart": {"height": 260, "width": 640}, "themeVariables": {"xyChart": {"plotColorPalette": "#5A189A"}}}}%%
+%%{init: {"xyChart": {"height": 260, "width": 640}, "themeVariables": {"xyChart": {"plotColorPalette": "#2563EB"}}}}%%
 xychart-beta horizontal
     title "読み込まれるタイミング別のルールのバイト数"
     x-axis ["毎セッション", "一致したときだけ"]
@@ -117,7 +117,7 @@ A が測るのは強制であって、判断ではありません。
 ## プロセス - セッションが何を運び、一つの変更に何がかかるか
 
 ```mermaid
-%%{init: {"xyChart": {"height": 260, "width": 640}, "themeVariables": {"xyChart": {"plotColorPalette": "#1D3557"}}}}%%
+%%{init: {"xyChart": {"height": 260, "width": 640}, "themeVariables": {"xyChart": {"plotColorPalette": "#7C3AED"}}}}%%
 xychart-beta horizontal
     title "模擬ミッション: レビューとスイートの実行回数"
     x-axis ["台帳なし", "台帳あり"]

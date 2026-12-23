@@ -27,15 +27,15 @@ flowchart TD
     CODE --> HB
     HB --> H -->|"スキャン、採点"| HV
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
     class SB,HB mod
     class HV det
     class IN,SPEC,H,CODE art
 ```
 
-紫はモデルが動く工程、緑は決定的なプログラム、灰色はディスク上のファイルです。
+青はモデルが動く工程、紫は決定的なプログラム、灰色はディスク上のファイルです。
 
 ## ここから始める
 
