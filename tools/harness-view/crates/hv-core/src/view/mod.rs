@@ -30,6 +30,7 @@ pub mod settings;
 pub mod skills;
 pub mod tabs;
 pub mod text;
+pub mod tools;
 pub mod tree;
 
 /// The four states every page can show, and the preset names a page must register for them
@@ -151,10 +152,11 @@ pub enum PageId {
     Settings,
     About,
     Compare,
+    Tools,
 }
 
 impl PageId {
-    pub const ALL: [PageId; 10] = [
+    pub const ALL: [PageId; 11] = [
         PageId::Harness,
         PageId::Assess,
         PageId::Plan,
@@ -165,6 +167,7 @@ impl PageId {
         PageId::Settings,
         PageId::About,
         PageId::Compare,
+        PageId::Tools,
     ];
 
     /// The name used in `HV_DEV_PRESET`, the config's `last_page` and `Nav.page` order.
@@ -180,6 +183,7 @@ impl PageId {
             PageId::Settings => "settings",
             PageId::About => "about",
             PageId::Compare => "compare",
+            PageId::Tools => "tools",
         }
     }
 
@@ -216,6 +220,7 @@ pub enum Msg {
     Settings(settings::Msg),
     About(about::Msg),
     Compare(compare::Msg),
+    Tools(tools::Msg),
 }
 
 /// What a job thread posts to the worker (IMPLEMENTATION.md section 7).
@@ -237,6 +242,7 @@ pub struct States {
     pub maps: maps::State,
     pub activity: activity::State,
     pub operations: operations::State,
+    pub tools: tools::State,
 }
 
 /// The state of the pages that belong to the app, not to a folder.
@@ -265,6 +271,7 @@ pub enum Built {
     Settings(settings::View),
     About(about::View),
     Compare(compare::View),
+    Tools(tools::View),
 }
 
 impl States {
@@ -328,6 +335,10 @@ impl States {
                 compare::Page::update(&mut app.compare, m, snap, env);
                 PageId::Compare
             }
+            Msg::Tools(m) => {
+                tools::Page::update(&mut self.tools, m, snap, env);
+                PageId::Tools
+            }
         }
     }
 
@@ -357,6 +368,7 @@ impl States {
             ],
             PageId::About => vec![Built::About(about::Page::build(snap, &app.about, env))],
             PageId::Compare => vec![Built::Compare(compare::Page::build(snap, &app.compare, env))],
+            PageId::Tools => vec![Built::Tools(tools::Page::build(snap, &self.tools, env))],
         }
     }
 }
@@ -388,6 +400,7 @@ pub fn needs_repository(page: PageId) -> bool {
         PageId::Settings => settings::Page::NEEDS_REPOSITORY,
         PageId::About => about::Page::NEEDS_REPOSITORY,
         PageId::Compare => compare::Page::NEEDS_REPOSITORY,
+        PageId::Tools => tools::Page::NEEDS_REPOSITORY,
     }
 }
 
@@ -408,6 +421,7 @@ pub fn placeholder(page: PageId, p: Placeholder) -> Vec<Built> {
         PageId::Settings => vec![Built::Settings(settings::Page::placeholder(p))],
         PageId::About => vec![Built::About(about::Page::placeholder(p))],
         PageId::Compare => vec![Built::Compare(compare::Page::placeholder(p))],
+        PageId::Tools => vec![Built::Tools(tools::Page::placeholder(p))],
     }
 }
 
@@ -430,6 +444,7 @@ pub fn preset(page: &str, name: &str) -> Option<Vec<Built>> {
         "settings" => one(find::<settings::Page>(name, Built::Settings)),
         "about" => one(find::<about::Page>(name, Built::About)),
         "compare" => one(find::<compare::Page>(name, Built::Compare)),
+        "tools" => one(find::<tools::Page>(name, Built::Tools)),
         _ => None,
     }
 }
@@ -452,6 +467,7 @@ pub fn preset_table() -> Vec<(&'static str, bool, Vec<&'static str>)> {
         ("settings", settings::Page::STUB, names::<settings::Page>()),
         ("about", about::Page::STUB, names::<about::Page>()),
         ("compare", compare::Page::STUB, names::<compare::Page>()),
+        ("tools", tools::Page::STUB, names::<tools::Page>()),
     ]
 }
 

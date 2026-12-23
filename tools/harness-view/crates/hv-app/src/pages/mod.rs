@@ -20,6 +20,7 @@ pub mod operations;
 pub mod plan;
 pub mod settings;
 pub mod skills;
+pub mod tools;
 
 /// What a page's callbacks need: the way to the worker, for the tab on screen when they fire.
 #[derive(Clone)]
@@ -73,6 +74,7 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     settings::wire(ui, ctx);
     about::wire(ui, ctx);
     compare::wire(ui, ctx);
+    tools::wire(ui, ctx);
     crate::tabs::wire(ui, ctx);
     crate::actions::wire(ui, ctx);
 }
@@ -93,6 +95,7 @@ pub fn apply(ui: &AppWindow, st: &mut UiState, generation: u64, views: Vec<Built
             Built::Settings(_) => "settings",
             Built::About(_) => "about",
             Built::Compare(_) => "compare",
+            Built::Tools(_) => "tools",
         };
         if !st.fresh(part, generation) {
             continue;
@@ -110,6 +113,7 @@ pub fn apply(ui: &AppWindow, st: &mut UiState, generation: u64, views: Vec<Built
             Built::Settings(v) => settings::apply(ui, st, v),
             Built::About(v) => about::apply(ui, st, v),
             Built::Compare(v) => compare::apply(ui, st, v),
+            Built::Tools(v) => tools::apply(ui, st, v),
         }
     }
 }

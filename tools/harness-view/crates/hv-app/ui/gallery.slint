@@ -8,7 +8,7 @@
 
 import { Palette, LineEdit } from "std-widgets.slint";
 import { Theme } from "common/theme.slint";
-import { Btn, ActBtn, RowAction } from "common/button.slint";
+import { Btn, ActBtn, RowAction, LinkText } from "common/button.slint";
 import { FilterChip, CountChip, StatusPill } from "common/chip.slint";
 import { InfoBar } from "common/infobar.slint";
 import { FormField, Disclosure, CodeBlock } from "common/form.slint";
@@ -18,7 +18,7 @@ import { SettingsCard, AboutCard, FeatureRow, UpdateNotesView } from "common/car
 import { FitComboBox, LangPicker } from "common/combo.slint";
 import { NavItem } from "common/nav.slint";
 import { ProviderIcon } from "common/provider.slint";
-import { ToolLogo, ToolTrademarks } from "common/toollogo.slint";
+import { ToolLogo, ToolChip, ToolTrademarks } from "common/toollogo.slint";
 import { Field } from "common/field.slint";
 import { MetaDialog, DialogBody, DialogPinned, DialogFoot } from "common/dialog.slint";
 import { PageHeader, SectionTitle } from "common/page.slint";
@@ -84,6 +84,7 @@ component Buttons inherits Part {
         Disclosure { text: "Open"; open: true; }
         Disclosure { text: "Nothing to open"; enabled: false; }
     }
+    LinkText { text: "example.com/docs/a/page/" + Samples.long; }
 }
 
 component Chips inherits Part {
@@ -197,6 +198,10 @@ component Logos inherits Part {
     }
     for s in [16px, 24px, 48px]: Wrap {
         for t in ["antigravity", "opencode", "cursor", "copilot"]: ToolLogo { tool: t; size: s; full: true; }
+    }
+    Wrap {
+        ToolChip { tool: "codex"; name: "Codex"; state: "Partly set up"; tone: "caution"; tip: "Why, and how many limits"; }
+        ToolChip { tool: "devin"; name: "Devin (Windsurf)"; state: "Set up"; tone: "success"; }
     }
     ToolTrademarks { }
 }

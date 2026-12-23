@@ -7,8 +7,10 @@
 // tool without one stays mark and name. An id with no drawing gets the neutral chip.
 
 import { Palette } from "std-widgets.slint";
-import { Theme } from "theme.slint";
+import { Theme, InputMode } from "theme.slint";
 import { Icon } from "icon.slint";
+import { StatusPill } from "chip.slint";
+import { TipHost, TipTrigger } from "tip.slint";
 
 export component ToolLogo inherits HorizontalLayout {
     in property <string> tool;
@@ -100,6 +102,70 @@ export component ToolLogo inherits HorizontalLayout {
                 accessible-role: none;
             }
         }
+    }
+}
+
+// A tool and its state, as a button that opens it. It wraps as a whole.
+export component ToolChip inherits Rectangle {
+    in property <string> tool;
+    in property <string> name;
+    in property <string> state;
+    // A key of Theme.status-color.
+    in property <string> tone;
+    in property <string> tip;
+    callback clicked;
+    height: Theme.control-height;
+    min-width: lay.preferred-width;
+    preferred-width: lay.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-control;
+    border-width: 1px;
+    border-color: Theme.control-border;
+    background: touch.pressed ? Theme.control-pressed : touch.has-hover ? Theme.control-hover : Theme.control-fill;
+    forward-focus: focus;
+    accessible-role: button;
+    accessible-label: root.name + ", " + root.state;
+    accessible-description: root.tip;
+    accessible-action-default => { root.clicked(); }
+    lay := HorizontalLayout {
+        padding-left: Theme.space-2;
+        padding-right: Theme.space-1;
+        spacing: Theme.space-2;
+        ToolLogo { tool: root.tool; name: root.name; }
+        VerticalLayout {
+            alignment: center;
+            StatusPill { status: root.tone; label: root.state; font-family: ""; }
+        }
+    }
+    focus := FocusScope {
+        key-pressed(e) => {
+            InputMode.keyboard = true;
+            if (e.text == " " || e.text == "\n") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            InputMode.keyboard = false;
+            TipHost.shown = false;
+            root.clicked();
+        }
+    }
+    if focus.has-focus && InputMode.keyboard: Rectangle {
+        border-width: Theme.focus-ring-width;
+        border-radius: Theme.radius-control;
+        border-color: Theme.focus-ring;
+    }
+    TipTrigger {
+        tip: root.tip;
+        hovered: touch.has-hover;
+        ax: root.absolute-position.x;
+        ay: root.absolute-position.y;
+        ah: root.height;
     }
 }
 

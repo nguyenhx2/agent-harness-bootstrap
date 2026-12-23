@@ -1,0 +1,358 @@
+// The Tools page: what of this harness each AI tool gets (ADR 0013), as a table with the whole tool
+// beside it. Data comes from hv_core::view::tools through `ToolsState`; nothing here decides
+// anything, and nothing here writes a file.
+
+import { Spinner } from "std-widgets.slint";
+import { Theme } from "../common/theme.slint";
+import { PageHeader } from "../common/card.slint";
+import { Btn, ActBtn, LinkText } from "../common/button.slint";
+import { StatusPill } from "../common/chip.slint";
+import { InfoBar } from "../common/infobar.slint";
+import { ScrollView } from "../common/scroll.slint";
+import { ToolLogo, ToolTrademarks } from "../common/toollogo.slint";
+import { PaneSplitter } from "../common/splitter.slint";
+import { TableData, TablePane, DetailPane, EmptyNote, Fact, Facts, FileName } from "../common/tablepane.slint";
+import { WindowSize } from "../globals.slint";
+
+export struct ToolFile {
+    // As it is in the folder, for its menu, and as it is drawn.
+    path: string,
+    shown: string,
+    // "23 files", "differs from its source", or empty.
+    note: string,
+}
+
+export struct ToolPart {
+    id: string,
+    name: string,
+    state: string,
+    tone: string,
+    files: [ToolFile],
+    // How many files there are when they are listed by folder; 0: all of them are in `files`.
+    more: int,
+    unfolded: bool,
+    warnings: [string],
+    limit: string,
+    condition: string,
+    url: string,
+    url-shown: string,
+    read: string,
+}
+
+// The tool beside the table; an empty `id`: none.
+export struct ToolDetail {
+    id: string,
+    name: string,
+    state: string,
+    tone: string,
+    // What is wrong with its guards; empty: they are in place.
+    guards: string,
+    guards-text: string,
+    docs: string,
+    docs-shown: string,
+    docs-read: string,
+}
+
+export global ToolsState {
+    // 0 loading, 1 empty (no folder), 2 normal, 3 error.
+    in property <int> status;
+    in property <string> message;
+    // The parts this harness has, with how many of each, and those it does not have.
+    in property <string> has;
+    in property <string> lacks;
+    // This harness has no guards at all; empty: it has.
+    in property <string> no-guards;
+    in property <string> no-guards-text;
+    in property <TableData> table;
+    in property <ToolDetail> detail;
+    in property <[string]> reasons;
+    in property <[Fact]> facts;
+    in property <[ToolPart]> parts;
+    in property <[string]> machine;
+    in property <string> diagnostics;
+    in-out property <length> pane-w: 460px;
+    callback ask(string, string);
+    callback open(string);
+    // List every file of this part, or its folders again.
+    callback files(string);
+    callback open-link(string);
+    callback open-folder();
+}
+
+component Line inherits Text {
+    wrap: word-wrap;
+}
+
+component PartTitle inherits Text {
+    font-weight: Theme.weight-strong;
+    vertical-alignment: center;
+}
+
+// "Limit" and what it is, one under the other.
+component Told inherits VerticalLayout {
+    in property <string> name;
+    in property <string> text;
+    spacing: 2px;
+    Text {
+        text: root.name;
+        font-size: Theme.text-caption;
+        font-weight: Theme.weight-strong;
+        color: Theme.muted-text;
+    }
+    Line { text: root.text; }
+}
+
+component Source inherits VerticalLayout {
+    in property <string> read;
+    in property <string> shown;
+    in property <string> url;
+    spacing: 2px;
+    Text {
+        text: root.read;
+        font-size: Theme.text-caption;
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+    LinkText {
+        text: root.shown;
+        clicked => { ToolsState.open-link(root.url); }
+    }
+}
+
+component PartOf inherits VerticalLayout {
+    in property <ToolPart> part;
+    spacing: Theme.space-2;
+    Rectangle {
+        height: 1px;
+        background: Theme.stroke;
+    }
+    Rectangle { height: Theme.space-1; }
+    FlexboxLayout {
+        spacing: Theme.space-2;
+        cross-axis-alignment: center;
+        PartTitle { text: part.name; }
+        StatusPill {
+            status: part.tone;
+            label: part.state;
+            font-family: "";
+        }
+    }
+    for f in part.files: VerticalLayout {
+        FileName {
+            text: f.shown;
+            file: f.path;
+        }
+        if f.note != "": Text {
+            text: f.note;
+            font-size: Theme.text-caption;
+            color: Theme.muted-text;
+            wrap: word-wrap;
+        }
+    }
+    if part.more > 0: HorizontalLayout {
+        alignment: start;
+        ActBtn {
+            text: part.unfolded ? @tr("List by folder") : @tr("List all {} files", part.more);
+            clicked => { ToolsState.files(part.id); }
+        }
+    }
+    for w in part.warnings: InfoBar {
+        severity: "caution";
+        stacked: true;
+        title: w;
+    }
+    if part.condition != "": Told {
+        name: @tr("Condition");
+        text: part.condition;
+    }
+    if part.limit != "": Told {
+        name: @tr("Limit");
+        text: part.limit;
+    }
+    Source {
+        read: part.read;
+        shown: part.url-shown;
+        url: part.url;
+    }
+}
+
+component Detail inherits DetailPane {
+    property <ToolDetail> d: ToolsState.detail;
+    title: d.name;
+    FlexboxLayout {
+        spacing: Theme.space-2;
+        cross-axis-alignment: center;
+        ToolLogo {
+            tool: d.id;
+            name: d.name;
+            size: 24px;
+            full: true;
+        }
+        StatusPill {
+            status: d.tone;
+            label: d.state;
+            font-family: "";
+        }
+    }
+    VerticalLayout {
+        spacing: Theme.space-1;
+        for r in ToolsState.reasons: Line { text: r; }
+    }
+    // The place of what can be done for this tool, once hv-core can: Add, Refresh, Undo.
+    if d.guards != "": InfoBar {
+        severity: "caution";
+        // The room is the pane's, not the window's.
+        stacked: true;
+        title: d.guards;
+        message: d.guards-text;
+    }
+    Facts { facts: ToolsState.facts; }
+    if ToolsState.machine.length > 0: VerticalLayout {
+        spacing: Theme.space-2;
+        PartTitle { text: @tr("On each computer"); }
+        Text {
+            text: @tr("The folder does not show whether this is done.");
+            color: Theme.muted-text;
+            wrap: word-wrap;
+        }
+        for m in ToolsState.machine: Line { text: m; }
+    }
+    VerticalLayout {
+        spacing: Theme.space-2;
+        PartTitle { text: @tr("Documentation"); }
+        Source {
+            read: d.docs-read;
+            shown: d.docs-shown;
+            url: d.docs;
+        }
+    }
+    for p in ToolsState.parts: PartOf { part: p; }
+    // Under the page in a wide window; here it takes no room from a narrow one.
+    if WindowSize.width < Theme.narrow-below: ToolTrademarks { }
+}
+
+component ToolList inherits TablePane {
+    data: ToolsState.table;
+    label: @tr("Tools");
+    search-hint: @tr("Search the tools");
+    columns: [
+        { title: @tr("Tool"), mark: "tool" },
+        { title: @tr("State"), mark: "state" },
+        // A narrow table says of the reason only whether the guards run, under the name of the
+        // tool; the open tool has it whole.
+        { title: @tr("Main reason"), gives: true, hide-below: 680px },
+        { title: @tr("Guards") },
+        { title: @tr("Limits") },
+    ];
+    opens: true;
+    open-key: ToolsState.detail.id;
+    menu: "tool";
+    ask(what, value) => { ToolsState.ask(what, value); }
+    open(k) => { ToolsState.open(k); }
+}
+
+component Tools inherits HorizontalLayout {
+    property <bool> beside: WindowSize.width >= Theme.wide-from;
+    property <bool> open: ToolsState.detail.id != "";
+    if !root.open || root.beside: ToolList { horizontal-stretch: 1; }
+    if root.open && root.beside: PaneSplitter {
+        pane-w <=> ToolsState.pane-w;
+        min-w: 320px;
+        max-w: root.width * 0.6;
+        tip: @tr("Drag to resize the details");
+    }
+    if root.open: Detail {
+        width: root.beside ? min(ToolsState.pane-w, root.width * 0.6) : root.width;
+        back: !root.beside;
+        close => { ToolsState.open(""); }
+    }
+}
+
+// What the harness has, said before any state.
+component Intro inherits VerticalLayout {
+    vertical-stretch: 0;
+    spacing: Theme.space-4;
+    VerticalLayout {
+        spacing: Theme.space-1;
+        Line { text: @tr("This harness has: {}", ToolsState.has); }
+        if ToolsState.lacks != "": Line { text: @tr("It does not have: {}", ToolsState.lacks); }
+        Line {
+            text: @tr("Set up means that what this harness has reaches the tool. It does not mean that the harness is complete.");
+            color: Theme.muted-text;
+        }
+    }
+    if ToolsState.no-guards != "": InfoBar {
+        severity: "caution";
+        title: ToolsState.no-guards;
+        message: ToolsState.no-guards-text;
+    }
+}
+
+export component ToolsPage inherits Rectangle {
+    property <bool> narrow: WindowSize.width < Theme.narrow-below;
+    // On a narrow window the open tool has the page to itself.
+    property <bool> whole: ToolsState.status == 2 && (ToolsState.detail.id == "" || WindowSize.width >= Theme.wide-from);
+    VerticalLayout {
+        padding: WindowSize.page-pad;
+        spacing: Theme.space-4;
+        PageHeader {
+            title: @tr("Tools");
+            subtitle: ToolsState.status == 2 ? @tr("What each AI tool gets from the harness of this folder") : "";
+        }
+        if ToolsState.status == 0: VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            spacing: Theme.space-3;
+            Spinner {
+                indeterminate: true;
+                width: 32px;
+                height: Theme.control-height;
+                x: (parent.width - self.width) / 2;
+            }
+            Text {
+                text: @tr("Reading the folder...");
+                horizontal-alignment: center;
+            }
+        }
+        if ToolsState.status == 1: EmptyNote {
+            vertical-stretch: 0;
+            title: ToolsState.message;
+            HorizontalLayout {
+                alignment: start;
+                Btn {
+                    primary: true;
+                    icon: @image-url("../icons/folder-open.svg");
+                    text: @tr("Open a folder");
+                    clicked => { ToolsState.open-folder(); }
+                }
+            }
+        }
+        if ToolsState.status == 3: InfoBar {
+            severity: "critical";
+            title: @tr("The tools cannot be shown");
+            message: ToolsState.message;
+        }
+        if ToolsState.status == 1 || ToolsState.status == 3: Rectangle { vertical-stretch: 1; }
+        if ToolsState.status == 2 && ToolsState.diagnostics != "": InfoBar {
+            severity: "caution";
+            title: @tr("The last rebuild failed");
+            message: ToolsState.diagnostics;
+        }
+        if root.whole && !root.narrow: Intro { }
+        if ToolsState.status == 2 && !(root.whole && root.narrow): Tools { vertical-stretch: 1; }
+        if ToolsState.status == 2 && !root.narrow: ToolTrademarks { vertical-stretch: 0; }
+        // The list of a narrow window scrolls with all that belongs to it.
+        if root.whole && root.narrow: ScrollView {
+            vertical-stretch: 1;
+            content-width: self.visible-width;
+            VerticalLayout {
+                alignment: start;
+                padding-right: Theme.space-3;
+                spacing: Theme.space-4;
+                Intro { }
+                ToolList { }
+                ToolTrademarks { }
+            }
+        }
+    }
+}

@@ -1,0 +1,744 @@
+//! The Tools page (ADR 0013): what of this harness each AI tool gets, from `Snapshot.tools`, the
+//! same report as `harness-view tools`. It only reads: nothing here adds a file or promises to.
+//!
+//! "Set up" says that what the harness has reaches the tool, not that the harness has all it
+//! should. So the page says first what the harness has, and a folder or a tool without guards is
+//! said wherever its state is.
+
+use super::assess::{Chip, chips};
+use super::{Env, PageView, Placeholder};
+use crate::i18n::{current, tr, trf};
+use crate::snapshot::Snapshot;
+use crate::table::{self, Query, Row};
+use serde_json::Value;
+use std::collections::BTreeSet;
+
+pub enum Msg {
+    Table(table::Msg),
+    /// Show this tool in the detail; "" closes it.
+    Open(String),
+    /// Every file of this part, or one line per folder again.
+    Files(String),
+    /// A vendor's page: a web address opens in the browser.
+    OpenLink(String),
+}
+
+#[derive(Debug, Default)]
+pub struct State {
+    pub query: Query,
+    /// The id of the tool in the detail, or "".
+    pub open: String,
+    /// The parts of the open tool that list every file.
+    pub unfolded: BTreeSet<String>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Status {
+    #[default]
+    Loading,
+    Empty,
+    Normal,
+    Error,
+}
+
+/// A file, or the files of one folder that are in one state.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct File {
+    /// In the folder, `/` between the names; a folder ends with one.
+    pub path: String,
+    /// "23 files", "differs from its source", or empty.
+    pub note: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Part {
+    pub id: String,
+    pub name: String,
+    pub state: String,
+    /// "success", "caution" or "neutral".
+    pub tone: String,
+    pub files: Vec<File>,
+    /// The files behind a list by folder; 0: every file is in `files`.
+    pub more: usize,
+    pub unfolded: bool,
+    pub warnings: Vec<String>,
+    /// What the tool does not take over; empty for nothing.
+    pub limit: String,
+    pub condition: String,
+    /// The vendor's page, and when it was read.
+    pub url: String,
+    pub read: String,
+}
+
+/// What to know first about the guards of a tool: empty `title` when they are in place.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Notice {
+    pub title: String,
+    pub text: String,
+    /// No guard runs at all, whatever the rest of the tool looks like.
+    pub none_runs: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Detail {
+    pub id: String,
+    pub name: String,
+    pub state: String,
+    pub tone: String,
+    /// Why, the most important first.
+    pub reasons: Vec<String>,
+    pub guards: Notice,
+    pub facts: Vec<(String, String)>,
+    pub parts: Vec<Part>,
+    /// What each computer has to have or do. The folder does not show whether it is done.
+    pub machine: Vec<String>,
+    pub docs: String,
+    pub docs_read: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct View {
+    pub status: Status,
+    pub message: String,
+    /// "Instructions 2 · Rules 23", and the parts it does not have.
+    pub has: String,
+    pub lacks: String,
+    pub no_guards: Notice,
+    pub table: table::View,
+    pub chips: Vec<Chip>,
+    pub detail: Option<Detail>,
+    pub diagnostics: Vec<String>,
+}
+
+pub struct Page;
+
+/// More files than this are one line per folder.
+const FILES_SHOWN: usize = 4;
+
+fn text<'a>(v: &'a Value, key: &str) -> &'a str {
+    v.get(key).and_then(Value::as_str).unwrap_or_default()
+}
+
+fn list<'a>(v: &'a Value, key: &str) -> &'a [Value] {
+    v.get(key).and_then(Value::as_array).map_or(&[], Vec::as_slice)
+}
+
+fn number(v: &Value, key: &str) -> usize {
+    v.get(key).and_then(Value::as_u64).unwrap_or(0) as usize
+}
+
+/// A sentence of the tools table in the UI language. The table is also what the command line
+/// prints, and speaks of a repository and of the porter; the window says folder and copied.
+fn sentence(v: &Value) -> String {
+    let ja = current() == "ja";
+    let said = match text(v, "id") {
+        "commands-antigravity" => tr("Antigravity replaced its workflows with skills, so a command is copied for it as a skill that points at the command in .claude/commands/."),
+        "commands-codex" => tr("Codex calls its custom prompts deprecated and points to skills, so a command is copied for it as a skill. It is called by its skill name, not with a slash."),
+        "commands-opencode" => tr("A command is copied for it as a file that points at the command in .claude/commands/. A shell command that Claude Code runs before the prompt is left to the model."),
+        "guards-antigravity" => tr("The guards copied for this tool check shell commands, file reads and file edits. Antigravity goes on with a call when a hook fails, so the copied hook refuses the call itself when a guard cannot run. Only a hook that Antigravity ends for running too long lets the call through. The other hooks are not carried over."),
+        "guards-codex" => tr("The guards copied for this tool are those that read a shell command. For file edits there is only the guard for secrets, which reads the whole patch as text: an edit of a .env file is refused, and so is a patch that only mentions one, while an edit of an accepted decision record or of a guard is not stopped. The other hooks are not carried over."),
+        "guards-cursor" => tr("The guards copied for this tool run before a shell command and a file read. An edit is checked only after it happened. The guard for starting agents is not carried over. While Cursor also imports the hooks of .claude/settings.json, which is its default, both sets run and a call is checked twice."),
+        "seats-antigravity" => tr("An agent is copied for this tool as a file that points at the agent in .claude/agents/. The model, the tool list and the turn limit are not carried over: tools have other names in Antigravity, and its page names no turn limit."),
+        "seats-codex" => tr("An agent is copied for this tool as a file that points at the agent in .claude/agents/. The model, the tool list and the turn limit are not carried over: Codex does not take the harness's model names, and its page names no tool list and no turn limit."),
+        "seats-opencode" => tr("An agent is copied for this tool as a file that points at the agent in .claude/agents/. An agent without a tool for editing, for the shell, for other agents or for the web is denied it in OpenCode, and its turn limit becomes a step limit. The model and tool patterns such as Bash(git *) are not carried over."),
+        "skills-pointer" => tr("A skill is copied for this tool as a short file that points at the skill in .claude/skills/. Fields of the skill other than its name and description are not carried over. Cursor, OpenCode, Copilot and Gemini CLI read .agents/skills/ too, so they may list a skill twice or list the copy."),
+        "antigravity-python" => tr("The guards copied for Antigravity need Python 3 on PATH. Without it they refuse every shell command, file read and file edit."),
+        "codex-git" => tr("The guards copied for Codex start through git, which has to be on PATH."),
+        "rule-not-copied" => tr("Only the rules directly in .claude/rules/ are copied, so this one has no copy."),
+        "cursor-python" => tr("The guards copied for Cursor start through python3, which has to be on PATH."),
+        "deny-antigravity" => tr("The page read puts permission lists in each user's settings and names no file in the folder, so the deny list is not carried over."),
+        "deny-not-stated" => tr("The pages read name no deny list in the folder for this tool. The deny list in .claude/settings.json is not carried over."),
+        "cursor-import" => tr("True only while Cursor's setting \"Include Third-Party Plugins, Skills, and Other Configs\" is on. It is on by default and is not in the folder."),
+        _ if ja && !text(v, "text_ja").is_empty() => text(v, "text_ja").into(),
+        _ => text(v, "text").into(),
+    };
+    // Plain text: a code span is quoted.
+    super::text::code_quoted(&said, ja)
+}
+
+pub fn part_name(id: &str) -> String {
+    match id {
+        "contract" => tr("Instructions"),
+        "rules" => tr("Rules"),
+        "seats" => tr("Agents"),
+        "skills" => tr("Skills"),
+        "commands" => tr("Commands"),
+        "guards" => tr("Guards"),
+        "permissions" => tr("Deny list"),
+        other => other.into(),
+    }
+}
+
+fn state_name(id: &str) -> String {
+    match id {
+        "full" => tr("Set up"),
+        "partial" => tr("Partly set up"),
+        _ => tr("Not set up"),
+    }
+}
+
+fn state_tone(id: &str) -> &'static str {
+    match id {
+        "full" => "success",
+        "partial" => "caution",
+        _ => "neutral",
+    }
+}
+
+/// How a part reaches the tool, in words, and the colour that goes with them.
+fn part_state(p: &Value) -> (String, &'static str) {
+    let warned = !list(p, "warnings").is_empty();
+    match text(p, "state") {
+        "native" => (tr("Read as it is"), if warned { "caution" } else { "success" }),
+        "generated" => (tr("Copied for this tool, up to date"), if warned { "caution" } else { "success" }),
+        "absent" => (tr("Not in this harness"), "neutral"),
+        "native_if" => (tr("Read under a condition"), "caution"),
+        "stale" => (tr("Differs from its source"), "caution"),
+        "edited" => (tr("Changed after it was copied"), "caution"),
+        "unverified" => (tr("Copied, not known to be current"), "caution"),
+        "own" => (tr("Files of its own, not checked"), "neutral"),
+        "missing" => (tr("Files are missing"), "caution"),
+        "not_set" => (tr("Nothing there"), "caution"),
+        _ => (tr("No place for it is documented"), "caution"),
+    }
+}
+
+fn count(n: usize, one: &str, many: &str) -> String {
+    if n == 1 { tr(one) } else { trf(many, &[&n]) }
+}
+
+fn reason(r: &Value) -> String {
+    use crate::i18n::n_;
+    let n = number(r, "count");
+    match text(r, "id") {
+        "no-contract" => tr("It reads no instruction file of this folder"),
+        "no-guard" => tr("Nothing in this folder stops a call"),
+        "edited" => count(n, n_("1 file was changed after it was copied for it"), n_("{} files were changed after they were copied for it")),
+        "stale" => count(n, n_("1 copy differs from its source"), n_("{} copies differ from their source")),
+        "can-add" => count(n, n_("1 file it needs is not there"), n_("{} files it needs are not there")),
+        "unverified" => count(n, n_("1 file copied for it is not known to be current"), n_("{} files copied for it are not known to be current")),
+        "own-guards" => tr("It has hook files of its own, which are not checked here"),
+        "guards-if" => tr("The guards run only under a condition"),
+        "warnings" => count(n, n_("1 warning"), n_("{} warnings")),
+        "own-files" => count(n, n_("1 part has files of its own, which are not checked here"), n_("{} parts have files of their own, which are not checked here")),
+        "not-set" => count(n, n_("1 part has nothing in the place this tool reads"), n_("{} parts have nothing in the place this tool reads")),
+        "native-if" => count(n, n_("1 part is read only under a condition"), n_("{} parts are read only under a condition")),
+        _ => sentence(r),
+    }
+}
+
+/// The guards of one tool: the word for the table, and what is wrong with them.
+fn guards(tool: &Value) -> (String, Notice) {
+    let none = Value::Null;
+    let g = list(tool, "parts").iter().find(|p| text(p, "part") == "guards").unwrap_or(&none);
+    let warning = |id: &str| list(g, "warnings").iter().find(|w| text(w, "id") == id);
+    let limit = g.get("loss").map(sentence).unwrap_or_default();
+    let notice = |title: String, text: String| Notice { title, text, none_runs: false };
+    let none_runs = |title: String, text: String| Notice { title, text, none_runs: true };
+    match text(g, "state") {
+        "absent" => return (tr("None"), no_guards()),
+        // What the copies would do is no comfort where there are none; it stays with the part.
+        "missing" => return (tr("None"), none_runs(tr("Nothing in this folder stops a call of this tool"), tr("The files that run the guards of the harness for it are not there."))),
+        "not_set" | "unsupported" => return (tr("None"), none_runs(tr("Nothing in this folder stops a call of this tool"), limit)),
+        "own" => return (tr("Its own, not checked"), notice(tr("The guards of this tool are files of its own"), tr("They are not checked here, so nothing says that they stop what the harness stops."))),
+        _ => {}
+    }
+    for (id, word, title) in [
+        ("hooks-off", tr("Switched off"), tr("The guards are switched off")),
+        ("unreadable", tr("Cannot be read"), tr("The file that registers the guards cannot be read")),
+        ("guard-file-missing", tr("A script is missing"), tr("A guard is registered, but its script is not there")),
+    ] {
+        if let Some(w) = warning(id) {
+            return (word, none_runs(title, warned(w)));
+        }
+    }
+    match text(g, "state") {
+        "native_if" => (tr("On a condition"), notice(tr("The guards run only under a condition"), g.get("condition").map(sentence).unwrap_or_default())),
+        "stale" => (tr("Differ from their source"), notice(tr("The guards of this tool differ from those of the harness"), limit)),
+        "edited" => (tr("Changed"), notice(tr("The guards of this tool were changed after they were copied"), limit)),
+        "unverified" => (tr("Not verified"), notice(tr("The guards of this tool are not known to be current"), limit)),
+        _ => (tr("Registered"), Notice::default()),
+    }
+}
+
+fn no_guards() -> Notice {
+    Notice {
+        title: tr("This harness has no guards"),
+        text: tr("No guard of the harness stops a call, whichever tool you use. Hook files of a tool's own are not checked here."),
+        none_runs: true,
+    }
+}
+
+/// A warning with the file it is about, and the size or the guard.
+fn warned(w: &Value) -> String {
+    let about: Vec<&str> = [text(w, "path"), text(w, "detail")].into_iter().filter(|s| !s.is_empty()).collect();
+    trf("{0}: {1}", &[&about.join(", "), &sentence(w)])
+}
+
+/// Why the tool is in its state, the most important first; never empty.
+fn reasons(tool: &Value) -> Vec<String> {
+    let g = guards(tool).1;
+    let all = list(tool, "reasons");
+    let of_guards = |r: &&Value| matches!(text(r, "id"), "no-guard" | "own-guards" | "guards-if");
+    // The first line is all a table shows: it does not leave out that nothing stops a call.
+    let add = g.none_runs && !all.first().is_some_and(|r| of_guards(&r));
+    let mut out: Vec<String> = all.iter().filter(|r| !add || !of_guards(r)).map(reason).collect();
+    if text(tool, "state") == "full" {
+        let parts: Vec<&Value> = list(tool, "parts").iter().filter(|p| text(p, "state") != "absent").collect();
+        let reach: Vec<&&Value> = parts.iter().filter(|p| matches!(text(p, "state"), "native" | "generated")).collect();
+        out.push(match (reach.len(), parts.len()) {
+            (1, 1) => trf("The one part this harness has reaches it: {}", &[&part_name(text(reach[0], "part")).to_lowercase()]),
+            (n, all) if n == all => trf("All {} parts of this harness reach it", &[&all]),
+            (n, all) => trf("{0} of {1} parts of this harness reach it, and it has no documented place for the rest", &[&n, &all]),
+        });
+    }
+    if add {
+        match out.first_mut() {
+            // "1 warning" says less than what the warning is about.
+            Some(first) if all.first().is_none_or(|r| text(r, "id") != "warnings") => *first = trf("{0}. {1}", &[first, &g.title]),
+            _ => out.insert(0, g.title),
+        }
+    }
+    out
+}
+
+fn files(p: &Value, every: bool) -> (Vec<File>, usize) {
+    let all = list(p, "evidence");
+    let note = |e: &Value| match text(e, "state") {
+        "stale" => tr("differs from its source"),
+        "orphan" => tr("its source is gone"),
+        "edited" => tr("changed after it was copied"),
+        "unverified" => tr("not known to be current"),
+        "missing" => tr("not there"),
+        _ => String::new(),
+    };
+    if every || all.len() <= FILES_SHOWN {
+        let line = |e: &Value| {
+            let from = text(e, "from");
+            let said = note(e);
+            let note = match (said.is_empty(), from.is_empty()) {
+                (_, true) => said,
+                (true, _) => trf("copy of {}", &[&from]),
+                _ => trf("{0}, source: {1}", &[&said, &from]),
+            };
+            File { path: text(e, "path").into(), note }
+        };
+        return (all.iter().map(line).collect(), if all.len() > FILES_SHOWN { all.len() } else { 0 });
+    }
+    let mut groups: Vec<(String, String, Vec<&str>)> = Vec::new();
+    for e in all {
+        let path = text(e, "path");
+        // A skill is a folder of its own: it is listed under the folder of the skills.
+        let folder = path.strip_suffix("/SKILL.md").unwrap_or(path).rsplit_once('/').map_or("", |(d, _)| d);
+        let note = note(e);
+        match groups.iter_mut().find(|g| g.0 == folder && g.1 == note) {
+            Some(g) => g.2.push(path),
+            None => groups.push((folder.into(), note, vec![path])),
+        }
+    }
+    let line = |(folder, note, paths): (String, String, Vec<&str>)| match paths[..] {
+        [one] => File { path: one.into(), note },
+        _ => {
+            let n = trf("{} files", &[&paths.len()]);
+            File { path: format!("{folder}/"), note: if note.is_empty() { n } else { trf("{0}, {1}", &[&n, &note]) } }
+        }
+    };
+    (groups.into_iter().map(line).collect(), all.len())
+}
+
+fn read_on(read: &str, stated: bool) -> String {
+    if stated { trf("Read on {}", &[&read]) } else { trf("The page does not say it. Read on {}", &[&read]) }
+}
+
+fn detail(tool: &Value, unfolded: &BTreeSet<String>) -> Detail {
+    let docs = tool.get("docs").unwrap_or(&Value::Null);
+    let read = text(docs, "read");
+    let part = |p: &Value| {
+        let id = text(p, "part").to_string();
+        let (state, tone) = part_state(p);
+        let open = unfolded.contains(&id);
+        let (files, more) = files(p, open);
+        let source = p.get("source").unwrap_or(&Value::Null);
+        Part {
+            name: part_name(&id),
+            state,
+            tone: tone.into(),
+            files,
+            more,
+            unfolded: open,
+            warnings: list(p, "warnings").iter().map(warned).collect(),
+            limit: p.get("loss").map(sentence).unwrap_or_default(),
+            condition: p.get("condition").map(sentence).unwrap_or_default(),
+            url: text(source, "url").into(),
+            read: read_on(read, source.get("stated").and_then(Value::as_bool) != Some(false)),
+            id,
+        }
+    };
+    let target = match tool.get("recorded_target").and_then(Value::as_bool) {
+        Some(true) => tr("Yes"),
+        Some(false) => tr("No"),
+        None => tr("The harness keeps no list"),
+    };
+    let version = text(docs, "version");
+    Detail {
+        id: text(tool, "id").into(),
+        name: text(tool, "name").into(),
+        state: state_name(text(tool, "state")),
+        tone: state_tone(text(tool, "state")).into(),
+        reasons: reasons(tool),
+        guards: guards(tool).1,
+        facts: vec![
+            (tr("Limits"), limits(tool).to_string()),
+            (tr("Listed as a target of this harness"), target),
+        ],
+        parts: list(tool, "parts").iter().map(part).collect(),
+        machine: list(tool, "machine").iter().map(sentence).collect(),
+        docs: text(docs, "url").into(),
+        docs_read: if version.is_empty() { read_on(read, true) } else { trf("Read on {0}, for version {1}", &[&read, &version]) },
+    }
+}
+
+fn limits(tool: &Value) -> usize {
+    tool.get("counts").map_or(0, |c| number(c, "limits"))
+}
+
+/// The rows: tool, state, main reason, guards, limits. The tools this harness suits come first,
+/// then the order of the tools table.
+fn rows(tools: &[Value]) -> Vec<Row> {
+    let row = |(i, t): (usize, &Value)| {
+        let state = text(t, "state");
+        let rank = ["full", "partial", "none"].iter().position(|s| *s == state).unwrap_or(2) as i64;
+        Row {
+            key: text(t, "id").into(),
+            cells: vec![
+                text(t, "name").into(),
+                state_name(state),
+                reasons(t).into_iter().next().unwrap_or_default(),
+                guards(t).0,
+                limits(t).to_string(),
+            ],
+            rank: rank * 1000 + i as i64,
+            order: vec![(1, rank), (4, limits(t) as i64)],
+            filter: state.into(),
+            tone: state_tone(state).into(),
+            ..Row::default()
+        }
+    };
+    tools.iter().enumerate().map(row).collect()
+}
+
+/// The page of `report`, which is `Snapshot.tools`.
+pub fn from_report(report: &Value, state: &State) -> View {
+    let tools = list(report, "tools");
+    if tools.is_empty() {
+        return View { status: Status::Error, message: tr("What the tools read in this folder is not known. Reload the folder to try again."), ..View::default() };
+    }
+    let harness = report.get("harness").unwrap_or(&Value::Null);
+    let parts: Vec<(&str, usize)> = list(report, "parts").iter().filter_map(Value::as_str).map(|p| (p, harness.get(p).map_or(0, |x| number(x, "count")))).collect();
+    let has: Vec<String> = parts.iter().filter(|p| p.1 > 0).map(|(p, n)| format!("{}\u{a0}{n}", part_name(p).replace(' ', "\u{a0}"))).collect();
+    let lacks: Vec<String> = parts.iter().filter(|p| p.1 == 0).map(|(p, _)| part_name(p).replace(' ', "\u{a0}")).collect();
+    let rows = rows(tools);
+    let names = ["full", "partial", "none"].map(|s| (s, state_name(s)));
+    View {
+        status: Status::Normal,
+        has: has.join("\u{a0}\u{b7} "),
+        lacks: lacks.join("\u{a0}\u{b7} "),
+        no_guards: if parts.iter().any(|p| *p == ("guards", 0)) { no_guards() } else { Notice::default() },
+        table: table::view(&rows, &state.query, table::PAGE_SIZE),
+        chips: chips(&rows, &state.query.filter, tr("All"), &names),
+        detail: tools.iter().find(|t| !state.open.is_empty() && text(t, "id") == state.open).map(|t| detail(t, &state.unfolded)),
+        ..View::default()
+    }
+}
+
+/// A tool on the overview of the Assess page.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Mark {
+    pub id: String,
+    pub name: String,
+    pub state: String,
+    pub tone: String,
+    /// The main reason and the number of limits.
+    pub hint: String,
+}
+
+/// "Works with": the tools this harness reaches at least in part, and the names of the others.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct WorksWith {
+    pub tools: Vec<Mark>,
+    pub not_set_up: String,
+    /// The harness has no guards: said beside states that look good. Empty: it has.
+    pub note: String,
+}
+
+pub fn works_with(report: &Value) -> WorksWith {
+    let v = from_report(report, &State::default());
+    let (set_up, rest): (Vec<_>, Vec<_>) = v.table.lines.iter().partition(|l| l.tone != state_tone("none"));
+    let mark = |l: &&table::Line| Mark {
+        id: l.key.clone(),
+        name: l.cells[0].clone(),
+        state: l.cells[1].clone(),
+        tone: l.tone.clone(),
+        hint: trf("{0}. Limits: {1}", &[&l.cells[2], &l.cells[4]]),
+    };
+    let names: Vec<String> = rest.iter().map(|l| l.cells[0].replace(' ', "\u{a0}")).collect();
+    WorksWith { tools: set_up.iter().map(mark).collect(), not_set_up: names.join("\u{a0}\u{b7} "), note: v.no_guards.title }
+}
+
+impl PageView for Page {
+    type State = State;
+    type Msg = Msg;
+    type View = View;
+
+    fn update(state: &mut State, msg: Msg, _snap: &Snapshot, _env: &Env) {
+        match msg {
+            Msg::Table(m) => state.query.update(m),
+            Msg::Open(id) => {
+                if id != state.open {
+                    state.unfolded.clear();
+                }
+                state.open = id;
+            }
+            Msg::Files(part) => {
+                if !state.unfolded.remove(&part) {
+                    state.unfolded.insert(part);
+                }
+            }
+            Msg::OpenLink(url) => crate::markdown::open_web(&url),
+        }
+    }
+
+    fn build(snap: &Snapshot, state: &State, _env: &Env) -> View {
+        View { diagnostics: snap.diagnostics.clone(), ..from_report(&snap.tools, state) }
+    }
+
+    fn placeholder(p: Placeholder) -> View {
+        match p {
+            Placeholder::Loading => View::default(),
+            Placeholder::NoRepository => View { status: Status::Empty, message: tr("Open a folder to see which AI tools its harness reaches."), ..View::default() },
+            Placeholder::Failed(why) => View { status: Status::Error, message: why, ..View::default() },
+        }
+    }
+
+    fn presets() -> &'static [(&'static str, fn() -> View)] {
+        &[
+            ("loading", || Page::placeholder(Placeholder::Loading)),
+            ("empty", || Page::placeholder(Placeholder::NoRepository)),
+            ("normal", || from_report(&fixture(), &State::default())),
+            ("error", || Page::placeholder(Placeholder::Failed(tr("The scan failed: the folder could not be read.")))),
+            ("tool", || from_report(&fixture(), &opened("cursor"))),
+            ("tool-no-guard", || from_report(&fixture(), &opened("antigravity"))),
+            ("tool-files", || from_report(&fixture(), &State { unfolded: BTreeSet::from(["rules".into()]), ..opened("cursor") })),
+            ("filtered", || from_report(&fixture(), &State { query: Query { filter: "none".into(), ..Query::default() }, ..State::default() })),
+            ("no-match", || from_report(&fixture(), &State { query: Query { search: "nothing like this".into(), ..Query::default() }, ..State::default() })),
+            ("only-instructions", || from_report(&only_instructions(), &State::default())),
+            ("only-instructions-tool", || from_report(&only_instructions(), &opened("codex"))),
+            ("stale-rebuild", || View { diagnostics: vec![tr("The scan failed: the folder could not be read.")], ..from_report(&fixture(), &State::default()) }),
+        ]
+    }
+}
+
+fn opened(id: &str) -> State {
+    State { open: id.into(), ..State::default() }
+}
+
+/// The recorded report of `tests/tools-fixture`: preset data compiled in.
+pub(super) fn fixture() -> Value {
+    serde_json::from_str(include_str!("../../../../tests/golden/tools/report.json")).unwrap_or(Value::Null)
+}
+
+/// The report of a folder that has AGENTS.md and nothing else.
+fn only_instructions() -> Value {
+    serde_json::from_str(include_str!("../../../../tests/golden/tools/only-instructions.json")).unwrap_or(Value::Null)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scan::{Files, to_canonical_json};
+    use crate::testkit::{Sandbox, golden};
+    use crate::tools;
+    use std::path::Path;
+
+    fn report(root: &Path) -> Value {
+        tools::to_json(&tools::detect(&Files::new(root)))
+    }
+
+    /// The tools of a harness made of `files`.
+    fn of(files: &[(&str, &str)]) -> Value {
+        let sb = Sandbox::new();
+        let root = sb.dir.join("made");
+        for (rel, text) in files {
+            let p = root.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, text).unwrap();
+        }
+        report(&root)
+    }
+
+    fn row(v: &View, id: &str) -> Vec<String> {
+        v.table.lines.iter().find(|l| l.key == id).unwrap_or_else(|| panic!("no {id}")).cells.clone()
+    }
+
+    fn open(r: &Value, id: &str) -> Detail {
+        from_report(r, &opened(id)).detail.unwrap_or_else(|| panic!("no {id}"))
+    }
+
+    #[test]
+    fn every_tool_has_a_state_a_reason_its_guards_and_its_limits() {
+        let v = from_report(&fixture(), &State::default());
+        assert_eq!((v.status, v.table.total, v.table.lines.len()), (Status::Normal, 8, 8));
+        assert!(v.table.lines.iter().all(|l| l.cells.len() == 5 && l.cells.iter().all(|c| !c.is_empty())), "{:?}", v.table.lines);
+        assert_eq!(row(&v, "claude-code"), ["Claude Code", "Set up", "All 7 parts of this harness reach it", "Registered", "0"]);
+        assert_eq!(row(&v, "antigravity")[1..], ["Partly set up", "Nothing in this folder stops a call", "None", "5"]);
+        assert_eq!(row(&v, "copilot")[2..4], ["The guards run only under a condition", "On a condition"]);
+        assert_eq!(v.has.replace('\u{a0}', " "), "Instructions 2 \u{b7} Rules 2 \u{b7} Agents 1 \u{b7} Skills 1 \u{b7} Commands 1 \u{b7} Guards 2 \u{b7} Deny list 2");
+        assert!(v.lacks.is_empty() && v.no_guards == Notice::default());
+        // What suits the harness first, what does not last.
+        assert_eq!((v.table.lines[0].key.as_str(), v.table.lines[7].key.as_str()), ("claude-code", "gemini-cli"));
+        assert_eq!(v.chips.iter().map(|c| (c.key.as_str(), c.count)).collect::<Vec<_>>(), [("", 8), ("full", 1), ("partial", 6), ("none", 1)]);
+
+        let q = |search: &str, filter: &str| Query { search: search.into(), filter: filter.into(), ..Query::default() };
+        let keys = |q: Query| from_report(&fixture(), &State { query: q, ..State::default() }).table.lines.into_iter().map(|l| l.key).collect::<Vec<_>>();
+        assert_eq!(keys(q("", "none")), ["gemini-cli"]);
+        assert_eq!(keys(q("curs", "")), ["cursor"]);
+        assert!(keys(q("curs", "none")).is_empty());
+        // Limits sort as numbers.
+        let sorted = keys(Query { sort: Some((4, false)), ..Query::default() });
+        assert_eq!(sorted[0], "claude-code");
+    }
+
+    /// A folder with AGENTS.md alone sets up every tool that reads it: the page says how little
+    /// that is, and that nothing is guarded, in the row that says "Set up".
+    #[test]
+    fn set_up_says_what_there_is_to_reach() {
+        let sb = Sandbox::new();
+        let root = sb.dir.join("small");
+        std::fs::create_dir_all(root.join(".claude")).unwrap();
+        std::fs::write(root.join("AGENTS.md"), "# Agents\n").unwrap();
+        let mut r = report(&root);
+        r["root"] = "<ROOT>".into();
+        assert_eq!(golden("tools/only-instructions.json", to_canonical_json(&r).as_bytes()), None);
+
+        let v = from_report(&r, &State::default());
+        assert_eq!(v.has, "Instructions\u{a0}1");
+        assert_eq!(v.lacks.replace('\u{a0}', " "), "Rules \u{b7} Agents \u{b7} Skills \u{b7} Commands \u{b7} Guards \u{b7} Deny list");
+        assert_eq!(v.no_guards.title, "This harness has no guards");
+        let c = row(&v, "codex");
+        assert_eq!(c[1..4], ["Set up", "The one part this harness has reaches it: instructions. This harness has no guards", "None"]);
+        assert!(v.table.lines.iter().filter(|l| l.tone == "success").all(|l| l.cells[2].contains("no guards")), "{:?}", v.table.lines);
+        assert_eq!(open(&r, "codex").guards, no_guards());
+    }
+
+    /// Whatever the state of a tool is, its first line and its detail say when nothing stops it.
+    #[test]
+    fn guards_that_do_not_run_are_said_first() {
+        let hook = r#"{"hooks":{"PreToolUse":[{"hooks":[{"command":"bash .claude/hooks/protect.sh"}]}]}"#;
+        let made = |settings: &str, script: &str| of(&[("AGENTS.md", "# A\n"), ("CLAUDE.md", "@AGENTS.md\n"), (".claude/settings.json", settings), (script, "exit 0\n")]);
+        let script = ".claude/hooks/protect.sh";
+        let first = |r: &Value, id: &str| row(&from_report(r, &State::default()), id);
+
+        let good = made(&format!("{hook}}}"), script);
+        assert_eq!(first(&good, "claude-code")[1..4], ["Set up", "All 2 parts of this harness reach it", "Registered"]);
+        assert_eq!(open(&good, "claude-code").guards, Notice::default());
+
+        let off = made(&format!("{hook},\"disableAllHooks\":true}}"), script);
+        let c = first(&off, "claude-code");
+        assert!(c[2].contains("The guards are switched off") && c[3] == "Switched off", "{c:?}");
+        assert!(open(&off, "claude-code").guards.text.contains(".claude/settings.json"));
+
+        let gone = made(&format!("{hook}}}"), ".claude/hooks/other.sh");
+        let c = first(&gone, "claude-code");
+        assert!(c[2].contains("its script is not there") && c[3] == "A script is missing", "{c:?}");
+        assert!(open(&gone, "claude-code").guards.text.contains("protect"));
+
+        // "1 warning" is no reason to show first when it is that nothing runs.
+        assert_eq!(open(&off, "claude-code").reasons, ["The guards are switched off", "1 warning"]);
+        // Two reasons, one line: the tool reads nothing here, and nothing stops it.
+        let c = first(&fixture(), "gemini-cli");
+        assert_eq!(c[2..4], ["It reads no instruction file of this folder. Nothing in this folder stops a call of this tool", "None"]);
+        for r in [fixture(), good, off, gone, only_instructions()] {
+            for l in from_report(&r, &State::default()).table.lines {
+                let d = open(&r, &l.key);
+                assert_eq!(d.guards.title.is_empty(), l.cells[3] == "Registered", "{}: {:?}", l.key, l.cells);
+                assert_eq!(d.reasons.iter().filter(|x| x.contains("Nothing in this folder")).count() <= 1, true, "{:?}", d.reasons);
+            }
+        }
+    }
+
+    /// "Set up" with a part the tool has no place for does not read as if everything arrived.
+    #[test]
+    fn a_set_up_tool_that_misses_a_part_says_so() {
+        let r = of(&[("AGENTS.md", "# A\n"), (".claude/commands/a.md", "# a\n")]);
+        let v = from_report(&r, &State::default());
+        let c = row(&v, "cursor");
+        assert_eq!(c[1], "Set up");
+        assert!(c[2].starts_with("1 of 2 parts of this harness reach it, and it has no documented place for the rest"), "{c:?}");
+    }
+
+    #[test]
+    fn the_detail_has_every_part_with_its_files_limits_and_source() {
+        let r = fixture();
+        for t in list(&r, "tools") {
+            let d = open(&r, text(t, "id"));
+            assert_eq!(d.parts.len(), 7, "{}", d.id);
+            for (p, x) in d.parts.iter().zip(list(t, "parts")) {
+                assert!(p.url.starts_with("https://") && p.read.contains("2026"), "{} {}", d.id, p.id);
+                assert_eq!(p.limit.is_empty(), x["loss"].is_null(), "{} {}", d.id, p.id);
+                assert_eq!(p.condition.is_empty(), x["condition"].is_null());
+                assert_eq!(p.warnings.len(), list(x, "warnings").len());
+                assert_eq!(p.files.len(), list(x, "evidence").len());
+                assert_eq!(p.read.starts_with("The page does not say it."), x["source"]["stated"] == false);
+            }
+            assert_eq!(d.facts[0].1, d.parts.iter().filter(|p| !p.limit.is_empty()).count().to_string());
+            assert_eq!(d.machine.len(), list(t, "machine").len());
+        }
+        let d = open(&r, "cursor");
+        let rules = d.parts.iter().find(|p| p.id == "rules").unwrap();
+        assert_eq!(rules.files[0], File { path: ".cursor/rules/api.mdc".into(), note: "differs from its source, source: .claude/rules/api.md".into() });
+        assert_eq!(rules.tone, "caution");
+        assert!(from_report(&r, &opened("gone")).detail.is_none());
+    }
+
+    #[test]
+    fn many_files_are_one_line_a_folder_until_they_are_asked_for() {
+        let mut files: Vec<(String, &str)> = (0..23).map(|i| (format!(".claude/rules/r{i}.md"), "# r\n")).collect();
+        files.extend((0..6).map(|i| (format!(".claude/skills/s{i}/SKILL.md"), "---\nname: s\n---\n")));
+        files.push(("CLAUDE.md".into(), "# C\n"));
+        let files: Vec<(&str, &str)> = files.iter().map(|(p, t)| (p.as_str(), *t)).collect();
+        let r = of(&files);
+        let part = |s: &State, id: &str| from_report(&r, s).detail.unwrap().parts.into_iter().find(|p| p.id == id).unwrap();
+        let mut s = opened("claude-code");
+        let p = part(&s, "rules");
+        assert_eq!((p.files, p.more), (vec![File { path: ".claude/rules/".into(), note: "23 files".into() }], 23));
+        assert_eq!(part(&s, "skills").files, [File { path: ".claude/skills/".into(), note: "6 files".into() }]);
+        let (snap, env) = (Snapshot::empty(), Env::new(Default::default()));
+        Page::update(&mut s, Msg::Files("rules".into()), &snap, &env);
+        assert_eq!((part(&s, "rules").files.len(), part(&s, "rules").more), (23, 23));
+        // Another tool starts folded.
+        Page::update(&mut s, Msg::Open("cursor".into()), &snap, &env);
+        assert!(s.unfolded.is_empty());
+        let missing = part(&s, "rules");
+        assert_eq!(missing.files, [File { path: ".cursor/rules/".into(), note: "23 files, not there".into() }]);
+    }
+
+    #[test]
+    fn the_overview_names_the_tools_and_does_not_hide_that_there_are_no_guards() {
+        let w = works_with(&fixture());
+        assert_eq!(w.tools.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), ["claude-code", "codex", "antigravity", "opencode", "cursor", "copilot", "devin"]);
+        assert_eq!(w.tools[2].hint, "Nothing in this folder stops a call. Limits: 5");
+        assert_eq!((w.not_set_up.as_str(), w.note.as_str()), ("Gemini\u{a0}CLI", ""));
+        assert_eq!(works_with(&only_instructions()).note, "This harness has no guards");
+        assert_eq!(works_with(&Value::Null), WorksWith::default());
+    }
+
+    #[test]
+    fn no_report_is_a_failure_and_not_an_empty_table() {
+        assert_eq!(from_report(&Value::Null, &State::default()).status, Status::Error);
+        for (name, f) in Page::presets() {
+            let v = f();
+            assert!(v.status != Status::Error || *name == "error", "{name}: {}", v.message);
+            assert_eq!(v.detail.is_some(), name.contains("tool"), "{name}");
+        }
+    }
+}
