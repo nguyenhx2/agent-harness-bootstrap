@@ -361,7 +361,7 @@ impl<'a> Names<'a> {
                 out.push(d);
             }
         };
-        for piece in text.split([',', ';', '+', '&', '\u{3001}', '\u{ff0c}', '\n']).map(|p| said(p)).filter(|p| !p.is_empty()) {
+        for piece in text.split([',', ';', '+', '&', '\u{3001}', '\u{ff0c}', '\n']).map(said).filter(|p| !p.is_empty()) {
             if let Some(d) = self.dep(&piece, &near, true) {
                 add(d);
                 continue;

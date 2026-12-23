@@ -8,27 +8,6 @@ import { Palette } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Icon } from "icon.slint";
 
-// A thumb over the vertical bar of a std-widgets view that fills the same area, where that bar is
-// still used. The std-widgets thumb is 8% white on the dark theme and its colour cannot be set, so
-// this one is drawn over it, at the same place. It takes no input: the bar below still does.
-export component ScrollThumb inherits Rectangle {
-    // The view's `content-height`, `visible-height` and `content-y`.
-    in property <length> content;
-    in property <length> page;
-    in property <length> offset;
-    // The std-widgets bar's own measures.
-    property <length> track: root.height - 32px;
-    property <length> most: root.content - root.page;
-    if Theme.dark && most > 0: Rectangle {
-        x: root.width - 4px - self.width;
-        y: 16px + (root.track - self.height) * clamp(-root.offset / root.most, 0, 1);
-        width: 3px;
-        height: max(16px, root.track * (root.page / root.content));
-        border-radius: 1.5px;
-        background: Theme.scroll-thumb;
-    }
-}
-
 // One arrow at an end of a bar: a step of 10px.
 component ScrollArrow inherits TouchArea {
     in property <image> icon;

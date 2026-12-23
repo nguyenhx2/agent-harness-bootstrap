@@ -103,7 +103,7 @@ mod tests {
     const FIXED: [&str; 9] = ["Btn", "ActBtn", "Disclosure", "CountChip", "FilterChip", "StatusPill", "Picker", "Segmented", "RowAction"];
 
     /// Drawn only inside another control or only while something happens, so not shown by themselves.
-    const NOT_SHOWN: [&str; 11] = [
+    const NOT_SHOWN: [&str; 12] = [
         "NewsDot", "CloseCountdown", "ScrollThumb", "ScrollBar", "DataTable", "ColumnHeader", "Tick", "TipTrigger", "EchoLayer", // parts of others
         "MenuArea", "ActionBtn", // take their words from the worker's registry of actions
         "PaneSplitter", // a line to drag

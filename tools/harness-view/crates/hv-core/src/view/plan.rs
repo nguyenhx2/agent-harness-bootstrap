@@ -706,7 +706,7 @@ pub fn from_parts(from: &Parts, state: &State) -> View {
         tab: state.tab,
         message: String::new(),
         file: FILE.into(),
-        title: said_as(&frontmatter, "title").unwrap_or_else(|| tr("Master plan")),
+        title: said_as(frontmatter, "title").unwrap_or_else(|| tr("Master plan")),
         blocks: written,
         tree,
         at,

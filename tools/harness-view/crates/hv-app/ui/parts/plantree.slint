@@ -6,7 +6,7 @@
 // preview has all of it.
 
 import { ListView, Palette } from "std-widgets.slint";
-import { ScrollThumb } from "../common/scroll.slint";
+import { ScrollBar } from "../common/scroll.slint";
 import { Theme, InputMode } from "../common/theme.slint";
 import { Icon } from "../common/icon.slint";
 import { TipHost, TipTrigger } from "../common/tip.slint";
@@ -553,6 +553,7 @@ export component PlanTree inherits Rectangle {
             Rectangle {
                 vertical-stretch: 1;
                 list := ListView {
+                    vertical-scrollbar-policy: always-off;
                     for row[i] in root.rows: PlanLine {
                         line: row;
                         pad: max(0px, (Theme.row-height - m-id.preferred-height) / 2);
@@ -589,12 +590,14 @@ export component PlanTree inherits Rectangle {
                         }
                     }
                 }
-                ScrollThumb {
-                    width: 100%;
+                // The list's own bar animates its thumb (ADR 0016): ours is drawn in its place.
+                ScrollBar {
+                    x: parent.width - self.width;
+                    width: 14px;
                     height: 100%;
-                    content: list.content-height;
-                    page: list.visible-height;
-                    offset: list.content-y;
+                    maximum: list.content-height - list.visible-height;
+                    page-size: list.visible-height;
+                    value <=> list.content-y;
                 }
                 if root.rows.length == 0: Text {
                     width: parent.width - 2 * Theme.space-4;

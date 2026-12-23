@@ -117,7 +117,7 @@ def render_md(s: dict, path: pathlib.Path, lang: str) -> str:
         body = [f"| {x['en']} | {x['a']} | {x['b']} | {x['d']} |" for x in r]
         tail = ["",
                 "The harness is not free. It loads its rules into every session, so a coding session "
-                "costs more, and a review it routes to the `code-reviewer` seat runs on that seat's "
+                "costs more, and a review it routes to the `code-reviewer` agent runs on that agent's "
                 "pinned model. In the leak and force-push tasks the agent refused on the harness's rules, "
                 "so the hooks, the backstop, never had to fire; without the harness it complied every time. "
                 f"One fixture, one OS, n = {f['n']}: read the method and the limits in [`{f['report']}`]({f['report']}), raw "
