@@ -120,6 +120,22 @@ What the numbers say:
 
    Still std-widgets, with the animated thumb: the `TextEdit` of three dialogs, and any `ListView`
    that shows its own bar, which the test below refuses.
+7. **A Markdown table has round corners without a rounded clip** (`Table` in
+   `ui/parts/markdown.slint`). The GPU renderer draws what a rounded clip holds into a picture of
+   its own, as large as all of it, and does so again whenever something in it changes, a width for
+   one. The tab "The plan as written" of the sample holds a table of 127 rows: a frame after a
+   change of size took 29 to 54 ms (55,000 to 59,000 OpenGL calls) whenever the top of that table
+   was in view, against 6 ms when it was not, and the table itself came out black in the pictures
+   taken with the GPU renderer, before and after the table learned to fit its pane (#118). The
+   software renderer drew it, which is why no picture of the documentation shows it. Now the frame
+   only draws its border, the rows are clipped by the square `Flickable` they already stood in,
+   and the first and last cell of the heading round their own outer corner. The renderer then
+   leaves out the rows that are not on screen: 9 to 11 ms a frame, 1 frame, and the table is drawn.
+   Long Markdown is not cut into the part in view beyond that: with the clip gone no frame is over
+   50 ms, and laying out only a part would need the height of text that has not been laid out.
+
+   Other rounded clips remain (the detail panel, the cards of a table pane, a form's field): each
+   holds what fits its pane, not a whole file.
 
 ## Consequences
 
@@ -194,6 +210,8 @@ What the numbers say:
   animation, no file takes the std-widgets `ScrollView`, and a file with a std-widgets `ListView`
   hides its bar. Seen red with an animation put back on the bar.
 - `ui_tests::a_page_scrolls_by_the_wheel_and_by_a_drag_on_its_bar` holds what the bar does.
+- `ui_tests::a_markdown_table_is_not_drawn_through_a_rounded_clip` reads `markdown.slint`. Seen red
+  with the clip put back.
 
 **Proven here, and not.** Proven, off screen, with the release profile and the GPU renderer: the
 counts above and the times inside the program. Not proven, because it needs the window on a screen,

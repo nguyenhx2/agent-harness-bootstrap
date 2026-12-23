@@ -54,8 +54,14 @@ component TableCell inherits Rectangle {
     in property <styled-text> text;
     in property <int> align;
     in property <bool> heading;
+    // The first and the last of a heading follow the corners of the table's frame, which does not
+    // clip (see Table).
+    in property <bool> first;
+    in property <bool> last;
     callback link(string);
     background: root.heading ? Theme.selected-fill : transparent;
+    border-top-left-radius: root.heading && root.first ? Theme.radius-card : 0px;
+    border-top-right-radius: root.heading && root.last ? Theme.radius-card : 0px;
     if !root.heading: Rectangle {
         y: 0px;
         height: 1px;
@@ -84,6 +90,12 @@ export global Tables {
 // A table is as wide as its columns like, and never wider than the pane. With less room the columns
 // give way, each down to its longest word. When not even the words fit side by side, the table moves
 // sideways in its frame, by the bar under it or by the wheel with Shift.
+//
+// The frame has round corners and does not clip (ADR 0016): the GPU renderer draws what a rounded
+// clip holds into a picture of its own, all of it and not the part in view. A table of 127 rows cost
+// 25 to 45 ms of every frame after a change of size that way, and came out black. The rows are
+// clipped by the Flickable, which has square corners and costs nothing, so the renderer leaves out
+// the rows that are not on screen.
 component Table inherits Rectangle {
     in property <MdBlock> b;
     callback link(string);
@@ -102,7 +114,6 @@ component Table inherits Rectangle {
         border-radius: Theme.radius-card;
         border-width: 1px;
         border-color: Theme.stroke;
-        clip: true;
         view := Flickable {
             x: 0px;
             y: 0px;
@@ -122,6 +133,8 @@ component Table inherits Rectangle {
                     for h[i] in b.header: TableCell {
                         text: h;
                         heading: true;
+                        first: i == 0;
+                        last: i == b.header.length - 1;
                         align: b.align[i];
                         horizontal-stretch: root.gives[i];
                         link(u) => { root.link(u); }

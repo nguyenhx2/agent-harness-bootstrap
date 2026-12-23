@@ -3080,3 +3080,18 @@ fn the_graph_on_screen_is_that_of_the_view_on_screen_after_any_order_of_changes(
     }
     crate::viewport::answers(None);
 }
+
+/// A Markdown table has round corners without a rounded clip (ADR 0016): the GPU renderer draws
+/// what a rounded clip holds into a picture of its own, the rows out of view with the others, on
+/// every frame after a change of size. The plan as written, 127 rows, took 29 to 54 ms a frame
+/// that way and its table came out black. The testing backend draws nothing, so the source is held.
+#[test]
+fn a_markdown_table_is_not_drawn_through_a_rounded_clip() {
+    let source = include_str!("../ui/parts/markdown.slint");
+    let table = source.split_once("\ncomponent Table ").expect("the table of markdown.slint").1;
+    let table = &table[..table.find("\nexport component ").expect("the end of the table")];
+    let code: String = table.lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
+    assert!(!code.contains("clip:"), "the table clips by itself:\n{code}");
+    assert!(code.contains("Flickable {"), "nothing clips the rows of a table");
+    assert!(source.contains("border-top-left-radius") && source.contains("border-top-right-radius"), "the heading of a table does not follow its frame's corners");
+}
