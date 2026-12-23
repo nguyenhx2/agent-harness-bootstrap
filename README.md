@@ -293,7 +293,7 @@ flowchart TD
     end
     subgraph O["Operate"]
         T["TUNING<br/>adjust the harness"]
-        TL["docs/tools<br/>Cursor, Codex"]
+        TL["docs/tools<br/>other AI tools"]
         W["Wiki<br/>full reference"]
     end
     subgraph U["Understand"]
@@ -313,7 +313,7 @@ flowchart TD
 | Understand | What each skill asks you, and why | [`docs/QUESTIONNAIRES.md`](docs/QUESTIONNAIRES.md) |
 | Understand | Memory, crash-resume, hard vs soft controls | [`docs/CONTEXT-MANAGEMENT.md`](docs/CONTEXT-MANAGEMENT.md) |
 | Operate | Which tuning command to run when (`/harness-tune`, `/harness-toggle`, `/harness-update` ...) | [`docs/TUNING.md`](docs/TUNING.md) |
-| Operate | Running the harness in Cursor or Codex | [`docs/tools/`](docs/tools/) |
+| Operate | Running the harness in Cursor, Codex, Antigravity or OpenCode | [`docs/tools/`](docs/tools/) |
 | Operate | Every seat, rule, hook, command and flag | [the wiki](https://github.com/nguyenhx2/agent-harness-bootstrap/wiki) |
 | Trust | What this does not do, and the open risks | [`docs/ASSESSMENT.md`](docs/ASSESSMENT.md) |
 | Trust | How the guardrails and the cost claims are measured | [`eval/README.md`](eval/README.md), [`benchmark/RESULTS.md`](benchmark/RESULTS.md) |

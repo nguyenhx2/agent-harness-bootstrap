@@ -7,12 +7,15 @@
 Claude Code 向けに作られていますが、移植できます。
 `python harness-bootstrap/scripts/port.py --target . --tool all` はルールを Cursor の形式に変換し、
 フックを Cursor と Codex に登録します。Codex のフックのペイロードは Claude Code と同じなので直接
-登録し、Cursor にはペイロードと応答を変換する小さなアダプターを付けます。
+登録し、Cursor にはペイロードと応答を変換する小さなアダプターを付けます。`--tool antigravity` と
+`--tool opencode` で、この二つにも移植できます。**OpenCode では何も呼び出しを止めません。** OpenCode 用の
+ガードは書き出されません。
 
-移植で運ばれるのは助言だけでなく**強制**です。対象はシークレットとコミットのガードです。承認済み ADR の
-ガードは、Cursor では編集の後に知らせるだけで、Codex には登録されません。それ以外のフックは Claude Code
-専用です。アダプターは CI で両方のフックの種類について自己テスト
-されています。
+移植で運ばれるのは助言だけでなく**強制**です。Cursor、Codex、Antigravity では、シークレット、コミット、
+破壊的なコマンド、ハーネスに書き込むシェルコマンドを止めます。承認済み ADR のガードは、Antigravity では編集を
+止め、Cursor では編集の後に知らせるだけで、Codex には登録されません。それ以外のフックは Claude Code 専用です。
+各ツールの制限は [docs/tools](https://github.com/nguyenhx2/agent-harness-bootstrap/tree/main/docs/tools) に
+あります。アダプターは CI で両方のフックの種類について自己テストされています。
 
 ## spec-builder は PDF、Word、Excel を読めますか?
 

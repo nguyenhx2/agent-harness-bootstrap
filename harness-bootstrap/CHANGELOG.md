@@ -13,6 +13,24 @@ This skill is released together with `spec-builder` under one repo version - see
 - **`assets/tools.json`:** what each of eight AI tools reads of a harness, what is lost, and the
   vendor's page, a quote and the day it was read (#111). Harness View reads it. It is not scaffolded
   into a repository.
+- **`port.py` for Antigravity and OpenCode** (#111): `--tool antigravity` writes rules, agents, skills
+  and guards into `.agents/`; `--tool opencode` writes agents and commands into `.opencode/`. OpenCode
+  gets no guard: nothing blocks a call there. `--tool all` is still Cursor and Codex.
+- **Codex gets agents, skills and commands** (#111), each a short file that points at the one in
+  `.claude/`. Model, tool list and turn limit are not carried over.
+- **`--plan`** shows every file and writes nothing, `--check` exits 1 when a ported file is out of date,
+  and `--tool recorded` ports again to the tools of an earlier run.
+
+### Changed
+
+- **Ported files are recorded** in `.claude/harness.json` (#111). A new run updates and removes its own
+  files and leaves one you edited alone (`CONFLICT`).
+- **Cursor and Codex also run `guard-destructive` and `protect-harness`** before a shell command.
+
+### Fixed
+
+- **In Cursor an agent could not read an accepted decision record.** The guard for it no longer runs on
+  reads.
 
 ## [2.0.2] - 2026-12-23
 

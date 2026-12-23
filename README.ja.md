@@ -276,7 +276,7 @@ flowchart TD
     end
     subgraph O["運用する"]
         T["TUNING<br/>ハーネスの調整"]
-        TL["docs/tools<br/>Cursor、Codex"]
+        TL["docs/tools<br/>ほかの AI ツール"]
         W["Wiki<br/>全体の参照"]
     end
     subgraph U["理解する"]
@@ -296,7 +296,7 @@ flowchart TD
 | 理解する | 各スキルが何を聞くか、その理由 | [`docs/QUESTIONNAIRES.ja.md`](docs/QUESTIONNAIRES.ja.md) |
 | 理解する | メモリ、クラッシュからの再開、強い制御と弱い制御 | [`docs/CONTEXT-MANAGEMENT.ja.md`](docs/CONTEXT-MANAGEMENT.ja.md) |
 | 運用する | どの調整コマンドをいつ使うか (`/harness-tune`、`/harness-toggle`、`/harness-update` など) | [`docs/TUNING.ja.md`](docs/TUNING.ja.md) |
-| 運用する | Cursor や Codex でハーネスを動かす | [`docs/tools/`](docs/tools/) |
+| 運用する | Cursor、Codex、Antigravity、OpenCode でハーネスを動かす | [`docs/tools/`](docs/tools/) |
 | 運用する | すべての席、ルール、フック、コマンド、フラグ | [Wiki](https://github.com/nguyenhx2/agent-harness-bootstrap/wiki) |
 | 信頼する | これがやらないこと、残るリスク | [`docs/ASSESSMENT.ja.md`](docs/ASSESSMENT.ja.md) |
 | 信頼する | ガードレールとコストの主張をどう測るか | [`eval/README.ja.md`](eval/README.ja.md)、[`benchmark/RESULTS.ja.md`](benchmark/RESULTS.ja.md) |

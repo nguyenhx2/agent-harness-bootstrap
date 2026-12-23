@@ -75,7 +75,7 @@ Wiki の UI での編集は次のビルドで上書きされます。元のア�
 ```bash
 python eval/guardrail_eval.py                        # 安全の下限、フックの種類ごと
 python benchmark/benchmark.py                        # ハーネスあり vs 素のリポジトリ
-python harness-bootstrap/scripts/port.py --self-test # Cursor と Codex のアダプター
+python harness-bootstrap/scripts/port.py --self-test # ほかの AI ツールのアダプター
 python scripts/check_numbers.py                      # 公開しているすべての数字 vs スクリプト
 ```
 

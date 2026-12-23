@@ -116,9 +116,11 @@ four models from one vendor. The tier is swappable. The vendor is not.
 
 - `AGENTS.md` is vendor-neutral and `CLAUDE.md` imports it. Other tools get the rules, not the
   hooks, deny rules or permission model.
-- `port.py` ports the rules to Cursor, and the shell and file guards (`guard-main-commit`,
-  `check-commit-msg`, `protect-secrets`) to Cursor and Codex, with documented caveats. `protect-adr`
-  goes to Cursor only, where it reports an edit after it happened.
+- `port.py` ports the rules to Cursor and Antigravity, and the shell and file guards
+  (`guard-main-commit`, `check-commit-msg`, `protect-secrets`, `guard-destructive`, `protect-harness`)
+  to Cursor, Codex and Antigravity, with documented caveats. `protect-adr` blocks an edit in Antigravity
+  and reports one in Cursor after it happened; Codex does not get it. OpenCode gets agents and commands
+  and no guard.
 - `model-tiers.md` maps seat tiers to models, and `harness-check.py` fails a seat whose `model:`
   contradicts its row. That is a consistency check, not an abstraction: seats still name the model.
 
@@ -131,8 +133,8 @@ documented, so unverified). A hook point is not the control. Two pieces of work 
 - **Roster identity may not survive.** The check is "does `.claude/agents/<type>.md` exist". Cursor
   documents only generic subagent types. Codex reads agent types from an `[agents.<name>]` TOML table.
 
-`port.py` still prints that neither tool has a subagent-spawn hook point. That message predates both
-events and is out of date.
+`port.py` therefore ports `guard-agent-spawn` to no tool, and says so: there the spawn boundary is rules
+text.
 
 **What would close it:** seats declare a tier, and the scaffolder generates `model:` from the tier
 table. A vendor swap would then be a one-file edit and a re-run.
