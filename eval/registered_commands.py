@@ -274,15 +274,16 @@ def ported_cases(flavor, repo, sub, rec, said) -> None:
     texts = "".join((repo / f).read_text(encoding="utf-8")
                     for f in (".codex/hooks.json", ".cursor/hooks.json", ".cursor/hooks/cursor-adapter.py"))
     rec(flavor, "no Claude variable in a file for another tool", "CLAUDE_" not in texts)
-    codex = {hook_of(c): c for _, _, c in commands(
-        json.loads((repo / ".codex/hooks.json").read_text(encoding="utf-8")))}
+    registered = json.loads((repo / ".codex/hooks.json").read_text(encoding="utf-8"))
+    # `commandWindows` is Codex's own override: there it runs that one and not `command`.
+    key = "commandWindows" if os.name == "nt" else "command"
+    codex = {hook_of(h["command"]): h.get(key, h["command"])
+             for group in registered["hooks"]["PreToolUse"] for h in group["hooks"]}
     calls = refused(repo, sub)
 
     def codex_run(command: str, payload: dict, cwd: pathlib.Path) -> subprocess.CompletedProcess:
         env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
         if os.name == "nt":     # Codex: COMSPEC, /C, the command in one pair of quotes
-            if flavor == "sh":  # `bash` alone is WSL's on many machines; the .sh hooks need Git Bash
-                env["PATH"] = str(pathlib.Path(ev.BASH).parent) + os.pathsep + env["PATH"]
             argv: object = f'{os.environ.get("COMSPEC", "cmd.exe")} /C "{command}"'
         else:
             argv = ["sh", "-lc", command]

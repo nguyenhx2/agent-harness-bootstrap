@@ -1,12 +1,12 @@
 {
   "losses": {
     "commands-antigravity": {
-      "en": "Antigravity replaced its workflows with skills, and the pages read name no place for project commands. The commands in .claude/commands/ are not available.",
-      "ja": "Antigravity はワークフローをスキルに置き換えており、確認したページにプロジェクトのコマンドの置き場所の記載はありません。.claude/commands/ のコマンドは使えません。"
+      "en": "Antigravity replaced its workflows with skills, so the porter writes each command as a skill that points at the command in .claude/commands/.",
+      "ja": "Antigravity はワークフローをスキルに置き換えているため、移植スクリプトは各コマンドを、.claude/commands/ のコマンドを参照するスキルとして作成します。"
     },
     "commands-codex": {
-      "en": "Codex keeps custom prompts in each user's own folder and calls them deprecated. The commands in .claude/commands/ are not available.",
-      "ja": "Codex のカスタムプロンプトは各ユーザーのフォルダーに置かれ、非推奨とされています。.claude/commands/ のコマンドは使えません。"
+      "en": "Codex calls its custom prompts deprecated and points to skills, so the porter writes each command as a skill. It is called by its skill name, not with a slash.",
+      "ja": "Codex はカスタムプロンプトを非推奨とし、スキルを使うよう案内しているため、移植スクリプトは各コマンドをスキルとして作成します。スラッシュではなく、スキル名で呼び出します。"
     },
     "commands-copilot": {
       "en": "VS Code reads prompt files in .github/prompts/ only in its Local harness, which its page calls deprecated. This version of the harness writes nothing there.",
@@ -19,6 +19,10 @@
     "commands-devin": {
       "en": "Devin's page says it does not import slash commands. The commands in .claude/commands/ are not available.",
       "ja": "Devin のページには、スラッシュコマンドは取り込まないと書かれています。.claude/commands/ のコマンドは使えません。"
+    },
+    "commands-opencode": {
+      "en": "The porter writes each command as a file that points at the command in .claude/commands/. A shell command that Claude Code runs before the prompt is left to the model.",
+      "ja": "移植スクリプトは各コマンドを、.claude/commands/ のコマンドを参照するファイルとして作成します。Claude Code がプロンプトの前に実行するシェルコマンドは、モデルに任されます。"
     },
     "contract-copilot": {
       "en": "Not every Copilot surface reads AGENTS.md. GitHub's page lists which ones do.",
@@ -45,28 +49,28 @@
       "ja": "Devin のページには、Claude Code の設定のこの部分は取り込まないと書かれています。専用の置き場所がありますが、このバージョンのハーネスは Devin 用には何も書き込みません。"
     },
     "guards-antigravity": {
-      "en": "This version of the harness writes no .agents/hooks.json. Antigravity also goes on with a call when a guard fails to start, times out or gives an answer it does not understand.",
-      "ja": "このバージョンのハーネスは .agents/hooks.json を書き込みません。また Antigravity は、ガードが起動しない、時間切れになる、応答を解釈できない場合、呼び出しをそのまま続けます。"
+      "en": "The porter's guards check shell commands, file reads and file edits. Antigravity goes on with a call when a hook fails, so the porter's adapter refuses the call itself when a guard cannot run. Only a hook that Antigravity ends for running too long lets the call through. The other hooks are not carried over.",
+      "ja": "移植スクリプトのガードは、シェルコマンド、ファイルの読み取り、ファイルの編集を確認します。Antigravity はフックが失敗すると呼び出しをそのまま続けるため、ガードを実行できないときは移植スクリプトのアダプターが呼び出しを拒否します。Antigravity が時間切れでフックを終了した場合だけは、呼び出しが通ります。その他のフックは引き継がれません。"
     },
     "guards-codex": {
-      "en": "The porter registers the guards that read a shell command, and for file edits only the guard for secrets. The other hooks are not carried over.",
-      "ja": "移植スクリプトが登録するのは、シェルコマンドを読むガードと、ファイル編集に対しては機密情報のガードだけです。その他のフックは引き継がれません。"
+      "en": "The porter registers the guards that read a shell command. For file edits it registers only the guard for secrets, which reads the whole patch as text: an edit of a .env file is refused, and so is a patch that only mentions one, while an edit of an accepted decision record or of a guard is not stopped. The other hooks are not carried over.",
+      "ja": "移植スクリプトが登録するのは、シェルコマンドを読むガードです。ファイル編集に対しては機密情報のガードだけを登録し、このガードはパッチ全体を文字列として読みます。.env ファイルの編集は拒否され、.env に触れているだけのパッチも拒否されますが、承認済みの決定記録やガード自体の編集は止まりません。その他のフックは引き継がれません。"
     },
     "guards-copilot": {
       "en": "The cloud agent reads hooks only from .github/hooks/, and this version of the harness writes none there.",
       "ja": "クラウドエージェントがフックを読むのは .github/hooks/ だけで、このバージョンのハーネスはそこに何も書き込みません。"
     },
     "guards-cursor": {
-      "en": "The porter's guards run before a shell command and a file read. An edit is checked only after it happened. The guard for starting agents is not carried over.",
-      "ja": "移植スクリプトのガードは、シェルコマンドとファイル読み取りの前に動きます。編集は行われた後にしか確認されません。エージェント起動のガードは引き継がれません。"
+      "en": "The porter's guards run before a shell command and a file read. An edit is checked only after it happened. The guard for starting agents is not carried over. While Cursor also imports the hooks of .claude/settings.json, which is its default, both sets run and a call is checked twice.",
+      "ja": "移植スクリプトのガードは、シェルコマンドとファイル読み取りの前に動きます。編集は行われた後にしか確認されません。エージェント起動のガードは引き継がれません。Cursor が既定どおり .claude/settings.json のフックも取り込んでいる間は、両方のガードが動き、同じ呼び出しが 2 回確認されます。"
     },
     "guards-devin": {
       "en": "Devin has a hook file of its own, and this version of the harness writes none. It can run the hooks in .claude/settings.json instead; whether each guard understands Devin's input has not been checked.",
       "ja": "Devin には専用のフックファイルがあり、このバージョンのハーネスは書き込みません。代わりに .claude/settings.json のフックを動かせますが、各ガードが Devin の入力を解釈できるかは確認していません。"
     },
     "guards-opencode": {
-      "en": "The pages read name no hook file. A plugin can deny a call, and this version of the harness writes none, so its guards do not run here.",
-      "ja": "確認したページにフックファイルの記載はありません。プラグインで呼び出しを拒否できますが、このバージョンのハーネスはプラグインを書き込まないため、ハーネスのガードはここでは動きません。"
+      "en": "Nothing blocks a call here. The pages read name no hook file; only a plugin could deny a call, and this version of the harness writes none.",
+      "ja": "ここでは、呼び出しを止めるものは何もありません。確認したページにフックファイルの記載はなく、呼び出しを拒否できるのはプラグインだけですが、このバージョンのハーネスはプラグインを書き込みません。"
     },
     "own-place": {
       "en": "The page read names a place of this tool's own for this and does not mention the harness's files. This version of the harness writes nothing there.",
@@ -77,26 +81,38 @@
       "ja": "確認したページには、このツールのパス単位のルールの記載がありません。AGENTS.md が .claude/rules/ のルールに触れていればモデルが開くことはありますが、自動では読み込まれません。"
     },
     "seats-antigravity": {
-      "en": "The page read names .agents/agents/ and does not mention .claude/agents/. This version of the harness writes nothing there. The fields it lists include a tool list with names of its own and a model tier, but no turn limit.",
-      "ja": "確認したページは .agents/agents/ を示しており、.claude/agents/ には触れていません。このバージョンのハーネスは、そこに何も書き込みません。記載されている項目に独自の名前によるツールの一覧とモデルの段階はありますが、ターン数の上限はありません。"
+      "en": "The porter writes one file per agent that points at the agent in .claude/agents/. The model, the tool list and the turn limit are not carried over: tools have other names in Antigravity, and its page names no turn limit.",
+      "ja": "移植スクリプトは、.claude/agents/ のエージェントを参照するファイルを 1 つずつ作成します。モデル、ツールの一覧、ターン数の上限は引き継がれません。Antigravity ではツールの名前が異なり、ページにターン数の上限の記載はありません。"
     },
     "seats-codex": {
-      "en": "The page read names .codex/agents/ and does not mention .claude/agents/. This version of the harness writes nothing there. The fields it lists include a model, but no tool list and no turn limit.",
-      "ja": "確認したページは .codex/agents/ を示しており、.claude/agents/ には触れていません。このバージョンのハーネスは、そこに何も書き込みません。記載されている項目にモデルはありますが、ツールの一覧とターン数の上限はありません。"
+      "en": "The porter writes one file per agent that points at the agent in .claude/agents/. The model, the tool list and the turn limit are not carried over: Codex does not take the harness's model names, and its page names no tool list and no turn limit.",
+      "ja": "移植スクリプトは、.claude/agents/ のエージェントを参照するファイルを 1 つずつ作成します。モデル、ツールの一覧、ターン数の上限は引き継がれません。Codex ではハーネスのモデル名を使えず、ページにツールの一覧とターン数の上限の記載はありません。"
     },
     "seats-cursor": {
       "en": "Cursor reads .claude/agents/ itself. The fields its page lists include a model and `readonly`, but no tool list and no turn limit, so those limits of a seat are not known to hold here.",
       "ja": "Cursor は .claude/agents/ をそのまま読みます。ページに記載されている項目にモデルと `readonly` はありますが、ツールの一覧とターン数の上限はないため、エージェントのこれらの制限がここで効くとは確認できません。"
     },
     "seats-opencode": {
-      "en": "The page read names .opencode/agents/ and does not mention .claude/agents/. This version of the harness writes nothing there. Model, permissions and a step limit have a place, in a format of its own.",
-      "ja": "確認したページは .opencode/agents/ を示しており、.claude/agents/ には触れていません。このバージョンのハーネスは、そこに何も書き込みません。モデル、権限、ステップ数の上限は、独自の形式で指定できます。"
+      "en": "The porter writes one file per agent that points at the agent in .claude/agents/. An agent without a tool for editing, for the shell, for other agents or for the web is denied it in OpenCode, and its turn limit becomes a step limit. The model and tool patterns such as Bash(git *) are not carried over.",
+      "ja": "移植スクリプトは、.claude/agents/ のエージェントを参照するファイルを 1 つずつ作成します。編集、シェル、他のエージェント、Web のツールを持たないエージェントは OpenCode でもそれを拒否され、ターン数の上限はステップ数の上限になります。モデルと Bash(git *) のようなツールのパターンは引き継がれません。"
+    },
+    "skills-pointer": {
+      "en": "The porter writes one short file per skill that points at the skill in .claude/skills/. Fields of the skill other than its name and description are not carried over. Cursor, OpenCode, Copilot and Gemini CLI read .agents/skills/ too, so they may list a skill twice or list the pointer.",
+      "ja": "移植スクリプトは、.claude/skills/ のスキルを参照する短いファイルを 1 つずつ作成します。名前と説明以外の項目は引き継がれません。Cursor、OpenCode、Copilot、Gemini CLI も .agents/skills/ を読むため、同じスキルが 2 回表示される、または参照ファイルが表示されることがあります。"
     }
   },
   "machine": {
+    "antigravity-python": {
+      "en": "The porter's guards for Antigravity need Python 3 on PATH. Without it they refuse every shell command, file read and file edit.",
+      "ja": "移植スクリプトの Antigravity 用ガードには、PATH に Python 3 が必要です。ない場合、すべてのシェルコマンド、ファイルの読み取り、ファイルの編集を拒否します。"
+    },
     "antigravity-trust": {
       "en": "Antigravity blocks .agents/hooks.json and .agents/agents/ until every folder of the project is trusted.",
       "ja": "Antigravity は、プロジェクトのすべてのフォルダーが信頼されるまで .agents/hooks.json と .agents/agents/ をブロックします。"
+    },
+    "codex-git": {
+      "en": "The porter's guards for Codex start through git, which has to be on PATH.",
+      "ja": "移植スクリプトの Codex 用ガードは git を通して起動するため、PATH に git が必要です。"
     },
     "codex-review": {
       "en": "Codex skips a project hook until you have reviewed it with /hooks, and skips it again after it changes.",
@@ -230,16 +246,22 @@
       "id": "codex",
       "machine": [
         "codex-trust",
-        "codex-review"
+        "codex-review",
+        "codex-git"
       ],
       "name": "Codex",
       "parts": {
         "commands": {
-          "kind": "none",
+          "each": ".claude/commands/*.md",
+          "kind": "generated",
           "loss": "commands-codex",
+          "paths": [
+            ".agents/skills/*/SKILL.md"
+          ],
           "quote": "so they're not shared through your repository.",
           "source": "https://learn.chatgpt.com/docs/custom-prompts",
-          "stated": true
+          "stated": true,
+          "to": ".agents/skills/{stem}/SKILL.md"
         },
         "contract": {
           "kind": "native",
@@ -259,6 +281,13 @@
           ],
           "kind": "generated",
           "loss": "guards-codex",
+          "needs": [
+            "guard-main-commit",
+            "check-commit-msg",
+            "protect-secrets",
+            "guard-destructive",
+            "protect-harness"
+          ],
           "paths": [
             ".codex/hooks.json",
             ".codex/config.toml#hooks"
@@ -284,24 +313,28 @@
           "stated": false
         },
         "seats": {
-          "kind": "own",
+          "each": ".claude/agents/*.md",
+          "kind": "generated",
           "loss": "seats-codex",
           "paths": [
             ".codex/agents/*.toml"
           ],
           "quote": "`.codex/agents/` for project-scoped",
           "source": "https://learn.chatgpt.com/docs/agent-configuration/subagents",
-          "stated": true
+          "stated": true,
+          "to": ".codex/agents/{stem}.toml"
         },
         "skills": {
-          "kind": "own",
-          "loss": "own-place",
+          "each": ".claude/skills/*/SKILL.md",
+          "kind": "generated",
+          "loss": "skills-pointer",
           "paths": [
             ".agents/skills/*/SKILL.md"
           ],
           "quote": "Codex scans `.agents/skills` in every directory from your current working directory up to the repository root.",
           "source": "https://learn.chatgpt.com/docs/build-skills",
-          "stated": true
+          "stated": true,
+          "to": ".agents/skills/{stem}/SKILL.md"
         }
       },
       "read": "2026-12-23",
@@ -314,16 +347,22 @@
       "docs": "https://antigravity.google/docs/rules/",
       "id": "antigravity",
       "machine": [
-        "antigravity-trust"
+        "antigravity-trust",
+        "antigravity-python"
       ],
       "name": "Antigravity",
       "parts": {
         "commands": {
-          "kind": "none",
+          "each": ".claude/commands/*.md",
+          "kind": "generated",
           "loss": "commands-antigravity",
+          "paths": [
+            ".agents/skills/*/SKILL.md"
+          ],
           "quote": "Workflows to skills migration: Replace deprecated workflows with skills.",
           "source": "https://antigravity.google/docs/customization-discovery/",
-          "stated": true
+          "stated": true,
+          "to": ".agents/skills/{stem}/SKILL.md"
         },
         "contract": {
           "kind": "native",
@@ -338,8 +377,20 @@
           "stated": true
         },
         "guards": {
-          "kind": "own",
+          "files": [
+            ".agents/hooks.json",
+            ".agents/hooks/harness-adapter.py"
+          ],
+          "kind": "generated",
           "loss": "guards-antigravity",
+          "needs": [
+            "guard-main-commit",
+            "check-commit-msg",
+            "protect-secrets",
+            "guard-destructive",
+            "protect-harness",
+            "protect-adr"
+          ],
           "paths": [
             ".agents/hooks.json"
           ],
@@ -355,9 +406,9 @@
           "stated": true
         },
         "rules": {
+          "each": ".claude/rules/*.md",
           "each_max_bytes": 24000,
-          "kind": "own",
-          "loss": "own-place",
+          "kind": "generated",
           "paths": [
             ".agents/rules/*.md",
             ".agent/rules/*.md"
@@ -365,6 +416,7 @@
           "quote": "Every .md file inside rules/ must start with YAML frontmatter declaring a valid trigger.",
           "source": "https://antigravity.google/docs/rules/",
           "stated": true,
+          "to": ".agents/rules/{stem}.md",
           "triggers": [
             "always_on",
             "glob",
@@ -373,7 +425,8 @@
           ]
         },
         "seats": {
-          "kind": "own",
+          "each": ".claude/agents/*.md",
+          "kind": "generated",
           "loss": "seats-antigravity",
           "paths": [
             ".agents/agents/*.md",
@@ -381,18 +434,21 @@
           ],
           "quote": ".agents/agents/<name>.md or .agents/agents/<name>/agent.md",
           "source": "https://antigravity.google/docs/subagents/",
-          "stated": true
+          "stated": true,
+          "to": ".agents/agents/{stem}.md"
         },
         "skills": {
-          "kind": "own",
-          "loss": "own-place",
+          "each": ".claude/skills/*/SKILL.md",
+          "kind": "generated",
+          "loss": "skills-pointer",
           "paths": [
             ".agents/skills/*/SKILL.md",
             ".agent/skills/*/SKILL.md"
           ],
           "quote": "<workspace-root>/.agents/skills/<skill-folder>/",
           "source": "https://antigravity.google/docs/skills/",
-          "stated": true
+          "stated": true,
+          "to": ".agents/skills/{stem}/SKILL.md"
         }
       },
       "read": "2026-12-23",
@@ -408,14 +464,16 @@
       "name": "OpenCode",
       "parts": {
         "commands": {
-          "kind": "own",
-          "loss": "own-place",
+          "each": ".claude/commands/*.md",
+          "kind": "generated",
+          "loss": "commands-opencode",
           "paths": [
             ".opencode/commands/**/*.md"
           ],
           "quote": "project commands in `.opencode/commands/`.",
           "source": "https://opencode.ai/docs/commands/",
-          "stated": true
+          "stated": true,
+          "to": ".opencode/commands/{stem}.md"
         },
         "contract": {
           "fallback": [
@@ -462,14 +520,16 @@
           "stated": false
         },
         "seats": {
-          "kind": "own",
+          "each": ".claude/agents/*.md",
+          "kind": "generated",
           "loss": "seats-opencode",
           "paths": [
             ".opencode/agents/**/*.md"
           ],
           "quote": ".opencode/agents/<name>.md",
           "source": "https://opencode.ai/docs/agents/",
-          "stated": true
+          "stated": true,
+          "to": ".opencode/agents/{stem}.md"
         },
         "skills": {
           "kind": "native",
@@ -525,6 +585,14 @@
           ],
           "kind": "generated",
           "loss": "guards-cursor",
+          "needs": [
+            "guard-main-commit",
+            "check-commit-msg",
+            "protect-secrets",
+            "guard-destructive",
+            "protect-harness",
+            "protect-adr"
+          ],
           "paths": [
             ".cursor/hooks.json"
           ],
@@ -877,6 +945,10 @@
       "en": "The import from Claude Code is switched off in this file.",
       "ja": "このファイルで Claude Code からの取り込みがオフになっています。"
     },
+    "pointers-off": {
+      "en": "The files in .agents/skills/ were left out on request.",
+      "ja": ".agents/skills/ のファイルは、指定により作成していません。"
+    },
     "rule-dropped": {
       "en": "This rule has no valid trigger in its frontmatter, so the tool drops it.",
       "ja": "このルールの frontmatter に有効な trigger がないため、ツールはこのルールを無視します。"
@@ -888,6 +960,26 @@
     "rule-too-long": {
       "en": "This rule is larger than the tool reads. The rest is cut off.",
       "ja": "このルールは、ツールが読む量を超えています。残りは切り捨てられます。"
+    },
+    "skip-glob": {
+      "en": "Not written for this tool: a path of this rule holds a comma or a quotation mark, which the tool's list of paths cannot hold.",
+      "ja": "このルールのパスに、このツールのパスの一覧では使えないカンマまたは引用符が含まれるため、作成していません。"
+    },
+    "skip-name": {
+      "en": "Not written for this tool: the tool does not accept a name like this one.",
+      "ja": "このツールでは使えない名前のため、作成していません。"
+    },
+    "skip-name-taken": {
+      "en": "Not written for this tool: a skill has the same name as this command.",
+      "ja": "このコマンドと同じ名前のスキルがあるため、作成していません。"
+    },
+    "skip-no-description": {
+      "en": "Not written for this tool: the tool needs a description, and this skill has none.",
+      "ja": "このツールには説明が必要ですが、このスキルにはないため、作成していません。"
+    },
+    "skip-reserved": {
+      "en": "Not written for this tool: the tool has an agent of this name of its own, and a file would replace it.",
+      "ja": "このツールに同じ名前のエージェントが最初からあり、ファイルを作ると置き換えてしまうため、作成していません。"
     },
     "unreadable": {
       "en": "This file could not be read as the format its name says.",

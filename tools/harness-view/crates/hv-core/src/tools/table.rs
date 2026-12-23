@@ -91,6 +91,9 @@ pub struct Rule {
     pub files: Vec<String>,
     pub each: Option<String>,
     pub to: Option<String>,
+    /// The guards of which the harness has to have one before the porter writes `files`.
+    #[serde(default)]
+    pub needs: Vec<String>,
     /// A second way to get the part, under a condition.
     pub also: Option<Also>,
     pub off: Option<Off>,
@@ -164,6 +167,15 @@ pub fn watch_dirs() -> Vec<(String, bool)> {
 
 pub(super) fn split_key(p: &str) -> (&str, Option<&str>) {
     p.split_once('#').map_or((p, None), |(f, k)| (f, Some(k)))
+}
+
+/// Does the porter write `path` for `tool`, by the table?
+pub(super) fn writes(tool: &Tool, path: &str) -> bool {
+    tool.parts.values().filter(|r| r.kind == Kind::Generated).any(|r| {
+        let to = r.to.as_ref().map(|t| t.replace("{stem}", "*"));
+        let same = |p: &str| p.split('/').count() == path.split('/').count() && p.split('/').zip(path.split('/')).all(|(a, b)| segment(a, b));
+        r.files.iter().any(|f| f == path) || to.is_some_and(|t| same(&t))
+    })
 }
 
 /// One segment against a pattern with any number of `*`.
