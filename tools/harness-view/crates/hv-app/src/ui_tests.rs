@@ -1862,9 +1862,9 @@ fn a_narrow_table_gives_the_main_column_a_line_of_its_own() {
     let place = |e: &ElementHandle| (e.absolute_position().x, e.absolute_position().y, e.size().width);
     for (page, state, main, under) in [("plan", "normal", 1, 2), ("assess", "findings", 1, 1), ("compare", "normal", 0, 2)] {
         let at = |width: f32| {
-            ui.window().set_size(slint::LogicalSize::new(width, 900.0));
+            ui.window().set_size(slint::LogicalSize::new(width, 2400.0));
             show_preset(&ui, page, state);
-            let table = place(&ElementHandle::find_by_element_type_name(&ui, "DataTable").next().unwrap());
+            let table = place(&ElementHandle::find_by_element_type_name(&ui, "DataTable").next().unwrap_or_else(|| panic!("no table on {page}")));
             let cells: Vec<_> = ElementHandle::find_by_element_id(&ui, "DataTable::cell").map(|e| place(&e)).filter(|c| c.2 > 0.0).collect();
             (table, cells)
         };
