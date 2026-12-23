@@ -10,7 +10,7 @@
 use hv_core::testkit::Sandbox;
 use hv_core::update::apply::{self, CRASH_AT, FAIL_RESTORE, FAIL_SWAP_AFTER};
 use hv_core::update::fetch::FolderFetch;
-use hv_core::update::{has_previous, Artifact, Kept, Layout, Manifest, Phase, Problem, Refusal, State, Updater};
+use hv_core::update::{has_previous, Artifact, Kept, Layout, Manifest, OnDisk, Phase, Problem, Refusal, State, Updater};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -204,10 +204,10 @@ fn a_good_release_installs_and_rolls_back() {
         // The check offers it, verified.
         let fetch = FolderFetch::new(&w.rel);
         let up = Updater { fetch: &fetch, keys: vec![w.key.b64()], current: OLD.into(), target: Some(TARGET.into()) };
-        match up.check(&mut State::default()) {
+        match up.check(&mut State::default(), OLD) {
             Phase::Available(o) => {
                 assert_eq!(o.version, NEW);
-                assert!(!o.running_withdrawn);
+                assert!(!o.over_withdrawn);
             }
             other => panic!("expected an offer, got {other:?}"),
         }
@@ -313,7 +313,7 @@ fn a_running_withdrawn_version_is_told_to_update() {
     w.publish(NEW, Format::Zip, &a, |m| m.withdrawn = vec![OLD.into()], |_| {}, &w.key);
     let fetch = FolderFetch::new(&w.rel);
     let up = Updater { fetch: &fetch, keys: vec![w.key.b64()], current: OLD.into(), target: Some(TARGET.into()) };
-    assert!(matches!(up.check(&mut State::default()), Phase::Available(o) if o.running_withdrawn));
+    assert!(matches!(up.check(&mut State::default(), OLD), Phase::Available(o) if o.over_withdrawn));
 }
 
 #[test]
@@ -595,7 +595,7 @@ fn an_older_signed_manifest_is_not_installed_after_a_newer_one() {
     let fetch = FolderFetch::new(&w.rel);
     let mut state = State::default();
     w.publish("99.0.0", Format::Zip, &archive(Format::Zip, None, &small_files()), |_| {}, |_| {}, &w.key);
-    assert!(matches!(updater(&w, &fetch, OLD).check(&mut state), Phase::Available(o) if o.version == "99.0.0"));
+    assert!(matches!(updater(&w, &fetch, OLD).check(&mut state, OLD), Phase::Available(o) if o.version == "99.0.0"));
     assert_eq!(state.newest_seen, "99.0.0");
     w.good(Format::Zip);
     let before = w.files();
@@ -768,17 +768,21 @@ fn an_app_open_across_an_update_by_the_command_line_does_not_install_it_again() 
     let fetch = FolderFetch::new(&w.rel);
     let app = updater(&w, &fetch, OLD);
     let mut app_state = State::load(&w.layout);
-    assert!(matches!(app.check(&mut app_state), Phase::Available(_)));
+    assert!(matches!(app.check(&mut app_state, OLD), Phase::Available(_)));
     app_state.save(&w.layout);
 
     assert_eq!(updater(&w, &fetch, OLD).install(&w.layout, &mut State::load(&w.layout), &mut |_, _| {}), Ok(NEW.to_string()));
     let installed = w.files();
     let kept = Kept::load(&w.layout).unwrap();
 
-    app.check(&mut app_state);
+    let mut disk = OnDisk::new(Some(w.layout.install.clone()), OLD);
+    assert!(disk.look() && disk.version == NEW && !disk.look(), "the app does not see what is installed");
+    assert_eq!(app.check(&mut app_state, &disk.version), Phase::Installed { version: NEW.into() });
     app_state.save(&w.layout);
     let mut downloaded = false;
-    assert_eq!(app.install(&w.layout, &mut app_state, &mut |_, _| downloaded = true), Ok(NEW.to_string()));
+    // Not only a button that is gone: the updater itself refuses it.
+    let again = app.install(&w.layout, &mut app_state, &mut |_, _| downloaded = true);
+    assert_eq!(again, Err(Problem::Refused(Refusal::AlreadyInstalled(NEW.into()))));
     assert!(!downloaded, "the installed version was downloaded again");
     assert!(w.files() == installed, "the installed files changed");
     assert_eq!(Kept::load(&w.layout), Some(kept), "the rollback copy changed");
@@ -791,6 +795,52 @@ fn an_app_open_across_an_update_by_the_command_line_does_not_install_it_again() 
     assert_eq!(app.rollback(&w.layout, OLD), Ok(OLD.to_string()));
     assert_eq!(app.rollback(&w.layout, "0.9.0"), Err(Problem::Refused(Refusal::NoPrevious)));
     assert!(w.files() == files, "a rollback nobody asked for was made");
+}
+
+/// Issue #113: what a check says while another version than the running one is on disk. The newer of
+/// the two is what a release is compared with, for its age and for its withdrawal.
+#[test]
+fn a_check_compares_with_the_installed_version_when_that_is_newer() {
+    let w = World::new();
+    let fetch = FolderFetch::new(&w.rel);
+    let publish = |tag: &str, withdrawn: &[&str]| {
+        w.publish(tag, Format::Zip, b"app", |m| m.withdrawn = withdrawn.iter().map(|v| v.to_string()).collect(), |_| {}, &w.key);
+    };
+    let check = |running: &str, installed: &str| updater(&w, &fetch, running).check(&mut State::default(), installed);
+    let version = "3.0.2".to_string();
+    publish("3.0.2", &[]);
+    assert!(matches!(check("3.0.0", "3.0.0"), Phase::Available(o) if o.over == "3.0.0"));
+    assert_eq!(check("3.0.0", "3.0.2"), Phase::Installed { version: version.clone() });
+    // An older release than the installed one is nothing new either.
+    assert_eq!(check("3.0.0", "3.0.9"), Phase::Installed { version: "3.0.9".into() });
+    // Rolled back: the version that runs is not offered again at once, one after it is.
+    assert_eq!(check("3.0.2", "3.0.0"), Phase::RolledBack { version: "3.0.0".into() });
+    assert_eq!(check("3.0.2", "3.0.2"), Phase::UpToDate { latest: version });
+    publish("3.0.3", &["3.0.2"]);
+    for (running, installed) in [("3.0.0", "3.0.2"), ("3.0.2", "3.0.0")] {
+        match check(running, installed) {
+            Phase::Available(o) => assert_eq!((o.version.as_str(), o.over.as_str(), o.over_withdrawn), ("3.0.3", "3.0.2", true)),
+            other => panic!("{running} with {installed} installed: {other:?}"),
+        }
+    }
+    // Withdrawn itself, it is refused, and the older one goes on waiting for its restart.
+    publish("3.0.3", &["3.0.3"]);
+    assert_eq!(check("3.0.0", "3.0.2"), Phase::Failed(Problem::Refused(Refusal::Withdrawn("3.0.3".into()))));
+}
+
+/// While the files are being replaced they are of two versions: nothing is read from them then.
+#[test]
+fn a_swap_under_way_is_not_read_as_an_installed_version() {
+    let w = World::new();
+    let mut disk = OnDisk::new(Some(w.layout.install.clone()), NEW);
+    std::fs::write(w.layout.install.join(".hv-swap"), "{}").unwrap();
+    assert!(!disk.look() && disk.version == NEW);
+    std::fs::remove_file(w.layout.install.join(".hv-swap")).unwrap();
+    assert!(disk.look() && disk.version == OLD, "not looked at again once the swap was over");
+    // A command line that does not answer: the VERSION file beside it, never the running version.
+    std::fs::write(w.layout.install.join(exe("harness-view")), "not a program").unwrap();
+    std::fs::write(w.layout.install.join("VERSION"), "1.0.1\n").unwrap();
+    assert!(disk.look() && disk.version == "1.0.1");
 }
 
 /// The same finding for what the checks have seen: a process saves what it learned and keeps what
@@ -842,9 +892,9 @@ fn a_failed_check_does_not_count_as_the_last_one() {
     let w = World::new();
     let fetch = FolderFetch::new(&w.rel);
     let mut state = State { checked_at: 5, ..State::default() };
-    assert!(matches!(updater(&w, &fetch, OLD).check(&mut state), Phase::Failed(_)));
+    assert!(matches!(updater(&w, &fetch, OLD).check(&mut state, OLD), Phase::Failed(_)));
     assert_eq!(state.checked_at, 5);
     w.good(Format::Zip);
-    assert!(matches!(updater(&w, &fetch, OLD).check(&mut state), Phase::Available(_)));
+    assert!(matches!(updater(&w, &fetch, OLD).check(&mut state, OLD), Phase::Available(_)));
     assert!(state.checked_at > 5);
 }

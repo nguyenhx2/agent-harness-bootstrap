@@ -101,6 +101,23 @@ fn a_portable_app_writes_beside_itself_and_nowhere_else() {
     assert!(!left.iter().any(|n| n == "harness-view"), "written to the per-user folder: {left:?}");
 }
 
+/// "Restart to use it" waits for this word of the program it started; nobody else gets it.
+#[test]
+#[cfg_attr(not(debug_assertions), ignore = "the dev variables exist only in debug builds")]
+fn the_app_says_that_its_window_works_only_when_it_is_asked() {
+    let sb = Sandbox::new();
+    for asked in [true, false] {
+        let mut c = Command::new(BIN);
+        c.env("HV_DEV_BACKGROUND", "1").env("HV_DEV_PRESET", "about:normal").env("HV_DEV_SNAPSHOT", sb.dir.join("p.png"));
+        if asked {
+            c.env("HARNESS_VIEW_TELL_READY", "1");
+        }
+        let out = c.output().expect("start harness-view-app");
+        assert!(out.status.success());
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), if asked { "ready" } else { "" });
+    }
+}
+
 /// Issue #113: picture scripts that forgot `HV_HOME` wrote into the owner's log. A development run
 /// gets a folder of its own then, and takes it away again.
 #[test]

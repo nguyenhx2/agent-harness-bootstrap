@@ -1695,6 +1695,70 @@ fn every_page_can_be_reached_at_every_size() {
     ui.window().set_size(slint::LogicalSize::new(480.0, 600.0));
     wait();
     assert!(shown(&ui, AccessibleRole::Button, "Menu (Update)"));
+    // One that is installed and waits is told apart from it.
+    ui.global::<crate::UpdateNews>().set_state("restart".into());
+    assert!(shown(&ui, AccessibleRole::Button, "Menu (Restart)"));
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    wait();
+    assert!(shown(&ui, AccessibleRole::Tab, "About Restart"));
+}
+
+/// Issue #113: the button on About asks what a closing window asks, has the folders written down,
+/// and closes the window only when the new program runs.
+#[test]
+fn restarting_loses_nothing_and_a_program_that_does_not_start_keeps_the_window() {
+    let (_sb, ui, rx) = window();
+    let tabs = |running, draft| Out::Tabs { tabs: vec![Tab { running, draft, ..tab(1, "one") }], active: Some(TabId(1)) };
+    let asked_to_save = |rx: &Receiver<Mail>| rx.try_iter().filter(|m| matches!(m.cmd, Cmd::SaveSession)).count();
+    show_preset(&ui, "about", "installed");
+    crate::app::handle(&ui, tabs(false, false));
+    assert!(shown(&ui, AccessibleRole::Text, "99.1.0 is installed. Restart to use it."));
+    let press = |ui: &AppWindow| labelled(ui, AccessibleRole::Button, "Restart").invoke_accessible_default_action();
+    let a = ui.global::<crate::AboutState>();
+
+    // An unsaved edit: the question of a closing window, and no restart.
+    crate::app::handle(&ui, tabs(false, true));
+    rx.try_iter().count();
+    press(&ui);
+    let sent: Vec<Mail> = rx.try_iter().collect();
+    assert!(sent.iter().any(|m| matches!(m.cmd, Cmd::Page(PageMsg::Editors(Msg::Close)))));
+    assert!(!sent.iter().any(|m| matches!(m.cmd, Cmd::SaveSession)) && !a.get_restarting());
+
+    // A running operation: a restart and a closing window both ask, and Cancel leaves all as it is.
+    crate::app::handle(&ui, tabs(true, false));
+    let c = ui.global::<ConfirmDialogState>();
+    for title in ["Close Harness View?", "Restart Harness View?"] {
+        if title.starts_with("Close") {
+            ui.window().dispatch_event(WindowEvent::CloseRequested);
+        } else {
+            press(&ui);
+        }
+        assert!(ui.window().is_visible(), "closed over a running operation");
+        assert_eq!((ui.global::<Dialogs>().get_open().as_str(), c.get_title().as_str()), ("confirm", title));
+        assert!(c.get_message().contains("one"));
+        c.invoke_cancelled();
+        assert_eq!((ui.global::<Dialogs>().get_open().as_str(), asked_to_save(&rx), a.get_restarting()), ("", 0, false));
+    }
+    press(&ui);
+    c.invoke_accepted();
+    assert!(asked_to_save(&rx) == 1 && a.get_restarting());
+    wait();
+    assert!(ElementHandle::find_by_accessible_label(&ui, "Restart").all(|e| e.accessible_role() != Some(AccessibleRole::Button)), "it can be pressed twice");
+
+    // The folders were not written, or the new program did not start: this window stays and says so.
+    for step in ["disk full", "it did not start"] {
+        let failed = Err(step.to_string());
+        if step == "disk full" { crate::restart::saved(&ui, failed) } else { crate::restart::started(&ui, failed) }
+        assert!(ui.window().is_visible() && !a.get_restarting());
+        assert!(ui.global::<crate::TabsState>().get_notice().contains(step));
+    }
+    // It started, but something was typed meanwhile: that is asked about before this one goes.
+    crate::app::handle(&ui, tabs(false, true));
+    crate::restart::started(&ui, Ok(()));
+    assert!(ui.window().is_visible(), "an edit was lost");
+    crate::app::handle(&ui, tabs(false, false));
+    crate::restart::started(&ui, Ok(()));
+    assert!(!ui.window().is_visible());
 }
 
 #[test]

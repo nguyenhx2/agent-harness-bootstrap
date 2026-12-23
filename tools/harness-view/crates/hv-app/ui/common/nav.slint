@@ -16,6 +16,8 @@ export component NavItem inherits Rectangle {
     in property <string> badge;
     // A mark such as BETA: a coloured pill after the count; a dot on the icon when `compact`.
     in property <string> mark;
+    // The mark says that something is ready, not that it is new: a green pill, a ring when `compact`.
+    in property <bool> mark-ready;
     in property <bool> selected;
     in property <bool> compact;
     callback clicked;
@@ -32,7 +34,7 @@ export component NavItem inherits Rectangle {
         root.clicked();
     }
 
-    if compact && mark != "": NewsDot { x: root.width / 2 + 4px; y: 6px; }
+    if compact && mark != "": NewsDot { ring: root.mark-ready; x: root.width / 2 + 4px; y: 6px; }
 
     if selected: Rectangle {
         x: 0;
@@ -72,14 +74,14 @@ export component NavItem inherits Rectangle {
             height: max(18px, mark-text.preferred-height + 6px);
             width: mark-text.preferred-width + 14px;
             border-radius: self.height / 2;
-            background: Theme.info-caution-bg;
+            background: root.mark-ready ? Theme.info-success-bg : Theme.info-caution-bg;
             border-width: 1px;
-            border-color: Theme.caution;
+            border-color: mark-text.color;
             mark-text := Text {
                 text: mark;
                 font-size: 11px;
                 font-weight: 700;
-                color: Theme.caution;
+                color: root.mark-ready ? Theme.success : Theme.caution;
                 accessible-role: none;
             }
         }

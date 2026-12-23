@@ -139,13 +139,26 @@ pub struct View {
     pub previous: String,
     /// Going back would install a withdrawn version: one sentence saying so, else empty.
     pub previous_note: String,
+    /// The version on disk when it is not the running one: it waits for a restart. Else empty.
+    pub installed: String,
+    /// "2.0.2 is installed. Restart to use it.", or empty.
+    pub restart: String,
+    /// What to know before restarting into it (it was withdrawn); empty for nothing.
+    pub restart_note: String,
+    /// Not while files are being replaced.
+    pub can_restart: bool,
+    /// The version an install replaces: the one on disk.
+    pub on_disk: String,
+    /// The withdrawn version `withdrawn` is about.
+    pub over: String,
     pub can_check: bool,
     pub download_page: String,
     /// Settings: automatic checks.
     pub enabled: bool,
     /// Why the switch above does nothing; empty when it works.
     pub enabled_note: String,
-    /// The mark on About in the navigation: "available", "downloading", "installing" or "".
+    /// The mark on About in the navigation: "available", "downloading", "installing", "restart"
+    /// (the installed version waits for one) or "". Something newer wins over a restart.
     pub status_bar: String,
     pub credits: Vec<Credit>,
 }
@@ -183,11 +196,12 @@ fn operation_running(env: &Env) -> bool {
 fn offer_view(v: &mut View, o: &Offer, config: &Config) {
     v.offer = o.version.clone();
     v.notes = split_notes(&o.notes);
-    v.withdrawn = o.running_withdrawn;
-    v.skipped = !o.running_withdrawn && update::is_skipped(&o.version, &config.update.skipped);
+    v.withdrawn = o.over_withdrawn;
+    v.over = o.over.clone();
+    v.skipped = !o.over_withdrawn && update::is_skipped(&o.version, &config.update.skipped);
     v.headline = trf("Version {} is available.", &[&o.version]);
-    if o.running_withdrawn {
-        v.detail = trf("Version {} was withdrawn because of a problem. Update to {}.", &[&v.version, &o.version]);
+    if o.over_withdrawn {
+        v.detail = trf("Version {} was withdrawn because of a problem. Update to {}.", &[&o.over, &o.version]);
     }
 }
 
@@ -214,6 +228,16 @@ pub fn build_view(status: Option<&Status>, config: &Config, operation_running: b
         v.previous = st.previous.clone();
         if st.previous_withdrawn && !v.previous.is_empty() {
             v.previous_note = trf("Version {} was withdrawn because of a problem.", &[&v.previous]);
+        }
+    }
+    v.on_disk = if st.installed.is_empty() { v.version.clone() } else { st.installed.clone() };
+    if v.on_disk != v.version {
+        v.installed = v.on_disk.clone();
+        v.restart = trf("{} is installed. Restart to use it.", &[&v.installed]);
+        v.can_restart = !matches!(st.phase, Phase::Downloading { .. } | Phase::Installing { .. });
+        v.status_bar = "restart".into();
+        if st.installed_withdrawn {
+            v.restart_note = trf("Version {} was withdrawn because of a problem.", &[&v.installed]);
         }
     }
     match &st.phase {
@@ -273,16 +297,13 @@ pub fn build_view(status: Option<&Status>, config: &Config, operation_running: b
             v.kind = Kind::Installed;
             v.offer = version.clone();
             v.headline = trf("Version {} is installed.", &[version]);
-            v.detail = if v.previous.is_empty() {
-                tr("It starts the next time you open Harness View.")
-            } else {
-                tr("It starts the next time you open Harness View. The version it replaced is kept for a rollback.")
-            };
+            if !v.previous.is_empty() {
+                v.detail = tr("The version it replaced is kept for a rollback.");
+            }
         }
         Phase::RolledBack { version } => {
             v.kind = Kind::RolledBack;
             v.headline = trf("Version {} is back in place.", &[version]);
-            v.detail = tr("It starts the next time you open Harness View.");
         }
         Phase::Failed(p) => {
             v.kind = Kind::Failed;
@@ -330,16 +351,21 @@ impl PageView for Page {
             ("available", || preset(Phase::Available(sample_offer(false)), true, "")),
             ("withdrawn", || preset(Phase::Available(sample_offer(true)), true, "")),
             ("not-here", || preset(Phase::Available(sample_offer(false)), false, "")),
-            ("downloading", || preset(Phase::Downloading { version: "2.1.0".into(), done: 13_000_000, total: 31_457_280 }, true, "")),
-            ("installed", || preset(Phase::Installed { version: "2.1.0".into() }, true, crate::VERSION)),
+            ("downloading", || preset(Phase::Downloading { version: SAMPLE.into(), done: 13_000_000, total: 31_457_280 }, true, "")),
+            ("installed", || preset(Phase::Installed { version: SAMPLE.into() }, true, crate::VERSION)),
+            ("installed-newer", || preset_on(SAMPLE, Phase::Available(Offer { version: "99.2.0".into(), over: SAMPLE.into(), ..sample_offer(false) }), true, crate::VERSION)),
+            ("rolled-back", || preset(Phase::RolledBack { version: "1.9.0".into() }, true, crate::VERSION)),
             ("offline", || preset(Phase::Failed(Problem::Offline("dns error: no such host".into())), true, "")),
         ]
     }
 }
 
+/// The new version of the presets: newer than this one, whichever this is.
+const SAMPLE: &str = "99.1.0";
+
 fn sample_offer(withdrawn: bool) -> Offer {
     Offer {
-        version: "2.1.0".into(),
+        version: SAMPLE.into(),
         notes: "## harness-view\n\n- The Activity page shows hook verdicts as they happen.\n- Maps open large code graphs clustered.\n\n## Fixes\n\n- A Japanese label on the Skills page no longer wraps inside a word.".into(),
         artifact: update::Artifact {
             asset: "harness-view-windows-x64-portable.zip".into(),
@@ -348,12 +374,21 @@ fn sample_offer(withdrawn: bool) -> Offer {
             size: 31_457_280,
             target: "x86_64-pc-windows-msvc".into(),
         },
-        running_withdrawn: withdrawn,
+        over: crate::VERSION.into(),
+        over_withdrawn: withdrawn,
     }
 }
 
 fn preset(phase: Phase, can_self_update: bool, previous: &str) -> View {
-    let st = Status { phase, previous: previous.into(), previous_withdrawn: false, can_self_update };
+    let installed = match &phase {
+        Phase::Installed { version } | Phase::RolledBack { version } => version.clone(),
+        _ => crate::VERSION.into(),
+    };
+    preset_on(&installed, phase, can_self_update, previous)
+}
+
+fn preset_on(installed: &str, phase: Phase, can_self_update: bool, previous: &str) -> View {
+    let st = Status { phase, previous: previous.into(), previous_withdrawn: false, can_self_update, installed: installed.into(), installed_withdrawn: false };
     let mut v = build_view(Some(&st), &Config::default(), false);
     // Presets never depend on the machine they are drawn on.
     v.target = "x86_64-pc-windows-msvc".into();
@@ -366,7 +401,33 @@ mod tests {
     use super::*;
 
     fn status(phase: Phase, can: bool) -> Status {
-        Status { phase, previous: "1.0.0".into(), previous_withdrawn: false, can_self_update: can }
+        Status { phase, previous: "1.0.0".into(), previous_withdrawn: false, can_self_update: can, installed: crate::VERSION.into(), installed_withdrawn: false }
+    }
+
+    /// Issue #113: whatever a check finds, the page and the navigation go on saying that the
+    /// installed version waits for a restart, and a newer one is told apart from it.
+    #[test]
+    fn an_installed_version_waits_for_a_restart_in_every_phase() {
+        let c = Config::default();
+        let on = |phase, installed: &str| build_view(Some(&Status { installed: installed.into(), ..status(phase, true) }), &c, false);
+        let failed = Phase::Failed(Problem::Offline("no network".into()));
+        for phase in [Phase::Idle, Phase::Checking, Phase::Installed { version: SAMPLE.into() }, failed] {
+            let v = on(phase, SAMPLE);
+            assert_eq!((v.restart.as_str(), v.status_bar.as_str()), ("99.1.0 is installed. Restart to use it.", "restart"));
+            assert!(v.can_restart && !v.can_install, "{v:?}");
+        }
+        let v = on(Phase::RolledBack { version: "1.0.0".into() }, "1.0.0");
+        assert!(v.restart.starts_with("1.0.0 ") && v.status_bar == "restart");
+        let newer = Offer { version: "99.2.0".into(), over: SAMPLE.into(), ..sample_offer(false) };
+        let v = on(Phase::Available(newer), SAMPLE);
+        assert!(v.can_install && !v.restart.is_empty() && v.status_bar == "available" && v.on_disk == SAMPLE, "{v:?}");
+        // Files under replacement are not started; the version that runs waits for nothing.
+        assert!(!on(Phase::Installing { version: "99.2.0".into() }, SAMPLE).can_restart);
+        let v = on(Phase::RolledBack { version: crate::VERSION.into() }, crate::VERSION);
+        assert!(v.restart.is_empty() && v.status_bar.is_empty() && !v.can_restart, "{v:?}");
+        let mut st = Status { installed: SAMPLE.into(), ..status(Phase::Idle, true) };
+        st.installed_withdrawn = true;
+        assert!(build_view(Some(&st), &c, false).restart_note.contains(SAMPLE));
     }
 
     #[test]
@@ -386,7 +447,7 @@ mod tests {
     #[test]
     fn a_rollback_is_promised_only_when_a_version_is_kept_and_a_withdrawn_one_says_so() {
         let c = Config::default();
-        let mut st = status(Phase::Installed { version: "2.1.0".into() }, true);
+        let mut st = status(Phase::Installed { version: SAMPLE.into() }, true);
         let v = build_view(Some(&st), &c, false);
         assert!(v.detail.contains("kept for a rollback") && v.previous_note.is_empty(), "{v:?}");
         st.previous_withdrawn = true;
@@ -399,7 +460,7 @@ mod tests {
     #[test]
     fn a_skipped_version_is_quiet_unless_the_running_one_was_withdrawn() {
         let mut c = Config::default();
-        c.update.skipped = "2.1.0".into();
+        c.update.skipped = SAMPLE.into();
         let v = build_view(Some(&status(Phase::Available(sample_offer(false)), true)), &c, false);
         assert!(v.skipped && v.status_bar.is_empty());
         let v = build_view(Some(&status(Phase::Available(sample_offer(true)), true)), &c, false);

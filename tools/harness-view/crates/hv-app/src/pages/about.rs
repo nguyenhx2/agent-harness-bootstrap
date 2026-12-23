@@ -119,6 +119,7 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
         }
         send(Job::Install);
     });
+    crate::restart::wire(ui, ctx);
     let c = ctx.clone();
     a.on_skip(move || {
         let v = LOCAL.with(|l| l.borrow().offer.clone());
@@ -169,17 +170,24 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     a.set_install_blocked(txt(&v.install_blocked));
     a.set_previous(txt(&v.previous));
     a.set_previous_note(txt(&v.previous_note));
+    a.set_installed(txt(&v.installed));
+    a.set_restart(txt(&v.restart));
+    a.set_restart_note(txt(&v.restart_note));
+    a.set_can_restart(v.can_restart);
+    a.set_over(txt(&v.over));
 
     let d = ui.global::<UpdateDialogState>();
     d.set_version(txt(&v.offer));
-    d.set_running(txt(&v.version));
+    d.set_replaced(txt(&v.on_disk));
+    d.set_over(txt(&v.over));
     d.set_withdrawn(v.withdrawn);
 
     let u = ui.global::<SettingsUpdatesState>();
     u.set_ready(true);
     u.set_enabled(v.enabled);
     u.set_note(txt(&v.enabled_note));
-    u.set_headline(txt(&v.headline));
+    let waits = matches!(v.kind, Kind::Installed | Kind::RolledBack) && !v.restart.is_empty();
+    u.set_headline(txt(if waits { &v.restart } else { &v.headline }));
     u.set_can_check(v.can_check);
     u.set_checking(v.kind == Kind::Checking);
 

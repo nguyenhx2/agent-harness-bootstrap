@@ -19,6 +19,7 @@ mod gallery;
 mod jobs;
 mod on_screen;
 mod pages;
+mod restart;
 mod state;
 mod table;
 mod tabs;
@@ -50,6 +51,7 @@ fn no_window(e: &dyn std::fmt::Display) -> String {
 }
 
 fn main() {
+    restart::note_asked();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--version" || a == "-V") {
         attach_console();
