@@ -5,11 +5,18 @@
 //! At start it looks at the user-wide places and, when Settings asks for it (off by default),
 //! updates every writable copy older than the app, unless the plan finds a local change in it:
 //! that copy is left for the user to review on the page.
+//!
+//! The clean-up (#114) looks at what competes, compares each copy with the published files of its own
+//! version, and moves away what the user confirmed: only folders of that review, and only as they
+//! were then (`skills::removed` checks each one again).
 
 use crate::worker::{Cmd, Post};
 use hv_core::i18n::{tr, trf};
-use hv_core::skills::{self, Homes, Inventory, Plan, SkillError};
+use hv_core::skills::copies::{self, Own};
+use hv_core::skills::removed::{self, Confirmed, MoveError};
+use hv_core::skills::{self, Homes, Inventory, Plan, Scope, SkillError};
 use hv_core::update::{HttpFetch, Updater};
+use hv_core::view::skills::cleanup::{bytes_text, Notice};
 use hv_core::view::skills::{Applied, Msg, Planned};
 use hv_core::view::tabs::TabId;
 use hv_core::view::Msg as PageMsg;
@@ -27,6 +34,14 @@ pub enum Job {
     /// Install the plans for these folders, the ones the user confirmed, and whether each one's
     /// local changes are replaced too.
     Apply(Vec<(PathBuf, bool)>),
+    /// Look at the copies that compete in this repository and say what could go.
+    LookToClean { root: Option<PathBuf> },
+    /// Move these folders away, the ones the user confirmed.
+    Clean(Vec<PathBuf>),
+    /// Put a copy that was moved away back.
+    PutBack(String),
+    /// Delete these copies that were moved away, for good.
+    Empty(Vec<String>),
     Cancel,
 }
 
@@ -57,6 +72,25 @@ struct Runner {
     /// The plans under review.
     pending: Vec<Pending>,
     zips: Zips,
+    /// The copies of the clean-up under review that may go, as they were when it was made, and the
+    /// repository it was made in.
+    cleanable: Vec<Confirmed>,
+    clean_root: Option<PathBuf>,
+    published: Published,
+}
+
+/// The published files of a version of a skill, or why there are none.
+type Published = Box<dyn Fn(&str, &str) -> Fetched + Send>;
+type Fetched = Result<BTreeMap<String, Vec<u8>>, String>;
+
+fn from_its_release() -> Published {
+    let fetch = HttpFetch::new();
+    Box::new(move |skill, version| {
+        let work = hv_core::paths::data_dir().join("skills").join("compare");
+        let files = skills::published(&Updater::for_this_copy(&fetch), skill, version, &work).map_err(|e| e.describe());
+        let _ = std::fs::remove_dir_all(&work);
+        files
+    })
 }
 
 /// Where the verified zip of a skill comes from.
@@ -149,6 +183,86 @@ impl Runner {
         self.detect();
     }
 
+    fn post_kept(&self) {
+        self.post(Msg::Kept(removed::list()));
+    }
+
+    fn look_to_clean(&mut self, root: Option<PathBuf>) {
+        self.pending.clear();
+        self.cleanable.clear();
+        self.post(Msg::Busy(tr("Comparing the copies with their published versions...")));
+        let found = skills::detect(&self.homes, root.as_deref());
+        let competing: BTreeSet<PathBuf> = copies::conflicts(&found.seen).into_iter().flat_map(|c| c.copies).collect();
+        let mut published: BTreeMap<(String, String), Fetched> = BTreeMap::new();
+        let mut own: BTreeMap<PathBuf, Own> = BTreeMap::new();
+        for i in found.installs.iter().filter(|i| competing.contains(&i.path) && i.scope != Scope::Plugin && i.read_only.is_none()) {
+            // The files first: what is written from here on is a change since the user looked.
+            let Ok(files) = copies::files_of(&i.path) else { continue };
+            // The releases built into the app answer for most copies; a download only for the rest.
+            let mut answer = copies::own_changes(&i.path, &i.skill, Err(String::new()));
+            let theirs = match &i.version {
+                _ if answer == Own::No => Err(String::new()),
+                Some(v) if copies::is_released(&i.skill, v) => Err(String::new()),
+                Some(v) => published.entry((i.skill.clone(), v.clone())).or_insert_with(|| (self.published)(&i.skill, v)).as_ref().map_err(|e| e.clone()),
+                None => Err(tr("Its version is not known.")),
+            };
+            if answer != Own::No {
+                answer = copies::own_changes(&i.path, &i.skill, theirs);
+            }
+            own.insert(i.path.clone(), answer);
+            self.cleanable.push(Confirmed { dir: i.path.clone(), skill: i.skill.clone(), files });
+        }
+        let advice = copies::advise(&found.seen, &|p| own.get(p).cloned().unwrap_or_else(|| match copies::files_of(p) {
+            Err(why) => Own::Unknown(why),
+            Ok(_) => Own::Unknown(tr("Look again.")),
+        }));
+        self.cleanable.retain(|c| advice.iter().any(|a| a.dir == c.dir && a.may_remove));
+        self.clean_root = root;
+        self.post(Msg::CleanUp(advice));
+    }
+
+    /// Move the confirmed copies away, one after the other. One that fails stops no other.
+    fn clean(&mut self, confirmed: Vec<PathBuf>) {
+        let cleanable = std::mem::take(&mut self.cleanable);
+        let several = confirmed.len();
+        // One folder that was not in the review means it is not the review that was confirmed.
+        let known = confirmed.iter().all(|d| cleanable.iter().any(|c| &c.dir == d));
+        for (n, dir) in confirmed.into_iter().enumerate() {
+            self.post(Msg::Busy(trf("Moving copy {} of {}...", &[&(n + 1), &several])));
+            let result = match cleanable.iter().find(|c| known && c.dir == dir) {
+                Some(c) => removed::remove(&self.homes, self.clean_root.as_deref(), c),
+                None => Err(MoveError::NotAllowed),
+            };
+            match &result {
+                Ok(()) => hv_core::log::log(format!("skills: moved {} away", hv_core::paths::shown(&dir))),
+                Err(e) => hv_core::log::warn(format!("skills: {} not moved: {e:?}", hv_core::paths::shown(&dir))),
+            }
+            self.post(Msg::Moved(dir, result));
+        }
+        self.post_kept();
+        self.post(Msg::Cleaned);
+        self.detect();
+    }
+
+    fn put_back(&mut self, id: &str) {
+        self.post(Msg::Said(match removed::put_back(&self.homes, id) {
+            Ok(p) => Notice { good: true, title: tr("Put back"), text: hv_core::paths::shown(&p) },
+            Err(e) => Notice { good: false, title: tr("Not put back"), text: e.describe() },
+        }));
+        self.post_kept();
+        self.detect();
+    }
+
+    fn empty(&mut self, ids: &[String]) {
+        let (freed, problems) = removed::empty(ids);
+        self.post(Msg::Said(if problems.is_empty() {
+            Notice { good: true, title: tr("Deleted"), text: trf("{} are free again.", &[&bytes_text(freed)]) }
+        } else {
+            Notice { good: false, title: tr("Not everything was deleted"), text: problems.join("\n") }
+        }));
+        self.post_kept();
+    }
+
     /// Update every writable copy older than the app that has no local change.
     fn auto_update(&mut self) {
         let older: Vec<(PathBuf, String)> = self
@@ -179,8 +293,11 @@ impl Runner {
 }
 
 fn run(rx: Receiver<Job>, worker: Post, auto_update: bool) {
-    let mut r = Runner { worker, homes: Homes::of_this_user(), tab: None, root: None, inventory: Inventory::default(), pending: Vec::new(), zips: from_the_release() };
+    let mut r = Runner { worker, homes: Homes::of_this_user(), tab: None, root: None, inventory: Inventory::default(), pending: Vec::new(), zips: from_the_release(), cleanable: Vec::new(), clean_root: None, published: from_its_release() };
+    // What an interrupted move left comes first: the list below is of whole folders.
+    removed::recover();
     r.detect();
+    r.post_kept();
     if auto_update && !hv_core::update::disabled_by_env() {
         r.auto_update();
     }
@@ -193,7 +310,14 @@ fn run(rx: Receiver<Job>, worker: Post, auto_update: bool) {
             }
             Job::Plan { root, copies } => r.plan(root.as_deref(), copies),
             Job::Apply(confirmed) => r.apply(confirmed),
-            Job::Cancel => r.pending.clear(),
+            Job::LookToClean { root } => r.look_to_clean(root),
+            Job::Clean(confirmed) => r.clean(confirmed),
+            Job::PutBack(id) => r.put_back(&id),
+            Job::Empty(ids) => r.empty(&ids),
+            Job::Cancel => {
+                r.pending.clear();
+                r.cleanable.clear();
+            }
         }
     }
 }
@@ -229,6 +353,7 @@ mod tests {
     fn bench(copies: &[&str]) -> Bench {
         let sb = Sandbox::new();
         let root = sb.dir.join("alpha");
+        std::fs::create_dir_all(&root).unwrap();
         for c in copies {
             let dir = root.join(c);
             std::fs::create_dir_all(&dir).unwrap();
@@ -246,7 +371,7 @@ mod tests {
             Ok(path)
         });
         let inventory = skills::detect(&homes, Some(&root));
-        let r = Runner { worker: Post { tx, tab: None }, homes, tab: Some(TabId(1)), root: Some(root.clone()), inventory, pending: Vec::new(), zips };
+        let r = Runner { worker: Post { tx, tab: None }, homes, tab: Some(TabId(1)), root: Some(root.clone()), inventory, pending: Vec::new(), zips, cleanable: Vec::new(), clean_root: None, published: Box::new(|_, _| Err("offline".into())) };
         Bench { r, rx, root, downloads, _sb: sb }
     }
 
@@ -359,5 +484,62 @@ mod tests {
         // What it finds after that is for the tab it was asked to look for, not for the one on screen.
         let detected = b.rx.try_iter().find(|m| matches!(m.cmd, Cmd::Page(PageMsg::Skills(Msg::Detected(_)))));
         assert_eq!(detected.expect("it looks again").tab, Some(TabId(1)));
+    }
+
+    /// Two folders of Codex, the older one untouched, and one of Claude Code beside them.
+    #[test]
+    fn a_clean_up_moves_what_was_confirmed_as_it_was_then_and_puts_it_back() {
+        let mut b = bench(&[]);
+        let h = b.r.homes.clone();
+        let copy = |base: &Path, v: &str| {
+            let dir = base.join("skills/harness-bootstrap");
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("SKILL.md"), format!("---\nversion: {v}\n---\n")).unwrap();
+            dir
+        };
+        let (old, now) = (copy(&h.codex, "90.0.0"), copy(&h.user.join(".agents"), "91.0.0"));
+        let claude = copy(&h.claude, "91.0.0");
+        b.r.published = Box::new(|_, v| Ok(BTreeMap::from([("SKILL.md".to_string(), format!("---\nversion: {v}\n---\n").into_bytes())])));
+        let look = |b: &mut Bench| {
+            b.r.look_to_clean(None);
+            b.messages().into_iter().find_map(|m| if let Msg::CleanUp(a) = m { Some(a) } else { None }).expect("the review")
+        };
+        let clean = |b: &mut Bench, dirs: Vec<PathBuf>| {
+            b.r.clean(dirs);
+            b.messages().into_iter().filter_map(|m| if let Msg::Moved(d, r) = m { Some((d, r)) } else { None }).collect::<Vec<_>>()
+        };
+        let advice = look(&mut b);
+        assert_eq!(advice.iter().filter(|a| a.propose).map(|a| &a.dir).collect::<Vec<_>>(), [&old]);
+        assert!(advice.iter().all(|a| a.dir != claude), "a copy that competes with none is under review");
+        assert!(old.is_dir(), "something was moved before the confirmation");
+        // One folder that was not under review: nothing at all is moved.
+        let got = clean(&mut b, vec![old.clone(), claude.clone()]);
+        assert!(got.len() == 2 && got.iter().all(|(_, r)| *r == Err(MoveError::NotAllowed)), "{got:?}");
+        assert!(old.is_dir() && claude.is_dir());
+        // Nor without a review, or after it was left.
+        assert_eq!(clean(&mut b, vec![old.clone()]), [(old.clone(), Err(MoveError::NotAllowed))]);
+        // It changes after the review.
+        look(&mut b);
+        std::fs::write(old.join("mine.md"), "just written").unwrap();
+        assert_eq!(clean(&mut b, vec![old.clone()]), [(old.clone(), Err(MoveError::Changed))]);
+        // That is the user's own now: it is shown, and cannot be moved whatever is confirmed.
+        let advice = look(&mut b);
+        let a = advice.iter().find(|a| a.dir == old).unwrap();
+        assert!(!a.propose && !a.may_remove && a.changed == ["mine.md"]);
+        assert_eq!(clean(&mut b, vec![old.clone()]), [(old.clone(), Err(MoveError::NotAllowed))]);
+        std::fs::remove_file(old.join("mine.md")).unwrap();
+        // Offline: not proposed, but the user may decide.
+        let online = std::mem::replace(&mut b.r.published, Box::new(|_, _| Err("offline".into())));
+        let advice = look(&mut b);
+        assert!(advice.iter().all(|a| !a.propose) && advice.iter().any(|a| a.dir == old && a.may_remove && a.reason.contains("offline")));
+        b.r.published = online;
+        look(&mut b);
+        assert_eq!(clean(&mut b, vec![old.clone()]), [(old.clone(), Ok(()))]);
+        assert!(!old.exists() && now.is_dir() && claude.is_dir());
+        assert!(b.r.inventory.installs.iter().all(|i| i.path != old), "the list still has it");
+        let id = removed::list()[0].id.clone();
+        b.r.put_back(&id);
+        assert!(old.join("SKILL.md").is_file() && removed::list().is_empty());
+        assert!(b.messages().iter().any(|m| matches!(m, Msg::Said(n) if n.good)));
     }
 }
