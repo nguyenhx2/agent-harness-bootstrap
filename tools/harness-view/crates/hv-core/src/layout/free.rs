@@ -13,7 +13,7 @@ pub fn place(input: &GraphInput, widths: &[f32], m: &Metrics, pinned: &BTreeMap<
     let pin = |id: &str| pinned.get(id).filter(|p| p.0.is_finite() && p.1.is_finite()).map(|p| (p.0 as f64, p.1 as f64));
     let mut at: Vec<Option<(f64, f64)>> = input.nodes.iter().map(|n| pin(&n.id)).collect();
     if at.iter().all(Option::is_none) {
-        return flow::place(input, widths, m);
+        return flow::place(input, widths, m, 0);
     }
     let h = m.node_height as f64;
     let free = |at: &[Option<(f64, f64)>], i: usize, c: (f64, f64)| {

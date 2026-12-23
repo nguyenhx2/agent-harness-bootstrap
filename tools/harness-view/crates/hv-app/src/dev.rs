@@ -6,6 +6,9 @@
 //! | `HV_DEV_PRESET=<page>[:<state>]` | open on that page in that preset (`assess:empty`, `dialog:repo`) |
 //! | `HV_DEV_LANG`, `HV_DEV_THEME`, `HV_DEV_SIZE=<w>x<h>` | language, light or dark, window size |
 //! | `HV_DEV_BACKGROUND=1` | draw without showing a window on screen |
+//! | `HV_DEV_RENDERER=default` | with `HV_DEV_BACKGROUND`: the renderer a user gets, instead of the software one |
+//! | `HV_DEV_SELECT=<node id>` | select that node of the harness graph before the snapshot |
+//! | `HV_DEV_ZOOM=<steps>` | turn the wheel over the graph that often first, and print what a frame cost |
 //! | `HV_DEV_SNAPSHOT=<file.png>` | write the window to that file, then exit |
 //! | `HV_DEV_OPEN=menu\|lines\|key` | open that menu of the graph toolbar, or the Key, before the snapshot |
 //! | `HV_DEV_OPEN=picker:<label>` | open the list of the picker with that label |
@@ -61,6 +64,11 @@ pub fn read() -> Dev {
         background: var("HV_DEV_BACKGROUND").is_some(),
         snapshot: var("HV_DEV_SNAPSHOT").map(PathBuf::from),
     }
+}
+
+/// A background run draws with the renderer a user gets, still off screen.
+pub fn default_renderer() -> bool {
+    var("HV_DEV_RENDERER").is_some_and(|v| v == "default")
 }
 
 /// What the Settings page shows as the data folder instead of the real one.
@@ -285,6 +293,23 @@ pub fn snapshot_later(ui: &AppWindow, out: PathBuf) {
             }
         });
     }
+    if let Some(id) = var("HV_DEV_SELECT") {
+        let weak = ui.as_weak();
+        slint::Timer::single_shot(std::time::Duration::from_millis(600), move || {
+            let Some(ui) = weak.upgrade() else { return };
+            ui.global::<HarnessState>().invoke_select(s(&id));
+            ui.global::<HarnessState>().set_pane_open(true);
+        });
+    }
+    if let Some(steps) = var("HV_DEV_ZOOM").and_then(|v| v.parse().ok()) {
+        let weak = ui.as_weak();
+        slint::Timer::single_shot(std::time::Duration::from_millis(1500), move || {
+            if let Some(ui) = weak.upgrade() {
+                zoom_walk(&ui, steps, out);
+            }
+        });
+        return;
+    }
     let weak = ui.as_weak();
     slint::Timer::single_shot(std::time::Duration::from_millis(1500), move || {
         let Some(ui) = weak.upgrade() else { return };
@@ -300,6 +325,78 @@ pub fn snapshot_later(ui: &AppWindow, out: PathBuf) {
                 }
             }
             Err(e) => eprintln!("harness-view-app: snapshot failed: {e}"),
+        }
+        let _ = slint::quit_event_loop();
+    });
+}
+
+/// Zoom in to the end and out to the end, one wheel notch a frame about the middle of the window,
+/// `steps` notches in all; then fit again and take the snapshot. Prints when it starts and ends, so
+/// a script can read the memory of the process at both, and the median and the longest frame.
+fn zoom_walk(ui: &AppWindow, steps: u32, out: PathBuf) {
+    eprintln!("zoom-walk begin");
+    let (weak, timer) = (ui.as_weak(), std::rc::Rc::new(slint::Timer::default()));
+    let kept = timer.clone();
+    let (mut left, mut notch) = (steps, 1.1f32);
+    let frames: std::rc::Rc<std::cell::RefCell<Vec<u128>>> = std::rc::Rc::default();
+    // The renderer a user gets says when it drew; a snapshot would measure the copy out of the GPU
+    // as well. The software renderer says nothing, so there each frame is a snapshot.
+    let (began, drew) = (std::cell::Cell::new(std::time::Instant::now()), frames.clone());
+    let told = ui.window().set_rendering_notifier(move |state, _| match state {
+        slint::RenderingState::BeforeRendering => began.set(std::time::Instant::now()),
+        slint::RenderingState::AfterRendering => drew.borrow_mut().push(began.get().elapsed().as_millis()),
+        _ => {}
+    });
+    let told = told.is_ok();
+    // The first ticks only let the measuring script read the memory.
+    let mut wait = 10;
+    timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(40), move || {
+        let Some(ui) = weak.upgrade() else { return };
+        if wait > 0 {
+            wait -= 1;
+            frames.borrow_mut().clear();
+            return;
+        }
+        if left == 0 {
+            kept.stop();
+            let mut frames = frames.take();
+            frames.sort_unstable();
+            let at = |i: usize| frames.get(i).copied().unwrap_or(0);
+            eprintln!("zoom-walk end frames={} median={}ms longest={}ms", frames.len(), at(frames.len() / 2), at(frames.len().saturating_sub(1)));
+            let g = ui.global::<HarnessState>();
+            g.set_fit_key(g.get_fit_key().wrapping_add(1));
+            snapshot_now(&ui, out.clone());
+            return;
+        }
+        left -= 1;
+        let g = ui.global::<HarnessState>();
+        let z = g.get_zoom();
+        let next = (z * notch).clamp(0.15, 3.0);
+        if next == z {
+            notch = 1.0 / notch;
+        }
+        let size = ui.window().size().to_logical(ui.window().scale_factor());
+        let about = |pan: f32, middle: f32| middle - (middle - pan) * next / z;
+        g.set_pan_x(about(g.get_pan_x(), size.width / 2.0));
+        g.set_pan_y(about(g.get_pan_y(), size.height / 2.0));
+        g.set_zoom(next);
+        if !told {
+            let t = std::time::Instant::now();
+            let _ = ui.window().take_snapshot();
+            frames.borrow_mut().push(t.elapsed().as_millis());
+        }
+    });
+}
+
+/// The snapshot after a pause long enough for a script to read the memory.
+fn snapshot_now(ui: &AppWindow, out: PathBuf) {
+    let weak = ui.as_weak();
+    slint::Timer::single_shot(std::time::Duration::from_millis(1500), move || {
+        if let Some(ui) = weak.upgrade()
+            && let Ok(shot) = ui.window().take_snapshot()
+            && let Err(e) = write_png(&out, shot.width(), shot.height(), shot.as_bytes())
+        {
+            eprintln!("harness-view-app: snapshot failed: {e}");
         }
         let _ = slint::quit_event_loop();
     });

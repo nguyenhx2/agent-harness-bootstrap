@@ -1,7 +1,7 @@
 // Adapted from ccsk (MIT), ui/app.slint.
 //
 // The floating toolbar of the graph canvas (ADR 0011): Key | zoom out, the zoom (click: 100 %),
-// zoom in, fit | arrangement, line style, arrange again | expand all, collapse all. Every button is
+// zoom in, fit | arrangement, line style, all lines, arrange again | expand all, collapse all. Every button is
 // an icon with its name in a tooltip, which is also its accessible label. The two menus list each
 // choice with a line on what it does; the arrow keys, Enter and Esc work in them.
 
@@ -252,7 +252,11 @@ export component GraphToolbar inherits Rectangle {
     in property <bool> folding;
     in property <bool> can-expand;
     in property <bool> can-collapse;
+    // The graph can rest without its lines, and whether it draws them all now.
+    in property <bool> can-rest;
+    in property <bool> all-lines;
     in property <string> open-now;
+    callback set-all-lines(bool);
     callback toggle-key();
     callback zoom-by(float);
     callback fit();
@@ -359,6 +363,16 @@ export component GraphToolbar inherits Rectangle {
             ];
             picked(key) => {
                 root.set-lines(key);
+            }
+        }
+        if root.can-rest: ToolBtn {
+            icon: @image-url("../icons/eye.svg");
+            label: root.all-lines ? @tr("All lines are shown. Click to show only those of the node you point at")
+                : @tr("Show all lines at once");
+            checkable: true;
+            on: root.all-lines;
+            clicked => {
+                root.set-all-lines(!root.all-lines);
             }
         }
         if root.movable: ToolBtn {

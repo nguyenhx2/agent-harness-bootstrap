@@ -1,23 +1,27 @@
 //! The Flow arrangement: layered columns, ordered inside each column by barycentre sweeps, a
-//! column longer than `MAX_ROWS` wrapped into side-by-side lanes. Columns are placed by the width
+//! column longer than a lane wrapped into side-by-side lanes. Columns are placed by the width
 //! they actually need, so a column of wide boxes never lands on its neighbour (the 1.x lesson).
 
 use super::{GraphInput, Metrics};
 use std::collections::BTreeMap;
 
-/// Rows in one lane before a column wraps.
+/// Rows in one lane before a column wraps, while the canvas is not measured.
 pub const MAX_ROWS: usize = 18;
 /// Vertical gap between two nodes of a lane.
-pub const ROW_GAP: f64 = 8.0;
+pub const ROW_GAP: f64 = 4.0;
 /// Space between the lanes of one column.
 pub const LANE_GAP: f64 = 18.0;
 /// Space between two columns: room for the edges to bend.
-pub const COLUMN_GAP: f64 = 56.0;
+pub const COLUMN_GAP: f64 = 40.0;
 /// Barycentre sweeps (each one left to right, then right to left).
 const SWEEPS: usize = 4;
 
-/// The centre of every node.
-pub fn place(input: &GraphInput, widths: &[f32], m: &Metrics) -> Vec<(f64, f64)> {
+/// The centre of every node, at most `rows` of them in one lane (0: `MAX_ROWS`). Columns that are
+/// given have a heading each, so all their lanes start at the top under it; derived layers have
+/// none and are centred on each other.
+pub fn place(input: &GraphInput, widths: &[f32], m: &Metrics, rows: usize) -> Vec<(f64, f64)> {
+    let rows = if rows == 0 { MAX_ROWS } else { rows };
+    let titled = input.nodes.iter().any(|x| x.column.is_some());
     let n = input.nodes.len();
     let column = columns(input);
     // Columns in ascending order, each with its nodes in starting order.
@@ -39,7 +43,7 @@ pub fn place(input: &GraphInput, widths: &[f32], m: &Metrics) -> Vec<(f64, f64)>
     // Lanes and coordinates.
     let h = m.node_height as f64;
     let pitch = h + ROW_GAP;
-    let lanes_of = |len: usize| len.div_ceil(MAX_ROWS).max(1);
+    let lanes_of = |len: usize| len.div_ceil(rows).max(1);
     let tallest = order
         .iter()
         .map(|l| {
@@ -53,14 +57,15 @@ pub fn place(input: &GraphInput, widths: &[f32], m: &Metrics) -> Vec<(f64, f64)>
     let mut cursor = 0.0f64;
     for list in &order {
         let lanes = lanes_of(list.len());
-        let per = list.len().div_ceil(lanes);
+        // A heading reads down: fill the first lane, then the next.
+        let per = if titled { rows } else { list.len().div_ceil(lanes) };
         let w_max = list.iter().map(|&i| widths[i] as f64).fold(0.0, f64::max);
         let lane_w = w_max + LANE_GAP;
         for (k, &i) in list.iter().enumerate() {
             let lane = k / per;
             let row = k % per;
             let in_lane = per.min(list.len() - lane * per);
-            let top = (full - in_lane as f64 * pitch) / 2.0;
+            let top = if titled { 0.0 } else { (full - in_lane as f64 * pitch) / 2.0 };
             let cx = cursor + lane as f64 * lane_w + w_max / 2.0;
             let cy = top + row as f64 * pitch + h / 2.0;
             centres[i] = (cx, cy);

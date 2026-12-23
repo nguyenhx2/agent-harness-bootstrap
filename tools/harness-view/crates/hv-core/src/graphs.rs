@@ -204,7 +204,7 @@ fn edges_between(v: &Value, at: &BTreeMap<String, usize>, kind: &str) -> Vec<InE
     for e in v.get("edges").and_then(Value::as_array).into_iter().flatten() {
         let Some((from, to, _refs)) = edge_ends(e) else { continue };
         if let (Some(&a), Some(&b)) = (at.get(from), at.get(to)) {
-            out.push(InEdge { from: a, to: b, kind: kind.to_string(), off: false });
+            out.push(InEdge { from: a, to: b, kind: kind.to_string(), ..InEdge::default() });
         }
     }
     out

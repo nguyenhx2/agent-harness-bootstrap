@@ -5,8 +5,8 @@
 //! between the two ports. A line may pass behind other boxes, never over them: the canvas draws
 //! nodes last.
 
-use super::route::{P, anchor, arrow, bezier_at, cubic, f};
-use super::{EdgePath, NodeBox, round1};
+use super::route::{P, anchor, arrow, cubic, edge, f};
+use super::{EdgePath, NodeBox};
 use std::fmt::Write;
 
 /// How the lines are drawn.
@@ -140,32 +140,27 @@ impl Bands {
 /// lines of several nodes in one gap do not all share one trunk; `bands` is where it may run.
 pub fn line(a: &NodeBox, b: &NodeBox, style: LineStyle, lean: Lean, lane: f64, bands: &Bands) -> EdgePath {
     let mut d = String::new();
-    let mid = if style == LineStyle::Straight {
+    if style == LineStyle::Straight {
         let (ca, cb) = ((a.cx() as f64, a.cy() as f64), (b.cx() as f64, b.cy() as f64));
         let (s, e) = (anchor(ca, a, cb), anchor(cb, b, ca));
         let _ = write!(d, "M {} {} L {} {} ", f(s.0), f(s.1), f(e.0), f(e.1));
         arrow(&mut d, s, e);
-        ((s.0 + e.0) / 2.0, (s.1 + e.1) / 2.0)
+        return edge(d, s, e, e);
+    }
+    let (p, q) = ports(a, b, lean);
+    if style == LineStyle::Curved {
+        let far = ((q.x - p.x).abs() + (q.y - p.y).abs()) * 0.1;
+        let reach = |dx: f64, dy: f64| (((q.x - p.x) * dx + (q.y - p.y) * dy).abs() / 2.0).max(HANDLE + far);
+        let (k1, k2) = (reach(p.dx, p.dy), reach(q.dx, q.dy));
+        let c1 = (p.x + p.dx * k1, p.y + p.dy * k1);
+        let c2 = (q.x - q.dx * k2, q.y - q.dy * k2);
+        cubic(&mut d, p.at(), c1, c2, q.at());
     } else {
-        let (p, q) = ports(a, b, lean);
-        let from = (q.x - q.dx, q.y - q.dy);
-        if style == LineStyle::Curved {
-            let far = ((q.x - p.x).abs() + (q.y - p.y).abs()) * 0.1;
-            let reach = |dx: f64, dy: f64| (((q.x - p.x) * dx + (q.y - p.y) * dy).abs() / 2.0).max(HANDLE + far);
-            let (k1, k2) = (reach(p.dx, p.dy), reach(q.dx, q.dy));
-            let c1 = (p.x + p.dx * k1, p.y + p.dy * k1);
-            let c2 = (q.x - q.dx * k2, q.y - q.dy * k2);
-            cubic(&mut d, p.at(), c1, c2, q.at());
-            arrow(&mut d, from, q.at());
-            bezier_at(p.at(), c1, c2, q.at(), 0.5)
-        } else {
-            let pts = tidy(elbow(p, q, lane, bands));
-            polyline(&mut d, &pts, if style == LineStyle::Rounded { ROUND } else { 0.0 });
-            arrow(&mut d, from, q.at());
-            halfway(&pts)
-        }
-    };
-    EdgePath { d, label_x: round1(mid.0 as f32), label_y: round1(mid.1 as f32) }
+        let pts = tidy(elbow(p, q, lane, bands));
+        polyline(&mut d, &pts, if style == LineStyle::Rounded { ROUND } else { 0.0 });
+    }
+    arrow(&mut d, (q.x - q.dx, q.y - q.dy), q.at());
+    edge(d, p.at(), (p.x + p.dx, p.y + p.dy), q.at())
 }
 
 /// Right-angled corners from `p` to `q`, leaving and entering along their directions.
@@ -230,19 +225,4 @@ fn polyline(d: &mut String, pts: &[P], radius: f64) {
         }
         let _ = write!(d, "L {} {} ", f(c.0), f(c.1));
     }
-}
-
-/// The point half way along the line through `pts`.
-fn halfway(pts: &[P]) -> P {
-    let seg = |w: &[P]| (w[1].0 - w[0].0).abs() + (w[1].1 - w[0].1).abs();
-    let mut left = pts.windows(2).map(seg).sum::<f64>() / 2.0;
-    for w in pts.windows(2) {
-        let l = seg(w);
-        if l >= left && l > 0.0 {
-            let t = left / l;
-            return (w[0].0 + (w[1].0 - w[0].0) * t, w[0].1 + (w[1].1 - w[0].1) * t);
-        }
-        left -= l;
-    }
-    pts[pts.len() - 1]
 }

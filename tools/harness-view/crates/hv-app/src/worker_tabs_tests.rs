@@ -576,6 +576,7 @@ fn each_folder_keeps_its_page_its_view_and_the_font() {
     b.cmd(Some(one), Cmd::SetPage(PageId::Harness));
     let font = Metrics { cell: 9.0, upper: 10.0, wide: 15.0, ..Metrics::default() };
     b.cmd(Some(one), Cmd::Page(Msg::Harness(harness::Msg::Metrics(font))));
+    b.cmd(Some(one), Cmd::Page(Msg::Harness(harness::Msg::Narrow(true))));
     b.cmd(Some(one), Cmd::Page(Msg::Harness(harness::Msg::Select("agent:alpha-seat".into()))));
     let look = HarnessLook { canvas: Canvas { zoom: 2.0, pan_x: -40.0, pan_y: 7.0, touched: true, fitted: 5 }, key_open: true, pane_open: true, pane_w: 444.0 };
     b.cmd(Some(one), Cmd::Look { harness: look, maps: Canvas { zoom: 0.5, ..Canvas::default() } });
@@ -583,10 +584,14 @@ fn each_folder_keeps_its_page_its_view_and_the_font() {
     let l = b.last.take().unwrap();
     assert_eq!((l.page, l.harness, l.selected.as_str()), (PageId::Harness, HarnessLook::default(), ""));
     assert_eq!(b.ws(two).states.harness.metrics.cell, 9.0, "the page measures its font only once");
+    assert!(b.ws(two).states.harness.narrow, "the page says only once that the window is narrow");
     b.cmd(Some(two), Cmd::SetPage(PageId::Plan));
     b.cmd(None, Cmd::Activate(one));
     let l = b.last.take().unwrap();
     assert_eq!((l.page, l.harness, l.selected.as_str(), l.maps.zoom), (PageId::Harness, look, "agent:alpha-seat", 0.5));
+    // A wider window is one for the folders in the background too.
+    b.cmd(Some(one), Cmd::Page(Msg::Harness(harness::Msg::Narrow(false))));
+    assert!(!b.ws(two).states.harness.narrow);
     // The same folder asked for again is the tab it has.
     b.cmd(None, Cmd::Open(rb.join("docs").join("..")));
     b.until("beta is on screen", |b| b.shown == Some(two));
