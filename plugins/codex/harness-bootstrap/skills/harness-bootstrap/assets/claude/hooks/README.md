@@ -12,7 +12,7 @@ the gotchas: [`REFERENCE.md`](REFERENCE.md).
 | Hook | Ships | Blocks (B) or warns (W) on |
 |---|---|---|
 | `protect-secrets` | always | B: reading `.env*` (not `.env.example`), keys, secret dirs, a shell read of them, `{{DB_RESET_PATTERN}}` |
-| `protect-harness` | always | asks before an edit to `.claude/settings*.json` or `.claude/hooks/`; B: a shell write there |
+| `protect-harness` | always | asks before an edit to `.claude/settings*.json`, `.claude/hooks/` or the hooks `port.py` wrote for another tool; B: a shell write or a Codex patch there |
 | `guard-agent-spawn` | always | B: a seat outside the roster and allowlist, a model override, a write seat with no task or tier, repeated verification |
 | `guard-main-commit` | always | B: `git commit` or `push` on `{{DEFAULT_BRANCH}}` |
 | `check-commit-msg` | always | B: a subject outside Conventional Commits, an AI-attribution trailer |

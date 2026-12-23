@@ -141,8 +141,8 @@ flowchart TD
 - **Intake is short.** One pre-answered questionnaire, at most two `AskUserQuestion` calls, in the
   language the user writes in. Brownfield pre-fills every answer the code settles.
 - **Target tools are ranked evidence.** Only `.claude/settings.json` with hooks, `.cursor/`'s own
-  formats and `.codex/` config are Strong; `CLAUDE.md` and `.claude/agents/` are Weak, and
-  `AGENTS.md` alone proves nothing. The answer is stored as `target_cursor` / `target_codex`, so
+  formats, `.codex/` config, `.agents/` hooks or rules and `.opencode/` are Strong; `CLAUDE.md` and `.claude/agents/` are Weak, and
+  `AGENTS.md` alone proves nothing. The answer is stored as `target_*` flags, so
   `/harness-update` re-ports without asking again.
 
 ### 2b. Build: roster, scaffold, authoring
@@ -200,7 +200,7 @@ flowchart TD
 | Roster | The purpose sets the base. Code: one read-only `reviewer`; the orchestrator, `spec-guardian`, dev agents and other specialists are the opt-in team pack. Research, strategy, docs: two or three seats with a `checker`. Every seat gets explicit `model`, `effort`, `tools` and `maxTurns`. |
 | Skills | Runs only when the questionnaire asks. Each candidate's files are read; nothing installs without its own tick. `/skill-wire` maps a skill to a seat, `/new-skill` creates one when nothing fits. |
 | Dev OS | Windows gets `.ps1` hooks, macOS and Linux `.sh`. Exactly one of the `windows` / `posix` flags. |
-| `vars.json` | `vars` (names, commands, globs), `flags` and `modules` (one module `CLAUDE.md` each, 40 lines at most). Flags: the four `purpose_*`, then `ui`, `db`, `db_engineer`, `db_seeder`, `ai`, `audit`, `tdd`, `ddd`, `light`, `unit`, `e2e`, `tests`, `deploy_ask`, `long`, `team_pack`, `split_review`, `merge_gate`, `hooks_strict`, `terse`, `rtk`, `pr_cli`, `ci`, `ci_ts`, `ci_py`, `ci_go`, `ci_rust`, `ci_github`, `ci_gitlab`, `ci_deploy`, `target_cursor`, `target_codex`. |
+| `vars.json` | `vars` (names, commands, globs), `flags` and `modules` (one module `CLAUDE.md` each, 40 lines at most). Flags: the four `purpose_*`, then `ui`, `db`, `db_engineer`, `db_seeder`, `ai`, `audit`, `tdd`, `ddd`, `light`, `unit`, `e2e`, `tests`, `deploy_ask`, `long`, `team_pack`, `split_review`, `merge_gate`, `hooks_strict`, `terse`, `rtk`, `pr_cli`, `ci`, `ci_ts`, `ci_py`, `ci_go`, `ci_rust`, `ci_github`, `ci_gitlab`, `ci_deploy`, `target_cursor`, `target_codex`, `target_antigravity`, `target_opencode`. |
 | Judgment files | What no template can know: the roster and routing tables in `AGENTS.md`, each dev agent's scope, `tech-stack.md`, `coding-standards.md`, `git-workflow.md`, the real deny commands in `settings.json`, `.env.example`. |
 | Wiring | `master-plan.md` seeded (brownfield: Phase 1 from the analysis gap list), `AGENTS.md` as the entry point, `CLAUDE.md` as a thin `@AGENTS.md` import. |
 
@@ -255,7 +255,7 @@ Every check is a real command with its output shown; a check that was not run is
 | Hooks | Each fires on this machine with a sample payload: a block exits 2, a pass exits 0. |
 | Smoke test | One real task is registered, logged and resumed with `/task-resume`, and `board-check.py` exits 0. |
 | Maps | Run `/code-graph` on demand for module boundaries and `/docs-graph` on demand for orphan IDs. Setup checks IDs with `docs-graph.py --check` only for a spec workflow. `harness-view scan` writes the wiring graph that Harness View shows; no agent reads it. |
-| Port | Only for the recorded targets: `port.py --tool cursor`, `codex` or `all`. It prints what does not port. |
+| Port | Only for the recorded targets: `port.py --tool` with `cursor`, `codex`, `antigravity`, `opencode` or several. It prints what does not port. |
 
 Q12b defaults to No, including express intake. With `ci`, choose TypeScript/JavaScript, Python,
 Go or Rust presets plus secret scanning and SAST. Run locally with `/gates`, optionally also in

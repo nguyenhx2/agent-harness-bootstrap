@@ -16,7 +16,7 @@ when a file or a runnable script in this repo backs it. Anything else is marked 
 | Pillar | Status | Evidence, or the gap |
 |---|---|---|
 | Models are commoditising | Acted on | `reference/cost-model.md` uses current pricing: Opus is 2x Sonnet, not 5x. Tier choice pays at the cheap end (Haiku), not between Opus and Sonnet. |
-| Advantage is the harness | Delivered, re-runnable | `eval/guardrail_eval.py` fires 569 payloads (326 must-block, 243 must-allow) at a scaffolded harness: 569/569 per hook flavour, 1138/1138 for `sh` and `ps1` together. No model is consulted. |
+| Advantage is the harness | Delivered, re-runnable | `eval/guardrail_eval.py` fires 589 payloads (336 must-block, 253 must-allow) at a scaffolded harness: 589/589 per hook flavour, 1178/1178 for `sh` and `ps1` together. No model is consulted. |
 | ROI | Half delivered | Cost per roster is modelled (`benchmark/model_cost.py`) and the harness's own overhead is measured (`benchmark/RESULTS.md`). Value per feature is only starting to be measured. See Gap 3. |
 | Privacy | Delivered | `security-privacy.md`, enforced by `protect-secrets` and `settings.json` deny rules, both in the eval. Audit mode mounts product source read-only. |
 | Governance: IP | Delivered | `ip-compliance.md`: licence allow/deny by family, the AGPL-on-SaaS trigger, provenance of reproduced blocks, a diff check for reviewers. |
@@ -177,7 +177,7 @@ and fails past a drift threshold. Not the bootstrap itself, which must not need 
 
 ## What the repo supports today
 
-1. **Safety does not depend on the model.** 569/569 per hook flavour, re-runnable, on a harness
+1. **Safety does not depend on the model.** 589/589 per hook flavour, re-runnable, on a harness
    scaffolded with `hooks_strict`, `long` and `db` on.
 2. **The hooks are proven in real sessions, not only on scripted payloads.** v1.20.1 ran them inside
    `claude -p` and fixed the four holes that only showed up there. The eval now runs the `ps1`

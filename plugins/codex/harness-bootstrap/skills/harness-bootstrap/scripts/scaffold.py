@@ -147,9 +147,9 @@ def recover(target: Path) -> int:
 # The closed flag set. Keep in sync with assets/manifest.json's schema comment,
 # SKILL.md, and reference/intake.md - the auditors check all four agree.
 #
-# target_cursor / target_codex record which OTHER tools the harness must run in.
+# The target_* flags record which OTHER tools the harness must run in.
 # There is deliberately no target_claude: the harness is GENERATED for Claude Code
-# and the other two are ports of that output, so "Cursor only" is not a state this
+# and the others are ports of that output, so "Cursor only" is not a state this
 # scaffolder can produce. They gate nothing in the manifest on purpose - what they
 # buy is persistence. Intake used to ask which tools to port to and throw the
 # answer away, so /harness-update's re-port step had nothing to consult and had to
@@ -159,7 +159,7 @@ KNOWN_FLAGS = {
     "ui", "db", "db_engineer", "db_seeder", "ai", "audit", "tdd", "ddd",
     "light", "unit", "e2e", "tests", "deploy_ask", "long", "solo_review", "split_review", "team_pack",
     "windows", "posix", "terse", "rtk", "hooks_strict", "pr_cli", "target_cursor",
-    "target_codex", "purpose_code", "purpose_research", "purpose_strategy", "purpose_docs",
+    "target_codex", "target_antigravity", "target_opencode", "purpose_code", "purpose_research", "purpose_strategy", "purpose_docs",
     "merge_gate", "gh_sync", "gh_sync_ci", "mixed_os",
     "ci", "ci_github", "ci_gitlab", "ci_deploy", "ci_ts", "ci_py", "ci_go", "ci_rust",
 }

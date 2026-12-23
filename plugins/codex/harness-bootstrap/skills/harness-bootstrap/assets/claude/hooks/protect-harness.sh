@@ -5,17 +5,20 @@
 # Enforces: .claude/rules/agent-guardrails.md
 # Guards the files that enforce the harness itself: .claude/settings.json,
 # .claude/settings.local.json, and anything under .claude/hooks/ (a hook, the spawn allowlist,
-# the egress allowlist). Every other guard is only as strong as these files: an agent that turns
-# protect-secrets.sh into `exit 0`, or drops a line from permissions.deny, has switched the guard
-# off without anyone deciding to.
+# the egress allowlist), and what scripts/port.py writes so that another tool runs those hooks:
+# hooks.json and hooks/ under .codex/, .cursor/ and .agents/. Every other guard is only as strong as
+# these files: an agent that turns protect-secrets.sh into `exit 0`, or drops a line from
+# permissions.deny, has switched the guard off without anyone deciding to.
 #   - An Edit or Write there ASKS THE USER (permissionDecision "ask"). Changing them is real work -
 #     /harness-tune edits the deny list and the spawn allowlist - so a person decides.
 #   - A shell command that WRITES there is BLOCKED (exit 2). Nothing in the harness edits these
 #     files through the shell, and a shell write is how a change would slip past the edit prompt:
 #     verified live, an "ask" is waved through in bypassPermissions mode, an exit 2 is not.
 # A deliberate switch-off has its own recorded path, /harness-toggle, which runs a script and
-# never meets this hook. Shell writes are matched best-effort: the path together with a writing
-# verb or a redirect. A command that only reads them (cat, git diff) passes.
+# never meets this hook, and neither does a run of port.py. A Codex patch (apply_patch) is BLOCKED
+# too: Codex does not support "ask" and would carry on with the edit. Shell writes are matched
+# best-effort: the path together with a writing verb or a redirect. A command that only reads them
+# (cat, git diff) passes.
 #
 # PARITY CONTRACT: protect-harness.sh and protect-harness.ps1 must stay behaviorally EQUIVALENT.
 #
@@ -196,17 +199,35 @@ fast_object() {
   return $rc
 }
 
+# patch_paths TEXT -> PP: every path a Codex patch names. Codex edits files through apply_patch and
+# sends the patch as tool_input.command; its parser reads a path only from these four headers, and
+# a content line starts with a space, + or -. A context line that quotes a header counts too: that
+# can only refuse more. Copied verbatim into protect-adr.sh and protect-harness.sh.
+patch_paths() {
+  local line re='^[^+*-]*\*\*\* (Add File|Delete File|Update File|Move to): (.+)$'
+  PP=()
+  while IFS= read -r line; do
+    [[ $line =~ $re ]] || continue
+    line=${BASH_REMATCH[2]}
+    PP+=("${line%"${line##*[![:space:]]}"}")
+  done <<< "$1"
+}
+
 read_payload
 [[ $payload == *[![:space:]]* ]] || fail_closed empty
 # Case-insensitive throughout, as PowerShell -match is: on Windows and macOS `.Claude/Settings.json`
 # is the same file, and PowerShell reads `set-content` as Set-Content.
 shopt -s nocasematch
-# Every ask below needs `.claude/settings` or `.claude/hooks` in the payload, in either slash.
+# Every ask or block below needs one of these names in the payload, in either slash, or a patch,
+# whose paths are relative to cwd.
 case $payload in
   *.claude/settings*|*.claude/hooks*|*'.claude\\settings'*|*'.claude\\hooks'*) ;;
+  *.codex/hooks*|*.cursor/hooks*|*.agents/hooks*) ;;
+  *'.codex\\hooks'*|*'.cursor\\hooks'*|*'.agents\\hooks'*) ;;
+  *'*** Begin Patch'*|*'"apply_patch"'*) ;;
   *) fast_object && exit 0 ;;
 esac
-json_fields tool_input.file_path tool_input.notebook_path tool_input.command
+json_fields tool_input.file_path tool_input.notebook_path tool_input.command tool_name cwd
 [ "$JF_OK" = 1 ] || fail_closed
 path="${JF[0]:-${JF[1]}}"
 cmd="${JF[2]}"
@@ -220,23 +241,37 @@ ask() {
   exit 0
 }
 
-protected_re='(^|/)\.claude/(settings(\.local)?\.json$|hooks/)'
+protected_re='(^|/)(\.claude/(settings(\.local)?\.json$|hooks/)|\.(codex|cursor|agents)/hooks(\.json$|/))'
 if [ -n "$path" ]; then
   norm=${path//\\//}
   if [[ $norm =~ $protected_re ]]; then
-    ask "protect-harness: $norm enforces the harness. An agent edit here can switch a guard off, so a person decides. To disable a control on purpose, use /harness-toggle instead."
+    ask "protect-harness: $norm enforces the harness. An agent edit here can switch a guard off, so a person decides. To disable a control on purpose, use /harness-toggle instead; a file port.py wrote is refreshed by running port.py."
   fi
 fi
 
+named_re='\.claude/(settings(\.local)?\.json|hooks/)|\.(codex|cursor|agents)/hooks(\.json|/)'
 if [ -n "$cmd" ]; then
+  if [[ ${JF[3]} == apply_patch || $cmd == *'*** Begin Patch'* ]]; then
+    patch_paths "$cmd"
+    for p in "${PP[@]}"; do
+      p=${p//\\//}
+      case $p in /*|[A-Za-z]:/*) ;; *) p="${JF[4]//\\//}/$p" ;; esac
+      if [[ $p =~ $named_re ]]; then
+        echo "BLOCKED by protect-harness: this patch changes $p, which enforces the harness. Ask the user to make that change." >&2
+        exit 2
+      fi
+    done
+    # The rest of a patch is file content, not a command.
+    [[ ${JF[3]} == apply_patch ]] && exit 0
+  fi
   c=${cmd//\\//}
-  if [[ $c =~ \.claude/(settings(\.local)?\.json|hooks/) ]]; then
+  if [[ $c =~ $named_re ]]; then
     # The interpreter in any form the scaffolder renders it as: python, python3, python3.N, or the Windows py
     # launcher with its version switch (py -3, py -3.N). A bare `py` is left out: it would match
     # the extension of a .py file named beside a hook path.
     write_re='(>|(^|[^a-zA-Z0-9_-])(sed[[:space:]]+-i|tee|cp|mv|rm|truncate|chmod|ln|install|dd|perl|python(3(\.[0-9]+)?)?|py[[:space:]]+-3(\.[0-9]+)?|node|ruby|Set-Content|Add-Content|Out-File|Remove-Item|Move-Item|Copy-Item|New-Item|ri|del|move|copy)([^a-zA-Z0-9_-]|$))'
     if [[ $c =~ $write_re ]]; then
-      echo "BLOCKED by protect-harness: this command writes to a file that enforces the harness (.claude/settings or .claude/hooks). Change it with the Edit tool, which asks the user, or switch a control off on purpose with /harness-toggle." >&2
+      echo "BLOCKED by protect-harness: this command writes to a file that enforces the harness (.claude/settings, or hooks under .claude, .codex, .cursor or .agents). Change it with the Edit tool, which asks the user, or switch a control off on purpose with /harness-toggle." >&2
       exit 2
     fi
   fi

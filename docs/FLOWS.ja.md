@@ -137,8 +137,8 @@ flowchart TD
 - **インテークは短く。** 事前回答済みの質問票 1 つ、`AskUserQuestion` は最大 2 回、利用者が書いた言語で聞きます。
   brownfield では、コードで決まる回答をすべて事前に埋めます。
 - **対象ツールは証拠の強さで判断します。** Strong は、フックを持つ `.claude/settings.json`、`.cursor/` 独自の形式、
-  `.codex/` の設定だけです。`CLAUDE.md` と `.claude/agents/` は Weak、`AGENTS.md` だけでは何も証明しません。
-  回答は `target_cursor` / `target_codex` として保存され、`/harness-update` は聞き直さずに移植します。
+  `.codex/` の設定、`.agents/` のフックかルール、`.opencode/` だけです。`CLAUDE.md` と `.claude/agents/` は Weak、`AGENTS.md` だけでは何も証明しません。
+  回答は `target_*` フラグとして保存され、`/harness-update` は聞き直さずに移植します。
 
 ### 2b. 作る: 編成、スキャフォールド、記述
 
@@ -195,7 +195,7 @@ flowchart TD
 | 編成 | 目的が土台を決めます。コード: 読み取り専用の `reviewer` 1 席。オーケストレーター、`spec-guardian`、開発エージェントなどの専門席はオプトインのチームパック。リサーチ、戦略、ドキュメント: `checker` を含む 2 から 3 席。すべての席に `model`、`effort`、`tools`、`maxTurns` を明示します。 |
 | スキル | 質問票で希望したときだけ。候補ごとにファイルを読み、個別のチェックなしには何も入れません。`/skill-wire` がスキルを席に割り当て、合うものがなければ `/new-skill` で作ります。 |
 | 開発 OS | Windows は `.ps1` のフック、macOS と Linux は `.sh`。`windows` / `posix` のどちらか 1 つだけを立てます。 |
-| `vars.json` | `vars` (名前、コマンド、glob)、`flags`、`modules` (各モジュールに 40 行以内の `CLAUDE.md`)。フラグ: 4 つの `purpose_*`、続いて `ui`、`db`、`db_engineer`、`db_seeder`、`ai`、`audit`、`tdd`、`ddd`、`light`、`unit`、`e2e`、`tests`、`deploy_ask`、`long`、`team_pack`、`split_review`、`merge_gate`、`hooks_strict`、`terse`、`rtk`、`pr_cli`、`target_cursor`、`target_codex`。 |
+| `vars.json` | `vars` (名前、コマンド、glob)、`flags`、`modules` (各モジュールに 40 行以内の `CLAUDE.md`)。フラグ: 4 つの `purpose_*`、続いて `ui`、`db`、`db_engineer`、`db_seeder`、`ai`、`audit`、`tdd`、`ddd`、`light`、`unit`、`e2e`、`tests`、`deploy_ask`、`long`、`team_pack`、`split_review`、`merge_gate`、`hooks_strict`、`terse`、`rtk`、`pr_cli`、`target_cursor`、`target_codex`、`target_antigravity`、`target_opencode`。 |
 | 判断が要るファイル | テンプレートでは分からないもの: `AGENTS.md` の編成表とルーティング表、各開発エージェントの範囲、`tech-stack.md`、`coding-standards.md`、`git-workflow.md`、`settings.json` の実際の deny コマンド、`.env.example`。 |
 | 配線 | `master-plan.md` の種まき (brownfield では分析のギャップ一覧から Phase 1)、入口としての `AGENTS.md`、薄い `@AGENTS.md` インポートとしての `CLAUDE.md`。 |
 

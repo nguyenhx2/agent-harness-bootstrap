@@ -409,8 +409,8 @@
           ],
           "loss": {
             "id": "guards-codex",
-            "text": "The porter registers the guards that read a shell command. For file edits it registers only the guard for secrets, which reads the whole patch as text: an edit of a .env file is refused, and so is a patch that only mentions one, while an edit of an accepted decision record or of a guard is not stopped. The other hooks are not carried over.",
-            "text_ja": "移植スクリプトが登録するのは、シェルコマンドを読むガードです。ファイル編集に対しては機密情報のガードだけを登録し、このガードはパッチ全体を文字列として読みます。.env ファイルの編集は拒否され、.env に触れているだけのパッチも拒否されますが、承認済みの決定記録やガード自体の編集は止まりません。その他のフックは引き継がれません。"
+            "text": "The porter registers the guards that read a shell command. For file edits it registers three guards: a patch that changes an accepted decision record or a guard is refused, and so is one that names a .env file, even if it only mentions it. The other hooks are not carried over.",
+            "text_ja": "移植スクリプトが登録するのは、シェルコマンドを読むガードです。ファイル編集に対しては 3 つのガードを登録します。承認済みの決定記録やガード自体を変更するパッチと、.env ファイルの名前を含むパッチは拒否されます。.env に触れているだけのパッチも拒否されます。その他のフックは引き継がれません。"
           },
           "part": "guards",
           "source": {

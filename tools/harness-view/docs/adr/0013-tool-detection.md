@@ -72,8 +72,11 @@ is offered in 2.1 as partly supported, with "nothing blocks a call" said plainly
     answers "deny" on every failure, and the registered command does when there is no Python. Codex and
     Cursor block on their own terms; what still gets through is in the table's limits.
 
-Not done, and named in the table or in `docs/tools/`: the ported guard files are not protected by
-`protect-harness`; a Codex patch is searched for `.env` names only; Cursor may run the guards of
+13. **The ported guard files are guarded.** `protect-harness` covers `hooks.json` and `hooks/` under
+    `.codex/`, `.cursor/` and `.agents/`. For Codex, `protect-harness` and `protect-adr` read every
+    file header of a patch. The format comes from Codex's published parser, not from its hooks page.
+
+Not done, and named in the table or in `docs/tools/`: Cursor may run the guards of
 `.claude/settings.json` beside the ported ones, so a call is checked twice (any `deny` wins, says its
 page).
 

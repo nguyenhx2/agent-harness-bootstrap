@@ -39,26 +39,41 @@ if ($payload -isnot [System.Management.Automation.PSCustomObject] -or -not $raw.
     Stop-Unreadable 'the hook payload is not a JSON object'
 }
 
-$path = $payload.tool_input.file_path
-if (-not $path) { exit 0 }
+# Get-PatchPaths: every path a Codex patch names. See patch_paths in the .sh twin.
+function Get-PatchPaths([string]$text) {
+    foreach ($line in $text -split "`n") {
+        if ($line -match '^[^+*-]*\*\*\* (Add File|Delete File|Update File|Move to): (.+)$') { $Matches[2].Trim() }
+    }
+}
+
+# An edit names one path. A Codex patch names every file it touches, inside its text.
+$cmd = [string]$payload.tool_input.command
+if ($payload.tool_name -eq 'apply_patch' -or $cmd.Contains('*** Begin Patch')) {
+    $paths = @(Get-PatchPaths $cmd)
+} else {
+    $paths = @($payload.tool_input.file_path)
+}
 
 # Resolve against the payload's cwd so a relative file_path is checked against the right file.
 $base = if ($payload.cwd) { $payload.cwd } else { (Get-Location).Path }
-try {
-    $abs = if ([System.IO.Path]::IsPathRooted($path)) { $path } else { Join-Path $base $path }
-    $abs = [System.IO.Path]::GetFullPath($abs)
-} catch {
-    $abs = $path
-}
+foreach ($path in $paths) {
+    if (-not $path) { continue }
+    try {
+        $abs = if ([System.IO.Path]::IsPathRooted($path)) { $path } else { Join-Path $base $path }
+        $abs = [System.IO.Path]::GetFullPath($abs)
+    } catch {
+        $abs = $path
+    }
 
-$norm = $abs -replace '\\', '/'
-if ($norm -notmatch 'docs/architecture/decisions/ADR-\d+[^/]*\.md$') { exit 0 }
+    $norm = $abs -replace '\\', '/'
+    if ($norm -notmatch 'docs/architecture/decisions/ADR-\d+[^/]*\.md$') { continue }
 
-if (Test-Path -LiteralPath $abs) {
-    $head = Get-Content -LiteralPath $abs -TotalCount 10 -ErrorAction SilentlyContinue
-    if ($head -match '^status:\s*Accepted') {
-        [Console]::Error.WriteLine("BLOCKED: this ADR has status Accepted and is immutable. Create a new ADR with /new-adr and mark the old one 'Superseded by ADR-NNN' (only the status line may change).")
-        exit 2
+    if (Test-Path -LiteralPath $abs) {
+        $head = Get-Content -LiteralPath $abs -TotalCount 10 -ErrorAction SilentlyContinue
+        if ($head -match '^status:\s*Accepted') {
+            [Console]::Error.WriteLine("BLOCKED: this ADR has status Accepted and is immutable. Create a new ADR with /new-adr and mark the old one 'Superseded by ADR-NNN' (only the status line may change).")
+            exit 2
+        }
     }
 }
 exit 0
