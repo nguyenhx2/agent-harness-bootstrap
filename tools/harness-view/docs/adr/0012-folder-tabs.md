@@ -49,6 +49,11 @@ them up: text confirmed for one must never be written into another.
    an older version opens the same folder; it drops the list when it saves. A folder that is gone
    comes back as a tab that says why, with a way to try again and to close it.
 
+10. **A comparison belongs to the app.** The Compare page reads both of its folders itself, on
+    threads of their own (`jobs/compare.rs`), whether they have a tab or not: a tab in the background
+    may be old, and it may be let go while the page is open. It keeps what it needs of them (a
+    `HarnessDigest`), not their snapshots, and says when a folder changed or went away.
+
 ## Consequences
 
 - A page's code does not know about tabs: `ctx.send` stamps the tab, and `build` gets its own

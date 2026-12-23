@@ -7,7 +7,7 @@ use crate::jobs;
 use hv_core::activity;
 use hv_core::ops::{self, Catalog};
 use hv_core::testkit::Sandbox;
-use hv_core::view::{editors, operations};
+use hv_core::view::{compare, editors, operations};
 use std::collections::BTreeMap;
 use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
@@ -665,6 +665,38 @@ fn a_draft_behind_another_editor_counts() {
     b.editors(one, editors::Msg::Discard);
     b.open_read(&rb);
     assert!(!b.tab(one).draft);
+}
+
+#[test]
+fn a_difference_is_shown_in_its_own_folder_and_any_tab_can_be_compared() {
+    let sb = Sandbox::new();
+    let mut b = Bench::new();
+    let (ra, rb) = (folder(&sb, &mut b, "alpha"), folder(&sb, &mut b, "beta"));
+    let one = b.open_read(&ra);
+    let two = b.open_read(&rb);
+    b.cmd(Some(two), Cmd::SetPage(PageId::Compare));
+    // "Compare with..." on the tab in the background takes that folder, on the page on screen.
+    b.cmd(Some(one), Cmd::Page(Msg::Compare(compare::Msg::With)));
+    let Some(Built::Compare(v)) = b.page.first() else { panic!("the page was not drawn") };
+    assert!(v.a.path.ends_with("alpha") && v.b.path.ends_with("beta"), "{} and {}", v.a.path, v.b.path);
+
+    let show = |root: &Path, name: &str| Cmd::Show { root: root.to_path_buf(), node: format!("agent:{name}-seat") };
+    b.cmd(None, show(&ra, "alpha"));
+    b.until("alpha comes on screen", |b| b.shown == Some(one));
+    let a = b.last.take().unwrap();
+    assert_eq!((a.page, a.selected.as_str(), a.node.as_str()), (PageId::Harness, "agent:alpha-seat", "agent:alpha-seat"));
+    assert!(a.harness.pane_open && b.on_screen("alpha-seat"));
+    // The folder that is on screen already leaves the Compare page too.
+    b.cmd(Some(one), Cmd::SetPage(PageId::Compare));
+    b.cmd(None, show(&ra, "alpha"));
+    b.until("the graph comes on screen", |b| b.last.is_some());
+    assert_eq!((b.shown, b.last.take().unwrap().page, b.ws(one).page), (Some(one), PageId::Harness, PageId::Harness));
+    // An open editor keeps its folder on screen, and its page.
+    let node = instruction_node(&b, one);
+    b.editors(one, editors::Msg::OpenInstruction(node));
+    b.cmd(None, show(&rb, "beta"));
+    b.until("beta is looked at", |b| b.refused > 0);
+    assert_eq!(b.shown, Some(one));
 }
 
 #[test]

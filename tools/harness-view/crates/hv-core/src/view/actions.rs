@@ -34,6 +34,7 @@ pub enum Act {
     CloseRight,
     ReopenFolder,
     Terminal,
+    CompareWith,
     // The app.
     Settings,
     // Things of a folder.
@@ -125,7 +126,7 @@ impl Keys {
 }
 
 impl Act {
-    pub const ALL: [Act; 39] = [
+    pub const ALL: [Act; 40] = [
         Act::OpenFolder,
         Act::ShowFolder,
         Act::Reload,
@@ -138,6 +139,7 @@ impl Act {
         Act::CloseRight,
         Act::ReopenFolder,
         Act::Terminal,
+        Act::CompareWith,
         Act::Settings,
         Act::Details,
         Act::OpenGroup,
@@ -182,6 +184,7 @@ impl Act {
             Act::CloseRight => "close-right",
             Act::ReopenFolder => "reopen-folder",
             Act::Terminal => "terminal",
+            Act::CompareWith => "compare-with",
             Act::Settings => "settings",
             Act::Details => "details",
             Act::OpenGroup => "open-group",
@@ -233,6 +236,7 @@ impl Act {
             Act::CloseRight => (tr("Close those to the right"), "", None),
             Act::ReopenFolder => (tr("Reopen the folder closed last"), "arrow-uturn-left", shift('t')),
             Act::Terminal => (tr("Open a terminal here"), "command-line", None),
+            Act::CompareWith => (tr("Compare with another folder"), "view-columns", None),
             Act::Settings => (tr("Settings"), "cog-6-tooth", ctrl(',')),
             Act::Details => (tr("Show the details"), "information-circle", None),
             Act::OpenGroup => (tr("Open this group"), "chevron-double-down", None),
@@ -480,6 +484,7 @@ fn tab(id: TabId, f: &Facts) -> Vec<Entry> {
     let gone = || tr("The folder is not there.");
     out.push(Entry::new(Act::Reveal, &t.path).unless(t.missing, gone));
     out.push(Entry::new(Act::Terminal, &t.path).unless(t.missing, gone));
+    out.push(Entry::new(Act::CompareWith, &me).unless(t.missing, gone));
     if f.tabs.len() > 1 {
         out.push(Entry::new(Act::MoveLeft, &me).first().unless(at == 0, || tr("It is the first one.")));
         out.push(Entry::new(Act::MoveRight, &me).unless(last, || tr("It is the last one.")));

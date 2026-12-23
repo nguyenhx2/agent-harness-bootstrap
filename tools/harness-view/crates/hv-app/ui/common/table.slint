@@ -27,7 +27,7 @@ export struct TableColumn {
     // A mark before the text by the line's tone, the text in the usual colour: "severity" (the
     // tone is a severity), "board" (a task state), "state" (a key of Theme.status-color).
     mark: string,
-    // Elided when the columns do not fit; at most two of a table.
+    // Elided when the columns do not fit; at most three of a table.
     gives: bool,
     // Not shown while the table is narrower than this.
     hide-below: length,
@@ -251,23 +251,34 @@ export component DataTable inherits Rectangle {
     pure function need(i: int) -> length {
         return i == 0 ? need-0 : i == 1 ? need-1 : i == 2 ? need-2 : i == 3 ? need-3 : i == 4 ? need-4 : i == 5 ? need-5 : 0px;
     }
-    // The columns that give way: `giver` and `giver-2`, -1 for none.
+    // The columns that give way: `giver`, `giver-2` and `giver-3`, -1 for none.
     pure function gives(i: int) -> bool {
         return i < columns.length && columns[i].gives && !hidden(i);
     }
     property <int> giver: gives(0) ? 0 : gives(1) ? 1 : gives(2) ? 2 : gives(3) ? 3 : gives(4) ? 4 : gives(5) ? 5 : 0;
     property <int> giver-2: giver < 1 && gives(1) ? 1 : giver < 2 && gives(2) ? 2 : giver < 3 && gives(3) ? 3 : giver < 4 && gives(4) ? 4 : giver < 5 && gives(5) ? 5 : -1;
+    property <int> giver-3: giver-2 < 0 ? -1 : giver-2 < 2 && gives(2) ? 2 : giver-2 < 3 && gives(3) ? 3 : giver-2 < 4 && gives(4) ? 4 : giver-2 < 5 && gives(5) ? 5 : -1;
     // The ticks before the columns and the button after them.
     property <length> lead: pickable ? Theme.space-3 + 18px : 0px;
     property <bool> action-short: root.width < 560px;
     property <length> tail: action == "" ? 0px : action-short ? 32px + Theme.space-1 : act-text.preferred-width + 16px + 3 * Theme.space-2 + Theme.space-1;
     property <length> room: root.width - lead - tail;
-    property <length> give: room - (need-0 + need-1 + need-2 + need-3 + need-4 + need-5) + need(giver) + (giver-2 < 0 ? 0px : need(giver-2));
+    property <length> give: room - (need-0 + need-1 + need-2 + need-3 + need-4 + need-5) + need(giver) + (giver-2 < 0 ? 0px : need(giver-2)) + (giver-3 < 0 ? 0px : need(giver-3));
     // The first may keep the larger part, and no less than it needs when the other leaves it. The
     // other keeps the room of a short word, so a status is whole beside a long title.
     property <length> give-1: giver-2 < 0 ? min(need(giver), max(72px, give)) : min(need(giver), max(72px, max(give - need(giver-2), min(give * 0.7, give - 112px))));
+    // Three share alike, and what one does not need goes to the others.
+    pure function fair(mine: length, x: length, y: length) -> length {
+        return mine <= give / 3 ? mine
+            : x <= give / 3 && y <= give / 3 ? min(mine, give - x - y)
+            : x <= give / 3 ? min(mine, max((give - x) / 2, give - x - y))
+            : y <= give / 3 ? min(mine, max((give - y) / 2, give - x - y))
+            : give / 3;
+    }
     pure function width-of(i: int) -> length {
-        return i == giver ? give-1 : i == giver-2 ? min(need(i), max(72px, give - give-1)) : need(i);
+        return giver-3 >= 0 && (i == giver || i == giver-2 || i == giver-3)
+            ? min(need(i), max(72px, fair(need(i), need(i == giver ? giver-2 : giver), need(i == giver-3 ? giver-2 : giver-3))))
+            : i == giver ? give-1 : i == giver-2 ? min(need(i), max(72px, give - give-1)) : need(i);
     }
     property <length> w0: width-of(0);
     property <length> w1: width-of(1);

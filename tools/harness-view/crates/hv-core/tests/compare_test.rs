@@ -3,9 +3,8 @@
 
 use hv_core::compare::{diff, filter, sort, to_json, to_text, Comparison, Domain, Filter, Property, Row, Side, SortKey, State, Value};
 use hv_core::testkit::Sandbox;
-use hv_core::view::compare as page;
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Instant;
 
 fn write(root: &Path, rel: &str, text: &str) {
@@ -71,7 +70,7 @@ fn two_different_harnesses_give_every_kind_of_row() {
     assert_eq!((c.summary.score_a, c.summary.score_b), (Some(97), Some(99)));
     assert_eq!(c.summary.score_difference, Some(2));
     assert_eq!(row(&c, Domain::Seats, "agent:app-dev", None).state, State::OnlyA);
-    assert_eq!(row(&c, Domain::Seats, "agent:app-dev", None).a, text("sonnet, medium, 6 tools"));
+    assert_eq!(row(&c, Domain::Seats, "agent:app-dev", None).a.as_ref().map(ToString::to_string).as_deref(), Some("sonnet, medium, 6 tools"));
     assert_eq!(row(&c, Domain::Seats, "agent:editor", None).state, State::OnlyB);
     assert_eq!(row(&c, Domain::Rules, "rule:agent-guardrails", Some(Property::Loads)).state, State::Identical);
     assert_eq!(row(&c, Domain::Skills, "skill:citation-style", None).state, State::OnlyB);
@@ -341,31 +340,6 @@ fn the_output_is_the_same_bytes_and_no_control_character_reaches_the_terminal() 
     let j = to_json(&a, &b, &c);
     assert_eq!(j["domains"]["seats"]["changed"], 1);
     assert_eq!(j["rows"].as_array().unwrap().len(), c.rows.len());
-}
-
-#[test]
-fn the_page_shows_a_section_and_ignores_a_late_digest() {
-    let sb = Sandbox::new();
-    let (a, b) = (sb.repo("fixture"), sb.repo("kit-fixture"));
-    let load = |p: &PathBuf| page::Msg::Loaded(p.clone(), Box::new(Side::scan(p)));
-    let mut s = page::State::default();
-    page::update(&mut s, page::Msg::Choose(page::Which::A, a.clone()));
-    page::update(&mut s, page::Msg::Choose(page::Which::B, sb.dir.join("other")));
-    page::update(&mut s, page::Msg::Choose(page::Which::B, b.clone()));
-    page::update(&mut s, page::Msg::Loaded(sb.dir.join("other"), Box::new(Side::Missing)));
-    page::update(&mut s, load(&a));
-    let v = page::build(&s);
-    assert_eq!((v.a.status, v.b.status), (page::SourceStatus::Ready, page::SourceStatus::Loading));
-    assert!(v.rows.is_empty());
-    page::update(&mut s, load(&b));
-    page::update(&mut s, page::Msg::Section(Some(Domain::Seats)));
-    let v = page::build(&s);
-    assert_eq!((v.a.score, v.b.score, v.score_difference), (Some(97), Some(99), Some(2)));
-    assert!(!v.rows.is_empty() && v.rows.len() < v.total_rows);
-    assert!(v.rows.iter().all(|r| r.domain == Domain::Seats && r.state != State::Identical));
-    assert_eq!(v.rows[0].node_a, "agent:app-dev");
-    page::update(&mut s, page::Msg::Swap);
-    assert_eq!(page::build(&s).score_difference, Some(-2));
 }
 
 /// About 200 nodes on each side. The time is printed; the bound is wide enough for a loaded CI
