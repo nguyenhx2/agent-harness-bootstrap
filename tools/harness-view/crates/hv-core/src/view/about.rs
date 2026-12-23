@@ -167,6 +167,11 @@ fn credits() -> Vec<Credit> {
         Credit { name: "Slint".into(), licence: "GPL-3.0-only".into(), text: tr("The toolkit the window is drawn with.") },
         Credit { name: "Heroicons".into(), licence: "MIT".into(), text: tr("The interface icons, by Tailwind Labs.") },
         Credit {
+            name: tr("Tool logos"),
+            licence: "CC0-1.0, PD-textlogo".into(),
+            text: tr("The logos of the AI tools, from gilbarbara/logos and Wikimedia Commons, drawn as published."),
+        },
+        Credit {
             name: "lobe-icons".into(),
             licence: "MIT".into(),
             text: tr("The provider icons, by LobeHub. The marks are trademarks of their owners, who do not endorse this app."),

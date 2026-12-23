@@ -18,6 +18,7 @@ import { SettingsCard, AboutCard, FeatureRow, UpdateNotesView } from "common/car
 import { FitComboBox, LangPicker } from "common/combo.slint";
 import { NavItem } from "common/nav.slint";
 import { ProviderIcon } from "common/provider.slint";
+import { ToolLogo, ToolTrademarks } from "common/toollogo.slint";
 import { Field } from "common/field.slint";
 import { MetaDialog, DialogBody, DialogPinned, DialogFoot } from "common/dialog.slint";
 import { PageHeader, SectionTitle } from "common/page.slint";
@@ -189,6 +190,18 @@ component Navigation inherits Part {
     UpdateNotesView { notes: [{ heading: "2.1.0", text: "Folder tabs, one table for every list." }, { heading: "2.0.2", text: "Hooks start from the root." }]; }
 }
 
+component Logos inherits Part {
+    title: "Tool logos";
+    property <[string]> tools: ["claude-code", "codex", "antigravity", "opencode", "cursor", "copilot", "gemini-cli", "devin", "a tool with no drawing"];
+    for s in [16px, 24px, 48px]: Wrap {
+        for t in root.tools: ToolLogo { tool: t; size: s; }
+    }
+    for s in [16px, 24px, 48px]: Wrap {
+        for t in ["antigravity", "opencode", "cursor", "copilot"]: ToolLogo { tool: t; size: s; full: true; }
+    }
+    ToolTrademarks { }
+}
+
 component DialogCase inherits Part {
     title: "Dialogs";
     in property <bool> asking;
@@ -277,7 +290,7 @@ export component GalleryWindow inherits Window {
     // "light", "dark" or "" (as the system).
     in property <string> theme;
     in property <string> ui-font;
-    // One part alone: "buttons", "chips", "bars", "forms", "nav", "tables", "dialog" or "asking"; "" shows all but
+    // One part alone: "buttons", "chips", "bars", "forms", "nav", "logos", "tables", "dialog" or "asking"; "" shows all but
     // the dialogs, which take the focus and scroll the page to themselves.
     in property <string> only;
     in property <TableData> grouped;
@@ -320,6 +333,7 @@ export component GalleryWindow inherits Window {
             if root.only == "" || root.only == "bars": Bars { }
             if root.only == "" || root.only == "forms": Forms { }
             if root.only == "" || root.only == "nav": Navigation { }
+            if root.only == "" || root.only == "logos": Logos { }
             if root.only == "dialog" || root.only == "asking": DialogCase { asking: root.only == "asking"; }
             if root.only == "" || root.only == "tables": Tables {
                 grouped: root.grouped;

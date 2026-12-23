@@ -356,7 +356,7 @@ msgstr "AGENTS.md などの指示ファイル。毎回セッションの開始�
 msgid "An operation"
 msgstr "操作"
 
-#: crates/hv-core/src/view/about.rs:249
+#: crates/hv-core/src/view/about.rs:254
 msgid "An operation is running. Install when it has finished."
 msgstr "操作の実行中です。終わってからインストールしてください。"
 
@@ -520,7 +520,7 @@ msgstr "両方のフォルダーで同じです。"
 msgid "Bring the harness to the skill's current version; conflicts need a person's judgment."
 msgstr "ハーネスをスキルの現在のバージョンに合わせます。競合の解消には人の判断が必要です。"
 
-#: crates/hv-app/ui/pages/about.slint:175
+#: crates/hv-app/ui/pages/about.slint:176
 msgid "Built for"
 msgstr "ビルド対象"
 
@@ -620,7 +620,7 @@ msgstr "ツール {} ({}) を変更します。"
 msgid "Check for updates"
 msgstr "更新を確認"
 
-#: crates/hv-app/ui/pages/about.slint:124
+#: crates/hv-app/ui/pages/about.slint:125
 msgid "Check now"
 msgstr "今すぐ確認"
 
@@ -644,7 +644,7 @@ msgstr "仕様をチェック"
 msgid "Check the task board"
 msgstr "タスクボードをチェック"
 
-#: crates/hv-core/src/view/about.rs:233
+#: crates/hv-core/src/view/about.rs:238
 msgid "Checking for updates..."
 msgstr "更新を確認しています..."
 
@@ -703,6 +703,10 @@ msgstr "Claude Code のトランスクリプト形式は公開されていませ
 #: crates/hv-core/src/view/about.rs:165
 msgid "Claude Session Keeper, by the same owner: the update, activity and interface parts are adapted from it."
 msgstr "同じ作者による Claude Session Keeper。更新、アクティビティ、画面の各部分はここから取り入れています。"
+
+#: crates/hv-app/ui/common/toollogo.slint:108
+msgid "Claude and Claude Code are trademarks of Anthropic, PBC. Codex and OpenAI are trademarks of OpenAI. Antigravity and Gemini are trademarks of Google LLC. OpenCode is a trademark of Anomaly. Cursor is a trademark of Anysphere, Inc. GitHub Copilot is a trademark of GitHub, Inc. Windsurf and Devin are trademarks of their owner. Harness View shows each logo only to name the tool a harness file is for. No owner endorses or sponsors Harness View. The licence of each file covers the drawing, not the mark."
+msgstr "Claude および Claude Code は Anthropic, PBC の商標です。Codex および OpenAI は OpenAI の商標です。Antigravity および Gemini は Google LLC の商標です。OpenCode は Anomaly の商標です。Cursor は Anysphere, Inc. の商標です。GitHub Copilot は GitHub, Inc. の商標です。Windsurf および Devin はそれぞれの所有者の商標です。Harness View がロゴを表示するのは、ハーネスのファイルがどのツール向けかを示すためだけです。いずれの所有者も Harness View を推奨または後援していません。各ファイルのライセンスは図版に適用され、商標には適用されません。"
 
 #: crates/hv-app/ui/pages/assess.slint:474
 msgid "Clear the selection"
@@ -1062,7 +1066,7 @@ msgstr "完了"
 msgid "Done when"
 msgstr "完了の条件"
 
-#: crates/hv-app/ui/pages/about.slint:92
+#: crates/hv-app/ui/pages/about.slint:93
 msgid "Download progress"
 msgstr "ダウンロードの進行状況"
 
@@ -1078,7 +1082,7 @@ msgstr "Harness Bootstrap をダウンロードして検証しています..."
 msgid "Downloading and verifying {}..."
 msgstr "{} をダウンロードして検証しています..."
 
-#: crates/hv-core/src/view/about.rs:262
+#: crates/hv-core/src/view/about.rs:267
 msgid "Downloading version {}..."
 msgstr "バージョン {} をダウンロードしています..."
 
@@ -1378,7 +1382,7 @@ msgstr "GitHub がリクエストを制限しています。しばらくして�
 msgid "Give the entry an id first."
 msgstr "先にエントリに id を付けてください。"
 
-#: crates/hv-app/ui/pages/about.slint:135
+#: crates/hv-app/ui/pages/about.slint:136
 msgid "Go back to {}"
 msgstr "{} に戻す"
 
@@ -1438,7 +1442,7 @@ msgstr "保護しているもの"
 msgid "Guards"
 msgstr "ガード"
 
-#: crates/hv-core/src/view/about.rs:205
+#: crates/hv-core/src/view/about.rs:210
 msgid "HARNESS_VIEW_NO_UPDATE is set, so this copy never checks."
 msgstr "HARNESS_VIEW_NO_UPDATE が設定されているため、このインストールは更新を確認しません。"
 
@@ -1446,7 +1450,7 @@ msgstr "HARNESS_VIEW_NO_UPDATE が設定されているため、このインス�
 msgid "Harness"
 msgstr "ハーネス"
 
-#: crates/hv-core/src/view/about.rs:237
+#: crates/hv-core/src/view/about.rs:242
 msgid "Harness View is up to date."
 msgstr "Harness View は最新です。"
 
@@ -1538,7 +1542,7 @@ msgstr "計画の記載"
 msgid "Install"
 msgstr "インストール"
 
-#: crates/hv-app/ui/pages/about.slint:97
+#: crates/hv-app/ui/pages/about.slint:98
 msgid "Install it by hand"
 msgstr "手動でインストール"
 
@@ -1550,7 +1554,7 @@ msgstr "インストールまたは更新"
 msgid "Install version {}"
 msgstr "バージョン {} をインストール"
 
-#: crates/hv-app/ui/pages/about.slint:118
+#: crates/hv-app/ui/pages/about.slint:119
 msgid "Install {}"
 msgstr "{} をインストール"
 
@@ -1654,11 +1658,11 @@ msgstr "承認済みの ADR が気付かないうちに書き換えられるの�
 msgid "It reads no instruction file of this folder"
 msgstr "このフォルダーの指示ファイルを読みません"
 
-#: crates/hv-core/src/view/about.rs:277
+#: crates/hv-core/src/view/about.rs:282
 msgid "It starts the next time you open Harness View."
 msgstr "次に Harness View を開いたときに有効になります。"
 
-#: crates/hv-core/src/view/about.rs:279
+#: crates/hv-core/src/view/about.rs:284
 msgid "It starts the next time you open Harness View. The version it replaced is kept for a rollback."
 msgstr "次に Harness View を開いたときに有効になります。置き換えたバージョンはロールバック用に残してあります。"
 
@@ -1718,7 +1722,7 @@ msgstr "最終確認"
 msgid "Leaves out CLAUDE.md"
 msgstr "CLAUDE.md を省く"
 
-#: crates/hv-app/ui/pages/about.slint:187
+#: crates/hv-app/ui/pages/about.slint:188
 msgid "Licences and credits"
 msgstr "ライセンスとクレジット"
 
@@ -2122,7 +2126,7 @@ msgstr "評価対象外"
 msgid "Not changed"
 msgstr "変更されませんでした"
 
-#: crates/hv-core/src/view/about.rs:210
+#: crates/hv-core/src/view/about.rs:215
 msgid "Not checked yet."
 msgstr "まだ確認していません。"
 
@@ -2390,7 +2394,7 @@ msgstr "開いているフォルダー:"
 msgid "Open its documentation"
 msgstr "ドキュメントを開く"
 
-#: crates/hv-app/ui/pages/about.slint:140
+#: crates/hv-app/ui/pages/about.slint:141
 msgid "Open the download page"
 msgstr "ダウンロードページを開く"
 
@@ -2570,7 +2574,7 @@ msgstr "目的: {}"
 msgid "Put it somewhere else. Arrange again puts it back"
 msgstr "別の場所に移動。「もう一度配置」で元に戻ります"
 
-#: crates/hv-app/ui/pages/about.slint:136
+#: crates/hv-app/ui/pages/about.slint:137
 msgid "Put the previous version back; it starts the next time you open {}"
 msgstr "以前のバージョンに戻します。次に {} を開いたときに有効になります"
 
@@ -3122,7 +3126,7 @@ msgstr "このフォルダーを表示"
 msgid "Show what is identical"
 msgstr "同じものも表示"
 
-#: crates/hv-app/ui/pages/about.slint:119
+#: crates/hv-app/ui/pages/about.slint:120
 msgid "Shows what changes, then downloads, verifies and installs it"
 msgstr "変更内容を示してから、ダウンロード、検証、インストールを行います"
 
@@ -3130,7 +3134,7 @@ msgstr "変更内容を示してから、ダウンロード、検証、インス
 msgid "Skills"
 msgstr "スキル"
 
-#: crates/hv-app/ui/pages/about.slint:130
+#: crates/hv-app/ui/pages/about.slint:131
 msgid "Skip this version"
 msgstr "このバージョンをスキップ"
 
@@ -3422,13 +3426,17 @@ msgstr "表示中の評価は失敗前のものです。"
 msgid "The last rebuild failed; this is the graph from before it."
 msgstr "表示中のグラフは失敗前のものです。"
 
-#: crates/hv-core/src/view/about.rs:239
+#: crates/hv-core/src/view/about.rs:244
 msgid "The latest release is {}."
 msgstr "最新リリースは {} です。"
 
 #: crates/hv-core/src/view/actions.rs:522
 msgid "The list has nothing to arrange."
 msgstr "リストには配置するものがありません。"
+
+#: crates/hv-core/src/view/about.rs:172
+msgid "The logos of the AI tools, from gilbarbara/logos and Wikimedia Commons, drawn as published."
+msgstr "AI ツールのロゴ。gilbarbara/logos と Wikimedia Commons から取得し、公開されたままの形で表示します。"
 
 #: crates/hv-core/src/update/mod.rs:136
 msgid "The manifest says version {} but the release is {}."
@@ -3498,7 +3506,7 @@ msgstr "プランに名前はありますが、タスク ファイルがあり�
 msgid "The prompt could not be copied"
 msgstr "プロンプトをコピーできませんでした"
 
-#: crates/hv-core/src/view/about.rs:172
+#: crates/hv-core/src/view/about.rs:177
 msgid "The provider icons, by LobeHub. The marks are trademarks of their owners, who do not endorse this app."
 msgstr "プロバイダーのアイコン (LobeHub 作)。各マークは所有者の商標であり、所有者がこのアプリを推奨しているわけではありません。"
 
@@ -3614,11 +3622,11 @@ msgstr "ツールを表示できません"
 msgid "The two files are the same by now. Read the folders again."
 msgstr "2つのファイルは現在同じ内容です。フォルダーを読み直してください。"
 
-#: crates/hv-core/src/view/about.rs:291
+#: crates/hv-core/src/view/about.rs:296
 msgid "The update check did not get through."
 msgstr "更新を確認できませんでした。"
 
-#: crates/hv-core/src/view/about.rs:290
+#: crates/hv-core/src/view/about.rs:295
 msgid "The update was refused. Nothing was changed."
 msgstr "更新は拒否されました。何も変更していません。"
 
@@ -3674,11 +3682,11 @@ msgstr "このコマンドには、編集できる番号付きのステップが
 msgid "This command has no numbered steps to edit:"
 msgstr "このコマンドには、編集できる番号付きのステップがありません:"
 
-#: crates/hv-app/ui/pages/about.slint:168
+#: crates/hv-app/ui/pages/about.slint:169
 msgid "This copy"
 msgstr "このインストール"
 
-#: crates/hv-core/src/view/about.rs:247
+#: crates/hv-core/src/view/about.rs:252
 msgid "This copy cannot replace its own files (a read-only folder, a package or an app bundle). Download the new version instead."
 msgstr "このインストールは自身を置き換えられません (読み取り専用フォルダー、パッケージ、アプリバンドル)。新しいバージョンをダウンロードしてください。"
 
@@ -3814,7 +3822,7 @@ msgstr "このベンダーにはまだありません。フォームに入力し
 msgid "This version has no files."
 msgstr "このバージョンにはファイルがありません。"
 
-#: crates/hv-app/ui/pages/about.slint:62
+#: crates/hv-app/ui/pages/about.slint:63
 msgid "This version was withdrawn"
 msgstr "このバージョンは取り下げられました"
 
@@ -3845,6 +3853,10 @@ msgstr "所要時間"
 #: crates/hv-app/ui/dialogs/reference.slint:26
 msgid "Tool"
 msgstr "ツール"
+
+#: crates/hv-core/src/view/about.rs:170
+msgid "Tool logos"
+msgstr "ツールのロゴ"
 
 #: crates/hv-app/ui/dialogs/reference.slint:73
 msgid "Tool name"
@@ -3911,7 +3923,7 @@ msgstr "最新"
 msgid "Update"
 msgstr "更新あり"
 
-#: crates/hv-core/src/view/about.rs:210
+#: crates/hv-core/src/view/about.rs:215
 msgid "Update checks are off."
 msgstr "更新の確認はオフです。"
 
@@ -3948,11 +3960,11 @@ msgstr[0] "{n}件のコピーを更新"
 msgid "Update {} copies to {}"
 msgstr "{}件のコピーを {} に更新"
 
-#: crates/hv-app/ui/pages/about.slint:78
+#: crates/hv-app/ui/pages/about.slint:79
 msgid "Updates"
 msgstr "更新"
 
-#: crates/hv-app/ui/pages/about.slint:180
+#: crates/hv-app/ui/pages/about.slint:181
 msgid "Updates are checked against a manifest signed with the project's release key. A download whose size or SHA‑256 differs from it is never installed."
 msgstr "更新は、プロジェクトのリリース鍵で署名されたマニフェストと照合します。サイズや SHA‑256 が一致しないダウンロードはインストールしません。"
 
@@ -3968,11 +3980,11 @@ msgstr "スキルを使う"
 msgid "Vendor"
 msgstr "ベンダー"
 
-#: crates/hv-core/src/view/about.rs:269
+#: crates/hv-core/src/view/about.rs:274
 msgid "Verifying and installing version {}..."
 msgstr "バージョン {} を検証してインストールしています..."
 
-#: crates/hv-app/ui/pages/about.slint:170
+#: crates/hv-app/ui/pages/about.slint:171
 msgid "Version"
 msgstr "バージョン"
 
@@ -3980,11 +3992,11 @@ msgstr "バージョン"
 msgid "Version unknown"
 msgstr "バージョン不明"
 
-#: crates/hv-core/src/view/about.rs:188
+#: crates/hv-core/src/view/about.rs:193
 msgid "Version {} is available."
 msgstr "バージョン {} を利用できます。"
 
-#: crates/hv-core/src/view/about.rs:284
+#: crates/hv-core/src/view/about.rs:289
 msgid "Version {} is back in place."
 msgstr "バージョン {} に戻しました。"
 
@@ -3992,7 +4004,7 @@ msgstr "バージョン {} に戻しました。"
 msgid "Version {} is installed there, newer than this app's {}. It is left as it is."
 msgstr "そこにはバージョン {} がインストールされており、このアプリの {} より新しいため、そのままにします。"
 
-#: crates/hv-core/src/view/about.rs:275
+#: crates/hv-core/src/view/about.rs:280
 msgid "Version {} is installed."
 msgstr "バージョン {} をインストールしました。"
 
@@ -4008,11 +4020,11 @@ msgstr "バージョン {} は、このコピーがすでに確認した {} よ�
 msgid "Version {} was withdrawn"
 msgstr "バージョン {} は取り下げられました"
 
-#: crates/hv-core/src/view/about.rs:216
+#: crates/hv-core/src/view/about.rs:221
 msgid "Version {} was withdrawn because of a problem."
 msgstr "バージョン {} は問題のため取り下げられました。"
 
-#: crates/hv-core/src/view/about.rs:190
+#: crates/hv-core/src/view/about.rs:195
 msgid "Version {} was withdrawn because of a problem. Update to {}."
 msgstr "バージョン {} は問題のため取り下げられました。{} に更新してください。"
 
@@ -4088,7 +4100,7 @@ msgstr "ステップの内容。@ かバッククォートで名前とパスを�
 msgid "What the tools read in this folder is not known. Reload the folder to try again."
 msgstr "ツールがこのフォルダーで何を読むかわかりません。フォルダーを再読み込みしてください。"
 
-#: crates/hv-app/ui/pages/about.slint:148
+#: crates/hv-app/ui/pages/about.slint:149
 msgid "What version {} brings"
 msgstr "バージョン {} の内容"
 
@@ -4209,7 +4221,7 @@ msgstr "はい (ただしデータフォルダーは HV_HOME で決まります)
 msgid "You and the gate"
 msgstr "あなたとゲート"
 
-#: crates/hv-app/ui/pages/about.slint:101
+#: crates/hv-app/ui/pages/about.slint:102
 msgid "You chose to skip this version; a newer one will be announced again."
 msgstr "このバージョンはスキップしました。より新しいバージョンが出たら、またお知らせします。"
 

@@ -1,0 +1,2 @@
+# Vendor logos are stored byte for byte as downloaded (SOURCES.md records their SHA-256).
+*.svg -text
