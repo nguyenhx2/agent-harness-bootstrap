@@ -62,6 +62,7 @@ fn main() {
         return;
     }
     let path = args.iter().find(|a| !a.starts_with('-')).map(std::path::PathBuf::from);
+    let _data = dev::own_data_folder();
     hv_core::log::log(format!("app start {}", hv_core::VERSION));
     if let Err(e) = app::run(path) {
         hv_core::log::error(format!("the window could not start: {e}"));

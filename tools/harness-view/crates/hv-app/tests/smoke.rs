@@ -101,6 +101,37 @@ fn a_portable_app_writes_beside_itself_and_nowhere_else() {
     assert!(!left.iter().any(|n| n == "harness-view"), "written to the per-user folder: {left:?}");
 }
 
+/// Issue #113: picture scripts that forgot `HV_HOME` wrote into the owner's log. A development run
+/// gets a folder of its own then, and takes it away again.
+#[test]
+#[cfg_attr(not(debug_assertions), ignore = "the dev variables exist only in debug builds")]
+fn a_development_run_never_uses_the_users_data_folder() {
+    let sb = Sandbox::new();
+    let (user, tmp) = (sb.dir.join("user"), sb.dir.join("tmp"));
+    std::fs::create_dir_all(&user).unwrap();
+    std::fs::create_dir_all(&tmp).unwrap();
+    let mut c = Command::new(BIN);
+    for v in ["LOCALAPPDATA", "XDG_DATA_HOME"] {
+        c.env(v, &user);
+    }
+    // Where the user's folder is not: a caller that moved it into the temp folder is left alone.
+    for v in ["TEMP", "TMP", "TMPDIR"] {
+        c.env(v, &tmp);
+    }
+    let out = c
+        .env_remove("HV_HOME")
+        .env("HV_DEV_BACKGROUND", "1")
+        .env("HV_DEV_PRESET", "about:installed")
+        .env("HV_DEV_SNAPSHOT", sb.dir.join("p.png"))
+        .output()
+        .expect("start harness-view-app");
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success() && said.contains("without HV_HOME"), "exited with {}: {said}", out.status);
+    assert!(!user.join("harness-view").exists(), "written to the user's folder");
+    let left: Vec<_> = std::fs::read_dir(&tmp).unwrap().map(|e| e.unwrap().file_name()).filter(|n| n.to_string_lossy().starts_with("harness-view")).collect();
+    assert!(left.is_empty(), "left behind: {left:?}");
+}
+
 #[test]
 fn version_prints_the_workspace_version() {
     let out = Command::new(BIN).arg("--version").output().expect("start harness-view-app");
