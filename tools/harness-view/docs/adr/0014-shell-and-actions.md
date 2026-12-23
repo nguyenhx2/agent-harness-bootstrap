@@ -54,6 +54,24 @@ the only keyboard shortcuts were those of the graph.
     builds only: `ui/dev.slint` is compiled there in place of `ui/app.slint`. Layout tests run over it,
     so a control that gets another height, or is squeezed in a narrow window, fails before a page
     shows it.
+12. **A colour says what an action does to what is there**, on a button and in a menu alike.
+
+    | Tone | Colour | For | Examples |
+    |---|---|---|---|
+    | main | accent fill | the one main action of a page or a dialog | Install, Save, Copy prompt |
+    | remove | red | what deletes, or loses something for good | Delete them for good, Remove, Discard |
+    | off | amber | what switches something off, stops it or parks it | Disable, Turn off, Stop, Move copies away |
+    | on | green | what switches it on again, or brings it back | Enable, Put back |
+    | neutral | the text colour | everything else | Close, Cancel, Reload, Copy, Undo that opens a review |
+
+    A main action that removes or switches off has that tone and no accent fill. A button that only
+    opens the page or the question where something is decided is neutral, unless its own words name the
+    removal. Switching on for the first time, on a page made for it, is the main action. The tone
+    colours the icon, the text and, under the pointer, the border, never the fill, so the contrast is
+    that of the text (4.5 at least, on every ground, tested). The words always say the same. `Tone` is
+    in the registry (`Act::tone`, which names every action), and a button of an action that has an
+    entry takes it from there (`Actions.look`). For the others `scripts/check_ui_tokens.py` compares
+    the words of a button with its `tone`.
 
 ## Consequences
 

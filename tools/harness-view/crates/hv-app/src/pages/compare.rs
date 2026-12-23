@@ -133,7 +133,7 @@ fn source(v: &SourceView) -> CompareSource {
 }
 
 fn choice(c: &Choice) -> ChoiceItem {
-    ChoiceItem { value: s(&c.value), label: txt(&c.label), detail: txt(&c.detail), icon: s(""), on: false }
+    ChoiceItem { value: s(&c.value), label: txt(&c.label), detail: txt(&c.detail), ..ChoiceItem::default() }
 }
 
 fn side(d: &SideDetail) -> CompareSide {

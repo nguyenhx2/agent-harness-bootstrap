@@ -246,6 +246,7 @@ export component Toast inherits Rectangle {
                 }
                 s-never := Btn {
                     icon: @image-url("../icons/no-symbol.svg");
+                    tone: "off";
                     text: @tr("Never for this kind");
                     clicked => {
                         root.choosing = false;

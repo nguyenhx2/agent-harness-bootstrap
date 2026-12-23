@@ -176,6 +176,7 @@ component SourceCard inherits Card {
                 vertical-alignment: center;
             }
             if root.source.status == 1: ActBtn {
+                tone: "off";
                 text: @tr("Stop");
                 clicked => { CompareState.stop(root.b); }
             }

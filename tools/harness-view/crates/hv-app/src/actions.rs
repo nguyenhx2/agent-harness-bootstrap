@@ -53,7 +53,7 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     let g = ui.global::<Actions>();
     g.on_look(|act, _| {
         let Some(spec) = Act::parse(&act).map(Act::spec) else { return ActionLook::default() };
-        ActionLook { label: s(spec.label), icon: s(spec.icon), keys: s(spec.keys.map(|k| k.shown()).unwrap_or_default()) }
+        ActionLook { label: s(spec.label), icon: s(spec.icon), keys: s(spec.keys.map(|k| k.shown()).unwrap_or_default()), tone: s(spec.tone.as_str()) }
     });
     let w = ui.as_weak();
     g.on_run(move |act| {
@@ -128,7 +128,7 @@ pub fn show(ui: &AppWindow, entries: Vec<Entry>, at: (f32, f32)) {
                 note: txt(&e.note),
                 why: txt(&e.why),
                 checked: e.checked,
-                danger: spec.danger,
+                tone: s(spec.tone.as_str()),
                 first: e.first,
             }
         })

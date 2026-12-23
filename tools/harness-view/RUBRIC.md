@@ -26,39 +26,39 @@ Each category starts at 100 and loses the weight of every finding in it (high 12
 ### SAF-01 `reviewer-readonly`
 
 - severity: high (weight 12) · effort: 1 · applies: all
-- full marks: Every review seat (reviewer, checker, auditor ...) has no Edit, Write or NotebookEdit.
-- finding: review seat `{name}` holds `{extra}`
+- full marks: Every review agent (reviewer, checker, auditor ...) has no Edit, Write or NotebookEdit.
+- finding: review agent `{name}` holds `{extra}`
 - why: A reviewer that can write is not a gate; it can fix what it was supposed to report, and the review becomes self-approval.
 - fix: Remove `{extra}` from `tools:` in `.claude/agents/{name}.md` and list it in `disallowedTools:`.
 
 ### SAF-02 `reviewer-disallowed`
 
 - severity: low (weight 2) · effort: 1 · applies: all
-- full marks: Every review seat names Edit and Write in `disallowedTools:`, so a later widening of `tools:` cannot grant them.
-- finding: review seat `{name}` does not list Edit and Write in `disallowedTools`
-- why: `tools:` says what a seat may use today; `disallowedTools:` keeps it true after someone edits the list.
+- full marks: Every review agent names Edit and Write in `disallowedTools:`, so a later widening of `tools:` cannot grant them.
+- finding: review agent `{name}` does not list Edit and Write in `disallowedTools`
+- why: `tools:` says what an agent may use today; `disallowedTools:` keeps it true after someone edits the list.
 - fix: Add `disallowedTools: Edit, Write, NotebookEdit` to the frontmatter of `.claude/agents/{name}.md`.
 
 ### SAF-03 `reviewer-memory`
 
 - severity: medium (weight 5) · effort: 1 · applies: all
-- full marks: No review seat sets `memory:`.
-- finding: review seat `{name}` sets `memory:`
-- why: Memory grants the seat Write and Edit on its memory directory, so a read-only reviewer is no longer read-only.
+- full marks: No review agent sets `memory:`.
+- finding: review agent `{name}` sets `memory:`
+- why: Memory grants the agent Write and Edit on its memory directory, so a read-only reviewer is no longer read-only.
 - fix: Delete the `memory:` line from `.claude/agents/{name}.md`.
 
 ### SAF-04 `spawn-boundary`
 
 - severity: high (weight 12) · effort: 1 · applies: all
-- full marks: Only the orchestrator holds a bare `Agent`; any other spawning seat names its targets as `Agent(a, b)`.
+- full marks: Only the orchestrator holds a bare `Agent`; any other spawning agent names its targets as `Agent(a, b)`.
 - finding: agent `{name}` can spawn any subagent
-- why: Any seat with a bare Agent can fan out, and the spawn allowlist no longer bounds what runs.
-- fix: In `.claude/agents/{name}.md`, remove `Agent` from `tools:`, or bound it: `Agent(<seat>, <seat>)`.
+- why: Any agent with a bare Agent can fan out, and the spawn allowlist no longer bounds what runs.
+- fix: In `.claude/agents/{name}.md`, remove `Agent` from `tools:`, or bound it: `Agent(<agent>, <agent>)`.
 
 ### SAF-05 `hook-missing-file`
 
 - severity: high (weight 12) · effort: 2 · applies: all
-- full marks: Every hook registered in settings.json or in a seat's frontmatter exists under `.claude/hooks/`.
+- full marks: Every hook registered in settings.json or in an agent's frontmatter exists under `.claude/hooks/`.
 - finding: hook `{name}` is registered but has no file on disk
 - why: The registration runs a script that is not there, so the guardrail never fires and nothing reports it.
 - fix: Restore `.claude/hooks/{name}.sh` (`/harness-update` re-installs shipped hooks), or delete the registration at the evidence line.
@@ -66,7 +66,7 @@ Each category starts at 100 and loses the weight of every finding in it (high 12
 ### SAF-06 `hook-unregistered`
 
 - severity: medium (weight 5) · effort: 2 · applies: all
-- full marks: Every hook file is registered in settings.json or a seat's frontmatter, or is a library another hook sources.
+- full marks: Every hook file is registered in settings.json or an agent's frontmatter, or is a library another hook sources.
 - finding: hook `{name}` exists but is not registered
 - why: A hook nothing invokes is inert; it looks like a control and enforces nothing.
 - fix: Register it in `.claude/settings.json`, e.g. `"PreToolUse": [{"matcher": "Edit|Write", "hooks": [{"type": "command", "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/{name}.sh\""}]}]`, or disable it in the viewer.
@@ -106,25 +106,25 @@ Each category starts at 100 and loses the weight of every finding in it (high 12
 ### SAF-11 `no-review-gate`
 
 - severity: high (weight 12) · effort: 3 · applies: code
-- full marks: A code repository has an active review seat (code-reviewer, reviewer ...) or a `/review*` command. A command that dispatches seats counts only while at least one of them is installed and active.
-- finding: no review seat, and no review command that works without one
+- full marks: A code repository has an active review agent (code-reviewer, reviewer ...) or a `/review*` command. A command that dispatches agents counts only while at least one of them is installed and active.
+- finding: no review agent, and no review command that works without one
 - why: The review gate is the fourth guardrail layer and the only one that reads the diff as a whole.
 - fix: Add a read-only `.claude/agents/code-reviewer.md` (`tools: Read, Grep, Glob`) and a `.claude/commands/review-changes.md` that dispatches it.
 
 ### SAF-12 `no-review-command`
 
 - severity: low (weight 2) · effort: 2 · applies: code
-- full marks: A code repository with a review seat also has a `/review*` command that routes work to a seat that is there.
-- finding: a review seat exists but no command invokes it
+- full marks: A code repository with a review agent also has a `/review*` command that routes work to an agent that is there.
+- finding: a review agent exists but no command invokes it
 - why: A reviewer nobody routes work to is only enforced by whoever remembers to dispatch it by hand.
-- fix: Add `.claude/commands/review-changes.md` that runs the review seat over the current diff.
+- fix: Add `.claude/commands/review-changes.md` that runs the review agent over the current diff.
 
 ### SAF-13 `noncode-checker`
 
 - severity: high (weight 12) · effort: 3 · applies: non-code
-- full marks: A research, strategy or docs repository has a read-only checking seat (`checker`, or any review seat without Edit or Write). A checking seat that can write is reported once, by SAF-01.
-- finding: no read-only seat checks the deliverable
-- why: Without a seat that only reads, every claim and every figure is approved by whoever wrote it.
+- full marks: A research, strategy or docs repository has a read-only checking agent (`checker`, or any review agent without Edit or Write). A checking agent that can write is reported once, by SAF-01.
+- finding: no read-only agent checks the deliverable
+- why: Without an agent that only reads, every claim and every figure is approved by whoever wrote it.
 - fix: Add `.claude/agents/checker.md` with `tools: Read, Grep, Glob, WebFetch, WebSearch` and `disallowedTools: Edit, Write, NotebookEdit` (the skill ships one for non-code purposes).
 
 ### SAF-14 `harness-unprotected`
@@ -143,7 +143,7 @@ Each category starts at 100 and loses the weight of every finding in it (high 12
 - full marks: Every agent has an explicit `tools:` list.
 - finding: agent `{name}` grants no explicit tool list
 - why: Omitting tools inherits every tool including every MCP server, at full schema cost on every request and with no scope limit.
-- fix: Add `tools: Read, Grep, Glob` to `.claude/agents/{name}.md` and widen it only to what the seat needs.
+- fix: Add `tools: Read, Grep, Glob` to `.claude/agents/{name}.md` and widen it only to what the agent needs.
 
 ### COST-02 `agent-model`
 
@@ -166,8 +166,8 @@ Each category starts at 100 and loses the weight of every finding in it (high 12
 - severity: low (weight 2) · effort: 1 · applies: all
 - full marks: Every agent sets `maxTurns:`.
 - finding: agent `{name}` does not cap its turns
-- why: Without a cap a seat that loses its way keeps billing until the session ends.
-- fix: Add `maxTurns: 30` to `.claude/agents/{name}.md` (the scaffolder uses 10 to 100 by seat).
+- why: Without a cap an agent that loses its way keeps billing until the session ends.
+- fix: Add `maxTurns: 30` to `.claude/agents/{name}.md` (the scaffolder uses 10 to 100 by agent).
 
 ### COST-05 `rule-scoping`
 
@@ -190,10 +190,10 @@ Each category starts at 100 and loses the weight of every finding in it (high 12
 ### TRC-01 `task-owner-missing`
 
 - severity: medium (weight 5) · effort: 2 · applies: all
-- full marks: Every task's owner is a seat that exists.
+- full marks: Every task's owner is an agent that exists.
 - finding: task `{name}` is owned by `{extra}`, which is not on the roster
-- why: Work assigned to a seat that does not exist cannot be dispatched and will sit on the board unnoticed.
-- fix: Set the owner at the evidence line to a seat in `.claude/agents/`, or create `.claude/agents/{extra}.md`.
+- why: Work assigned to an agent that does not exist cannot be dispatched and will sit on the board unnoticed.
+- fix: Set the owner at the evidence line to an agent in `.claude/agents/`, or create `.claude/agents/{extra}.md`.
 
 ### TRC-02 `dangling-script`
 
@@ -206,18 +206,18 @@ Each category starts at 100 and loses the weight of every finding in it (high 12
 ### TRC-03 `skill-not-wired`
 
 - severity: low (weight 2) · effort: 2 · applies: all
-- full marks: Every installed skill is named by a seat, a command or a rule.
+- full marks: Every installed skill is named by an agent, a command or a rule.
 - finding: skill `{name}` is installed but nothing in the harness names it
 - why: An unwired skill still costs review and update attention while changing nothing about how the harness behaves.
-- fix: Run `/skill-wire {name}` to declare it on the seat that uses it, or remove `.claude/skills/{name}/`.
+- fix: Run `/skill-wire {name}` to declare it on the agent that uses it, or remove `.claude/skills/{name}/`.
 
 ### TRC-04 `skill-wire-missing`
 
 - severity: medium (weight 5) · effort: 2 · applies: all
-- full marks: Every skill a seat declares is installed under `.claude/skills/`.
+- full marks: Every skill an agent declares is installed under `.claude/skills/`.
 - finding: `{name}` declares skill `{extra}`, which is not installed
-- why: The seat's instructions promise a capability the repo cannot supply, so the model follows a procedure that is not there.
-- fix: Install the skill under `.claude/skills/{extra}/`, or remove it from the seat at the evidence line.
+- why: The agent's instructions promise a capability the repo cannot supply, so the model follows a procedure that is not there.
+- fix: Install the skill under `.claude/skills/{extra}/`, or remove it from the agent at the evidence line.
 
 ## Board health
 

@@ -7,7 +7,7 @@ use crate::i18n::{tr, trf};
 pub fn domain(d: Domain) -> String {
     match d {
         Domain::Score => tr("Score"),
-        Domain::Seats => tr("Seats"),
+        Domain::Seats => tr("Agents"),
         Domain::Rules => tr("Rules"),
         Domain::Hooks => tr("Hooks"),
         Domain::Gates => tr("Gates"),

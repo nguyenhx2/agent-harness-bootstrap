@@ -602,6 +602,95 @@ fn message_bars_and_scroll_thumbs_can_be_read_in_both_themes() {
     }
 }
 
+/// The words of a toned button, on every ground it stands on, at rest, under the pointer and pressed.
+#[test]
+fn the_tone_of_a_button_can_be_read_in_both_themes() {
+    let (_sb, ui, _rx) = window();
+    for theme in ["dark", "light"] {
+        ui.set_theme(theme.into());
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+        let t = ui.global::<crate::Theme>();
+        assert_eq!(t.get_dark(), theme == "dark", "the theme did not change");
+        let neutral = t.invoke_tone_color("".into());
+        let page = if theme == "dark" { slint::Color::from_rgb_u8(0x1c, 0x1c, 0x1c) } else { slint::Color::from_rgb_u8(0xfa, 0xfa, 0xfa) };
+        for tone in ["remove", "off", "on"] {
+            let ink = t.invoke_tone_color(tone.into());
+            assert_ne!(ink, neutral, "{tone} has no colour");
+            for (ground, g) in [
+                ("page", page),
+                ("pane", t.get_pane()),
+                ("dialog", t.get_surface()),
+                ("menu", t.get_flyout()),
+                ("caution bar", t.get_info_caution_bg()),
+                ("critical bar", t.get_info_critical_bg()),
+                ("success bar", t.get_info_success_bg()),
+            ] {
+                let mut fills = vec![("a button", t.get_control_fill()), ("under the pointer", t.get_control_hover()), ("pressed", t.get_control_pressed())];
+                if ground == "menu" {
+                    fills = vec![("a row", g), ("the row", t.get_selected_fill()), ("pressed", t.get_subtle_pressed())];
+                }
+                for (state, fill) in fills {
+                    let [r, gr, b] = over(fill, g);
+                    let under = slint::Color::from_rgb_f32(r, gr, b);
+                    let c = contrast(over(ink, under), over(under, under));
+                    assert!(c >= 4.5, "{theme} {tone} on the {ground}, {state}: {c:.2}");
+                }
+            }
+        }
+    }
+}
+
+/// A field shows a description whole, and its dialog is the one thing that scrolls.
+#[test]
+fn a_description_is_shown_whole_and_grows_with_its_text() {
+    let (_sb, ui, _rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 1800.0));
+    let mut v = editors_preset("roster");
+    let height = |ui: &AppWindow| {
+        pass(50);
+        labelled(ui, AccessibleRole::TextInput, "Description").size().height
+    };
+    let line = |n: usize| (0..n).map(|i| format!("Line {i} of a description.")).collect::<Vec<_>>().join("\n");
+    v.roster.description = line(1);
+    apply(&ui, v.clone());
+    let one = height(&ui);
+    ui.global::<EditorState>().set_description(line(8).into());
+    let eight = height(&ui);
+    assert!(eight > one + 40.0, "8 lines got {eight}, one got {one}");
+    assert!(!shown(&ui, AccessibleRole::Button, "Show all of the text"), "8 lines are folded");
+    ui.global::<EditorState>().set_description(line(60).into());
+    assert!(height(&ui) <= 0.4 * 1800.0 + 1.0, "60 lines push the tools out of sight");
+    labelled(&ui, AccessibleRole::Button, "Show all of the text").invoke_accessible_default_action();
+    assert!(height(&ui) > 60.0 * 15.0, "the rest does not show");
+}
+
+/// The tooltip comes with the pointer and with the keyboard's focus.
+#[test]
+fn a_tool_says_what_it_does_under_the_pointer_and_with_the_keyboard() {
+    let (_sb, ui, _rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 1400.0));
+    apply(&ui, editors_preset("roster"));
+    pass(50);
+    let tip = || ui.global::<crate::TipHost>();
+    let bash = labelled(&ui, AccessibleRole::Checkbox, "Bash");
+    let at = slint::LogicalPosition::new(bash.absolute_position().x + 30.0, middle(&bash));
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position: at });
+    pass(700);
+    assert!(tip().get_shown(), "no tooltip under the pointer");
+    assert_eq!(tip().get_text(), "Runs shell commands in your environment.");
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position: slint::LogicalPosition::new(2.0, 2.0) });
+    pass(50);
+    assert!(!tip().get_shown(), "the tooltip stays");
+    for _ in 0..40 {
+        press(&ui, Key::Tab);
+        pass(700);
+        if tip().get_shown() && tip().get_text() == "Reads the contents of files." {
+            return;
+        }
+    }
+    panic!("the keyboard never got the tooltip of Read");
+}
+
 fn harness_msgs(rx: &Receiver<Mail>) -> Vec<hv_core::view::harness::Msg> {
     rx.try_iter()
         .filter_map(|m| match m.cmd {

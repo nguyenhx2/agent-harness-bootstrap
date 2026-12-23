@@ -128,7 +128,7 @@ export component OpPlanDialog inherits MetaDialog {
         }
         if OperationsState.plan-kind != "handoff": Btn {
             primary: OperationsState.plan-confirm != "hard";
-            danger: OperationsState.plan-confirm == "hard";
+            tone: OperationsState.plan-confirm == "hard" ? "remove" : "";
             text: OperationsState.plan-confirm == "none" ? @tr("Run") : @tr("Run and write");
             enabled: OperationsState.has-plan && OperationsState.plan-problem == ""
                 && (OperationsState.plan-confirm != "hard" || OperationsState.plan-typed == OperationsState.plan-phrase);

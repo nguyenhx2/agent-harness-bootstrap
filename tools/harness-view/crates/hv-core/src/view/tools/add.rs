@@ -129,6 +129,8 @@ pub struct ChangeView {
     pub pointers: Option<bool>,
     /// The main button, and whether it does something.
     pub action: String,
+    /// It deletes files and writes none, or an undo deletes some.
+    pub deletes: bool,
     pub ready: bool,
     pub can_retry: bool,
     pub can_undo: bool,
@@ -448,6 +450,7 @@ pub fn view(report: &Value, c: &Change) -> ChangeView {
         let pointers = p.files.iter().any(|f| f.path.starts_with(".agents/skills/"));
         v.pointers = (asking && reads && (pointers || !p.pointers)).then_some(p.pointers);
         v.ready = asking && !p.is_empty();
+        v.deletes = n > 0 && remove == n;
         v.action = match n {
             0 => tr("Nothing to write"),
             _ if remove == n => count(n, n_("Delete 1 file"), n_("Delete {} files")),
@@ -468,6 +471,7 @@ pub fn view(report: &Value, c: &Change) -> ChangeView {
     } else if let Some(l) = &c.last {
         let n = l.restore.iter().chain(&l.remove).filter(|p| *p != RECORD).count();
         v.ready = asking;
+        v.deletes = l.remove.iter().any(|p| p != RECORD);
         v.action = if n == 0 { tr("Undo") } else { count(n, n_("Put 1 file back"), n_("Put {} files back")) };
         if asking {
             v.subtitle = if who.is_empty() { String::new() } else { trf("The change was for {}.", &[&who]) };

@@ -11,14 +11,14 @@ import { Theme } from "common/theme.slint";
 import { Btn, ActBtn, RowAction, LinkText } from "common/button.slint";
 import { FilterChip, CountChip, StatusPill } from "common/chip.slint";
 import { InfoBar } from "common/infobar.slint";
-import { FormField, Disclosure, CodeBlock } from "common/form.slint";
+import { FormField, Disclosure, CodeBlock, TextArea } from "common/form.slint";
 import { Picker, Segmented, ChoiceItem } from "common/picker.slint";
 import { CheckList, CheckGroup } from "common/checklist.slint";
 import { SettingsCard, AboutCard, FeatureRow, UpdateNotesView } from "common/card.slint";
 import { FitComboBox, LangPicker } from "common/combo.slint";
 import { NavItem } from "common/nav.slint";
 import { ProviderIcon } from "common/provider.slint";
-import { ToolLogo, ToolChip, ToolTrademarks } from "common/toollogo.slint";
+import { ToolLogo, ToolChip, ToolTrademarks, SlintBadge } from "common/toollogo.slint";
 import { Field } from "common/field.slint";
 import { MetaDialog, DialogBody, DialogPinned, DialogFoot } from "common/dialog.slint";
 import { PageHeader, SectionTitle } from "common/page.slint";
@@ -64,7 +64,10 @@ component Buttons inherits Part {
     Wrap {
         Btn { text: "Standard"; }
         Btn { text: "Primary"; primary: true; }
-        Btn { text: "Remove"; danger: true; }
+        Btn { text: "Remove"; tone: "remove"; }
+        Btn { text: "Disable"; tone: "off"; icon: @image-url("icons/no-symbol.svg"); }
+        Btn { text: "Enable"; tone: "on"; icon: @image-url("icons/check-circle.svg"); }
+        Btn { text: "Remove, off"; tone: "remove"; enabled: false; }
         Btn { text: "With an icon"; icon: @image-url("icons/arrow-path.svg"); }
         Btn { text: "Busy"; busy: true; }
         Btn { text: "Off"; enabled: false; }
@@ -77,8 +80,10 @@ component Buttons inherits Part {
         ActBtn { icon: @image-url("icons/arrow-path.svg"); tip: "Icon only"; }
         ActBtn { icon: @image-url("icons/bars-3.svg"); tip: "With news"; dot: true; kind: "subtle"; }
         ActBtn { text: "Off"; enabled: false; }
+        ActBtn { text: "Disable"; tone: "off"; icon: @image-url("icons/no-symbol.svg"); }
+        ActBtn { text: "Enable"; tone: "on"; icon: @image-url("icons/check-circle.svg"); }
         RowAction { icon: @image-url("icons/x-mark.svg"); label: "Close"; }
-        RowAction { icon: @image-url("icons/x-mark.svg"); label: "Delete"; danger: true; }
+        RowAction { icon: @image-url("icons/x-mark.svg"); label: "Delete"; tone: "remove"; }
         RowAction { icon: @image-url("icons/x-mark.svg"); label: "Close, off"; enabled: false; }
         Disclosure { text: "Show the JSON"; }
         Disclosure { text: "Open"; open: true; }
@@ -151,6 +156,14 @@ component Forms inherits Part {
         error: "Only letters, digits, dash, underscore, dot and colon.";
         LineEdit { text: "not an id"; accessible-label: "Model id"; }
     }
+    FormField {
+        label: "Description, whole";
+        TextArea { text: "One line."; label: "Description, whole"; room: WindowSize.width - 2 * WindowSize.page-pad; }
+    }
+    FormField {
+        label: "Description, folded";
+        TextArea { text: "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12"; label: "Description, folded"; room: WindowSize.width - 2 * WindowSize.page-pad; most: 100px; }
+    }
     Wrap {
         Picker { label: "Model"; choices: Samples.many; value: "2"; }
         Picker { label: "Empty"; choices: Samples.many; placeholder: "Not set"; }
@@ -204,6 +217,7 @@ component Logos inherits Part {
         ToolChip { tool: "devin"; name: "Devin (Windsurf)"; state: "Set up"; tone: "success"; }
     }
     ToolTrademarks { }
+    Wrap { SlintBadge { } }
 }
 
 component DialogCase inherits Part {

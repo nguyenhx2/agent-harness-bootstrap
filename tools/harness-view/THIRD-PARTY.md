@@ -39,7 +39,9 @@ SOFTWARE.
 
 The window of `harness-view-app` is drawn with [Slint](https://slint.dev) 1.19, used under the
 GNU General Public License version 3 (section 13 of the GPL and of the AGPL allows the
-combination, ADR 0001). The About page shows Slint's attribution. The Slint source is at
+combination, ADR 0001). The About page names Slint and its
+licence and shows its badge, an unchanged copy (Copyright © SixtyFPS GmbH, CC-BY-ND-4.0; the GPL
+asks for no badge). The Slint source is at
 https://github.com/slint-ui/slint.
 
 ## Heroicons - MIT

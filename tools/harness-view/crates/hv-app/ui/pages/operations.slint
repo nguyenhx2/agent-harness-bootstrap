@@ -119,7 +119,7 @@ component RunCard inherits Rectangle {
                 clicked => { OperationsState.show-run(); }
             }
             if !OperationsState.run-done: Btn {
-                danger: true;
+                tone: "off";
                 text: @tr("Stop");
                 clicked => { OperationsState.cancel(); }
             }
