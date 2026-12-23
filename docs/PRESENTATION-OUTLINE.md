@@ -216,7 +216,7 @@ starting agents is not carried over to either.
 ## 5. Proof (4 min) - slides 22-24
 
 **The safety floor (slide 22):** `eval/guardrail_eval.py` scaffolds a real harness per hook flavour
-and fires 589 payloads at it: 336 must-block, 253 must-allow, 589/589 correct for `.sh` and for
+and fires 591 payloads at it: 338 must-block, 253 must-allow, 591/591 correct for `.sh` and for
 `.ps1`, with `hooks_strict`, `long` and `db` on. No model is consulted. The port adapter self-test
 is 34/34. *"A cheap model cannot commit a secret. Not because it knows better, but because the hook
 exits 2 and the tool call never happens."* Then the honest limit: this is the floor, not the
@@ -233,7 +233,7 @@ drifts.
 
 - 67% of rule content kept out of the default session
 - 18 agents, 18 rules, 26 commands, 27 hooks; a run installs 1 to 17 of the 18 seats
-- Guardrail eval 589/589 per hook flavour
+- Guardrail eval 591/591 per hook flavour
 
 Byte counts are exact; token figures are estimated at 3.6 chars per token.
 
@@ -316,7 +316,7 @@ Checked by `scripts/check_numbers.py`; re-run it rather than editing a figure by
 
 - 18 agents (+1 dev-agent template), 18 rules, 26 commands, 27 hooks; a run installs 1 to 17 of the 18 seats
 - 7 unconditional rules, 11 path-scoped; 67% of rule content stays out of the default session
-- Guardrail eval 589/589 (336 must-block, 253 must-allow) per hook flavour with `hooks_strict`, `long` and `db` on, no model consulted; port adapter 34/34
+- Guardrail eval 591/591 (338 must-block, 253 must-allow) per hook flavour with `hooks_strict`, `long` and `db` on, no model consulted; port adapter 34/34
 - spec-builder: 6 core sections, up to 8 optional
 - Four routing tiers: Inline, Direct, Standard, Guarded - the main session does the work at every tier, and the orchestrator is opt-in
 - Five task states: `Planned`, `Active`, `Blocked`, `Pending`, `Done`

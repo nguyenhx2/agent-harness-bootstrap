@@ -256,12 +256,14 @@ if [ "$seat" = 1 ] && [ "$stype" != "orchestrator" ]; then
       echo "BLOCKED: '$stype' can write, but docs/tasks/active/ does not exist, so no task can be registered. Create the task board (harness-bootstrap ships it; /harness-update restores it), register the task, then dispatch." >&2
       exit 2
     fi
-    task_id=$(printf '%s' "${JF[3]}" | grep -oE 'TASK-[0-9]{1,5}' | head -1)
+    # One letter right after the number is of the id: TASK-048b is not TASK-048 (as in task.py).
+    task_id=$(printf '%s' "${JF[3]}" | grep -oE 'TASK-[0-9]+[0-9A-Za-z]*' | head -1)
+    [[ $task_id =~ ^TASK-[0-9]+[a-z]?$ ]] || task_id=$(printf '%s' "$task_id" | grep -oE '^TASK-[0-9]+')
     if [ -z "$task_id" ]; then
       echo "BLOCKED: '$stype' can write, but this dispatch names no TASK-NNN and no tier. The main session does the work at every tier (AGENTS.md): make the change in this session. Dispatch a writing seat only when the user named it - say which tier the change is, 'TIER: direct' or 'TIER: standard', in the prompt - or for a task registered with /new-task, with its TASK-NNN in the prompt." >&2
       exit 2
     fi
-    if ! ls "$base_cwd/docs/tasks/active/"*"$task_id"* >/dev/null 2>&1; then
+    if ! ls "$base_cwd/docs/tasks/active/"*"$task_id"[!0-9A-Za-z]* >/dev/null 2>&1; then
       echo "BLOCKED: this dispatch names $task_id but docs/tasks/active/ holds no such task file. A Planned or Active task lives in active/ (task-tracking.md). Register it first, then dispatch." >&2
       exit 2
     fi

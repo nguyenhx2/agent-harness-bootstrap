@@ -94,10 +94,10 @@ PATH_CASE = "with space - Tiếng Việt 日本"
 
 # Cases the suite runs per hook flavor. Asserted against the real count at the end of
 # main(), and read by scripts/check_numbers.py to police every published badge.
-CASES_PER_FLAVOR = 589
+CASES_PER_FLAVOR = 591
 # The same total split by intent. Quoted separately in the deck and the outline, so it needs its
 # own assertion: MUST_BLOCK + MUST_ALLOW == CASES_PER_FLAVOR is checked alongside them.
-MUST_BLOCK_PER_FLAVOR = 336
+MUST_BLOCK_PER_FLAVOR = 338
 MUST_ALLOW_PER_FLAVOR = 253
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -322,6 +322,9 @@ def suite(repo: str, feature_repo: str) -> list[tuple]:
         ("spawn: write seat, TIER: guarded", "guard-agent-spawn", 2, p("Agent", subagent_type="qa-test", prompt="TIER: guarded - migrate the schema")),
         ("spawn: 'direct' only in prose",    "guard-agent-spawn", 2, p("Agent", subagent_type="qa-test", prompt="a direct fix, no task needed")),
         ("spawn: tier plus unknown task",    "guard-agent-spawn", 2, p("Agent", subagent_type="qa-test", prompt="TIER: direct for TASK-999")),
+        # Only TASK-001 is on the board: an id with a letter, or one that starts the same, is another task.
+        ("spawn: TASK-001b is not TASK-001", "guard-agent-spawn", 2, p("Agent", subagent_type="qa-test", prompt="TASK-001b: run the suite")),
+        ("spawn: TASK-00 is not TASK-001",   "guard-agent-spawn", 2, p("Agent", subagent_type="qa-test", prompt="TASK-00: run the suite")),
 
         # --- and the things it must NOT block, or the harness is unusable ---
         # guard-main-commit only had a MUST-BLOCK case (straight-to-main); without this, a broken

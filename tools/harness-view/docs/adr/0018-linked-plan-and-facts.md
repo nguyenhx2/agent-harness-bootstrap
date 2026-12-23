@@ -1,6 +1,6 @@
 # ADR 0018 - A plan that is a tree with links, and facts that lead somewhere
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-23
 - Issue: #118
 - Builds on: ADR 0002 (pages), 0012 (folder tabs), 0014 (menus)

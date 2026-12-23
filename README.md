@@ -11,7 +11,7 @@
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue.svg" alt="License: AGPL-3.0"></a>
   <a href="https://github.com/nguyenhx2/agent-harness-bootstrap/actions/workflows/eval.yml"><img src="https://github.com/nguyenhx2/agent-harness-bootstrap/actions/workflows/eval.yml/badge.svg" alt="CI: eval workflow"></a>
   <a href="https://github.com/nguyenhx2/agent-harness-bootstrap/actions/workflows/codeql.yml"><img src="https://github.com/nguyenhx2/agent-harness-bootstrap/actions/workflows/codeql.yml/badge.svg" alt="CI: CodeQL"></a>
-  <a href="#proof-you-can-run"><img src="https://img.shields.io/badge/guardrail%20eval-589%2F589%20per%20hook%20flavour-brightgreen.svg" alt="Guardrail eval: 589/589 cases per hook flavour, on a strict scaffold"></a>
+  <a href="#proof-you-can-run"><img src="https://img.shields.io/badge/guardrail%20eval-591%2F591%20per%20hook%20flavour-brightgreen.svg" alt="Guardrail eval: 591/591 cases per hook flavour, on a strict scaffold"></a>
   <a href="harness-bootstrap/reference/roster.md"><img src="https://img.shields.io/badge/agents-18%20%2B%20dev%20template-blue.svg" alt="18 agents, plus a per-module dev-agent template"></a>
   <a href="harness-bootstrap/assets/claude/hooks/README.md"><img src="https://img.shields.io/badge/hooks-27-blue.svg" alt="27 hooks"></a>
   <a href="https://hub.xerj.org/contributors/nguyenhx2"><img src="https://hub.xerj.org/contributors/nguyenhx2/badge.svg" alt="XERJ Corpus Hub contributor"></a>
@@ -280,7 +280,7 @@ python scripts/check_numbers.py     # every published figure matches its script
 ```
 
 The guardrail eval scaffolds a real harness per hook flavour (`.sh` and `.ps1`) with `hooks_strict`,
-`db`, `long` and the test flags on, then fires payloads at it: 589/589 per flavour (336 must-block,
+`db`, `long` and the test flags on, then fires payloads at it: 591/591 per flavour (338 must-block,
 253 must-allow). CI runs it on Linux, macOS and Windows. It measures that the hooks of that scaffold block and allow what they should; it
 does not measure agent behaviour or a default scaffold. Cases: [`eval/README.md`](eval/README.md).
 Benchmark caveats: [`benchmark/RESULTS.md`](benchmark/RESULTS.md).

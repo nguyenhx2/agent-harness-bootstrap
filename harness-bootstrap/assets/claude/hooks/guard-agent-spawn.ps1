@@ -175,12 +175,13 @@ if ($isSeat -and ($stype -cne 'orchestrator')) {
         }
         if ($true) {
             $taskId = $null
-            if ($prompt -match 'TASK-\d{1,5}') { $taskId = $Matches[0] }
+            # One letter right after the number is of the id: TASK-048b is not TASK-048 (as in task.py).
+            if ($prompt -match 'TASK-\d+((?-i:[a-z])(?![0-9A-Za-z]))?') { $taskId = $Matches[0] }
             if (-not $taskId) {
                 [Console]::Error.WriteLine("BLOCKED: '$stype' can write, but this dispatch names no TASK-NNN and no tier. The main session does the work at every tier (AGENTS.md): make the change in this session. Dispatch a writing seat only when the user named it - say which tier the change is, 'TIER: direct' or 'TIER: standard', in the prompt - or for a task registered with /new-task, with its TASK-NNN in the prompt.")
                 exit 2
             }
-            if (-not (Get-ChildItem -Path $activeDir -Filter "*$taskId*" -ErrorAction SilentlyContinue)) {
+            if (-not (Get-ChildItem -Path $activeDir -Filter "*$taskId*" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "$taskId(?![0-9A-Za-z])" })) {
                 [Console]::Error.WriteLine("BLOCKED: this dispatch names $taskId but docs/tasks/active/ holds no such task file. A Planned or Active task lives in active/ (task-tracking.md). Register it first, then dispatch.")
                 exit 2
             }

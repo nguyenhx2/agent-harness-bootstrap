@@ -17,6 +17,8 @@ This skill is released together with `spec-builder` under one repo version - see
 
 - **An id with a letter, such as `TASK-048b`, is a task of its own** (#118) in `task.py`, `board-check.py`,
   `gh-sync.py` and `verify-plan.py`. It was skipped or taken for `TASK-048`.
+- **`guard-agent-spawn` wants the very task that a dispatch names** (#118). `TASK-048b` passed when only
+  `TASK-048` was active, and `TASK-12` when only `TASK-123` was.
 - **`reference/control-surfaces.md` lists `/spec-lock` and the `checker` agent** among what is enforced
   (#121).
 

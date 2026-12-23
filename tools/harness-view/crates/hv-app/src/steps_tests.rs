@@ -86,6 +86,15 @@ impl Bench {
         self.pump();
     }
 
+    /// The caret to the end of its line: End, and on macOS Command and the right arrow.
+    fn line_end(&mut self) {
+        if cfg!(target_os = "macos") {
+            self.chord(&slint::SharedString::from(Key::RightArrow), false);
+        } else {
+            self.key(Key::End);
+        }
+    }
+
     /// Type without letting the worker answer.
     fn letters(&self, text: &str) {
         for c in text.chars() {
@@ -202,7 +211,7 @@ fn steps_are_written_one_after_the_other_from_the_keyboard() {
     b.ui.window().dispatch_event(WindowEvent::KeyReleased { text: Key::Shift.into() });
     assert_eq!(b.state().get_step_text(), "X\ner");
     // Backspace in an empty step goes to the end of the one above.
-    b.key(Key::End);
+    b.line_end();
     b.key(Key::Return);
     assert_eq!(b.state().get_step_text(), "");
     b.key(Key::Backspace);

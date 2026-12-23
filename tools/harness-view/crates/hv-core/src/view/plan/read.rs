@@ -134,12 +134,7 @@ fn split_id(id: &str) -> Option<(String, String, String)> {
 /// The id in the name of a task file: `TASK-048b` of `TASK-048b-fix-login`. A letter after the number
 /// is of the id when nothing but a hyphen follows it.
 pub fn file_id(label: &str) -> String {
-    let short = crate::scan::task_id(label);
-    let mut rest = label.get(short.len()..).unwrap_or_default().chars();
-    match (rest.next(), rest.next()) {
-        (Some(c), None | Some('-' | '_')) if c.is_ascii_alphabetic() => format!("{short}{c}"),
-        _ => short,
-    }
+    crate::scan::task_id(label)
 }
 
 /// The tasks of the plan, in its order.

@@ -496,7 +496,13 @@ MEDIA_CHECKS = [
 # far from the canonical count (a video timestamp, a score in an example) is not either.
 # The optional spaces matter. A clip rendered the eval result as "26 / 26" and this regex,
 # which demanded a tight slash, walked past it for four releases while the suite grew to 107.
-EVAL_PAIR = re.compile(r"\b(\d{1,3}) ?/ ?(\d{1,3})\b")
+# ASCII, because a Japanese letter is a word character: "589/589と" has no \b after the number.
+EVAL_PAIR = re.compile(r"\b(\d{1,4}) ?/ ?(\d{1,4})\b", re.ASCII)
+
+
+def stale_pair(a: int, b: int, cases: int) -> bool:
+    """An equal pair of another size, or a pair of which only one half was brought up to date."""
+    return (a not in (cases, 2 * cases)) if a == b else cases in (a, b)
 
 # The guardrail-eval shields badge, whose numbers are a direct claim about the suite.
 # It needs its own check because the prose rule above only looks at EQUAL pairs, to
@@ -568,6 +574,11 @@ def self_test(c: dict[str, int]) -> list[str]:
     """A pattern that matches nothing looks identical to a pattern that finds no problems: green,
     and useless. One of these was dead for its whole life. So every pattern must prove it can still
     fire, by matching a line built from the canonical values."""
+    n = c["eval_cases"]
+    for text, stale in ((f"{n - 2}/{n - 2}と", True), (f"{n}/{n - 2}。", True), (f"{2 * n - 4}/{2 * n - 4}", True), (f"{n}/{n}と", False)):
+        m = EVAL_PAIR.search(text)
+        if m is None or stale_pair(int(m[1]), int(m[2]), n) is not stale:
+            return [f"eval badge: {text!r} is not judged {'stale' if stale else 'true'}"]
     lines = {
         "read-path reduction":   "| Read path (bytes the model must pull into context) | 234,196 | 83,339 | -{read_pct}% |",
         "write-path reduction":  "| Write path (bytes the model must author) | 95,064 | 14,595 | -{write_pct}% |",
@@ -945,7 +956,7 @@ def main() -> int:
         for m in (() if historical else EVAL_PAIR.finditer(text)):
             a, b = int(m.group(1)), int(m.group(2))
             ctx = raw[max(0, m.start() - 120):m.start() + 60].lower()
-            if a == b and a != c["eval_cases"] and a != 2 * c["eval_cases"] \
+            if stale_pair(a, b, c["eval_cases"]) \
                     and re.search(r"eval|guardrail|payload|forbidden|permitted|judged|"
                                   r"floor hold|proof|禁止|許可|bị cấm", ctx) \
                     and not re.search(r"adapter|port|self-test", ctx) \
