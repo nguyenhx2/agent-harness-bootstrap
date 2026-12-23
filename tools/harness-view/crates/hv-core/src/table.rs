@@ -111,8 +111,8 @@ pub struct View {
     pub matched: usize,
     pub page: usize,
     pub pages: usize,
-    /// The longest text of each column over all rows, so the columns keep their width from page to
-    /// page. The window measures it in the font it draws with.
+    /// The longest text of each column on this page: a long value on another page takes no room from
+    /// the names here. The window measures it in the font it draws with.
     pub widest: Vec<String>,
     pub search: String,
     pub filter: String,
@@ -228,8 +228,8 @@ pub fn view(rows: &[Row], q: &Query, page_size: usize) -> View {
     let columns = rows.iter().map(|r| r.cells.len()).max().unwrap_or(0);
     let widest = (0..columns)
         .map(|c| {
-            let cell = |r: &Row| if c == 0 && q.grouped && !r.short.is_empty() { r.short.clone() } else { text(r, c) };
-            rows.iter().map(cell).max_by_key(|t| UnicodeWidthStr::width(t.as_str())).unwrap_or_default()
+            let cells = lines.iter().filter(|l| !l.group).filter_map(|l| l.cells.get(c));
+            cells.max_by_key(|t| UnicodeWidthStr::width(t.as_str())).cloned().unwrap_or_default()
         })
         .collect();
     View {
@@ -425,10 +425,14 @@ mod tests {
     }
 
     #[test]
-    fn columns_are_as_wide_as_their_longest_text_on_any_page() {
-        let v = view(&rows(), &Query::default(), 1);
-        assert_eq!(v.widest, ["a/file10.md", "yours"]);
-        assert_eq!(view(&rows(), &Query::grouped(), 1).widest[0].len(), "file10.md".len());
+    fn columns_are_as_wide_as_their_longest_text_on_this_page() {
+        let all = view(&rows(), &Query::default(), 50);
+        assert_eq!(all.widest, ["a/file10.md", "yours"]);
+        assert_eq!(view(&rows(), &Query::grouped(), 50).widest[0].len(), "file10.md".len());
+        for page in 0..all.lines.len() {
+            let v = view(&rows(), &Query { page, ..Query::default() }, 1);
+            assert_eq!(v.widest, v.lines[0].cells, "page {page} is as wide as another one");
+        }
         assert_eq!(view(&[], &Query::default(), 50), View { pages: 1, sort: -1, ..View::default() });
     }
 }
