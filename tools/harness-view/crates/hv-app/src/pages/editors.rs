@@ -237,7 +237,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_ref_saved(txt(&r.saved));
     g.set_ref_id_problem(txt(&r.id_problem));
     g.set_ref_summary(ModelRc::new(VecModel::from(r.summary.iter().map(txt).collect::<Vec<_>>())));
-    let groups: Vec<_> = CATEGORIES.iter().map(|c| ChoiceItem { value: s(c), label: txt(&category_name(c)), ..ChoiceItem::default() }).collect();
+    let groups: Vec<_> = CATEGORIES.iter().map(|c| ChoiceItem { value: s(c), label: txt(category_name(c)), ..ChoiceItem::default() }).collect();
     g.set_ref_categories(ModelRc::new(VecModel::from(groups)));
     g.set_asking(v.asking);
     g.set_dirty(v.dirty);
@@ -247,7 +247,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_effort_value(s(chosen(&seat.efforts)));
     g.set_tools_chosen_only(seat.tools_chosen_only);
     g.set_tool_widest(txt(widest(seat.tools.iter().map(|t| t.label.as_str()))));
-    g.set_tool_count(txt(&trf("{} of {} selected", &[&seat.tools_on, &seat.tools.len()])));
+    g.set_tool_count(txt(trf("{} of {} selected", &[&seat.tools_on, &seat.tools.len()])));
     g.set_tool_groups(ModelRc::new(VecModel::from(
         seat.tool_groups
             .iter()

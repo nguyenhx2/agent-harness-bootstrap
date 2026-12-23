@@ -218,7 +218,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
 
 /// The values an argument may take; an optional one can also be left open.
 fn enum_choices(values: &[String], required: bool) -> ModelRc<ChoiceItem> {
-    let any = (!required).then(|| ChoiceItem { label: s(&tr("Any")), ..ChoiceItem::default() });
+    let any = (!required).then(|| ChoiceItem { label: s(tr("Any")), ..ChoiceItem::default() });
     let all = any.into_iter().chain(values.iter().map(|v| ChoiceItem { value: s(v), label: txt(v), ..ChoiceItem::default() }));
     ModelRc::new(VecModel::from(all.collect::<Vec<_>>()))
 }

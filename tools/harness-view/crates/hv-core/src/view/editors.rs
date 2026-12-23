@@ -1175,6 +1175,8 @@ impl PageView for Page {
     type Msg = Msg;
     type View = View;
 
+    // Nothing here needs the environment; the change that waited for "Discard" passes it on.
+    #[allow(clippy::only_used_in_recursion)]
     fn update(state: &mut State, msg: Msg, snap: &Snapshot, env: &Env) {
         state.view.problem.clear();
         let opened = |state: &mut State, r: Result<(), String>| {
