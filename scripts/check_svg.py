@@ -15,12 +15,17 @@ here, and each one is a check below:
      be touched by at least one path. That one needs geometry, not a regex, and
      is checked here for the overview figures only.
 
-Exit 0 = every figure is sound, 1 = at least one problem, printed with its file.
+The vendor logos Harness View compiles in are downloads, not figures. For them the
+question is different: drawing elements only, nothing that runs or reaches
+outside the file, and the bytes SOURCES.md recorded when they were read.
+
+Exit 0 = every figure and logo is sound, 1 = at least one problem, printed with its file.
 
     python scripts/check_svg.py
 """
 from __future__ import annotations
 
+import hashlib
 import pathlib
 import re
 import sys
@@ -29,7 +34,15 @@ import xml.etree.ElementTree as ET
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "docs" / "assets"
 
+LOGOS = ROOT / "tools" / "harness-view" / "crates" / "hv-app" / "ui" / "logos"
+
 SVG_NS = "{http://www.w3.org/2000/svg}"
+
+# Everything a logo may be made of. An allow list: a script, an image, a link, a
+# foreignObject or a style sheet is refused without being named.
+LOGO_ELEMENTS = {"svg", "title", "g", "defs", "path", "polygon", "rect", "circle", "ellipse",
+                 "linearGradient", "radialGradient", "stop", "clipPath", "mask", "filter",
+                 "feFlood", "feBlend", "feGaussianBlur"}
 
 # SMIL animation elements. A CSS animation can be switched off by a media query;
 # these cannot, so a reduced-motion reader would still get movement.
@@ -194,6 +207,59 @@ def orphan_boxes(path: pathlib.Path) -> list[str]:
     return problems
 
 
+def check_logo(path: pathlib.Path, sources: str) -> list[str]:
+    """A downloaded logo is inert and is the file SOURCES.md describes."""
+    root = parse(path)
+    if root is None:
+        return [f"{path.name}: unparseable"]
+    problems = []
+    for el in root.iter():
+        tag = el.tag.replace(SVG_NS, "")
+        if tag not in LOGO_ELEMENTS:
+            problems.append(f"{path.name}: <{tag}> is not a shape or a gradient")
+        for name, value in el.attrib.items():
+            local = name.rsplit("}", 1)[-1].lower()
+            if local.startswith("on"):
+                problems.append(f"{path.name}: event attribute {local} on <{tag}>")
+            if local in ("href", "src"):
+                problems.append(f"{path.name}: <{tag}> refers to {value[:60]!r}")
+            urls = re.findall(r"url\(\s*['\"]?([^)'\"]*)", value, re.I)
+            if any(not u.startswith("#") for u in urls) or re.search(r"@import|data:|javascript:", value, re.I):
+                problems.append(f"{path.name}: {local} on <{tag}> reaches outside the file")
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    row = re.search(rf"^\| {re.escape(path.name)} \|.*$", sources, re.M)
+    if not row or digest not in row.group(0):
+        problems.append(f"{path.name}: SOURCES.md has no line with this file's SHA-256 ({digest})")
+    return problems
+
+
+def self_test_logos() -> list[str]:
+    """Each refusal of check_logo, seen to fire, and a plain logo seen to pass."""
+    import tempfile
+
+    head = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:x="http://www.w3.org/1999/xlink">'
+    good = '<defs><linearGradient id="a"><stop offset="0"/></linearGradient></defs><path fill="url(#a)" d="M0 0h1v1z"/>'
+    cases = [
+        ("plain logo", good, True),
+        ("script", "<script>alert(1)</script>", False),
+        ("image", '<image width="1" height="1"/>', False),
+        ("event attribute", '<path onload="alert(1)" d="M0 0"/>', False),
+        ("link", '<g x:href="https://example.com/a.svg"/>', False),
+        ("external paint", '<path fill="url(https://example.com/a.svg#p)" d="M0 0"/>', False),
+    ]
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, body, want_clean in [*cases, ("changed bytes", good, False)]:
+            f = pathlib.Path(tmp) / "tool-x.svg"
+            f.write_text(head + body + "</svg>", encoding="utf-8")
+            digest = hashlib.sha256(f.read_bytes()).hexdigest()
+            if name == "changed bytes":
+                digest = "0" * 64
+            if (not check_logo(f, f"| tool-x.svg | {digest} |")) != want_clean:
+                problems.append(f"self-test: the logo check does not tell the {name} fixture apart")
+    return problems
+
+
 def self_test() -> list[str]:
     """Prove the orphan detector can still fire.
 
@@ -265,7 +331,7 @@ def self_test() -> list[str]:
 
 
 def main() -> int:
-    dead = self_test()
+    dead = self_test() + self_test_logos()
     for d in dead:
         print(f"  FAIL  {d}")
 
@@ -284,10 +350,22 @@ def main() -> int:
         for p in found:
             print(f"          {p}")
 
+    logos = sorted(LOGOS.glob("*.svg"))
+    sources = (LOGOS / "SOURCES.md").read_text(encoding="utf-8") if logos else ""
+    for f in logos:
+        found = check_logo(f, sources)
+        problems += found
+        print(f"  {'FAIL' if found else 'ok  '}  logos/{f.name}")
+        for p in found:
+            print(f"          {p}")
+    if not logos:
+        problems.append("no tool logos found")
+        print(f"  FAIL  no tool logos in {LOGOS}")
+
     if problems:
-        print(f"\n  {len(problems)} problem(s) across {len(files)} figure(s).")
+        print(f"\n  {len(problems)} problem(s) across {len(files)} figure(s) and {len(logos)} logo(s).")
         return 1
-    print(f"\n  {len(files)} figure(s) sound.")
+    print(f"\n  {len(files)} figure(s) and {len(logos)} logo(s) sound.")
     return 0
 
 

@@ -1,0 +1,112 @@
+// The logo of an AI tool, by its id in harness-bootstrap/assets/tools.json. The drawings are the
+// vendors' own, in their own colours, never tinted: they stand on a white plate so dark ink reads in
+// the dark theme too. Where each file came from: ../logos/SOURCES.md.
+//
+// The mark stands in a square of `size` with the tool's name beside it. With `full`, a tool that has
+// a full logo (mark or wordmark) shows that instead, `size` high and named for a screen reader; a
+// tool without one stays mark and name. An id with no drawing gets the neutral chip.
+
+import { Palette } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Icon } from "icon.slint";
+
+export component ToolLogo inherits HorizontalLayout {
+    in property <string> tool;
+    // The height of the drawing; the plate adds an eighth of it on every side.
+    in property <length> size: 16px;
+    in property <bool> full;
+    in property <string> name: tool == "claude-code" ? "Claude Code"
+        : tool == "codex" ? "Codex"
+        : tool == "antigravity" ? "Antigravity"
+        : tool == "opencode" ? "OpenCode"
+        : tool == "cursor" ? "Cursor"
+        : tool == "copilot" ? "GitHub Copilot"
+        : tool == "gemini-cli" ? "Gemini CLI"
+        : tool == "devin" ? "Devin (Windsurf)"
+        : tool;
+
+    private property <image> mark: tool == "claude-code" ? @image-url("../logos/tool-claude-code.svg")
+        : tool == "codex" ? @image-url("../logos/tool-codex.svg")
+        : tool == "antigravity" ? @image-url("../logos/tool-antigravity.svg")
+        : tool == "opencode" ? @image-url("../logos/tool-opencode.svg")
+        : tool == "cursor" ? @image-url("../logos/tool-cursor.svg")
+        : tool == "copilot" ? @image-url("../logos/tool-copilot.svg")
+        : tool == "gemini-cli" ? @image-url("../logos/tool-gemini-cli.svg")
+        : tool == "devin" ? @image-url("../logos/tool-devin.svg")
+        : @image-url("");
+    private property <image> logo: tool == "antigravity" ? @image-url("../logos/logo-antigravity.svg")
+        : tool == "opencode" ? @image-url("../logos/logo-opencode.svg")
+        : tool == "cursor" ? @image-url("../logos/logo-cursor.svg")
+        : tool == "copilot" ? @image-url("../logos/logo-copilot.svg")
+        : @image-url("");
+    private property <bool> whole: full && logo.width > 0;
+    private property <bool> known: mark.width > 0;
+    private property <length> pad: round(size / 8px) * 1px;
+
+    spacing: Theme.space-2;
+    alignment: start;
+
+    if !root.whole: VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: root.size + 2 * root.pad;
+            height: self.width;
+            background: root.known ? #ffffff : transparent;
+            border-width: root.known ? 1px : 0px;
+            border-color: Theme.control-border;
+            border-radius: Theme.radius-control;
+            if root.known: Image {
+                width: root.size;
+                height: root.size;
+                source: root.mark;
+                image-fit: contain;
+                // Decorative: the name beside it says which tool.
+                accessible-role: none;
+            }
+            if !root.known: Icon {
+                width: root.size;
+                height: root.size;
+                source: @image-url("../icons/cpu-chip.svg");
+            }
+        }
+    }
+    if !root.whole: Text {
+        text: root.name;
+        font-size: root.size >= 48px ? Theme.text-subtitle : root.size >= 24px ? Theme.text-section : Theme.text-body;
+        color: Palette.foreground;
+        vertical-alignment: center;
+    }
+    if root.whole: VerticalLayout {
+        alignment: center;
+        Rectangle {
+            // Its own width where there is room; in a narrower place the drawing scales down.
+            preferred-width: root.size * (root.logo.width / root.logo.height) + 2 * root.pad;
+            max-width: self.preferred-width;
+            min-width: root.size;
+            height: root.size + 2 * root.pad;
+            background: #ffffff;
+            border-width: 1px;
+            border-color: Theme.control-border;
+            border-radius: Theme.radius-control;
+            accessible-role: text;
+            accessible-label: root.name;
+            Image {
+                x: root.pad;
+                y: root.pad;
+                width: parent.width - 2 * root.pad;
+                height: root.size;
+                source: root.logo;
+                image-fit: contain;
+                accessible-role: none;
+            }
+        }
+    }
+}
+
+// The line that goes with the logos wherever they are credited.
+export component ToolTrademarks inherits Text {
+    text: @tr("Claude and Claude Code are trademarks of Anthropic, PBC. Codex and OpenAI are trademarks of OpenAI. Antigravity and Gemini are trademarks of Google LLC. OpenCode is a trademark of Anomaly. Cursor is a trademark of Anysphere, Inc. GitHub Copilot is a trademark of GitHub, Inc. Windsurf and Devin are trademarks of their owner. Harness View shows each logo only to name the tool a harness file is for. No owner endorses or sponsors Harness View. The licence of each file covers the drawing, not the mark.");
+    font-size: Theme.text-caption;
+    color: Theme.muted-text;
+    wrap: word-wrap;
+}
