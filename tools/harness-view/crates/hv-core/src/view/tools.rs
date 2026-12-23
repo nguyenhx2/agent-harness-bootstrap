@@ -146,12 +146,23 @@ fn number(v: &Value, key: &str) -> usize {
 /// prints, and speaks of a repository and of the porter; the window says folder and copied.
 fn sentence(v: &Value) -> String {
     let ja = current() == "ja";
-    let said = match text(v, "id") {
+    let said = own_words(text(v, "id")).unwrap_or_else(|| {
+        let theirs = text(v, "text_ja");
+        if ja && !theirs.is_empty() { theirs.into() } else { text(v, "text").into() }
+    });
+    // Plain text: a code span is quoted.
+    super::text::code_quoted(&said, ja)
+}
+
+/// The sentences of the table that the window says in words of its own. Each stands for a text of
+/// the table, whose hash the tests keep: a new text there is a reason to read these again.
+fn own_words(id: &str) -> Option<String> {
+    Some(match id {
         "commands-antigravity" => tr("Antigravity replaced its workflows with skills, so a command is copied for it as a skill that points at the command in .claude/commands/."),
         "commands-codex" => tr("Codex calls its custom prompts deprecated and points to skills, so a command is copied for it as a skill. It is called by its skill name, not with a slash."),
         "commands-opencode" => tr("A command is copied for it as a file that points at the command in .claude/commands/. A shell command that Claude Code runs before the prompt is left to the model."),
         "guards-antigravity" => tr("The guards copied for this tool check shell commands, file reads and file edits. Antigravity goes on with a call when a hook fails, so the copied hook refuses the call itself when a guard cannot run. Only a hook that Antigravity ends for running too long lets the call through. The other hooks are not carried over."),
-        "guards-codex" => tr("The guards copied for this tool are those that read a shell command. For file edits there is only the guard for secrets, which reads the whole patch as text: an edit of a .env file is refused, and so is a patch that only mentions one, while an edit of an accepted decision record or of a guard is not stopped. The other hooks are not carried over."),
+        "guards-codex" => tr("The guards copied for this tool are those that read a shell command, and three that read a file edit: a patch that changes an accepted decision record or a guard is refused, and so is one that names a .env file, even if it only mentions it. The other hooks are not carried over."),
         "guards-cursor" => tr("The guards copied for this tool run before a shell command and a file read. An edit is checked only after it happened. The guard for starting agents is not carried over. While Cursor also imports the hooks of .claude/settings.json, which is its default, both sets run and a call is checked twice."),
         "seats-antigravity" => tr("An agent is copied for this tool as a file that points at the agent in .claude/agents/. The model, the tool list and the turn limit are not carried over: tools have other names in Antigravity, and its page names no turn limit."),
         "seats-codex" => tr("An agent is copied for this tool as a file that points at the agent in .claude/agents/. The model, the tool list and the turn limit are not carried over: Codex does not take the harness's model names, and its page names no tool list and no turn limit."),
@@ -165,11 +176,8 @@ fn sentence(v: &Value) -> String {
         "deny-antigravity" => tr("The page read puts permission lists in each user's settings and names no file in the folder, so the deny list is not carried over."),
         "deny-not-stated" => tr("The pages read name no deny list in the folder for this tool. The deny list in .claude/settings.json is not carried over."),
         "cursor-import" => tr("True only while Cursor's setting \"Include Third-Party Plugins, Skills, and Other Configs\" is on. It is on by default and is not in the folder."),
-        _ if ja && !text(v, "text_ja").is_empty() => text(v, "text_ja").into(),
-        _ => text(v, "text").into(),
-    };
-    // Plain text: a code span is quoted.
-    super::text::code_quoted(&said, ja)
+        _ => return None,
+    })
 }
 
 pub fn part_name(id: &str) -> String {
@@ -704,6 +712,53 @@ mod tests {
     use crate::testkit::{Sandbox, golden};
     use crate::tools;
     use std::path::Path;
+
+    /// The window's own words follow the table: when a text there changes, this fails until somebody
+    /// has read `own_words` for that id, in both languages, and recorded the new hash.
+    #[test]
+    fn the_words_of_the_window_follow_the_table() {
+        use sha2::{Digest, Sha256};
+        const READ: &[(&str, &str)] = &[
+            ("antigravity-python", "b282a4ba1c98"),
+            ("codex-git", "dfced671b4f1"),
+            ("commands-antigravity", "c7d5288e36a0"),
+            ("commands-codex", "6bcd81dcb77c"),
+            ("commands-opencode", "12219a4cb7dc"),
+            ("cursor-import", "2ac0727e471d"),
+            ("cursor-python", "f7cfef5ba1d3"),
+            ("deny-antigravity", "8c7352002bbf"),
+            ("deny-not-stated", "0cbc485777ea"),
+            ("guards-antigravity", "e9e707fef029"),
+            ("guards-codex", "b510317be0e4"),
+            ("guards-cursor", "5e8beab64bdf"),
+            ("rule-not-copied", "f864e12ddb44"),
+            ("seats-antigravity", "a4d32a3082c1"),
+            ("seats-codex", "c5c4b41805fb"),
+            ("seats-cursor", "802537a326f3"),
+            ("seats-opencode", "39ed5156a0f2"),
+            ("skills-pointer", "fa3cad1ad042"),
+        ];
+        let t = crate::tools::table::table();
+        let mut read: std::collections::BTreeMap<&str, &str> = READ.iter().copied().collect();
+        let mut wrong = Vec::new();
+        for (id, said) in t.losses.iter().chain(&t.machine).chain(&t.warnings) {
+            if own_words(id).is_none() {
+                // Shown as it is, so it has to be fit for the window.
+                for bad in ["porter", "repositor", " seat", "\u{79fb}\u{690d}", "\u{30ea}\u{30dd}\u{30b8}\u{30c8}\u{30ea}", "\u{5e2d}"] {
+                    if said.en.contains(bad) || said.ja.contains(bad) {
+                        wrong.push(format!("{id} says {bad:?}: give it words in own_words()"));
+                    }
+                }
+                continue;
+            }
+            let hash: String = Sha256::digest(format!("{}\n{}", said.en, said.ja)).iter().take(6).map(|b| format!("{b:02x}")).collect();
+            if read.remove(id.as_str()) != Some(hash.as_str()) {
+                wrong.push(format!("the table says {id} differently: read own_words() again, then record {hash}"));
+            }
+        }
+        wrong.extend(read.keys().map(|id| format!("{id} has no words of its own, or is not in the table")));
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
 
     fn report(root: &Path) -> Value {
         tools::to_json(&tools::detect(&Files::new(root)))
