@@ -7,7 +7,7 @@ This tool is versioned and released together with the two skills under one repo 
 [`docs/RELEASING.md`](../../docs/RELEASING.md). Its `Cargo.toml` version is gate-enforced against
 that number, so the binary can never report a version the release does not carry.
 
-## [2.1.0] - YYYY-MM-DD
+## [2.1.0] - 2026-12-23
 
 Several folders in one window, a comparison of two of them, a prompt that has an AI agent fix the
 findings, and one design for every page.
