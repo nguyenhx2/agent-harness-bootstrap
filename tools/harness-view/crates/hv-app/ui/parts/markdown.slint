@@ -5,6 +5,7 @@
 
 import { Palette } from "std-widgets.slint";
 import { Theme } from "../common/theme.slint";
+import { ScrollBar } from "../common/scroll.slint";
 import { CodeView } from "code.slint";
 
 // One row of a table.
@@ -33,6 +34,8 @@ export struct MdBlock {
     // Cell alignment per column: 0 none or left, 1 centre, 2 right.
     align: [int],
     header: [styled-text],
+    // How many letters wide the longest text of each column is.
+    letters: [int],
     rows: [MdRow],
 }
 
@@ -47,53 +50,101 @@ component Prose inherits StyledText {
     }
 }
 
+component TableCell inherits Rectangle {
+    in property <styled-text> text;
+    in property <int> align;
+    in property <bool> heading;
+    callback link(string);
+    background: root.heading ? Theme.selected-fill : transparent;
+    if !root.heading: Rectangle {
+        y: 0px;
+        height: 1px;
+        background: Theme.stroke;
+    }
+    VerticalLayout {
+        padding: Theme.space-2;
+        padding-left: Theme.space-3;
+        padding-right: Theme.space-3;
+        Prose {
+            text: root.text;
+            size: root.heading ? Theme.text-caption : Theme.text-body;
+            default-color: root.heading ? Theme.muted-text : Palette.foreground;
+            horizontal-alignment: root.align == 2 ? TextHorizontalAlignment.right
+                : root.align == 1 ? TextHorizontalAlignment.center : TextHorizontalAlignment.left;
+            link(u) => { root.link(u); }
+        }
+    }
+}
+
+export global Tables {
+    // How the columns share what is missing of the pane's width (hv_core::view::text::give_way).
+    pure callback give-way([int], length) -> [float];
+}
+
+// A table is as wide as its columns like, and never wider than the pane. With less room the columns
+// give way, each down to its longest word. When not even the words fit side by side, the table moves
+// sideways in its frame, by the bar under it or by the wheel with Shift.
 component Table inherits Rectangle {
     in property <MdBlock> b;
     callback link(string);
-    border-radius: Theme.radius-card;
-    border-width: 1px;
-    border-color: Theme.stroke;
-    clip: true;
-    // The lines lie under the cells: each is as high as its row's cells need.
-    GridLayout {
-        padding: 1px;
-        Row {
-            for h[i] in b.header: Rectangle {
-                background: Theme.selected-fill;
-                VerticalLayout {
-                    padding: Theme.space-2;
-                    padding-left: Theme.space-3;
-                    padding-right: Theme.space-3;
-                    Prose {
+    property <[float]> gives: Tables.give-way(b.letters, root.width);
+    property <bool> wide: grid.min-width > root.width;
+    // The pane decides the width, not the table.
+    min-width: 0px;
+    preferred-width: 0px;
+    height: frame.height;
+    vertical-stretch: 0;
+    frame := Rectangle {
+        x: 0px;
+        y: 0px;
+        width: min(root.width, grid.preferred-width);
+        height: grid.preferred-height + (root.wide ? bar.height : 0px);
+        border-radius: Theme.radius-card;
+        border-width: 1px;
+        border-color: Theme.stroke;
+        clip: true;
+        view := Flickable {
+            x: 0px;
+            y: 0px;
+            width: 100%;
+            height: grid.preferred-height;
+            interactive: false;
+            content-width: grid.width;
+            content-height: self.height;
+            // The lines lie under the cells: each is as high as its row's cells need.
+            grid := GridLayout {
+                x: 0px;
+                y: 0px;
+                width: max(frame.width, self.min-width);
+                height: self.preferred-height;
+                padding: 1px;
+                Row {
+                    for h[i] in b.header: TableCell {
                         text: h;
-                        size: Theme.text-caption;
-                        default-color: Theme.muted-text;
-                        horizontal-alignment: b.align[i] == 2 ? TextHorizontalAlignment.right
-                            : b.align[i] == 1 ? TextHorizontalAlignment.center : TextHorizontalAlignment.left;
+                        heading: true;
+                        align: b.align[i];
+                        horizontal-stretch: root.gives[i];
+                        link(u) => { root.link(u); }
+                    }
+                }
+                for r in b.rows: Row {
+                    for c[i] in r.cells: TableCell {
+                        text: c;
+                        align: b.align[i];
+                        horizontal-stretch: root.gives[i];
                         link(u) => { root.link(u); }
                     }
                 }
             }
         }
-        for r in b.rows: Row {
-            for c[i] in r.cells: Rectangle {
-                Rectangle {
-                    y: 0px;
-                    height: 1px;
-                    background: Theme.stroke;
-                }
-                VerticalLayout {
-                    padding: Theme.space-2;
-                    padding-left: Theme.space-3;
-                    padding-right: Theme.space-3;
-                    Prose {
-                        text: c;
-                        horizontal-alignment: b.align[i] == 2 ? TextHorizontalAlignment.right
-                            : b.align[i] == 1 ? TextHorizontalAlignment.center : TextHorizontalAlignment.left;
-                        link(u) => { root.link(u); }
-                    }
-                }
-            }
+        bar := ScrollBar {
+            y: parent.height - self.height;
+            width: 100%;
+            height: 14px;
+            horizontal: true;
+            maximum: root.wide ? view.content-width - view.width : 0px;
+            page-size: view.width;
+            value <=> view.content-x;
         }
     }
 }
@@ -166,13 +217,9 @@ export component MarkdownBlocks inherits VerticalLayout {
             empty: @tr("An empty block.");
             scroll-by(d) => { root.scroll-by(d); }
         }
-        // A table as wide as its columns need, not the page.
-        if b.kind == 5: HorizontalLayout {
-            alignment: start;
-            Table {
-                b: b;
-                link(u) => { root.link(u); }
-            }
+        if b.kind == 5: Table {
+            b: b;
+            link(u) => { root.link(u); }
         }
         if b.kind == 6: HorizontalLayout {
             spacing: Theme.space-3;

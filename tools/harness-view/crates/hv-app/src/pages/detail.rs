@@ -10,9 +10,9 @@ use hv_core::markdown::{Align, Block, Inline};
 use hv_core::view::detail::{Msg, Shown, Status, View};
 use hv_core::view::facts::{Chip, Fact, Said};
 use hv_core::view::links::Go;
-use hv_core::view::text::{unbroken, unbroken_md};
+use hv_core::view::text::{cell_md, give_way, letters, unbroken, unbroken_md};
 use hv_core::view::Msg as PageMsg;
-use slint::{ComponentHandle, ModelRc, StyledText, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, StyledText, VecModel};
 use std::cell::RefCell;
 
 /// The pane's rows, kept on the UI thread and updated in place (ADR 0002). Here rather than in
@@ -33,11 +33,21 @@ thread_local! {
 /// it (rule 7 of IMPLEMENTATION.md section 1). Either way a hyphenated token stays whole
 /// (`hv_core::view::text`); a link destination is left as it was.
 pub fn styled(i: &Inline) -> StyledText {
-    StyledText::from_markdown(&unbroken_md(&i.md)).unwrap_or_else(|_| StyledText::from_plain_text(&unbroken(&i.plain)))
+    styled_as(i, unbroken_md)
 }
 
-fn styled_list(list: &[Inline]) -> ModelRc<StyledText> {
-    ModelRc::new(VecModel::from(list.iter().map(styled).collect::<Vec<_>>()))
+fn styled_as(i: &Inline, held: fn(&str) -> String) -> StyledText {
+    StyledText::from_markdown(&held(&i.md)).unwrap_or_else(|_| StyledText::from_plain_text(&unbroken(&i.plain)))
+}
+
+fn cells(list: &[Inline]) -> ModelRc<StyledText> {
+    ModelRc::new(VecModel::from(list.iter().map(|i| styled_as(i, cell_md)).collect::<Vec<_>>()))
+}
+
+/// About how wide each column of a table would like to be, in letters.
+fn wishes(header: &[Inline], rows: &[Vec<Inline>]) -> ModelRc<i32> {
+    let of = |r: &[Inline], i: usize| r.get(i).map_or(0, |c| letters(&c.plain) as i32);
+    ModelRc::new(VecModel::from((0..header.len()).map(|i| rows.iter().map(|r| of(r, i)).fold(of(header, i), i32::max)).collect::<Vec<_>>()))
 }
 
 /// hv-core's blocks as the rows `MarkdownBlocks` draws.
@@ -60,6 +70,7 @@ pub fn md_blocks(blocks: &[Block]) -> Vec<MdBlock> {
                 lang: s(""),
                 align: ModelRc::default(),
                 header: ModelRc::default(),
+                letters: ModelRc::default(),
                 rows: ModelRc::default(),
             };
             match b {
@@ -99,9 +110,10 @@ pub fn md_blocks(blocks: &[Block]) -> Vec<MdBlock> {
                             })
                             .collect::<Vec<i32>>(),
                     ));
-                    m.header = styled_list(header);
+                    m.letters = wishes(header, rows);
+                    m.header = cells(header);
                     m.rows = ModelRc::new(VecModel::from(
-                        rows.iter().map(|r| MdRow { cells: styled_list(r) }).collect::<Vec<_>>(),
+                        rows.iter().map(|r| MdRow { cells: cells(r) }).collect::<Vec<_>>(),
                     ));
                 }
                 Block::Quote { depth, text } => {
@@ -160,6 +172,11 @@ pub fn fact_rows(facts: &[Fact]) -> Vec<FactRow> {
 }
 
 pub fn wire(ui: &AppWindow, ctx: &Ctx) {
+    ui.global::<crate::Tables>().on_give_way(|letters, pane| {
+        // The usual letter of the body text, and the room beside it in a cell. The layout knows the real widths.
+        let likes: Vec<f32> = letters.iter().map(|n| n as f32 * 7.0 + 24.0).collect();
+        ModelRc::new(VecModel::from(give_way(&likes, pane)))
+    });
     let g = ui.global::<DetailState>();
     ROWS.with(|r| {
         let r = r.borrow();
