@@ -24,7 +24,7 @@ msgstr "1件が異なります"
 msgid "1 file copied for it is not known to be current"
 msgstr "このツール用のコピーに、最新か確認できないファイルが 1 件あります"
 
-#: crates/hv-core/src/view/tools/add.rs:403
+#: crates/hv-core/src/view/tools/add.rs:404
 msgid "1 file is as it was before the change."
 msgstr "1 個のファイルが変更前の状態に戻りました。"
 
@@ -36,7 +36,7 @@ msgstr "1 個のファイルはご自身のものなので、そのまま残り�
 msgid "1 file it needs is not there"
 msgstr "必要なファイルが 1 件ありません"
 
-#: crates/hv-core/src/view/tools/add.rs:471
+#: crates/hv-core/src/view/tools/add.rs:475
 msgid "1 file stays as it is"
 msgstr "1 個のファイルはそのまま残ります"
 
@@ -44,7 +44,7 @@ msgstr "1 個のファイルはそのまま残ります"
 msgid "1 file was changed after it was copied for it"
 msgstr "このツール用にコピーした後で変更されたファイルが 1 件あります"
 
-#: crates/hv-core/src/view/tools/add.rs:404
+#: crates/hv-core/src/view/tools/add.rs:405
 msgid "1 file was written. Undo puts it back as it was."
 msgstr "1 個のファイルを書き込みました。元に戻すこともできます。"
 
@@ -139,6 +139,10 @@ msgstr "ハーネスの状態を保持するファイル"
 #: crates/hv-core/src/view/skills.rs:472
 msgid "A file that is written is complete. Leave the app open until it is done."
 msgstr "書き込みはファイル単位で完了します。終わるまでアプリを開いたままにしてください。"
+
+#: crates/hv-core/src/view/tools/add.rs:382
+msgid "A file that this app did not write, or that was changed since, is never replaced. The tool reads what it says, not what the harness says."
+msgstr "このアプリが作成していないファイルや、その後変更されたファイルは置き換えません。ツールは、ハーネスの内容ではなくそのファイルの内容を読みます。"
 
 #: crates/hv-core/src/view/key.rs:107
 msgid "A finished task"
@@ -372,10 +376,6 @@ msgstr "すでにこのバージョンなので、更新するものはありま
 msgid "Already up to date"
 msgstr "すでに最新"
 
-#: crates/hv-app/ui/pages/tooladd.slint:63
-msgid "Also write the short files for skills and commands in .agents/skills/"
-msgstr ".agents/skills/ にスキルとコマンド用の短いファイルも作成する"
-
 #: crates/hv-core/src/view/compare/words.rs:32
 msgid "Ambiguous"
 msgstr "対応が不明"
@@ -508,7 +508,7 @@ msgstr "{} 文字以内で入力してください。"
 msgid "At start and every four hours while the window is open. Nothing is installed until you confirm it."
 msgstr "起動時と、ウィンドウが開いている間は4時間ごとに確認します。承認するまで何もインストールしません。"
 
-#: crates/hv-core/src/view/tools/add.rs:392
+#: crates/hv-core/src/view/tools/add.rs:393
 msgid "At {0}: {1}"
 msgstr "{0} で停止: {1}"
 
@@ -556,7 +556,7 @@ msgstr "エージェントに戻る"
 msgid "Back to the skills"
 msgstr "スキルに戻る"
 
-#: crates/hv-app/ui/pages/tooladd.slint:116
+#: crates/hv-app/ui/pages/tooladd.slint:145
 msgid "Back to the tools"
 msgstr "ツールに戻る"
 
@@ -672,7 +672,7 @@ msgstr "カテゴリ"
 msgid "Change"
 msgstr "変化"
 
-#: crates/hv-core/src/view/tools/add.rs:453
+#: crates/hv-core/src/view/tools/add.rs:454
 msgid "Change 1 file"
 msgstr "1 個のファイルを変更"
 
@@ -680,7 +680,7 @@ msgstr "1 個のファイルを変更"
 msgid "Change a task's state, with the note the state needs, and keep its board row in step."
 msgstr "タスクの状態を、その状態に必要なメモとともに変更し、ボードの行も合わせて更新します。"
 
-#: crates/hv-core/src/view/tools/add.rs:453
+#: crates/hv-core/src/view/tools/add.rs:454
 msgid "Change {} files"
 msgstr "{} 個のファイルを変更"
 
@@ -692,6 +692,10 @@ msgstr "変更あり"
 msgid "Changed after it was copied"
 msgstr "コピー後に変更あり"
 
+#: crates/hv-core/src/view/tools/add.rs:476
+msgid "Changed after this app wrote it: {}"
+msgstr "このアプリが書き込んだ後に変更されています: {}"
+
 #: crates/hv-core/src/view/skills.rs:431
 msgid "Changed here"
 msgstr "ここで変更あり"
@@ -700,9 +704,13 @@ msgstr "ここで変更あり"
 msgid "Changed or added by you"
 msgstr "自分で変更または追加"
 
-#: crates/hv-core/src/view/tools/add.rs:482
+#: crates/hv-core/src/view/tools/add.rs:486
 msgid "Changed since"
 msgstr "その後変更"
+
+#: crates/hv-core/src/view/tools/add.rs:402
+msgid "Changed since, so left as it is: {}"
+msgstr "その後変更されたため、そのまま残しました: {}"
 
 #: crates/hv-core/src/view/tools/add.rs:317
 msgid "Changed since, stays as it is"
@@ -1102,7 +1110,7 @@ msgstr "スキルを書き込めませんでした: {}"
 msgid "Cursor reads .claude/agents/ itself. The fields its page lists include a model and `readonly`, but no tool list and no turn limit, so whether an agent's tool list and turn limit hold here is not known."
 msgstr "Cursor は .claude/agents/ をそのまま読みます。ページに記載されている項目にはモデルと `readonly` がありますが、ツールの一覧とターン数の上限はないため、エージェントのこれらの制限がここで守られるかどうかはわかりません。"
 
-#: crates/hv-app/ui/pages/tooladd.slint:179
+#: crates/hv-app/ui/pages/tooladd.slint:210
 msgid "Cursor, OpenCode, GitHub Copilot and Gemini CLI read that folder too. Without the files this tool has no skills and commands of the harness."
 msgstr "Cursor、OpenCode、GitHub Copilot、Gemini CLI もこのフォルダーを読みます。これらのファイルがないと、このツールではハーネスのスキルとコマンドを使えません。"
 
@@ -1138,7 +1146,7 @@ msgstr "既定 (GPU)"
 msgid "Default mode"
 msgstr "既定のモード"
 
-#: crates/hv-core/src/view/tools/add.rs:452
+#: crates/hv-core/src/view/tools/add.rs:453
 msgid "Delete 1 file"
 msgstr "1 個のファイルを削除"
 
@@ -1154,7 +1162,7 @@ msgstr "移動したコピーを削除しますか?"
 msgid "Delete them for good..."
 msgstr "完全に削除..."
 
-#: crates/hv-core/src/view/tools/add.rs:452
+#: crates/hv-core/src/view/tools/add.rs:453
 msgid "Delete {} files"
 msgstr "{} 個のファイルを削除"
 
@@ -1386,7 +1394,7 @@ msgstr "イベント"
 msgid "Events"
 msgstr "イベント"
 
-#: crates/hv-core/src/view/tools/add.rs:459
+#: crates/hv-core/src/view/tools/add.rs:460
 msgid "Every file this app can write is as it should be."
 msgstr "このアプリが書き込めるファイルは、すべて最新です。"
 
@@ -1462,7 +1470,7 @@ msgstr "変更されるファイル"
 msgid "Files of its own, not checked"
 msgstr "ツール専用のファイル、内容は未確認"
 
-#: crates/hv-app/ui/pages/tooladd.slint:193
+#: crates/hv-app/ui/pages/tooladd.slint:115
 msgid "Files of the change"
 msgstr "変更のファイル"
 
@@ -1630,7 +1638,7 @@ msgstr "フォルダーごとにまとめる"
 msgid "Group by kind"
 msgstr "種類でまとめる"
 
-#: crates/hv-app/ui/pages/tooladd.slint:195
+#: crates/hv-app/ui/pages/tooladd.slint:117
 msgid "Group by part"
 msgstr "部分ごとにまとめる"
 
@@ -1978,7 +1986,7 @@ msgstr "プロンプトの言語"
 msgid "Last seen"
 msgstr "最終確認"
 
-#: crates/hv-core/src/view/tools/add.rs:396
+#: crates/hv-core/src/view/tools/add.rs:397
 msgid "Leave the app open until it is done."
 msgstr "終わるまでアプリを閉じないでください。"
 
@@ -2082,7 +2090,7 @@ msgstr "もう一度探す"
 msgid "Look again."
 msgstr "もう一度確認してください。"
 
-#: crates/hv-core/src/view/tools/add.rs:394
+#: crates/hv-core/src/view/tools/add.rs:395
 msgid "Looking at what would be written..."
 msgstr "書き込む内容を確認しています..."
 
@@ -2094,7 +2102,7 @@ msgstr "インストール済みのスキルを探しています..."
 msgid "MCP servers"
 msgstr "MCP サーバー"
 
-#: crates/hv-app/ui/pages/tooladd.slint:203
+#: crates/hv-app/ui/pages/tooladd.slint:125
 msgid "Made from"
 msgstr "元のファイル"
 
@@ -2615,7 +2623,7 @@ msgstr "コピーしませんでした"
 msgid "Nothing was run in this folder yet"
 msgstr "このフォルダーではまだ何も実行していません"
 
-#: crates/hv-core/src/view/tools/add.rs:407
+#: crates/hv-core/src/view/tools/add.rs:408
 msgid "Nothing was written"
 msgstr "何も書き込んでいません"
 
@@ -2947,7 +2955,7 @@ msgstr "目的"
 msgid "Purposes: {}"
 msgstr "目的: {}"
 
-#: crates/hv-core/src/view/tools/add.rs:467
+#: crates/hv-core/src/view/tools/add.rs:471
 msgid "Put 1 file back"
 msgstr "1 個のファイルを元に戻す"
 
@@ -2963,11 +2971,11 @@ msgstr "別の場所に移動。「もう一度配置」で元に戻ります"
 msgid "Put the previous version back; it starts the next time you open {}"
 msgstr "以前のバージョンに戻します。次に {} を開いたときに有効になります"
 
-#: crates/hv-core/src/view/tools/add.rs:467
+#: crates/hv-core/src/view/tools/add.rs:471
 msgid "Put {} files back"
 msgstr "{} 個のファイルを元に戻す"
 
-#: crates/hv-core/src/view/tools/add.rs:396
+#: crates/hv-core/src/view/tools/add.rs:397
 msgid "Putting the files back..."
 msgstr "ファイルを元に戻しています..."
 
@@ -3539,7 +3547,7 @@ msgstr "変更内容を示してから、ダウンロード、検証、インス
 msgid "Skills"
 msgstr "スキル"
 
-#: crates/hv-app/ui/pages/tooladd.slint:176
+#: crates/hv-app/ui/pages/tooladd.slint:207
 msgid "Skills and commands"
 msgstr "スキルとコマンド"
 
@@ -3574,14 +3582,6 @@ msgstr "更新されなかったコピーがあります"
 #: crates/hv-app/ui/pages/tooladd.slint:89
 msgid "Some of these files make programs run when the tool is about to do something. To go on, type:"
 msgstr "これらのファイルの一部は、ツールが何かを実行する直前にプログラムを動かします。続けるには次のように入力してください:"
-
-#: crates/hv-core/src/view/tools/add.rs:472
-msgid "Somebody changed it after the change was made: {}"
-msgstr "変更の後に編集されています: {}"
-
-#: crates/hv-core/src/view/tools/add.rs:401
-msgid "Somebody changed it since, so it stays as it is: {}"
-msgstr "その後変更されたため、そのまま残しました: {}"
 
 #: crates/hv-app/src/jobs/tools.rs:29
 msgid "Something else is running in this folder. Try again when it is done."
@@ -3639,7 +3639,7 @@ msgstr "比較をやめる"
 msgid "Stopped"
 msgstr "停止しました"
 
-#: crates/hv-core/src/view/tools/add.rs:405
+#: crates/hv-core/src/view/tools/add.rs:406
 msgid "Stopped half way"
 msgstr "途中で停止しました"
 
@@ -3739,7 +3739,7 @@ msgstr "ボードに矛盾はありません"
 msgid "The board's rows, all of them or those in one state."
 msgstr "ボードの行を、すべてまたは指定した状態のものだけ表示します。"
 
-#: crates/hv-core/src/view/tools/add.rs:469
+#: crates/hv-core/src/view/tools/add.rs:473
 msgid "The change was for {}."
 msgstr "変更の対象: {}"
 
@@ -3791,11 +3791,11 @@ msgstr "ファイルがありません。"
 msgid "The file that registers the guards cannot be read"
 msgstr "ガードを登録するファイルを読み取れません"
 
-#: crates/hv-core/src/view/tools/add.rs:405
+#: crates/hv-core/src/view/tools/add.rs:406
 msgid "The files before it are back. Try again for the rest."
 msgstr "それより前のファイルは元に戻りました。残りはもう一度お試しください。"
 
-#: crates/hv-core/src/view/tools/add.rs:406
+#: crates/hv-core/src/view/tools/add.rs:407
 msgid "The files before it are written. Undo puts them back; until then no other change can be made."
 msgstr "それより前のファイルは書き込み済みです。元に戻すまで、ほかの変更はできません。"
 
@@ -4231,10 +4231,6 @@ msgstr "ご自身の編集が含まれている可能性があるため、その
 msgid "They take {0} in {1}. No tool loads them from there."
 msgstr "{1} で {0} を使用しています。そこから読み込むツールはありません。"
 
-#: crates/hv-core/src/view/tools/add.rs:382
-msgid "This app did not write them, or somebody changed them since. They are never replaced, so the tool gets what they say and not what the harness says."
-msgstr "このアプリが作成したものではないか、その後変更されています。置き換えることはないため、ツールはハーネスの内容ではなく、これらのファイルの内容を読みます。"
-
 #: crates/hv-core/src/update/mod.rs:135
 msgid "This build has no release key, so it cannot verify an update."
 msgstr "このビルドにはリリース鍵がないため、更新を検証できません。"
@@ -4403,23 +4399,27 @@ msgstr "タイムアウト"
 msgid "Title"
 msgstr "タイトル"
 
-#: crates/hv-core/src/view/tools/add.rs:483
+#: crates/hv-core/src/view/tools/add.rs:487
 msgid "To add"
 msgstr "追加予定"
 
-#: crates/hv-core/src/view/tools/add.rs:460
+#: crates/hv-core/src/view/tools/add.rs:461
 msgid "To add: {0}. To update: {1}. To delete: {2}. The list of these files, {3}, is written too."
 msgstr "追加: {0}。更新: {1}。削除: {2}。これらのファイルの一覧 {3} も書き込みます。"
 
-#: crates/hv-core/src/view/tools/add.rs:486
+#: crates/hv-core/src/view/tools/add.rs:490
 msgid "To delete"
 msgstr "削除予定"
 
-#: crates/hv-core/src/view/tools/add.rs:485
+#: crates/hv-core/src/view/tools/add.rs:464
+msgid "To go on, type {} in the field above the files."
+msgstr "続けるには、ファイル一覧の上の欄に {} と入力してください。"
+
+#: crates/hv-core/src/view/tools/add.rs:489
 msgid "To put back"
 msgstr "戻す予定"
 
-#: crates/hv-core/src/view/tools/add.rs:484
+#: crates/hv-core/src/view/tools/add.rs:488
 msgid "To update"
 msgstr "更新予定"
 
@@ -4492,7 +4492,7 @@ msgstr "確認のため {} と入力してください。"
 msgid "Unavailable"
 msgstr "読み取り不可"
 
-#: crates/hv-app/ui/pages/tooladd.slint:137
+#: crates/hv-app/ui/pages/tooladd.slint:166
 msgid "Undo"
 msgstr "元に戻す"
 
@@ -4500,15 +4500,15 @@ msgstr "元に戻す"
 msgid "Undo the last change"
 msgstr "前回の変更を元に戻す"
 
-#: crates/hv-core/src/view/tools/add.rs:403
+#: crates/hv-core/src/view/tools/add.rs:404
 msgid "Undone"
 msgstr "元に戻しました"
 
-#: crates/hv-core/src/view/tools/add.rs:400
+#: crates/hv-core/src/view/tools/add.rs:401
 msgid "Undone, except for 1 file"
 msgstr "1 個のファイルを除いて元に戻しました"
 
-#: crates/hv-core/src/view/tools/add.rs:400
+#: crates/hv-core/src/view/tools/add.rs:401
 msgid "Undone, except for {} files"
 msgstr "{} 個のファイルを除いて元に戻しました"
 
@@ -4734,8 +4734,8 @@ msgid "What you changed here is not saved yet."
 msgstr "ここで変更した内容は、まだ保存されていません。"
 
 #: crates/hv-core/src/view/tools/add.rs:344
-msgid "What {} does not get"
-msgstr "{} に引き継がれないもの"
+msgid "What {} does not get, or gets differently"
+msgstr "{} に引き継がれないもの、異なるもの"
 
 #: crates/hv-core/src/view/key.rs:213
 msgid "Wheel"
@@ -4837,7 +4837,7 @@ msgstr "選択したノードの線に付く言葉"
 msgid "Works with"
 msgstr "対応ツール"
 
-#: crates/hv-core/src/view/tools/add.rs:454
+#: crates/hv-core/src/view/tools/add.rs:455
 msgid "Write 1 file"
 msgstr "1 個のファイルを書き込む"
 
@@ -4853,12 +4853,16 @@ msgstr "仕様から確認シートとエージェント用インデックスを
 msgid "Write the harness graph"
 msgstr "ハーネスグラフを書き出す"
 
+#: crates/hv-app/ui/pages/tooladd.slint:63
+msgid "Write them to .agents/skills/"
+msgstr ".agents/skills/ に作成する"
+
 #: crates/hv-app/ui/pages/skills.slint:377
 msgid "Write {n} file"
 msgid_plural "Write {n} files"
 msgstr[0] "{n}件を書き込む"
 
-#: crates/hv-core/src/view/tools/add.rs:454
+#: crates/hv-core/src/view/tools/add.rs:455
 msgid "Write {} files"
 msgstr "{} 個のファイルを書き込む"
 
@@ -4922,7 +4926,7 @@ msgstr "自分の変更"
 msgid "Your own changes"
 msgstr "自分で加えた変更"
 
-#: crates/hv-core/src/view/tools/add.rs:481
+#: crates/hv-core/src/view/tools/add.rs:485
 msgid "Yours"
 msgstr "ご自身のもの"
 
@@ -5580,7 +5584,7 @@ msgstr "それより前の{}行は保持していません。"
 msgid "{} files"
 msgstr "{} 件のファイル"
 
-#: crates/hv-core/src/view/tools/add.rs:403
+#: crates/hv-core/src/view/tools/add.rs:404
 msgid "{} files are as they were before the change."
 msgstr "{} 個のファイルが変更前の状態に戻りました。"
 
@@ -5596,7 +5600,7 @@ msgstr "このツール用のコピーに、最新か確認できないファイ
 msgid "{} files it needs are not there"
 msgstr "必要なファイルが {} 件ありません"
 
-#: crates/hv-core/src/view/tools/add.rs:471
+#: crates/hv-core/src/view/tools/add.rs:475
 msgid "{} files stay as they are"
 msgstr "{} 個のファイルはそのまま残ります"
 
@@ -5608,7 +5612,7 @@ msgstr "現在そこにある{}件のファイルのハッシュを記録しま�
 msgid "{} files were changed after they were copied for it"
 msgstr "このツール用にコピーした後で変更されたファイルが {} 件あります"
 
-#: crates/hv-core/src/view/tools/add.rs:404
+#: crates/hv-core/src/view/tools/add.rs:405
 msgid "{} files were written. Undo puts them back as they were."
 msgstr "{} 個のファイルを書き込みました。元に戻すこともできます。"
 

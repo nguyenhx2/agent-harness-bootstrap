@@ -22,7 +22,7 @@ msgstr ""
 msgid "1 file copied for it is not known to be current"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:403
+#: crates/hv-core/src/view/tools/add.rs:404
 msgid "1 file is as it was before the change."
 msgstr ""
 
@@ -34,7 +34,7 @@ msgstr ""
 msgid "1 file it needs is not there"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:471
+#: crates/hv-core/src/view/tools/add.rs:475
 msgid "1 file stays as it is"
 msgstr ""
 
@@ -42,7 +42,7 @@ msgstr ""
 msgid "1 file was changed after it was copied for it"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:404
+#: crates/hv-core/src/view/tools/add.rs:405
 msgid "1 file was written. Undo puts it back as it was."
 msgstr ""
 
@@ -136,6 +136,10 @@ msgstr ""
 
 #: crates/hv-core/src/view/skills.rs:472
 msgid "A file that is written is complete. Leave the app open until it is done."
+msgstr ""
+
+#: crates/hv-core/src/view/tools/add.rs:382
+msgid "A file that this app did not write, or that was changed since, is never replaced. The tool reads what it says, not what the harness says."
 msgstr ""
 
 #: crates/hv-core/src/view/key.rs:107
@@ -370,10 +374,6 @@ msgstr ""
 msgid "Already up to date"
 msgstr ""
 
-#: crates/hv-app/ui/pages/tooladd.slint:63
-msgid "Also write the short files for skills and commands in .agents/skills/"
-msgstr ""
-
 #: crates/hv-core/src/view/compare/words.rs:32
 msgid "Ambiguous"
 msgstr ""
@@ -506,7 +506,7 @@ msgstr ""
 msgid "At start and every four hours while the window is open. Nothing is installed until you confirm it."
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:392
+#: crates/hv-core/src/view/tools/add.rs:393
 msgid "At {0}: {1}"
 msgstr ""
 
@@ -554,7 +554,7 @@ msgstr ""
 msgid "Back to the skills"
 msgstr ""
 
-#: crates/hv-app/ui/pages/tooladd.slint:116
+#: crates/hv-app/ui/pages/tooladd.slint:145
 msgid "Back to the tools"
 msgstr ""
 
@@ -670,7 +670,7 @@ msgstr ""
 msgid "Change"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:453
+#: crates/hv-core/src/view/tools/add.rs:454
 msgid "Change 1 file"
 msgstr ""
 
@@ -678,7 +678,7 @@ msgstr ""
 msgid "Change a task's state, with the note the state needs, and keep its board row in step."
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:453
+#: crates/hv-core/src/view/tools/add.rs:454
 msgid "Change {} files"
 msgstr ""
 
@@ -690,6 +690,10 @@ msgstr ""
 msgid "Changed after it was copied"
 msgstr ""
 
+#: crates/hv-core/src/view/tools/add.rs:476
+msgid "Changed after this app wrote it: {}"
+msgstr ""
+
 #: crates/hv-core/src/view/skills.rs:431
 msgid "Changed here"
 msgstr ""
@@ -698,8 +702,12 @@ msgstr ""
 msgid "Changed or added by you"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:482
+#: crates/hv-core/src/view/tools/add.rs:486
 msgid "Changed since"
+msgstr ""
+
+#: crates/hv-core/src/view/tools/add.rs:402
+msgid "Changed since, so left as it is: {}"
 msgstr ""
 
 #: crates/hv-core/src/view/tools/add.rs:317
@@ -1100,7 +1108,7 @@ msgstr ""
 msgid "Cursor reads .claude/agents/ itself. The fields its page lists include a model and `readonly`, but no tool list and no turn limit, so whether an agent's tool list and turn limit hold here is not known."
 msgstr ""
 
-#: crates/hv-app/ui/pages/tooladd.slint:179
+#: crates/hv-app/ui/pages/tooladd.slint:210
 msgid "Cursor, OpenCode, GitHub Copilot and Gemini CLI read that folder too. Without the files this tool has no skills and commands of the harness."
 msgstr ""
 
@@ -1136,7 +1144,7 @@ msgstr ""
 msgid "Default mode"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:452
+#: crates/hv-core/src/view/tools/add.rs:453
 msgid "Delete 1 file"
 msgstr ""
 
@@ -1152,7 +1160,7 @@ msgstr ""
 msgid "Delete them for good..."
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:452
+#: crates/hv-core/src/view/tools/add.rs:453
 msgid "Delete {} files"
 msgstr ""
 
@@ -1384,7 +1392,7 @@ msgstr ""
 msgid "Events"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:459
+#: crates/hv-core/src/view/tools/add.rs:460
 msgid "Every file this app can write is as it should be."
 msgstr ""
 
@@ -1460,7 +1468,7 @@ msgstr ""
 msgid "Files of its own, not checked"
 msgstr ""
 
-#: crates/hv-app/ui/pages/tooladd.slint:193
+#: crates/hv-app/ui/pages/tooladd.slint:115
 msgid "Files of the change"
 msgstr ""
 
@@ -1628,7 +1636,7 @@ msgstr ""
 msgid "Group by kind"
 msgstr ""
 
-#: crates/hv-app/ui/pages/tooladd.slint:195
+#: crates/hv-app/ui/pages/tooladd.slint:117
 msgid "Group by part"
 msgstr ""
 
@@ -1976,7 +1984,7 @@ msgstr ""
 msgid "Last seen"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:396
+#: crates/hv-core/src/view/tools/add.rs:397
 msgid "Leave the app open until it is done."
 msgstr ""
 
@@ -2080,7 +2088,7 @@ msgstr ""
 msgid "Look again."
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:394
+#: crates/hv-core/src/view/tools/add.rs:395
 msgid "Looking at what would be written..."
 msgstr ""
 
@@ -2092,7 +2100,7 @@ msgstr ""
 msgid "MCP servers"
 msgstr ""
 
-#: crates/hv-app/ui/pages/tooladd.slint:203
+#: crates/hv-app/ui/pages/tooladd.slint:125
 msgid "Made from"
 msgstr ""
 
@@ -2613,7 +2621,7 @@ msgstr ""
 msgid "Nothing was run in this folder yet"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:407
+#: crates/hv-core/src/view/tools/add.rs:408
 msgid "Nothing was written"
 msgstr ""
 
@@ -2945,7 +2953,7 @@ msgstr ""
 msgid "Purposes: {}"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:467
+#: crates/hv-core/src/view/tools/add.rs:471
 msgid "Put 1 file back"
 msgstr ""
 
@@ -2961,11 +2969,11 @@ msgstr ""
 msgid "Put the previous version back; it starts the next time you open {}"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:467
+#: crates/hv-core/src/view/tools/add.rs:471
 msgid "Put {} files back"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:396
+#: crates/hv-core/src/view/tools/add.rs:397
 msgid "Putting the files back..."
 msgstr ""
 
@@ -3537,7 +3545,7 @@ msgstr ""
 msgid "Skills"
 msgstr ""
 
-#: crates/hv-app/ui/pages/tooladd.slint:176
+#: crates/hv-app/ui/pages/tooladd.slint:207
 msgid "Skills and commands"
 msgstr ""
 
@@ -3571,14 +3579,6 @@ msgstr ""
 
 #: crates/hv-app/ui/pages/tooladd.slint:89
 msgid "Some of these files make programs run when the tool is about to do something. To go on, type:"
-msgstr ""
-
-#: crates/hv-core/src/view/tools/add.rs:472
-msgid "Somebody changed it after the change was made: {}"
-msgstr ""
-
-#: crates/hv-core/src/view/tools/add.rs:401
-msgid "Somebody changed it since, so it stays as it is: {}"
 msgstr ""
 
 #: crates/hv-app/src/jobs/tools.rs:29
@@ -3637,7 +3637,7 @@ msgstr ""
 msgid "Stopped"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:405
+#: crates/hv-core/src/view/tools/add.rs:406
 msgid "Stopped half way"
 msgstr ""
 
@@ -3737,7 +3737,7 @@ msgstr ""
 msgid "The board's rows, all of them or those in one state."
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:469
+#: crates/hv-core/src/view/tools/add.rs:473
 msgid "The change was for {}."
 msgstr ""
 
@@ -3789,11 +3789,11 @@ msgstr ""
 msgid "The file that registers the guards cannot be read"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:405
+#: crates/hv-core/src/view/tools/add.rs:406
 msgid "The files before it are back. Try again for the rest."
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:406
+#: crates/hv-core/src/view/tools/add.rs:407
 msgid "The files before it are written. Undo puts them back; until then no other change can be made."
 msgstr ""
 
@@ -4229,10 +4229,6 @@ msgstr ""
 msgid "They take {0} in {1}. No tool loads them from there."
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:382
-msgid "This app did not write them, or somebody changed them since. They are never replaced, so the tool gets what they say and not what the harness says."
-msgstr ""
-
 #: crates/hv-core/src/update/mod.rs:135
 msgid "This build has no release key, so it cannot verify an update."
 msgstr ""
@@ -4401,23 +4397,27 @@ msgstr ""
 msgid "Title"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:483
+#: crates/hv-core/src/view/tools/add.rs:487
 msgid "To add"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:460
+#: crates/hv-core/src/view/tools/add.rs:461
 msgid "To add: {0}. To update: {1}. To delete: {2}. The list of these files, {3}, is written too."
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:486
+#: crates/hv-core/src/view/tools/add.rs:490
 msgid "To delete"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:485
+#: crates/hv-core/src/view/tools/add.rs:464
+msgid "To go on, type {} in the field above the files."
+msgstr ""
+
+#: crates/hv-core/src/view/tools/add.rs:489
 msgid "To put back"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:484
+#: crates/hv-core/src/view/tools/add.rs:488
 msgid "To update"
 msgstr ""
 
@@ -4490,7 +4490,7 @@ msgstr ""
 msgid "Unavailable"
 msgstr ""
 
-#: crates/hv-app/ui/pages/tooladd.slint:137
+#: crates/hv-app/ui/pages/tooladd.slint:166
 msgid "Undo"
 msgstr ""
 
@@ -4498,15 +4498,15 @@ msgstr ""
 msgid "Undo the last change"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:403
+#: crates/hv-core/src/view/tools/add.rs:404
 msgid "Undone"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:400
+#: crates/hv-core/src/view/tools/add.rs:401
 msgid "Undone, except for 1 file"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:400
+#: crates/hv-core/src/view/tools/add.rs:401
 msgid "Undone, except for {} files"
 msgstr ""
 
@@ -4732,7 +4732,7 @@ msgid "What you changed here is not saved yet."
 msgstr ""
 
 #: crates/hv-core/src/view/tools/add.rs:344
-msgid "What {} does not get"
+msgid "What {} does not get, or gets differently"
 msgstr ""
 
 #: crates/hv-core/src/view/key.rs:213
@@ -4835,7 +4835,7 @@ msgstr ""
 msgid "Works with"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:454
+#: crates/hv-core/src/view/tools/add.rs:455
 msgid "Write 1 file"
 msgstr ""
 
@@ -4851,12 +4851,16 @@ msgstr ""
 msgid "Write the harness graph"
 msgstr ""
 
+#: crates/hv-app/ui/pages/tooladd.slint:63
+msgid "Write them to .agents/skills/"
+msgstr ""
+
 #: crates/hv-app/ui/pages/skills.slint:377
 msgid "Write {n} file"
 msgid_plural "Write {n} files"
 msgstr[0] ""
 
-#: crates/hv-core/src/view/tools/add.rs:454
+#: crates/hv-core/src/view/tools/add.rs:455
 msgid "Write {} files"
 msgstr ""
 
@@ -4920,7 +4924,7 @@ msgstr ""
 msgid "Your own changes"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:481
+#: crates/hv-core/src/view/tools/add.rs:485
 msgid "Yours"
 msgstr ""
 
@@ -5578,7 +5582,7 @@ msgstr ""
 msgid "{} files"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:403
+#: crates/hv-core/src/view/tools/add.rs:404
 msgid "{} files are as they were before the change."
 msgstr ""
 
@@ -5594,7 +5598,7 @@ msgstr ""
 msgid "{} files it needs are not there"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:471
+#: crates/hv-core/src/view/tools/add.rs:475
 msgid "{} files stay as they are"
 msgstr ""
 
@@ -5606,7 +5610,7 @@ msgstr ""
 msgid "{} files were changed after they were copied for it"
 msgstr ""
 
-#: crates/hv-core/src/view/tools/add.rs:404
+#: crates/hv-core/src/view/tools/add.rs:405
 msgid "{} files were written. Undo puts them back as they were."
 msgstr ""
 

@@ -341,7 +341,7 @@ fn sections(tools: &[&Value], p: &Plan) -> Vec<Section> {
     for t in tools {
         let parts = list(t, "parts").iter().filter(|p| text(p, "state") != "absent");
         let lines = parts.map(|p| (part_name(text(p, "part")), limit_of(p))).filter(|(_, l)| !l.is_empty()).collect();
-        out.push(Section { title: trf("What {} does not get", &[&text(t, "name")]), lines });
+        out.push(Section { title: trf("What {} does not get, or gets differently", &[&text(t, "name")]), lines });
     }
     let name = |id: &str| tools.iter().find(|t| text(t, "id") == id).map_or(id, |t| text(t, "name")).to_string();
     let left = |l: &port::LeftOut| {
@@ -379,7 +379,7 @@ fn cautions(report: &Value, tools: &[&Value], p: &Plan) -> Vec<(String, String)>
     let yours: Vec<&str> = p.files.iter().filter(|f| f.action == Action::Conflict).map(|f| f.path.as_str()).collect();
     if !yours.is_empty() {
         let guard = p.files.iter().any(|f| f.part == "guards" && f.action == Action::Conflict);
-        let said = tr("This app did not write them, or somebody changed them since. They are never replaced, so the tool gets what they say and not what the harness says.");
+        let said = tr("A file that this app did not write, or that was changed since, is never replaced. The tool reads what it says, not what the harness says.");
         let guard = if guard { format!(" {}", tr("A file of the guards is among them: whether it stops anything is not known.")) } else { String::new() };
         out.push((count(yours.len(), n_("1 file is yours and stays as it is"), n_("{} files are yours and stay as they are")), format!("{said}{guard}")));
     }
@@ -388,7 +388,8 @@ fn cautions(report: &Value, tools: &[&Value], p: &Plan) -> Vec<(String, String)>
 
 fn result(c: &Change) -> (&'static str, String, String) {
     let undo = c.ask == Ask::Undo;
-    let done = c.outcome.done.len();
+    // The list of the files is not one of them.
+    let done = c.outcome.done.iter().filter(|p| *p != RECORD).count();
     let stopped = |rest: String| c.outcome.failed.as_ref().map_or(String::new(), |(path, why)| format!("{} {rest}", trf("At {0}: {1}", &[path, &plainly(why)])));
     match c.phase {
         Phase::Planning => ("info", tr("Looking at what would be written..."), String::new()),
@@ -398,7 +399,7 @@ fn result(c: &Change) -> (&'static str, String, String) {
         Phase::Done if undo && !c.outcome.kept.is_empty() => (
             "caution",
             count(c.outcome.kept.len(), n_("Undone, except for 1 file"), n_("Undone, except for {} files")),
-            trf("Somebody changed it since, so it stays as it is: {}", &[&c.outcome.kept.join(", ")]),
+            trf("Changed since, so left as it is: {}", &[&c.outcome.kept.join(", ")]),
         ),
         Phase::Done if undo => ("success", tr("Undone"), count(done, n_("1 file is as it was before the change."), n_("{} files are as they were before the change."))),
         Phase::Done => ("success", tr("Done"), count(done, n_("1 file was written. Undo puts it back as it was."), n_("{} files were written. Undo puts them back as they were."))),
@@ -459,17 +460,20 @@ pub fn view(report: &Value, c: &Change) -> ChangeView {
                 0 => tr("Every file this app can write is as it should be."),
                 _ => trf("To add: {0}. To update: {1}. To delete: {2}. The list of these files, {3}, is written too.", &[&add, &update, &remove, &RECORD]),
             };
+            if !v.phrase.is_empty() {
+                v.subtitle = format!("{} {}", v.subtitle, trf("To go on, type {} in the field above the files.", &[&v.phrase.replace(' ', "\u{a0}")]));
+            }
         }
         plan_rows(p, c)
     } else if let Some(l) = &c.last {
-        let n = l.restore.len() + l.remove.len();
+        let n = l.restore.iter().chain(&l.remove).filter(|p| *p != RECORD).count();
         v.ready = asking;
         v.action = if n == 0 { tr("Undo") } else { count(n, n_("Put 1 file back"), n_("Put {} files back")) };
         if asking {
             v.subtitle = if who.is_empty() { String::new() } else { trf("The change was for {}.", &[&who]) };
             if !l.keep.is_empty() {
                 let title = count(l.keep.len(), n_("1 file stays as it is"), n_("{} files stay as they are"));
-                v.cautions.push((title, trf("Somebody changed it after the change was made: {}", &[&l.keep.join(", ")])));
+                v.cautions.push((title, trf("Changed after this app wrote it: {}", &[&l.keep.join(", ")])));
             }
         }
         undo_rows(l, c)
@@ -522,7 +526,7 @@ mod tests {
     fn what_the_tool_does_not_get_is_said_before_the_question() {
         let v = change("add-codex");
         assert_eq!((v.phase, v.ready, v.phrase.as_str()), (Phase::Asking, true, "write hooks"));
-        assert_eq!(v.sections.iter().map(|s| s.title.as_str()).collect::<Vec<_>>(), ["What Codex does not get", "Left out", "Left to do on each computer"]);
+        assert_eq!(v.sections.iter().map(|s| s.title.as_str()).collect::<Vec<_>>(), ["What Codex does not get, or gets differently", "Left out", "Left to do on each computer"]);
         // Every limit of the report is there.
         let report = fixture();
         let codex = &list(&report, "tools")[1];
@@ -541,6 +545,7 @@ mod tests {
     fn afterwards_each_file_says_what_came_of_it() {
         let v = change("add-done");
         assert_eq!((v.tone.as_str(), v.can_undo, v.can_retry), ("success", true, false));
+        assert!(v.said_text.starts_with("4 files were written"), "{}", v.said_text);
         assert_eq!(cell(&v, ".codex/agents/dev.toml"), "Added");
         assert_eq!(cell(&v, ".codex/agents/review.toml"), "Not from this app or changed since, stays as it is");
         let v = change("add-partly");

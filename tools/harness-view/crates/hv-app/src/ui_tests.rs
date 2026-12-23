@@ -1443,7 +1443,7 @@ fn a_tool_is_added_only_after_its_page_was_confirmed() {
     assert_eq!(all.iter().filter(|m| matches!(m, add::Msg::Did(..))).count(), 1);
     // What the tool does not get stands above the files.
     let y = |role, name: &str| labelled(&ui, role, name).absolute_position().y;
-    assert!(y(AccessibleRole::Groupbox, "What Codex does not get") < y(AccessibleRole::Groupbox, "Confirm the guards"));
+    assert!(y(AccessibleRole::Groupbox, "What Codex does not get, or gets differently") < y(AccessibleRole::Groupbox, "Confirm the guards"));
 
     show_preset(&ui, "tools", "add-writing");
     assert_eq!(labelled(&ui, AccessibleRole::Button, "Back to the tools").accessible_enabled(), Some(false));
