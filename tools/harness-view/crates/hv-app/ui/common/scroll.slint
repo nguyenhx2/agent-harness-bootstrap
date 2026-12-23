@@ -1,11 +1,16 @@
-// The scroll view of every page and dialog: the std-widgets one, with a thumb that can be seen on
-// the dark theme. The std-widgets thumb is 8% white there and its colour cannot be set, so this one
-// is drawn over it, at the same place. It takes no input: the bar below still does.
+// The scroll view of every page and dialog, and its bar. Both are ours and not the std-widgets ones:
+// the std-widgets thumb animates its length for 150 ms, so every change of the window's size drew
+// the whole window seven or eight times with nothing moving but the thumb (ADR 0016). Nothing here
+// animates. The look and the behaviour are those of the Fluent bar: a thin thumb at the edge, wider
+// with a track and two arrows under the pointer, dragged from anywhere on the bar.
 
-import { ScrollView as StdScrollView } from "std-widgets.slint";
+import { Palette } from "std-widgets.slint";
 import { Theme } from "theme.slint";
+import { Icon } from "icon.slint";
 
-// A thumb over the vertical bar of a std-widgets view that fills the same area.
+// A thumb over the vertical bar of a std-widgets view that fills the same area, where that bar is
+// still used. The std-widgets thumb is 8% white on the dark theme and its colour cannot be set, so
+// this one is drawn over it, at the same place. It takes no input: the bar below still does.
 export component ScrollThumb inherits Rectangle {
     // The view's `content-height`, `visible-height` and `content-y`.
     in property <length> content;
@@ -24,28 +29,143 @@ export component ScrollThumb inherits Rectangle {
     }
 }
 
+// One arrow at an end of a bar: a step of 10px.
+component ScrollArrow inherits TouchArea {
+    in property <image> icon;
+    in property <bool> shown;
+    width: 8px;
+    height: 8px;
+    Icon {
+        width: parent.pressed ? 6px : 8px;
+        height: self.width;
+        source: root.icon;
+        tint: parent.has-hover ? Palette.foreground : Theme.muted-text;
+        visible: root.shown;
+    }
+}
+
+// A scroll bar along the right or the bottom edge of what it scrolls. `value` is the content's
+// offset, zero or below, as `content-y` of a Flickable is; `maximum` is how far it can go.
+export component ScrollBar inherits Rectangle {
+    in property <bool> horizontal;
+    in property <length> maximum;
+    in property <length> page-size;
+    in-out property <length> value;
+    callback scrolled();
+    // The room kept for an arrow at each end.
+    property <length> ends: 16px;
+    property <bool> hot: touch.has-hover || touch.pressed || back.has-hover || forth.has-hover;
+    property <length> thick: root.hot ? 6px : Theme.dark ? 3px : 2px;
+    property <length> track: (root.horizontal ? root.width : root.height) - 2 * root.ends;
+    property <length> long: root.maximum <= 0 ? 0px
+        : max(min(16px, root.horizontal ? root.width : root.height), root.track * (root.page-size / (root.maximum + root.page-size)));
+    property <float> at: root.maximum <= 0 ? 0 : clamp(-root.value / root.maximum, 0, 1);
+    visible: root.maximum > 0;
+    border-radius: 7px;
+    background: root.hot ? Theme.scroll-track : transparent;
+    clip: true;
+    Rectangle {
+        x: root.horizontal ? root.ends + (root.track - self.width) * root.at : parent.width - 4px - self.width;
+        y: root.horizontal ? parent.height - 4px - self.height : root.ends + (root.track - self.height) * root.at;
+        width: root.horizontal ? root.long : root.thick;
+        height: root.horizontal ? root.thick : root.long;
+        border-radius: root.thick / 2;
+        background: Theme.scroll-thumb;
+    }
+    touch := TouchArea {
+        // Where the drag began: the value, how far it could go, and the pointer.
+        property <length> from-value;
+        property <length> from-maximum;
+        property <length> from-pointer;
+        function begin() {
+            self.from-value = -root.value;
+            self.from-maximum = root.maximum;
+            self.from-pointer = root.horizontal ? self.mouse-x : self.mouse-y;
+        }
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                self.begin();
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                // A list that learns the height of its rows while it scrolls changes the maximum:
+                // begin again there, or the content jumps.
+                if (self.from-maximum != root.maximum) {
+                    self.begin();
+                }
+                root.value = -clamp(self.from-value + ((root.horizontal ? self.mouse-x : self.mouse-y) - self.from-pointer) * (root.maximum / max(1px, root.track - root.long)), 0px, root.maximum);
+                root.scrolled();
+            }
+        }
+        scroll-event(e) => {
+            if (root.horizontal && e.delta-x != 0) {
+                root.value = clamp(root.value + e.delta-x, -root.maximum, 0px);
+                return accept;
+            }
+            if (!root.horizontal && e.delta-y != 0) {
+                root.value = clamp(root.value + e.delta-y, -root.maximum, 0px);
+                return accept;
+            }
+            reject
+        }
+    }
+    back := ScrollArrow {
+        x: root.horizontal ? 4px : (parent.width - self.width) / 2;
+        y: root.horizontal ? (parent.height - self.height) / 2 : 4px;
+        icon: root.horizontal ? @image-url("../icons/chevron-left.svg") : @image-url("../icons/chevron-up.svg");
+        shown: root.hot;
+        clicked => {
+            root.value = min(0px, root.value + 10px);
+            root.scrolled();
+        }
+    }
+    forth := ScrollArrow {
+        x: root.horizontal ? parent.width - self.width - 4px : (parent.width - self.width) / 2;
+        y: root.horizontal ? (parent.height - self.height) / 2 : parent.height - self.height - 4px;
+        icon: root.horizontal ? @image-url("../icons/chevron-right.svg") : @image-url("../icons/chevron-down.svg");
+        shown: root.hot;
+        clicked => {
+            root.value = max(-root.maximum, root.value - 10px);
+            root.scrolled();
+        }
+    }
+}
+
 export component ScrollView inherits Rectangle {
     in-out property <length> content-width <=> view.content-width;
     in-out property <length> content-height <=> view.content-height;
     in-out property <length> content-y <=> view.content-y;
-    out property <length> visible-width <=> view.visible-width;
-    out property <length> visible-height <=> view.visible-height;
+    out property <length> visible-width <=> view.width;
+    out property <length> visible-height <=> view.height;
     min-width: 50px;
     min-height: 50px;
     horizontal-stretch: 1;
     vertical-stretch: 1;
     preferred-width: 100%;
     preferred-height: 100%;
-    view := StdScrollView {
+    // The wheel and a touch pad scroll it; a drag with the mouse does not, as before.
+    view := Flickable {
         width: 100%;
         height: 100%;
+        interactive: false;
         @children
     }
-    ScrollThumb {
-        width: 100%;
-        height: 100%;
-        content: view.content-height;
-        page: view.visible-height;
-        offset: view.content-y;
+    down := ScrollBar {
+        x: parent.width - self.width;
+        width: 14px;
+        height: across.visible ? parent.height - across.height : parent.height;
+        maximum: view.content-height - view.height;
+        page-size: view.height;
+        value <=> view.content-y;
+    }
+    across := ScrollBar {
+        y: parent.height - self.height;
+        width: down.visible ? parent.width - down.width : parent.width;
+        height: 14px;
+        horizontal: true;
+        maximum: view.content-width - view.width;
+        page-size: view.width;
+        value <=> view.content-x;
     }
 }
