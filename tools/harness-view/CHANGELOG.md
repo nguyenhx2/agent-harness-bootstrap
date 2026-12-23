@@ -62,6 +62,7 @@ findings, and one design for every page.
   it there. **Restart** starts the new version and closes the window only when that one works.
 - **The Windows list of installed apps kept the old version** after an update or a rollback (#113).
 - **Zooming filled the memory:** the graph got a new layer texture at every zoom step.
+- **Long descriptions, prompts, commands and paths were cut** in the graph and the detail pane (#107).
 - **Messages showed Windows paths with the `\\?\` prefix.**
 - **A link said "invokes" or "delegates"** where a file only names a command, an agent or a hook. It says
   "names" now.
