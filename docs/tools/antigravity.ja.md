@@ -26,6 +26,10 @@ python ~/.claude/skills/harness-bootstrap/scripts/port.py --target . --tool anti
 
 ## 配置されるもの
 
+<p align="center">
+  <img src="../assets/harness-ports.ja.svg" alt="ハーネスの七つの部品と五つの AI ツールの表です。Claude Code: 指示 動く、ファイル別ルール 動く、ガード 動く、拒否ルール 動く、エージェント 動く、スキル 動く、コマンド 動く。 Codex: 指示 動く、ファイル別ルール なし、ガード 一部、拒否ルール なし、エージェント 一部、スキル 一部、コマンド 一部。 Antigravity: 指示 動く、ファイル別ルール 動く、ガード 一部、拒否ルール なし、エージェント 一部、スキル 一部、コマンド 一部。 OpenCode: 指示 動く、ファイル別ルール なし、ガード なし、拒否ルール なし、エージェント 一部、スキル 動く、コマンド 一部。 Cursor: 指示 動く、ファイル別ルール 動く、ガード 一部、拒否ルール なし、エージェント 一部、スキル 動く、コマンド なし。" width="830">
+</p>
+
 | パス | 役割 |
 |---|---|
 | `AGENTS.md` | 生成済み。Antigravity がそのまま読む |

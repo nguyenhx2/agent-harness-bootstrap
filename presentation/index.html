@@ -824,13 +824,13 @@ const S = [
 /* 5 - the overview diagram */
 {icon:"i-layers", kind:"figure", step:{en:"Part 2 · The answer", vi:"Phần 2 · Lời giải", ja:"第2部 · 答え"},
  title:{en:"How it all fits together", vi:"Mọi thứ khớp với nhau thế nào", ja:"全体のつながり"},
- sub:{en:"<code>spec-builder</code> writes the contract, <code>harness-bootstrap</code> builds the harness from it and the code, the work writes state to disk, and Harness View reads it all back.",
-      vi:"<code>spec-builder</code> viết hợp đồng, <code>harness-bootstrap</code> dựng harness từ hợp đồng và code, công việc ghi trạng thái xuống đĩa, và Harness View đọc lại tất cả.",
-      ja:"<code>spec-builder</code> が契約を書き、<code>harness-bootstrap</code> が契約とコードからハーネスを作り、作業は状態をディスクに書き、Harness View がそれをすべて読み戻します。"},
+ sub:{en:"<code>harness-bootstrap</code> reads your code, you approve the plan, and the harness is written. <code>spec-builder</code> is optional, and Harness View shows and changes the result.",
+      vi:"<code>harness-bootstrap</code> đọc code, bạn duyệt kế hoạch, rồi harness được viết ra. <code>spec-builder</code> là tùy chọn, còn Harness View hiển thị và thay đổi kết quả.",
+      ja:"<code>harness-bootstrap</code> がコードを読み、あなたが計画を承認すると、ハーネスが書かれます。<code>spec-builder</code> は任意で、Harness View は結果を表示し、変更します。"},
  img:{en:"../docs/assets/harness-overview.svg", ja:"../docs/assets/harness-overview.ja.svg"},
- alt:{en:"Overview: what you bring flows into spec-builder, which writes one contract; harness-bootstrap reads it and the codebase and builds rules, hooks, an agent roster, routing, skills and verification; work writes state to disk; Harness View shows, scores, toggles and watches it.",
-      vi:"Tổng quan: đầu vào đi vào spec-builder, nó viết một hợp đồng; harness-bootstrap đọc hợp đồng và codebase rồi dựng rule, hook, roster agent, định tuyến, skill và kiểm chứng; công việc ghi trạng thái xuống đĩa; Harness View hiển thị, chấm điểm, bật tắt và theo dõi.",
-      ja:"全体図: 持ち込んだ材料が spec-builder に入り1つの契約になる。harness-bootstrap が契約とコードベースを読み、ルール・フック・ロスター・ルーティング・スキル・検証を構築。作業は状態をディスクに書き、Harness View が表示・採点・切替・監視する。"},
+ alt:{en:"What you know - an idea, notes, old documents - can go to spec-builder, an optional AI skill that asks and writes one contract you confirm. harness-bootstrap, the main AI skill, reads your code, and the contract if there is one. You approve its plan before anything is written. The result is your harness, in .claude/ and AGENTS.md: rules that load where they apply, guards that block an action, agents sized to the project, skills and commands, checks that fit the change, and a task board on disk. Claude Code works inside it. port.py adds the files that Codex, Antigravity, OpenCode and Cursor need. Harness View reads and changes it: you see, score, compare and change it there, or have an agent fix it.",
+      vi:"Những gì bạn biết có thể đi qua spec-builder, một skill AI tùy chọn, để thành một hợp đồng bạn xác nhận. harness-bootstrap đọc code, và hợp đồng nếu có. Bạn duyệt kế hoạch trước khi bất cứ thứ gì được viết. Kết quả là harness trong .claude/ và AGENTS.md: rule, guard chặn hành động, agent theo quy mô dự án, skill và lệnh, kiểm tra vừa đủ với thay đổi, và bảng task trên đĩa. Claude Code làm việc bên trong nó. port.py thêm file cho Codex, Antigravity, OpenCode và Cursor. Harness View đọc và thay đổi harness.",
+      ja:"手元にあるもの (アイデア、メモ、古い資料) は spec-builder に渡せます。質問しながら、あなたが確認する一つの契約を書く、任意の AI スキルです。中心の AI スキル harness-bootstrap がコードと、契約があれば契約を読みます。何かを書く前に、あなたが計画を承認します。できあがるのがハーネスで、.claude/ と AGENTS.md に入ります。必要な場所でだけ読み込まれるルール、操作を止めるガード、プロジェクトに合わせた人数のエージェント、スキルとコマンド、変更に見合う検証、ディスク上のタスクボードです。Claude Code はその中で働きます。port.py は Codex、Antigravity、OpenCode、Cursor に必要なファイルを追加します。Harness View はハーネスを読み、変更します。表示、採点、比較、変更ができ、エージェントに修正を頼むこともできます。"},
  nav:{en:"Overview", vi:"Tổng quan", ja:"全体図"}},
 
 /* 6 - what a harness is */

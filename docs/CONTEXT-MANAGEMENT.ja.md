@@ -38,7 +38,7 @@ RAM は高いだけでなく揮発します。圧縮は要約して具体を捨�
 
 4 つの層があります。Arena の 2 層はどちらも RAM で、その下の 2 層が作業の状態を持ちます。
 
-<img src="assets/memory-hierarchy.svg" alt="4 つのメモリ層: 常時 RAM、遅延 RAM、ディスク、アーカイブ。それぞれのコストと、圧縮後に残るもの (図の文言は英語)">
+<img src="assets/memory-hierarchy.ja.svg" alt="四つの場所があります。常に読み込むもの: AGENTS.md、全セッション共通のルール、エージェントとスキルの名前。圧縮のあと、AGENTS.md と共通のルールはもう一度読み込まれます。合うファイルを開いたときに読み込むもの: ファイルの種類ごとのルールとモジュールごとの注意書き。圧縮で失われ、次に合うファイルを開くと戻ります。この二つは AI の記憶の中にあり、量に限りがあり、いつ失われてもおかしくありません。線の下はファイルです。ディスク上で git の中にあるもの: タスクボードと、目標、基準、決定、次の一手を書いたタスクごとのファイル。圧縮、クラッシュ、別のコンピューターでも残ります。実行のアーカイブ: 終了した各エージェントへの依頼と回答。このコンピューターにだけ残ります。">
 
 | 層 | そこにあるもの | 読み込まれる時 | 圧縮のあと |
 |---|---|---|---|
@@ -124,9 +124,9 @@ stateDiagram-v2
     Active --> Done
     Done --> [*]
 
-    classDef art fill:#495057,stroke:#212529,color:#F8F9FA
-    classDef gate fill:#9D0208,stroke:#370617,color:#FFBA08
-    classDef det fill:#2D6A4F,stroke:#081C15,color:#D8F3DC
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
     class Planned,Active,Pending art
     class Blocked gate
     class Done det
@@ -213,7 +213,7 @@ the task file, which the agent reads as a message."* 状態を永続させる規
 
 ## 3. 再開の手順
 
-<img src="assets/crash-resume.svg" alt="再開の手順: docs/tasks/active をセッション開始時に走査し、ボードとセッションログから組み立て直し、git と照合し、孤立したワークツリーを整理してから続行する (図の文言は英語)">
+<img src="assets/crash-resume.ja.svg" alt="メインセッションが作業し、終えた手順をそのつどタスクファイルに書きます。そこでセッションが終わります。クラッシュ、閉じたウィンドウ、いっぱいの記憶などです。失われるのは、会話と、だれも書き残さなかったことです。残るのは、ファイルとコミット、基準とログと次の一手を持つタスク、ボードと実行のアーカイブです。新しいセッションが /task-resume で引き継ぎます。1 前のセッションの終了を確かめます。2 タスクをディスクから読みます。3 git と比べます。4 食い違いを解消し、途中の作業は終えるか報告し、捨てません。5 次の一手から続け、また手順ごとに書き残します。">
 
 ### セッション開始: ミッションを受ける前に走査する
 
@@ -280,9 +280,9 @@ flowchart LR
     M -->|"はい"| F["完了:<br/>再開しない"]
     M -->|"いいえ"| C["クラッシュ:<br/>照合して再開"]
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
     class S hum
     class M det
     class F det

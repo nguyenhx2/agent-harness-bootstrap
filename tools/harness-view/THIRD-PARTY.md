@@ -46,7 +46,7 @@ https://github.com/slint-ui/slint.
 
 The interface icons in `crates/hv-app/ui/icons/` are [Heroicons](https://heroicons.com) v2.2.0,
 Copyright (c) Tailwind Labs, Inc., MIT licence. `crates/hv-app/ui/icons/SOURCES.md` lists each
-file and where it came from.
+file and where it came from. The figures in `docs/assets/` of the source tree draw the same icons.
 
 ## lobe-icons - MIT
 
@@ -84,7 +84,8 @@ SOFTWARE.
 The logos of the AI tools (`crates/hv-app/ui/logos/`) are unchanged copies from
 [gilbarbara/logos](https://github.com/gilbarbara/logos) at commit 875d71c (CC0-1.0) and, for the
 full logos of Antigravity and GitHub Copilot, from Wikimedia Commons (public domain, PD-textlogo).
-`crates/hv-app/ui/logos/SOURCES.md` in the source tree lists each file.
+`crates/hv-app/ui/logos/SOURCES.md` in the source tree lists each file. Two figures in `docs/assets/`
+draw five of them, also only to name the tool.
 
 Claude and Claude Code are trademarks of Anthropic, PBC. Codex and OpenAI are trademarks of OpenAI. Antigravity and Gemini are trademarks of Google LLC. OpenCode is a trademark of Anomaly. Cursor is a trademark of Anysphere, Inc. GitHub Copilot is a trademark of GitHub, Inc. Windsurf and Devin are trademarks of their owner. Harness View shows each logo only to name the tool a harness file is for. No owner endorses or sponsors Harness View. The licence of each file covers the drawing, not the mark.
 
