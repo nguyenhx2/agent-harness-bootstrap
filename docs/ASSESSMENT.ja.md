@@ -111,8 +111,9 @@ flowchart TD
 
 - `AGENTS.md` はベンダー中立で、`CLAUDE.md` はそれを取り込みます。他のツールが得るのはルールだけで、フック、
   deny ルール、権限モデルは得られません。
-- `port.py` は、ルールとシェルおよびファイルのガード (`guard-main-commit`、`check-commit-msg`、`protect-secrets`、
-  `protect-adr`) を、文書化した注意点つきで Cursor と Codex に移植します。
+- `port.py` は、ルールを Cursor に、シェルとファイルのガード (`guard-main-commit`、`check-commit-msg`、
+  `protect-secrets`) を Cursor と Codex に、文書化した注意点つきで移植します。`protect-adr` の移植先は Cursor だけで、
+  編集の後に知らせます。
 - `model-tiers.md` は席の階層をモデルに対応付け、`harness-check.py` は `model:` が自分の行と矛盾する席を失敗させます。
   これは整合性の検査であり、抽象化ではありません。席は今もモデルを直接名指ししています。
 

@@ -116,8 +116,9 @@ four models from one vendor. The tier is swappable. The vendor is not.
 
 - `AGENTS.md` is vendor-neutral and `CLAUDE.md` imports it. Other tools get the rules, not the
   hooks, deny rules or permission model.
-- `port.py` ports the rules and the shell and file guards (`guard-main-commit`, `check-commit-msg`,
-  `protect-secrets`, `protect-adr`) to Cursor and Codex, with documented caveats.
+- `port.py` ports the rules to Cursor, and the shell and file guards (`guard-main-commit`,
+  `check-commit-msg`, `protect-secrets`) to Cursor and Codex, with documented caveats. `protect-adr`
+  goes to Cursor only, where it reports an edit after it happened.
 - `model-tiers.md` maps seat tiers to models, and `harness-check.py` fails a seat whose `model:`
   contradicts its row. That is a consistency check, not an abstraction: seats still name the model.
 

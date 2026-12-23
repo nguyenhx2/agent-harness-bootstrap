@@ -9,8 +9,9 @@ converts the rules to Cursor's format and registers the hooks for Cursor and Cod
 payload matches Claude Code's, so its hooks are registered directly; Cursor gets a small adapter
 that translates the payload and the answer.
 
-The port carries **enforcement**, not just advice, for the secret, commit and ADR guards. The rest of
-the hook set stays Claude Code only. The adapter is self-tested in CI on both hook flavours.
+The port carries **enforcement**, not just advice, for the secret and commit guards. The guard for
+accepted ADRs reports an edit in Cursor only after it happened, and is not registered in Codex. The rest
+of the hook set stays Claude Code only. The adapter is self-tested in CI on both hook flavours.
 
 ## Can spec-builder read my PDF, Word and Excel files?
 

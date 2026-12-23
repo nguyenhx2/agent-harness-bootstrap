@@ -216,7 +216,7 @@ flowchart TD
 
 ## 評価
 
-`harness-view assess --json` (と `GET /assess`) はこのグラフを採点するもので、グラフとは別の文書です。ルール id
+`harness-view assess --json` はこのグラフを採点するもので、グラフとは別の文書です。ルール id
 つきの指摘、根拠 (`file:line`)、修正案、ルールを価値の高い順に並べた作業リスト、2 回の評価を比べる `since`
 ブロックが入っています。形は `tools/harness-view/SCHEMA.ja.md` の「評価」に、各ルールは
 `tools/harness-view/RUBRIC.ja.md` にあります。
