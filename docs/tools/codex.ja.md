@@ -62,7 +62,7 @@ flowchart TD
 | パス | 役割 |
 |---|---|
 | `AGENTS.md` | 生成済み。Codex がそのまま読み、ポーターは触れない |
-| `.codex/hooks.json` | 既存の `.claude/hooks/*` を PreToolUse に登録: `Bash` は `guard-main-commit`、`check-commit-msg`、`protect-secrets`、`guard-destructive`、`protect-harness` を、`apply_patch` は `protect-secrets` を実行。ハーネスにないガードは登録しない |
+| `.codex/hooks.json` | 既存の `.claude/hooks/*` を PreToolUse に登録: `Bash` は `guard-main-commit`、`check-commit-msg`、`protect-secrets`、`guard-destructive`、`protect-harness` を、`apply_patch` は `protect-adr`、`protect-secrets`、`protect-harness` を実行。ハーネスにないガードは登録しない |
 | `.codex/agents/*.toml` | `.claude/agents/*.md` ごとに一つ。名前、説明、そのファイルを読むという指示 |
 | `.agents/skills/*/SKILL.md` | スキルとコマンドごとに一つ、元のファイルを指し示す。Codex は自身のカスタムプロンプトを非推奨とし、スキルを案内している |
 
@@ -90,8 +90,8 @@ Codex はコマンドをセッションの現在のディレクトリで実行�
 | `check-commit-msg` | `Bash` | Conventional Commits に従わない、または AI の帰属表示を含むコミットメッセージをブロック |
 | `protect-secrets` | `Bash` + `apply_patch` | シークレットの読み取りと、本文に `.env` ファイルの名前があるパッチをブロック |
 | `guard-destructive` | `Bash` | 破壊的なコマンドをブロック |
-| `protect-harness` | `Bash` | ガードやその登録に書き込むシェルコマンドをブロック |
-| `protect-adr` | 登録されない | Codex は編集対象のパスを `tool_input.command` に入れ、フックは `file_path` を読むため |
+| `protect-harness` | `Bash` + `apply_patch` | ガードやその登録 (`.codex/hooks.json` を含む) に書き込むシェルコマンドとパッチをブロック |
+| `protect-adr` | `apply_patch` | 承認済み ADR に触れるパッチをブロック |
 | `AGENTS.md` | そのまま読まれる | 助言。強制できないルールは Codex が自主的に守る |
 | エージェントの制限 | 引き継がれない | モデル、ツールの一覧、ターン数の上限。エージェントは自分のファイルを読み、守るよう指示される |
 | その他のフック | 移植されない | ボードのガード、`guard-agent-spawn` とその台帳、strict フックは Claude Code 専用 |
@@ -103,8 +103,10 @@ Bash のガードが受け取るペイロードは、Claude Code と同じです
 - **パッチは文字列として読まれます。** Codex はファイルの編集を `apply_patch` で行い、パスはコマンドの
   中にあります。`protect-secrets` はそこから `.env` の名前を探すので、触れているだけのパッチも拒否し、
   `server.pem` のような鍵ファイルは見つけられません。
-- **パッチによる ADR とハーネスの編集にはガードがありません。** 承認済み ADR、`.claude/hooks/`、
-  `.codex/hooks.json` の編集は通ります。
+- **ADR とハーネスのガードは、パッチのファイル見出しを読みます** (`*** Add File:`、`*** Update File:`、
+  `*** Delete File:`、`*** Move to:` のすべて)。この形式はフックのページには書かれておらず、公開されている
+  Codex のパーサーから取りました。Codex が形式を変えると、この 2 つのガードはパスを見つけられません。
+  Codex は「ask」に対応していないため、ガードの変更は確認ではなく拒否になります。
 - **スポーンの境界はまだ移植できません。** Codex には `agent_type` マッチャー付きの
   `SubagentStart` と `SubagentStop` がありますが、エージェントの種類は markdown の席ではなく
   `[agents.<name>]` の TOML 表から来ます。ポーターがその表も出力しない限り、フックの編成チェックが

@@ -25,7 +25,7 @@ Codex: Partly set up - the porter can add 3 files; 6 limits
   commands: not written yet - .agents/skills/deploy/SKILL.md
     limit: Codex calls its custom prompts deprecated and points to skills, so the porter writes each command as a skill. It is called by its skill name, not with a slash.
   guards: written by the porter, not verified - .codex/hooks.json
-    limit: The porter registers the guards that read a shell command. For file edits it registers only the guard for secrets, which reads the whole patch as text: an edit of a .env file is refused, and so is a patch that only mentions one, while an edit of an accepted decision record or of a guard is not stopped. The other hooks are not carried over.
+    limit: The porter registers the guards that read a shell command. For file edits it registers three guards: a patch that changes an accepted decision record or a guard is refused, and so is one that names a .env file, even if it only mentions it. The other hooks are not carried over.
   deny list: nothing there
     limit: The deny list in .claude/settings.json is not carried over. Codex has command rules of its own in .codex/rules/, which its page calls experimental.
   on each machine: Codex loads .codex/ only in a project that you have marked as trusted.

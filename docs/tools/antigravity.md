@@ -67,8 +67,6 @@ guards, `guard-agent-spawn` and its ledger, the strict hooks).
 - **An agent's model, tool list and turn limit are not carried over.** Tools have other names in
   Antigravity, and its page says that a name it does not know can make an agent hang.
 - **A rule longer than 24,000 bytes is cut** by Antigravity. The porter warns about it.
-- **The ported guard files are not guarded.** `protect-harness` knows `.claude/`, so an edit of
-  `.agents/hooks.json` goes through.
 
 ## Verify it works
 
