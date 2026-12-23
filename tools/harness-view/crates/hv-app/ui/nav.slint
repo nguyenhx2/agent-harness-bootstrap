@@ -93,6 +93,7 @@ export component NavList inherits Flickable {
                 text: p.text;
                 // A newer version is told where it is installed.
                 mark: p.page == 8 ? UpdateNews.mark : "";
+                mark-ready: UpdateNews.ready;
                 selected: Nav.page == p.page;
                 clicked => { root.go(p.page); }
             }

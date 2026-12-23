@@ -401,11 +401,20 @@ export component MapsPage inherits Rectangle {
                 color: Theme.muted-text;
                 horizontal-stretch: 0;
             }
-            Text {
+            chosen := Text {
                 text: MapsState.selected-label;
                 font-family: Theme.mono-font;
                 overflow: elide;
                 horizontal-stretch: 1;
+                min-width: 0px;
+                over := TouchArea { }
+                TipTrigger {
+                    tip: chosen.width < chosen.preferred-width - 0.5px ? chosen.text : "";
+                    hovered: over.has-hover;
+                    ax: chosen.absolute-position.x;
+                    ay: chosen.absolute-position.y;
+                    ah: chosen.height;
+                }
             }
         }
         // Missing or unreadable: the notice instead of a canvas.

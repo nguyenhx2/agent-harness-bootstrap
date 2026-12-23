@@ -64,6 +64,16 @@ pub fn cancel(tab: Option<TabId>) {
     }
 }
 
+/// End every operation; `any` says when they are over.
+pub fn cancel_all() {
+    running().values().for_each(Cancel::cancel);
+}
+
+/// An operation is under way in some tab, also in a closed one.
+pub fn any() -> bool {
+    !running().is_empty()
+}
+
 /// Put `text` on the clipboard; a failure is in the log.
 pub fn copy(text: String) {
     super::clipboard::put(text, |_| {});

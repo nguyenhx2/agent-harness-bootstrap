@@ -323,7 +323,7 @@ export component Picker inherits Rectangle {
                         }
                         // What a narrow window cut off.
                         TipTrigger {
-                            tip: root.full-width > parent.width && item.detail != "" ? item.label + "  " + item.detail : "";
+                            tip: root.full-width <= parent.width ? "" : item.detail != "" ? item.label + "  " + item.detail : item.label;
                             hovered: pick.has-hover;
                             ax: pick.absolute-position.x;
                             ay: pick.absolute-position.y;

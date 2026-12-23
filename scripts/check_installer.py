@@ -296,6 +296,17 @@ class Cycle:
                         found.append(name)
         return found
 
+    def listed_version(self, write: str = "") -> str:
+        """The version Windows lists; with `write`, that one from now on, as a self-update sets it."""
+        import winreg
+        key = r"Software\Microsoft\Windows\CurrentVersion\Uninstall" + "\\{" + APP_ID + "}_is1"
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key, 0, winreg.KEY_READ | winreg.KEY_WRITE) as k:
+            if write:
+                winreg.SetValueEx(k, "DisplayVersion", 0, winreg.REG_SZ, write)
+            where = winreg.QueryValueEx(k, "InstallLocation")[0]
+            self.want(pathlib.Path(where) == self.app, f"the entry names the folder: {where}")
+            return winreg.QueryValueEx(k, "DisplayVersion")[0]
+
     def on_path(self) -> int:
         value = user_path()
         here = str(self.app).lower()
@@ -338,10 +349,12 @@ class Cycle:
         self.want((self.app / "VERSION").read_text(encoding="utf-8").strip() == "99.0.0"
                   and kept.is_dir(), "the refusal changed nothing")
         (self.app / "VERSION").write_text("0.0.2\n", encoding="utf-8")
+        self.listed_version("0.0.2")
         shutil.copyfile(self.menu, self.old_menu)  # as 2.0.0 named it
         self.want(self.install() == 0, "an older copy is upgraded in place")
         self.want(self.menu.is_file() and not self.old_menu.exists() and self.listed() == [PRODUCT],
                   f"the upgrade leaves one shortcut and one entry in the list: {self.listed()}")
+        self.want(self.listed_version() == self.version, "Windows lists the version Setup laid down")
         self.want((self.app / "VERSION").read_text(encoding="utf-8").strip() == self.version
                   and not list(self.app.glob(".*")), "the upgrade starts clean")
         self.want(self.on_path() == 1, "the upgrade did not add the folder to PATH again")

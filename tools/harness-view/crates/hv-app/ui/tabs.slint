@@ -318,6 +318,7 @@ export component FolderBar inherits Rectangle {
             icon: @image-url("icons/bars-3.svg");
             tip: UpdateNews.mark != "" ? @tr("Menu ({})", UpdateNews.mark) : @tr("Menu");
             dot: UpdateNews.mark != "";
+            dot-ready: UpdateNews.ready;
             clicked => { Nav.menus += 1; }
         }
         if !root.open: ActBtn {

@@ -19,6 +19,9 @@
 //! | `HV_DEV_TABS=<n>` or `marks` | with a preset: that many folders in the strip, or one of each mark |
 //! | `HV_DEV_DATA_DIR=<text>` | show this as the data folder, so a picture names nobody's user folder |
 //!
+//! A run with any of them never uses the data folder of the person at the machine: without
+//! `HV_HOME` it gets an empty one of its own, deleted at the end (`own_data_folder`).
+//!
 //! A preset fills the page from fixture data and starts no worker, so it never reads the machine.
 //! Without one, `harness-view-app <root>` opens that repository as a user would, on the page
 //! `last_page` in the config names, and the snapshot waits for it: this is how
@@ -65,6 +68,34 @@ pub fn read() -> Dev {
         background: var("HV_DEV_BACKGROUND").is_some(),
         snapshot: var("HV_DEV_SNAPSHOT").map(PathBuf::from),
     }
+}
+
+/// The data folder made for this run; deleted with it.
+pub struct OwnData(Option<PathBuf>);
+
+impl Drop for OwnData {
+    fn drop(&mut self) {
+        if let Some(d) = &self.0 {
+            let _ = std::fs::remove_dir_all(d);
+        }
+    }
+}
+
+/// Keep a development run out of the real data folder (issue #113: picture scripts that forgot
+/// `HV_HOME` left hundreds of "app start" lines in the owner's log, and drew with the owner's
+/// settings). First thing in `main`, before the log and the config. A caller that names the folder,
+/// or moved the per-user one into the temp folder, keeps its choice.
+pub fn own_data_folder() -> OwnData {
+    let ours = cfg!(debug_assertions) && std::env::vars_os().any(|(k, v)| !v.is_empty() && k.to_string_lossy().starts_with("HV_DEV_"));
+    if !ours || !hv_core::paths::is_the_users_own() {
+        return OwnData(None);
+    }
+    let dir = std::env::temp_dir().join(format!("harness-view-dev-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    // SAFETY: no other thread runs yet.
+    unsafe { std::env::set_var("HV_HOME", &dir) };
+    eprintln!("harness-view-app: a development run without HV_HOME uses {}", dir.display());
+    OwnData(Some(dir))
 }
 
 /// A background run draws with the renderer a user gets, still off screen.
