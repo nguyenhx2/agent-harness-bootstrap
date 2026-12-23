@@ -4,12 +4,23 @@
 //! | Variable | Effect |
 //! |---|---|
 //! | `HV_DEV_PRESET=<page>[:<state>]` | open on that page in that preset (`assess:empty`, `dialog:repo`) |
+//! | `HV_DEV_PRESET=gallery[:<part>]` | every shared control in every state (src/gallery.rs) |
 //! | `HV_DEV_LANG`, `HV_DEV_THEME`, `HV_DEV_SIZE=<w>x<h>` | language, light or dark, window size |
 //! | `HV_DEV_BACKGROUND=1` | draw without showing a window on screen |
+//! | `HV_DEV_RENDERER=default` | with `HV_DEV_BACKGROUND`: the renderer a user gets, instead of the software one |
+//! | `HV_DEV_SELECT=<node id>` | select that node of the harness graph before the snapshot |
+//! | `HV_DEV_ZOOM=<steps>` | turn the wheel over the graph that often first, and print what a frame cost |
 //! | `HV_DEV_SNAPSHOT=<file.png>` | write the window to that file, then exit |
 //! | `HV_DEV_OPEN=menu\|lines\|key` | open that menu of the graph toolbar, or the Key, before the snapshot |
 //! | `HV_DEV_OPEN=picker:<label>` | open the list of the picker with that label |
+//! | `HV_DEV_OPEN=tab:<n>[:open]` | on Assess, Plan, Tools and Activity: that tab, and the first line of its table opened, or `:<key>` for the line with that key |
+//! | `HV_DEV_OPEN=context:<x>,<y>:<kind>[:<key>]` | with a real folder: open the menu of that thing there |
+//! | `HV_DEV_OPEN=pages` | open the navigation of a narrow window |
+//! | `HV_DEV_TABS=<n>` or `marks` | with a preset: that many folders in the strip, or one of each mark |
 //! | `HV_DEV_DATA_DIR=<text>` | show this as the data folder, so a picture names nobody's user folder |
+//!
+//! A run with any of them never uses the data folder of the person at the machine: without
+//! `HV_HOME` it gets an empty one of its own, deleted at the end (`own_data_folder`).
 //!
 //! A preset fills the page from fixture data and starts no worker, so it never reads the machine.
 //! Without one, `harness-view-app <root>` opens that repository as a user would, on the page
@@ -19,9 +30,10 @@
 
 use crate::convert::{s, txt};
 use crate::state::UiState;
-use crate::{AppWindow, Dialogs, HarnessState, Nav, Repo, RepoDialogState, Selection};
+use crate::{AppWindow, Dialogs, HarnessState, Nav, Repo, RepoDialogState, Selection, TabsState};
 use hv_core::view::PageId;
-use slint::ComponentHandle;
+use hv_core::view::tabs::{Tab, TabId};
+use slint::{ComponentHandle, Model};
 use std::path::PathBuf;
 
 #[derive(Debug, Default, Clone)]
@@ -56,6 +68,39 @@ pub fn read() -> Dev {
         background: var("HV_DEV_BACKGROUND").is_some(),
         snapshot: var("HV_DEV_SNAPSHOT").map(PathBuf::from),
     }
+}
+
+/// The data folder made for this run; deleted with it.
+pub struct OwnData(Option<PathBuf>);
+
+impl Drop for OwnData {
+    fn drop(&mut self) {
+        if let Some(d) = &self.0 {
+            let _ = std::fs::remove_dir_all(d);
+        }
+    }
+}
+
+/// Keep a development run out of the real data folder (issue #113: picture scripts that forgot
+/// `HV_HOME` left hundreds of "app start" lines in the owner's log, and drew with the owner's
+/// settings). First thing in `main`, before the log and the config. A caller that names the folder,
+/// or moved the per-user one into the temp folder, keeps its choice.
+pub fn own_data_folder() -> OwnData {
+    let ours = cfg!(debug_assertions) && std::env::vars_os().any(|(k, v)| !v.is_empty() && k.to_string_lossy().starts_with("HV_DEV_"));
+    if !ours || !hv_core::paths::is_the_users_own() {
+        return OwnData(None);
+    }
+    let dir = std::env::temp_dir().join(format!("harness-view-dev-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    // SAFETY: no other thread runs yet.
+    unsafe { std::env::set_var("HV_HOME", &dir) };
+    eprintln!("harness-view-app: a development run without HV_HOME uses {}", dir.display());
+    OwnData(Some(dir))
+}
+
+/// A background run draws with the renderer a user gets, still off screen.
+pub fn default_renderer() -> bool {
+    var("HV_DEV_RENDERER").is_some_and(|v| v == "default")
 }
 
 /// What the Settings page shows as the data folder instead of the real one.
@@ -96,6 +141,9 @@ pub fn apply_preset(ui: &AppWindow, st: &mut UiState, page: &str, state: &str) -
             ui.global::<Dialogs>().set_open(s(open));
         }
         return ok;
+    }
+    if page == "toast" {
+        return apply_preset(ui, st, "assess", "findings") && crate::toasts::preset(state);
     }
     let toggle = match (page, state) {
         ("harness", "toggle") => Some("toggle-soft"),
@@ -148,10 +196,7 @@ pub fn apply_preset(ui: &AppWindow, st: &mut UiState, page: &str, state: &str) -
     let open = !matches!(state, "empty" | "loading");
     ui.global::<Nav>().set_has_plan(open || id == PageId::Plan);
     if open {
-        let repo = ui.global::<Repo>();
-        repo.set_open(true);
-        repo.set_name(txt("example-repo"));
-        repo.set_root(txt("/home/user/work/example-repo"));
+        crate::tabs::list(ui, st, &tabs(), Some(TabId(1)));
     }
     crate::pages::apply(ui, st, u64::MAX, views);
     if let Some(id) = selected {
@@ -168,6 +213,24 @@ pub fn apply_preset(ui: &AppWindow, st: &mut UiState, page: &str, state: &str) -
     true
 }
 
+/// The open folders of a preset: one, or what `HV_DEV_TABS` asks for.
+fn tabs() -> Vec<Tab> {
+    let tab = |id: u64, name: &str| Tab { id: TabId(id), name: name.into(), path: format!("/home/user/work/{name}"), has_plan: true, ..Tab::default() };
+    let mut out = vec![tab(1, "example-repo")];
+    match var("HV_DEV_TABS").as_deref() {
+        Some("marks") => {
+            out.push(Tab { changed: true, ..tab(2, "docs-site") });
+            out.push(Tab { running: true, changed: true, ..tab(3, "payments-api") });
+            out.push(Tab { draft: true, ..tab(4, "site (work)") });
+            out.push(Tab { busy: true, ..tab(5, "site (home)") });
+            out.push(Tab { missing: true, failed: "/home/user/work/old-notes does not exist or cannot be read.".into(), ..tab(6, "old-notes") });
+        }
+        Some(n) => out.extend((2..=n.parse().unwrap_or(1)).map(|i| tab(i, &format!("service-with-a-long-name-{i}")))),
+        None => {}
+    }
+    out
+}
+
 /// Whether the preset shows the detail pane.
 fn selected_pane(page: &str, state: &str, toggle: Option<&str>) -> bool {
     page == "detail" || (page == "harness" && (state == "selected" || toggle.is_some()))
@@ -180,14 +243,65 @@ pub fn snapshot_when_open(ui: &AppWindow, out: PathBuf) {
     let (kept, start) = (timer.clone(), std::time::Instant::now());
     timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(100), move || {
         let Some(ui) = weak.upgrade() else { return };
-        let problem = ui.global::<RepoDialogState>().get_problem();
+        // The folder asked for: no tab for it, or a tab that says why it cannot be read.
+        let problem = [ui.global::<RepoDialogState>().get_problem(), ui.global::<TabsState>().get_problem()].concat();
         if !problem.is_empty() || start.elapsed().as_secs() >= 60 {
             eprintln!("harness-view-app: no snapshot, the repository did not open: {problem}");
             std::process::exit(1);
         }
-        if ui.global::<Repo>().get_open() {
+        if ui.global::<Repo>().get_open() && !ui.global::<Repo>().get_busy() {
             kept.stop();
             snapshot_later(&ui, out.clone());
+        }
+    });
+}
+
+/// `<n>` or `<n>:open` on the page on screen, asked for the way a click does.
+fn show_tab(ui: &AppWindow, tab: &str) {
+    let (n, open) = tab.split_once(':').map_or((tab, None), |(n, k)| (n, Some(k)));
+    let n: i32 = n.parse().unwrap_or(0);
+    let first = |t: crate::TableData| t.lines.iter().find(|l| !l.group && open.is_some_and(|k| k == "open" || l.key == k)).map(|l| l.key);
+    match PageId::from_index(ui.global::<Nav>().get_page()) {
+        Some(PageId::Assess) => {
+            let g = ui.global::<crate::AssessState>();
+            g.invoke_show_tab(n);
+            if let Some(k) = first(g.get_findings()) {
+                g.invoke_open(k);
+            }
+        }
+        Some(PageId::Plan) => {
+            let g = ui.global::<crate::PlanState>();
+            g.invoke_show_tab(n);
+            if let Some(k) = first(g.get_tasks()) {
+                g.invoke_open(k);
+            }
+        }
+        Some(PageId::Tools) => {
+            let g = ui.global::<crate::ToolsState>();
+            if let Some(k) = first(g.get_table()) {
+                g.invoke_open(k);
+            }
+        }
+        Some(PageId::Operations) => ui.global::<crate::OperationsState>().invoke_show_tab(n),
+        Some(PageId::Activity) => ui.global::<crate::ActivityState>().invoke_show_tab(n),
+        _ => {}
+    }
+}
+
+fn snapshot_again(ui: &AppWindow, out: PathBuf) {
+    let weak = ui.as_weak();
+    let start = std::time::Instant::now();
+    let timer = std::rc::Rc::new(slint::Timer::default());
+    let kept = timer.clone();
+    timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(100), move || {
+        let Some(ui) = weak.upgrade() else { return };
+        if ui.global::<crate::Menus>().get_opened() > 0 {
+            eprintln!("harness-view-app: the menu came {} ms late", start.elapsed().as_millis());
+            kept.stop();
+            snapshot_later(&ui, out.clone());
+        } else if start.elapsed().as_secs() >= 30 {
+            eprintln!("harness-view-app: no snapshot, no menu opened");
+            std::process::exit(1);
         }
     });
 }
@@ -202,22 +316,133 @@ pub fn snapshot_later(ui: &AppWindow, out: PathBuf) {
             let g = ui.global::<HarnessState>();
             g.set_key_open(open == "key");
             g.set_open_now(s(&open));
+            if open == "pages" {
+                let n = ui.global::<Nav>();
+                n.set_menus(n.get_menus() + 1);
+            }
+            if let Some((at, of)) = open.strip_prefix("context:").and_then(|o| o.split_once(':')) {
+                let (kind, key) = of.split_once(':').unwrap_or((of, ""));
+                let at: Vec<f32> = at.split(',').filter_map(|n| n.parse().ok()).collect();
+                if let [x, y] = at[..] {
+                    ui.global::<crate::Menus>().invoke_open(s(kind), s(key), x, y);
+                }
+            }
             if let Some(label) = open.strip_prefix("picker:") {
                 ui.global::<crate::Pick>().set_open_now(s(label));
             }
+            if let Some(tab) = open.strip_prefix("tab:") {
+                show_tab(&ui, tab);
+            }
         });
+    }
+    if let Some(id) = var("HV_DEV_SELECT") {
+        let weak = ui.as_weak();
+        slint::Timer::single_shot(std::time::Duration::from_millis(600), move || {
+            let Some(ui) = weak.upgrade() else { return };
+            ui.global::<HarnessState>().invoke_select(s(&id));
+            ui.global::<HarnessState>().set_pane_open(true);
+        });
+    }
+    if let Some(steps) = var("HV_DEV_ZOOM").and_then(|v| v.parse().ok()) {
+        let weak = ui.as_weak();
+        slint::Timer::single_shot(std::time::Duration::from_millis(1500), move || {
+            if let Some(ui) = weak.upgrade() {
+                zoom_walk(&ui, steps, out);
+            }
+        });
+        return;
     }
     let weak = ui.as_weak();
     slint::Timer::single_shot(std::time::Duration::from_millis(1500), move || {
         let Some(ui) = weak.upgrade() else { return };
-        match ui.window().take_snapshot() {
-            Ok(shot) => {
-                if let Err(e) = write_png(&out, shot.width(), shot.height(), shot.as_bytes()) {
-                    hv_core::log::error(format!("dev snapshot {}: {e}", out.display()));
-                    eprintln!("harness-view-app: snapshot failed: {e}");
-                }
+        // The worker answers with the menu, after what it was doing.
+        if var("HV_DEV_OPEN").is_some_and(|o| o.starts_with("context:")) && ui.global::<crate::Menus>().get_opened() == 0 {
+            return snapshot_again(&ui, out);
+        }
+        write_snapshot(ui.window(), &out);
+        let _ = slint::quit_event_loop();
+    });
+}
+
+pub fn write_snapshot(window: &slint::Window, out: &std::path::Path) {
+    match window.take_snapshot() {
+        Ok(shot) => {
+            if let Err(e) = write_png(out, shot.width(), shot.height(), shot.as_bytes()) {
+                hv_core::log::error(format!("dev snapshot {}: {e}", out.display()));
+                eprintln!("harness-view-app: snapshot failed: {e}");
             }
-            Err(e) => eprintln!("harness-view-app: snapshot failed: {e}"),
+        }
+        Err(e) => eprintln!("harness-view-app: snapshot failed: {e}"),
+    }
+}
+
+/// Zoom in to the end and out to the end, one wheel notch a frame about the middle of the window,
+/// `steps` notches in all; then fit again and take the snapshot. Prints when it starts and ends, so
+/// a script can read the memory of the process at both, and the median and the longest frame.
+fn zoom_walk(ui: &AppWindow, steps: u32, out: PathBuf) {
+    eprintln!("zoom-walk begin");
+    let (weak, timer) = (ui.as_weak(), std::rc::Rc::new(slint::Timer::default()));
+    let kept = timer.clone();
+    let (mut left, mut notch) = (steps, 1.1f32);
+    let frames: std::rc::Rc<std::cell::RefCell<Vec<u128>>> = std::rc::Rc::default();
+    // The renderer a user gets says when it drew; a snapshot would measure the copy out of the GPU
+    // as well. The software renderer says nothing, so there each frame is a snapshot.
+    let (began, drew) = (std::cell::Cell::new(std::time::Instant::now()), frames.clone());
+    let told = ui.window().set_rendering_notifier(move |state, _| match state {
+        slint::RenderingState::BeforeRendering => began.set(std::time::Instant::now()),
+        slint::RenderingState::AfterRendering => drew.borrow_mut().push(began.get().elapsed().as_millis()),
+        _ => {}
+    });
+    let told = told.is_ok();
+    // The first ticks only let the measuring script read the memory.
+    let mut wait = 10;
+    timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(40), move || {
+        let Some(ui) = weak.upgrade() else { return };
+        if wait > 0 {
+            wait -= 1;
+            frames.borrow_mut().clear();
+            return;
+        }
+        if left == 0 {
+            kept.stop();
+            let mut frames = frames.take();
+            frames.sort_unstable();
+            let at = |i: usize| frames.get(i).copied().unwrap_or(0);
+            eprintln!("zoom-walk end frames={} median={}ms longest={}ms", frames.len(), at(frames.len() / 2), at(frames.len().saturating_sub(1)));
+            let g = ui.global::<HarnessState>();
+            g.set_fit_key(g.get_fit_key().wrapping_add(1));
+            snapshot_now(&ui, out.clone());
+            return;
+        }
+        left -= 1;
+        let g = ui.global::<HarnessState>();
+        let z = g.get_zoom();
+        let next = (z * notch).clamp(0.15, 3.0);
+        if next == z {
+            notch = 1.0 / notch;
+        }
+        let size = ui.window().size().to_logical(ui.window().scale_factor());
+        let about = |pan: f32, middle: f32| middle - (middle - pan) * next / z;
+        g.set_pan_x(about(g.get_pan_x(), size.width / 2.0));
+        g.set_pan_y(about(g.get_pan_y(), size.height / 2.0));
+        g.set_zoom(next);
+        if !told {
+            let t = std::time::Instant::now();
+            let _ = ui.window().take_snapshot();
+            frames.borrow_mut().push(t.elapsed().as_millis());
+        }
+    });
+}
+
+/// The snapshot after a pause long enough for a script to read the memory.
+fn snapshot_now(ui: &AppWindow, out: PathBuf) {
+    let weak = ui.as_weak();
+    slint::Timer::single_shot(std::time::Duration::from_millis(1500), move || {
+        if let Some(ui) = weak.upgrade()
+            && let Ok(shot) = ui.window().take_snapshot()
+            && let Err(e) = write_png(&out, shot.width(), shot.height(), shot.as_bytes())
+        {
+            eprintln!("harness-view-app: snapshot failed: {e}");
         }
         let _ = slint::quit_event_loop();
     });

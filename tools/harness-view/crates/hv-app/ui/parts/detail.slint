@@ -8,6 +8,7 @@ import { Spinner, Palette } from "std-widgets.slint";
 import { ScrollView } from "../common/scroll.slint";
 import { Theme } from "../common/theme.slint";
 import { Btn, ActBtn } from "../common/button.slint";
+import { MenuArea } from "../common/menu.slint";
 import { InfoBar } from "../common/infobar.slint";
 import { Icon } from "../common/icon.slint";
 import { TipTrigger } from "../common/tip.slint";
@@ -79,18 +80,17 @@ component Heading inherits Text {
     accessible-role: text;
 }
 
-// A kind's colour and its name; the word is always shown, never the colour alone.
+// A kind's icon and its name; the word is always shown, never the colour alone.
 component KindMark inherits HorizontalLayout {
     in property <string> kind;
     in property <string> label;
     spacing: 6px;
     alignment: start;
-    Rectangle {
-        y: (parent.height - self.height) / 2;
-        width: 10px;
-        height: 10px;
-        border-radius: 5px;
-        background: Theme.kind-color(root.kind);
+    Icon {
+        cross-axis-self-alignment: center;
+        horizontal-stretch: 0;
+        source: Theme.kind-icon(root.kind);
+        tint: Theme.kind-color(root.kind);
     }
     Text {
         text: root.label;
@@ -129,13 +129,11 @@ component NeighbourRow inherits Rectangle {
             min-width: self.preferred-width;
             vertical-alignment: center;
         }
-        Rectangle {
-            y: (parent.height - self.height) / 2;
-            width: 8px;
-            height: 8px;
+        Icon {
+            cross-axis-self-alignment: center;
             horizontal-stretch: 0;
-            border-radius: Theme.radius-control;
-            background: Theme.kind-color(n.kind);
+            source: Theme.kind-icon(n.kind);
+            tint: Theme.kind-color(n.kind);
         }
         Text {
             text: n.label;
@@ -193,23 +191,30 @@ export component DetailPane inherits VerticalLayout {
             padding: 16px;
             spacing: 16px;
             alignment: start;
-            VerticalLayout {
-                spacing: 4px;
-                KindMark {
-                    kind: DetailState.kind;
-                    label: DetailState.kind-label;
+            Rectangle {
+                MenuArea {
+                    kind: "node";
+                    key: DetailState.id;
+                    label: DetailState.label;
                 }
-                Text {
-                    text: DetailState.label;
-                    font-size: Theme.text-subtitle;
-                    font-weight: 600;
-                    wrap: word-wrap;
-                    accessible-role: text;
-                }
-                if DetailState.disabled: Text {
-                    text: @tr("Disabled: parked in .claude/disabled/, not loaded by any tool.");
-                    color: Theme.caution;
-                    wrap: word-wrap;
+                VerticalLayout {
+                    spacing: 4px;
+                    KindMark {
+                        kind: DetailState.kind;
+                        label: DetailState.kind-label;
+                    }
+                    Text {
+                        text: DetailState.label;
+                        font-size: Theme.text-subtitle;
+                        font-weight: 600;
+                        wrap: word-wrap;
+                        accessible-role: text;
+                    }
+                    if DetailState.disabled: Text {
+                        text: @tr("Disabled: parked in .claude/disabled/, not loaded by any tool.");
+                        color: Theme.caution;
+                        wrap: word-wrap;
+                    }
                 }
             }
             if DetailState.can-toggle || DetailState.can-steps || DetailState.can-roster || DetailState.can-instruction: FlexboxLayout {

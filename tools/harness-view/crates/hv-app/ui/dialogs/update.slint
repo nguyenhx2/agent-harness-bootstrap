@@ -12,7 +12,10 @@ import { UpdateNote, UpdateNotesView } from "../common/card.slint";
 export global UpdateDialogState {
     in property <string> title;
     in property <string> version;
-    in property <string> running;
+    // The version this replaces: the one on disk.
+    in property <string> replaced;
+    // The withdrawn version `withdrawn` is about.
+    in property <string> over;
     in property <bool> withdrawn;
     in property <[string]> replaces;
     in property <[UpdateNote]> notes;
@@ -21,12 +24,12 @@ export global UpdateDialogState {
 
 export component UpdateDialog inherits MetaDialog {
     title: @tr("Install version {}", UpdateDialogState.version);
-    subtitle: @tr("Replaces version {}", UpdateDialogState.running);
+    subtitle: @tr("Replaces version {}", UpdateDialogState.replaced);
     DialogBody {
         gap: Theme.space-3;
         if UpdateDialogState.withdrawn: InfoBar {
             severity: "critical";
-            title: @tr("Version {} was withdrawn", UpdateDialogState.running);
+            title: @tr("Version {} was withdrawn", UpdateDialogState.over);
             message: @tr("Updating is recommended.");
         }
         Text {

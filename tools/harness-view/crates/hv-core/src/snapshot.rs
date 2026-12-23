@@ -12,7 +12,7 @@
 
 use crate::model::Graph;
 use crate::scan::Files;
-use crate::{assess, scan};
+use crate::{assess, scan, tools};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -28,6 +28,8 @@ pub struct Snapshot {
     pub model: Arc<Graph>,
     /// Exactly what `harness-view assess --json` prints for this root.
     pub assessment: Arc<Value>,
+    /// Which AI tools the harness works with: exactly what `harness-view tools --json` prints.
+    pub tools: Arc<Value>,
     /// Why the last rebuild failed, when it did; the data above is then the previous build's.
     pub diagnostics: Vec<String>,
 }
@@ -43,6 +45,7 @@ impl Snapshot {
             graph_json: Arc::from(""),
             model: Arc::new(Graph::default()),
             assessment: Arc::new(Value::Null),
+            tools: Arc::new(Value::Null),
             diagnostics: Vec::new(),
         }
     }
@@ -61,14 +64,26 @@ pub enum CoreError {
 impl std::fmt::Display for CoreError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            CoreError::NotFound(p) => write!(f, "{} does not exist or cannot be read", p.display()),
-            CoreError::NoHarness(p) => write!(f, "{} has no .claude/ folder", p.display()),
+            CoreError::NotFound(p) => write!(f, "{} does not exist or cannot be read", crate::paths::shown(p)),
+            CoreError::NoHarness(p) => write!(f, "{} has no .claude/ folder", crate::paths::shown(p)),
             CoreError::Failed(e) => write!(f, "the scan failed: {e}"),
         }
     }
 }
 
 impl std::error::Error for CoreError {}
+
+/// The canonical form of `root` when it can be opened: a folder that is there and holds `.claude/`.
+pub fn check_root(root: &Path) -> Result<PathBuf, CoreError> {
+    let real = root.canonicalize().map_err(|_| CoreError::NotFound(root.to_path_buf()))?;
+    if !real.is_dir() {
+        return Err(CoreError::NotFound(root.to_path_buf()));
+    }
+    if !real.join(".claude").is_dir() {
+        return Err(CoreError::NoHarness(root.to_path_buf()));
+    }
+    Ok(real)
+}
 
 pub struct SnapshotService {
     root: PathBuf,
@@ -133,13 +148,14 @@ fn build(root: &Path, generation: u64, files: &mut Files) -> Result<Snapshot, Co
     let built = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
         let graph = scan::scan_with(fx);
         let assessment = assess::assess_cached(fx, &graph, None);
-        (graph, assessment)
+        let tools = tools::to_json(&tools::detect(fx));
+        (graph, assessment, tools)
     }));
     if built.is_err() {
         // Whatever the scan held may be half of a state; the next build starts from nothing.
         files.clear();
     }
-    let (graph, assessment) = built.map_err(|p| {
+    let (graph, assessment, tools) = built.map_err(|p| {
         let msg = p
             .downcast_ref::<&str>()
             .map(|s| s.to_string())
@@ -155,6 +171,7 @@ fn build(root: &Path, generation: u64, files: &mut Files) -> Result<Snapshot, Co
         graph: Arc::new(graph),
         graph_json,
         assessment: Arc::new(assessment),
+        tools: Arc::new(tools),
         diagnostics: Vec::new(),
     })
 }

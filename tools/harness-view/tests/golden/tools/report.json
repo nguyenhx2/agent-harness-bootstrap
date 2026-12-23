@@ -1,0 +1,1723 @@
+{
+  "harness": {
+    "commands": {
+      "count": 1,
+      "paths": [
+        ".claude/commands/deploy.md"
+      ]
+    },
+    "contract": {
+      "count": 2,
+      "paths": [
+        "AGENTS.md",
+        "CLAUDE.md"
+      ]
+    },
+    "guards": {
+      "count": 2,
+      "paths": [
+        ".claude/settings.json"
+      ]
+    },
+    "permissions": {
+      "count": 2,
+      "paths": [
+        ".claude/settings.json"
+      ]
+    },
+    "rules": {
+      "count": 2,
+      "paths": [
+        ".claude/rules/api.md",
+        ".claude/rules/testing.md"
+      ]
+    },
+    "seats": {
+      "count": 1,
+      "paths": [
+        ".claude/agents/dev.md"
+      ]
+    },
+    "skills": {
+      "count": 1,
+      "paths": [
+        ".claude/skills/notes/SKILL.md"
+      ]
+    }
+  },
+  "parts": [
+    "contract",
+    "rules",
+    "seats",
+    "skills",
+    "commands",
+    "guards",
+    "permissions"
+  ],
+  "root": "<ROOT>",
+  "table_version": 1,
+  "tools": [
+    {
+      "counts": {
+        "can_add": 0,
+        "edited": 0,
+        "limits": 0,
+        "stale": 0
+      },
+      "docs": {
+        "read": "2026-12-23",
+        "url": "https://code.claude.com/docs/en/memory",
+        "version": "2.1.355"
+      },
+      "id": "claude-code",
+      "machine": [],
+      "name": "Claude Code",
+      "parts": [
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": "CLAUDE.md",
+              "shared": true,
+              "state": "native"
+            },
+            {
+              "from": null,
+              "path": "AGENTS.md",
+              "shared": true,
+              "state": "native"
+            }
+          ],
+          "loss": null,
+          "part": "contract",
+          "source": {
+            "quote": "A `CLAUDE.md` that already imports `AGENTS.md`",
+            "stated": true,
+            "url": "https://code.claude.com/docs/en/memory"
+          },
+          "state": "native",
+          "state_label": "read as it is",
+          "state_label_ja": "そのまま読まれる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": ".claude/rules/api.md",
+              "shared": false,
+              "state": "native"
+            },
+            {
+              "from": null,
+              "path": ".claude/rules/testing.md",
+              "shared": false,
+              "state": "native"
+            }
+          ],
+          "loss": null,
+          "part": "rules",
+          "source": {
+            "quote": "All `.md` files are discovered recursively",
+            "stated": true,
+            "url": "https://code.claude.com/docs/en/memory"
+          },
+          "state": "native",
+          "state_label": "read as it is",
+          "state_label_ja": "そのまま読まれる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": ".claude/agents/dev.md",
+              "shared": true,
+              "state": "native"
+            }
+          ],
+          "loss": null,
+          "part": "seats",
+          "source": {
+            "quote": "| `.claude/agents/` | Current project",
+            "stated": true,
+            "url": "https://code.claude.com/docs/en/sub-agents"
+          },
+          "state": "native",
+          "state_label": "read as it is",
+          "state_label_ja": "そのまま読まれる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": ".claude/skills/notes/SKILL.md",
+              "shared": true,
+              "state": "native"
+            }
+          ],
+          "loss": null,
+          "part": "skills",
+          "source": {
+            "quote": "`.claude/skills/verify/SKILL.md` at the repo root",
+            "stated": true,
+            "url": "https://code.claude.com/docs/en/skills"
+          },
+          "state": "native",
+          "state_label": "read as it is",
+          "state_label_ja": "そのまま読まれる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": ".claude/commands/deploy.md",
+              "shared": false,
+              "state": "native"
+            }
+          ],
+          "loss": null,
+          "part": "commands",
+          "source": {
+            "quote": "Your existing `.claude/commands/` files keep working.",
+            "stated": true,
+            "url": "https://code.claude.com/docs/en/skills"
+          },
+          "state": "native",
+          "state_label": "read as it is",
+          "state_label_ja": "そのまま読まれる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": ".claude/settings.json",
+              "shared": true,
+              "state": "native"
+            }
+          ],
+          "loss": null,
+          "part": "guards",
+          "source": {
+            "quote": "| `.claude/settings.json` | Single project",
+            "stated": true,
+            "url": "https://code.claude.com/docs/en/hooks"
+          },
+          "state": "native",
+          "state_label": "read as it is",
+          "state_label_ja": "そのまま読まれる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": ".claude/settings.json",
+              "shared": false,
+              "state": "native"
+            }
+          ],
+          "loss": null,
+          "part": "permissions",
+          "source": {
+            "quote": "Rules are evaluated in order: deny, then ask, then allow.",
+            "stated": true,
+            "url": "https://code.claude.com/docs/en/permissions"
+          },
+          "state": "native",
+          "state_label": "read as it is",
+          "state_label_ja": "そのまま読まれる",
+          "warnings": []
+        }
+      ],
+      "reasons": [],
+      "recorded_target": true,
+      "state": "full",
+      "state_label": "Set up",
+      "state_label_ja": "設定済み"
+    },
+    {
+      "counts": {
+        "can_add": 3,
+        "edited": 0,
+        "limits": 6,
+        "stale": 0
+      },
+      "docs": {
+        "read": "2026-12-23",
+        "url": "https://learn.chatgpt.com/docs/hooks",
+        "version": null
+      },
+      "id": "codex",
+      "machine": [
+        {
+          "id": "codex-trust",
+          "text": "Codex loads .codex/ only in a project that you have marked as trusted.",
+          "text_ja": "Codex が .codex/ を読み込むのは、信頼済みにしたプロジェクトだけです。"
+        },
+        {
+          "id": "codex-review",
+          "text": "Codex skips a project hook until you have reviewed it with /hooks, and skips it again after it changes.",
+          "text_ja": "Codex は、/hooks で確認するまでプロジェクトのフックを飛ばし、フックが変わると再び飛ばします。"
+        },
+        {
+          "id": "codex-git",
+          "text": "The porter's guards for Codex start through git, which has to be on PATH.",
+          "text_ja": "移植スクリプトの Codex 用ガードは git を通して起動するため、PATH に git が必要です。"
+        }
+      ],
+      "name": "Codex",
+      "parts": [
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": "AGENTS.md",
+              "shared": true,
+              "state": "native"
+            }
+          ],
+          "loss": null,
+          "part": "contract",
+          "source": {
+            "quote": "it checks for `AGENTS.override.md`, then `AGENTS.md`",
+            "stated": true,
+            "url": "https://learn.chatgpt.com/docs/agent-configuration/agents-md"
+          },
+          "state": "native",
+          "state_label": "read as it is",
+          "state_label_ja": "そのまま読まれる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": {
+            "id": "rules-not-scoped",
+            "text": "The pages read name no rules that attach by path for this tool. If AGENTS.md names the rules in .claude/rules/, the model may open them, but nothing loads them for it.",
+            "text_ja": "確認したページには、このツールのパス単位のルールの記載がありません。AGENTS.md が .claude/rules/ のルールに触れていればモデルが開くことはありますが、自動では読み込まれません。"
+          },
+          "part": "rules",
+          "source": {
+            "quote": null,
+            "stated": false,
+            "url": "https://learn.chatgpt.com/docs/agent-configuration/rules"
+          },
+          "state": "unsupported",
+          "state_label": "no place for it is documented",
+          "state_label_ja": "置き場所の記載がない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": ".claude/agents/dev.md",
+              "path": ".codex/agents/dev.toml",
+              "shared": false,
+              "state": "missing"
+            }
+          ],
+          "loss": {
+            "id": "seats-codex",
+            "text": "The porter writes one file per agent that points at the agent in .claude/agents/. The model, the tool list and the turn limit are not carried over: Codex does not take the harness's model names, and its page names no tool list and no turn limit.",
+            "text_ja": "移植スクリプトは、.claude/agents/ のエージェントを参照するファイルを 1 つずつ作成します。モデル、ツールの一覧、ターン数の上限は引き継がれません。Codex ではハーネスのモデル名を使えず、ページにツールの一覧とターン数の上限の記載はありません。"
+          },
+          "part": "seats",
+          "source": {
+            "quote": "`.codex/agents/` for project-scoped",
+            "stated": true,
+            "url": "https://learn.chatgpt.com/docs/agent-configuration/subagents"
+          },
+          "state": "missing",
+          "state_label": "not written yet",
+          "state_label_ja": "まだ作成されていない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": ".claude/skills/notes/SKILL.md",
+              "path": ".agents/skills/notes/SKILL.md",
+              "shared": true,
+              "state": "missing"
+            }
+          ],
+          "loss": {
+            "id": "skills-pointer",
+            "text": "The porter writes one short file per skill that points at the skill in .claude/skills/. Fields of the skill other than its name and description are not carried over. Cursor, OpenCode, Copilot and Gemini CLI read .agents/skills/ too, so they may list a skill twice or list the pointer.",
+            "text_ja": "移植スクリプトは、.claude/skills/ のスキルを参照する短いファイルを 1 つずつ作成します。名前と説明以外の項目は引き継がれません。Cursor、OpenCode、Copilot、Gemini CLI も .agents/skills/ を読むため、同じスキルが 2 回表示される、または参照ファイルが表示されることがあります。"
+          },
+          "part": "skills",
+          "source": {
+            "quote": "Codex scans `.agents/skills` in every directory from your current working directory up to the repository root.",
+            "stated": true,
+            "url": "https://learn.chatgpt.com/docs/build-skills"
+          },
+          "state": "missing",
+          "state_label": "not written yet",
+          "state_label_ja": "まだ作成されていない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": ".claude/commands/deploy.md",
+              "path": ".agents/skills/deploy/SKILL.md",
+              "shared": true,
+              "state": "missing"
+            }
+          ],
+          "loss": {
+            "id": "commands-codex",
+            "text": "Codex calls its custom prompts deprecated and points to skills, so the porter writes each command as a skill. It is called by its skill name, not with a slash.",
+            "text_ja": "Codex はカスタムプロンプトを非推奨とし、スキルを使うよう案内しているため、移植スクリプトは各コマンドをスキルとして作成します。スラッシュではなく、スキル名で呼び出します。"
+          },
+          "part": "commands",
+          "source": {
+            "quote": "so they're not shared through your repository.",
+            "stated": true,
+            "url": "https://learn.chatgpt.com/docs/custom-prompts"
+          },
+          "state": "missing",
+          "state_label": "not written yet",
+          "state_label_ja": "まだ作成されていない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": ".codex/hooks.json",
+              "shared": false,
+              "state": "unverified"
+            }
+          ],
+          "loss": {
+            "id": "guards-codex",
+            "text": "The porter registers the guards that read a shell command. For file edits it registers three guards: a patch that changes an accepted decision record or a guard is refused, and so is one that names a .env file, even if it only mentions it. The other hooks are not carried over.",
+            "text_ja": "移植スクリプトが登録するのは、シェルコマンドを読むガードです。ファイル編集に対しては 3 つのガードを登録します。承認済みの決定記録やガード自体を変更するパッチと、.env ファイルの名前を含むパッチは拒否されます。.env に触れているだけのパッチも拒否されます。その他のフックは引き継がれません。"
+          },
+          "part": "guards",
+          "source": {
+            "quote": "| Trusted project | `.codex/hooks.json` |",
+            "stated": true,
+            "url": "https://learn.chatgpt.com/docs/hooks"
+          },
+          "state": "unverified",
+          "state_label": "written by the porter, not verified",
+          "state_label_ja": "移植スクリプトが作成、未確認",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": {
+            "id": "deny-codex",
+            "text": "The deny list in .claude/settings.json is not carried over. Codex has command rules of its own in .codex/rules/, which its page calls experimental.",
+            "text_ja": ".claude/settings.json の拒否リストは引き継がれません。Codex には .codex/rules/ に独自のコマンドルールがあり、ページでは実験的とされています。"
+          },
+          "part": "permissions",
+          "source": {
+            "quote": "Project-local rules under `<repo>/.codex/rules/` load only when the project `.codex/` layer is trusted.",
+            "stated": true,
+            "url": "https://learn.chatgpt.com/docs/agent-configuration/rules"
+          },
+          "state": "not_set",
+          "state_label": "nothing there",
+          "state_label_ja": "何もない",
+          "warnings": []
+        }
+      ],
+      "reasons": [
+        {
+          "count": 3,
+          "id": "can-add",
+          "text": "the porter can add 3 files",
+          "text_ja": "移植スクリプトで 3 件のファイルを追加できます"
+        },
+        {
+          "count": 1,
+          "id": "unverified",
+          "text": "1 file of the porter with no record that it is current",
+          "text_ja": "移植スクリプトが作成し、最新かどうかの記録がないファイルが 1 件あります"
+        },
+        {
+          "count": 1,
+          "id": "not-set",
+          "text": "1 part with nothing in the tool's own place",
+          "text_ja": "ツール専用の置き場所に何もない部分が 1 件あります"
+        }
+      ],
+      "recorded_target": false,
+      "state": "partial",
+      "state_label": "Partly set up",
+      "state_label_ja": "一部設定済み"
+    },
+    {
+      "counts": {
+        "can_add": 6,
+        "edited": 0,
+        "limits": 5,
+        "stale": 0
+      },
+      "docs": {
+        "read": "2026-12-23",
+        "url": "https://antigravity.google/docs/rules/",
+        "version": "2.42.0"
+      },
+      "id": "antigravity",
+      "machine": [
+        {
+          "id": "antigravity-trust",
+          "text": "Antigravity blocks .agents/hooks.json and .agents/agents/ until every folder of the project is trusted.",
+          "text_ja": "Antigravity は、プロジェクトのすべてのフォルダーが信頼されるまで .agents/hooks.json と .agents/agents/ をブロックします。"
+        },
+        {
+          "id": "antigravity-python",
+          "text": "The porter's guards for Antigravity need Python 3 on PATH. Without it they refuse every shell command, file read and file edit.",
+          "text_ja": "移植スクリプトの Antigravity 用ガードには、PATH に Python 3 が必要です。ない場合、すべてのシェルコマンド、ファイルの読み取り、ファイルの編集を拒否します。"
+        }
+      ],
+      "name": "Antigravity",
+      "parts": [
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": "AGENTS.md",
+              "shared": true,
+              "state": "native"
+            }
+          ],
+          "loss": null,
+          "part": "contract",
+          "source": {
+            "quote": "You can place an AGENTS.md or GEMINI.md file",
+            "stated": true,
+            "url": "https://antigravity.google/docs/rules/"
+          },
+          "state": "native",
+          "state_label": "read as it is",
+          "state_label_ja": "そのまま読まれる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": ".claude/rules/api.md",
+              "path": ".agents/rules/api.md",
+              "shared": false,
+              "state": "missing"
+            },
+            {
+              "from": ".claude/rules/testing.md",
+              "path": ".agents/rules/testing.md",
+              "shared": false,
+              "state": "missing"
+            },
+            {
+              "from": null,
+              "path": ".agents/rules/style.md",
+              "shared": false,
+              "state": "own"
+            }
+          ],
+          "loss": null,
+          "part": "rules",
+          "source": {
+            "quote": "Every .md file inside rules/ must start with YAML frontmatter declaring a valid trigger.",
+            "stated": true,
+            "url": "https://antigravity.google/docs/rules/"
+          },
+          "state": "missing",
+          "state_label": "not written yet",
+          "state_label_ja": "まだ作成されていない",
+          "warnings": [
+            {
+              "detail": null,
+              "id": "rule-dropped",
+              "path": ".agents/rules/style.md",
+              "text": "This rule has no valid trigger in its frontmatter, so the tool drops it.",
+              "text_ja": "このルールの frontmatter に有効な trigger がないため、ツールはこのルールを無視します。"
+            }
+          ]
+        },
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": ".claude/agents/dev.md",
+              "path": ".agents/agents/dev.md",
+              "shared": true,
+              "state": "own"
+            }
+          ],
+          "loss": {
+            "id": "seats-antigravity",
+            "text": "The porter writes one file per agent that points at the agent in .claude/agents/. The model, the tool list and the turn limit are not carried over: tools have other names in Antigravity, and its page names no turn limit.",
+            "text_ja": "移植スクリプトは、.claude/agents/ のエージェントを参照するファイルを 1 つずつ作成します。モデル、ツールの一覧、ターン数の上限は引き継がれません。Antigravity ではツールの名前が異なり、ページにターン数の上限の記載はありません。"
+          },
+          "part": "seats",
+          "source": {
+            "quote": ".agents/agents/<name>.md or .agents/agents/<name>/agent.md",
+            "stated": true,
+            "url": "https://antigravity.google/docs/subagents/"
+          },
+          "state": "own",
+          "state_label": "files of its own, not checked",
+          "state_label_ja": "ツール専用のファイル、内容は未確認",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": ".claude/skills/notes/SKILL.md",
+              "path": ".agents/skills/notes/SKILL.md",
+              "shared": true,
+              "state": "missing"
+            }
+          ],
+          "loss": {
+            "id": "skills-pointer",
+            "text": "The porter writes one short file per skill that points at the skill in .claude/skills/. Fields of the skill other than its name and description are not carried over. Cursor, OpenCode, Copilot and Gemini CLI read .agents/skills/ too, so they may list a skill twice or list the pointer.",
+            "text_ja": "移植スクリプトは、.claude/skills/ のスキルを参照する短いファイルを 1 つずつ作成します。名前と説明以外の項目は引き継がれません。Cursor、OpenCode、Copilot、Gemini CLI も .agents/skills/ を読むため、同じスキルが 2 回表示される、または参照ファイルが表示されることがあります。"
+          },
+          "part": "skills",
+          "source": {
+            "quote": "<workspace-root>/.agents/skills/<skill-folder>/",
+            "stated": true,
+            "url": "https://antigravity.google/docs/skills/"
+          },
+          "state": "missing",
+          "state_label": "not written yet",
+          "state_label_ja": "まだ作成されていない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": ".claude/commands/deploy.md",
+              "path": ".agents/skills/deploy/SKILL.md",
+              "shared": true,
+              "state": "missing"
+            }
+          ],
+          "loss": {
+            "id": "commands-antigravity",
+            "text": "Antigravity replaced its workflows with skills, so the porter writes each command as a skill that points at the command in .claude/commands/.",
+            "text_ja": "Antigravity はワークフローをスキルに置き換えているため、移植スクリプトは各コマンドを、.claude/commands/ のコマンドを参照するスキルとして作成します。"
+          },
+          "part": "commands",
+          "source": {
+            "quote": "Workflows to skills migration: Replace deprecated workflows with skills.",
+            "stated": true,
+            "url": "https://antigravity.google/docs/customization-discovery/"
+          },
+          "state": "missing",
+          "state_label": "not written yet",
+          "state_label_ja": "まだ作成されていない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": ".agents/hooks.json",
+              "shared": false,
+              "state": "missing"
+            },
+            {
+              "from": null,
+              "path": ".agents/hooks/harness-adapter.py",
+              "shared": false,
+              "state": "missing"
+            }
+          ],
+          "loss": {
+            "id": "guards-antigravity",
+            "text": "The porter's guards check shell commands, file reads and file edits. Antigravity goes on with a call when a hook fails, so the porter's adapter refuses the call itself when a guard cannot run. Only a hook that Antigravity ends for running too long lets the call through. The other hooks are not carried over.",
+            "text_ja": "移植スクリプトのガードは、シェルコマンド、ファイルの読み取り、ファイルの編集を確認します。Antigravity はフックが失敗すると呼び出しをそのまま続けるため、ガードを実行できないときは移植スクリプトのアダプターが呼び出しを拒否します。Antigravity が時間切れでフックを終了した場合だけは、呼び出しが通ります。その他のフックは引き継がれません。"
+          },
+          "part": "guards",
+          "source": {
+            "quote": "**Workspace level**: `.agents/hooks.json` in your workspace root.",
+            "stated": true,
+            "url": "https://antigravity.google/docs/hooks/"
+          },
+          "state": "missing",
+          "state_label": "not written yet",
+          "state_label_ja": "まだ作成されていない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": {
+            "id": "deny-antigravity",
+            "text": "The page read puts permission lists in each user's settings and names no file in the repository, so the deny list is not carried over.",
+            "text_ja": "確認したページでは権限のリストは各ユーザーの設定にあり、リポジトリ内のファイルの記載はないため、拒否リストは引き継がれません。"
+          },
+          "part": "permissions",
+          "source": {
+            "quote": "Permissions are evaluated across three distinct access lists configured inside your global settings",
+            "stated": true,
+            "url": "https://antigravity.google/docs/permissions/"
+          },
+          "state": "unsupported",
+          "state_label": "no place for it is documented",
+          "state_label_ja": "置き場所の記載がない",
+          "warnings": []
+        }
+      ],
+      "reasons": [
+        {
+          "count": 1,
+          "id": "no-guard",
+          "text": "nothing in the repository stops a call",
+          "text_ja": "リポジトリに呼び出しを止めるものがありません"
+        },
+        {
+          "count": 6,
+          "id": "can-add",
+          "text": "the porter can add 6 files",
+          "text_ja": "移植スクリプトで 6 件のファイルを追加できます"
+        },
+        {
+          "count": 1,
+          "id": "warnings",
+          "text": "1 warning",
+          "text_ja": "警告が 1 件あります"
+        },
+        {
+          "count": 1,
+          "id": "own-files",
+          "text": "1 part with files of its own, not checked",
+          "text_ja": "ツール専用のファイルを使う部分が 1 件あり、内容は確認していません"
+        }
+      ],
+      "recorded_target": false,
+      "state": "partial",
+      "state_label": "Partly set up",
+      "state_label_ja": "一部設定済み"
+    },
+    {
+      "counts": {
+        "can_add": 2,
+        "edited": 0,
+        "limits": 5,
+        "stale": 0
+      },
+      "docs": {
+        "read": "2026-12-23",
+        "url": "https://opencode.ai/docs/instructions/",
+        "version": "2.6.7"
+      },
+      "id": "opencode",
+      "machine": [],
+      "name": "OpenCode",
+      "parts": [
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": "AGENTS.md",
+              "shared": true,
+              "state": "native"
+            }
+          ],
+          "loss": null,
+          "part": "contract",
+          "source": {
+            "quote": "In any directory without an `AGENTS.md`, OpenCode reads `CLAUDE.md` instead.",
+            "stated": true,
+            "url": "https://opencode.ai/docs/instructions/"
+          },
+          "state": "native",
+          "state_label": "read as it is",
+          "state_label_ja": "そのまま読まれる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": {
+            "id": "rules-not-scoped",
+            "text": "The pages read name no rules that attach by path for this tool. If AGENTS.md names the rules in .claude/rules/, the model may open them, but nothing loads them for it.",
+            "text_ja": "確認したページには、このツールのパス単位のルールの記載がありません。AGENTS.md が .claude/rules/ のルールに触れていればモデルが開くことはありますが、自動では読み込まれません。"
+          },
+          "part": "rules",
+          "source": {
+            "quote": null,
+            "stated": false,
+            "url": "https://opencode.ai/docs/instructions/"
+          },
+          "state": "unsupported",
+          "state_label": "no place for it is documented",
+          "state_label_ja": "置き場所の記載がない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": ".claude/agents/dev.md",
+              "path": ".opencode/agents/dev.md",
+              "shared": false,
+              "state": "missing"
+            }
+          ],
+          "loss": {
+            "id": "seats-opencode",
+            "text": "The porter writes one file per agent that points at the agent in .claude/agents/. An agent without a tool for editing, for the shell, for other agents or for the web is denied it in OpenCode, and its turn limit becomes a step limit. The model and tool patterns such as Bash(git *) are not carried over.",
+            "text_ja": "移植スクリプトは、.claude/agents/ のエージェントを参照するファイルを 1 つずつ作成します。編集、シェル、他のエージェント、Web のツールを持たないエージェントは OpenCode でもそれを拒否され、ターン数の上限はステップ数の上限になります。モデルと Bash(git *) のようなツールのパターンは引き継がれません。"
+          },
+          "part": "seats",
+          "source": {
+            "quote": ".opencode/agents/<name>.md",
+            "stated": true,
+            "url": "https://opencode.ai/docs/agents/"
+          },
+          "state": "missing",
+          "state_label": "not written yet",
+          "state_label_ja": "まだ作成されていない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": ".claude/skills/notes/SKILL.md",
+              "shared": true,
+              "state": "native"
+            }
+          ],
+          "loss": null,
+          "part": "skills",
+          "source": {
+            "quote": "| Project compatibility | `.claude/skills`, `.agents/skills` |",
+            "stated": true,
+            "url": "https://opencode.ai/docs/skills/"
+          },
+          "state": "native",
+          "state_label": "read as it is",
+          "state_label_ja": "そのまま読まれる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": ".claude/commands/deploy.md",
+              "path": ".opencode/commands/deploy.md",
+              "shared": false,
+              "state": "missing"
+            }
+          ],
+          "loss": {
+            "id": "commands-opencode",
+            "text": "The porter writes each command as a file that points at the command in .claude/commands/. A shell command that Claude Code runs before the prompt is left to the model.",
+            "text_ja": "移植スクリプトは各コマンドを、.claude/commands/ のコマンドを参照するファイルとして作成します。Claude Code がプロンプトの前に実行するシェルコマンドは、モデルに任されます。"
+          },
+          "part": "commands",
+          "source": {
+            "quote": "project commands in `.opencode/commands/`.",
+            "stated": true,
+            "url": "https://opencode.ai/docs/commands/"
+          },
+          "state": "missing",
+          "state_label": "not written yet",
+          "state_label_ja": "まだ作成されていない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": {
+            "id": "guards-opencode",
+            "text": "Nothing blocks a call here. The pages read name no hook file; only a plugin could deny a call, and this version of the harness writes none.",
+            "text_ja": "ここでは、呼び出しを止めるものは何もありません。確認したページにフックファイルの記載はなく、呼び出しを拒否できるのはプラグインだけですが、このバージョンのハーネスはプラグインを書き込みません。"
+          },
+          "part": "guards",
+          "source": {
+            "quote": "A hook may change `effect` to `allow`, `ask`, or `deny`.",
+            "stated": true,
+            "url": "https://opencode.ai/docs/build/plugins/server/"
+          },
+          "state": "not_set",
+          "state_label": "nothing there",
+          "state_label_ja": "何もない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": {
+            "id": "own-place",
+            "text": "The page read names a place of this tool's own for this and does not mention the harness's files. This version of the harness writes nothing there.",
+            "text_ja": "確認したページは、このツール専用の置き場所を示しており、ハーネスのファイルには触れていません。このバージョンのハーネスは、そこに何も書き込みません。"
+          },
+          "part": "permissions",
+          "source": {
+            "quote": "| `deny` | Block the operation |",
+            "stated": true,
+            "url": "https://opencode.ai/docs/permissions/"
+          },
+          "state": "not_set",
+          "state_label": "nothing there",
+          "state_label_ja": "何もない",
+          "warnings": []
+        }
+      ],
+      "reasons": [
+        {
+          "count": 1,
+          "id": "no-guard",
+          "text": "nothing in the repository stops a call",
+          "text_ja": "リポジトリに呼び出しを止めるものがありません"
+        },
+        {
+          "count": 2,
+          "id": "can-add",
+          "text": "the porter can add 2 files",
+          "text_ja": "移植スクリプトで 2 件のファイルを追加できます"
+        },
+        {
+          "count": 1,
+          "id": "not-set",
+          "text": "1 part with nothing in the tool's own place",
+          "text_ja": "ツール専用の置き場所に何もない部分が 1 件あります"
+        }
+      ],
+      "recorded_target": false,
+      "state": "partial",
+      "state_label": "Partly set up",
+      "state_label_ja": "一部設定済み"
+    },
+    {
+      "counts": {
+        "can_add": 0,
+        "edited": 0,
+        "limits": 4,
+        "stale": 1
+      },
+      "docs": {
+        "read": "2026-12-23",
+        "url": "https://docs.grok.com/build/agents-window/rules",
+        "version": null
+      },
+      "id": "cursor",
+      "machine": [
+        {
+          "id": "cursor-python",
+          "text": "The porter's guards for Cursor start through python3, which has to be on PATH.",
+          "text_ja": "移植スクリプトの Cursor 用ガードは python3 で起動するため、PATH に python3 が必要です。"
+        }
+      ],
+      "name": "Cursor",
+      "parts": [
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": "AGENTS.md",
+              "shared": true,
+              "state": "native"
+            }
+          ],
+          "loss": null,
+          "part": "contract",
+          "source": {
+            "quote": "Agent instructions in markdown format. Simple alternative to .cursor/rules.",
+            "stated": true,
+            "url": "https://docs.grok.com/build/agents-window/rules"
+          },
+          "state": "native",
+          "state_label": "read as it is",
+          "state_label_ja": "そのまま読まれる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": ".claude/rules/api.md",
+              "path": ".cursor/rules/api.mdc",
+              "shared": false,
+              "state": "stale"
+            },
+            {
+              "from": ".claude/rules/testing.md",
+              "path": ".cursor/rules/testing.mdc",
+              "shared": false,
+              "state": "generated"
+            }
+          ],
+          "loss": null,
+          "part": "rules",
+          "source": {
+            "quote": "Project rules live in `.cursor/rules` as `.mdc` files",
+            "stated": true,
+            "url": "https://docs.grok.com/build/agents-window/rules"
+          },
+          "state": "stale",
+          "state_label": "differs from its source",
+          "state_label_ja": "元のファイルと異なる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": ".claude/agents/dev.md",
+              "shared": true,
+              "state": "native"
+            }
+          ],
+          "loss": {
+            "id": "seats-cursor",
+            "text": "Cursor reads .claude/agents/ itself. The fields its page lists include a model and `readonly`, but no tool list and no turn limit, so those limits of a seat are not known to hold here.",
+            "text_ja": "Cursor は .claude/agents/ をそのまま読みます。ページに記載されている項目にモデルと `readonly` はありますが、ツールの一覧とターン数の上限はないため、エージェントのこれらの制限がここで効くとは確認できません。"
+          },
+          "part": "seats",
+          "source": {
+            "quote": "| `.claude/agents/` | Current project only (Claude compatibility) |",
+            "stated": true,
+            "url": "https://docs.grok.com/build/agents-window/subagents"
+          },
+          "state": "native",
+          "state_label": "read as it is",
+          "state_label_ja": "そのまま読まれる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": ".claude/skills/notes/SKILL.md",
+              "shared": true,
+              "state": "native"
+            }
+          ],
+          "loss": null,
+          "part": "skills",
+          "source": {
+            "quote": "For compatibility, Grok Build also loads skills from Claude and Codex directories: `.claude/skills/`",
+            "stated": true,
+            "url": "https://docs.grok.com/build/agents-window/skills"
+          },
+          "state": "native",
+          "state_label": "read as it is",
+          "state_label_ja": "そのまま読まれる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": {
+            "id": "commands-cursor",
+            "text": "The pages read name no folder for project commands. Whether Cursor reads .claude/commands/ is not stated.",
+            "text_ja": "確認したページに、プロジェクトのコマンドのフォルダーの記載はありません。Cursor が .claude/commands/ を読むかどうかは記載されていません。"
+          },
+          "part": "commands",
+          "source": {
+            "quote": null,
+            "stated": false,
+            "url": "https://docs.grok.com/build/agents-window/skills"
+          },
+          "state": "unsupported",
+          "state_label": "no place for it is documented",
+          "state_label_ja": "置き場所の記載がない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": ".cursor/hooks.json",
+              "shared": false,
+              "state": "unverified"
+            },
+            {
+              "from": null,
+              "path": ".cursor/hooks/cursor-adapter.py",
+              "shared": false,
+              "state": "unverified"
+            }
+          ],
+          "loss": {
+            "id": "guards-cursor",
+            "text": "The porter's guards run before a shell command and a file read. An edit is checked only after it happened. The guard for starting agents is not carried over. While Cursor also imports the hooks of .claude/settings.json, which is its default, both sets run and a call is checked twice.",
+            "text_ja": "移植スクリプトのガードは、シェルコマンドとファイル読み取りの前に動きます。編集は行われた後にしか確認されません。エージェント起動のガードは引き継がれません。Cursor が既定どおり .claude/settings.json のフックも取り込んでいる間は、両方のガードが動き、同じ呼び出しが 2 回確認されます。"
+          },
+          "part": "guards",
+          "source": {
+            "quote": "create `<project>/.cursor/hooks.json`",
+            "stated": true,
+            "url": "https://docs.grok.com/build/agents-window/hooks"
+          },
+          "state": "unverified",
+          "state_label": "written by the porter, not verified",
+          "state_label_ja": "移植スクリプトが作成、未確認",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": {
+            "id": "deny-cursor",
+            "text": "The page read describes lists of what may run without approval in .cursor/permissions.json, and no list of what is denied. The deny list is not carried over.",
+            "text_ja": "確認したページにあるのは、.cursor/permissions.json の「承認なしで実行できるもの」のリストで、拒否のリストの記載はありません。拒否リストは引き継がれません。"
+          },
+          "part": "permissions",
+          "source": {
+            "quote": null,
+            "stated": false,
+            "url": "https://docs.grok.com/build/agents-window/reference/permissions"
+          },
+          "state": "unsupported",
+          "state_label": "no place for it is documented",
+          "state_label_ja": "置き場所の記載がない",
+          "warnings": []
+        }
+      ],
+      "reasons": [
+        {
+          "count": 1,
+          "id": "stale",
+          "text": "1 copy differs from its source",
+          "text_ja": "元のファイルと異なるコピーが 1 件あります"
+        },
+        {
+          "count": 2,
+          "id": "unverified",
+          "text": "2 files of the porter with no record that they are current",
+          "text_ja": "移植スクリプトが作成し、最新かどうかの記録がないファイルが 2 件あります"
+        }
+      ],
+      "recorded_target": true,
+      "state": "partial",
+      "state_label": "Partly set up",
+      "state_label_ja": "一部設定済み"
+    },
+    {
+      "counts": {
+        "can_add": 0,
+        "edited": 0,
+        "limits": 6,
+        "stale": 0
+      },
+      "docs": {
+        "read": "2026-12-23",
+        "url": "https://docs.github.com/en/copilot/reference/custom-instructions-support",
+        "version": "1.0.129"
+      },
+      "id": "copilot",
+      "machine": [],
+      "name": "GitHub Copilot",
+      "parts": [
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": "AGENTS.md",
+              "shared": true,
+              "state": "native"
+            }
+          ],
+          "loss": {
+            "id": "contract-copilot",
+            "text": "Not every Copilot surface reads AGENTS.md. GitHub's page lists which ones do.",
+            "text_ja": "Copilot のすべての画面が AGENTS.md を読むわけではありません。どれが読むかは GitHub のページに記載されています。"
+          },
+          "part": "contract",
+          "source": {
+            "quote": "**Agent** instructions (using an `AGENTS.md` file).",
+            "stated": true,
+            "url": "https://docs.github.com/en/copilot/reference/custom-instructions-support"
+          },
+          "state": "native",
+          "state_label": "read as it is",
+          "state_label_ja": "そのまま読まれる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": {
+            "id": "own-place",
+            "text": "The page read names a place of this tool's own for this and does not mention the harness's files. This version of the harness writes nothing there.",
+            "text_ja": "確認したページは、このツール専用の置き場所を示しており、ハーネスのファイルには触れていません。このバージョンのハーネスは、そこに何も書き込みません。"
+          },
+          "part": "rules",
+          "source": {
+            "quote": "**Path-specific** instructions (using `.github/instructions/**/*.instructions.md` files).",
+            "stated": true,
+            "url": "https://docs.github.com/en/copilot/reference/custom-instructions-support"
+          },
+          "state": "not_set",
+          "state_label": "nothing there",
+          "state_label_ja": "何もない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": {
+            "id": "own-place",
+            "text": "The page read names a place of this tool's own for this and does not mention the harness's files. This version of the harness writes nothing there.",
+            "text_ja": "確認したページは、このツール専用の置き場所を示しており、ハーネスのファイルには触れていません。このバージョンのハーネスは、そこに何も書き込みません。"
+          },
+          "part": "seats",
+          "source": {
+            "quote": "save it as .github/agents/reviewer.agent.md",
+            "stated": true,
+            "url": "https://code.visualstudio.com/docs/agent-customization/custom-agents"
+          },
+          "state": "not_set",
+          "state_label": "nothing there",
+          "state_label_ja": "何もない",
+          "warnings": []
+        },
+        {
+          "condition": {
+            "id": "copilot-skills",
+            "text": "GitHub's page lists .claude/skills/. VS Code's page lists only .github/skills/ for its Copilot harness, so it depends on where Copilot runs.",
+            "text_ja": "GitHub のページには .claude/skills/ が記載されています。VS Code のページでは Copilot ハーネスが読むのは .github/skills/ だけなので、Copilot を動かす場所によります。"
+          },
+          "evidence": [
+            {
+              "from": null,
+              "path": ".claude/skills/notes/SKILL.md",
+              "shared": true,
+              "state": "native"
+            }
+          ],
+          "loss": null,
+          "part": "skills",
+          "source": {
+            "quote": "create a `.github/skills`, `.claude/skills`, or `.agents/skills` directory in your repository.",
+            "stated": true,
+            "url": "https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills"
+          },
+          "state": "native_if",
+          "state_label": "read under a condition",
+          "state_label_ja": "条件付きで読まれる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": {
+            "id": "commands-copilot",
+            "text": "VS Code reads prompt files in .github/prompts/ only in its Local harness, which its page calls deprecated. This version of the harness writes nothing there.",
+            "text_ja": "VS Code が .github/prompts/ のプロンプトファイルを読むのは、ページで非推奨とされている Local ハーネスだけです。このバージョンのハーネスは、そこに何も書き込みません。"
+          },
+          "part": "commands",
+          "source": {
+            "quote": "Confirm that a workspace prompt is in .github/prompts for the open workspace",
+            "stated": true,
+            "url": "https://code.visualstudio.com/docs/agent-customization/prompt-files"
+          },
+          "state": "not_set",
+          "state_label": "nothing there",
+          "state_label_ja": "何もない",
+          "warnings": []
+        },
+        {
+          "condition": {
+            "id": "copilot-cli",
+            "text": "True for Copilot CLI only. The cloud agent does not read .claude/settings.json.",
+            "text_ja": "Copilot CLI でだけ有効です。クラウドエージェントは .claude/settings.json を読みません。"
+          },
+          "evidence": [
+            {
+              "from": null,
+              "path": ".claude/settings.json",
+              "shared": true,
+              "state": "native"
+            }
+          ],
+          "loss": {
+            "id": "guards-copilot",
+            "text": "The cloud agent reads hooks only from .github/hooks/, and this version of the harness writes none there.",
+            "text_ja": "クラウドエージェントがフックを読むのは .github/hooks/ だけで、このバージョンのハーネスはそこに何も書き込みません。"
+          },
+          "part": "guards",
+          "source": {
+            "quote": "Cross-tool `.claude/settings.json` and `.claude/settings.local.json` files in the repository are also read.",
+            "stated": true,
+            "url": "https://docs.github.com/en/copilot/reference/hooks-reference"
+          },
+          "state": "native_if",
+          "state_label": "read under a condition",
+          "state_label_ja": "条件付きで読まれる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": {
+            "id": "deny-not-stated",
+            "text": "The pages read name no deny list in the repository for this tool. The deny list in .claude/settings.json is not carried over.",
+            "text_ja": "確認したページに、このツールのリポジトリ内の拒否リストの記載はありません。.claude/settings.json の拒否リストは引き継がれません。"
+          },
+          "part": "permissions",
+          "source": {
+            "quote": null,
+            "stated": false,
+            "url": "https://docs.github.com/en/copilot/reference/hooks-reference"
+          },
+          "state": "unsupported",
+          "state_label": "no place for it is documented",
+          "state_label_ja": "置き場所の記載がない",
+          "warnings": []
+        }
+      ],
+      "reasons": [
+        {
+          "count": 1,
+          "id": "guards-if",
+          "text": "guards run only under a condition",
+          "text_ja": "ガードは条件付きでしか動きません"
+        },
+        {
+          "count": 3,
+          "id": "not-set",
+          "text": "3 parts with nothing in the tool's own place",
+          "text_ja": "ツール専用の置き場所に何もない部分が 3 件あります"
+        },
+        {
+          "count": 1,
+          "id": "native-if",
+          "text": "1 part read only under a condition",
+          "text_ja": "条件付きでしか読まれない部分が 1 件あります"
+        }
+      ],
+      "recorded_target": false,
+      "state": "partial",
+      "state_label": "Partly set up",
+      "state_label_ja": "一部設定済み"
+    },
+    {
+      "counts": {
+        "can_add": 0,
+        "edited": 0,
+        "limits": 6,
+        "stale": 0
+      },
+      "docs": {
+        "read": "2026-12-23",
+        "url": "https://geminicli.com/docs/cli/gemini-md/",
+        "version": "0.74.1"
+      },
+      "id": "gemini-cli",
+      "machine": [
+        {
+          "id": "gemini-hooks",
+          "text": "Gemini CLI treats a project hook that is new or changed as untrusted and warns before it runs.",
+          "text_ja": "Gemini CLI は、新しいまたは変更されたプロジェクトのフックを信頼されていないものとして扱い、実行前に警告します。"
+        }
+      ],
+      "name": "Gemini CLI",
+      "parts": [
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "contract",
+          "source": {
+            "quote": "While GEMINI.md is the default filename, you can configure this in your settings.json file.",
+            "stated": true,
+            "url": "https://geminicli.com/docs/cli/gemini-md/"
+          },
+          "state": "not_set",
+          "state_label": "nothing there",
+          "state_label_ja": "何もない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": {
+            "id": "rules-not-scoped",
+            "text": "The pages read name no rules that attach by path for this tool. If AGENTS.md names the rules in .claude/rules/, the model may open them, but nothing loads them for it.",
+            "text_ja": "確認したページには、このツールのパス単位のルールの記載がありません。AGENTS.md が .claude/rules/ のルールに触れていればモデルが開くことはありますが、自動では読み込まれません。"
+          },
+          "part": "rules",
+          "source": {
+            "quote": null,
+            "stated": false,
+            "url": "https://geminicli.com/docs/cli/gemini-md/"
+          },
+          "state": "unsupported",
+          "state_label": "no place for it is documented",
+          "state_label_ja": "置き場所の記載がない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": {
+            "id": "own-place",
+            "text": "The page read names a place of this tool's own for this and does not mention the harness's files. This version of the harness writes nothing there.",
+            "text_ja": "確認したページは、このツール専用の置き場所を示しており、ハーネスのファイルには触れていません。このバージョンのハーネスは、そこに何も書き込みません。"
+          },
+          "part": "seats",
+          "source": {
+            "quote": "Project-level: .gemini/agents/*.md (Shared with your team)",
+            "stated": true,
+            "url": "https://geminicli.com/docs/core/subagents/"
+          },
+          "state": "not_set",
+          "state_label": "nothing there",
+          "state_label_ja": "何もない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": {
+            "id": "own-place",
+            "text": "The page read names a place of this tool's own for this and does not mention the harness's files. This version of the harness writes nothing there.",
+            "text_ja": "確認したページは、このツール専用の置き場所を示しており、ハーネスのファイルには触れていません。このバージョンのハーネスは、そこに何も書き込みません。"
+          },
+          "part": "skills",
+          "source": {
+            "quote": "Workspace skills: Located in .gemini/skills/ or the .agents/skills/ alias.",
+            "stated": true,
+            "url": "https://geminicli.com/docs/cli/skills/"
+          },
+          "state": "not_set",
+          "state_label": "nothing there",
+          "state_label_ja": "何もない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": {
+            "id": "own-place",
+            "text": "The page read names a place of this tool's own for this and does not mention the harness's files. This version of the harness writes nothing there.",
+            "text_ja": "確認したページは、このツール専用の置き場所を示しており、ハーネスのファイルには触れていません。このバージョンのハーネスは、そこに何も書き込みません。"
+          },
+          "part": "commands",
+          "source": {
+            "quote": "<your-project-root>/.gemini/commands/.",
+            "stated": true,
+            "url": "https://geminicli.com/docs/cli/custom-commands/"
+          },
+          "state": "not_set",
+          "state_label": "nothing there",
+          "state_label_ja": "何もない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": {
+            "id": "own-place",
+            "text": "The page read names a place of this tool's own for this and does not mention the harness's files. This version of the harness writes nothing there.",
+            "text_ja": "確認したページは、このツール専用の置き場所を示しており、ハーネスのファイルには触れていません。このバージョンのハーネスは、そこに何も書き込みません。"
+          },
+          "part": "guards",
+          "source": {
+            "quote": "Project settings: .gemini/settings.json in the current directory.",
+            "stated": true,
+            "url": "https://geminicli.com/docs/hooks/"
+          },
+          "state": "not_set",
+          "state_label": "nothing there",
+          "state_label_ja": "何もない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": {
+            "id": "own-place",
+            "text": "The page read names a place of this tool's own for this and does not mention the harness's files. This version of the harness writes nothing there.",
+            "text_ja": "確認したページは、このツール専用の置き場所を示しており、ハーネスのファイルには触れていません。このバージョンのハーネスは、そこに何も書き込みません。"
+          },
+          "part": "permissions",
+          "source": {
+            "quote": "Tool names to exclude from discovery.",
+            "stated": true,
+            "url": "https://geminicli.com/docs/reference/configuration/"
+          },
+          "state": "not_set",
+          "state_label": "nothing there",
+          "state_label_ja": "何もない",
+          "warnings": []
+        }
+      ],
+      "reasons": [
+        {
+          "count": 1,
+          "id": "no-contract",
+          "text": "no instruction file that it reads",
+          "text_ja": "このツールが読む指示ファイルがありません"
+        }
+      ],
+      "recorded_target": false,
+      "state": "none",
+      "state_label": "Not set up",
+      "state_label_ja": "未設定"
+    },
+    {
+      "counts": {
+        "can_add": 0,
+        "edited": 0,
+        "limits": 5,
+        "stale": 0
+      },
+      "docs": {
+        "read": "2026-12-23",
+        "url": "https://docs.devin.ai/cli/extensibility/rules",
+        "version": "3000.18.2"
+      },
+      "id": "devin",
+      "machine": [],
+      "name": "Devin (Windsurf)",
+      "parts": [
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": "AGENTS.md",
+              "shared": true,
+              "state": "native"
+            },
+            {
+              "from": null,
+              "path": "CLAUDE.md",
+              "shared": true,
+              "state": "native"
+            }
+          ],
+          "loss": null,
+          "part": "contract",
+          "source": {
+            "quote": "Devin CLI reads rules from any of these files:",
+            "stated": true,
+            "url": "https://docs.devin.ai/cli/extensibility/rules"
+          },
+          "state": "native",
+          "state_label": "read as it is",
+          "state_label_ja": "そのまま読まれる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": ".cursor/rules/api.mdc",
+              "shared": false,
+              "state": "own"
+            },
+            {
+              "from": null,
+              "path": ".cursor/rules/testing.mdc",
+              "shared": false,
+              "state": "own"
+            }
+          ],
+          "loss": {
+            "id": "devin-not-imported",
+            "text": "Devin's page says it does not import this part of a Claude Code setup. It has a place of its own, and this version of the harness writes nothing there for it.",
+            "text_ja": "Devin のページには、Claude Code の設定のこの部分は取り込まないと書かれています。専用の置き場所がありますが、このバージョンのハーネスは Devin 用には何も書き込みません。"
+          },
+          "part": "rules",
+          "source": {
+            "quote": "and `.claude/rules/` are **not** imported.",
+            "stated": true,
+            "url": "https://docs.devin.ai/cli/reference/configuration/read-config-from"
+          },
+          "state": "own",
+          "state_label": "files of its own, not checked",
+          "state_label_ja": "ツール専用のファイル、内容は未確認",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": ".agents/agents/dev.md",
+              "shared": true,
+              "state": "own"
+            }
+          ],
+          "loss": {
+            "id": "devin-not-imported",
+            "text": "Devin's page says it does not import this part of a Claude Code setup. It has a place of its own, and this version of the harness writes nothing there for it.",
+            "text_ja": "Devin のページには、Claude Code の設定のこの部分は取り込まないと書かれています。専用の置き場所がありますが、このバージョンのハーネスは Devin 用には何も書き込みません。"
+          },
+          "part": "seats",
+          "source": {
+            "quote": "Claude Code slash commands, subagents, plugins, permission rules,",
+            "stated": true,
+            "url": "https://docs.devin.ai/cli/reference/configuration/read-config-from"
+          },
+          "state": "own",
+          "state_label": "files of its own, not checked",
+          "state_label_ja": "ツール専用のファイル、内容は未確認",
+          "warnings": []
+        },
+        {
+          "condition": {
+            "id": "devin-import",
+            "text": "True while Devin's import from Claude Code is on. It is on by default, and a user's own settings can turn it off.",
+            "text_ja": "Devin の Claude Code からの取り込みがオンの間だけ有効です。既定でオンですが、ユーザー自身の設定でオフにできます。"
+          },
+          "evidence": [
+            {
+              "from": null,
+              "path": ".claude/skills/notes/SKILL.md",
+              "shared": true,
+              "state": "native"
+            }
+          ],
+          "loss": null,
+          "part": "skills",
+          "source": {
+            "quote": "| Skills | `.claude/skills/**/SKILL.md` (project)",
+            "stated": true,
+            "url": "https://docs.devin.ai/cli/reference/configuration/read-config-from"
+          },
+          "state": "native_if",
+          "state_label": "read under a condition",
+          "state_label_ja": "条件付きで読まれる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": {
+            "id": "commands-devin",
+            "text": "Devin's page says it does not import slash commands. The commands in .claude/commands/ are not available.",
+            "text_ja": "Devin のページには、スラッシュコマンドは取り込まないと書かれています。.claude/commands/ のコマンドは使えません。"
+          },
+          "part": "commands",
+          "source": {
+            "quote": "Claude Code slash commands, subagents, plugins, permission rules,",
+            "stated": true,
+            "url": "https://docs.devin.ai/cli/reference/configuration/read-config-from"
+          },
+          "state": "unsupported",
+          "state_label": "no place for it is documented",
+          "state_label_ja": "置き場所の記載がない",
+          "warnings": []
+        },
+        {
+          "condition": {
+            "id": "devin-import",
+            "text": "True while Devin's import from Claude Code is on. It is on by default, and a user's own settings can turn it off.",
+            "text_ja": "Devin の Claude Code からの取り込みがオンの間だけ有効です。既定でオンですが、ユーザー自身の設定でオフにできます。"
+          },
+          "evidence": [
+            {
+              "from": null,
+              "path": ".claude/settings.json",
+              "shared": true,
+              "state": "native"
+            }
+          ],
+          "loss": {
+            "id": "guards-devin",
+            "text": "Devin has a hook file of its own, and this version of the harness writes none. It can run the hooks in .claude/settings.json instead; whether each guard understands Devin's input has not been checked.",
+            "text_ja": "Devin には専用のフックファイルがあり、このバージョンのハーネスは書き込みません。代わりに .claude/settings.json のフックを動かせますが、各ガードが Devin の入力を解釈できるかは確認していません。"
+          },
+          "part": "guards",
+          "source": {
+            "quote": "| Hooks | The `\"hooks\"` key of `.claude/settings.json`",
+            "stated": true,
+            "url": "https://docs.devin.ai/cli/reference/configuration/read-config-from"
+          },
+          "state": "native_if",
+          "state_label": "read under a condition",
+          "state_label_ja": "条件付きで読まれる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": {
+            "id": "devin-not-imported",
+            "text": "Devin's page says it does not import this part of a Claude Code setup. It has a place of its own, and this version of the harness writes nothing there for it.",
+            "text_ja": "Devin のページには、Claude Code の設定のこの部分は取り込まないと書かれています。専用の置き場所がありますが、このバージョンのハーネスは Devin 用には何も書き込みません。"
+          },
+          "part": "permissions",
+          "source": {
+            "quote": "Claude Code slash commands, subagents, plugins, permission rules,",
+            "stated": true,
+            "url": "https://docs.devin.ai/cli/reference/configuration/read-config-from"
+          },
+          "state": "not_set",
+          "state_label": "nothing there",
+          "state_label_ja": "何もない",
+          "warnings": []
+        }
+      ],
+      "reasons": [
+        {
+          "count": 1,
+          "id": "guards-if",
+          "text": "guards run only under a condition",
+          "text_ja": "ガードは条件付きでしか動きません"
+        },
+        {
+          "count": 2,
+          "id": "own-files",
+          "text": "2 parts with files of its own, not checked",
+          "text_ja": "ツール専用のファイルを使う部分が 2 件あり、内容は確認していません"
+        },
+        {
+          "count": 1,
+          "id": "not-set",
+          "text": "1 part with nothing in the tool's own place",
+          "text_ja": "ツール専用の置き場所に何もない部分が 1 件あります"
+        },
+        {
+          "count": 1,
+          "id": "native-if",
+          "text": "1 part read only under a condition",
+          "text_ja": "条件付きでしか読まれない部分が 1 件あります"
+        }
+      ],
+      "recorded_target": false,
+      "state": "partial",
+      "state_label": "Partly set up",
+      "state_label_ja": "一部設定済み"
+    }
+  ],
+  "version": 1
+}

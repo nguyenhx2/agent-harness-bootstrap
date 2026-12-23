@@ -210,7 +210,7 @@ fn plain_rel(p: &str) -> bool {
 pub fn unavailable(op: &Operation, root: &Path) -> Option<String> {
     if let Some(miss) = op.requires.iter().find(|r| !root.join(r).exists()) {
         return Some(trf(
-            "This repository's harness has no {}. Run /harness-update to bring it to the version this operation works with.",
+            "This folder's harness has no {}. Run /harness-update to bring it to the version this operation works with.",
             &[miss],
         ));
     }
@@ -273,7 +273,7 @@ pub fn check_arg(root: &Path, a: &Arg, value: &str) -> Result<(), String> {
         ArgType::Id(pattern) if !id_matches(pattern, value) => Err(trf("{}: {} does not match {}.", &[&a.label, &value, pattern])),
         ArgType::Path => {
             if !plain_rel(value) {
-                return Err(trf("{}: {} is not a relative path inside the repository.", &[&a.label, &value]));
+                return Err(trf("{}: {} is not a relative path inside the folder.", &[&a.label, &value]));
             }
             crate::contain::within_root(root, &root.join(value)).map(|_| ()).map_err(|e| trf("{}: {}", &[&a.label, &e]))
         }
@@ -336,7 +336,7 @@ pub fn hex(b: &[u8]) -> String {
 /// Make the plan for operation `id` on `root` with `args`, or say why it cannot run.
 pub fn plan(catalog: &Catalog, root: &Path, id: &str, args: &BTreeMap<String, String>) -> Result<Plan, String> {
     let op = catalog.get(id).ok_or_else(|| trf("refused: {} is not an operation this app knows.", &[&id]))?;
-    let root = root.canonicalize().map_err(|e| trf("refused: the repository cannot be read ({}).", &[&e]))?;
+    let root = root.canonicalize().map_err(|e| trf("refused: the folder cannot be read ({}).", &[&e]))?;
     if let Some(why) = unavailable(op, &root) {
         return Err(why);
     }
@@ -355,7 +355,7 @@ pub fn plan(catalog: &Catalog, root: &Path, id: &str, args: &BTreeMap<String, St
         check_arg(&root, a, v)?;
         given.insert(a.name.clone(), v.to_string());
     }
-    let root_s = root.to_string_lossy().trim_start_matches(r"\\?\").to_string();
+    let root_s = crate::paths::shown(&root);
     let mut argv = Vec::new();
     for group in &op.argv {
         let mut parts = Vec::new();
@@ -487,7 +487,7 @@ pub fn apply(plan: &Plan, typed: &str, cancel: &Cancel, mut sink: impl FnMut(&Ev
             Err(e) => break 'run refuse(ev, e),
         }
         let Some(_busy) = Busy::take(&plan.root) else {
-            break 'run refuse(ev, tr("Another operation is still running on this repository."));
+            break 'run refuse(ev, tr("Another operation is still running on this folder."));
         };
         match plan.kind {
             Kind::Handoff => refuse(ev, tr("A handoff runs nothing: run the command yourself.")),

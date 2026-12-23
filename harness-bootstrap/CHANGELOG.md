@@ -6,6 +6,41 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 This skill is released together with `spec-builder` under one repo version - see
 [`docs/RELEASING.md`](../docs/RELEASING.md).
 
+## [2.1.0] - 2026-12-23
+
+### Added
+
+- **`assets/tools.json`:** what each of eight AI tools reads of a harness, what is lost, and the
+  vendor's page, a quote and the day it was read (#111). Harness View reads it. It is not scaffolded
+  into a repository.
+- **`port.py` for Antigravity and OpenCode** (#111): `--tool antigravity` writes rules, agents, skills
+  and guards into `.agents/`; `--tool opencode` writes agents and commands into `.opencode/`. OpenCode
+  gets no guard: nothing blocks a call there. `--tool all` is still Cursor and Codex.
+- **Codex gets agents, skills and commands** (#111), each a short file that points at the one in
+  `.claude/`. Model, tool list and turn limit are not carried over.
+- **`--plan`** shows every file and writes nothing, `--check` exits 1 when a ported file is out of date,
+  and `--tool recorded` ports again to the tools of an earlier run.
+- **Intake and `/harness-update` know Antigravity and OpenCode** (#111): `target_antigravity` and
+  `target_opencode`. The update ports the recorded tools again and names the files it left alone.
+
+### Changed
+
+- **Ported files are recorded** in `.claude/harness.json` (#111). A new run updates and removes its own
+  files and leaves one you edited alone (`CONFLICT`).
+- **Cursor and Codex also run `guard-destructive` and `protect-harness`** before a shell command.
+
+### Security
+
+- **`protect-harness` covers the hook files `port.py` writes** for Codex, Cursor and Antigravity: an edit
+  asks, a write from the shell is blocked.
+- **In Codex a patch that touches an accepted decision record or a guard is refused.** The guards read
+  every path in the headers of the patch.
+
+### Fixed
+
+- **In Cursor an agent could not read an accepted decision record.** The guard for it no longer runs on
+  reads.
+
 ## [2.0.2] - 2026-12-23
 
 A hook works from every directory of the project (#110).

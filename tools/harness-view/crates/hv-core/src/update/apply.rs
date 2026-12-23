@@ -163,11 +163,40 @@ pub fn probe(exe: &Path) -> Result<String, String> {
 }
 
 /// The version of the files in the install folder, as their own `harness-view --version` says it.
-/// Another harness-view may have replaced them since this process started.
+/// Another harness-view may have replaced them since this process started. One that does not answer
+/// (a slow disk, a virus scanner) is read from the `VERSION` file the swap replaces with it: taking
+/// the running version instead would install what is there once more.
 pub fn installed_version(layout: &Layout) -> Option<String> {
-    let line = probe(&layout.install.join(&super::archive::exe_names()[0])).ok()?;
-    let v = line.strip_prefix("harness-view ")?;
-    super::manifest::is_semver(v).then(|| v.to_string())
+    version_in(&layout.install)
+}
+
+fn version_in(dir: &Path) -> Option<String> {
+    let said = probe(&dir.join(&super::archive::exe_names()[0])).ok();
+    let said = said.and_then(|l| l.strip_prefix("harness-view ").map(str::to_string));
+    let v = said.or_else(|| Some(std::fs::read_to_string(dir.join("VERSION")).ok()?.trim().to_string()))?;
+    super::manifest::is_semver(&v).then_some(v)
+}
+
+/// `installed_version`, or `None` while a swap is under way or was cut short: the files are of two
+/// versions then.
+pub(super) fn settled_version(dir: &Path) -> Option<String> {
+    let whole = || !dir.join(SWAP).exists();
+    if !whole() {
+        return None;
+    }
+    version_in(dir).filter(|_| whole())
+}
+
+/// The size and the time of the installed command line: another one means that it was replaced.
+pub(super) fn stamp(dir: &Path) -> Option<(u64, std::time::SystemTime)> {
+    let m = std::fs::metadata(dir.join(&super::archive::exe_names()[0])).ok()?;
+    Some((m.len(), m.modified().ok()?))
+}
+
+/// The app in the install folder. After an update this is not where the running one is: the swap
+/// renamed that aside, and some systems then answer the new name for it.
+pub fn app_exe(dir: &Path) -> PathBuf {
+    dir.join(&super::archive::exe_names()[1])
 }
 
 /// Test hook: make the swap fail after this many files were moved in.
@@ -357,7 +386,7 @@ fn keep_aside(layout: &Layout, aside: &[String], version: &str) -> std::io::Resu
         if e.path() != to && e.file_name() != KEPT {
             let gone = if e.path().is_dir() { std::fs::remove_dir_all(e.path()) } else { std::fs::remove_file(e.path()) };
             if let Err(why) = gone {
-                crate::log::warn(format!("update: {} was not deleted: {why}", e.path().display()));
+                crate::log::warn(format!("update: {} was not deleted: {why}", crate::paths::shown(&e.path())));
             }
         }
     }

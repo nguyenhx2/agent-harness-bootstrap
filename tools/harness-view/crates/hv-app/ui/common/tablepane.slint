@@ -1,0 +1,309 @@
+// A table with what narrows it: the counts, the search, the grouping, and under them whatever the
+// page puts between (the children). Everything the user asks of the table goes out through one
+// callback, `ask(what, value)`, which src/table.rs turns into a message of hv_core::table.
+
+import { CheckBox, LineEdit, Palette } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { ScrollView } from "scroll.slint";
+import { RowAction } from "button.slint";
+import { CountChip, FilterChip } from "chip.slint";
+import { Menus, MenuArea } from "menu.slint";
+import { DataTable, TableColumn, TableLine } from "table.slint";
+
+export struct TableChip {
+    key: string,
+    label: string,
+    count: int,
+    on: bool,
+}
+
+// hv_core::table::View, as src/table.rs hands it over.
+export struct TableData {
+    // The folder it is of: another one brings its own search text.
+    of: string,
+    lines: [TableLine],
+    widest: [string],
+    chips: [TableChip],
+    search: string,
+    grouped: bool,
+    // Some line has a note.
+    noted: bool,
+    sort: int,
+    descending: bool,
+    page: int,
+    pages: int,
+    total: int,
+    matched: int,
+}
+
+// A check box that keeps following `on` after a click, which ends a plain binding of `checked`.
+export component Tick inherits CheckBox {
+    in property <bool> on;
+    horizontal-stretch: 0;
+    checked: on;
+    changed on => { self.checked = self.on; }
+}
+
+// The name of a file of the folder, whole, with the menu of that file.
+export component FileName inherits Rectangle {
+    // As it is drawn, and as it is on disk.
+    in property <string> text;
+    in property <string> file;
+    vertical-stretch: 0;
+    if root.file != "": MenuArea {
+        kind: "file";
+        key: root.file;
+        label: root.text;
+    }
+    VerticalLayout {
+        Text {
+            text: root.text;
+            font-family: Theme.mono-font;
+            wrap: word-wrap;
+        }
+    }
+}
+
+export component TablePane inherits VerticalLayout {
+    in property <TableData> data;
+    in property <string> label;
+    in property <[TableColumn]> columns;
+    in property <string> search-hint;
+    // "Group by rule"; empty: this table has no groups.
+    in property <string> group-text;
+    in property <string> empty-text;
+    in property <bool> pickable;
+    in property <bool> opens;
+    in property <string> open-key;
+    in property <string> action;
+    in property <image> action-icon;
+    in property <bool> group-action: true;
+    // What a line, and a group, are to the menus (menu.slint): "finding", "task", or "row" for the
+    // text of the line. Empty: no menu.
+    in property <string> menu;
+    in property <string> group-menu;
+    callback ask(string, string);
+    callback tick(string, bool);
+    callback open(string);
+    callback act(string, bool);
+
+    spacing: Theme.space-3;
+    if root.data.chips.length > 1: VerticalLayout {
+        vertical-stretch: 0;
+        FlexboxLayout {
+            spacing: Theme.space-2;
+            for c in root.data.chips: CountChip {
+                text: c.label;
+                count: c.count;
+                on: c.on;
+                clicked => { root.ask("filter", c.key); }
+            }
+        }
+    }
+    HorizontalLayout {
+        vertical-stretch: 0;
+        spacing: Theme.space-4;
+        search := LineEdit {
+            // What is typed is not written over while the answer to an earlier key is on its way.
+            property <string> of: root.data.of;
+            property <string> given: root.data.search;
+            horizontal-stretch: 1;
+            height: Theme.control-height;
+            text: root.data.search;
+            placeholder-text: root.search-hint;
+            accessible-label: root.search-hint;
+            changed of => { self.text = root.data.search; }
+            changed given => {
+                if (!self.has-focus) {
+                    self.text = root.data.search;
+                }
+            }
+            edited(t) => { root.ask("search", t); }
+        }
+        if root.group-text != "": Tick {
+            text: root.group-text;
+            on: root.data.grouped;
+            toggled => { root.ask("group", self.checked ? "1" : ""); }
+        }
+    }
+    @children
+    table := DataTable {
+        vertical-stretch: 1;
+        label: root.label;
+        columns: root.columns;
+        widest: root.data.widest;
+        lines: root.data.lines;
+        grouped: root.data.grouped;
+        noted: root.data.noted;
+        sort: root.data.sort;
+        descending: root.data.descending;
+        page: root.data.page;
+        pages: root.data.pages;
+        total: root.data.total;
+        matched: root.data.matched;
+        empty-text: root.empty-text;
+        pickable: root.pickable;
+        opens: root.opens;
+        open-key: root.open-key;
+        action: root.action;
+        action-icon: root.action-icon;
+        group-action: root.group-action;
+        // The line asked for is selected by then.
+        menu(k, x, y) => {
+            if (root.data.lines[table.selected].group ? root.group-menu != "" : root.menu != "") {
+                Menus.open(root.data.lines[table.selected].group ? root.group-menu : root.menu, root.menu == "row" ? root.data.lines[table.selected].spoken : k, x, y);
+            }
+        }
+        sort-by(i) => { root.ask("sort", i); }
+        fold(k) => { root.ask("fold", k); }
+        show-page(n) => { root.ask("page", n); }
+        clear => {
+            search.text = "";
+            root.ask("clear", "");
+        }
+        tick(k, on) => { root.tick(k, on); }
+        open(k) => { root.open(k); }
+        act(k, group) => { root.act(k, group); }
+    }
+}
+
+export struct PageTab {
+    text: string,
+    // -1: no count.
+    count: int,
+}
+
+// The parts of a page. Drawn as a row of tabs that wraps between them.
+export component PageTabs inherits VerticalLayout {
+    in property <[PageTab]> tabs;
+    in property <int> current;
+    callback show(int);
+    vertical-stretch: 0;
+    FlexboxLayout {
+        spacing: Theme.space-1;
+        for t[i] in root.tabs: FilterChip {
+            text: t.text;
+            count: t.count;
+            no-count: t.count < 0;
+            selected: root.current == i;
+            clicked => { root.show(i); }
+        }
+    }
+    Rectangle {
+        height: 1px;
+        background: Theme.stroke;
+    }
+}
+
+// What is beside a table: the thing that was opened, with a way to close it. In a window with no
+// room for both it stands in place of the table, and the way to close it leads back (`back`).
+export component DetailPane inherits Rectangle {
+    in property <string> title;
+    in property <bool> back;
+    // Off for a pane that always shows one of the lines.
+    in property <bool> can-close: true;
+    callback close();
+    border-width: 1px;
+    border-color: Theme.stroke;
+    border-radius: Theme.radius-card;
+    background: Theme.surface;
+    clip: true;
+    accessible-role: groupbox;
+    accessible-label: root.title;
+    VerticalLayout {
+        HorizontalLayout {
+            vertical-stretch: 0;
+            padding: Theme.space-2;
+            padding-left: root.back ? Theme.space-2 : Theme.space-4;
+            min-height: Theme.control-height + 2 * Theme.space-2;
+            spacing: Theme.space-2;
+            if root.back: RowAction {
+                icon: @image-url("../icons/chevron-left.svg");
+                label: @tr("Back to the list");
+                clicked => { root.close(); }
+            }
+            Text {
+                text: root.title;
+                font-weight: Theme.weight-strong;
+                vertical-alignment: center;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+                accessible-role: none;
+            }
+            if !root.back && root.can-close: VerticalLayout {
+                alignment: start;
+                RowAction {
+                    icon: @image-url("../icons/x-mark.svg");
+                    label: @tr("Close the details");
+                    clicked => { root.close(); }
+                }
+            }
+        }
+        Rectangle {
+            vertical-stretch: 0;
+            height: 1px;
+            background: Theme.stroke;
+        }
+        ScrollView {
+            content-width: self.visible-width;
+            VerticalLayout {
+                alignment: start;
+                padding: Theme.space-4;
+                spacing: Theme.space-4;
+                @children
+            }
+        }
+    }
+}
+
+// Facts of one thing: a name and its value, the names in one column.
+export struct Fact {
+    name: string,
+    value: string,
+}
+
+export component Facts inherits GridLayout {
+    in property <[Fact]> facts;
+    spacing-horizontal: Theme.space-4;
+    spacing-vertical: Theme.space-1;
+    for f in root.facts: Row {
+        Text {
+            text: f.name;
+            color: Theme.muted-text;
+            horizontal-stretch: 0;
+        }
+        Text {
+            text: f.value;
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+        }
+    }
+}
+
+// A page with nothing to show: what that means, what to do about it, and a button (the children).
+export component EmptyNote inherits Rectangle {
+    in property <string> title;
+    in property <string> text;
+    border-radius: Theme.radius-card;
+    border-width: 1px;
+    border-color: Theme.stroke;
+    background: Theme.surface;
+    accessible-role: groupbox;
+    accessible-label: root.title;
+    VerticalLayout {
+        padding: Theme.space-5;
+        spacing: Theme.space-3;
+        alignment: start;
+        Text {
+            text: root.title;
+            font-weight: Theme.weight-strong;
+            wrap: word-wrap;
+        }
+        if root.text != "": Text {
+            text: root.text;
+            color: Theme.muted-text;
+            wrap: word-wrap;
+        }
+        @children
+    }
+}

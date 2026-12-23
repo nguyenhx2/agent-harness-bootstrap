@@ -11,8 +11,11 @@
 
 import { Palette } from "std-widgets.slint";
 import { Theme, Motion, InputMode } from "../common/theme.slint";
+import { Icon } from "../common/icon.slint";
 import { ActBtn } from "../common/button.slint";
+import { Menus } from "../common/menu.slint";
 import { GraphToolbar } from "toolbar.slint";
+import { ColumnHeading, GraphColumnData } from "heading.slint";
 import { GraphKey, GraphKeyRow } from "key.slint";
 import { GraphNode, GraphNodeData, GraphEdgeData, GraphLabelData, GraphLiveData, GraphLook } from "node.slint";
 
@@ -62,6 +65,14 @@ export component GraphCanvas inherits Rectangle {
     in property <bool> folding;
     in property <bool> can-expand;
     in property <bool> can-collapse;
+    // A graph with this many links can rest without its lines (`links` 0: it cannot), and whether
+    // it does now: then only the links of the node pointed at or selected are drawn.
+    in property <int> links;
+    in property <bool> quiet;
+    // The headings of the columns; none, and the graph starts at the top of the panel.
+    in property <[GraphColumnData]> columns;
+    // The box of the selected node in layout units; no width, and nothing is selected.
+    in property <GraphFrame> selected-box;
     // "menu" or "lines" opens that menu, for a picture (dev.rs).
     in property <string> open-now;
     // True while a trace is shown: its edges pulse.
@@ -69,6 +80,11 @@ export component GraphCanvas inherits Rectangle {
     in-out property <float> zoom: 1;
     in-out property <length> pan-x;
     in-out property <length> pan-y;
+    // The user panned or zoomed since the last fit: a resize, another page or another folder then
+    // keeps their view, as long as it is of the same picture.
+    in-out property <bool> touched;
+    // The fit-key of the picture `zoom` and the pan belong to.
+    in-out property <int> fitted;
     // The node being dragged and how far; the page clears `drag-id` when the moved layout arrives.
     in-out property <string> drag-id;
     in-out property <length> drag-dx;
@@ -90,11 +106,20 @@ export component GraphCanvas inherits Rectangle {
     callback arrange();
     callback expand-all();
     callback collapse-all();
+    callback all-lines(bool);
+    // Fold a column into one card, or open it: its number and whether to fold.
+    callback fold-column(int, bool);
     // Enter: open what is selected.
     callback enter();
 
-    // The user panned or zoomed since the last fit: a resize then keeps their view.
-    property <bool> touched;
+    // A menu is asked for, at a place in the window: of a node, or of the canvas with "".
+    callback menu(string, length, length);
+    // The same with the keyboard, for what is selected.
+    callback menu-key(length, length);
+    // "Fit the graph to the panel" of a menu.
+    property <int> fits: Menus.graph-fits;
+    changed fits => { root.fit(); }
+
     property <bool> dragging;
     property <length> start-x;
     property <length> start-y;
@@ -104,7 +129,8 @@ export component GraphCanvas inherits Rectangle {
     property <bool> compact: root.width < 520px;
     // The part of the panel the graph is drawn in; the strip with the toolbar takes the rest, so
     // the toolbar never covers a node.
-    property <length> stage-height: max(0px, root.height - (compact ? 86px : 56px));
+    property <length> heads: root.columns.length > 0 ? 28px : 0px;
+    property <length> stage-height: max(0px, root.height - heads - (compact ? 86px : 56px));
     property <float> min-zoom: 0.15;
     property <float> max-zoom: 3;
     // How much of the picture lies left of the panel, above it, right of it, and below it.
@@ -114,12 +140,19 @@ export component GraphCanvas inherits Rectangle {
     property <length> below: root.pan-y + (root.frame.y + root.frame.h) * root.zoom * 1px - root.stage-height;
     // The hints say it in words while there is room for them beside the toolbar.
     property <int> hints: (before > 4px ? 1 : 0) + (above > 4px ? 1 : 0) + (beyond > 4px ? 1 : 0) + (below > 4px ? 1 : 0);
-    property <bool> worded: root.width - (compact ? 0px : tools.width) > hints * 146px + 16px;
+    property <length> strip: root.width - (compact ? 0px : tools.width) - 24px;
+    // What the quiet lines are for, in a sentence while there is room for it and the arrows.
+    property <length> said: quiet-text.preferred-width + show-all.preferred-width + 24px;
+    property <bool> spoken: root.quiet && strip > said + hints * 38px;
+    property <bool> worded: strip > (root.quiet ? (spoken ? said : show-all.preferred-width + 18px) : 0px) + hints * 146px;
     property <string> hovering;
     property <string> hover-sent;
 
-    clip: true;
-    background: Theme.dark ? #1a1a1a : #fbfbfb;
+    // Square boxes inside this rounded one do the clipping. A rounded box that clips is drawn on a
+    // picture of its own first, as large as the nodes that stand out of it: a new one, up to the
+    // size of the window, for every step of the zoom, and the memory grew by hundreds of megabytes.
+    property <length> inset: 3px;
+    background: Theme.graph-ground;
     border-radius: Theme.radius-card;
     border-width: 1px;
     border-color: Theme.card-border;
@@ -133,9 +166,41 @@ export component GraphCanvas inherits Rectangle {
         }
         root.zoom = f.zoom;
         root.pan-x = f.pan-x * 1px;
-        root.pan-y = f.pan-y * 1px;
+        // Under headings the columns start at the top.
+        root.pan-y = root.columns.length > 0 ? min(f.pan-y * 1px, -root.frame.y * f.zoom * 1px) : f.pan-y * 1px;
         root.touched = false;
+        root.fitted = root.fit-key;
+        root.reveal();
         root.notify();
+    }
+
+    function settle() {
+        if (root.touched && root.fitted == root.fit-key) {
+            root.notify();
+        } else {
+            root.fit();
+        }
+    }
+
+    // Pan just enough to bring the selected node on screen, clear of the edges.
+    function reveal() {
+        if (root.selected-box.w <= 0 || root.width <= 0px || root.stage-height <= 0px) {
+            return;
+        }
+        let left = root.pan-x + root.selected-box.x * root.zoom * 1px - 8px;
+        let right = root.pan-x + (root.selected-box.x + root.selected-box.w) * root.zoom * 1px + 8px - root.width;
+        if (left < 0px) {
+            root.pan-x -= left;
+        } else if (right > 0px) {
+            root.pan-x -= min(right, left);
+        }
+        let top = root.pan-y + root.selected-box.y * root.zoom * 1px - 6px;
+        let under = root.pan-y + (root.selected-box.y + root.selected-box.h) * root.zoom * 1px + 6px - root.stage-height;
+        if (top < 0px) {
+            root.pan-y -= top;
+        } else if (under > 0px) {
+            root.pan-y -= min(under, top);
+        }
     }
 
     // One panel to the right (-1) or back (1), never past an end of the picture.
@@ -158,21 +223,52 @@ export component GraphCanvas inherits Rectangle {
         root.zoom = z;
     }
 
+    // Many lines cost the software renderer five times the rest of the picture: there they wait
+    // until the graph stands still.
+    in property <bool> still-lines;
+    // Out for the page, whose tests read it.
+    in-out property <bool> moving;
+    settled := Timer {
+        interval: 150ms;
+        running: false;
+        triggered => {
+            root.moving = false;
+            settled.stop();
+        }
+    }
+
     function notify() {
+        if (root.still-lines) {
+            root.moving = true;
+            // `restart` would do nothing for a timer that does not run.
+            settled.stop();
+            settled.start();
+        }
         root.viewport(-root.pan-x / root.zoom / 1px, -root.pan-y / root.zoom / 1px, root.width / 1px, root.stage-height / 1px, root.zoom);
     }
 
     init => {
-        root.fit();
+        root.settle();
     }
     changed fit-key => {
-        root.fit();
+        root.settle();
+    }
+    changed selected-box => {
+        root.reveal();
+    }
+    changed heads => {
+        if (!root.touched) {
+            root.fit();
+        } else {
+            root.notify();
+        }
     }
     changed width => {
         if (!root.touched) {
             root.fit();
         } else {
             root.notify();
+            root.reveal();
         }
     }
     changed height => {
@@ -211,179 +307,222 @@ export component GraphCanvas inherits Rectangle {
         }
     }
 
-    keys := FocusScope {
-        x: 0;
-        y: 0;
-        width: root.width;
-        height: root.stage-height;
-        key-pressed(e) => {
-            InputMode.keyboard = true;
-            if (e.text == Key.LeftArrow) { root.step("left"); return accept; }
-            if (e.text == Key.RightArrow) { root.step("right"); return accept; }
-            if (e.text == Key.UpArrow) { root.step("up"); return accept; }
-            if (e.text == Key.DownArrow) { root.step("down"); return accept; }
-            if (e.text == "\n") { root.enter(); return accept; }
-            if (e.text == Key.Escape) {
-                if (root.key-open) {
-                    root.key-open = false;
-                } else {
-                    root.escape();
-                }
-                return accept;
-            }
-            if (e.text == "+" || e.text == "=") { root.zoom-by(1.2, root.width / 2, root.stage-height / 2); return accept; }
-            if (e.text == "-") { root.zoom-by(1 / 1.2, root.width / 2, root.stage-height / 2); return accept; }
-            if (e.text == "0") { root.fit(); return accept; }
-            reject
-        }
-
-        // The background: pan, wheel zoom, and a click that clears the selection.
-        bg := TouchArea {
-            mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.grab;
-            pointer-event(e) => {
-                if (e.kind == PointerEventKind.down) {
-                    root.start-x = root.pan-x;
-                    root.start-y = root.pan-y;
-                    root.panned = false;
-                    keys.focus();
-                    InputMode.keyboard = false;
-                }
-                if (e.kind == PointerEventKind.up && !root.panned) {
-                    root.select("");
-                }
-            }
-            moved => {
-                if (self.pressed) {
-                    root.pan-x = root.start-x + self.mouse-x - self.pressed-x;
-                    root.pan-y = root.start-y + self.mouse-y - self.pressed-y;
-                    if (abs(self.mouse-x - self.pressed-x) + abs(self.mouse-y - self.pressed-y) > 4px) {
-                        root.panned = true;
-                        root.touched = true;
-                    }
-                }
-            }
-            scroll-event(e) => {
-                if (e.delta-y > 0) {
-                    root.zoom-by(1.1, self.mouse-x, self.mouse-y);
-                } else if (e.delta-y < 0) {
-                    root.zoom-by(1 / 1.1, self.mouse-x, self.mouse-y);
-                }
-                accept
-            }
-        }
-
-        for e in root.edges: Path {
-            x: 0;
-            y: 0;
+    Rectangle {
+        x: root.inset;
+        y: max(root.inset, root.heads);
+        width: root.width - 2 * root.inset;
+        height: root.heads + root.stage-height - self.y;
+        clip: true;
+        keys := FocusScope {
+            x: -root.inset;
+            y: root.heads - parent.y;
             width: root.width;
             height: root.stage-height;
-            viewbox-x: -root.pan-x / root.zoom / 1px;
-            viewbox-y: -root.pan-y / root.zoom / 1px;
-            viewbox-width: root.width / root.zoom / 1px;
-            viewbox-height: root.stage-height / root.zoom / 1px;
-            clip: true;
-            commands: e.commands;
-            fill: transparent;
-            stroke: GraphLook.edge-color(e.style);
-            stroke-width: e.style == "lit" ? 2.2px : 1.2px;
-            opacity: e.style == "lit" && root.pulse ? 0.55 : 1;
-            animate opacity { duration: 850ms; easing: ease-in-out; }
-        }
-
-        for l in root.labels: Rectangle {
-            x: root.pan-x + l.x * root.zoom * 1px - self.width / 2;
-            y: root.pan-y + l.y * root.zoom * 1px - self.height / 2;
-            width: lt.preferred-width + 10px * root.zoom;
-            height: 16px * root.zoom;
-            border-radius: 8px * root.zoom;
-            background: Theme.surface;
-            border-width: 1px;
-            border-color: GraphLook.edge-color("lit");
-            lt := Text {
-                text: l.text;
-                font-size: 10px * root.zoom;
-                color: GraphLook.edge-color("lit");
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
-        }
-
-        for n in root.nodes: GraphNode {
-            node: n;
-            zoom: root.zoom;
-            x: root.pan-x + n.x * root.zoom * 1px + (n.id == root.drag-id ? root.drag-dx : 0px);
-            y: root.pan-y + n.y * root.zoom * 1px + (n.id == root.drag-id ? root.drag-dy : 0px);
-            accessible-action-default => {
-                root.select(n.id);
-                root.activate(n.id);
-            }
-            TouchArea {
-                mouse-cursor: pointer;
-                changed has-hover => {
-                    if (self.has-hover) {
-                        root.hovering = n.id;
-                    } else if (root.hovering == n.id) {
-                        root.hovering = "";
-                    }
+            key-pressed(e) => {
+                InputMode.keyboard = true;
+                if (Menus.is-key(e)) {
+                    root.menu-key(root.absolute-position.x + Theme.space-5, root.absolute-position.y + Theme.space-5);
+                    return accept;
                 }
+                if (e.text == Key.LeftArrow) { root.step("left"); return accept; }
+                if (e.text == Key.RightArrow) { root.step("right"); return accept; }
+                if (e.text == Key.UpArrow) { root.step("up"); return accept; }
+                if (e.text == Key.DownArrow) { root.step("down"); return accept; }
+                if (e.text == "\n") { root.enter(); return accept; }
+                if (e.text == Key.Escape) {
+                    if (root.key-open) {
+                        root.key-open = false;
+                    } else {
+                        root.escape();
+                    }
+                    return accept;
+                }
+                if (e.text == "+" || e.text == "=") { root.zoom-by(1.2, root.width / 2, root.stage-height / 2); return accept; }
+                if (e.text == "-") { root.zoom-by(1 / 1.2, root.width / 2, root.stage-height / 2); return accept; }
+                if (e.text == "0") { root.fit(); return accept; }
+                reject
+            }
+
+            // The background: pan, wheel zoom, and a click that clears the selection.
+            bg := TouchArea {
+                mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.grab;
                 pointer-event(e) => {
+                    if (e.button == PointerEventButton.right) {
+                        if (e.kind == PointerEventKind.up) {
+                            InputMode.keyboard = false;
+                            root.menu("", self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                        }
+                        return;
+                    }
                     if (e.kind == PointerEventKind.down) {
-                        root.drag-id = n.id;
-                        root.drag-dx = 0;
-                        root.drag-dy = 0;
-                        root.dragging = false;
+                        root.start-x = root.pan-x;
+                        root.start-y = root.pan-y;
+                        root.panned = false;
                         keys.focus();
                         InputMode.keyboard = false;
                     }
-                    if (e.kind == PointerEventKind.up) {
-                        if (root.dragging && root.draggable) {
-                            root.moved(n.id, n.x + n.w / 2 + root.drag-dx / root.zoom / 1px, n.y + n.h / 2 + root.drag-dy / root.zoom / 1px);
-                        } else {
-                            root.drag-id = "";
-                            root.select(n.id);
-                        }
-                        root.dragging = false;
+                    if (e.kind == PointerEventKind.up && !root.panned) {
+                        root.select("");
                     }
                 }
                 moved => {
-                    if (self.pressed && root.draggable) {
-                        root.drag-dx += self.mouse-x - self.pressed-x;
-                        root.drag-dy += self.mouse-y - self.pressed-y;
-                        if (abs(root.drag-dx) + abs(root.drag-dy) > 4px) {
-                            root.dragging = true;
+                    if (self.pressed) {
+                        root.pan-x = root.start-x + self.mouse-x - self.pressed-x;
+                        root.pan-y = root.start-y + self.mouse-y - self.pressed-y;
+                        if (abs(self.mouse-x - self.pressed-x) + abs(self.mouse-y - self.pressed-y) > 4px) {
+                            root.panned = true;
+                            root.touched = true;
                         }
                     }
                 }
-                double-clicked => {
-                    root.activate(n.id);
+                scroll-event(e) => {
+                    if (e.delta-y > 0) {
+                        root.zoom-by(1.1, self.mouse-x, self.mouse-y);
+                    } else if (e.delta-y < 0) {
+                        root.zoom-by(1 / 1.1, self.mouse-x, self.mouse-y);
+                    }
+                    accept
                 }
             }
-        }
 
-        // Live marks over the nodes, so their words are never covered.
-        for m in root.live: Rectangle {
-            x: root.pan-x + (m.x - 4) * root.zoom * 1px;
-            y: root.pan-y + (m.y - 4) * root.zoom * 1px;
-            width: (m.w + 8) * root.zoom * 1px;
-            height: (m.h + 8) * root.zoom * 1px;
-            border-radius: 9px * root.zoom;
-            border-width: 2px;
-            border-color: GraphLook.live-color(m.state);
-            // The state in words above the node: never colour alone.
-            Rectangle {
+            for e in root.edges: Path {
                 x: 0;
-                y: -self.height;
-                width: lw.preferred-width + 8px * root.zoom;
-                height: 13px * root.zoom;
-                border-radius: 3px * root.zoom;
-                background: GraphLook.live-color(m.state);
-                lw := Text {
-                    text: m.state == "running" ? @tr("running") : m.state == "waiting" ? @tr("waiting")
-                        : m.state == "blocked" ? @tr("blocked") : @tr("done");
-                    font-size: 9.5px * root.zoom;
-                    color: Theme.dark ? #111827 : #ffffff;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
+                y: 0;
+                width: root.width;
+                height: root.stage-height;
+                viewbox-x: -root.pan-x / root.zoom / 1px;
+                viewbox-y: -root.pan-y / root.zoom / 1px;
+                viewbox-width: root.width / root.zoom / 1px;
+                viewbox-height: root.stage-height / root.zoom / 1px;
+                clip: true;
+                visible: !root.moving || e.style == "lit";
+                commands: e.commands;
+                fill: transparent;
+                // The pulse is in the colour: an `opacity` would draw the whole canvas on a layer first.
+                stroke: e.style == "lit" && root.pulse ? GraphLook.edge-color("lit").with-alpha(0.55) : GraphLook.edge-color(e.style);
+                stroke-width: e.style == "lit" ? 2.2px : 1.2px;
+                animate stroke { duration: 850ms; easing: ease-in-out; }
+            }
+
+            for n in root.nodes: GraphNode {
+                node: n;
+                zoom: root.zoom;
+                // On whole pixels, so a letter is drawn the same way wherever the graph is panned.
+                x: round((root.pan-x + n.x * root.zoom * 1px + (n.id == root.drag-id ? root.drag-dx : 0px)) / 1px) * 1px;
+                y: round((root.pan-y + n.y * root.zoom * 1px + (n.id == root.drag-id ? root.drag-dy : 0px)) / 1px) * 1px;
+                ringed: n.lit && !root.traced;
+                accessible-action-default => {
+                    root.select(n.id);
+                    root.activate(n.id);
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    changed has-hover => {
+                        if (self.has-hover) {
+                            root.hovering = n.id;
+                        } else if (root.hovering == n.id) {
+                            root.hovering = "";
+                        }
+                    }
+                    pointer-event(e) => {
+                        if (e.button == PointerEventButton.right) {
+                            if (e.kind == PointerEventKind.up) {
+                                InputMode.keyboard = false;
+                                root.menu(n.id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                            }
+                            return;
+                        }
+                        if (e.kind == PointerEventKind.down) {
+                            root.drag-id = n.id;
+                            root.drag-dx = 0;
+                            root.drag-dy = 0;
+                            root.dragging = false;
+                            keys.focus();
+                            InputMode.keyboard = false;
+                        }
+                        if (e.kind == PointerEventKind.up) {
+                            if (root.dragging && root.draggable) {
+                                root.moved(n.id, n.x + n.w / 2 + root.drag-dx / root.zoom / 1px, n.y + n.h / 2 + root.drag-dy / root.zoom / 1px);
+                            } else {
+                                root.drag-id = "";
+                                root.select(n.id);
+                            }
+                            root.dragging = false;
+                        }
+                    }
+                    moved => {
+                        if (self.pressed && root.draggable) {
+                            root.drag-dx += self.mouse-x - self.pressed-x;
+                            root.drag-dy += self.mouse-y - self.pressed-y;
+                            if (abs(root.drag-dx) + abs(root.drag-dy) > 4px) {
+                                root.dragging = true;
+                            }
+                        }
+                    }
+                    double-clicked => {
+                        root.activate(n.id);
+                    }
+                }
+            }
+
+            // The words of the traced links. Rust gives each a place that no node and no other label
+            // takes (hv_core::layout::scene), so what stands there can always be read.
+            for l in root.labels: Rectangle {
+                x: root.pan-x + (l.x - l.w / 2) * root.zoom * 1px;
+                y: root.pan-y + (l.y - l.h / 2) * root.zoom * 1px;
+                width: l.w * root.zoom * 1px;
+                height: l.h * root.zoom * 1px;
+                border-radius: self.height / 2;
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: GraphLook.edge-color("lit");
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 2px * root.zoom;
+                    // The way this link runs, when the two nodes have links both ways.
+                    if l.way != "": Icon {
+                        cross-axis-self-alignment: center;
+                        width: GraphLook.whole-px(9, root.zoom);
+                        height: self.width;
+                        source: l.way == "left" ? @image-url("../icons/chevron-left.svg") : l.way == "right" ? @image-url("../icons/chevron-right.svg")
+                            : l.way == "up" ? @image-url("../icons/chevron-up.svg") : @image-url("../icons/chevron-down.svg");
+                        tint: GraphLook.edge-color("lit");
+                    }
+                    Text {
+                        text: l.text;
+                        font-size: GraphLook.whole-px(11, root.zoom);
+                        color: GraphLook.edge-color("lit");
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            // Live marks over the nodes, so their words are never covered.
+            for m in root.live: Rectangle {
+                x: root.pan-x + (m.x - 4) * root.zoom * 1px;
+                y: root.pan-y + (m.y - 4) * root.zoom * 1px;
+                width: (m.w + 8) * root.zoom * 1px;
+                height: (m.h + 8) * root.zoom * 1px;
+                border-radius: 9px * root.zoom;
+                border-width: 2px;
+                border-color: GraphLook.live-color(m.state);
+                // The state in words, never colour alone: left of the node, in the gap between the columns,
+                // where it hides neither the node above nor goes under a heading.
+                Rectangle {
+                    x: -self.width + 2px;
+                    y: (parent.height - self.height) / 2;
+                    width: lw.preferred-width + 8px * root.zoom;
+                    height: 13px * root.zoom;
+                    border-radius: 3px * root.zoom;
+                    background: GraphLook.live-color(m.state);
+                    lw := Text {
+                        text: m.state == "running" ? @tr("running") : m.state == "waiting" ? @tr("waiting")
+                            : m.state == "blocked" ? @tr("blocked") : @tr("done");
+                        font-size: GraphLook.whole-px(9.5, root.zoom);
+                        color: Theme.dark ? #111827 : #ffffff;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
                 }
             }
         }
@@ -391,10 +530,10 @@ export component GraphCanvas inherits Rectangle {
 
     // Over the nodes that ran past the stage.
     Rectangle {
-        x: 0;
-        y: stage-height;
-        width: root.width;
-        height: root.height - stage-height;
+        x: 1px;
+        y: root.heads + root.stage-height;
+        width: root.width - 2px;
+        height: root.height - self.y - 1px;
         background: root.background;
         border-radius: Theme.radius-card;
         // Where the picture goes on; without room for the words, the arrows alone with a tip.
@@ -404,6 +543,20 @@ export component GraphCanvas inherits Rectangle {
             height: self.preferred-height;
             spacing: 2px;
             alignment: start;
+            if root.quiet: HorizontalLayout {
+                spacing: 4px;
+                if root.spoken: Text {
+                    text: quiet-text.text;
+                    color: Theme.muted-text;
+                    vertical-alignment: center;
+                }
+                ActBtn {
+                    kind: "subtle";
+                    text: show-all.text;
+                    tip: root.spoken ? "" : quiet-text.text;
+                    clicked => { root.all-lines(true); }
+                }
+            }
             if root.before > 4px: ActBtn {
                 kind: "subtle";
                 icon: @image-url("../icons/chevron-left.svg");
@@ -433,6 +586,21 @@ export component GraphCanvas inherits Rectangle {
                 clicked => { root.page-y(-1); }
             }
         }
+        // Measures only: how wide the sentence and its button are.
+        Rectangle {
+            width: 0px;
+            height: 0px;
+            clip: true;
+            quiet-text := Text {
+                text: @tr("{} links, shown when you point at a node", root.links);
+                accessible-role: none;
+            }
+            show-all := Text {
+                text: @tr("Show all");
+                font-weight: 600;
+                accessible-role: none;
+            }
+        }
         tools := GraphToolbar {
             x: compact ? max(0px, (parent.width - self.width) / 2) : parent.width - self.width - 8px;
             y: parent.height - self.height - 8px;
@@ -448,6 +616,9 @@ export component GraphCanvas inherits Rectangle {
             folding: root.folding;
             can-expand: root.can-expand;
             can-collapse: root.can-collapse;
+            can-rest: root.links > 0;
+            all-lines: !root.quiet;
+            set-all-lines(on) => { root.all-lines(on); }
             open-now: root.open-now;
             toggle-key => { root.key-open = !root.key-open; }
             zoom-by(f) => { root.zoom-by(f, root.width / 2, root.stage-height / 2); }
@@ -460,9 +631,38 @@ export component GraphCanvas inherits Rectangle {
         }
     }
 
+    // The headings, over the nodes that ran up past the stage.
+    if root.heads > 0px: Rectangle {
+        x: root.inset;
+        y: 1px;
+        width: root.width - 2 * root.inset;
+        height: root.heads - 1px;
+        clip: true;
+        background: root.background;
+        TouchArea { }
+        for c in root.columns: ColumnHeading {
+            property <length> from: root.pan-x + c.left * root.zoom * 1px;
+            property <length> to: root.pan-x + c.right * root.zoom * 1px;
+            head: c;
+            room: to - from;
+            // Over the middle of its column, inside it, and whole at the right edge of the window.
+            x: max(from, min(to - self.width, parent.width + root.inset - self.width, root.pan-x + (c.x + c.w / 2) * root.zoom * 1px - self.width / 2)) - root.inset;
+            y: 0;
+            height: parent.height - 1px;
+            toggled => {
+                root.fold-column(c.col, !c.folded);
+            }
+        }
+        Rectangle {
+            y: parent.height - 1px;
+            height: 1px;
+            background: Theme.stroke;
+        }
+    }
+
     if root.key-open && root.key-rows.length > 0: GraphKey {
         x: parent.width - self.width - 8px;
-        y: 8px;
+        y: root.heads + 8px;
         width: min(self.full-width, parent.width - 16px);
         height: min(self.full-height, root.stage-height - 12px);
         rows: root.key-rows;

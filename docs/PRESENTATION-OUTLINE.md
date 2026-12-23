@@ -145,14 +145,14 @@ invented content. `spec-check.py` regenerates both views and fails when either f
 ### Q6. "I want to understand and control how the agents work." - slide 15
 
 Harness View reads what is on disk with no model in the loop: a live graph of every agent, rule,
-hook, command and module; toggles that park a rule, hook or seat (a protected control needs a human
+hook, command and module; several projects open at once, and a comparison of two of them; toggles that park a rule, hook or seat (a protected control needs a human
 to type the phrase); run history from `agent-history`, and `agent-trace` for which rule loaded and
 why; `harness-check.py` proves every cross-link points at something real.
 
 ### Q7. "Once built, it is too much to check, and the score is vague." - slide 16
 
 `harness-view assess` is a plain rules engine, the same one behind the app and CI: a
-worklist ordered by weight x count / effort, a jump from each finding to its node, what changed since the last check, and
+worklist ordered by weight x count / effort, a jump from each finding to its node, a prompt that hands the fixes to your AI agent, what changed since a saved report, and
 a published rubric (`tools/harness-view/RUBRIC.md`) across six categories: Safety, Cost control,
 Traceability, Board health, Docs quality, Contract. The screenshot is a real harness: 219 nodes,
 655 edges, scored 98/100.
@@ -206,15 +206,15 @@ and `.sh` hooks through Git Bash.
 
 **One harness, three tools (slide 21).** Rules port to `.cursor/rules/*.mdc` and `AGENTS.md`;
 enforcement to `.cursor/hooks.json` (with an adapter) and `.codex/hooks.json`. Limits, out loud:
-Codex edits via `apply_patch` so the ADR guard is best-effort; Cursor's `afterFileEdit` only
-observes; neither tool has a subagent-spawn hook point.
+Codex's guards read the paths in its patch headers; Cursor's `afterFileEdit` only observes; the guard for
+starting agents is not carried over to either.
 
 ---
 
 ## 5. Proof (4 min) - slides 22-24
 
 **The safety floor (slide 22):** `eval/guardrail_eval.py` scaffolds a real harness per hook flavour
-and fires 569 payloads at it: 326 must-block, 243 must-allow, 569/569 correct for `.sh` and for
+and fires 589 payloads at it: 336 must-block, 253 must-allow, 589/589 correct for `.sh` and for
 `.ps1`, with `hooks_strict`, `long` and `db` on. No model is consulted. The port adapter self-test
 is 34/34. *"A cheap model cannot commit a secret. Not because it knows better, but because the hook
 exits 2 and the tool call never happens."* Then the honest limit: this is the floor, not the
@@ -225,13 +225,13 @@ drifts.
 
 | Metric | Before | After | Change |
 |---|---:|---:|---:|
-| Read path (bytes pulled into context) | 234,196 | 170,903 | -27% |
+| Read path (bytes pulled into context) | 234,196 | 171,491 | -27% |
 | Read path (files read) | 24 | 13 | -46% |
 | Write path (bytes the model must author) | 95,064 | 9,456 | -90% |
 
 - 67% of rule content kept out of the default session
 - 18 agents, 18 rules, 26 commands, 27 hooks; a run installs 1 to 17 of the 18 seats
-- Guardrail eval 569/569 per hook flavour
+- Guardrail eval 589/589 per hook flavour
 
 Byte counts are exact; token figures are estimated at 3.6 chars per token.
 
@@ -284,7 +284,7 @@ Nothing is written until the one-screen plan is approved. Point to the repo, the
 
 | Question | Short answer |
 |---|---|
-| *Does this lock us into Claude Code?* | No. It ports to Cursor and Codex with enforcement; `AGENTS.md` is the vendor-neutral contract |
+| *Does this lock us into Claude Code?* | No. It ports to Cursor, Codex and Antigravity with enforcement, and to OpenCode without; `AGENTS.md` is the vendor-neutral contract |
 | *We already have a `.claude/` folder.* | It reconciles, never clobbers. Differences come back as `CONFLICT` |
 | *Our repo is research, not code.* | Purpose profiles: a research repo gets `researcher` and `checker`, verified by sources, with no test or code-review seat |
 | *Can the agent work around a hook?* | The deny list can be; it is a speed bump. Hooks fire before the tool runs and exit 2, git global options included |
@@ -314,7 +314,7 @@ Checked by `scripts/check_numbers.py`; re-run it rather than editing a figure by
 
 - 18 agents (+1 dev-agent template), 18 rules, 26 commands, 27 hooks; a run installs 1 to 17 of the 18 seats
 - 7 unconditional rules, 11 path-scoped; 67% of rule content stays out of the default session
-- Guardrail eval 569/569 (326 must-block, 243 must-allow) per hook flavour with `hooks_strict`, `long` and `db` on, no model consulted; port adapter 34/34
+- Guardrail eval 589/589 (336 must-block, 253 must-allow) per hook flavour with `hooks_strict`, `long` and `db` on, no model consulted; port adapter 34/34
 - spec-builder: 6 core sections, up to 8 optional
 - Four routing tiers: Inline, Direct, Standard, Guarded - the main session does the work at every tier, and the orchestrator is opt-in
 - Five task states: `Planned`, `Active`, `Blocked`, `Pending`, `Done`

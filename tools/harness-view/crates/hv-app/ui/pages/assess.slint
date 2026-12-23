@@ -1,20 +1,25 @@
-// The Assess page (IMPLEMENTATION.md section 6): score and category bars, "fix these first",
-// findings with severity and a jump to the node, what changed since a saved report, the rubric.
+// The Assess page: the overview (score, what to fix first, categories), the findings as a table
+// with a detail beside it, the comparison with a saved report, and how the score is computed. Every
+// finding, rule, selection and the whole list can be copied as a prompt for an AI agent (#111).
 // Data comes from hv_core::view::assess through `AssessState`; nothing here decides anything.
 
 import { Spinner, Palette } from "std-widgets.slint";
 import { ScrollView } from "../common/scroll.slint";
 import { Theme } from "../common/theme.slint";
 import { WindowSize } from "../globals.slint";
-import { PageHeader } from "../common/card.slint";
+import { PageHeader, SectionTitle, AboutCard } from "../common/card.slint";
 import { Btn, ActBtn } from "../common/button.slint";
-import { FilterChip } from "../common/chip.slint";
+import { CountChip } from "../common/chip.slint";
+import { ToolChip } from "../common/toollogo.slint";
+import { MenuArea } from "../common/menu.slint";
+import { FitComboBox } from "../common/combo.slint";
 import { InfoBar } from "../common/infobar.slint";
-import { Icon } from "../common/icon.slint";
-import { TipTrigger } from "../common/tip.slint";
+import { PaneSplitter } from "../common/splitter.slint";
+import { TableData, TablePane, Tick, PageTabs, DetailPane, EmptyNote, FileName } from "../common/tablepane.slint";
 
 export struct AssessCategory {
-    name: string,
+    // What the search of the findings takes.
+    key: string,
     label: string,
     applies: bool,
     score: int,
@@ -23,13 +28,25 @@ export struct AssessCategory {
 
 export struct AssessFix {
     rubric: string,
+    severity: string,
     text: string,
     count: int,
     effort: int,
     after: int,
 }
 
-export struct AssessFinding {
+// An AI tool this harness reaches; `tone` is a key of Theme.status-color.
+export struct AssessTool {
+    id: string,
+    name: string,
+    state: string,
+    tone: string,
+    hint: string,
+}
+
+// The finding beside the table; an empty `key`: none.
+export struct AssessDetail {
+    key: string,
     severity: string,
     rubric: string,
     category: string,
@@ -37,20 +54,17 @@ export struct AssessFinding {
     why: string,
     fix: string,
     evidence: string,
+    // The file of it, without the line.
+    file: string,
     node: string,
-}
-
-export struct AssessChange {
-    kind: string,
-    rubric: string,
-    title: string,
+    done: string,
+    same-rule: int,
 }
 
 export struct AssessRule {
     id: string,
     category: string,
     severity: string,
-    weight: int,
     text: string,
 }
 
@@ -58,6 +72,8 @@ export global AssessState {
     // 0 loading, 1 empty (no repository), 2 normal, 3 error.
     in property <int> status;
     in property <string> message;
+    // 0 overview, 1 findings, 2 comparison, 3 scoring.
+    in property <int> tab;
     in property <bool> has-overall;
     in property <int> overall;
     in property <bool> capped;
@@ -66,11 +82,18 @@ export global AssessState {
     in property <int> medium;
     in property <int> low;
     in property <int> info;
+    in property <int> total-findings;
     in property <[AssessCategory]> categories;
     in property <[AssessFix]> fix-first;
-    in property <[AssessFinding]> findings;
-    in property <int> total-findings;
-    in property <string> filter;
+    in property <[AssessTool]> tools;
+    // The names of the tools it does not reach, and what stands beside the states: no guards.
+    in property <string> tools-not-set-up;
+    in property <string> tools-note;
+    in property <TableData> findings;
+    in property <int> ticked;
+    in property <int> ticked-hidden;
+    in property <bool> all-ticked;
+    in property <AssessDetail> detail;
     in property <string> method;
     in property <[string]> not-measured;
     in property <bool> has-changes;
@@ -78,16 +101,48 @@ export global AssessState {
     in property <string> changes-from;
     in property <string> changes-to;
     in property <string> changes-problem;
-    in property <[AssessChange]> changes;
-    in property <bool> show-rubric;
+    in property <TableData> changes;
     in property <[AssessRule]> rubric;
     in property <string> diagnostics;
-    callback set-filter(string);
+    // 0 English, 1 Japanese.
+    in property <int> prompt-lang;
+    in-out property <length> pane-w: 440px;
+    callback show-tab(int);
+    callback ask(string, string);
+    callback ask-changes(string, string);
+    callback find(string);
+    callback tick(string, bool);
+    callback tick-shown(bool);
+    callback clear-ticks();
+    callback open(string);
+    // What to copy: "one" (a finding's key), "rule" (its id), "ticked", "all" or "board".
+    callback copy(string, string);
+    callback preview(string, string);
+    callback set-prompt-lang(int);
     callback compare();
     callback clear-compare();
-    callback toggle-rubric(bool);
     callback jump(string);
+    // This tool on the Tools page.
+    callback open-tool(string);
     callback open-repo();
+}
+
+// The language prompts are written in, whatever the language of the window is.
+export component PromptLanguage inherits HorizontalLayout {
+    spacing: Theme.space-2;
+    alignment: start;
+    Text {
+        text: @tr("Language of the prompt");
+        vertical-alignment: center;
+    }
+    combo := FitComboBox {
+        property <int> given: AssessState.prompt-lang;
+        label: @tr("Language of the prompt");
+        model: ["English", "日本語"];
+        current-index: AssessState.prompt-lang;
+        changed given => { self.current-index = self.given; }
+        selected => { AssessState.set-prompt-lang(self.current-index); }
+    }
 }
 
 // A severity word with its colour; the word is always shown, never the colour alone.
@@ -113,41 +168,14 @@ component Severity inherits Rectangle {
     }
 }
 
-// A rule id in the code font, on the same baseline as text in the window's font beside it: the two
-// fonts have different ascents, so aligned at the top the id sits higher.
-component RuleId inherits VerticalLayout {
-    in property <string> id;
-    in property <color> color: Theme.muted-text;
-    alignment: start;
-    padding-top: max(0px, beside.font-metrics.ascent - id-text.font-metrics.ascent);
-    horizontal-stretch: 0;
-    id-text := Text {
-        text: root.id;
-        font-family: Theme.mono-font;
-        color: root.color;
-    }
-    beside := Text {
-        height: 0px;
-        visible: false;
-        accessible-role: none;
-    }
-}
-
-component Section inherits VerticalLayout {
-    in property <string> title;
-    spacing: 8px;
-    Text {
-        text: title;
-        font-size: 16px;
-        font-weight: 600;
-        accessible-role: text;
-    }
-    @children
+component Muted inherits Text {
+    color: Theme.muted-text;
+    wrap: word-wrap;
 }
 
 component CategoryBars inherits GridLayout {
-    spacing-horizontal: 12px;
-    spacing-vertical: 6px;
+    spacing-horizontal: Theme.space-3;
+    spacing-vertical: Theme.space-2;
     for c[i] in AssessState.categories: Row {
         Text {
             text: c.label;
@@ -160,13 +188,13 @@ component CategoryBars inherits GridLayout {
             min-width: 48px;
             Rectangle {
                 height: 10px;
-                border-radius: 5px;
-                background: Theme.dark ? #ffffff14 : #00000014;
+                border-radius: self.height / 2;
+                background: Theme.stroke;
                 Rectangle {
                     x: 0;
                     width: c.applies ? parent.width * clamp(c.score, 0, 100) / 100 : 0;
                     height: parent.height;
-                    border-radius: 5px;
+                    border-radius: self.height / 2;
                     background: c.score >= 90 ? Theme.success : c.score >= 70 ? Theme.caution : Theme.critical;
                 }
             }
@@ -178,78 +206,444 @@ component CategoryBars inherits GridLayout {
             font-family: Theme.mono-font;
             horizontal-stretch: 0;
         }
-        Text {
-            text: c.applies ? @tr("{n} finding" | "{n} findings" % c.findings) : @tr("nothing to assess");
-            color: Theme.muted-text;
-            vertical-alignment: center;
+        HorizontalLayout {
             horizontal-stretch: 0;
+            alignment: start;
+            // The words of a button start this far in.
+            padding-left: c.findings > 0 ? 0px : Theme.space-2;
+            if c.findings > 0: ActBtn {
+                kind: "subtle";
+                text: @tr("{n} finding" | "{n} findings" % c.findings);
+                tip: @tr("Show the findings of {}", c.label);
+                clicked => { AssessState.find(c.key); }
+            }
+            if c.findings == 0: Text {
+                text: c.applies ? @tr("No finding") : @tr("nothing to assess");
+                color: Theme.muted-text;
+                vertical-alignment: center;
+                min-height: Theme.control-height;
+            }
         }
     }
 }
 
-component FindingRow inherits Rectangle {
-    in property <AssessFinding> f;
-    border-radius: Theme.radius-card;
-    border-width: 1px;
-    border-color: Theme.card-border;
-    background: Theme.card;
-    VerticalLayout {
-        padding: 12px;
-        spacing: 6px;
+component ScoreCard inherits AboutCard {
+    title: @tr("Score");
+    HorizontalLayout {
+        spacing: Theme.space-3;
+        alignment: start;
+        Text {
+            text: AssessState.has-overall ? AssessState.overall : @tr("n/a");
+            font-size: Theme.text-title;
+            font-weight: Theme.weight-strong;
+            vertical-alignment: center;
+            accessible-label: @tr("Overall score {} out of 100", AssessState.overall);
+        }
+        Text {
+            text: @tr("overall, out of 100");
+            color: Theme.muted-text;
+            vertical-alignment: center;
+        }
+    }
+    if AssessState.capped: Text {
+        text: @tr("Capped at the Safety score while a high Safety finding is open.");
+        color: Theme.caution;
+        wrap: word-wrap;
+    }
+    if AssessState.total-findings > 0: FlexboxLayout {
+        spacing: Theme.space-2;
+        if AssessState.high > 0: CountChip { text: @tr("high"); count: AssessState.high; clicked => { AssessState.show-tab(1); AssessState.ask("filter", "high"); } }
+        if AssessState.medium > 0: CountChip { text: @tr("medium"); count: AssessState.medium; clicked => { AssessState.show-tab(1); AssessState.ask("filter", "medium"); } }
+        if AssessState.low > 0: CountChip { text: @tr("low"); count: AssessState.low; clicked => { AssessState.show-tab(1); AssessState.ask("filter", "low"); } }
+        if AssessState.info > 0: CountChip { text: @tr("info"); count: AssessState.info; clicked => { AssessState.show-tab(1); AssessState.ask("filter", "info"); } }
+    }
+    if AssessState.total-findings == 0: InfoBar {
+        severity: "success";
+        title: @tr("No findings. Every rule that applies passes.");
+    }
+    if AssessState.total-findings > 0: Muted {
+        text: @tr("Copy prompt writes the findings, where they are and what each fix must reach as one text. Paste it into your AI agent, opened in this folder, and it can fix them.");
+    }
+    if AssessState.total-findings > 0: PromptLanguage { }
+}
+
+component WorksWithCard inherits AboutCard {
+    title: @tr("Works with");
+    FlexboxLayout {
+        spacing: Theme.space-2;
+        for t in AssessState.tools: ToolChip {
+            tool: t.id;
+            name: t.name;
+            state: t.state;
+            tone: t.tone;
+            tip: t.hint;
+            clicked => { AssessState.open-tool(t.id); }
+        }
+    }
+    if AssessState.tools-not-set-up != "": Muted {
+        text: @tr("Not set up: {}", AssessState.tools-not-set-up);
+    }
+    if AssessState.tools-note != "": Text {
+        text: AssessState.tools-note;
+        color: Theme.caution;
+        wrap: word-wrap;
+    }
+}
+
+component FixFirstCard inherits AboutCard {
+    title: @tr("Fix these first");
+    for x[i] in AssessState.fix-first: Rectangle {
+        MenuArea {
+            kind: "rule";
+            key: x.rubric;
+            label: x.rubric;
+        }
         HorizontalLayout {
-            spacing: 8px;
-            Severity {
-                severity: f.severity;
-                horizontal-stretch: 0;
-            }
-            Text {
-                text: f.rubric;
-                font-family: Theme.mono-font;
-                color: Theme.muted-text;
-                vertical-alignment: center;
-                horizontal-stretch: 0;
-            }
-            Text {
-                text: f.title;
-                wrap: word-wrap;
-                vertical-alignment: center;
+            spacing: Theme.space-3;
+            VerticalLayout {
                 horizontal-stretch: 1;
+                spacing: Theme.space-1;
+                HorizontalLayout {
+                    spacing: Theme.space-2;
+                    alignment: start;
+                    Severity { severity: x.severity; }
+                    Text {
+                        text: x.rubric;
+                        font-family: Theme.mono-font;
+                        vertical-alignment: center;
+                    }
+                    if WindowSize.width >= Theme.narrow-below: Text {
+                        text: @tr("{n} finding" | "{n} findings" % x.count) + " \u{b7} " + @tr("effort {}", x.effort) + " \u{b7} " + @tr("score after it {}", x.after);
+                        color: Theme.muted-text;
+                        vertical-alignment: center;
+                    }
+                }
+                if WindowSize.width < Theme.narrow-below: Muted {
+                    text: @tr("{n} finding" | "{n} findings" % x.count) + " \u{b7} " + @tr("effort {}", x.effort) + " \u{b7} " + @tr("score after it {}", x.after);
+                }
+                Text {
+                    text: x.text;
+                    wrap: word-wrap;
+                }
+            }
+            VerticalLayout {
+                alignment: start;
+                ActBtn {
+                    icon: @image-url("../icons/clipboard-document.svg");
+                    text: WindowSize.width < Theme.narrow-below ? "" : @tr("Copy prompt");
+                    tip: @tr("Copy a prompt that fixes {}", x.rubric);
+                    clicked => { AssessState.copy("rule", x.rubric); }
+                }
             }
         }
-        if f.why != "": Text {
-            text: f.why;
-            wrap: word-wrap;
+    }
+}
+
+component CategoriesCard inherits AboutCard {
+    title: @tr("Categories");
+    CategoryBars { }
+}
+
+component Overview inherits ScrollView {
+    property <bool> two: WindowSize.two-columns;
+    content-width: self.visible-width;
+    GridLayout {
+        // Room for the scroll bar beside the cards.
+        padding-right: Theme.space-3;
+        spacing: Theme.space-4;
+        VerticalLayout {
+            row: 0;
+            col: 0;
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            spacing: Theme.space-4;
+            alignment: start;
+            ScoreCard { }
+            if AssessState.tools.length > 0 || AssessState.tools-not-set-up != "": WorksWithCard { }
+            if AssessState.fix-first.length > 0: FixFirstCard { }
+        }
+        VerticalLayout {
+            row: root.two ? 0 : 1;
+            col: root.two ? 1 : 0;
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            alignment: start;
+            CategoriesCard { }
+        }
+        // Keeps the cards at the top of a tall window.
+        Rectangle {
+            row: 2;
+            col: 0;
+            vertical-stretch: 1;
+        }
+    }
+}
+
+component Part inherits VerticalLayout {
+    in property <string> name;
+    in property <string> text;
+    spacing: Theme.space-1;
+    Text {
+        text: root.name;
+        font-size: Theme.text-caption;
+        font-weight: Theme.weight-strong;
+        color: Theme.muted-text;
+    }
+    Text {
+        text: root.text;
+        wrap: word-wrap;
+    }
+}
+
+component FindingDetail inherits DetailPane {
+    property <AssessDetail> d: AssessState.detail;
+    title: @tr("Finding {}", d.rubric);
+    Text {
+        text: d.title;
+        font-weight: Theme.weight-strong;
+        wrap: word-wrap;
+    }
+    FlexboxLayout {
+        spacing: Theme.space-2;
+        Severity { cross-axis-self-alignment: center; severity: d.severity; }
+        Text { cross-axis-self-alignment: center; text: d.category; color: Theme.muted-text; vertical-alignment: center; }
+    }
+    FlexboxLayout {
+        spacing: Theme.space-2;
+        Btn {
+            primary: true;
+            icon: @image-url("../icons/clipboard-document.svg");
+            text: @tr("Copy prompt");
+            tip: @tr("Copy a prompt that fixes this finding");
+            clicked => { AssessState.copy("one", d.key); }
+        }
+        if d.same-rule > 1: Btn {
+            icon: @image-url("../icons/clipboard-document.svg");
+            text: @tr("Copy prompt for all {0} of {1}", d.same-rule, d.rubric);
+            clicked => { AssessState.copy("rule", d.rubric); }
+        }
+        Btn {
+            icon: @image-url("../icons/eye.svg");
+            text: @tr("Preview");
+            tip: @tr("Read the prompt before it is copied");
+            clicked => { AssessState.preview("one", d.key); }
+        }
+        if d.node != "": Btn {
+            icon: @image-url("../icons/share.svg");
+            text: @tr("Show in the harness");
+            clicked => { AssessState.jump(d.node); }
+        }
+    }
+    if d.why != "": Part { name: @tr("Why it matters"); text: d.why; }
+    if d.fix != "": Part { name: @tr("Fix"); text: d.fix; }
+    if d.done != "": Part { name: @tr("Done when"); text: d.done; }
+    if d.evidence != "": VerticalLayout {
+        spacing: Theme.space-1;
+        Text {
+            text: @tr("Where");
+            font-size: Theme.text-caption;
+            font-weight: Theme.weight-strong;
             color: Theme.muted-text;
         }
-        HorizontalLayout {
-            spacing: 8px;
-            Text {
-                text: @tr("Fix:");
-                font-weight: 600;
-                horizontal-stretch: 0;
-            }
-            Text {
-                text: f.fix;
-                wrap: word-wrap;
-                horizontal-stretch: 1;
+        FileName {
+            text: d.evidence;
+            file: d.file;
+        }
+    }
+}
+
+component Findings inherits HorizontalLayout {
+    property <bool> beside: WindowSize.width >= Theme.wide-from;
+    property <bool> open: AssessState.detail.key != "";
+    if !root.open || root.beside: TablePane {
+        horizontal-stretch: 1;
+        data: AssessState.findings;
+        label: @tr("Findings");
+        search-hint: @tr("Search the findings");
+        group-text: @tr("Group by rule");
+        empty-text: @tr("No findings. Every rule that applies passes.");
+        columns: [
+            { title: @tr("Severity"), mark: "severity" },
+            { title: @tr("Finding"), gives: true },
+            { title: @tr("Rule"), hide-below: 480px },
+            { title: @tr("Category"), hide-below: 860px },
+            { title: @tr("Where"), gives: true, hide-below: 1000px },
+        ];
+        pickable: true;
+        opens: true;
+        open-key: AssessState.detail.key;
+        action: @tr("Copy prompt");
+        action-icon: @image-url("../icons/clipboard-document.svg");
+        menu: "finding";
+        group-menu: "rule";
+        ask(what, value) => { AssessState.ask(what, value); }
+        tick(k, on) => { AssessState.tick(k, on); }
+        open(k) => { AssessState.open(k); }
+        act(k, group) => { AssessState.copy(group ? "group" : "one", k); }
+        if AssessState.total-findings > 0: VerticalLayout {
+            vertical-stretch: 0;
+            FlexboxLayout {
+                spacing: Theme.space-3;
+                Tick {
+                    cross-axis-self-alignment: center;
+                    text: @tr("Select all {} shown", AssessState.findings.matched);
+                    enabled: AssessState.findings.matched > 0;
+                    on: AssessState.all-ticked;
+                    toggled => { AssessState.tick-shown(self.checked); }
+                }
+                if AssessState.ticked > 0: Text {
+                    cross-axis-self-alignment: center;
+                    text: AssessState.ticked-hidden > 0 ? @tr("{} selected, {} of them not shown", AssessState.ticked, AssessState.ticked-hidden) : @tr("{} selected", AssessState.ticked);
+                    vertical-alignment: center;
+                }
+                if AssessState.ticked > 0: Btn {
+                    primary: true;
+                    icon: @image-url("../icons/clipboard-document.svg");
+                    text: @tr("Copy prompt for the {n} selected" | "Copy prompt for the {n} selected" % AssessState.ticked);
+                    clicked => { AssessState.copy("ticked", ""); }
+                }
+                if AssessState.ticked > 0: Btn {
+                    icon: @image-url("../icons/eye.svg");
+                    text: @tr("Preview");
+                    tip: @tr("Read the prompt before it is copied");
+                    clicked => { AssessState.preview("ticked", ""); }
+                }
+                if AssessState.ticked > 0: ActBtn {
+                    cross-axis-self-alignment: center;
+                    kind: "subtle";
+                    text: @tr("Clear the selection");
+                    clicked => { AssessState.clear-ticks(); }
+                }
             }
         }
-        if f.evidence != "" || f.node != "": HorizontalLayout {
-            spacing: 8px;
+    }
+    if root.open && root.beside: PaneSplitter {
+        pane-w <=> AssessState.pane-w;
+        min-w: 320px;
+        max-w: root.width * 0.6;
+        tip: @tr("Drag to resize the details");
+    }
+    if root.open: FindingDetail {
+        width: root.beside ? min(AssessState.pane-w, root.width * 0.6) : root.width;
+        back: !root.beside;
+        close => { AssessState.open(""); }
+    }
+}
+
+component Changes inherits VerticalLayout {
+    spacing: Theme.space-3;
+    if !AssessState.has-changes: EmptyNote {
+        vertical-stretch: 0;
+        title: @tr("See what changed since an earlier assessment");
+        text: @tr("Save a report with harness\u{2011}view assess \u{2011}\u{2011}json, fix some findings, then choose the file here: the page shows the score before and now, which findings are new and which are fixed. The file is only read.");
+        HorizontalLayout {
             alignment: start;
-            if f.evidence != "": Text {
-                text: f.evidence;
-                font-family: Theme.mono-font;
-                color: Theme.muted-text;
-                vertical-alignment: center;
+            Btn {
+                primary: true;
+                icon: @image-url("../icons/document-text.svg");
+                text: @tr("Compare with a saved report");
+                clicked => { AssessState.compare(); }
+            }
+        }
+    }
+    if !AssessState.has-changes: Rectangle { vertical-stretch: 1; }
+    if AssessState.has-changes: FlexboxLayout {
+        vertical-stretch: 0;
+        spacing: Theme.space-3;
+        Text {
+            cross-axis-self-alignment: center;
+            text: AssessState.changes-problem != "" ? AssessState.changes-source : @tr("Compared with {}: overall {} before, {} now", AssessState.changes-source, AssessState.changes-from, AssessState.changes-to);
+            font-weight: Theme.weight-strong;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+        Btn {
+            icon: @image-url("../icons/document-text.svg");
+            text: @tr("Compare with another report");
+            clicked => { AssessState.compare(); }
+        }
+        ActBtn {
+            kind: "subtle";
+            text: @tr("Stop comparing");
+            clicked => { AssessState.clear-compare(); }
+        }
+    }
+    if AssessState.changes-problem != "": InfoBar {
+        severity: "caution";
+        title: @tr("No comparison");
+        message: AssessState.changes-problem;
+    }
+    if AssessState.changes-problem != "": Rectangle { vertical-stretch: 1; }
+    if AssessState.has-changes && AssessState.changes-problem == "": TablePane {
+        vertical-stretch: 1;
+        data: AssessState.changes;
+        label: @tr("Changes since the report");
+        search-hint: @tr("Search the changes");
+        empty-text: @tr("Nothing changed since the report.");
+        columns: [
+            { title: @tr("Change"), mark: "state" },
+            { title: @tr("Finding"), gives: true },
+            { title: @tr("Rule") },
+        ];
+        menu: "row";
+        ask(what, value) => { AssessState.ask-changes(what, value); }
+    }
+}
+
+component Scoring inherits ScrollView {
+    content-width: self.visible-width;
+    VerticalLayout {
+        padding-right: Theme.space-3;
+        alignment: start;
+        spacing: Theme.space-4;
+        AboutCard {
+            title: @tr("How the score is computed");
+            Text {
+                text: AssessState.method;
                 wrap: word-wrap;
             }
-            if f.node != "": ActBtn {
-                kind: "subtle";
-                text: @tr("Show in the harness");
-                tip: f.node;
-                clicked => {
-                    AssessState.jump(f.node);
+        }
+        AboutCard {
+            title: @tr("Not measured");
+            for n in AssessState.not-measured: HorizontalLayout {
+                spacing: Theme.space-2;
+                Text { text: "\u{2022}"; horizontal-stretch: 0; }
+                Text { text: n; wrap: word-wrap; horizontal-stretch: 1; }
+            }
+        }
+        AboutCard {
+            title: @tr("The rules");
+            // Narrow: each rule's text under its id, severity and category, so a long category
+            // name or phrase never makes the page wider than the window.
+            if WindowSize.width < Theme.narrow-below: VerticalLayout {
+                spacing: Theme.space-3;
+                for r in AssessState.rubric: VerticalLayout {
+                    spacing: Theme.space-1;
+                    HorizontalLayout {
+                        spacing: Theme.space-2;
+                        alignment: start;
+                        Text { text: r.id; font-family: Theme.mono-font; vertical-alignment: center; }
+                        Severity { severity: r.severity; }
+                        Muted { text: r.category; vertical-alignment: center; }
+                    }
+                    Text { text: r.text; wrap: word-wrap; }
+                }
+            }
+            if WindowSize.width >= Theme.narrow-below: GridLayout {
+                spacing-horizontal: Theme.space-3;
+                spacing-vertical: Theme.space-2;
+                for r in AssessState.rubric: Row {
+                    Text { text: r.id; font-family: Theme.mono-font; horizontal-stretch: 0; }
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: start;
+                        HorizontalLayout {
+                            alignment: start;
+                            Severity { severity: r.severity; }
+                        }
+                    }
+                    Text { text: r.category; color: Theme.muted-text; horizontal-stretch: 0; }
+                    Text { text: r.text; wrap: word-wrap; horizontal-stretch: 1; }
                 }
             }
         }
@@ -257,305 +651,81 @@ component FindingRow inherits Rectangle {
 }
 
 export component AssessPage inherits Rectangle {
-    if AssessState.status == 0: VerticalLayout {
-        alignment: center;
-        spacing: 12px;
-        Spinner {
-            indeterminate: true;
-            width: 32px;
-            height: Theme.control-height;
-            x: (parent.width - self.width) / 2;
-        }
-        Text {
-            text: @tr("Assessing the harness...");
-            horizontal-alignment: center;
-        }
-    }
-    if AssessState.status == 1: VerticalLayout {
-        alignment: center;
-        spacing: 16px;
-        padding: 24px;
-        Text {
-            text: AssessState.message;
-            horizontal-alignment: center;
-            wrap: word-wrap;
-        }
-        HorizontalLayout {
-            alignment: center;
-            Btn {
+    property <bool> narrow: WindowSize.width < Theme.narrow-below;
+    VerticalLayout {
+        padding: WindowSize.page-pad;
+        spacing: Theme.space-4;
+        PageHeader {
+            title: @tr("Assess");
+            subtitle: AssessState.status == 2 ? @tr("Purposes: {}", AssessState.purposes) : "";
+            if AssessState.status == 2 && AssessState.total-findings > 0: Btn {
+                icon: @image-url("../icons/eye.svg");
+                text: root.narrow ? "" : @tr("Preview");
+                tip: @tr("Read the prompt before it is copied");
+                clicked => { AssessState.preview("all", ""); }
+            }
+            if AssessState.status == 2 && AssessState.total-findings > 0: Btn {
                 primary: true;
-                icon: @image-url("../icons/folder-open.svg");
-                text: @tr("Open a repository");
-                clicked => {
-                    AssessState.open-repo();
-                }
+                icon: @image-url("../icons/clipboard-document.svg");
+                text: @tr("Copy prompt for the {n} finding" | "Copy prompt for all {n} findings" % AssessState.total-findings);
+                tip: @tr("One text that tells an AI agent what to fix in this folder and how to check it");
+                clicked => { AssessState.copy("all", ""); }
             }
         }
-    }
-    if AssessState.status == 3: VerticalLayout {
-        alignment: start;
-        padding: 24px;
-        spacing: 16px;
-        InfoBar {
-            severity: "critical";
-            title: @tr("This repository cannot be assessed");
-            message: AssessState.message;
-            action-text: @tr("Open another repository");
-            action => {
-                AssessState.open-repo();
+        if AssessState.status == 0: VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            spacing: Theme.space-3;
+            Spinner {
+                indeterminate: true;
+                width: 32px;
+                height: Theme.control-height;
+                x: (parent.width - self.width) / 2;
+            }
+            Text {
+                text: @tr("Assessing the harness...");
+                horizontal-alignment: center;
             }
         }
-    }
-    if AssessState.status == 2: ScrollView {
-        VerticalLayout {
-            padding: 24px;
-            spacing: 24px;
-            alignment: start;
-            PageHeader {
-                title: @tr("Assess");
-                subtitle: @tr("Purposes: {}", AssessState.purposes);
-            }
-            if AssessState.diagnostics != "": InfoBar {
-                severity: "caution";
-                title: @tr("The last rebuild failed");
-                message: AssessState.diagnostics;
-            }
+        if AssessState.status == 1: EmptyNote {
+            vertical-stretch: 0;
+            title: AssessState.message;
             HorizontalLayout {
-                spacing: 24px;
                 alignment: start;
-                VerticalLayout {
-                    alignment: start;
-                    Text {
-                        text: AssessState.has-overall ? AssessState.overall : @tr("n/a");
-                        font-size: 44px;
-                        font-weight: 700;
-                        accessible-label: @tr("Overall score {} out of 100", AssessState.overall);
-                    }
-                    Text {
-                        text: @tr("overall, out of 100");
-                        color: Theme.muted-text;
-                    }
-                }
-                VerticalLayout {
-                    alignment: center;
-                    spacing: 6px;
-                    HorizontalLayout {
-                        spacing: 6px;
-                        alignment: start;
-                        Severity { severity: "high"; }
-                        Text { text: AssessState.high; vertical-alignment: center; }
-                        Severity { severity: "medium"; }
-                        Text { text: AssessState.medium; vertical-alignment: center; }
-                        Severity { severity: "low"; }
-                        Text { text: AssessState.low; vertical-alignment: center; }
-                    }
-                    if AssessState.capped: Text {
-                        text: @tr("Capped at the Safety score while a high Safety finding is open.");
-                        color: Theme.caution;
-                        wrap: word-wrap;
-                    }
-                }
-            }
-            Section {
-                title: @tr("Categories");
-                CategoryBars { }
-            }
-            if AssessState.fix-first.length > 0: Section {
-                title: @tr("Fix these first");
-                // A grid, so every sentence starts at the same place whatever its rule id.
-                GridLayout {
-                    spacing: 8px;
-                    for x[i] in AssessState.fix-first: Row {
-                        Text {
-                            text: (i + 1) + ".";
-                            horizontal-stretch: 0;
-                        }
-                        RuleId {
-                            id: x.rubric;
-                        }
-                        Text {
-                            text: @tr("{0} (x{1}, effort {2}, overall after {3})", x.text, x.count, x.effort, x.after);
-                            wrap: word-wrap;
-                            horizontal-stretch: 1;
-                        }
-                    }
-                }
-            }
-            if AssessState.has-changes: Section {
-                title: @tr("Changes since {}", AssessState.changes-source);
-                if AssessState.changes-problem != "": InfoBar {
-                    severity: "caution";
-                    title: @tr("No comparison");
-                    message: AssessState.changes-problem;
-                    closable: true;
-                    close => {
-                        AssessState.clear-compare();
-                    }
-                }
-                if AssessState.changes-problem == "": Text {
-                    text: @tr("Overall {0} before, {1} now", AssessState.changes-from, AssessState.changes-to);
-                }
-                GridLayout {
-                    spacing: 8px;
-                    for c in AssessState.changes: Row {
-                        Text {
-                            text: c.kind == "new" ? @tr("new") : @tr("fixed");
-                            color: c.kind == "new" ? Theme.critical : Theme.success;
-                            horizontal-stretch: 0;
-                        }
-                        RuleId {
-                            id: c.rubric;
-                            color: Palette.foreground;
-                        }
-                        Text {
-                            text: c.title;
-                            wrap: word-wrap;
-                            horizontal-stretch: 1;
-                        }
-                    }
-                }
-            }
-            Section {
-                title: @tr("Findings");
-                // Filter chips wrap between chips when the row runs out, never inside one.
-                FlexboxLayout {
-                    spacing: 8px;
-                    FilterChip {
-                        text: @tr("All");
-                        count: AssessState.total-findings;
-                        selected: AssessState.filter == "";
-                        clicked => { AssessState.set-filter(""); }
-                    }
-                    FilterChip {
-                        text: @tr("high");
-                        count: AssessState.high;
-                        has-dot: true;
-                        dot: Theme.severity-high;
-                        selected: AssessState.filter == "high";
-                        clicked => { AssessState.set-filter("high"); }
-                    }
-                    FilterChip {
-                        text: @tr("medium");
-                        count: AssessState.medium;
-                        has-dot: true;
-                        dot: Theme.severity-medium;
-                        selected: AssessState.filter == "medium";
-                        clicked => { AssessState.set-filter("medium"); }
-                    }
-                    FilterChip {
-                        text: @tr("low");
-                        count: AssessState.low;
-                        has-dot: true;
-                        dot: Theme.severity-low;
-                        selected: AssessState.filter == "low";
-                        clicked => { AssessState.set-filter("low"); }
-                    }
-                    FilterChip {
-                        text: @tr("info");
-                        count: AssessState.info;
-                        has-dot: true;
-                        dot: Theme.severity-info;
-                        selected: AssessState.filter == "info";
-                        clicked => { AssessState.set-filter("info"); }
-                    }
-                    ActBtn {
-                        cross-axis-self-alignment: center;
-                        kind: "subtle";
-                        icon: @image-url("../icons/document-text.svg");
-                        text: AssessState.has-changes ? @tr("Compare with another report") : @tr("Compare with a saved report");
-                        tip: @tr("A file written by harness\u{2011}view assess \u{2011}\u{2011}json");
-                        clicked => { AssessState.compare(); }
-                    }
-                }
-                if AssessState.findings.length == 0: Text {
-                    text: AssessState.total-findings == 0 ? @tr("No findings. Every rule that applies passes.")
-                        : @tr("No findings of this severity.");
-                    color: Theme.muted-text;
-                    wrap: word-wrap;
-                }
-                for f in AssessState.findings: FindingRow {
-                    f: f;
-                }
-            }
-            Section {
-                title: @tr("How the score is computed");
-                Text {
-                    text: AssessState.method;
-                    wrap: word-wrap;
-                    color: Theme.muted-text;
-                }
-                Text {
-                    text: @tr("Not measured:");
-                    font-weight: 600;
-                }
-                for n in AssessState.not-measured: Text {
-                    text: "- " + n;
-                    wrap: word-wrap;
-                    color: Theme.muted-text;
-                }
-                HorizontalLayout {
-                    alignment: start;
-                    ActBtn {
-                        kind: "standard";
-                        icon: @image-url("../icons/list-bullet.svg");
-                        text: AssessState.show-rubric ? @tr("Hide the rubric") : @tr("Show the rubric");
-                        clicked => { AssessState.toggle-rubric(!AssessState.show-rubric); }
-                    }
-                }
-                // Narrow: each rule's text under its id, severity and category, so a long category
-                // name or phrase never makes the page wider than the window.
-                if AssessState.show-rubric && WindowSize.width < Theme.narrow-below: VerticalLayout {
-                    spacing: 10px;
-                    for r in AssessState.rubric: VerticalLayout {
-                        spacing: 2px;
-                        HorizontalLayout {
-                            spacing: 8px;
-                            alignment: start;
-                            Text {
-                                text: r.id;
-                                font-family: Theme.mono-font;
-                                vertical-alignment: center;
-                            }
-                            Severity { severity: r.severity; }
-                            Text {
-                                text: r.category;
-                                color: Theme.muted-text;
-                                vertical-alignment: center;
-                                wrap: word-wrap;
-                            }
-                        }
-                        Text {
-                            text: r.text;
-                            wrap: word-wrap;
-                        }
-                    }
-                }
-                if AssessState.show-rubric && WindowSize.width >= Theme.narrow-below: GridLayout {
-                    spacing-horizontal: 12px;
-                    spacing-vertical: 6px;
-                    for r in AssessState.rubric: Row {
-                        Text {
-                            text: r.id;
-                            font-family: Theme.mono-font;
-                            horizontal-stretch: 0;
-                        }
-                        Severity {
-                            severity: r.severity;
-                            horizontal-stretch: 0;
-                        }
-                        Text {
-                            text: r.category;
-                            color: Theme.muted-text;
-                            horizontal-stretch: 0;
-                        }
-                        Text {
-                            text: r.text;
-                            wrap: word-wrap;
-                            horizontal-stretch: 1;
-                        }
-                    }
+                Btn {
+                    primary: true;
+                    icon: @image-url("../icons/folder-open.svg");
+                    text: @tr("Open a folder");
+                    clicked => { AssessState.open-repo(); }
                 }
             }
         }
+        if AssessState.status == 3: InfoBar {
+            severity: "critical";
+            title: @tr("This folder cannot be assessed");
+            message: AssessState.message;
+            action-text: @tr("Open another folder");
+            action => { AssessState.open-repo(); }
+        }
+        if AssessState.status == 1 || AssessState.status == 3: Rectangle { vertical-stretch: 1; }
+        if AssessState.status == 2 && AssessState.diagnostics != "": InfoBar {
+            severity: "caution";
+            title: @tr("The last rebuild failed");
+            message: AssessState.diagnostics;
+        }
+        if AssessState.status == 2: PageTabs {
+            tabs: [
+                { text: @tr("Overview"), count: -1 },
+                { text: @tr("Findings"), count: AssessState.total-findings },
+                { text: @tr("Compare with a report"), count: -1 },
+                { text: @tr("How it is scored"), count: -1 },
+            ];
+            current: AssessState.tab;
+            show(i) => { AssessState.show-tab(i); }
+        }
+        if AssessState.status == 2 && AssessState.tab == 0: Overview { vertical-stretch: 1; }
+        if AssessState.status == 2 && AssessState.tab == 1: Findings { vertical-stretch: 1; }
+        if AssessState.status == 2 && AssessState.tab == 2: Changes { vertical-stretch: 1; }
+        if AssessState.status == 2 && AssessState.tab == 3: Scoring { vertical-stretch: 1; }
     }
 }

@@ -43,8 +43,8 @@ flowchart TD
 
 | Cursor のイベント | アダプターが実行するフック |
 |---|---|
-| `beforeShellExecution` | `guard-main-commit`、`check-commit-msg`、`protect-secrets` |
-| `beforeReadFile` | `protect-adr`、`protect-secrets` |
+| `beforeShellExecution` | `guard-main-commit`、`check-commit-msg`、`protect-secrets`、`guard-destructive`、`protect-harness` |
+| `beforeReadFile` | `protect-secrets` |
 | `afterFileEdit` | `protect-adr`、`protect-secrets` (観察のみ: Cursor は編集を取り消せない) |
 
 Cursor はプロジェクトのフックをプロジェクトのルートから実行します。アダプターは自分のある場所からフックを
@@ -61,6 +61,11 @@ Cursor はプロジェクトのフックをプロジェクトのルートから�
 | `.cursor/hooks/cursor-adapter.py` | ペイロードを `{cwd, tool_name, tool_input}` に正規化し、フックを実行し、`{"permission": "allow"\|"deny", ...}` を出す |
 | `AGENTS.md` | 生成済み。Cursor がそのまま読む |
 
+書き込んだ内容は `.claude/harness.json` に記録されます。変更の後はポーターをもう一度実行します。自分の
+ファイルを更新し、元がなくなったファイルを削除し、あなたが編集したファイルには触れません (`CONFLICT`)。
+`--plan` は何も書き込まずにすべてのファイルを先に示し、`--check` は最新でないものがあれば終了コード 1 を
+返します。
+
 ## 強制されるもの、助言だけのもの
 
 | 統制 | Cursor での効果 |
@@ -68,22 +73,31 @@ Cursor はプロジェクトのフックをプロジェクトのルートから�
 | `protect-secrets` | シェルでもファイル読み取りでも、シークレットの読み取りをブロック |
 | `guard-main-commit` | 既定ブランチへの直接のコミットをブロック |
 | `check-commit-msg` | Conventional Commits に従わない、または AI の帰属表示を含むコミットメッセージをブロック |
+| `guard-destructive` | 破壊的なコマンドをブロック |
+| `protect-harness` | ガードやその登録に書き込むシェルコマンドをブロック |
 | `protect-adr` | 承認済み ADR の編集を事後に指摘 (制限を参照) |
 | `.cursor/rules/*.mdc` | 助言のみ |
-| その他のフック | 移植されない: `guard-destructive`、ボードのガード、`guard-agent-spawn` とその台帳、strict フックは Claude Code 専用 |
+| その他のフック | 移植されない: ボードのガード、`guard-agent-spawn` とその台帳、strict フックは Claude Code 専用 |
 
 ## 正直な制限
 
 - **ADR のガードは遅れて発火します。** `afterFileEdit` は観察のみなので、承認済み ADR の編集は
   ブロックされず、起きた後に指摘されます。Cursor は今や `preToolUse` を公開しており、そのペイロードは
   Claude Code に十分近いので、そこに配線すれば事前ブロックを取り戻せます。まだ行っていません。
-- **`protect-adr` は読み取りでも動きます。** `beforeReadFile` で承認済み ADR へのパスを見ると拒否
-  するので、Cursor のエージェントは承認済みの決定を読めません。移植の既知の穴です。
+- **二組のガードが動くことがあります。** Cursor の設定「Include Third-Party Plugins, Skills, and
+  Other Configs」は既定でオンで、オンの間 Cursor は `.claude/settings.json` のフックも実行します。
+  ページには、すべての取得元の一致するフックがすべて実行され、取得元に関係なく `deny` が優先されると
+  書かれています。呼び出しは二度確認され、どちらかの組が拒否すれば止まります。その分の時間がかかりますが、設定がオンなら編集も行われる前に確認
+  されます。この設定は各ユーザーのもので、リポジトリには含まれないため、ポーターは自分の組を残します。
+  `protect-harness` はガードの編集に対して「ask」と答えることがありますが、Cursor のページは
+  `preToolUse` でのこの答えを受け付けるものの、強制はしないとしています。
+- **起動できないフックは呼び出しを通します。** `python3` が `PATH` にない場合など、フックのコマンドが
+  失敗すると、Cursor はそのまま続けます。
 - **スポーンの境界はまだ移植できません。** Cursor にはサブエージェントを許可または拒否できる
   `subagentStart` と `subagentStop` があります。足りないのはペイロードの一致です。フックの中心の
-  チェック (`.claude/agents/<type>.md` が存在するか) は、Cursor が席自身の名前を渡すことに依存し、
+  チェック (`.claude/agents/<type>.md` が存在するか) は、Cursor がエージェント自身の名前を渡すことに依存し、
   それは未検証です。到達はできるが、まだ同等ではありません。
-- **Cursor に相当するものがない統制が二つあります。** 席ごとの `tools:` 許可リスト (Cursor には
+- **Cursor に相当するものがない統制が二つあります。** エージェントごとの `tools:` 許可リスト (Cursor には
   `readonly` しかない) と `maxTurns` です。どちらも配線では取り戻せません。
 
 ## 動作を確かめる

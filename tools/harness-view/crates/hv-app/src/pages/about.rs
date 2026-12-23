@@ -1,6 +1,6 @@
-//! The About page, the update dialog and the status bar's update item (slice C1). `wire` starts
-//! the update job (not in a preset, a test sandbox or with `HARNESS_VIEW_NO_UPDATE`) and keeps it
-//! told whether the window is on screen; `apply` maps `view::about::View` to `AboutState`,
+//! The About page, the update dialog and the mark of a newer version in the navigation (slice C1).
+//! `wire` starts the update job (not in a preset, a test sandbox or with `HARNESS_VIEW_NO_UPDATE`)
+//! and keeps it told whether the window is on screen; `apply` maps `view::about::View` to `AboutState`,
 //! `SettingsUpdatesState` and `UpdateDialogState`. The view also drives the Updates section of
 //! Settings, which is built with that page.
 
@@ -9,7 +9,7 @@ use crate::convert::{s, txt};
 use crate::jobs::update::{self as job, Job};
 use crate::state::{Rows, UiState};
 use crate::worker::Cmd;
-use crate::{AboutCredit, AboutState, AppWindow, Dialogs, SettingsUpdatesState, StatusBarState, UpdateDialogState, UpdateNote};
+use crate::{AboutCredit, AboutState, AppWindow, Dialogs, SettingsUpdatesState, UpdateDialogState, UpdateNews, UpdateNote};
 use hv_core::view::about::{Kind, Msg, View};
 use hv_core::view::Msg as PageMsg;
 use slint::ComponentHandle;
@@ -76,7 +76,7 @@ fn start_job(ui: &AppWindow, ctx: &Ctx) {
             }
         });
     };
-    let tx = job::start(ctx.tx.clone(), on_screen.clone(), notify);
+    let tx = job::start(ctx.app(), on_screen.clone(), notify);
     // On screen means shown and not minimized, read once a second like the worker's.
     let weak = ui.as_weak();
     let timer = slint::Timer::default();
@@ -119,6 +119,7 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
         }
         send(Job::Install);
     });
+    crate::restart::wire(ui, ctx);
     let c = ctx.clone();
     a.on_skip(move || {
         let v = LOCAL.with(|l| l.borrow().offer.clone());
@@ -147,9 +148,9 @@ fn kind(k: Kind) -> i32 {
 }
 
 fn status_bar(ui: &AppWindow, v: &View) {
-    let b = ui.global::<StatusBarState>();
-    b.set_update_state(s(&v.status_bar));
-    b.set_update_version(txt(&v.offer));
+    let b = ui.global::<UpdateNews>();
+    b.set_state(s(&v.status_bar));
+    b.set_version(txt(&v.offer));
 }
 
 pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
@@ -169,17 +170,24 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     a.set_install_blocked(txt(&v.install_blocked));
     a.set_previous(txt(&v.previous));
     a.set_previous_note(txt(&v.previous_note));
+    a.set_installed(txt(&v.installed));
+    a.set_restart(txt(&v.restart));
+    a.set_restart_note(txt(&v.restart_note));
+    a.set_can_restart(v.can_restart);
+    a.set_over(txt(&v.over));
 
     let d = ui.global::<UpdateDialogState>();
     d.set_version(txt(&v.offer));
-    d.set_running(txt(&v.version));
+    d.set_replaced(txt(&v.on_disk));
+    d.set_over(txt(&v.over));
     d.set_withdrawn(v.withdrawn);
 
     let u = ui.global::<SettingsUpdatesState>();
     u.set_ready(true);
     u.set_enabled(v.enabled);
     u.set_note(txt(&v.enabled_note));
-    u.set_headline(txt(&v.headline));
+    let waits = matches!(v.kind, Kind::Installed | Kind::RolledBack) && !v.restart.is_empty();
+    u.set_headline(txt(if waits { &v.restart } else { &v.headline }));
     u.set_can_check(v.can_check);
     u.set_checking(v.kind == Kind::Checking);
 

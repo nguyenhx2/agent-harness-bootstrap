@@ -43,7 +43,7 @@ flowchart TD
 |---|---|
 | インストールして一度動かす | [はじめに](Getting-Started-ja) |
 | ビルドが意図して小さい理由を知る | [テーラードビルド](Tailored-Build-ja) |
-| 席、ルール、フック、コマンド、フラグを調べる | 下のリファレンスページ |
+| エージェント、ルール、フック、コマンド、フラグを調べる | 下のリファレンスページ |
 | 自分のハーネスが実際にどうなっているかを見る | [Harness View](Harness-View-ja) |
 | 何かが発火しない理由を突き止める | [トラブルシューティング](Troubleshooting-ja) |
 | よくある疑問を確かめる | [FAQ](FAQ-ja) |
@@ -53,7 +53,7 @@ flowchart TD
 次の五つのページは `scripts/build_wiki.py` が**リポジトリから生成**しています。数字を信用できるのは
 そのためです (現時点では英語のみ):
 
-- [[Agent Reference]] - 席、そのモデルと effort、それぞれがいつインストールされるか
+- [[Agent Reference]] - エージェント、そのモデルと effort、それぞれがいつインストールされるか
 - [[Rule Reference]] - どのルールが毎セッション読み込まれ、どれがパス限定か
 - [[Hook Reference]] - 何が何をブロックし、どの終了コードがそれを行うか
 - [[Command Reference]] - ハーネスがインストールするすべてのスラッシュコマンド
@@ -75,7 +75,7 @@ Wiki の UI での編集は次のビルドで上書きされます。元のア�
 ```bash
 python eval/guardrail_eval.py                        # 安全の下限、フックの種類ごと
 python benchmark/benchmark.py                        # ハーネスあり vs 素のリポジトリ
-python harness-bootstrap/scripts/port.py --self-test # Cursor と Codex のアダプター
+python harness-bootstrap/scripts/port.py --self-test # ほかの AI ツールのアダプター
 python scripts/check_numbers.py                      # 公開しているすべての数字 vs スクリプト
 ```
 

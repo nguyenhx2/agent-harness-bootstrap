@@ -1,0 +1,1171 @@
+{
+  "harness": {
+    "commands": {
+      "count": 0,
+      "paths": []
+    },
+    "contract": {
+      "count": 1,
+      "paths": [
+        "AGENTS.md"
+      ]
+    },
+    "guards": {
+      "count": 0,
+      "paths": []
+    },
+    "permissions": {
+      "count": 0,
+      "paths": []
+    },
+    "rules": {
+      "count": 0,
+      "paths": []
+    },
+    "seats": {
+      "count": 0,
+      "paths": []
+    },
+    "skills": {
+      "count": 0,
+      "paths": []
+    }
+  },
+  "parts": [
+    "contract",
+    "rules",
+    "seats",
+    "skills",
+    "commands",
+    "guards",
+    "permissions"
+  ],
+  "root": "<ROOT>",
+  "table_version": 1,
+  "tools": [
+    {
+      "counts": {
+        "can_add": 0,
+        "edited": 0,
+        "limits": 0,
+        "stale": 0
+      },
+      "docs": {
+        "read": "2026-12-23",
+        "url": "https://code.claude.com/docs/en/memory",
+        "version": "2.1.355"
+      },
+      "id": "claude-code",
+      "machine": [],
+      "name": "Claude Code",
+      "parts": [
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": "AGENTS.md",
+              "shared": true,
+              "state": "native"
+            }
+          ],
+          "loss": null,
+          "part": "contract",
+          "source": {
+            "quote": "A `CLAUDE.md` that already imports `AGENTS.md`",
+            "stated": true,
+            "url": "https://code.claude.com/docs/en/memory"
+          },
+          "state": "native",
+          "state_label": "read as it is",
+          "state_label_ja": "そのまま読まれる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "rules",
+          "source": {
+            "quote": "All `.md` files are discovered recursively",
+            "stated": true,
+            "url": "https://code.claude.com/docs/en/memory"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "seats",
+          "source": {
+            "quote": "| `.claude/agents/` | Current project",
+            "stated": true,
+            "url": "https://code.claude.com/docs/en/sub-agents"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "skills",
+          "source": {
+            "quote": "`.claude/skills/verify/SKILL.md` at the repo root",
+            "stated": true,
+            "url": "https://code.claude.com/docs/en/skills"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "commands",
+          "source": {
+            "quote": "Your existing `.claude/commands/` files keep working.",
+            "stated": true,
+            "url": "https://code.claude.com/docs/en/skills"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "guards",
+          "source": {
+            "quote": "| `.claude/settings.json` | Single project",
+            "stated": true,
+            "url": "https://code.claude.com/docs/en/hooks"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "permissions",
+          "source": {
+            "quote": "Rules are evaluated in order: deny, then ask, then allow.",
+            "stated": true,
+            "url": "https://code.claude.com/docs/en/permissions"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        }
+      ],
+      "reasons": [],
+      "recorded_target": null,
+      "state": "full",
+      "state_label": "Set up",
+      "state_label_ja": "設定済み"
+    },
+    {
+      "counts": {
+        "can_add": 0,
+        "edited": 0,
+        "limits": 0,
+        "stale": 0
+      },
+      "docs": {
+        "read": "2026-12-23",
+        "url": "https://learn.chatgpt.com/docs/hooks",
+        "version": null
+      },
+      "id": "codex",
+      "machine": [
+        {
+          "id": "codex-trust",
+          "text": "Codex loads .codex/ only in a project that you have marked as trusted.",
+          "text_ja": "Codex が .codex/ を読み込むのは、信頼済みにしたプロジェクトだけです。"
+        },
+        {
+          "id": "codex-review",
+          "text": "Codex skips a project hook until you have reviewed it with /hooks, and skips it again after it changes.",
+          "text_ja": "Codex は、/hooks で確認するまでプロジェクトのフックを飛ばし、フックが変わると再び飛ばします。"
+        },
+        {
+          "id": "codex-git",
+          "text": "The porter's guards for Codex start through git, which has to be on PATH.",
+          "text_ja": "移植スクリプトの Codex 用ガードは git を通して起動するため、PATH に git が必要です。"
+        }
+      ],
+      "name": "Codex",
+      "parts": [
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": "AGENTS.md",
+              "shared": true,
+              "state": "native"
+            }
+          ],
+          "loss": null,
+          "part": "contract",
+          "source": {
+            "quote": "it checks for `AGENTS.override.md`, then `AGENTS.md`",
+            "stated": true,
+            "url": "https://learn.chatgpt.com/docs/agent-configuration/agents-md"
+          },
+          "state": "native",
+          "state_label": "read as it is",
+          "state_label_ja": "そのまま読まれる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "rules",
+          "source": {
+            "quote": null,
+            "stated": false,
+            "url": "https://learn.chatgpt.com/docs/agent-configuration/rules"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "seats",
+          "source": {
+            "quote": "`.codex/agents/` for project-scoped",
+            "stated": true,
+            "url": "https://learn.chatgpt.com/docs/agent-configuration/subagents"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "skills",
+          "source": {
+            "quote": "Codex scans `.agents/skills` in every directory from your current working directory up to the repository root.",
+            "stated": true,
+            "url": "https://learn.chatgpt.com/docs/build-skills"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "commands",
+          "source": {
+            "quote": "so they're not shared through your repository.",
+            "stated": true,
+            "url": "https://learn.chatgpt.com/docs/custom-prompts"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "guards",
+          "source": {
+            "quote": "| Trusted project | `.codex/hooks.json` |",
+            "stated": true,
+            "url": "https://learn.chatgpt.com/docs/hooks"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "permissions",
+          "source": {
+            "quote": "Project-local rules under `<repo>/.codex/rules/` load only when the project `.codex/` layer is trusted.",
+            "stated": true,
+            "url": "https://learn.chatgpt.com/docs/agent-configuration/rules"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        }
+      ],
+      "reasons": [],
+      "recorded_target": null,
+      "state": "full",
+      "state_label": "Set up",
+      "state_label_ja": "設定済み"
+    },
+    {
+      "counts": {
+        "can_add": 0,
+        "edited": 0,
+        "limits": 0,
+        "stale": 0
+      },
+      "docs": {
+        "read": "2026-12-23",
+        "url": "https://antigravity.google/docs/rules/",
+        "version": "2.42.0"
+      },
+      "id": "antigravity",
+      "machine": [
+        {
+          "id": "antigravity-trust",
+          "text": "Antigravity blocks .agents/hooks.json and .agents/agents/ until every folder of the project is trusted.",
+          "text_ja": "Antigravity は、プロジェクトのすべてのフォルダーが信頼されるまで .agents/hooks.json と .agents/agents/ をブロックします。"
+        },
+        {
+          "id": "antigravity-python",
+          "text": "The porter's guards for Antigravity need Python 3 on PATH. Without it they refuse every shell command, file read and file edit.",
+          "text_ja": "移植スクリプトの Antigravity 用ガードには、PATH に Python 3 が必要です。ない場合、すべてのシェルコマンド、ファイルの読み取り、ファイルの編集を拒否します。"
+        }
+      ],
+      "name": "Antigravity",
+      "parts": [
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": "AGENTS.md",
+              "shared": true,
+              "state": "native"
+            }
+          ],
+          "loss": null,
+          "part": "contract",
+          "source": {
+            "quote": "You can place an AGENTS.md or GEMINI.md file",
+            "stated": true,
+            "url": "https://antigravity.google/docs/rules/"
+          },
+          "state": "native",
+          "state_label": "read as it is",
+          "state_label_ja": "そのまま読まれる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "rules",
+          "source": {
+            "quote": "Every .md file inside rules/ must start with YAML frontmatter declaring a valid trigger.",
+            "stated": true,
+            "url": "https://antigravity.google/docs/rules/"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "seats",
+          "source": {
+            "quote": ".agents/agents/<name>.md or .agents/agents/<name>/agent.md",
+            "stated": true,
+            "url": "https://antigravity.google/docs/subagents/"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "skills",
+          "source": {
+            "quote": "<workspace-root>/.agents/skills/<skill-folder>/",
+            "stated": true,
+            "url": "https://antigravity.google/docs/skills/"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "commands",
+          "source": {
+            "quote": "Workflows to skills migration: Replace deprecated workflows with skills.",
+            "stated": true,
+            "url": "https://antigravity.google/docs/customization-discovery/"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "guards",
+          "source": {
+            "quote": "**Workspace level**: `.agents/hooks.json` in your workspace root.",
+            "stated": true,
+            "url": "https://antigravity.google/docs/hooks/"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "permissions",
+          "source": {
+            "quote": "Permissions are evaluated across three distinct access lists configured inside your global settings",
+            "stated": true,
+            "url": "https://antigravity.google/docs/permissions/"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        }
+      ],
+      "reasons": [],
+      "recorded_target": null,
+      "state": "full",
+      "state_label": "Set up",
+      "state_label_ja": "設定済み"
+    },
+    {
+      "counts": {
+        "can_add": 0,
+        "edited": 0,
+        "limits": 0,
+        "stale": 0
+      },
+      "docs": {
+        "read": "2026-12-23",
+        "url": "https://opencode.ai/docs/instructions/",
+        "version": "2.6.7"
+      },
+      "id": "opencode",
+      "machine": [],
+      "name": "OpenCode",
+      "parts": [
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": "AGENTS.md",
+              "shared": true,
+              "state": "native"
+            }
+          ],
+          "loss": null,
+          "part": "contract",
+          "source": {
+            "quote": "In any directory without an `AGENTS.md`, OpenCode reads `CLAUDE.md` instead.",
+            "stated": true,
+            "url": "https://opencode.ai/docs/instructions/"
+          },
+          "state": "native",
+          "state_label": "read as it is",
+          "state_label_ja": "そのまま読まれる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "rules",
+          "source": {
+            "quote": null,
+            "stated": false,
+            "url": "https://opencode.ai/docs/instructions/"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "seats",
+          "source": {
+            "quote": ".opencode/agents/<name>.md",
+            "stated": true,
+            "url": "https://opencode.ai/docs/agents/"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "skills",
+          "source": {
+            "quote": "| Project compatibility | `.claude/skills`, `.agents/skills` |",
+            "stated": true,
+            "url": "https://opencode.ai/docs/skills/"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "commands",
+          "source": {
+            "quote": "project commands in `.opencode/commands/`.",
+            "stated": true,
+            "url": "https://opencode.ai/docs/commands/"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "guards",
+          "source": {
+            "quote": "A hook may change `effect` to `allow`, `ask`, or `deny`.",
+            "stated": true,
+            "url": "https://opencode.ai/docs/build/plugins/server/"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "permissions",
+          "source": {
+            "quote": "| `deny` | Block the operation |",
+            "stated": true,
+            "url": "https://opencode.ai/docs/permissions/"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        }
+      ],
+      "reasons": [],
+      "recorded_target": null,
+      "state": "full",
+      "state_label": "Set up",
+      "state_label_ja": "設定済み"
+    },
+    {
+      "counts": {
+        "can_add": 0,
+        "edited": 0,
+        "limits": 0,
+        "stale": 0
+      },
+      "docs": {
+        "read": "2026-12-23",
+        "url": "https://docs.grok.com/build/agents-window/rules",
+        "version": null
+      },
+      "id": "cursor",
+      "machine": [
+        {
+          "id": "cursor-python",
+          "text": "The porter's guards for Cursor start through python3, which has to be on PATH.",
+          "text_ja": "移植スクリプトの Cursor 用ガードは python3 で起動するため、PATH に python3 が必要です。"
+        }
+      ],
+      "name": "Cursor",
+      "parts": [
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": "AGENTS.md",
+              "shared": true,
+              "state": "native"
+            }
+          ],
+          "loss": null,
+          "part": "contract",
+          "source": {
+            "quote": "Agent instructions in markdown format. Simple alternative to .cursor/rules.",
+            "stated": true,
+            "url": "https://docs.grok.com/build/agents-window/rules"
+          },
+          "state": "native",
+          "state_label": "read as it is",
+          "state_label_ja": "そのまま読まれる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "rules",
+          "source": {
+            "quote": "Project rules live in `.cursor/rules` as `.mdc` files",
+            "stated": true,
+            "url": "https://docs.grok.com/build/agents-window/rules"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "seats",
+          "source": {
+            "quote": "| `.claude/agents/` | Current project only (Claude compatibility) |",
+            "stated": true,
+            "url": "https://docs.grok.com/build/agents-window/subagents"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "skills",
+          "source": {
+            "quote": "For compatibility, Grok Build also loads skills from Claude and Codex directories: `.claude/skills/`",
+            "stated": true,
+            "url": "https://docs.grok.com/build/agents-window/skills"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "commands",
+          "source": {
+            "quote": null,
+            "stated": false,
+            "url": "https://docs.grok.com/build/agents-window/skills"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "guards",
+          "source": {
+            "quote": "create `<project>/.cursor/hooks.json`",
+            "stated": true,
+            "url": "https://docs.grok.com/build/agents-window/hooks"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "permissions",
+          "source": {
+            "quote": null,
+            "stated": false,
+            "url": "https://docs.grok.com/build/agents-window/reference/permissions"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        }
+      ],
+      "reasons": [],
+      "recorded_target": null,
+      "state": "full",
+      "state_label": "Set up",
+      "state_label_ja": "設定済み"
+    },
+    {
+      "counts": {
+        "can_add": 0,
+        "edited": 0,
+        "limits": 1,
+        "stale": 0
+      },
+      "docs": {
+        "read": "2026-12-23",
+        "url": "https://docs.github.com/en/copilot/reference/custom-instructions-support",
+        "version": "1.0.129"
+      },
+      "id": "copilot",
+      "machine": [],
+      "name": "GitHub Copilot",
+      "parts": [
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": "AGENTS.md",
+              "shared": true,
+              "state": "native"
+            }
+          ],
+          "loss": {
+            "id": "contract-copilot",
+            "text": "Not every Copilot surface reads AGENTS.md. GitHub's page lists which ones do.",
+            "text_ja": "Copilot のすべての画面が AGENTS.md を読むわけではありません。どれが読むかは GitHub のページに記載されています。"
+          },
+          "part": "contract",
+          "source": {
+            "quote": "**Agent** instructions (using an `AGENTS.md` file).",
+            "stated": true,
+            "url": "https://docs.github.com/en/copilot/reference/custom-instructions-support"
+          },
+          "state": "native",
+          "state_label": "read as it is",
+          "state_label_ja": "そのまま読まれる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "rules",
+          "source": {
+            "quote": "**Path-specific** instructions (using `.github/instructions/**/*.instructions.md` files).",
+            "stated": true,
+            "url": "https://docs.github.com/en/copilot/reference/custom-instructions-support"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "seats",
+          "source": {
+            "quote": "save it as .github/agents/reviewer.agent.md",
+            "stated": true,
+            "url": "https://code.visualstudio.com/docs/agent-customization/custom-agents"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "skills",
+          "source": {
+            "quote": "create a `.github/skills`, `.claude/skills`, or `.agents/skills` directory in your repository.",
+            "stated": true,
+            "url": "https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "commands",
+          "source": {
+            "quote": "Confirm that a workspace prompt is in .github/prompts for the open workspace",
+            "stated": true,
+            "url": "https://code.visualstudio.com/docs/agent-customization/prompt-files"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "guards",
+          "source": {
+            "quote": "`.github/hooks/*.json` in the repository root.",
+            "stated": true,
+            "url": "https://docs.github.com/en/copilot/reference/hooks-reference"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "permissions",
+          "source": {
+            "quote": null,
+            "stated": false,
+            "url": "https://docs.github.com/en/copilot/reference/hooks-reference"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        }
+      ],
+      "reasons": [],
+      "recorded_target": null,
+      "state": "full",
+      "state_label": "Set up",
+      "state_label_ja": "設定済み"
+    },
+    {
+      "counts": {
+        "can_add": 0,
+        "edited": 0,
+        "limits": 0,
+        "stale": 0
+      },
+      "docs": {
+        "read": "2026-12-23",
+        "url": "https://geminicli.com/docs/cli/gemini-md/",
+        "version": "0.74.1"
+      },
+      "id": "gemini-cli",
+      "machine": [
+        {
+          "id": "gemini-hooks",
+          "text": "Gemini CLI treats a project hook that is new or changed as untrusted and warns before it runs.",
+          "text_ja": "Gemini CLI は、新しいまたは変更されたプロジェクトのフックを信頼されていないものとして扱い、実行前に警告します。"
+        }
+      ],
+      "name": "Gemini CLI",
+      "parts": [
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "contract",
+          "source": {
+            "quote": "While GEMINI.md is the default filename, you can configure this in your settings.json file.",
+            "stated": true,
+            "url": "https://geminicli.com/docs/cli/gemini-md/"
+          },
+          "state": "not_set",
+          "state_label": "nothing there",
+          "state_label_ja": "何もない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "rules",
+          "source": {
+            "quote": null,
+            "stated": false,
+            "url": "https://geminicli.com/docs/cli/gemini-md/"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "seats",
+          "source": {
+            "quote": "Project-level: .gemini/agents/*.md (Shared with your team)",
+            "stated": true,
+            "url": "https://geminicli.com/docs/core/subagents/"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "skills",
+          "source": {
+            "quote": "Workspace skills: Located in .gemini/skills/ or the .agents/skills/ alias.",
+            "stated": true,
+            "url": "https://geminicli.com/docs/cli/skills/"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "commands",
+          "source": {
+            "quote": "<your-project-root>/.gemini/commands/.",
+            "stated": true,
+            "url": "https://geminicli.com/docs/cli/custom-commands/"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "guards",
+          "source": {
+            "quote": "Project settings: .gemini/settings.json in the current directory.",
+            "stated": true,
+            "url": "https://geminicli.com/docs/hooks/"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "permissions",
+          "source": {
+            "quote": "Tool names to exclude from discovery.",
+            "stated": true,
+            "url": "https://geminicli.com/docs/reference/configuration/"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        }
+      ],
+      "reasons": [
+        {
+          "count": 1,
+          "id": "no-contract",
+          "text": "no instruction file that it reads",
+          "text_ja": "このツールが読む指示ファイルがありません"
+        }
+      ],
+      "recorded_target": null,
+      "state": "none",
+      "state_label": "Not set up",
+      "state_label_ja": "未設定"
+    },
+    {
+      "counts": {
+        "can_add": 0,
+        "edited": 0,
+        "limits": 0,
+        "stale": 0
+      },
+      "docs": {
+        "read": "2026-12-23",
+        "url": "https://docs.devin.ai/cli/extensibility/rules",
+        "version": "3000.18.2"
+      },
+      "id": "devin",
+      "machine": [],
+      "name": "Devin (Windsurf)",
+      "parts": [
+        {
+          "condition": null,
+          "evidence": [
+            {
+              "from": null,
+              "path": "AGENTS.md",
+              "shared": true,
+              "state": "native"
+            }
+          ],
+          "loss": null,
+          "part": "contract",
+          "source": {
+            "quote": "Devin CLI reads rules from any of these files:",
+            "stated": true,
+            "url": "https://docs.devin.ai/cli/extensibility/rules"
+          },
+          "state": "native",
+          "state_label": "read as it is",
+          "state_label_ja": "そのまま読まれる",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "rules",
+          "source": {
+            "quote": "and `.claude/rules/` are **not** imported.",
+            "stated": true,
+            "url": "https://docs.devin.ai/cli/reference/configuration/read-config-from"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "seats",
+          "source": {
+            "quote": "Claude Code slash commands, subagents, plugins, permission rules,",
+            "stated": true,
+            "url": "https://docs.devin.ai/cli/reference/configuration/read-config-from"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "skills",
+          "source": {
+            "quote": "| Skills | `.claude/skills/**/SKILL.md` (project)",
+            "stated": true,
+            "url": "https://docs.devin.ai/cli/reference/configuration/read-config-from"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "commands",
+          "source": {
+            "quote": "Claude Code slash commands, subagents, plugins, permission rules,",
+            "stated": true,
+            "url": "https://docs.devin.ai/cli/reference/configuration/read-config-from"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "guards",
+          "source": {
+            "quote": "| `.devin/hooks.v1.json` | Standalone hooks file (recommended) |",
+            "stated": true,
+            "url": "https://docs.devin.ai/cli/extensibility/hooks/overview"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        },
+        {
+          "condition": null,
+          "evidence": [],
+          "loss": null,
+          "part": "permissions",
+          "source": {
+            "quote": "Claude Code slash commands, subagents, plugins, permission rules,",
+            "stated": true,
+            "url": "https://docs.devin.ai/cli/reference/configuration/read-config-from"
+          },
+          "state": "absent",
+          "state_label": "not in this harness",
+          "state_label_ja": "このハーネスにはない",
+          "warnings": []
+        }
+      ],
+      "reasons": [],
+      "recorded_target": null,
+      "state": "full",
+      "state_label": "Set up",
+      "state_label_ja": "設定済み"
+    }
+  ],
+  "version": 1
+}

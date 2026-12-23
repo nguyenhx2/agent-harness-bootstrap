@@ -1,30 +1,33 @@
 //! harness-view-app: the desktop app (ADR 0001). `harness-view-app [path]` opens that repository;
-//! with no path it reopens the last one, or shows the repository picker.
+//! with no path it reopens the folders of the last run, or shows the repository picker.
 
 // A GUI program on Windows: no console window on a double-click. Debug builds keep the console
 // for the log and the dev variables.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 #![cfg_attr(not(test), deny(clippy::unwrap_used))]
 
-/// The code Slint generates from ui/app.slint. It unwraps internally, so the crate's lint
-/// against `unwrap` is lifted for it alone.
-mod ui {
-    #![allow(clippy::unwrap_used)]
-    slint::include_modules!();
-}
-pub use ui::*;
+/// The code Slint generates from ui/app.slint.
+pub use hv_ui::*;
 
+mod actions;
 mod app;
 mod confirm;
 mod convert;
 mod dev;
+#[cfg(debug_assertions)]
+mod gallery;
 mod jobs;
 mod on_screen;
 mod pages;
+mod restart;
 mod state;
+mod table;
+mod tabs;
+mod toasts;
 #[cfg(test)]
 mod ui_tests;
 mod worker;
+mod workspace;
 
 /// A GUI-subsystem program has no console; `--version` attaches to the one it was started from
 /// so the line is printed where the user typed the command. Whether anything printed can be read:
@@ -48,6 +51,7 @@ fn no_window(e: &dyn std::fmt::Display) -> String {
 }
 
 fn main() {
+    restart::note_asked();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--version" || a == "-V") {
         attach_console();
@@ -60,6 +64,7 @@ fn main() {
         return;
     }
     let path = args.iter().find(|a| !a.starts_with('-')).map(std::path::PathBuf::from);
+    let _data = dev::own_data_folder();
     hv_core::log::log(format!("app start {}", hv_core::VERSION));
     if let Err(e) = app::run(path) {
         hv_core::log::error(format!("the window could not start: {e}"));

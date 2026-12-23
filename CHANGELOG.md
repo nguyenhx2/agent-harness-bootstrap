@@ -7,6 +7,46 @@ parts: [`harness-bootstrap`](harness-bootstrap/CHANGELOG.md), [`spec-builder`](s
 and [`harness-view`](tools/harness-view/CHANGELOG.md). How a release is made:
 [`docs/RELEASING.md`](docs/RELEASING.md).
 
+## v2.1.0
+
+Harness View opens several projects at once, compares them, and hands what it finds to your AI agent
+to fix.
+
+### Added
+
+- Open several projects at once, each in its own tab. They come back when you start the app again.
+- Compare the harnesses of two projects: agents, models, rules, hooks, scores and findings, side by
+  side.
+- Clean up copies of a skill that an AI tool loads more than once. They are moved away, not deleted, and
+  can be put back.
+- Copy prompt: one text that tells your AI agent what to fix, where, and how to check it. Take one
+  finding, some, or all.
+- Add Codex, Antigravity or OpenCode to a harness from the new Tools page, and undo it. OpenCode gets no
+  guards: nothing blocks a call there.
+- See which AI tools a harness works with, and what each of them cannot take over, with
+  `harness-view tools` or on the Tools page.
+
+### Changed
+
+- A large graph opens quietly: point at a part to see its links. Its columns have headings, and every
+  kind of part has an icon.
+- The list shows a harness as a tree of files, by folder or by kind.
+- Plan, Activity and Operations are tables you can search, sort and filter, with the details beside
+  them.
+- Pages stand in two groups, for this folder and for the app. A right click opens a menu almost
+  everywhere, and there are keyboard shortcuts.
+- Models and tools stays open after you save, so you can change several entries in one go.
+- Update several copies of a skill at once. You see every file before anything is written.
+
+### Fixed
+
+- Closing the window no longer loses an unsaved agent behind the Models and tools editor.
+- A finding that only moved to another line is no longer shown as fixed and new again.
+- After an update the app says that the new version waits for a restart, with a Restart button, and no
+  longer offers it again. The Windows list of apps shows the right version.
+- Zooming the graph in and out no longer takes more and more memory.
+- Paths on Windows are shown the way you know them.
+
 ## v2.0.2
 
 The safety checks of a harness now work from every folder of your project, on Windows, macOS and Linux.

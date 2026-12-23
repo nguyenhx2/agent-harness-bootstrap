@@ -1,9 +1,10 @@
-// The legend of the graph canvas (ADR 0007): one chip per kind with its colour, name and count,
+// The legend of the graph canvas (ADR 0007): one chip per kind with its icon, name and count,
 // a click shows or hides the kind. Only the kinds the repository has are listed. Chips are sized
 // to their content and wrap between chips, never inside one.
 
 import { Palette } from "std-widgets.slint";
 import { Theme, InputMode } from "../common/theme.slint";
+import { Icon } from "../common/icon.slint";
 import { TipTrigger } from "../common/tip.slint";
 import { GraphLook } from "node.slint";
 
@@ -38,14 +39,11 @@ export component LegendChip inherits Rectangle {
         padding-left: 10px;
         padding-right: 10px;
         spacing: 6px;
-        Rectangle {
-            width: 10px;
-            height: 10px;
-            border-radius: 3px;
+        Icon {
             cross-axis-self-alignment: center;
-            background: item.shown ? GraphLook.fill(item.kind, false) : transparent;
-            border-width: 1.5px;
-            border-color: GraphLook.fill(item.kind, false);
+            horizontal-stretch: 0;
+            source: Theme.kind-icon(item.kind);
+            tint: item.shown ? GraphLook.fill(item.kind, false) : Theme.muted-text;
         }
         Text {
             text: item.label;

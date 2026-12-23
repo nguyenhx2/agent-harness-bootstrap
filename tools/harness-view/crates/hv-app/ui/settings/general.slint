@@ -1,7 +1,7 @@
 // Settings, General section: language, theme, renderer, data folder (slice S1).
 
 import { Theme } from "../common/theme.slint";
-import { SettingsCard } from "../common/card.slint";
+import { SettingsCard, SectionTitle } from "../common/card.slint";
 import { FitComboBox } from "../common/combo.slint";
 import { InfoBar } from "../common/infobar.slint";
 import { WindowSize } from "../globals.slint";
@@ -25,13 +25,9 @@ export global SettingsGeneralState {
 
 export component SettingsGeneralSection inherits VerticalLayout {
     // Too narrow for a description beside its control: put the control under the text.
-    property <bool> stack: WindowSize.width < 760px;
+    property <bool> stack: WindowSize.stacked;
     spacing: 8px;
-    Text {
-        text: @tr("General");
-        font-size: 16px;
-        font-weight: 600;
-    }
+    SectionTitle { text: @tr("General"); }
     if SettingsGeneralState.problem != "": InfoBar {
         severity: "critical";
         title: @tr("Not saved");

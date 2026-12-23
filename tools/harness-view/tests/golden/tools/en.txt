@@ -1,0 +1,136 @@
+harness tools: <ROOT>
+  instructions 2, rules 2, agents 1, skills 1, commands 1, guards 2, deny list 2
+
+Claude Code: Set up - 0 limits
+  instructions: read as it is - CLAUDE.md, AGENTS.md
+  rules: read as it is - .claude/rules/api.md, .claude/rules/testing.md
+  agents: read as it is - .claude/agents/dev.md
+  skills: read as it is - .claude/skills/notes/SKILL.md
+  commands: read as it is - .claude/commands/deploy.md
+  guards: read as it is - .claude/settings.json
+  deny list: read as it is - .claude/settings.json
+  named as a target of this harness: yes
+  documentation read: 2026-12-23 (2.1.355), https://code.claude.com/docs/en/memory
+
+Codex: Partly set up - the porter can add 3 files; 6 limits
+  also: 1 file of the porter with no record that it is current
+  also: 1 part with nothing in the tool's own place
+  instructions: read as it is - AGENTS.md
+  rules: no place for it is documented
+    limit: The pages read name no rules that attach by path for this tool. If AGENTS.md names the rules in .claude/rules/, the model may open them, but nothing loads them for it.
+  agents: not written yet - .codex/agents/dev.toml
+    limit: The porter writes one file per agent that points at the agent in .claude/agents/. The model, the tool list and the turn limit are not carried over: Codex does not take the harness's model names, and its page names no tool list and no turn limit.
+  skills: not written yet - .agents/skills/notes/SKILL.md
+    limit: The porter writes one short file per skill that points at the skill in .claude/skills/. Fields of the skill other than its name and description are not carried over. Cursor, OpenCode, Copilot and Gemini CLI read .agents/skills/ too, so they may list a skill twice or list the pointer.
+  commands: not written yet - .agents/skills/deploy/SKILL.md
+    limit: Codex calls its custom prompts deprecated and points to skills, so the porter writes each command as a skill. It is called by its skill name, not with a slash.
+  guards: written by the porter, not verified - .codex/hooks.json
+    limit: The porter registers the guards that read a shell command. For file edits it registers three guards: a patch that changes an accepted decision record or a guard is refused, and so is one that names a .env file, even if it only mentions it. The other hooks are not carried over.
+  deny list: nothing there
+    limit: The deny list in .claude/settings.json is not carried over. Codex has command rules of its own in .codex/rules/, which its page calls experimental.
+  on each machine: Codex loads .codex/ only in a project that you have marked as trusted.
+  on each machine: Codex skips a project hook until you have reviewed it with /hooks, and skips it again after it changes.
+  on each machine: The porter's guards for Codex start through git, which has to be on PATH.
+  named as a target of this harness: no
+  documentation read: 2026-12-23, https://learn.chatgpt.com/docs/hooks
+
+Antigravity: Partly set up - nothing in the repository stops a call; 5 limits
+  also: the porter can add 6 files
+  also: 1 warning
+  also: 1 part with files of its own, not checked
+  instructions: read as it is - AGENTS.md
+  rules: not written yet - .agents/rules/api.md, .agents/rules/testing.md [not there], .agents/rules/style.md [its own]
+    warning: .agents/rules/style.md: This rule has no valid trigger in its frontmatter, so the tool drops it.
+  agents: files of its own, not checked - .agents/agents/dev.md
+    limit: The porter writes one file per agent that points at the agent in .claude/agents/. The model, the tool list and the turn limit are not carried over: tools have other names in Antigravity, and its page names no turn limit.
+  skills: not written yet - .agents/skills/notes/SKILL.md
+    limit: The porter writes one short file per skill that points at the skill in .claude/skills/. Fields of the skill other than its name and description are not carried over. Cursor, OpenCode, Copilot and Gemini CLI read .agents/skills/ too, so they may list a skill twice or list the pointer.
+  commands: not written yet - .agents/skills/deploy/SKILL.md
+    limit: Antigravity replaced its workflows with skills, so the porter writes each command as a skill that points at the command in .claude/commands/.
+  guards: not written yet - .agents/hooks.json, .agents/hooks/harness-adapter.py
+    limit: The porter's guards check shell commands, file reads and file edits. Antigravity goes on with a call when a hook fails, so the porter's adapter refuses the call itself when a guard cannot run. Only a hook that Antigravity ends for running too long lets the call through. The other hooks are not carried over.
+  deny list: no place for it is documented
+    limit: The page read puts permission lists in each user's settings and names no file in the repository, so the deny list is not carried over.
+  on each machine: Antigravity blocks .agents/hooks.json and .agents/agents/ until every folder of the project is trusted.
+  on each machine: The porter's guards for Antigravity need Python 3 on PATH. Without it they refuse every shell command, file read and file edit.
+  named as a target of this harness: no
+  documentation read: 2026-12-23 (2.42.0), https://antigravity.google/docs/rules/
+
+OpenCode: Partly set up - nothing in the repository stops a call; 5 limits
+  also: the porter can add 2 files
+  also: 1 part with nothing in the tool's own place
+  instructions: read as it is - AGENTS.md
+  rules: no place for it is documented
+    limit: The pages read name no rules that attach by path for this tool. If AGENTS.md names the rules in .claude/rules/, the model may open them, but nothing loads them for it.
+  agents: not written yet - .opencode/agents/dev.md
+    limit: The porter writes one file per agent that points at the agent in .claude/agents/. An agent without a tool for editing, for the shell, for other agents or for the web is denied it in OpenCode, and its turn limit becomes a step limit. The model and tool patterns such as Bash(git *) are not carried over.
+  skills: read as it is - .claude/skills/notes/SKILL.md
+  commands: not written yet - .opencode/commands/deploy.md
+    limit: The porter writes each command as a file that points at the command in .claude/commands/. A shell command that Claude Code runs before the prompt is left to the model.
+  guards: nothing there
+    limit: Nothing blocks a call here. The pages read name no hook file; only a plugin could deny a call, and this version of the harness writes none.
+  deny list: nothing there
+    limit: The page read names a place of this tool's own for this and does not mention the harness's files. This version of the harness writes nothing there.
+  named as a target of this harness: no
+  documentation read: 2026-12-23 (2.6.7), https://opencode.ai/docs/instructions/
+
+Cursor: Partly set up - 1 copy differs from its source; 4 limits
+  also: 2 files of the porter with no record that they are current
+  instructions: read as it is - AGENTS.md
+  rules: differs from its source - .cursor/rules/api.mdc [differs from its source], .cursor/rules/testing.mdc [in step]
+  agents: read as it is - .claude/agents/dev.md
+    limit: Cursor reads .claude/agents/ itself. The fields its page lists include a model and `readonly`, but no tool list and no turn limit, so those limits of a seat are not known to hold here.
+  skills: read as it is - .claude/skills/notes/SKILL.md
+  commands: no place for it is documented
+    limit: The pages read name no folder for project commands. Whether Cursor reads .claude/commands/ is not stated.
+  guards: written by the porter, not verified - .cursor/hooks.json, .cursor/hooks/cursor-adapter.py
+    limit: The porter's guards run before a shell command and a file read. An edit is checked only after it happened. The guard for starting agents is not carried over. While Cursor also imports the hooks of .claude/settings.json, which is its default, both sets run and a call is checked twice.
+  deny list: no place for it is documented
+    limit: The page read describes lists of what may run without approval in .cursor/permissions.json, and no list of what is denied. The deny list is not carried over.
+  on each machine: The porter's guards for Cursor start through python3, which has to be on PATH.
+  named as a target of this harness: yes
+  documentation read: 2026-12-23, https://docs.grok.com/build/agents-window/rules
+
+GitHub Copilot: Partly set up - guards run only under a condition; 6 limits
+  also: 3 parts with nothing in the tool's own place
+  also: 1 part read only under a condition
+  instructions: read as it is - AGENTS.md
+    limit: Not every Copilot surface reads AGENTS.md. GitHub's page lists which ones do.
+  rules: nothing there
+    limit: The page read names a place of this tool's own for this and does not mention the harness's files. This version of the harness writes nothing there.
+  agents: nothing there
+    limit: The page read names a place of this tool's own for this and does not mention the harness's files. This version of the harness writes nothing there.
+  skills: read under a condition - .claude/skills/notes/SKILL.md
+    condition: GitHub's page lists .claude/skills/. VS Code's page lists only .github/skills/ for its Copilot harness, so it depends on where Copilot runs.
+  commands: nothing there
+    limit: VS Code reads prompt files in .github/prompts/ only in its Local harness, which its page calls deprecated. This version of the harness writes nothing there.
+  guards: read under a condition - .claude/settings.json
+    condition: True for Copilot CLI only. The cloud agent does not read .claude/settings.json.
+    limit: The cloud agent reads hooks only from .github/hooks/, and this version of the harness writes none there.
+  deny list: no place for it is documented
+    limit: The pages read name no deny list in the repository for this tool. The deny list in .claude/settings.json is not carried over.
+  named as a target of this harness: no
+  documentation read: 2026-12-23 (1.0.129), https://docs.github.com/en/copilot/reference/custom-instructions-support
+
+Gemini CLI: Not set up - no instruction file that it reads
+
+Devin (Windsurf): Partly set up - guards run only under a condition; 5 limits
+  also: 2 parts with files of its own, not checked
+  also: 1 part with nothing in the tool's own place
+  also: 1 part read only under a condition
+  instructions: read as it is - AGENTS.md, CLAUDE.md
+  rules: files of its own, not checked - .cursor/rules/api.mdc, .cursor/rules/testing.mdc
+    limit: Devin's page says it does not import this part of a Claude Code setup. It has a place of its own, and this version of the harness writes nothing there for it.
+  agents: files of its own, not checked - .agents/agents/dev.md
+    limit: Devin's page says it does not import this part of a Claude Code setup. It has a place of its own, and this version of the harness writes nothing there for it.
+  skills: read under a condition - .claude/skills/notes/SKILL.md
+    condition: True while Devin's import from Claude Code is on. It is on by default, and a user's own settings can turn it off.
+  commands: no place for it is documented
+    limit: Devin's page says it does not import slash commands. The commands in .claude/commands/ are not available.
+  guards: read under a condition - .claude/settings.json
+    condition: True while Devin's import from Claude Code is on. It is on by default, and a user's own settings can turn it off.
+    limit: Devin has a hook file of its own, and this version of the harness writes none. It can run the hooks in .claude/settings.json instead; whether each guard understands Devin's input has not been checked.
+  deny list: nothing there
+    limit: Devin's page says it does not import this part of a Claude Code setup. It has a place of its own, and this version of the harness writes nothing there for it.
+  named as a target of this harness: no
+  documentation read: 2026-12-23 (3000.18.2), https://docs.devin.ai/cli/extensibility/rules

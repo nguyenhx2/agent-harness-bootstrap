@@ -1,15 +1,20 @@
 // Globals shared by more than one part of the window (ADR 0002). A page reads and writes only
 // its own `<Page>State` global (in its own file); these are the few that are truly shared.
 
+import { Theme } from "common/theme.slint";
 import { ToastView } from "common/toast.slint";
 
 // Which page is on screen. Order: Harness 0, Assess 1, Plan 2, Maps 3, Activity 4,
-// Operations 5, Skills 6, Settings 7, About 8 (hv_core::view::PageId).
+// Operations 5, Skills 6, Settings 7, About 8, Compare 9, Tools 10 (hv_core::view::PageId).
 export global Nav {
     in-out property <int> page: 1;
     // Plan is listed only when the repository has docs/tasks/master-plan.md.
     in property <bool> has-plan;
+    // The page shows the open folder; the others are the app's own (PageId::of_folder).
+    out property <bool> of-folder: (page >= 0 && page <= 5) || page == 10;
     callback navigate(int);
+    // Counts "Menu" in a window under 640 px: a change opens the navigation over the page.
+    in-out property <int> menus;
 }
 
 // The window's width, for a part that changes its arrangement with it. A part cannot read its
@@ -17,6 +22,12 @@ export global Nav {
 export global WindowSize {
     in-out property <length> width: 1280px;
     in-out property <length> height: 800px;
+    // The room around every page, so a title stands at the same place on each.
+    out property <length> page-pad: width < Theme.narrow-below ? Theme.space-3 : Theme.space-4;
+    // Two columns of cards on a page of forms (Settings, About).
+    out property <bool> two-columns: width >= Theme.two-columns-from;
+    // Too narrow for a description beside its control.
+    out property <bool> stacked: width < 760px;
 }
 
 // The product as people see it named, in one place (hv_core::APP_NAME is the same word for Rust).
@@ -27,14 +38,13 @@ export global Product {
     out property <string> title: "Harness View";
 }
 
-// The open repository, shown in the title row of every page.
+// The open repository.
 export global Repo {
     in property <bool> open;
     in property <string> name;
     in property <string> root;
     // Set while a repository is being opened.
     in property <bool> busy;
-    callback reload();
 }
 
 // The node selected on the Harness page; the detail pane (B1) and the Assess page's "show the
@@ -53,6 +63,8 @@ export global Dialogs {
 export global Toasts {
     in property <[ToastView]> list;
     callback dismiss(int);
+    // Its first button.
+    callback act(int);
 }
 
 // The data folder of a portable copy (hv_core::paths::data_problem): why nothing can be saved,
@@ -61,9 +73,13 @@ export global DataFolder {
     in property <string> problem;
 }
 
-export global StatusBarState {
+// A newer version of the app, marked where the navigation leads to it (hv_core::view::about).
+export global UpdateNews {
+    // "" for none, else available, downloading, installing or restart (one is installed and waits).
+    in property <string> state;
     in property <string> version;
-    in property <int> errors;
-    in property <string> update-state;
-    in property <string> update-version;
+    out property <string> mark: state == "available" ? @tr("Update") : state == "downloading" ? @tr("Downloading")
+        : state == "installing" ? @tr("Installing") : state == "restart" ? @tr("Restart") : "";
+    // Nothing to get any more: marked in another shape and colour than a newer version.
+    out property <bool> ready: state == "restart";
 }

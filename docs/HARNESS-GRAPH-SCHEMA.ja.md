@@ -27,7 +27,7 @@ flowchart LR
   `cargo test` がバイト単位で比較します。
 - **読むもの**: Harness View ビューア (Harness ページのグラフ) です。生成されたハーネスのエージェント、
   フック、コマンドはこのファイルを読みません。そのため Harness View がないマシンでも必要なものは失われません。
-  エージェントは元のファイル (`AGENTS.md`、席のフロントマター、`.claude/settings.json`) を読み、
+  エージェントは元のファイル (`AGENTS.md`、エージェントのフロントマター、`.claude/settings.json`) を読み、
   解決しないリンクは `harness-check.py` が報告します。
 - **契約**: 読むものは未知の追加キーを許容し、書くものは下記の保証をすべて守ります。
 
@@ -99,13 +99,13 @@ flowchart TD
 - `rule`: `scoped` (bool - `paths:` フロントマターがあるか)、`paths`? (先頭のグロブ、最大 8 個、値は
   引用符なし - フロントマターの単一または二重引用符は外します)、`description`?
 - `review`: `description`? のみで、なければ `meta` も付きません。`.claude/review/` にあるチェックリストで
-  (2.0.0 から)、レビュー席が差分の前に開きます。目印付きの `rule` ではなく独立した種類にしたのは、どの
+  (2.0.0 から)、レビュー担当が差分の前に開きます。目印付きの `rule` ではなく独立した種類にしたのは、どの
   セッションにも読み込まれないからです。無条件のルールを合計したり、そこから `gates` を引いたりする利用側が、
   誤って数えてしまいます
 - `command`: `description`? のみ (エージェントと同じ規則)
-- `hook`: `registered` (bool - settings.json、または席自身のフロントマターの `hooks:` が登録しているか)、
+- `hook`: `registered` (bool - settings.json、またはエージェント自身のフロントマターの `hooks:` が登録しているか)、
   `event`? と `matcher`? (最初の登録。settings.json が先)、`events`? (登録が複数あるときの、すべての
-  `"<Event> <matcher>"`)、`scope`? (settings.json が登録していないとき、登録している席。その席が動いている間
+  `"<Event> <matcher>"`)、`scope`? (settings.json が登録していないとき、登録しているエージェント。そのエージェントが動いている間
   だけ発火します)、`blocking`? (登録のどれかが `PreToolUse` または `PermissionRequest` - ツール呼び出しを
   止められるイベント - のとき true)、`library`? (フックが未登録で、登録済みのフックが共有の `_lib.sh` の
   ように読み込んでいるとき true。無効化されたフックではなく補助ファイルです)
@@ -117,7 +117,7 @@ flowchart TD
 - `module`: `files` (整数) と `owner` (code-graph.json のエージェント名。担当なしは `"-"`) の両方
 - `skill`: `description`? (フロントマターの `description:`。エージェントと同じ規則)。スキルが自前の `agents/` または
   `scripts/` ディレクトリを持つときは `own_agents`? (整数) と `own_scripts`? (整数)。これらのファイルはスキル
-  内部のものなので、ハーネスのノードとしては意図的に出力しません。ロースターの席ではないからです。
+  内部のものなので、ハーネスのノードとしては意図的に出力しません。ロースターのエージェントではないからです。
 - `instruction`: `tools` (そのファイルを読むツール)、`source` (それが文書化されている場所)、
   `verified` (bool - 出典があるか)、`note`?。`tiers`? (「変更ごとにどれだけの手順を踏むか」の表。それを記して
   いる指示ファイルから読み取ります) と `edit`? (ビューアが書き込めるもの) は `meta` と並びます。対象は出典付きの
@@ -136,7 +136,7 @@ flowchart TD
   スクリプトにはノードを作りません。`runs` エッジは意図的に宙に浮かせたままにし、HTML ビューアは存在しない
   終点を灰色の「(missing)」スタブとして描くので、壊れた参照を見つけられます。
 - **スキル**: `.claude/skills/<slug>/SKILL.md` はすべてノードになります。エッジが付くのは導入済みのスキル
-  だけです。席が宣言しているのに導入されていないスキルは、席のファイルを直接読む `harness-view assess` が
+  だけです。エージェントが宣言しているのに導入されていないスキルは、エージェントのファイルを直接読む `harness-view assess` が
   報告します (`skill-wire-missing`)。
 - **タスク**: `docs/tasks/**` の下の `TASK-*.md` と、タスクボード (`.agent-base/tasks/`、または settings.json の
   `env.TASK_BOARD_DIR`) の下のものはすべてノードです。ファイルのない `TASKS.md` の行は `file` なしのノードに
@@ -162,7 +162,7 @@ flowchart TD
 
 文章中の辞書的な単語 1 つは、決して参照に数えません。この規則は要です。実在するハーネスでは、5 つの
 エージェントが「performance budgets」という文面に「performance」という単語を含んでいますが、その名前のスキルは
-どの席にも配線されていません。単語で照合すれば 5 本の存在しない配線を作ってしまいます。パスがハーネスの
+どのエージェントにも配線されていません。単語で照合すれば 5 本の存在しない配線を作ってしまいます。パスがハーネスの
 パスとして扱われるのは、そのディレクトリが `.claude/` の直後にある、または単語の先頭にあるときだけなので、
 `.cursor/rules/x.md` やスキル内部の `scripts/` フォルダは何にも解決されません。素の名前は 1 種類にだけ解決され、
 エージェントが先、次にスキル、次にフック (スパンの中ならその次にルール) です。コマンドは `/name` かパスでのみ
@@ -196,27 +196,27 @@ flowchart TD
 | エッジの種類 | 意味 | 典型的な向き |
 |---|---|---|
 | `gates` | 無条件のルールがエージェントを縛る | rule -> agent |
-| `triggers` | settings.json、または席自身のフロントマターがフックを登録する | settings -> hook, agent -> hook |
+| `triggers` | settings.json、またはエージェント自身のフロントマターがフックを登録する | settings -> hook, agent -> hook |
 | `enforces` | フックが自分の強制するルールを名指しする | hook -> rule |
-| `reviews` | レビュー席がマージリクエストのゲートを担う。スキャフォルダのレビュアー名、`checker`、`editor`、または `reviewer`、`-checker`、`auditor`、`critic`、`verifier` で終わる名前 | agent -> gate:merge-request |
+| `reviews` | レビュー担当がマージリクエストのゲートを担う。スキャフォルダのレビュアー名、`checker`、`editor`、または `reviewer`、`-checker`、`auditor`、`critic`、`verifier` で終わる名前 | agent -> gate:merge-request |
 | `escalates` | ゲートが判断を人に渡す | gate:merge-request -> human |
 | `invokes` | 人がスラッシュコマンドを実行する、またはファイルがそれを指す | human -> command, any -> command |
 | `runs` | ファイルがスクリプトを実行する。コマンドからは、参照している `.claude/scripts/<name>.py` のすべてが、ファイルがなくても数えられる | any -> script |
-| `spawns` | ある席が別の席を起動できる。`Agent(a, b)` が名指しする席だけ。`orchestrator` または素の `Agent`/`Task` の許可なら、ほかのすべての席 | agent -> agent |
+| `spawns` | あるエージェントが別のエージェントを起動できる。`Agent(a, b)` が名指しするエージェントだけ。`orchestrator` または素の `Agent`/`Task` の許可なら、ほかのすべてのエージェント | agent -> agent |
 | `owns` | 開発エージェントがコードモジュールを担当する、またはタスクを担当する (その `owner:` フロントマター) | agent -> module, agent -> task |
 | `references` | モジュールがモジュールを import する、またはタスクがモジュールを挙げる | module -> module, task -> module |
 | `uses` | ファイルが使うスキルを名指しする | agent, command, rule, skill, instruction -> skill |
-| `cites` | ファイルがルール、またはレビューチェックリストを指す (席からなら、その席が読む) | any -> rule, any -> review |
-| `briefs` | 指示ファイルが席を名指しする | instruction -> agent |
+| `cites` | ファイルがルール、またはレビューチェックリストを指す (エージェントからなら、そのエージェントが読む) | any -> rule, any -> review |
+| `briefs` | 指示ファイルがエージェントを名指しする | instruction -> agent |
 | `imports` | 指示ファイルが別の指示ファイルを `@` で読み込む | instruction -> instruction |
-| `routes` | 経路の段の行が、それを担う席を名指しする | instruction -> agent |
-| `delegates` | ファイルが席に仕事を渡す (コマンドが起動する、エージェントが引き継ぐ) | command, agent, skill -> agent |
+| `routes` | 経路の段の行が、それを担うエージェントを名指しする | instruction -> agent |
+| `delegates` | ファイルがエージェントに仕事を渡す (コマンドが起動する、エージェントが引き継ぐ) | command, agent, skill -> agent |
 | `sources` | フックが共有の補助ファイルを読み込む | hook -> hook |
 | `refers` | それ以外の名前付きの参照 | hook -> any, rule -> agent, review -> agent |
 
 ## 評価
 
-`harness-view assess --json` (と `GET /assess`) はこのグラフを採点するもので、グラフとは別の文書です。ルール id
+`harness-view assess --json` はこのグラフを採点するもので、グラフとは別の文書です。ルール id
 つきの指摘、根拠 (`file:line`)、修正案、ルールを価値の高い順に並べた作業リスト、2 回の評価を比べる `since`
 ブロックが入っています。形は `tools/harness-view/SCHEMA.ja.md` の「評価」に、各ルールは
 `tools/harness-view/RUBRIC.ja.md` にあります。

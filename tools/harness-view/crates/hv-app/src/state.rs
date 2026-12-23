@@ -1,9 +1,11 @@
 //! What the UI thread keeps between updates: the `VecModel`s each page's lists live in (set on
 //! the page's global once and then updated in place), and the generation each part last applied.
 
-use crate::{AssessChange, AssessCategory, AssessFinding, AssessFix, AssessRule};
+use crate::{TabItem, AssessCategory, AssessFix, AssessRule, AssessTool};
+use crate::table::Table;
 use slint::{Model, VecModel};
-use std::cell::RefCell;
+use hv_core::view::tabs::TabId;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -44,9 +46,10 @@ impl<T: Clone + PartialEq + 'static> Rows<T> {
 pub struct AssessRows {
     pub categories: Rows<AssessCategory>,
     pub fix_first: Rows<AssessFix>,
-    pub findings: Rows<AssessFinding>,
-    pub changes: Rows<AssessChange>,
+    pub findings: Table,
+    pub changes: Table,
     pub rubric: Rows<AssessRule>,
+    pub tools: Rows<AssessTool>,
     pub not_measured: Rows<slint::SharedString>,
 }
 
@@ -66,6 +69,9 @@ pub struct UiState {
     pub assess: AssessRows,
     pub settings: SettingsRows,
     pub recent: Rows<slint::SharedString>,
+    pub tabs: Rows<TabItem>,
+    /// The lines of the menu on screen.
+    pub menu: Rows<crate::MenuRow>,
     /// The generation each part last applied, by part name: an older view is dropped.
     pub applied: HashMap<&'static str, u64>,
 }
@@ -83,7 +89,19 @@ impl UiState {
 }
 
 thread_local! {
+    /// The tab whose views the window shows. Apart from `UI_STATE`, which is borrowed while views
+    /// are applied: a callback may ask at any moment.
+    static SHOWN: Cell<Option<TabId>> = const { Cell::new(None) };
     pub static UI_STATE: RefCell<UiState> = RefCell::new(UiState::default());
+}
+
+/// The tab on screen, `None` with no folder open.
+pub fn shown() -> Option<TabId> {
+    SHOWN.get()
+}
+
+pub fn set_shown(tab: Option<TabId>) {
+    SHOWN.set(tab);
 }
 
 pub fn with<R>(f: impl FnOnce(&mut UiState) -> R) -> R {

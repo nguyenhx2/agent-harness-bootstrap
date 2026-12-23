@@ -80,7 +80,7 @@
   <text x="1105" y="228" font-size="10.5" fill="#7C8AA6" text-anchor="middle">Each module has a routing row.</text>
   <text x="1105" y="245" font-size="10.5" fill="#7C8AA6" text-anchor="middle">Scoped rules match files.</text>
   <text x="1105" y="262" font-size="10.5" fill="#7C8AA6" text-anchor="middle">Every skill is wired in.</text>
-  <text x="1105" y="296" font-size="10" fill="#3FA9A0" text-anchor="middle">harness-view checks the wiring</text>
+  <text x="1105" y="296" font-size="10" fill="#3FA9A0" text-anchor="middle">Harness View checks the wiring</text>
   <text x="1105" y="311" font-size="10" fill="#3FA9A0" text-anchor="middle">and reports gaps.</text>
 
   <line x1="40" y1="372" x2="1260" y2="372" stroke="#26324F" stroke-width="1"/>

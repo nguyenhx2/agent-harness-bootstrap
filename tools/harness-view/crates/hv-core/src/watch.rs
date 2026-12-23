@@ -11,7 +11,9 @@
 //!     it is set, else `.agent-base/tasks`;
 //!   - the instruction files of `instruction::FILES`: `AGENTS.md`, `CLAUDE.md`
 //!     and `GEMINI.md` at the root, their per-folder copies anywhere below it,
-//!     and the rule directories (`.cursor/rules`, `.kiro/steering`, ...).
+//!     and the rule directories (`.cursor/rules`, `.kiro/steering`, ...);
+//!   - the files of other AI tools that `tools::detect` reads (`.codex/hooks.json`,
+//!     `.agents/skills/`, ...), as the table of tools lists them.
 //!
 //! It used to watch `.claude/`, `docs/` and `.agent-base/` only, ignore all of
 //! `.claude/state/`, register only the directories that existed at start, and
@@ -37,7 +39,7 @@
 //! monorepo), folders beyond the cap are seen at the next rebuild instead.
 //! Event-driven incremental caching is a separate item.
 
-use crate::{instruction, scan};
+use crate::{instruction, scan, tools};
 
 /// The app's watcher: reports changed inputs instead of rebuilding the graph file.
 pub mod watcher;
@@ -58,7 +60,7 @@ const NEST_WATCH_MAX: usize = 4096;
 
 /// The CLI entry point: rebuild until interrupted.
 pub fn watch(root: PathBuf) -> Result<(), String> {
-    println!("harness-view: watching {} (Ctrl+C to stop)", root.display());
+    println!("harness-view: watching {} (Ctrl+C to stop)", crate::paths::shown(&root));
     run(
         &root,
         |r| match r {
@@ -214,6 +216,9 @@ pub fn is_input(root: &Path, path: &Path, board: Option<&str>) -> bool {
             return true;
         }
     }
+    if tools::is_input(&rel) {
+        return true;
+    }
     // AGENTS.md / CLAUDE.md / GEMINI.md, at the root or in a project folder -
     // not inside tool state (a dot-directory) and not in vendored trees.
     // The folders are the ones the scanner's nested search reads.
@@ -249,13 +254,14 @@ fn resync(
     // The root, flat: top-level instruction files, and the creation of docs/,
     // .cursor/ and the like.
     want.insert(root.to_path_buf(), false);
-    for d in input_dirs(board.as_deref()) {
+    let whole = input_dirs(board.as_deref()).into_iter().map(|d| (d, true));
+    for (d, recursive) in whole.chain(tools::watch_dirs()) {
         let mut p = root.to_path_buf();
         for part in d.split('/') {
             p.push(part);
         }
         if p.is_dir() {
-            want.insert(p, true);
+            *want.entry(p).or_default() |= recursive;
             continue;
         }
         // Not there yet: watch the nearest ancestor that is, flat, to see it made.
@@ -295,7 +301,7 @@ fn resync(
             continue;
         }
         let mode = if rec { RecursiveMode::Recursive } else { RecursiveMode::NonRecursive };
-        watcher.watch(&p, mode).map_err(|e| format!("watch {}: {e}", p.display()))?;
+        watcher.watch(&p, mode).map_err(|e| format!("watch {}: {e}", crate::paths::shown(&p)))?;
         registered.insert(p.clone(), rec);
         added.push(p);
     }

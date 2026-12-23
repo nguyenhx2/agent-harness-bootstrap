@@ -59,6 +59,7 @@ EXCLUDED = {
     "claude/hooks/registration.posix.json": "registration reference for hand wiring and the wiki",
     "claude/hooks/registration.windows.json": "registration reference for hand wiring and the wiki",
     "references/models-and-tools.json": "seed data compiled into harness-view, not a harness file",
+    "tools.json": "what each AI tool reads: for port.py and Harness View, never copied to a repository",
     "root/module-CLAUDE.md": "rendered once per module by scaffold.py from vars.json `modules`",
 }
 

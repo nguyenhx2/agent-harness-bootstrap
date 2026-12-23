@@ -43,13 +43,16 @@ pub struct State {
     pub centre: String,
     pub arrangement: Arrangement,
     pub metrics: Metrics,
+    /// Where the graph was left, for when its folder comes back on screen.
+    pub look: super::Canvas,
     cache: Mutex<Cache>,
 }
 
 type Stamp = Option<(u64, SystemTime)>;
 /// What a layout was made under: root, generation, source, file stamp, opened folders,
-/// arrangement, line style, middle of the mind map and font metrics (as bits).
-type LayoutKey = (PathBuf, u64, Source, Stamp, Vec<String>, (Arrangement, LineStyle, String), [u32; 4]);
+/// arrangement, line style, middle of the mind map, font metrics (as bits) and the UI language,
+/// whose words the lines hold.
+type LayoutKey = (PathBuf, u64, Source, Stamp, Vec<String>, (Arrangement, LineStyle, String), [u32; 4], &'static str);
 
 #[derive(Debug, Default)]
 struct Cache {
@@ -150,11 +153,11 @@ pub fn notice(source: Source, state: &FileState, has_script: bool) -> (String, S
             };
             let text = match (source.script(), has_script) {
                 (Some(script), false) => trf(
-                    "This repository has neither {0} nor {1}, the script that builds it. Update the harness with Harness Bootstrap, then run the command below from the repository root.",
+                    "This folder has neither {0} nor {1}, the script that builds it. Update the harness with Harness Bootstrap, then run the command below in this folder.",
                     &[&file, &script],
                 ),
                 _ => trf(
-                    "This repository has no {}. Run the command below from the repository root; the map appears here as soon as the file exists.",
+                    "This folder has no {}. Run the command below in this folder; the map appears here as soon as the file exists.",
                     &[&file],
                 ),
             };
@@ -179,7 +182,10 @@ pub fn notice(source: Source, state: &FileState, has_script: bool) -> (String, S
 /// Lay out `input` from `source`, folded when it is large.
 pub fn prepare(input: &GraphInput, expanded: &BTreeSet<String>, how: How, m: &Metrics) -> Prepared {
     let clustered = input.nodes.len() > CLUSTER_ABOVE;
-    let drawn = if clustered { layout::cluster(input, expanded).input } else { input.clone() };
+    let mut drawn = if clustered { layout::cluster(input, expanded).input } else { input.clone() };
+    for e in drawn.edges.iter_mut() {
+        e.word = super::harness::edge_label(&e.kind);
+    }
     let layout = layout::layout(&drawn, how, m, &BTreeMap::new());
     Prepared { input: drawn, layout, clustered, file_nodes: input.nodes.len(), file_edges: input.edges.len() }
 }
@@ -193,6 +199,7 @@ pub struct Look<'a> {
     pub how: How<'a>,
     pub selected: &'a str,
     pub viewport: layout::Viewport,
+    pub metrics: Metrics,
     pub root: &'a std::path::Path,
 }
 
@@ -214,7 +221,13 @@ pub fn render(p: &Prepared, look: &Look) -> View {
         (None, 1.0)
     };
     let scene = if usable {
-        layout::scene(&p.input, spread.as_ref().unwrap_or(&p.layout), selected, "", &BTreeSet::new(), &look.viewport, &[])
+        let draw = layout::Draw { selected, viewport: look.viewport, metrics: look.metrics, ..layout::Draw::default() };
+        let mut sc = layout::scene(&p.input, spread.as_ref().unwrap_or(&p.layout), &draw);
+        // A folded card is a folder here, not a kind.
+        for n in sc.nodes.iter_mut().filter(|n| n.kind == "cluster") {
+            n.icon.clone_from(&n.kind);
+        }
+        sc
     } else {
         Scene::default()
     };
@@ -258,6 +271,11 @@ pub fn render(p: &Prepared, look: &Look) -> View {
 }
 
 impl State {
+    /// Forget what was read and laid out; it is made again when shown.
+    pub fn shed(&mut self) {
+        *self.cache.get_mut().unwrap_or_else(|e| e.into_inner()) = Cache::default();
+    }
+
     fn loads(&self, snap: &Snapshot) -> Vec<(Source, Loaded, Stamp)> {
         let mut c = self.cache.lock().unwrap_or_else(|e| e.into_inner());
         let mut out = Vec::new();
@@ -287,7 +305,7 @@ impl State {
 
     /// How the graph is drawn: the line style is the one saved for every graph.
     fn how<'a>(&'a self, env: &Env) -> How<'a> {
-        How { arrangement: self.arrangement, lines: LineStyle::parse(&env.config.graph_lines), centre: &self.centre }
+        How { arrangement: self.arrangement, lines: LineStyle::parse(&env.config.graph_lines), centre: &self.centre, rows: 0 }
     }
 
     fn prepared(&self, snap: &Snapshot, loads: &[(Source, Loaded, Stamp)], source: Source, how: How) -> Prepared {
@@ -300,6 +318,7 @@ impl State {
             self.expanded.iter().cloned().collect::<Vec<_>>(),
             (how.arrangement, how.lines, if how.arrangement == Arrangement::MindMap { how.centre.to_string() } else { String::new() }),
             [self.metrics.cell.to_bits(), self.metrics.upper.to_bits(), self.metrics.wide.to_bits(), self.metrics.node_height.to_bits()],
+            crate::i18n::current(),
         );
         let mut c = self.cache.lock().unwrap_or_else(|e| e.into_inner());
         if c.layout_key.as_ref() == Some(&key) {
@@ -384,6 +403,7 @@ impl PageView for Page {
                 how: state.how(env),
                 selected: &state.selected,
                 viewport: env.viewport,
+                metrics: state.metrics,
                 root: &snap.root,
             },
         );
@@ -396,7 +416,7 @@ impl PageView for Page {
             Placeholder::Loading => View { status: Status::Loading, ..View::default() },
             Placeholder::NoRepository => View {
                 status: Status::Empty,
-                message: tr("Open a repository to see its code and docs maps."),
+                message: tr("Open a folder to see its code and docs maps."),
                 ..View::default()
             },
             Placeholder::Failed(why) => View { status: Status::Error, message: why, ..View::default() },
@@ -456,6 +476,7 @@ fn preset(source: Source, file: serde_json::Value, state: FileState, expanded: &
             how: How::default(),
             selected: "",
             viewport: layout::Viewport::default(),
+            metrics: Metrics::default(),
             root: std::path::Path::new("/home/user/work/example-repo"),
         },
     )

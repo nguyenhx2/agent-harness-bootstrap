@@ -14,12 +14,13 @@
 
 use super::{Env, PageView, Placeholder};
 use crate::config::{Config, RepoPrefs};
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use crate::layout::{
     self, Arrangement, CLUSTER_PREFIX, Dir, GraphInput, How, InEdge, InNode, LABEL_MAX_COLS, Layout, LineStyle, LiveMark, Metrics,
-    Scene,
+    Scene, text_width,
 };
-use crate::model::{Graph, NodeKind};
+use super::tree::{self, Folds, Leaf, TreeRow};
+use crate::model::{EdgeType, Graph, NodeKind};
 use crate::snapshot::Snapshot;
 use crate::{paths, store};
 use serde_json::Value;
@@ -39,10 +40,20 @@ pub enum Msg {
     SetArrangement(String),
     /// A `LineStyle` by name (saved for every graph).
     SetLines(String),
+    /// Every line at once, or only those of the node pointed at (saved for every graph).
+    AllLines(bool),
+    /// Fold the kinds of one column (`ColumnHead::col`), or open them (saved per repository).
+    FoldColumn(u32, bool),
     /// Fold every kind into one card with a count, or open them all (saved per repository).
     FoldAll(bool),
-    /// The plain list instead of the canvas.
+    /// The list instead of the canvas.
     ShowList(bool),
+    /// Group the list by "folder" or by "kind" (saved for every repository).
+    GroupList(String),
+    /// Open or close a group of the list by its `TreeRow::key` (saved per repository).
+    OpenGroup(String, bool),
+    /// The window is too narrow for three columns of a graph: the list is what opens.
+    Narrow(bool),
     /// The font as the page measured it.
     Metrics(Metrics),
     /// A node was dragged: its new centre in layout coordinates (kept per repository).
@@ -60,12 +71,16 @@ pub struct State {
     /// Kinds shown although the preferences hide them, because a node of theirs was asked for
     /// (a finding's "Show in the harness"). Not saved.
     pub revealed: BTreeSet<String>,
-    pub list: bool,
+    /// The plain list or the graph, once the user chose; until then the list in a narrow window.
+    pub list: Option<bool>,
+    pub narrow: bool,
     /// The last node selected: the middle of a mind map, which stays when the selection goes.
     pub centre: String,
     pub metrics: Metrics,
     /// The page has sent its font: until then no position is worth keeping.
     measured: bool,
+    /// How the page was left, for when its folder comes back on screen.
+    pub look: super::HarnessLook,
     cache: Mutex<Cache>,
 }
 
@@ -88,6 +103,8 @@ type Pins = BTreeMap<String, (f32, f32)>;
 #[derive(Debug, Clone, PartialEq)]
 struct Key {
     generation: u64,
+    /// The layout holds words of the UI language.
+    lang: &'static str,
     root: PathBuf,
     arrangement: Arrangement,
     lines: LineStyle,
@@ -96,6 +113,7 @@ struct Key {
     folded: Vec<String>,
     metrics: [u32; 4],
     pinned_version: u64,
+    rows: usize,
 }
 
 /// A layout ready to draw.
@@ -106,6 +124,8 @@ pub struct Prepared {
     /// What is drawn: `all` with the folded kinds as one card each.
     pub input: GraphInput,
     pub layout: Layout,
+    /// The ids of the nodes dragged in this arrangement.
+    pub moved: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -152,14 +172,25 @@ pub struct View {
     pub legend: Vec<LegendRow>,
     pub arrangement: Arrangement,
     pub lines: LineStyle,
+    /// Only the lines of the node pointed at or selected are drawn.
+    pub quiet: bool,
+    /// Links of the drawn graph, drawn now or not.
+    pub links: usize,
+    /// The headings of an Organized picture, left to right; none in any other.
+    pub columns: Vec<ColumnHead>,
+    /// The box of the selected node as drawn (x, y, width, height), all 0 for none.
+    pub selected_box: [f32; 4],
     /// Some kind is folded, and some kind of two nodes or more is not.
     pub can_expand: bool,
     pub can_collapse: bool,
     /// The nodes the filter leaves, inside a folded card or not.
     pub shown_nodes: usize,
     pub list_mode: bool,
-    /// Every shown node, for the plain list; filled only in list mode.
-    pub list: Vec<ListRow>,
+    /// The rows of the list, grouped by folder or by kind; filled only in list mode.
+    pub list: Vec<TreeRow>,
+    /// Grouped by kind, not by folder.
+    pub list_by_kind: bool,
+    pub list_columns: ListColumns,
     pub search: String,
     /// The first `MAX_MATCHES` search results.
     pub matches: Vec<ListRow>,
@@ -177,6 +208,78 @@ pub struct View {
     pub diagnostics: Vec<String>,
 }
 
+/// How wide the columns of the list are, in units of the node font at zoom 1 (`NODE_FONT_PX`): the
+/// longest name with its indent, kind and badge on any row.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct ListColumns {
+    pub name: f32,
+    /// How deep the row with the longest name is.
+    pub depth: usize,
+    pub kind: f32,
+    pub state: f32,
+}
+
+/// One level of the tree, in the same units: `ui/parts/filetree.slint` draws 16 px at a font of 14.
+const LEVEL: f32 = 14.0;
+
+fn list_columns(rows: &[TreeRow], m: &Metrics) -> ListColumns {
+    let mut c = ListColumns::default();
+    for r in rows {
+        // The gap before the note, in a font a little smaller than the name's.
+        let note = if r.note.is_empty() { 0.0 } else { 8.0 + text_width(&r.note, m) };
+        let number = if r.folder { 8.0 + text_width(&r.count.to_string(), m) } else { 0.0 };
+        let w = text_width(&r.name, m) + note + number;
+        if w + LEVEL * r.depth as f32 > c.name + LEVEL * c.depth as f32 {
+            (c.name, c.depth) = (w, r.depth);
+        }
+        if !r.folder {
+            c.kind = c.kind.max(text_width(&r.kind_label, m));
+            c.state = c.state.max(text_width(&r.badge, m));
+        }
+    }
+    c
+}
+
+/// The nodes the filter leaves, as the list reads them.
+fn leaves(all: &GraphInput, model: &Graph) -> Vec<Leaf> {
+    let file: BTreeMap<&str, &str> = model.nodes.iter().filter_map(|n| Some((n.id.as_str(), n.file.as_deref()?))).collect();
+    let ends: BTreeSet<(usize, usize)> = all.edges.iter().map(|e| (e.from, e.to)).collect();
+    let mut links = vec![(0, 0); all.nodes.len()];
+    for (from, to) in ends {
+        links[from].1 += 1;
+        links[to].0 += 1;
+    }
+    let leaf = |(n, links): (&InNode, (usize, usize))| Leaf {
+        id: n.id.clone(),
+        path: file.get(n.id.as_str()).map(|f| f.to_string()),
+        label: if n.full.is_empty() { n.label.clone() } else { n.full.clone() },
+        kind: n.kind.clone(),
+        kind_label: kind_label(&n.kind),
+        badge: n.badge.clone(),
+        tone: n.tone.clone(),
+        disabled: n.disabled,
+        order: n.fixed_order.then(|| n.order.clone()),
+        links,
+    };
+    all.nodes.iter().zip(links).map(leaf).collect()
+}
+
+/// The rows of the list of `leaves`.
+fn list_rows(leaves: &[Leaf], by_kind: bool, query: &str, folds: Folds, selected: &str) -> Vec<TreeRow> {
+    if !by_kind {
+        return tree::by_folder(leaves, query, folds, selected);
+    }
+    let mut kinds: Vec<&str> = LEGEND_ORDER.to_vec();
+    for l in leaves {
+        if !kinds.contains(&l.kind.as_str()) {
+            kinds.push(&l.kind);
+        }
+    }
+    kinds.sort_by_key(|k| flow_column(k));
+    let kinds: Vec<(String, String)> = kinds.into_iter().map(|k| (k.to_string(), kind_label(k))).collect();
+    tree::by_kind(leaves, &kinds, query, folds, selected)
+}
+
 pub struct Page;
 
 /// Search results listed under the search box.
@@ -189,22 +292,128 @@ pub const LEGEND_ORDER: [&str; 15] = [
     "task", "doc", "state",
 ];
 
-/// The Flow column of a kind (1.x `FLOW_COL`): what constrains, what enforces, what a seat can
-/// reach for (skills, review checklists), the seats, the gate, the human, what they invoke, then
-/// scripts, modules and tasks.
+/// The column of a kind, left to right in the order the harness is read: who starts, what every
+/// session is told, what it can be asked to do, who does it, what they reach for, what checks them,
+/// then the code and the work items.
 pub fn flow_column(kind: &str) -> u32 {
     match kind {
-        "instruction" => 0,
-        "rule" => 1,
-        "hook" | "settings" => 2,
-        "skill" | "review" => 3,
+        "human" | "gate" => 0,
+        "instruction" => 1,
+        "rule" | "review" => 2,
+        "command" => 3,
         "agent" => 4,
-        "gate" => 5,
-        "human" => 6,
-        "command" => 7,
-        "script" | "module" => 8,
+        "skill" => 5,
+        "hook" | "settings" => 6,
+        "script" => 7,
+        "module" => 8,
         _ => 9,
     }
+}
+
+/// The heading of column `col`, which shows the kinds in `kinds`.
+pub fn column_heading(col: u32, kinds: &[&str]) -> String {
+    match col {
+        0 => tr("You and the gate"),
+        1 => tr("Instructions"),
+        2 => tr("Rules"),
+        3 => tr("Commands"),
+        4 => tr("Agents"),
+        5 => tr("Skills"),
+        6 => tr("Hooks and settings"),
+        7 => tr("Scripts"),
+        8 => tr("Modules"),
+        // The rest have little in common: each by its name.
+        _ => kinds.iter().map(|k| if *k == "task" { tr("Tasks") } else { kind_label(k) }).collect::<Vec<_>>().join(", "),
+    }
+}
+
+/// The heading over one column of the Organized arrangement.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ColumnHead {
+    /// `flow_column` of its kinds.
+    pub col: u32,
+    /// The column's own span in layout units, and the one its heading may use: up to the middle of
+    /// the gap on each side.
+    pub x: f32,
+    pub w: f32,
+    pub left: f32,
+    pub right: f32,
+    /// The kinds it shows, the first one the kind whose icon it carries.
+    pub kinds: Vec<String>,
+    pub label: String,
+    /// Its nodes, inside a folded card or not.
+    pub count: usize,
+    /// Every kind that can fold is folded; `foldable` is false when none can.
+    pub folded: bool,
+    pub foldable: bool,
+    /// The pointed or selected node has a line to this heading, for every node under it.
+    pub lit: bool,
+    /// With a node selected, what that line says ("all 18: gates"), and which way it runs: "up" to
+    /// the heading, "down" from it, "" both ways.
+    pub fan: String,
+    pub way: &'static str,
+}
+
+/// The headings over `l`, the drawn layout of `p`, when `how` draws columns of kinds.
+fn column_heads(p: &Prepared, l: &Layout, how: How, folded: &BTreeSet<String>) -> Vec<ColumnHead> {
+    if how.arrangement != Arrangement::Organized {
+        return Vec::new();
+    }
+    let (closed, open) = folds(&p.all, folded);
+    let mut out: Vec<ColumnHead> = Vec::new();
+    for col in p.input.nodes.iter().filter_map(|n| n.column).collect::<BTreeSet<u32>>() {
+        // A node dragged out of its column does not move the heading.
+        let of = |all: bool| {
+            let at = p.input.nodes.iter().zip(&l.nodes).filter(move |(n, _)| n.column == Some(col) && (all || !p.moved.contains(&n.id)));
+            at.fold((f32::INFINITY, f32::NEG_INFINITY), |s, (_, b)| (s.0.min(b.x), s.1.max(b.x + b.w)))
+        };
+        let (x0, x1) = Some(of(false)).filter(|s| s.0.is_finite()).unwrap_or_else(|| of(true));
+        let count = p.all.nodes.iter().filter(|n| n.column == Some(col)).count();
+        let here = |k: &str| p.all.nodes.iter().any(|n| n.column == Some(col) && n.kind == k);
+        let mut kinds: Vec<&str> = LEGEND_ORDER.iter().copied().filter(|k| here(k)).collect();
+        for n in p.all.nodes.iter().filter(|n| n.column == Some(col)) {
+            if !kinds.contains(&n.kind.as_str()) {
+                kinds.push(&n.kind);
+            }
+        }
+        // "You and the gate" starts with you.
+        kinds.sort_by_key(|k| *k != "human");
+        let can = |set: &BTreeSet<String>| kinds.iter().any(|k| set.contains(*k));
+        out.push(ColumnHead {
+            col,
+            x: x0,
+            w: x1 - x0,
+            left: x0 - layout::MARGIN,
+            right: x1 + layout::MARGIN,
+            label: column_heading(col, &kinds),
+            count,
+            folded: can(&closed) && !can(&open),
+            foldable: can(&closed) || can(&open),
+            kinds: kinds.into_iter().map(String::from).collect(),
+            ..ColumnHead::default()
+        });
+    }
+    out.sort_by(|a, b| a.x.total_cmp(&b.x));
+    for k in 1..out.len() {
+        let mid = (out[k - 1].x + out[k - 1].w + out[k].x) / 2.0;
+        out[k - 1].right = mid;
+        out[k].left = mid;
+    }
+    out
+}
+
+/// The kinds drawn as one card: those the user folded, or, until they fold or open one, every kind
+/// that needs more than two lanes of `rows`.
+fn folded_kinds(p: &RepoPrefs, model: &Graph, rows: usize) -> BTreeSet<String> {
+    if let Some(chosen) = p.folds() {
+        return chosen.iter().cloned().collect();
+    }
+    let most = 2 * if rows == 0 { layout::MAX_ROWS } else { rows };
+    let mut count: BTreeMap<&str, usize> = BTreeMap::new();
+    for n in &model.nodes {
+        *count.entry(n.kind.as_str()).or_default() += 1;
+    }
+    count.into_iter().filter(|(_, c)| *c > most).map(|(k, _)| k.to_string()).collect()
 }
 
 /// The name of a kind in the UI language.
@@ -263,6 +472,43 @@ pub fn edge_label(edge: &str) -> String {
         "triggers" => tr("triggers"),
         "uses" => tr("uses"),
         other => other.to_string(),
+    }
+}
+
+/// What an edge says about its two ends. The scanner finds that a file names another item and gives
+/// the edge the verb that fits the two kinds, whether or not the one starts the other. So the verb is
+/// kept only where something else backs it, and the rest say what is known: `from` names `to`.
+///
+/// `backed`: the source may start the target (a `spawns` edge between the two), or the target is a
+/// helper that hooks load (`Backing`).
+pub fn edge_phrase(edge: &str, from_kind: &str, backed: bool) -> String {
+    let known = match edge {
+        "invokes" => from_kind == "human",
+        "delegates" => backed || from_kind == "command",
+        "sources" => backed,
+        _ => true,
+    };
+    if known { edge_label(edge) } else { tr("names") }
+}
+
+/// What backs the verb of an edge (`edge_phrase`), read from the whole graph once.
+pub struct Backing<'a> {
+    spawns: BTreeSet<(&'a str, &'a str)>,
+    helpers: BTreeSet<&'a str>,
+}
+
+impl<'a> Backing<'a> {
+    pub fn of(model: &'a Graph) -> Backing<'a> {
+        Backing {
+            spawns: model.edges.iter().filter(|e| e.ty == EdgeType::Spawns).map(|e| (e.from.as_str(), e.to.as_str())).collect(),
+            helpers: model.nodes.iter().filter(|n| meta_bool(&n.meta, "library")).map(|n| n.id.as_str()).collect(),
+        }
+    }
+
+    /// The word of the edge of type `edge` from `from`, a node of `from_kind`, to `to`.
+    pub fn word(&self, edge: &str, from: &str, from_kind: &str, to: &str) -> String {
+        let backed = if edge == "sources" { self.helpers.contains(to) } else { self.spawns.contains(&(from, to)) };
+        edge_phrase(edge, from_kind, backed)
     }
 }
 
@@ -427,12 +673,20 @@ pub fn input_from(v: &Value, model: &Graph, hidden: &BTreeSet<String>) -> GraphI
             disabled: n.disabled,
         });
     }
+    let backing = Backing::of(model);
     let mut edges = Vec::new();
     for e in v.get("edges").and_then(Value::as_array).into_iter().flatten() {
         let s = |k: &str| e.get(k).and_then(Value::as_str);
         let (Some(from), Some(to)) = (s("from"), s("to")) else { continue };
         let (Some(&a), Some(&b)) = (at.get(from), at.get(to)) else { continue };
-        edges.push(InEdge { from: a, to: b, kind: s("type").unwrap_or("").to_string(), off: nodes[a].disabled || nodes[b].disabled });
+        let kind = s("type").unwrap_or("");
+        edges.push(InEdge {
+            from: a,
+            to: b,
+            kind: kind.to_string(),
+            word: backing.word(kind, from, &nodes[a].kind, to),
+            off: nodes[a].disabled || nodes[b].disabled,
+        });
     }
     GraphInput { nodes, edges }
 }
@@ -475,7 +729,8 @@ pub fn prepare(
     let all = input_from(v, model, hidden);
     let input = fold(&all, folded);
     let layout = layout::layout(&input, how, metrics, pinned);
-    Prepared { all, input, layout }
+    let moved = input.nodes.iter().map(|n| &n.id).filter(|id| pinned.contains_key(*id)).cloned().collect();
+    Prepared { all, input, layout, moved }
 }
 
 /// What a view needs besides the layout.
@@ -488,7 +743,13 @@ pub struct Look<'a> {
     pub search: &'a str,
     pub hovered: &'a str,
     pub list: bool,
+    /// The list is grouped by kind, and which of its groups are closed or opened.
+    pub by_kind: bool,
+    pub folds: Folds<'a>,
     pub viewport: layout::Viewport,
+    pub metrics: Metrics,
+    /// `Config::graph_all_lines`.
+    pub all_lines: Option<bool>,
     pub live: &'a [LiveMark],
     /// Identifies the repository, for `fit_key`.
     pub root: &'a Path,
@@ -533,7 +794,21 @@ pub fn render(p: &Prepared, look: &Look) -> View {
     let selected = if p.input.find(look.selected).is_some() { look.selected } else { "" };
     // Organized is spread over the canvas; one too wide for it opens on whole columns.
     let (spread, r, widen) = layout::drawn(&p.input, &p.layout, look.how, &look.viewport);
-    let scene = layout::scene(&p.input, spread.as_ref().unwrap_or(&p.layout), selected, look.hovered, &hits, &look.viewport, look.live);
+    let quiet = layout::quiet(p.input.edges.len(), look.all_lines);
+    let drawn = spread.as_ref().unwrap_or(&p.layout);
+    let mut columns = column_heads(p, drawn, look.how, look.folded);
+    let nodes_of = |col: u32| p.input.nodes.iter().enumerate().filter(|(_, n)| n.column == Some(col)).map(|(i, _)| i).collect();
+    let spans: Vec<layout::Span> = columns.iter().map(|c| layout::Span { x: c.x, w: c.w, nodes: nodes_of(c.col) }).collect();
+    let draw = layout::Draw { selected, columns: &spans, hovered: look.hovered, hits, viewport: look.viewport, live: look.live, metrics: look.metrics, quiet };
+    let scene = layout::scene(&p.input, drawn, &draw);
+    for f in &scene.fans {
+        let c = &mut columns[f.column];
+        c.lit = true;
+        c.way = if f.out && f.back { "" } else if f.out { "up" } else { "down" };
+        if !selected.is_empty() {
+            c.fan = trf("all {0}: {1}", &[&f.count, &f.words]);
+        }
+    }
     let mut count: BTreeMap<&str, usize> = BTreeMap::new();
     for n in &look.model.nodes {
         *count.entry(n.kind.as_str()).or_default() += 1;
@@ -547,14 +822,10 @@ pub fn render(p: &Prepared, look: &Look) -> View {
             LegendRow { kind: k.to_string(), label: kind_label(k), count: c, shown: c > 0 && !look.hidden.contains(*k), present: c > 0 }
         })
         .collect();
+    let selected_box = p.input.find(selected).and_then(|i| drawn.nodes.get(i)).map_or([0.0; 4], |b| [b.x, b.y, b.w, b.h]);
     let hidden_nodes = look.model.nodes.iter().filter(|n| look.hidden.contains(n.kind.as_str())).count();
     let list = if look.list {
-        let mut idx: Vec<usize> = (0..p.all.nodes.len()).collect();
-        idx.sort_by(|&a, &b| {
-            let (na, nb) = (&p.all.nodes[a], &p.all.nodes[b]);
-            flow_column(&na.kind).cmp(&flow_column(&nb.kind)).then_with(|| na.order.cmp(&nb.order))
-        });
-        idx.into_iter().map(|i| row(i, selected)).collect()
+        list_rows(&leaves(&p.all, look.model), look.by_kind, look.search, look.folds, selected)
     } else {
         Vec::new()
     };
@@ -579,6 +850,7 @@ pub fn render(p: &Prepared, look: &Look) -> View {
     }
     let centre = if look.how.arrangement == Arrangement::MindMap { look.how.centre } else { "" };
     fit.push_str(&format!("|{r}|{widen}|{centre}|{}", look.arranged));
+    fit.push_str(&format!("|{}", look.how.rows));
     View {
         status: Status::Normal,
         message: String::new(),
@@ -586,10 +858,16 @@ pub fn render(p: &Prepared, look: &Look) -> View {
         legend,
         arrangement: look.how.arrangement,
         lines: look.how.lines,
+        quiet,
+        columns,
+        selected_box,
+        links: p.input.edges.len(),
         can_expand: !closed.is_empty(),
         can_collapse: !open.is_empty(),
         shown_nodes: p.all.nodes.len(),
         list_mode: look.list,
+        list_columns: list_columns(&list, &look.metrics),
+        list_by_kind: look.by_kind,
         list,
         search: look.search.to_string(),
         match_count,
@@ -637,7 +915,8 @@ impl Cache {
     fn pin_all(&mut self, input: &GraphInput, l: &Layout, arrangement: Arrangement) {
         let pins = self.pinned.entry(arrangement.as_str().to_string()).or_default();
         for (n, b) in input.nodes.iter().zip(&l.nodes) {
-            pins.insert(n.id.clone(), (layout::round1(b.cx()), layout::round1(b.cy())));
+            // A place already kept is not rounded again: a tenth more at every drop would add up.
+            pins.entry(n.id.clone()).or_insert((layout::round1(b.cx()), layout::round1(b.cy())));
         }
         self.pinned_version += 1;
     }
@@ -682,8 +961,45 @@ fn save_prefs(root: &Path, f: impl FnOnce(&mut RepoPrefs)) {
 }
 
 impl State {
+    /// Forget what can be made again: the layout, and the dragged places, which are on disk.
+    pub fn shed(&mut self) {
+        let c = self.cache.get_mut().unwrap_or_else(|e| e.into_inner());
+        *c = Cache { arranged: c.arranged, pinned_version: c.pinned_version, ..Cache::default() };
+    }
+
     fn how<'a>(&'a self, p: &RepoPrefs, env: &Env) -> How<'a> {
-        How { arrangement: Arrangement::parse(&p.arrangement), lines: LineStyle::parse(&env.config.graph_lines), centre: &self.centre }
+        let arrangement = Arrangement::parse(&p.arrangement);
+        let rows = if arrangement == Arrangement::Organized { layout::rows_for(&env.viewport, &self.metrics) } else { 0 };
+        How { arrangement, lines: LineStyle::parse(&env.config.graph_lines), centre: &self.centre, rows }
+    }
+
+    /// The kinds drawn as one card now, chosen or by their number.
+    fn folded(&self, snap: &Snapshot, env: &Env) -> BTreeSet<String> {
+        let p = prefs(env, &snap.root);
+        folded_kinds(&p, &snap.model, self.how(&p, env).rows)
+    }
+
+    /// Open the groups that hide the selected node from the list, if the list is what shows.
+    fn reveal(&self, snap: &Snapshot, env: &Env) {
+        if self.selected.is_empty() || !self.list.unwrap_or(self.narrow) {
+            return;
+        }
+        let p = prefs(env, &snap.root);
+        let all = input_from(&snap.graph, &snap.model, &hidden_of(&p, self));
+        let leaves = leaves(&all, &snap.model);
+        let folds = Folds { collapsed: &p.collapsed_folders, expanded: &p.expanded_folders };
+        for by_kind in [false, true] {
+            if list_rows(&leaves, by_kind, "", folds, &self.selected).iter().any(|r| r.selected) {
+                continue;
+            }
+            let keys = tree::holders(&leaves, &self.selected).into_iter().filter(|k| (tree::is_kind(k)) == by_kind);
+            save_prefs(&snap.root, |p| {
+                for k in keys {
+                    p.collapsed_folders.remove(&k);
+                    p.expanded_folders.insert(k);
+                }
+            });
+        }
     }
 
     /// The prepared layout for `snap` under the current preferences, built or from the cache.
@@ -691,25 +1007,27 @@ impl State {
         let p = prefs(env, &snap.root);
         let hidden = hidden_of(&p, self);
         let how = self.how(&p, env);
+        let folded = folded_kinds(&p, &snap.model, how.rows);
         let mut c = self.cache.lock().unwrap_or_else(|e| e.into_inner());
         c.load_pinned(&snap.root);
         let key = |c: &Cache| Key {
             generation: snap.generation,
+            lang: crate::i18n::current(),
             root: snap.root.clone(),
             arrangement: how.arrangement,
             lines: how.lines,
             centre: if how.arrangement == Arrangement::MindMap { how.centre.to_string() } else { String::new() },
             hidden: hidden.iter().cloned().collect(),
-            folded: p.folded_kinds.clone(),
+            folded: folded.iter().cloned().collect(),
             metrics: [self.metrics.cell.to_bits(), self.metrics.upper.to_bits(), self.metrics.wide.to_bits(), self.metrics.node_height.to_bits()],
             pinned_version: c.pinned_version,
+            rows: how.rows,
         };
         if c.key.as_ref() == Some(&key(&c)) {
             if let Some(p) = &c.prepared {
                 return p.clone();
             }
         }
-        let folded: BTreeSet<String> = p.folded_kinds.iter().cloned().collect();
         let none = Pins::new();
         let pins = c.pinned.get(how.arrangement.as_str()).unwrap_or(&none);
         let p = prepare(&snap.graph, &snap.model, &hidden, &folded, how, &self.metrics, pins);
@@ -736,8 +1054,9 @@ impl PageView for Page {
                     Some(k) => Some(k.to_string()),
                     None => snap.model.nodes.iter().find(|n| n.id == id).map(|n| n.kind.as_str().to_string()),
                 };
-                if let Some(kind) = kind.filter(|k| prefs(env, &snap.root).folded_kinds.contains(k)) {
-                    save_prefs(&snap.root, |p| p.folded_kinds.retain(|k| *k != kind));
+                let mut folded = state.folded(snap, env);
+                if kind.is_some_and(|k| folded.remove(&k)) {
+                    save_prefs(&snap.root, |p| p.set_folds(folded));
                 }
                 if id.starts_with(CLUSTER_PREFIX) {
                     if state.selected == id {
@@ -755,6 +1074,7 @@ impl PageView for Page {
                     state.centre = id.clone();
                 }
                 state.selected = id;
+                state.reveal(snap, env);
             }
             Msg::Step(dir) => {
                 let p = state.prepared(snap, env);
@@ -794,14 +1114,49 @@ impl PageView for Page {
                 save_prefs(&snap.root, |p| p.arrangement = a.as_str().to_string());
             }
             Msg::SetLines(l) => save_lines(&l),
+            Msg::AllLines(on) => {
+                if let Err(e) = Config::update(|c| c.graph_all_lines = Some(on)) {
+                    crate::log::warn(format!("save preferences: {e}"));
+                }
+            }
             Msg::FoldAll(on) => {
                 let kinds: BTreeSet<String> = snap.model.nodes.iter().map(|n| n.kind.as_str().to_string()).collect();
-                save_prefs(&snap.root, |p| p.folded_kinds = if on { kinds.into_iter().collect() } else { Vec::new() });
+                save_prefs(&snap.root, |p| p.set_folds(if on { kinds } else { BTreeSet::new() }));
                 if on {
                     state.selected.clear();
                 }
             }
-            Msg::ShowList(on) => state.list = on,
+            Msg::FoldColumn(col, on) => {
+                let mut folded = state.folded(snap, env);
+                for k in snap.model.nodes.iter().map(|n| n.kind.as_str()).filter(|k| flow_column(k) == col) {
+                    if on {
+                        folded.insert(k.to_string());
+                    } else {
+                        folded.remove(k);
+                    }
+                }
+                save_prefs(&snap.root, |p| p.set_folds(folded));
+                let gone = |n: &crate::model::Node| n.id == state.selected && flow_column(n.kind.as_str()) == col;
+                if on && snap.model.nodes.iter().any(gone) {
+                    state.selected.clear();
+                }
+            }
+            Msg::ShowList(on) => {
+                state.list = Some(on);
+                state.reveal(snap, env);
+            }
+            Msg::GroupList(by) => {
+                let by = if by == "kind" { "kind" } else { "folder" };
+                if let Err(e) = Config::update(|c| c.list_by = by.into()) {
+                    crate::log::warn(format!("save preferences: {e}"));
+                }
+            }
+            Msg::OpenGroup(key, open) => save_prefs(&snap.root, |p| {
+                let (into, from) = if open { (&mut p.expanded_folders, &mut p.collapsed_folders) } else { (&mut p.collapsed_folders, &mut p.expanded_folders) };
+                from.remove(&key);
+                into.insert(key);
+            }),
+            Msg::Narrow(on) => state.narrow = on,
             Msg::Metrics(m) => {
                 if m.cell.is_finite() && m.upper.is_finite() && m.wide.is_finite() && m.cell > 1.0 && m.upper > 1.0 && m.wide > 1.0 {
                     state.metrics = Metrics { node_height: state.metrics.node_height, ..m };
@@ -848,7 +1203,7 @@ impl PageView for Page {
         let p = state.prepared(snap, env);
         let prefs = prefs(env, &snap.root);
         let hidden = hidden_of(&prefs, state);
-        let folded: BTreeSet<String> = prefs.folded_kinds.iter().cloned().collect();
+        let folded = state.folded(snap, env);
         let live = live_marks(env);
         let look = Look {
             model: &snap.model,
@@ -858,8 +1213,12 @@ impl PageView for Page {
             selected: &state.selected,
             search: &state.search,
             hovered: &state.hovered,
-            list: state.list,
+            list: state.list.unwrap_or(state.narrow),
+            by_kind: env.config.list_by == "kind",
+            folds: Folds { collapsed: &prefs.collapsed_folders, expanded: &prefs.expanded_folders },
             viewport: env.viewport,
+            metrics: state.metrics,
+            all_lines: env.config.graph_all_lines,
             live: &live,
             root: &snap.root,
             arranged: state.cache.lock().unwrap_or_else(|e| e.into_inner()).arranged,
@@ -874,7 +1233,7 @@ impl PageView for Page {
             Placeholder::Loading => View { status: Status::Loading, ..View::default() },
             Placeholder::NoRepository => View {
                 status: Status::Empty,
-                message: tr("Open a repository to see its harness as a graph."),
+                message: tr("Open a folder to see its harness as a graph."),
                 ..View::default()
             },
             Placeholder::Failed(why) => View { status: Status::Error, message: why, ..View::default() },
@@ -900,10 +1259,14 @@ impl PageView for Page {
             ("selected", || preset(FIXTURE, &PresetOpts { selected: "agent:app-dev", ..PresetOpts::default() })),
             ("search", || preset(FIXTURE, &PresetOpts { search: "review", ..PresetOpts::default() })),
             ("list", || preset(FIXTURE, &PresetOpts { list: true, selected: "hook:protect-secrets", ..PresetOpts::default() })),
+            ("tree", || preset(&large_graph().to_string(), &PresetOpts { list: true, selected: "skill:load-testing", ..PresetOpts::default() })),
+            ("tree-kind", || preset(&large_graph().to_string(), &PresetOpts { list: true, by_kind: true, selected: "skill:load-testing", ..PresetOpts::default() })),
             ("filtered", || preset(FIXTURE, &PresetOpts { hidden: &["instruction", "module", "script"], ..PresetOpts::default() })),
             ("hidden-all", || preset(FIXTURE, &PresetOpts { hidden: &LEGEND_ORDER, ..PresetOpts::default() })),
             ("kit", || preset(KIT_FIXTURE, &PresetOpts::default())),
             ("badges", || preset(&badges_graph().to_string(), &PresetOpts::default())),
+            ("quiet", || preset(&large_graph().to_string(), &PresetOpts { viewport: LARGE_VIEW, ..PresetOpts::default() })),
+            ("quiet-selected", || preset(&large_graph().to_string(), &PresetOpts { selected: "agent:orchestrator", viewport: LARGE_VIEW, ..PresetOpts::default() })),
             ("live", || {
                 let live = [
                     LiveMark { id: "agent:orchestrator".into(), state: "running".into(), ..LiveMark::default() },
@@ -931,9 +1294,11 @@ struct PresetOpts<'a> {
     selected: &'a str,
     search: &'a str,
     list: bool,
+    by_kind: bool,
     hidden: &'a [&'a str],
     folded: bool,
     live: &'a [LiveMark],
+    viewport: layout::Viewport,
 }
 
 fn preset(json: &str, o: &PresetOpts) -> View {
@@ -941,7 +1306,7 @@ fn preset(json: &str, o: &PresetOpts) -> View {
     let model = Graph::from_value(&v);
     let hidden: BTreeSet<String> = o.hidden.iter().map(|s| s.to_string()).collect();
     let folded: BTreeSet<String> = model.nodes.iter().filter(|_| o.folded).map(|n| n.kind.as_str().to_string()).collect();
-    let how = How { arrangement: o.arrangement, centre: o.selected, ..How::default() };
+    let how = How { arrangement: o.arrangement, centre: o.selected, rows: layout::rows_for(&o.viewport, &Metrics::default()), ..How::default() };
     let p = prepare(&v, &model, &hidden, &folded, how, &Metrics::default(), &Pins::new());
     let root = Path::new("/home/user/work/example-repo");
     render(
@@ -955,7 +1320,11 @@ fn preset(json: &str, o: &PresetOpts) -> View {
             search: o.search,
             hovered: "",
             list: o.list,
-            viewport: layout::Viewport::default(),
+            by_kind: o.by_kind,
+            folds: Folds { collapsed: &BTreeSet::new(), expanded: &BTreeSet::new() },
+            viewport: o.viewport,
+            metrics: Metrics::default(),
+            all_lines: None,
             live: o.live,
             root,
             arranged: 0,
@@ -1018,6 +1387,70 @@ pub fn badges_graph() -> Value {
     ]);
     json!({"version": 1, "nodes": nodes, "edges": edges})
 }
+
+/// A harness as large as real ones get: 97 nodes and 511 edges, with a seat that starts every
+/// other, rules that name most seats and a person who starts every command.
+pub fn large_graph() -> Value {
+    use serde_json::json;
+    const KINDS: [(&str, &str, &[&str]); 9] = [
+        ("instruction", "instr", &["AGENTS.md", "CLAUDE.md", "docs/CLAUDE.md", "apps/web/CLAUDE.md", "apps/api/CLAUDE.md", "apps/admin/CLAUDE.md", "packages/ui/CLAUDE.md", "packages/core/CLAUDE.md", "packages/email/CLAUDE.md", "packages/search/CLAUDE.md"]),
+        ("rule", "rule", &["overview", "accessibility", "api-design", "branching", "caching", "code-review", "code-style", "commit-messages", "data-privacy", "database", "dependencies", "design-tokens", "documentation", "error-handling", "feature-flags", "human-in-the-loop", "localisation", "model-policy", "observability", "performance", "release-process", "security", "testing"]),
+        ("command", "cmd", &["/audit-access", "/bootstrap-service", "/check-links", "/deploy", "/describe-change", "/estimate", "/fix-build", "/generate-types", "/handover", "/investigate", "/migrate-database", "/new-feature", "/plan", "/release-notes", "/review-changes", "/run-benchmarks", "/start-task", "/status", "/triage", "/update-docs"]),
+        ("agent", "agent", &["orchestrator", "accessibility-dev", "api-dev", "architect", "code-reviewer", "data-engineer", "debugger", "designer", "devops", "docs-writer", "frontend-dev", "performance-dev", "planner", "qa-tester", "release-manager", "researcher", "security-reviewer", "translator"]),
+        ("skill", "skill", &["accessibility-audit", "api-guidelines", "browser-testing", "component-library", "database-migrations", "deploy-preview", "find-examples", "load-testing", "observability-setup", "secure-defaults", "typed-forms", "writing-style"]),
+        ("hook", "hook", &["block-main-commit", "check-message", "format-on-save", "guard-scope", "guard-secrets", "guard-spawn", "log-session", "refresh-maps", "remind-docs", "run-linters", "stale-maps"]),
+        ("settings", "settings", &["settings.json"]),
+        ("gate", "gate", &["Merge request"]),
+        ("human", "human", &["Human"]),
+    ];
+    let (mut nodes, mut ids) = (Vec::new(), BTreeMap::new());
+    for (kind, prefix, names) in KINDS {
+        let of: Vec<String> = names.iter().map(|n| format!("{prefix}:{}", n.trim_start_matches('/'))).collect();
+        for (k, (name, id)) in names.iter().zip(&of).enumerate() {
+            let event = ["PreToolUse", "PostToolUse", "SubagentStop"][k % 3];
+            let meta = match (kind, *name) {
+                ("agent", "orchestrator") => json!({"tier": "Guarded"}),
+                ("hook", _) => json!({"event": event, "blocking": k % 3 == 0}),
+                _ => json!({}),
+            };
+            let bare = name.trim_start_matches('/');
+            let file = match kind {
+                "instruction" => json!(name),
+                "skill" => json!(format!(".claude/skills/{name}/SKILL.md")),
+                "settings" => json!(".claude/settings.json"),
+                "hook" => json!(format!(".claude/hooks/{name}.sh")),
+                "gate" | "human" => Value::Null,
+                _ => json!(format!(".claude/{kind}s/{bare}.md")),
+            };
+            nodes.push(json!({"id": id, "type": kind, "label": name, "file": file, "meta": meta}));
+        }
+        ids.insert(kind, of);
+    }
+    let mut edges = Vec::new();
+    let mut add = |from: &str, to: &str, ty: &str| edges.push(json!({"from": from, "to": to, "type": ty}));
+    let (agents, commands) = (&ids["agent"], &ids["command"]);
+    for a in &agents[1..] {
+        add(&agents[0], a, "spawns");
+        add(&agents[0], a, "delegates");
+    }
+    commands.iter().for_each(|c| add("human:Human", c, "invokes"));
+    agents.iter().for_each(|a| add("rule:human-in-the-loop", a, "gates"));
+    ids["hook"].iter().for_each(|h| add(h, "settings:settings.json", "triggers"));
+    add("agent:code-reviewer", "gate:Merge request", "reviews");
+    add("gate:Merge request", "human:Human", "escalates");
+    // The rest are mentions, spread evenly: each source names every third or fourth target.
+    let mentions = [("instruction", "rule", 3, "routes"), ("command", "agent", 3, "delegates"), ("agent", "skill", 3, "uses"), ("rule", "agent", 5, "cites"), ("agent", "command", 7, "invokes"), ("instruction", "agent", 4, "routes"), ("rule", "hook", 5, "enforces"), ("instruction", "command", 5, "invokes")];
+    for (from, to, every, ty) in mentions {
+        for (a, x) in ids[from].iter().enumerate() {
+            ids[to].iter().enumerate().filter(|(b, _)| (a + b) % every == 0).for_each(|(_, y)| add(x, y, ty));
+        }
+    }
+    edges.truncate(LARGE_EDGES);
+    json!({"version": 1, "nodes": nodes, "edges": edges})
+}
+const LARGE_EDGES: usize = 511;
+/// The canvas of a window of 1440 x 900, for the presets of that graph; a zoom that culls nothing.
+const LARGE_VIEW: layout::Viewport = layout::Viewport { x: 0.0, y: 0.0, width: 1270.0, height: 561.0, zoom: 0.15 };
 
 #[cfg(test)]
 mod tests {
@@ -1099,6 +1532,133 @@ mod tests {
         assert!(v.scene.nodes.len() < v.scene.total, "{} of {}", v.scene.nodes.len(), v.scene.total);
     }
 
+    /// The verb stays only where something backs it; a mention is called a mention.
+    #[test]
+    fn an_edge_says_no_more_than_is_known() {
+        for from in ["instruction", "rule", "agent", "command", "skill", "hook"] {
+            assert_eq!(edge_phrase("invokes", from, false), "names", "{from} starts no command");
+        }
+        assert_eq!(edge_phrase("invokes", "human", false), "invokes");
+        assert_eq!(edge_phrase("delegates", "agent", false), "names");
+        assert_eq!(edge_phrase("delegates", "agent", true), "delegates");
+        assert_eq!(edge_phrase("delegates", "command", false), "delegates");
+        assert_eq!((edge_phrase("sources", "hook", false), edge_phrase("sources", "hook", true)), ("names".into(), "sources".into()));
+        assert_eq!(edge_phrase("gates", "rule", false), "gates");
+        // Read from a graph: a spawns edge backs the delegates edge beside it, a helper its loaders.
+        let v = serde_json::json!({"nodes": [
+            {"id": "agent:lead", "type": "agent", "label": "lead"}, {"id": "agent:dev", "type": "agent", "label": "dev"},
+            {"id": "hook:a", "type": "hook", "label": "a"}, {"id": "hook:_lib", "type": "hook", "label": "_lib", "meta": {"library": true}}],
+            "edges": [{"from": "agent:lead", "to": "agent:dev", "type": "spawns"}, {"from": "agent:lead", "to": "agent:dev", "type": "delegates"},
+            {"from": "agent:dev", "to": "agent:lead", "type": "delegates"}, {"from": "hook:a", "to": "hook:_lib", "type": "sources"},
+            {"from": "hook:_lib", "to": "hook:a", "type": "sources"}]});
+        let words: Vec<String> = input_from(&v, &Graph::from_value(&v), &BTreeSet::new()).edges.into_iter().map(|e| e.word).collect();
+        assert_eq!(words, ["spawns", "delegates", "names", "sources", "names"]);
+    }
+
+    /// Every column has one heading, over it, with the number of its nodes; the headings share the
+    /// width and never overlap.
+    #[test]
+    fn every_column_has_one_heading_that_counts_its_nodes() {
+        for (json, folded) in [(FIXTURE.to_string(), false), (KIT_FIXTURE.to_string(), false), (badges_graph().to_string(), false), (FIXTURE.to_string(), true)] {
+            let v = preset(&json, &PresetOpts { folded, ..PresetOpts::default() });
+            let model = Graph::from_value(&serde_json::from_str(&json).unwrap());
+            let mut want: BTreeMap<u32, usize> = BTreeMap::new();
+            for n in &model.nodes {
+                *want.entry(flow_column(n.kind.as_str())).or_default() += 1;
+            }
+            assert_eq!(v.columns.iter().map(|c| (c.col, c.count)).collect::<Vec<_>>(), want.into_iter().collect::<Vec<_>>());
+            for c in &v.columns {
+                assert!(!c.label.is_empty() && !c.kinds.is_empty());
+                let mine = v.scene.nodes.iter().filter(|n| flow_column(&n.kind) == c.col);
+                assert!(mine.clone().count() > 0 && mine.clone().all(|n| n.x >= c.x - 0.1 && n.x + n.w <= c.x + c.w + 0.1), "{}", c.label);
+                assert_eq!(c.folded, folded && c.foldable, "{}", c.label);
+            }
+            assert!(v.columns.windows(2).all(|w| w[0].right <= w[1].left + 0.01 && w[0].x + w[0].w < w[1].x));
+        }
+        let other = preset(FIXTURE, &PresetOpts { arrangement: Arrangement::Graph, ..PresetOpts::default() });
+        assert!(other.columns.is_empty(), "only columns have headings");
+    }
+
+    /// Until the user folds or opens something, a kind too long for two lanes is one card; what they
+    /// choose then stays, an empty choice included.
+    #[test]
+    fn a_kind_of_more_than_two_lanes_starts_folded_until_the_user_chooses() {
+        let sb = Sandbox::new();
+        let root = sb.repo("fixture");
+        let mut snap = SnapshotService::open(&root).unwrap().current().as_ref().clone();
+        let v = large_graph();
+        snap.model = Graph::from_value(&v).into();
+        snap.graph = v.into();
+        let mut e = env();
+        e.viewport = layout::Viewport { x: 0.0, y: 0.0, width: 1270.0, height: 270.0, zoom: 1.0 };
+        let mut st = State::default();
+        let folded = |st: &State, h: f32| -> Vec<String> {
+            let mut e = env();
+            e.viewport = layout::Viewport { height: h, width: 1270.0, zoom: 1.0, ..Default::default() };
+            Page::build(&snap, st, &e).columns.iter().filter(|c| c.folded).map(|c| c.kinds[0].clone()).collect()
+        };
+        // 270 px show 9 rows: 23 rules and 20 commands need three lanes, 18 agents two.
+        assert_eq!(folded(&st, 270.0), ["rule", "command"]);
+        assert!(folded(&st, 561.0).is_empty());
+        Page::update(&mut st, Msg::FoldColumn(flow_column("rule"), false), &snap, &e);
+        assert_eq!(folded(&st, 270.0), ["command"], "opening one keeps the other as it was");
+        assert_eq!(folded(&st, 561.0), ["command"], "a choice no longer follows the window");
+        Page::update(&mut st, Msg::Select("cluster:command".into()), &snap, &env());
+        assert!(folded(&st, 270.0).is_empty(), "an empty choice is a choice");
+        st.selected = "agent:planner".into();
+        Page::update(&mut st, Msg::FoldColumn(flow_column("agent"), true), &snap, &env());
+        assert_eq!((folded(&st, 561.0), st.selected.as_str()), (vec!["agent".to_string()], ""));
+    }
+
+    /// The list and the graph show the same selection: choosing a node in one opens the folders it is
+    /// in in the other, and what the user opens and closes is kept.
+    #[test]
+    fn the_list_follows_the_selection_and_keeps_its_folders() {
+        let sb = Sandbox::new();
+        let root = sb.repo("fixture");
+        let snap = SnapshotService::open(&root).unwrap().current();
+        let mut st = State::default();
+        let rows = |st: &State| Page::build(&snap, st, &env()).list;
+        assert!(rows(&st).is_empty(), "no list is built for the graph");
+        Page::update(&mut st, Msg::ShowList(true), &snap, &env());
+        let folder = rows(&st).into_iter().find(|r| r.folder && r.expanded && r.key.contains("hooks/")).expect("the hooks folder");
+        let hook = rows(&st).into_iter().find(|r| r.kind == "hook" && r.key == "hook:protect-secrets").expect("a hook");
+        assert!(hook.depth == folder.depth + 1 && hook.links.0 + hook.links.1 > 0);
+        Page::update(&mut st, Msg::OpenGroup(folder.key.clone(), false), &snap, &env());
+        let closed = rows(&State { list: Some(true), ..State::default() });
+        assert!(closed.iter().any(|r| r.key == folder.key && !r.expanded) && !closed.iter().any(|r| r.key == hook.key), "not kept");
+        Page::update(&mut st, Msg::ShowList(false), &snap, &env());
+        Page::update(&mut st, Msg::Select(hook.key.clone()), &snap, &env());
+        Page::update(&mut st, Msg::ShowList(true), &snap, &env());
+        assert!(rows(&st).iter().any(|r| r.key == hook.key && r.selected), "the selected node is not shown");
+        Page::update(&mut st, Msg::GroupList("kind".into()), &snap, &env());
+        let v = Page::build(&snap, &st, &env());
+        assert!(v.list_by_kind && v.list.iter().any(|r| r.folder && r.kind == "hook" && r.expanded));
+        assert!(v.list_columns.name > 0.0 && v.list_columns.kind > 0.0);
+        // The search leaves the rows that match, and the legend's filter holds here too.
+        Page::update(&mut st, Msg::Search("protect".into()), &snap, &env());
+        assert!(rows(&st).iter().all(|r| r.folder || r.key.contains("protect")));
+        Page::update(&mut st, Msg::Search(String::new()), &snap, &env());
+        Page::update(&mut st, Msg::ShowKind("hook".into(), false), &snap, &env());
+        assert!(!rows(&st).iter().any(|r| r.kind == "hook"));
+    }
+
+    #[test]
+    fn a_narrow_window_opens_the_list_until_the_user_chooses() {
+        let _sb = Sandbox::new();
+        let snap = Snapshot::empty();
+        let mut st = State::default();
+        let list = |st: &State| Page::build(&snap, st, &env()).list_mode;
+        assert!(!list(&st));
+        Page::update(&mut st, Msg::Narrow(true), &snap, &env());
+        assert!(list(&st));
+        Page::update(&mut st, Msg::ShowList(false), &snap, &env());
+        assert!(!list(&st), "the graph is one click away");
+        Page::update(&mut st, Msg::Narrow(false), &snap, &env());
+        Page::update(&mut st, Msg::ShowList(true), &snap, &env());
+        assert!(list(&st));
+    }
+
     #[test]
     fn a_dragged_node_keeps_its_place_across_a_restart_until_reset() {
         let sb = Sandbox::new();
@@ -1131,10 +1691,11 @@ mod tests {
         let mut st = State::default();
         Page::update(&mut st, Msg::Step(Dir::Right), &snap, &env());
         assert!(!st.selected.is_empty(), "a first arrow press selects a node");
+        // One node stands over the other in the first column.
         st.selected = "gate:merge-request".into();
-        Page::update(&mut st, Msg::Step(Dir::Right), &snap, &env());
+        Page::update(&mut st, Msg::Step(Dir::Down), &snap, &env());
         assert_eq!(st.selected, "human");
-        Page::update(&mut st, Msg::Step(Dir::Left), &snap, &env());
+        Page::update(&mut st, Msg::Step(Dir::Up), &snap, &env());
         assert_eq!(st.selected, "gate:merge-request");
     }
 
@@ -1250,7 +1811,8 @@ mod tests {
         Page::update(&mut st, Msg::Moved { id: "human".into(), x: -150.0, y: 90.0 }, &snap, &e2);
         let near = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).abs() < 0.2 && (a.1 - b.1).abs() < 0.2;
         assert!(near(place(&st, "human"), human));
-        assert!(near(place(&st, "agent:orchestrator"), seen.iter().find(|s| s.0 == "agent:orchestrator").unwrap().1), "a drop moved another node");
+        let (now, was) = (place(&st, "agent:orchestrator"), seen.iter().find(|s| s.0 == "agent:orchestrator").unwrap().1);
+        assert!(near(now, was), "a drop moved another node: {was:?} to {now:?}");
         // Another arrangement does not know that place; coming back, it is still there.
         Page::update(&mut st, Msg::SetArrangement("mind-map".into()), &snap, &e2);
         assert!(!near(place(&st, "human"), human));

@@ -71,7 +71,10 @@ jobs:
     name: cross-file gates (always)
     runs-on: ubuntu-latest
     steps:
+      # With the release tags: the table of released files is checked against them.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
@@ -104,6 +107,18 @@ jobs:
         run: |
           python scripts/check_ui_tokens.py --self-test
           python scripts/check_ui_tokens.py
+
+      # The app tells a file its user changed from a released one by this table; --check also
+      # breaks one hash and wants to see it reported.
+      - name: The table of released skill files matches the release tags
+        run: python scripts/skill_hashes.py --check
+
+      # The table of what each AI tool reads is shown to users as fact. It has to quote its page or
+      # say "not stated", carry both languages, and agree with the files port.py really writes.
+      - name: The table of AI tools matches the porter and the tool pages
+        run: |
+          python scripts/check_tools_table.py --self-test
+          python scripts/check_tools_table.py
 
       - name: Figures in the docs must match what the scripts print
         run: python scripts/check_numbers.py

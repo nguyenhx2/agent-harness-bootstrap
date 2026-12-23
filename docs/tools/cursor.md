@@ -43,8 +43,8 @@ flowchart TD
 
 | Cursor event | Hooks the adapter runs |
 |---|---|
-| `beforeShellExecution` | `guard-main-commit`, `check-commit-msg`, `protect-secrets` |
-| `beforeReadFile` | `protect-adr`, `protect-secrets` |
+| `beforeShellExecution` | `guard-main-commit`, `check-commit-msg`, `protect-secrets`, `guard-destructive`, `protect-harness` |
+| `beforeReadFile` | `protect-secrets` |
 | `afterFileEdit` | `protect-adr`, `protect-secrets` (observational: Cursor cannot undo the edit) |
 
 Cursor runs a project hook from the project root. The adapter finds the hooks from its own place in the
@@ -61,6 +61,11 @@ A guard that cannot execute answers **deny**, never allow: it does not know the 
 | `.cursor/hooks/cursor-adapter.py` | Normalises the payload to `{cwd, tool_name, tool_input}`, runs the hooks, emits `{"permission": "allow"\|"deny", ...}` |
 | `AGENTS.md` | Already generated; Cursor reads it natively |
 
+What was written is recorded in `.claude/harness.json`. Run the porter again after a change: it
+updates its own files, removes the ones whose source is gone, and leaves a file you edited alone
+(`CONFLICT`). `--plan` shows every file first and writes nothing; `--check` exits 1 when something is
+out of date.
+
 ## What enforces vs. what is advice-only
 
 | Control | Effect in Cursor |
@@ -68,9 +73,11 @@ A guard that cannot execute answers **deny**, never allow: it does not know the 
 | `protect-secrets` | Blocks a secret read, by shell or by file read |
 | `guard-main-commit` | Blocks a direct commit to the default branch |
 | `check-commit-msg` | Blocks a non-conventional or AI-attributed commit message |
+| `guard-destructive` | Blocks a destructive command |
+| `protect-harness` | Blocks a shell command that writes to the guards or their registration |
 | `protect-adr` | Flags an edit to an Accepted ADR after the fact (see limits) |
 | `.cursor/rules/*.mdc` | Advice only |
-| Every other hook | Not ported: `guard-destructive`, the board guards, `guard-agent-spawn` and its ledger, the strict hooks stay Claude Code only |
+| Every other hook | Not ported: the board guards, `guard-agent-spawn` and its ledger, the strict hooks stay Claude Code only |
 
 ## Honest limits
 
@@ -78,8 +85,15 @@ A guard that cannot execute answers **deny**, never allow: it does not know the 
   flagged after it happens rather than blocked. Cursor now exposes `preToolUse`, with a payload close
   enough to Claude Code's that wiring the guard there would restore pre-hoc blocking. It has not been
   done.
-- **`protect-adr` also runs on reads.** On `beforeReadFile` it sees a path to an Accepted ADR and
-  denies, so an agent in Cursor cannot read an accepted decision. A known gap in the port.
+- **Two sets of guards can run.** Cursor's setting "Include Third-Party Plugins, Skills, and Other
+  Configs" is on by default, and with it Cursor also runs the hooks in `.claude/settings.json`. Its
+  page says that every matching hook from every source runs and that any `deny` wins, regardless of
+  source. A call is then checked twice, and a refusal by either set stops it. It costs time, and with the setting on an edit is also checked before it
+  happens. The porter keeps its own set, because the setting belongs to each user and is not in the
+  repository. `protect-harness` can answer "ask" for an edit of a guard; Cursor's page accepts that
+  answer from `preToolUse` and says it is not enforced.
+- **A hook that cannot start lets the call through.** Cursor goes on when a hook command fails, for
+  example when `python3` is not on `PATH`.
 - **The spawn boundary does not travel yet.** Cursor ships `subagentStart` and `subagentStop`, able
   to allow or deny a subagent. What is missing is a payload match: the hook's central check (does
   `.claude/agents/<type>.md` exist) depends on Cursor surfacing the seat's own name, which is

@@ -29,9 +29,14 @@ export global Theme {
     out property <length> narrow-below: 640px;
     out property <length> wide-from: 1008px;
 
-    // Text (Fluent): caption 12, body 14, subtitle 20, title 28. Strong text is 600.
+    // Two columns of cards on a page of forms from `two-columns-from`.
+    out property <length> two-columns-from: 1600px;
+
+    // Text (Fluent): caption 12, body 14, the title of a section 16, of a page or a dialog 20, a
+    // display number 28. Strong text is 600.
     out property <length> text-caption: 12px;
     out property <length> text-body: 14px;
+    out property <length> text-section: 16px;
     out property <length> text-subtitle: 20px;
     out property <length> text-title: 28px;
     out property <int> weight-normal: 400;
@@ -131,6 +136,17 @@ export global Theme {
     // theme's light fills.
     out property <color> on-kind: dark ? #111827 : #ffffff;
 
+    // The ground the graph is drawn on, and what a node outside the trace becomes: its kind's
+    // colour thinned over that ground. Solid colours, so every label keeps its contrast (the test
+    // in src/ui_tests.rs measures them) and no node needs a layer of its own.
+    out property <color> graph-ground: dark ? #1a1a1a : #fbfbfb;
+    public pure function ghost-fill(kind: color) -> color {
+        return kind.mix(graph-ground, 0.14);
+    }
+    public pure function ghost-border(kind: color) -> color {
+        return kind.mix(graph-ground, 0.4);
+    }
+
     // Finding severities on the Assess page (1.x ui.html, .afind-r.sev-*).
     out property <color> severity-high: dark ? #f87171 : #dc2626;
     out property <color> severity-medium: dark ? #fbbf24 : #d97706;
@@ -162,6 +178,28 @@ export global Theme {
         if (k == "skill") { return kind-skill; }
         if (k == "instruction") { return kind-instruction; }
         return kind-other;
+    }
+
+    // A node kind's icon, beside `kind-color`: the same one in the graph, the legend, the list and
+    // the detail pane. "cluster" is a folded card with no kind of its own, or a folder.
+    public pure function kind-icon(k: string) -> image {
+        if (k == "instruction") { return @image-url("../icons/document-text.svg"); }
+        if (k == "rule") { return @image-url("../icons/scale.svg"); }
+        if (k == "review") { return @image-url("../icons/clipboard-document-list.svg"); }
+        if (k == "command") { return @image-url("../icons/command-line.svg"); }
+        if (k == "agent") { return @image-url("../icons/cpu-chip.svg"); }
+        if (k == "skill") { return @image-url("../icons/puzzle-piece.svg"); }
+        if (k == "hook") { return @image-url("../icons/bolt.svg"); }
+        if (k == "settings") { return @image-url("../icons/cog-6-tooth.svg"); }
+        if (k == "gate") { return @image-url("../icons/shield-check.svg"); }
+        if (k == "human") { return @image-url("../icons/user.svg"); }
+        if (k == "script") { return @image-url("../icons/code-bracket.svg"); }
+        if (k == "module") { return @image-url("../icons/cube.svg"); }
+        if (k == "task") { return @image-url("../icons/flag.svg"); }
+        if (k == "doc") { return @image-url("../icons/book-open.svg"); }
+        if (k == "state") { return @image-url("../icons/circle-stack.svg"); }
+        if (k == "cluster") { return @image-url("../icons/folder.svg"); }
+        return @image-url("../icons/question-mark-circle.svg");
     }
 
     // "high" | "medium" | "low" | "info".

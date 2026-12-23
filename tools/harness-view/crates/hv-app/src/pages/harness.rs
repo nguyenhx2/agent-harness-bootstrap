@@ -8,17 +8,47 @@ use crate::convert::{int, s, txt};
 use crate::state::{Rows, UiState};
 use crate::worker::Cmd;
 use crate::{
-    AppWindow, Dialogs, GraphEdgeData, GraphFit, GraphFitData, GraphFrame, GraphKeyRow, GraphLabelData, GraphLegendData, GraphListRow, GraphLiveData,
+    AppWindow, Dialogs, FileColumns, FileRow, GraphColumnData, GraphEdgeData, GraphFit, GraphFitData, GraphFrame, GraphKeyRow, GraphLabelData, GraphLegendData, GraphListRow, GraphLiveData,
     GraphNodeData, HarnessState,
     Selection,
 };
 use hv_core::layout::{CLUSTER_PREFIX, Dir, Frame, Metrics, Scene, Viewport};
 use hv_core::view::harness::{ListRow, Msg, Status, View};
+use hv_core::view::tree::TreeRow;
 use hv_core::view::Msg as PageMsg;
 use slint::ComponentHandle;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
+
+/// The outline of a kind's icon (`Theme.kind-icon`) as path commands, read from the same file.
+pub fn kind_outline(kind: &str) -> &'static str {
+    macro_rules! svg {
+        ($file:literal) => {
+            include_str!(concat!("../../ui/icons/", $file, ".svg"))
+        };
+    }
+    let svg = match kind {
+        "instruction" => svg!("document-text"),
+        "rule" => svg!("scale"),
+        "review" => svg!("clipboard-document-list"),
+        "command" => svg!("command-line"),
+        "agent" => svg!("cpu-chip"),
+        "skill" => svg!("puzzle-piece"),
+        "hook" => svg!("bolt"),
+        "settings" => svg!("cog-6-tooth"),
+        "gate" => svg!("shield-check"),
+        "human" => svg!("user"),
+        "script" => svg!("code-bracket"),
+        "module" => svg!("cube"),
+        "task" => svg!("flag"),
+        "doc" => svg!("book-open"),
+        "state" => svg!("circle-stack"),
+        "cluster" => svg!("folder"),
+        _ => svg!("question-mark-circle"),
+    };
+    svg.split_once(" d=\"").and_then(|(_, rest)| rest.split_once('"')).map_or("", |(d, _)| d)
+}
 
 /// The canvas models of one page.
 #[derive(Default)]
@@ -39,6 +69,7 @@ impl SceneRows {
                     label: txt(&n.label),
                     full: txt(&n.full),
                     kind: s(&n.kind),
+                    icon: s(kind_outline(&n.icon)),
                     x: n.x,
                     y: n.y,
                     w: n.w,
@@ -54,8 +85,7 @@ impl SceneRows {
                 .collect(),
         );
         self.edges.sync(sc.buckets.iter().map(|b| GraphEdgeData { style: s(&b.style), commands: s(&b.d) }).collect());
-        // An edge label is the edge type, named in the UI language.
-        self.labels.sync(sc.labels.iter().map(|l| GraphLabelData { x: l.x, y: l.y, text: txt(hv_core::view::harness::edge_label(&l.text)) }).collect());
+        self.labels.sync(sc.labels.iter().map(|l| GraphLabelData { x: l.x, y: l.y, w: l.w, h: l.h, text: txt(&l.text), way: s(l.way) }).collect());
         self.live.sync(
             sc.live
                 .iter()
@@ -69,7 +99,8 @@ impl SceneRows {
 struct HarnessRows {
     scene: SceneRows,
     legend: Rows<GraphLegendData>,
-    list: Rows<GraphListRow>,
+    list: Rows<FileRow>,
+    columns: Rows<GraphColumnData>,
     matches: Rows<GraphListRow>,
 }
 
@@ -121,6 +152,13 @@ pub fn send_viewport(ctx: &Ctx, vp: Viewport) {
     });
 }
 
+/// Another folder is on screen: what was sent, and a move waiting for its frame, were for the one
+/// before.
+pub fn forget_viewport() {
+    SENT.with(|s| *s.borrow_mut() = None);
+    PENDING.with(|p| *p.borrow_mut() = None);
+}
+
 fn msg(m: Msg) -> Cmd {
     Cmd::Page(PageMsg::Harness(m))
 }
@@ -143,6 +181,7 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
         g.set_live(r.scene.live.model());
         g.set_legend(r.legend.model());
         g.set_list(r.list.model());
+        g.set_columns(r.columns.model());
         g.set_matches(r.matches.model());
     });
     // Every selection goes through `Selection.select`: the graph, its list, and a neighbour
@@ -184,9 +223,19 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     let c = ctx.clone();
     g.on_set_lines(move |l| c.send(msg(Msg::SetLines(l.to_string()))));
     let c = ctx.clone();
+    g.on_all_lines(move |on| c.send(msg(Msg::AllLines(on))));
+    let c = ctx.clone();
+    g.on_fold_column(move |col, on| c.send(msg(Msg::FoldColumn(col.max(0) as u32, on))));
+    let c = ctx.clone();
+    g.on_set_narrow(move |on| c.send(msg(Msg::Narrow(on))));
+    let c = ctx.clone();
     g.on_fold_all(move |on| c.send(msg(Msg::FoldAll(on))));
     let c = ctx.clone();
     g.on_show_list(move |on| c.send(msg(Msg::ShowList(on))));
+    let c = ctx.clone();
+    g.on_group_list(move |by| c.send(msg(Msg::GroupList(by.to_string()))));
+    let c = ctx.clone();
+    g.on_open_group(move |key, open| c.send(msg(Msg::OpenGroup(key.to_string(), open))));
     let c = ctx.clone();
     g.on_metrics(move |cell, upper, wide| c.send(msg(Msg::Metrics(Metrics { cell, upper, wide, ..Metrics::default() }))));
     let c = ctx.clone();
@@ -212,6 +261,7 @@ pub fn set_key(ui: &AppWindow) {
         std::iter::once(title).chain(g.rows.into_iter().map(|r| GraphKeyRow {
             sample: s(r.sample),
             value: s(&r.value),
+            icon: s(if r.sample == "node" { kind_outline(&r.value) } else { "" }),
             label: txt(&r.label),
             badge: txt(&r.badge),
             state: s(r.state),
@@ -224,6 +274,28 @@ pub fn set_key(ui: &AppWindow) {
 /// The frame of a scene as the canvas takes it.
 pub fn frame(f: &Frame) -> GraphFrame {
     GraphFrame { x: f.x, y: f.y, w: f.w, h: f.h, focus_x: f.focus.0, focus_y: f.focus.1 }
+}
+
+fn file_row(r: &TreeRow) -> FileRow {
+    FileRow {
+        depth: int(r.depth as i64),
+        folder: r.folder,
+        expanded: r.expanded,
+        key: s(&r.key),
+        name: txt(&r.name),
+        note: txt(&r.note),
+        full: txt(&r.full),
+        kind: s(&r.kind),
+        kind_label: txt(&r.kind_label),
+        badge: txt(&r.badge),
+        tone: s(&r.tone),
+        disabled: r.disabled,
+        count: int(r.count as i64),
+        links_in: int(r.links.0 as i64),
+        links_out: int(r.links.1 as i64),
+        selected: r.selected,
+        parent: int(r.parent as i64),
+    }
 }
 
 pub fn list_rows(rows: &[ListRow]) -> Vec<GraphListRow> {
@@ -254,10 +326,18 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_total(int(v.shown_nodes as i64));
     g.set_arrangement(s(v.arrangement.as_str()));
     g.set_lines(s(v.lines.as_str()));
+    let [x, y, w, h] = v.selected_box;
+    g.set_selected_box(GraphFrame { x, y, w, h, ..GraphFrame::default() });
+    g.set_quiet(v.quiet);
+    g.set_still_lines(crate::app::software_renderer() && v.links > hv_core::layout::QUIET_ABOVE);
+    g.set_links(int(v.links as i64));
     g.set_can_expand(v.can_expand);
     g.set_can_collapse(v.can_collapse);
     g.set_selected_folded(v.selected_folded);
     g.set_list_mode(v.list_mode);
+    g.set_list_by_kind(v.list_by_kind);
+    let c = &v.list_columns;
+    g.set_list_columns(FileColumns { name: c.name, depth: int(c.depth as i64), kind: c.kind, state: c.state });
     g.set_search(s(&v.search));
     g.set_match_count(int(v.match_count as i64));
     g.set_selected(s(&v.selected));
@@ -271,6 +351,22 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     }
     ROWS.with(|r| {
         r.scene.sync(&v.scene);
+        let heads = v.columns.iter().map(|c| GraphColumnData {
+            col: int(c.col as i64),
+            x: c.x,
+            w: c.w,
+            left: c.left,
+            right: c.right,
+            icon: c.kinds.first().map(|k| s(k)).unwrap_or_default(),
+            label: txt(&c.label),
+            count: int(c.count as i64),
+            folded: c.folded,
+            foldable: c.foldable,
+            lit: c.lit,
+            fan: txt(&c.fan),
+            way: s(c.way),
+        });
+        r.columns.sync(heads.collect());
         let legend: Vec<GraphLegendData> = v
             .legend
             .iter()
@@ -284,9 +380,11 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
             })
             .collect();
         r.legend.sync(legend);
-        r.list.sync(list_rows(&v.list));
+        r.list.sync(v.list.iter().map(file_row).collect());
         r.matches.sync(list_rows(&v.matches));
     });
+    // After the rows: the list brings this one into view.
+    g.set_list_at(v.list.iter().position(|r| r.selected).map_or(-1, |i| int(i as i64)));
     // The fitted view follows a new repository, arrangement or filter, not every rebuild. Set
     // last, after the content size it fits.
     g.set_fit_key((v.fit_key as u32) as i32);

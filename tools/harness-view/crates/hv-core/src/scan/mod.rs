@@ -32,6 +32,7 @@ pub use board::{board_dir, board_index, task_id, IndexRow, BOARD_STATES};
 pub use canon::{scan_to_file, sort_keys_deep, to_canonical_json};
 pub use files::Files;
 pub use hooks::{agent_hook_regs, agent_hook_regs_with, hook_name_from_command, hook_regs, HookReg, TOOL_GATE_EVENTS};
+pub(crate) use text::{as_list, frontmatter, strip_comment, unquote};
 pub use text::{frontmatter_tree, skill_decl_value, slug_tokens};
 
 use serde_json::{json, Value};

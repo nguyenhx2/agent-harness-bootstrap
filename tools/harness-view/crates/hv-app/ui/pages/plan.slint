@@ -1,43 +1,35 @@
-// The Plan page (IMPLEMENTATION.md section 6, slice B1): docs/tasks/master-plan.md rendered, its
-// task index with a status mark per row and a check against each task file, and the board
-// check. Data comes from hv_core::view::plan through `PlanState`; nothing here decides anything.
+// The Plan page: the tasks of docs/tasks/master-plan.md as a table with the whole task beside it,
+// the board check, and the plan as it is written. Data comes from hv_core::view::plan through
+// `PlanState`; nothing here decides anything.
 
 import { Spinner, Palette } from "std-widgets.slint";
 import { ScrollView } from "../common/scroll.slint";
 import { Theme } from "../common/theme.slint";
 import { PageHeader } from "../common/card.slint";
 import { Btn, ActBtn } from "../common/button.slint";
-import { FilterChip } from "../common/chip.slint";
 import { InfoBar } from "../common/infobar.slint";
+import { PaneSplitter } from "../common/splitter.slint";
+import { TableData, TablePane, PageTabs, DetailPane, EmptyNote, Fact, Facts, FileName } from "../common/tablepane.slint";
 import { WindowSize } from "../globals.slint";
 import { MarkdownBlocks, MdBlock } from "../parts/markdown.slint";
 
-export struct PlanTask {
+// The task beside the table; an empty `id`: none.
+export struct PlanDetail {
     id: string,
+    // The first sentence of the title, and all of it when there is more.
     title: string,
-    owner: string,
-    phase: string,
-    priority: string,
+    text: string,
     status: string,
     // The status word in the UI language.
     status-label: string,
+    // "the task file says Done", or empty.
+    drift: string,
     node: string,
-    file-status: string,
-    drift: bool,
-}
-
-export struct PlanCount {
-    status: string,
-    label: string,
-    count: int,
-}
-
-export struct PlanFinding {
-    severity: string,
-    rubric: string,
-    title: string,
-    evidence: string,
-    node: string,
+    file: string,
+    // `file` as it is on disk, for its menu.
+    path: string,
+    // Why there is no text of the file.
+    note: string,
 }
 
 export global PlanState {
@@ -46,30 +38,47 @@ export global PlanState {
     in property <string> message;
     in property <string> file;
     in property <string> title;
+    // 0 tasks, 1 board check, 2 the plan as written.
+    in property <int> tab;
+    in property <TableData> tasks;
+    in property <PlanDetail> detail;
+    // What the plan says of the task, and the head of its file.
+    in property <[Fact]> plan-facts;
+    in property <[Fact]> file-facts;
+    in property <[MdBlock]> detail-blocks;
+    in property <TableData> board;
+    in property <int> board-count;
+    // Tasks whose own file has another status than the plan.
+    in property <int> drift;
     in property <[MdBlock]> blocks;
-    in property <[PlanTask]> tasks;
-    in property <int> total-tasks;
-    in property <[PlanCount]> counts;
-    in property <string> filter;
-    in property <[PlanFinding]> board;
     in property <string> diagnostics;
-    callback set-filter(string);
+    in-out property <length> pane-w: 480px;
+    callback show-tab(int);
+    callback ask(string, string);
+    callback ask-board(string, string);
+    callback open(string);
     callback jump(string);
     callback open-link(string);
     callback open-repo();
+    // Copy a prompt for one finding of the board check (its key), or for all ("").
+    callback copy(string);
+    // The board findings on the Assess page.
+    callback assess();
+    // The tasks whose own file has another status.
+    callback show-drift();
 }
 
 // A task state: its board colour and its word, never the colour alone.
 component StateMark inherits HorizontalLayout {
     in property <string> status;
     in property <string> label;
-    spacing: 6px;
+    spacing: Theme.space-2;
     alignment: start;
     Rectangle {
-        y: (parent.height - self.height) / 2;
+        cross-axis-self-alignment: center;
         width: 10px;
         height: 10px;
-        border-radius: 5px;
+        border-radius: self.height / 2;
         background: root.status == "Planned" ? transparent : Theme.board-color(root.status);
         border-width: root.status == "Planned" ? 1.5px : 0px;
         border-color: Theme.neutral;
@@ -77,274 +86,232 @@ component StateMark inherits HorizontalLayout {
     Text {
         text: root.label;
         vertical-alignment: center;
-        min-width: self.preferred-width;
     }
 }
 
-component Section inherits VerticalLayout {
-    in property <string> title;
-    spacing: 8px;
-    Text {
-        text: title;
-        font-size: 16px;
-        font-weight: 600;
-        accessible-role: text;
-    }
-    @children
-}
-
-// A task's id: a link to its node in the harness when the scanner found the task file.
-component TaskId inherits Text {
-    in property <PlanTask> t;
-    text: t.id;
-    font-family: Theme.mono-font;
-    vertical-alignment: center;
-    horizontal-stretch: 0;
-    min-width: self.preferred-width;
-    color: t.node != "" ? Palette.accent-background : Palette.foreground;
-    accessible-role: button;
-    accessible-label: t.node != "" ? @tr("Show {} in the harness", t.id) : t.id;
-    accessible-action-default => {
-        if (t.node != "") {
-            PlanState.jump(t.node);
-        }
-    }
-    if t.node != "": TouchArea {
-        mouse-cursor: pointer;
-        clicked => { PlanState.jump(t.node); }
-    }
-}
-
-component Drift inherits Text {
-    in property <PlanTask> t;
-    text: @tr("the task file says {}", t.file-status);
-    color: Theme.caution;
+component PartTitle inherits Text {
     font-size: Theme.text-caption;
+    font-weight: Theme.weight-strong;
+    color: Theme.muted-text;
     wrap: word-wrap;
 }
 
-component Cell inherits Text {
-    vertical-alignment: center;
-    horizontal-stretch: 0;
-    min-width: self.preferred-width;
-}
-
-component Head inherits Text {
-    font-size: Theme.text-caption;
-    color: Theme.muted-text;
-    horizontal-stretch: 0;
-    min-width: self.preferred-width;
-}
-
-export component PlanPage inherits Rectangle {
-    property <bool> narrow: WindowSize.width < Theme.narrow-below;
-    if PlanState.status == 0: VerticalLayout {
-        alignment: center;
-        spacing: 12px;
-        Spinner {
-            indeterminate: true;
-            width: 32px;
-            height: Theme.control-height;
-            x: (parent.width - self.width) / 2;
-        }
-        Text {
-            text: @tr("Reading the plan...");
-            horizontal-alignment: center;
+component TaskDetail inherits DetailPane {
+    property <PlanDetail> d: PlanState.detail;
+    // The title goes under it: it can take several lines, and it scrolls with the rest.
+    title: d.id;
+    Text {
+        text: d.title;
+        font-weight: Theme.weight-strong;
+        wrap: word-wrap;
+    }
+    if d.text != "": Text {
+        text: d.text;
+        wrap: word-wrap;
+    }
+    StateMark { status: d.status; label: d.status-label; }
+    if d.drift != "": InfoBar {
+        severity: "caution";
+        title: @tr("The plan and the task file disagree");
+        message: d.drift;
+    }
+    if d.node != "": HorizontalLayout {
+        alignment: start;
+        Btn {
+            icon: @image-url("../icons/share.svg");
+            text: @tr("Show in the harness");
+            clicked => { PlanState.jump(d.node); }
         }
     }
-    if PlanState.status == 1 || PlanState.status == 2: VerticalLayout {
-        alignment: center;
-        spacing: 16px;
-        padding: 24px;
-        Text {
-            text: PlanState.message;
-            horizontal-alignment: center;
-            wrap: word-wrap;
+    VerticalLayout {
+        spacing: Theme.space-2;
+        PartTitle { text: @tr("In the plan"); }
+        Facts { facts: PlanState.plan-facts; }
+    }
+    if d.note != "": InfoBar {
+        severity: "informational";
+        title: @tr("No task file to show");
+        message: d.note;
+    }
+    if d.file != "" && d.note == "": VerticalLayout {
+        spacing: Theme.space-2;
+        FileName {
+            text: d.file;
+            file: d.path;
         }
-        if PlanState.status == 1: HorizontalLayout {
-            alignment: center;
-            Btn {
-                primary: true;
-                icon: @image-url("../icons/folder-open.svg");
-                text: @tr("Open a repository");
-                clicked => { PlanState.open-repo(); }
+        if PlanState.file-facts.length > 0: Facts { facts: PlanState.file-facts; }
+        Rectangle { height: Theme.space-1; }
+        MarkdownBlocks {
+            blocks: PlanState.detail-blocks;
+            link(u) => { PlanState.open-link(u); }
+        }
+    }
+}
+
+component Tasks inherits HorizontalLayout {
+    property <bool> beside: WindowSize.width >= Theme.wide-from;
+    property <bool> open: PlanState.detail.id != "";
+    if !root.open || root.beside: TablePane {
+        horizontal-stretch: 1;
+        data: PlanState.tasks;
+        label: @tr("Tasks");
+        search-hint: @tr("Search the tasks");
+        group-text: @tr("Group by status");
+        empty-text: @tr("The plan has no task index with a Task and a Status column.");
+        columns: [
+            { title: @tr("Task") },
+            { title: @tr("Title"), gives: true },
+            { title: @tr("Status"), mark: "board", gives: true },
+            { title: @tr("Owner"), hide-below: 640px },
+            { title: @tr("Phase"), hide-below: 820px },
+            { title: @tr("Priority"), hide-below: 820px },
+        ];
+        opens: true;
+        open-key: PlanState.detail.id;
+        menu: "task";
+        ask(what, value) => { PlanState.ask(what, value); }
+        open(k) => { PlanState.open(k); }
+    }
+    if root.open && root.beside: PaneSplitter {
+        pane-w <=> PlanState.pane-w;
+        min-w: 320px;
+        max-w: root.width * 0.6;
+        tip: @tr("Drag to resize the details");
+    }
+    if root.open: TaskDetail {
+        width: root.beside ? min(PlanState.pane-w, root.width * 0.6) : root.width;
+        back: !root.beside;
+        close => { PlanState.open(""); }
+    }
+}
+
+component Board inherits VerticalLayout {
+    spacing: Theme.space-3;
+    if PlanState.drift > 0: InfoBar {
+        severity: "caution";
+        title: @tr("{n} task has another status in its own file" | "{n} tasks have another status in their own file" % PlanState.drift);
+        action-text: @tr("Show");
+        action => { PlanState.show-drift(); }
+    }
+    if PlanState.board-count == 0 && PlanState.drift > 0: Text {
+        text: @tr("The assessment has no finding about the board.");
+        color: Theme.muted-text;
+        wrap: word-wrap;
+    }
+    if PlanState.board-count == 0 && PlanState.drift == 0: InfoBar {
+        severity: "success";
+        title: @tr("The board is consistent");
+        message: @tr("No Board health finding: every task has a status, and the board agrees with its files.");
+    }
+    if PlanState.board-count == 0: Rectangle { vertical-stretch: 1; }
+    if PlanState.board-count > 0: TablePane {
+        vertical-stretch: 1;
+        data: PlanState.board;
+        label: @tr("Board check");
+        search-hint: @tr("Search the findings");
+        columns: [
+            { title: @tr("Severity"), mark: "severity" },
+            { title: @tr("Finding"), gives: true },
+            { title: @tr("Rule"), hide-below: 480px },
+            { title: @tr("Where"), gives: true, hide-below: 860px },
+        ];
+        action: @tr("Copy prompt");
+        action-icon: @image-url("../icons/clipboard-document.svg");
+        menu: "finding";
+        ask(what, value) => { PlanState.ask-board(what, value); }
+        act(k, group) => { PlanState.copy(k); }
+        VerticalLayout {
+            vertical-stretch: 0;
+            FlexboxLayout {
+                spacing: Theme.space-2;
+                Btn {
+                    primary: true;
+                    icon: @image-url("../icons/clipboard-document.svg");
+                    text: @tr("Copy prompt for the {n} finding" | "Copy prompt for all {n} findings" % PlanState.board-count);
+                    tip: @tr("One text that tells an AI agent what to fix in this folder and how to check it");
+                    clicked => { PlanState.copy(""); }
+                }
+                Btn {
+                    icon: @image-url("../icons/clipboard-document-check.svg");
+                    text: @tr("Open them on the Assess page");
+                    clicked => { PlanState.assess(); }
+                }
             }
         }
     }
-    if PlanState.status == 4: VerticalLayout {
+}
+
+component Written inherits ScrollView {
+    // Wrapped text prefers its unwrapped width; the page follows the window instead.
+    content-width: self.visible-width;
+    VerticalLayout {
         alignment: start;
-        padding: 24px;
-        InfoBar {
+        padding-right: Theme.space-3;
+        MarkdownBlocks {
+            blocks: PlanState.blocks;
+            link(u) => { PlanState.open-link(u); }
+        }
+    }
+}
+
+export component PlanPage inherits Rectangle {
+    VerticalLayout {
+        padding: WindowSize.page-pad;
+        spacing: Theme.space-4;
+        PageHeader {
+            title: PlanState.status == 3 && PlanState.title != "" ? PlanState.title : @tr("Plan");
+            subtitle: PlanState.status == 3 ? PlanState.file : "";
+        }
+        if PlanState.status == 0: VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            spacing: Theme.space-3;
+            Spinner {
+                indeterminate: true;
+                width: 32px;
+                height: Theme.control-height;
+                x: (parent.width - self.width) / 2;
+            }
+            Text {
+                text: @tr("Reading the plan...");
+                horizontal-alignment: center;
+            }
+        }
+        if PlanState.status == 1 || PlanState.status == 2: EmptyNote {
+            vertical-stretch: 0;
+            title: PlanState.message;
+            if PlanState.status == 1: HorizontalLayout {
+                alignment: start;
+                Btn {
+                    primary: true;
+                    icon: @image-url("../icons/folder-open.svg");
+                    text: @tr("Open a folder");
+                    clicked => { PlanState.open-repo(); }
+                }
+            }
+        }
+        if PlanState.status == 4: InfoBar {
             severity: "critical";
             title: @tr("The plan cannot be shown");
             message: PlanState.message;
         }
-    }
-    if PlanState.status == 3: ScrollView {
-        // Wrapped text prefers its unwrapped width; the page follows the window instead.
-        content-width: self.visible-width;
-        VerticalLayout {
-            padding: narrow ? 16px : 24px;
-            spacing: 24px;
-            alignment: start;
-            PageHeader {
-                title: PlanState.title;
-                subtitle: PlanState.file;
-            }
-            if PlanState.diagnostics != "": InfoBar {
-                severity: "caution";
-                title: @tr("The last rebuild failed");
-                message: PlanState.diagnostics;
-            }
-            Section {
-                title: @tr("Board check");
-                if PlanState.board.length == 0: InfoBar {
-                    severity: "success";
-                    title: @tr("The board is consistent");
-                    message: @tr("No Board health finding: every task has a status, and the board agrees with its files.");
-                }
-                for f in PlanState.board: Rectangle {
-                    border-radius: Theme.radius-card;
-                    border-width: 1px;
-                    border-color: Theme.card-border;
-                    background: Theme.card;
-                    VerticalLayout {
-                        padding: 10px;
-                        spacing: 4px;
-                        HorizontalLayout {
-                            spacing: 8px;
-                            Text {
-                                text: f.rubric;
-                                font-family: Theme.mono-font;
-                                color: Theme.severity-color(f.severity);
-                                horizontal-stretch: 0;
-                                min-width: self.preferred-width;
-                            }
-                            Text {
-                                text: f.title;
-                                wrap: word-wrap;
-                                horizontal-stretch: 1;
-                            }
-                        }
-                        if f.evidence != "" || f.node != "": HorizontalLayout {
-                            spacing: 8px;
-                            alignment: start;
-                            if f.evidence != "": Text {
-                                text: f.evidence;
-                                font-family: Theme.mono-font;
-                                font-size: Theme.text-caption;
-                                color: Theme.muted-text;
-                                vertical-alignment: center;
-                                wrap: word-wrap;
-                            }
-                            if f.node != "": ActBtn {
-                                kind: "subtle";
-                                text: @tr("Show in the harness");
-                                tip: f.node;
-                                clicked => { PlanState.jump(f.node); }
-                            }
-                        }
-                    }
-                }
-            }
-            Section {
-                title: @tr("Tasks");
-                FlexboxLayout {
-                    spacing: 8px;
-                    FilterChip {
-                        text: @tr("All");
-                        count: PlanState.total-tasks;
-                        selected: PlanState.filter == "";
-                        clicked => { PlanState.set-filter(""); }
-                    }
-                    for c in PlanState.counts: FilterChip {
-                        text: c.label;
-                        count: c.count;
-                        has-dot: true;
-                        dot: Theme.board-color(c.status);
-                        selected: PlanState.filter == c.status;
-                        clicked => { PlanState.set-filter(c.status); }
-                    }
-                }
-                if PlanState.tasks.length == 0: Text {
-                    text: PlanState.total-tasks == 0 ? @tr("The plan has no task index with a Task and a Status column.")
-                        : @tr("No task has this status.");
-                    color: Theme.muted-text;
-                    wrap: word-wrap;
-                }
-                // Wide: one row per task; every column as wide as its longest value, the title
-                // takes the rest.
-                if !narrow && PlanState.tasks.length > 0: GridLayout {
-                    spacing-horizontal: 16px;
-                    spacing-vertical: 8px;
-                    Row {
-                        Head { text: @tr("Task"); }
-                        Head { text: @tr("Title"); horizontal-stretch: 1; }
-                        Head { text: @tr("Owner"); }
-                        Head { text: @tr("Phase"); }
-                        Head { text: @tr("Priority"); }
-                        Head { text: @tr("Status"); }
-                    }
-                    for t in PlanState.tasks: Row {
-                        TaskId { t: t; }
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            alignment: center;
-                            Text {
-                                text: t.title;
-                                wrap: word-wrap;
-                            }
-                            if t.drift: Drift { t: t; }
-                        }
-                        Cell { text: t.owner; }
-                        Cell { text: t.phase; }
-                        Cell { text: t.priority; }
-                        StateMark {
-                            status: t.status;
-                            label: t.status-label;
-                            horizontal-stretch: 0;
-                        }
-                    }
-                }
-                // Narrow: a card per task.
-                if narrow: VerticalLayout {
-                    spacing: 8px;
-                    for t in PlanState.tasks: Rectangle {
-                        border-radius: Theme.radius-card;
-                        border-width: 1px;
-                        border-color: Theme.card-border;
-                        background: Theme.card;
-                        VerticalLayout {
-                            padding: 10px;
-                            spacing: 4px;
-                            HorizontalLayout {
-                                spacing: 8px;
-                                alignment: start;
-                                TaskId { t: t; }
-                                StateMark { status: t.status; label: t.status-label; }
-                            }
-                            Text {
-                                text: t.title;
-                                wrap: word-wrap;
-                            }
-                            Text {
-                                text: @tr("{0} - phase {1} - {2}", t.owner, t.phase, t.priority);
-                                font-size: Theme.text-caption;
-                                color: Theme.muted-text;
-                                wrap: word-wrap;
-                            }
-                            if t.drift: Drift { t: t; }
-                        }
-                    }
-                }
-            }
-            Section {
-                title: @tr("The plan as written");
-                MarkdownBlocks {
-                    blocks: PlanState.blocks;
-                    link(u) => { PlanState.open-link(u); }
-                }
-            }
+        if PlanState.status == 1 || PlanState.status == 2 || PlanState.status == 4: Rectangle { vertical-stretch: 1; }
+        if PlanState.status == 3 && PlanState.diagnostics != "": InfoBar {
+            severity: "caution";
+            title: @tr("The last rebuild failed");
+            message: PlanState.diagnostics;
         }
+        if PlanState.status == 3: PageTabs {
+            tabs: [
+                { text: @tr("Tasks"), count: PlanState.tasks.total },
+                { text: @tr("Board check"), count: PlanState.board-count },
+                { text: @tr("The plan as written"), count: -1 },
+            ];
+            current: PlanState.tab;
+            show(i) => { PlanState.show-tab(i); }
+        }
+        if PlanState.status == 3 && PlanState.tab == 0: Tasks { vertical-stretch: 1; }
+        if PlanState.status == 3 && PlanState.tab == 1: Board { vertical-stretch: 1; }
+        if PlanState.status == 3 && PlanState.tab == 2: Written { vertical-stretch: 1; }
     }
 }

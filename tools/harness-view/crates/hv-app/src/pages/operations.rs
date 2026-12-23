@@ -9,20 +9,22 @@ use super::Ctx;
 use crate::convert::{s, txt};
 use crate::jobs;
 use crate::state::{Rows, UiState};
-use crate::worker::Cmd;
-use crate::{AppWindow, ChoiceItem, Dialogs, OpArg, OpItem, OpLog, OperationsState};
+use crate::worker::{Cmd, Post};
+use crate::table::{self, Table};
+use crate::{AppWindow, ChoiceItem, Dialogs, OpArg, OperationsState};
 use hv_core::i18n::{tr, trf};
 use hv_core::ops::Plan;
-use hv_core::view::operations::{Msg, Status, View};
+use hv_core::view::operations::{Msg, Status, Tab, View, state_label};
 use hv_core::view::Msg as PageMsg;
+use hv_core::view::tabs::TabId;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
 use std::sync::Arc;
 
 #[derive(Default)]
 struct OpRows {
-    items: Rows<OpItem>,
-    log: Rows<OpLog>,
+    table: Table,
+    runs: Table,
     args: Rows<OpArg>,
     writes: Rows<SharedString>,
     lines: Rows<SharedString>,
@@ -30,36 +32,38 @@ struct OpRows {
 
 thread_local! {
     static ROWS: RefCell<OpRows> = RefCell::new(OpRows::default());
-    static PLAN: RefCell<Option<Arc<Plan>>> = const { RefCell::new(None) };
-    /// The run last shown, so the output dialog opens once per new run and not on every event.
+    /// The plan in the dialog, and the tab it was made in.
+    static PLAN: RefCell<Option<(Option<TabId>, Arc<Plan>)>> = const { RefCell::new(None) };
+    /// The newest run shown (their numbers only grow), so the output dialog opens once per new run:
+    /// not on every event, nor for an older one when its folder comes back on screen.
     static SEEN_RUN: RefCell<u64> = const { RefCell::new(0) };
     /// The plan last shown, so its dialog opens when a plan appears and not on every rebuild.
     static SEEN_PLAN: RefCell<String> = const { RefCell::new(String::new()) };
-}
-
-fn state_label(state: &str) -> String {
-    match state {
-        "running" => tr("running"),
-        "succeeded" => tr("succeeded"),
-        "failed" => tr("failed"),
-        "cancelled" => tr("cancelled"),
-        "timed-out" => tr("timed out"),
-        "refused" => tr("refused"),
-        other => other.to_string(),
-    }
 }
 
 pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     let g = ui.global::<OperationsState>();
     ROWS.with(|r| {
         let r = r.borrow();
-        g.set_items(r.items.model());
-        g.set_log(r.log.model());
         g.set_plan_args(r.args.model());
         g.set_plan_writes(r.writes.model());
         g.set_run_lines(r.lines.model());
     });
     let send = |ctx: &Ctx, m: Msg| ctx.send(Cmd::Page(PageMsg::Operations(m)));
+    let c = ctx.clone();
+    g.on_show_tab(move |i| send(&c, Msg::Show(if i == 1 { Tab::Runs } else { Tab::Operations })));
+    let c = ctx.clone();
+    g.on_ask(move |what, value| {
+        if let Some(m) = table::asked(&what, &value) {
+            send(&c, Msg::Table(m));
+        }
+    });
+    let c = ctx.clone();
+    g.on_ask_runs(move |what, value| {
+        if let Some(m) = table::asked(&what, &value) {
+            send(&c, Msg::RunsTable(m));
+        }
+    });
     let (c, w) = (ctx.clone(), ui.as_weak());
     g.on_prepare(move |id| {
         PLAN.with(|p| *p.borrow_mut() = None);
@@ -82,14 +86,14 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     });
     let (c, w) = (ctx.clone(), ui.as_weak());
     g.on_confirm(move |typed| {
-        let Some(plan) = PLAN.with(|p| p.borrow().clone()) else { return };
-        jobs::ops::start(c.tx.clone(), plan, typed.to_string());
+        let Some((tab, plan)) = PLAN.with(|p| p.borrow().clone()) else { return };
+        jobs::ops::start(Post { tab, ..c.here() }, plan, typed.to_string());
         send(&c, Msg::ClosePlan);
         if let Some(ui) = w.upgrade() {
             ui.global::<Dialogs>().set_open(s("op-run"));
         }
     });
-    g.on_cancel(jobs::ops::cancel);
+    g.on_cancel(|| jobs::ops::cancel(crate::state::shown()));
     let w = ui.as_weak();
     g.on_show_run(move || {
         if let Some(ui) = w.upgrade() {
@@ -103,12 +107,12 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
         }
     });
     g.on_copy_command(move || {
-        if let Some(p) = PLAN.with(|p| p.borrow().clone()) {
+        if let Some((_, p)) = PLAN.with(|p| p.borrow().clone()) {
             jobs::ops::copy(p.command.clone());
         }
     });
     g.on_open_terminal(move || {
-        if let Some(p) = PLAN.with(|p| p.borrow().clone()) {
+        if let Some((_, p)) = PLAN.with(|p| p.borrow().clone()) {
             jobs::ops::terminal(p.root.clone());
         }
     });
@@ -129,28 +133,8 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     });
     g.set_message(txt(&v.message));
     g.set_python(txt(&v.python));
-    let mut items = Vec::new();
-    for grp in &v.groups {
-        for (i, o) in grp.ops.iter().enumerate() {
-            items.push(OpItem {
-                id: s(&o.id),
-                title: txt(&o.title),
-                summary: txt(&o.summary),
-                kind: s(&o.kind),
-                confirm: s(&o.confirm),
-                writes: txt(o.writes.join(", ")),
-                unavailable: txt(&o.unavailable),
-                group: txt(&grp.title),
-                first: i == 0,
-            });
-        }
-    }
-    let log: Vec<OpLog> = v
-        .log
-        .iter()
-        .map(|l| OpLog { id: txt(&l.id), label: txt(state_label(&l.state)), state: s(&l.state), code: txt(&l.code), duration: txt(&l.duration) })
-        .collect();
-
+    g.set_python_missing(v.python_missing);
+    g.set_tab(if v.tab == Tab::Runs { 1 } else { 0 });
     match &v.plan {
         Some(p) => {
             g.set_has_plan(v.plan_ref.is_some());
@@ -166,7 +150,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         }
         None => g.set_has_plan(false),
     }
-    PLAN.with(|slot| *slot.borrow_mut() = v.plan_ref.clone());
+    PLAN.with(|slot| *slot.borrow_mut() = v.plan_ref.clone().map(|p| (crate::state::shown(), p)));
     let plan_id = v.plan.as_ref().map(|p| p.id.clone()).unwrap_or_default();
     let appeared = SEEN_PLAN.with(|seen| std::mem::replace(&mut *seen.borrow_mut(), plan_id.clone()) != plan_id);
     if appeared && !plan_id.is_empty() && ui.global::<Dialogs>().get_open().is_empty() {
@@ -189,7 +173,12 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
             g.set_run_dropped(r.dropped as i32);
             g.set_run_message(txt(&r.message));
             // A run started elsewhere (a preset, a later slice) still shows its output once.
-            let fresh = SEEN_RUN.with(|seen| std::mem::replace(&mut *seen.borrow_mut(), r.run) != r.run);
+            let fresh = SEEN_RUN.with(|seen| {
+                let mut seen = seen.borrow_mut();
+                let newer = r.run > *seen;
+                *seen = r.run.max(*seen);
+                newer
+            });
             if fresh && !r.done && ui.global::<Dialogs>().get_open().is_empty() {
                 ui.global::<Dialogs>().set_open(s("op-run"));
             }
@@ -198,8 +187,8 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     }
     ROWS.with(|rows| {
         let rows = rows.borrow();
-        rows.items.sync(items);
-        rows.log.sync(log);
+        g.set_table(rows.table.data(&v.table, &v.chips, 0));
+        g.set_runs(rows.runs.data(&v.runs, &v.runs_chips, 0));
         rows.lines.sync(lines);
         match &v.plan {
             Some(p) => {
@@ -229,7 +218,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
 
 /// The values an argument may take; an optional one can also be left open.
 fn enum_choices(values: &[String], required: bool) -> ModelRc<ChoiceItem> {
-    let any = (!required).then(|| ChoiceItem { label: s(&tr("Any")), ..ChoiceItem::default() });
+    let any = (!required).then(|| ChoiceItem { label: s(tr("Any")), ..ChoiceItem::default() });
     let all = any.into_iter().chain(values.iter().map(|v| ChoiceItem { value: s(v), label: txt(v), ..ChoiceItem::default() }));
     ModelRc::new(VecModel::from(all.collect::<Vec<_>>()))
 }

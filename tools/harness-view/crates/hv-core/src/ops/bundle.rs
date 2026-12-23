@@ -31,6 +31,18 @@ pub const FILES: &[(&str, &[u8])] = &[
     ("spec-check.py", include_bytes!("../../../../../../spec-builder/assets/scripts/spec-check.py")),
 ];
 
+/// The porter, which `tools::port` starts with arguments of its own. It is no operation, so the
+/// Operations page does not offer it. Its version is this app's: both skills and the app carry one.
+pub const PORTER: &[(&str, &[u8])] = &[
+    ("port.py", include_bytes!("../../../../../../harness-bootstrap/scripts/port.py")),
+    ("scaffold_engine.py", include_bytes!("../../../../../../harness-bootstrap/scripts/scaffold_engine.py")),
+    ("VERSION", env!("CARGO_PKG_VERSION").as_bytes()),
+];
+
+fn all() -> impl Iterator<Item = &'static (&'static str, &'static [u8])> {
+    FILES.iter().chain(PORTER)
+}
+
 /// The folder of this version's bundle.
 pub fn dir() -> PathBuf {
     crate::paths::data_dir().join("scripts").join(env!("CARGO_PKG_VERSION"))
@@ -43,27 +55,27 @@ fn digest(b: &[u8]) -> String {
 /// Write every bundled file whose copy on disk is missing or differs. Returns the folder.
 pub fn ensure() -> Result<PathBuf, String> {
     let d = dir();
-    fs::create_dir_all(&d).map_err(|e| format!("could not create {}: {e}", d.display()))?;
-    for (name, bytes) in FILES {
+    fs::create_dir_all(&d).map_err(|e| format!("could not create {}: {e}", crate::paths::shown(&d)))?;
+    for (name, bytes) in all() {
         let p = d.join(name);
         if fs::read(&p).ok().is_some_and(|on| digest(&on) == digest(bytes)) {
             continue;
         }
         let tmp = d.join(format!(".{name}.tmp"));
-        fs::write(&tmp, bytes).map_err(|e| format!("could not write {}: {e}", tmp.display()))?;
-        fs::rename(&tmp, &p).map_err(|e| format!("could not place {}: {e}", p.display()))?;
+        fs::write(&tmp, bytes).map_err(|e| format!("could not write {}: {e}", crate::paths::shown(&tmp)))?;
+        fs::rename(&tmp, &p).map_err(|e| format!("could not place {}: {e}", crate::paths::shown(&p)))?;
     }
     Ok(d)
 }
 
 /// Every bundled file on disk is byte for byte the embedded one.
 pub fn verify(d: &std::path::Path) -> Result<(), String> {
-    for (name, bytes) in FILES {
+    for (name, bytes) in all() {
         let on = fs::read(d.join(name)).unwrap_or_default();
         if digest(&on) != digest(bytes) {
             return Err(format!(
                 "refused: the bundled {name} in {} is not the one this app shipped; nothing was run",
-                d.display()
+                crate::paths::shown(&d)
             ));
         }
     }

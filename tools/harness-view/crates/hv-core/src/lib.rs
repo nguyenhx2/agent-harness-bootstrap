@@ -39,6 +39,7 @@ pub mod toggle;
 pub mod watch;
 
 // The 2.0 foundations (slice S1).
+pub mod compare;
 pub mod config;
 pub mod console;
 pub mod i18n;
@@ -57,11 +58,13 @@ pub mod layout;
 pub mod markdown;
 pub mod ops;
 pub mod preview;
+pub mod prompt;
 pub mod providers;
 pub mod skills;
 pub mod steps;
 pub mod table;
 pub mod timeline;
+pub mod tools;
 pub mod update;
 pub mod usage;
 

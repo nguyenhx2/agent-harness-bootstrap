@@ -7,12 +7,19 @@ use crate::dev::{self, Dev};
 use crate::on_screen::OnScreen;
 use crate::pages::{self, Ctx};
 use crate::worker::{Cmd, Out, Worker};
-use crate::{AppWindow, DataFolder, Dialogs, Nav, Repo, RepoDialogState, StatusBarState, TipHost};
+use crate::{AppWindow, DataFolder, Dialogs, Nav, RepoDialogState, TipHost, actions, tabs};
 use hv_core::config::Config;
 use hv_core::i18n;
 use hv_core::view::PageId;
 use slint::ComponentHandle;
 use std::path::PathBuf;
+
+static SOFTWARE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The software renderer was chosen for this run.
+pub fn software_renderer() -> bool {
+    SOFTWARE.load(std::sync::atomic::Ordering::Relaxed)
+}
 
 /// Pick the renderer before the first window: the software renderer when the settings or
 /// `HV_RENDERER=software` ask for it, and always for a background dev run, which also keeps the
@@ -20,9 +27,12 @@ use std::path::PathBuf;
 pub fn select_renderer(config: &Config, dev: &Dev) {
     if dev.background {
         use slint::winit_030::winit;
-        let picked = slint::BackendSelector::new()
-            .backend_name("winit".into())
-            .renderer_name("software".into())
+        let mut backend = slint::BackendSelector::new().backend_name("winit".into());
+        if !dev::default_renderer() {
+            backend = backend.renderer_name("software".into());
+            SOFTWARE.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        let picked = backend
             .with_winit_window_attributes_hook(|a| {
                 let a = a.with_active(false).with_position(winit::dpi::PhysicalPosition::new(-20000, -20000));
                 #[cfg(windows)]
@@ -40,6 +50,7 @@ pub fn select_renderer(config: &Config, dev: &Dev) {
     }
     let software = std::env::var("HV_RENDERER").map(|v| v == "software").unwrap_or(false)
         || config.renderer == "software";
+    SOFTWARE.store(software, std::sync::atomic::Ordering::Relaxed);
     if software && let Err(e) = slint::BackendSelector::new().renderer_name("software".into()).select() {
         hv_core::log::warn(format!("software renderer unavailable, using the default: {e}"));
     }
@@ -81,6 +92,9 @@ fn apply_language(ui: &AppWindow, used: &str) {
         hv_core::log::warn(format!("translation {used}: {e}"));
     }
     ui.set_ui_font(s(i18n::ui_font(used)));
+    // Its words are asked for again.
+    let g = ui.global::<crate::Actions>();
+    g.set_version(g.get_version() + 1);
     crate::pages::harness::set_key(ui);
 }
 
@@ -89,13 +103,16 @@ pub fn run(path: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     let dev = dev::read();
     let used = i18n::set_language(dev.lang.as_deref().unwrap_or(&config.language));
     select_renderer(&config, &dev);
+    #[cfg(debug_assertions)]
+    if let Some((_, part)) = dev.preset.as_ref().filter(|(page, _)| page == "gallery") {
+        return crate::gallery::run(&dev, part);
+    }
 
     let ui = AppWindow::new()?;
     #[cfg(windows)]
     sharp_window_icon(&ui);
     apply_language(&ui, used);
     ui.set_theme(s(dev.theme.as_deref().unwrap_or(&config.theme)));
-    ui.global::<StatusBarState>().set_version(s(hv_core::VERSION));
     // A portable copy that cannot save says so on every page, from the first frame (ADR 0010).
     ui.global::<DataFolder>().set_problem(txt(hv_core::paths::data_problem().unwrap_or_default()));
     let (w, h) = dev.size.or(config.window.map(|g| (g.w, g.h))).unwrap_or((1280, 800));
@@ -131,15 +148,15 @@ pub fn run(path: Option<PathBuf>) -> Result<(), slint::PlatformError> {
         wire_shell(&ui, &ctx, true);
         let page = PageId::parse(&config.last_page).unwrap_or(PageId::Assess);
         ui.global::<Nav>().set_page(page.index());
-        let start = path.or_else(|| config.last_root.clone().filter(|p| p.is_dir()));
-        match start {
-            Some(root) => ctx.send(Cmd::Open(root)),
-            None => ui.global::<Dialogs>().set_open(s("repo")),
+        if path.is_none() && config.session().0.is_empty() {
+            ui.global::<Dialogs>().set_open(s("repo"));
         }
-        _on_screen = Some(OnScreen::start(&ui, worker.tx.clone()));
+        ctx.send(Cmd::Restore { open: path });
+        _on_screen = Some(OnScreen::start(&ui, ctx.app()));
         _worker = Some(worker);
     }
 
+    crate::restart::tell_ready();
     if let Some(out) = dev.snapshot.clone() {
         if dev.preset.is_some() {
             dev::snapshot_later(&ui, out);
@@ -150,8 +167,8 @@ pub fn run(path: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     ui.run()
 }
 
-/// The callbacks of the shell: navigation, the title row, the repository dialog, confirmations.
-fn wire_shell(ui: &AppWindow, ctx: &Ctx, live: bool) {
+/// The callbacks of the shell: navigation, the repository dialog, confirmations.
+pub(crate) fn wire_shell(ui: &AppWindow, ctx: &Ctx, live: bool) {
     let weak = ui.as_weak();
     let c = ctx.clone();
     ui.global::<Nav>().on_navigate(move |i| {
@@ -162,35 +179,40 @@ fn wire_shell(ui: &AppWindow, ctx: &Ctx, live: bool) {
             c.send(Cmd::SetPage(p));
         }
     });
-    let c = ctx.clone();
-    ui.global::<Repo>().on_reload(move || c.send(Cmd::Reload));
-    let c = ctx.clone();
+    let (c, w) = (ctx.clone(), ui.as_weak());
     ui.global::<RepoDialogState>().on_browse(move || {
-        if let Some(dir) = rfd::FileDialog::new().set_title(i18n::tr("Open a repository")).pick_folder() {
-            c.send(Cmd::Open(dir));
+        let picked = rfd::FileDialog::new().set_title(i18n::tr("Open a folder")).pick_folder();
+        if let (Some(dir), Some(ui)) = (picked, w.upgrade()) {
+            tabs::ask(&ui, &c, Cmd::Open(dir));
         }
     });
-    let c = ctx.clone();
-    ui.global::<RepoDialogState>().on_open(move |p| c.send(Cmd::Open(PathBuf::from(p.as_str()))));
+    let (c, w) = (ctx.clone(), ui.as_weak());
+    ui.global::<RepoDialogState>().on_open(move |p| {
+        if let Some(ui) = w.upgrade() {
+            tabs::ask(&ui, &c, Cmd::Open(PathBuf::from(p.as_str())));
+        }
+    });
     // Routed to the page that asked (src/confirm.rs).
     crate::confirm::wire(ui);
+    crate::toasts::wire(ui);
 }
 
 /// One message from the worker, on the UI thread.
 pub(crate) fn handle(ui: &AppWindow, out: Out) {
     match out {
-        Out::Built { generation, views } => crate::state::with(|st| pages::apply(ui, st, generation, views)),
-        Out::Opening(_) => {
-            ui.global::<Repo>().set_busy(true);
-            ui.global::<RepoDialogState>().set_busy(true);
-        }
-        Out::Opened { root, name, has_plan } => {
-            let repo = ui.global::<Repo>();
-            repo.set_open(true);
-            repo.set_name(txt(&name));
-            repo.set_root(txt(root.display().to_string()));
-            repo.set_busy(false);
-            ui.global::<Nav>().set_has_plan(has_plan);
+        // Built for a tab that is not on screen any more: that one is built again when it is.
+        Out::Built { tab, .. } if tab != crate::state::shown() => {}
+        Out::Built { generation, views, .. } => crate::state::with(|st| pages::apply(ui, st, generation, views)),
+        Out::Activated(a) => crate::state::with(|st| tabs::activated(ui, st, *a)),
+        Out::Tabs { tabs, active } => crate::state::with(|st| tabs::list(ui, st, &tabs, active)),
+        Out::AskClose { tab, name, running, draft } => tabs::ask_close(ui, tab, &name, running.as_deref(), draft),
+        // For a folder that left the screen since: nothing.
+        Out::Menu { tab, .. } | Out::Act { tab, .. } if tab != crate::state::shown() => {}
+        Out::Menu { entries, at, .. } => actions::show(ui, entries, at),
+        Out::Act { entry, .. } => actions::answered(ui, &entry),
+        Out::Refused(why) => tabs::refused(ui, &why),
+        Out::Opening => ui.global::<RepoDialogState>().set_busy(true),
+        Out::Opened => {
             let dlg = ui.global::<RepoDialogState>();
             dlg.set_busy(false);
             dlg.set_problem(s(""));
@@ -198,21 +220,24 @@ pub(crate) fn handle(ui: &AppWindow, out: Out) {
                 ui.global::<Dialogs>().set_open(s(""));
             }
         }
-        Out::OpenFailed { message, .. } => {
-            ui.global::<Repo>().set_busy(false);
+        Out::OpenFailed { message } => {
             let dlg = ui.global::<RepoDialogState>();
             dlg.set_busy(false);
             dlg.set_problem(txt(&message));
-            ui.global::<Dialogs>().set_open(s("repo"));
+            if ["", "repo"].contains(&ui.global::<Dialogs>().get_open().as_str()) {
+                ui.global::<Dialogs>().set_open(s("repo"));
+            }
         }
         Out::Language(used) => {
             apply_language(ui, used);
             ui.global::<DataFolder>().set_problem(txt(hv_core::paths::data_problem().unwrap_or_default()));
         }
+        Out::Saved(done) => crate::restart::saved(ui, done),
+        Out::Prompt(p) => crate::toasts::copy_prompt(ui, *p),
         Out::Recent(list) => crate::state::with(|st| {
-            st.recent.sync(list.iter().map(|p| s(p.display().to_string())).collect());
+            st.recent.sync(list.iter().map(|p| s(hv_core::paths::shown(p))).collect());
             ui.global::<RepoDialogState>().set_recent(st.recent.model());
-            let shown: Vec<_> = list.iter().map(|p| txt(p.display().to_string())).collect();
+            let shown: Vec<_> = list.iter().map(|p| txt(hv_core::paths::shown(p))).collect();
             ui.global::<RepoDialogState>().set_recent_shown(slint::ModelRc::new(slint::VecModel::from(shown)));
         }),
     }

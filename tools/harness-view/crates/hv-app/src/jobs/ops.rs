@@ -3,77 +3,112 @@
 //! process the user asked for and never a shell command line: copying a command to the clipboard
 //! and opening a terminal in the repository. Never calls Slint (IMPLEMENTATION.md section 7).
 
-use crate::worker::Cmd;
+use crate::worker::{Cmd, Post};
 use hv_core::ops::{self, Cancel, Plan};
 use hv_core::view::Feed;
-use std::io::Write;
+use hv_core::view::tabs::TabId;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
-use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
-static RUNNING: Mutex<Option<Cancel>> = Mutex::new(None);
+/// How to end the operation of each tab that runs one.
+static RUNNING: Mutex<BTreeMap<Option<TabId>, Cancel>> = Mutex::new(BTreeMap::new());
 
-/// Run `plan` on a new thread. `typed` is the phrase a hard confirmation asked for.
-pub fn start(tx: Sender<Cmd>, plan: Arc<Plan>, typed: String) {
+fn running() -> std::sync::MutexGuard<'static, BTreeMap<Option<TabId>, Cancel>> {
+    RUNNING.lock().unwrap_or_else(|p| p.into_inner())
+}
+
+/// Dropped when the operation's thread ends, whatever ended it, or never began: its tab is free
+/// again. The worker hears it first, so it cannot take this for the end of the next one.
+pub struct Over(Post);
+
+impl Drop for Over {
+    fn drop(&mut self) {
+        self.0.send(Cmd::Operation(false));
+        running().remove(&self.0.tab);
+    }
+}
+
+/// Take the place of the one run `post`'s tab may have; `None`: it has one. The run listens to the
+/// `Cancel` and drops the `Over` when it is done.
+pub fn hold(post: &Post) -> Option<(Cancel, Over)> {
     let cancel = Cancel::default();
-    *RUNNING.lock().unwrap_or_else(|p| p.into_inner()) = Some(cancel.clone());
+    {
+        let mut all = running();
+        if all.contains_key(&post.tab) {
+            return None;
+        }
+        all.insert(post.tab, cancel.clone());
+    }
+    // Before the first progress: a tab with a run about to start is not closed unasked.
+    post.send(Cmd::Operation(true));
+    Some((cancel, Over(post.clone())))
+}
+
+/// Run `plan` on a new thread, for the tab of `post`: the plan holds its folder, and its progress
+/// goes to that tab whichever is on screen. `typed` is the phrase a hard confirmation asked for.
+/// One runs at a time in a tab.
+pub fn start(post: Post, plan: Arc<Plan>, typed: String) {
+    let Some((cancel, over)) = hold(&post) else { return };
     let spawned = std::thread::Builder::new().name("hv-op".into()).spawn(move || {
+        let _over = over;
         ops::apply(&plan, &typed, &cancel, |e| {
-            let _ = tx.send(Cmd::Feed(Feed::Op(e.clone())));
+            post.send(Cmd::Feed(Feed::Op(e.clone())));
         });
-        *RUNNING.lock().unwrap_or_else(|p| p.into_inner()) = None;
     });
     if let Err(e) = spawned {
         hv_core::log::error(format!("could not start the operation thread: {e}"));
     }
 }
 
-/// End the running operation, if any, and everything it started.
-pub fn cancel() {
-    if let Some(c) = RUNNING.lock().unwrap_or_else(|p| p.into_inner()).as_ref() {
+/// End the operation running in `tab`, if any, and everything it started.
+pub fn cancel(tab: Option<TabId>) {
+    if let Some(c) = running().get(&tab) {
         c.cancel();
     }
 }
 
-fn quiet(mut c: Command) -> Command {
-    c.stdout(Stdio::null()).stderr(Stdio::null());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        c.creation_flags(0x0800_0000);
-    }
-    c
+/// End every operation; `any` says when they are over.
+pub fn cancel_all() {
+    running().values().for_each(Cancel::cancel);
 }
 
-/// Put `text` on the clipboard through the system's own tool, the text on its standard input.
+/// An operation is under way in some tab, also in a closed one.
+pub fn any() -> bool {
+    !running().is_empty()
+}
+
+/// Put `text` on the clipboard; a failure is in the log.
 pub fn copy(text: String) {
+    super::clipboard::put(text, |_| {});
+}
+
+/// Show the file or folder at `path`, which is there, in the system's file manager. Never opens the
+/// file itself: a program among them would run.
+pub fn reveal(path: PathBuf) {
     std::thread::spawn(move || {
-        let tools: &[(&str, &[&str])] = if cfg!(windows) {
-            &[("clip.exe", &[])]
-        } else if cfg!(target_os = "macos") {
-            &[("pbcopy", &[])]
-        } else {
-            &[("wl-copy", &[]), ("xclip", &["-selection", "clipboard"]), ("xsel", &["--clipboard", "--input"])]
-        };
-        for (prog, args) in tools {
-            let mut c = Command::new(prog);
-            c.args(*args).stdin(Stdio::piped());
-            let Ok(mut child) = quiet(c).spawn() else { continue };
-            if let Some(mut input) = child.stdin.take() {
-                // clip.exe reads the console code page unless it is given UTF-16 with a BOM.
-                let bytes: Vec<u8> = if cfg!(windows) {
-                    [0xFF, 0xFE].into_iter().chain(text.encode_utf16().flat_map(|u| u.to_le_bytes())).collect()
-                } else {
-                    text.clone().into_bytes()
-                };
-                let _ = input.write_all(&bytes);
-            }
-            if child.wait().is_ok_and(|s| s.success()) {
-                return;
-            }
+        let mut c;
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            // Explorer takes its own quoting, and a path here cannot hold a quote.
+            c = Command::new("explorer.exe");
+            c.raw_arg(format!("/select,\"{}\"", path.display()));
         }
-        hv_core::log::error("no clipboard tool was found to copy the command");
+        #[cfg(target_os = "macos")]
+        {
+            c = Command::new("open");
+            c.arg("-R").arg(&path);
+        }
+        #[cfg(not(any(windows, target_os = "macos")))]
+        {
+            c = Command::new("xdg-open");
+            c.arg(if path.is_dir() { path.as_path() } else { path.parent().unwrap_or(&path) });
+        }
+        if let Err(e) = c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() {
+            hv_core::log::error(format!("the file manager could not be opened: {e}"));
+        }
     });
 }
 

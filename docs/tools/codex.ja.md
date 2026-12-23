@@ -4,7 +4,7 @@
 
 Codex はスキルを実行しません。スキルが生成したハーネスを動かします。フックのペイロードが
 Claude Code と**同一**なので、ポーターは既存のフックをアダプターなしで `.codex/hooks.json` に直接
-登録します。
+登録します。エージェント、スキル、コマンドは、`.claude/` のファイルを指し示す短いファイルになります。
 
 Codex はルートと入れ子の `AGENTS.md` をそのまま読むので、ルールの変換は行いません。ただし、それで
 得られるものは正確に言うべきです。スキャフォールドされた `AGENTS.md` は `.claude/rules/` を
@@ -21,8 +21,9 @@ Codex はルートと入れ子の `AGENTS.md` をそのまま読むので、ル�
 python ~/.claude/skills/harness-bootstrap/scripts/port.py --target . --tool codex
 ```
 
-Python 3 が必要です。`--tool all` で Cursor と Codex を一度に設定します。その後、下の二つの前提を
-満たさないと何も動きません。
+Python 3 が必要です。フックの実行時には `PATH` に git も必要です。`--tool all` で Cursor と Codex を
+一度に設定します。`--plan` を付けると、何も書き込まずにすべてのファイルを先に確認できます。下の二つの
+前提を満たさないと、ガードは動きません。
 
 ```mermaid
 flowchart TD
@@ -61,10 +62,22 @@ flowchart TD
 | パス | 役割 |
 |---|---|
 | `AGENTS.md` | 生成済み。Codex がそのまま読み、ポーターは触れない |
-| `.codex/hooks.json` | 既存の `.claude/hooks/*` を PreToolUse に登録: `Bash` は `guard-main-commit`、`check-commit-msg`、`protect-secrets` を、`apply_patch` は `protect-secrets` を実行 |
+| `.codex/hooks.json` | 既存の `.claude/hooks/*` を PreToolUse に登録: `Bash` は `guard-main-commit`、`check-commit-msg`、`protect-secrets`、`guard-destructive`、`protect-harness` を、`apply_patch` は `protect-adr`、`protect-secrets`、`protect-harness` を実行。ハーネスにないガードは登録しない |
+| `.codex/agents/*.toml` | `.claude/agents/*.md` ごとに一つ。名前、説明、そのファイルを読むという指示 |
+| `.agents/skills/*/SKILL.md` | スキルとコマンドごとに一つ、元のファイルを指し示す。Codex は自身のカスタムプロンプトを非推奨とし、スキルを案内している |
+
+書き込んだ内容は `.claude/harness.json` に記録されます。変更の後はポーターをもう一度実行します。自分の
+ファイルを更新し、元がなくなったファイルを削除し、あなたが編集したファイルには触れません (`CONFLICT`)。
+`--check` は、最新でないものがあれば終了コード 1 を返します。
+
+`.agents/skills/` は共有の場所です。Antigravity、Cursor、OpenCode、Copilot、Gemini CLI も読むので、
+`.claude/skills/` も読むツールでは同じスキルが二度表示されることがあります。`--no-pointers` で
+このフォルダを省けます。指定は記録されます。
 
 フックは同じ `.sh` (または `.ps1`) のファイルで、何も書き換えません。Codex は素のコマンド文字列で
 登録するので、ポーターは実行したマシン上でインタプリタ (`bash`、`pwsh`、`powershell`) を解決します。
+`.sh` のフックには `commandWindows` も書き、git を通して起動します。git は自分の bash を使いますが、
+Windows で単に `bash` と書くと、WSL の bash になるか、見つからないことが多いためです。
 Codex はコマンドをセッションの現在のディレクトリで実行し、プロジェクトのフォルダを渡しません。そこで各コマンドは
 まず git にリポジトリのルートまでの道筋を尋ねます (`git rev-parse --show-cdup`)。そのためハーネスは git
 リポジトリのルートに置く必要があります。git の外では、プロジェクトのルートで Codex を起動してください。
@@ -75,19 +88,27 @@ Codex はコマンドをセッションの現在のディレクトリで実行�
 |---|---|---|
 | `guard-main-commit` | `Bash` | 既定ブランチへの直接のコミットをブロック |
 | `check-commit-msg` | `Bash` | Conventional Commits に従わない、または AI の帰属表示を含むコミットメッセージをブロック |
-| `protect-secrets` | `Bash` + `apply_patch` | シークレットの読み取りと、シークレットに触れるパッチをブロック |
-| `protect-adr` | 登録されない | Codex は編集対象のパスを `tool_input.command` に入れ、フックは `file_path` を読むため |
+| `protect-secrets` | `Bash` + `apply_patch` | シークレットの読み取りと、本文に `.env` ファイルの名前があるパッチをブロック |
+| `guard-destructive` | `Bash` | 破壊的なコマンドをブロック |
+| `protect-harness` | `Bash` + `apply_patch` | ガードやその登録 (`.codex/hooks.json` を含む) に書き込むシェルコマンドとパッチをブロック |
+| `protect-adr` | `apply_patch` | 承認済み ADR に触れるパッチをブロック |
 | `AGENTS.md` | そのまま読まれる | 助言。強制できないルールは Codex が自主的に守る |
-| その他のフック | 移植されない | `guard-destructive`、ボードのガード、`guard-agent-spawn` とその台帳、strict フックは Claude Code 専用 |
+| エージェントの制限 | 引き継がれない | モデル、ツールの一覧、ターン数の上限。エージェントは自分のファイルを読み、守るよう指示される |
+| その他のフック | 移植されない | ボードのガード、`guard-agent-spawn` とその台帳、strict フックは Claude Code 専用 |
 
-Bash のガード (シークレット、コミット先、コミットメッセージ) は正確です。
+Bash のガードが受け取るペイロードは、Claude Code と同じです。
 
 ## 正直な制限
 
-- **ADR のガードがありません。** Codex はファイルの編集を `apply_patch` で行い、パスはコマンドの
-  中にあるので、承認済み ADR の編集はブロックされません。
+- **パッチは文字列として読まれます。** Codex はファイルの編集を `apply_patch` で行い、パスはコマンドの
+  中にあります。`protect-secrets` はそこから `.env` の名前を探すので、触れているだけのパッチも拒否し、
+  `server.pem` のような鍵ファイルは見つけられません。
+- **ADR とハーネスのガードは、パッチのファイル見出しを読みます** (`*** Add File:`、`*** Update File:`、
+  `*** Delete File:`、`*** Move to:` のすべて)。この形式はフックのページには書かれておらず、公開されている
+  Codex のパーサーから取りました。Codex が形式を変えると、この 2 つのガードはパスを見つけられません。
+  Codex は「ask」に対応していないため、ガードの変更は確認ではなく拒否になります。
 - **スポーンの境界はまだ移植できません。** Codex には `agent_type` マッチャー付きの
-  `SubagentStart` と `SubagentStop` がありますが、エージェントの種類は markdown の席ではなく
+  `SubagentStart` と `SubagentStop` がありますが、エージェントの種類は markdown のエージェントではなく
   `[agents.<name>]` の TOML 表から来ます。ポーターがその表も出力しない限り、フックの編成チェックが
   照合する相手がありません。到達はできるが、まだ同等ではありません。
 

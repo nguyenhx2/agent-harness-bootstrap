@@ -1,6 +1,6 @@
 # harness-view 2.0 - implementation plan
 
-The build plan for issue #86 (decision record #54). The decisions are in `docs/adr/0001` to `0011`;
+The build plan for issue #86 (decision record #54). The decisions are in `docs/adr/0001` to `0014`;
 this file is what an implementer follows. Where this file and an ADR disagree, the ADR wins and
 this file gets fixed.
 
@@ -54,6 +54,7 @@ tools/harness-view/
     hv-core/      package hv-core,           lib hv_core
     hv-cli/       package harness-view,      bin harness-view
     hv-app/       package harness-view-app,  bin harness-view-app
+    hv-ui/        package hv-ui,             lib hv_ui (the compiled window, publish = false)
     hv-release/   package hv-release,        bin hv-release (publish = false, never shipped)
 ```
 
@@ -113,6 +114,7 @@ The edition change is its own commit after the move (`cargo fix --edition`, then
 language: "system" | "en" | "ja"        theme: "system" | "light" | "dark"
 renderer: "default" | "software"        recent_roots: [path]   last_root: path
 window: {x, y, w, h, maximized}         last_page: string
+open_tabs: [{root: path, page: string}]  active_tab: index
 update:  {enabled: bool, skipped: version, remind_after: unix seconds}
 skills:  {auto_update: bool}
 repos:   { <root id>: {path, activity: bool, activity_text: bool, hidden_kinds: [string],
@@ -144,13 +146,14 @@ is the only new file. `build.rs` keeps the Windows resource.
 
 ## 5. harness-view-app
 
-Dependencies: `hv-core`, `slint` 1.19, `rfd` (xdg-portal, no GTK), `png`; build: `slint-build`,
-`winresource`.
+Dependencies: `hv-core`, `hv-ui`, `slint` 1.19, `rfd` (xdg-portal, no GTK), `png`; build:
+`winresource`. `hv-ui` holds only the code Slint generates from `crates/hv-app/ui`: its `build.rs`
+runs slint_build with style fluent, the translations of `../../i18n` bundled under the app's
+package name, and the default translation context None.
 
 ```text
 crates/hv-app/
-  build.rs                     slint_build with style fluent, bundled translations from ../../i18n,
-                               default translation context None; Windows resource
+  build.rs                     Windows resource
   src/
     main.rs                    args, sandbox and dev variables, renderer choice, run()
                                (`--version` attaches to the parent console on Windows and prints)
@@ -159,15 +162,20 @@ crates/hv-app/
     state.rs                   UiState: the VecModels each page keeps, applied generations
     on_screen.rs               shown and not minimized, read once a second on the UI thread
     dev.rs                     HV_DEV_* handling, snapshot to PNG (debug builds only)
+    gallery.rs                 the gallery of the shared controls and its layout tests (debug builds only)
     convert.rs                 view-model values to Slint values (colours by kind, icons, StyledText)
+    actions.rs                 what each action of `view::actions` does, once (ADR 0014)
     pages/{mod,harness,detail,editors,assess,plan,maps,activity,operations,skills,about}.rs
     pages/settings/{mod,general,updates,activity,skills}.rs
     jobs/{mod,activity,ops,update}.rs   background threads that post a Feed
   ui/
-    app.slint                  AppWindow: nav pane, title row, `if Nav.page == N` per page, dialogs, tips
+    app.slint                  AppWindow: folders, navigation, `if Nav.page == N` per page, dialogs, menus, tips
+    dev.slint, gallery.slint   what a debug build compiles instead: the window and the gallery
+    tabs.slint                 the strip of open folders, and the bar that replaces it under 640 px
+    nav.slint                  every page once, as a pane and as a menu (ADR 0014)
     common/theme.slint         Theme, Motion, InputMode
-    common/{icon,button,chip,nav,infobar,toast,combo,table,field,card,dialog,tip,splitter,status}.slint
-    globals.slint              Nav, Repo, Selection, Dialogs, Toasts, StatusBarState
+    common/{icon,button,chip,nav,infobar,toast,combo,table,field,card,dialog,tip,splitter,page,menu}.slint
+    globals.slint              Nav, Repo, Selection, Dialogs, Toasts, UpdateNews
     graph/{canvas,node,legend}.slint
     parts/{detail,markdown,linetree}.slint
     pages/{harness,assess,plan,maps,activity,operations,skills,about,settings}.slint
@@ -195,42 +203,49 @@ a new `VecModel` on a refresh.
 | Harness | the harness graph in five arrangements and four line styles (ADR 0011), its toolbar and its Key (`view::key`), types folded into one card each, legend with type filters, search, trace of the selected node, event and status badges, disabled and drift marks, the live overlay when activity is on | `Snapshot.model`, `layout`, `RepoPrefs`, `activity::Snapshot` | Flow, Graph | A1 |
 | Detail pane (in Harness) | the selected node: facts table, its file rendered (Markdown, JSON, YAML, raw toggle), links to neighbours, Disable or Enable, Edit steps, Edit roster, Reference | `preview`, `markdown`, `Snapshot` | file preview, toggles | B1 |
 | Editors (dialogs) | command steps (reorder inside a group, off and on, retitle, insert with completion), roster (model, effort, tools, description), reference overrides, instruction files; each shows the diff and saves through an operation | `steps`, `agentedit`, `instruction`, `toggle` | step, roster, reference, instruction editing | B2 |
-| Assess | score and category bars, "fix these first", findings with severity and a jump to the node, what changed since a saved report, the rubric | `Snapshot.assessment`, `assess::diff`, `rubric` | Assess, rubric | S1 |
+| Assess | score and category bars, which AI tools the harness works with (each opens on the Tools page), "fix these first", findings with severity and a jump to the node, what changed since a saved report, the rubric | `Snapshot.assessment`, `assess::diff`, `rubric` | Assess, rubric | S1 |
+| Tools | what the harness has, and per AI tool its state in words, the main reason, its guards and its limits; the open one with every part: files, limits, conditions, what each computer needs, the vendor's page and the day it was read (ADR 0013); a page over it for adding a tool, updating its files and undoing that, with every file before and after (`view::tools::add`, `jobs::tools`) | `Snapshot.tools`, `tools::port` | new | 2.1 (#111) |
 | Plan | `docs/tasks/master-plan.md` rendered, task status glyphs, board check result | `preview`, `markdown`, graph task nodes | Master plan | B1 |
 | Maps | code-graph and docs-graph on the shared canvas, clustered when large, stale notice with the command that rebuilds it | `graphs`, `layout` | replaces `graph-html.py` | A2 |
 | Activity | the opt-in screen; then live sessions, agents by seat, model and effort, tools, tokens and estimated cost, context fill, gate and hook verdicts, a timeline with lanes | `activity`, `usage`, `costs`, `timeline` | new | C3 |
-| Operations | the catalogue grouped by purpose, each with what it writes; the plan before a run; live output, exit code, cancel; the log | `ops` | new | B3 |
-| Skills | per tool and scope: installed version of each skill against the app's version, install or update with the plan shown | `skills`, `update` | new | C2 |
+| Operations | the catalogue grouped by purpose, each with what it writes; the plan before a run; live output, exit code, stop; the recent runs | `ops` | new | B3 |
+| Skills | per tool and scope: installed version of each skill against the app's version, install or update of several copies at once, reviewed on its own page: the plan as a table, the writing, what was done and what was not | `skills`, `update` | new | C2 |
+| Compare | two folders chosen from the open tabs, the recent ones or a dialog; what differs that matters, every difference by kind and state in the shared table, both sides of the open one with the lines that differ; read-only | `compare`, a scan of each folder on a thread of `jobs/compare.rs` | new | 2.1 (#108) |
 | Settings | General (language, theme, renderer, data folder), Updates, Activity (enabled repositories, revoke, text switch), Skills (auto-update) | `Config` | new | S1 + C1, C3, C2 sections |
 | About | version, update status and notes, withdrawn notice, rollback, licences and credits (ccsk, Slint, Heroicons) | `update` | version footer | C1 |
 
-Dialog `repo` (S1) replaces the path box and the folder browser: recent roots, a native folder
+Each open folder is a tab (ADR 0012). Dialog `repo` (S1) replaces the path box and the folder browser: recent roots, a native folder
 picker, and a clear message for a folder with no `.claude/`.
 
 ## 7. The update model
 
-One rule: **the UI thread never does I/O, and nothing but the UI thread touches Slint.**
+One rule: **the UI thread never does I/O, and nothing but the UI thread touches Slint.** With
+several folders open there is a second one: **everything sent to the worker says which tab it is for,
+and the sender decides that** (ADR 0012).
 
 ```text
-UI thread                         worker thread                        job threads
----------                         -------------                        -----------
-callback -> ctx.send(Cmd) ----->  recv Cmd
-                                  update page State / snapshot
+UI thread                         worker thread                        scan and job threads
+---------                         -------------                        --------------------
+callback -> ctx.send(Cmd) ----->  recv Mail { tab, cmd }
+                                  update that tab's page State
 fs events (notify, debounced) ->  Cmd::FsChanged(paths)
-                                  if !on_screen: dirty = true; continue
-                                  snap = service.rebuild(paths)
+                                  mark the tab; if it is on screen --> service.rebuild(paths)
+                                  Cmd::Scanned: keep it in its tab <-  service, snapshot
                                   view = Page::build(&snap, &state, &env)   <- only the current page
-invoke_from_event_loop(apply) <-  (generation, view)
-apply: drop if generation is                                           tracker / op / update check
-older than the applied one;       recv Cmd::Feed(feed)  <------------  post Feed
-update rows in place              env.<x> = feed; rebuild current page
+invoke_from_event_loop(apply) <-  (tab, generation, view)                      of the active tab
+apply: drop if another tab is on                                       tracker / op / update check
+screen or generation is old;      recv Cmd::Feed(feed)  <------------  post Feed for its tab
+update rows in place              env.<x> = feed; rebuild if active
 ```
 
 ```rust
+pub struct Mail { tab: Option<TabId>, cmd: Cmd }   // None: the app itself, or no folder open
 pub enum Cmd {
-    Open(PathBuf), Reload, FsChanged(Vec<PathBuf>),
+    Restore { open }, Open(PathBuf), Activate(TabId), Close { tab, sure }, Move { tab, to }, Reopen,
+    Reload, FsChanged(Vec<PathBuf>), Scanned(..), Look { harness, maps },
     SetPage(PageId), SetOnScreen(bool), SetLanguage(String), Viewport(Rect, f32),
     Page(view::Msg),          // view::Msg { Harness(harness::Msg), Assess(assess::Msg), ... }
+    Operation(bool),
     Feed(Feed),               // Feed { Activity(..), Op(ops::Event), Update(update::Status), Skills(..) }
     Shutdown,
 }
@@ -243,8 +258,8 @@ pub enum Cmd {
 - `SetPage` builds the new page at once from the current snapshot. Hidden pages cost nothing:
   they are not built, and in Slint they sit under `if Nav.page == N`.
 - On screen means shown and not minimized (`on_screen.rs`, a wrapped `Timer`, once a second). Off
-  screen: file events set `dirty`, the activity tracker stops, no update check starts. Back on
-  screen: one rebuild if dirty.
+  screen: file events mark the tab, the activity tracker stops, no update check starts. Back on
+  screen: one rebuild if the folder on screen is marked.
 - A job thread never calls Slint. It posts a `Feed`; the worker folds it into `Env` and rebuilds.
   Operation output is coalesced to at most ten posts a second.
 - Language change: `slint::select_bundled_translation`, `i18n::set_language`, then a rebuild of

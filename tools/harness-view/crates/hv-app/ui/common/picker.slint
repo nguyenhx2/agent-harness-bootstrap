@@ -302,6 +302,8 @@ export component Picker inherits Rectangle {
                                 vertical-alignment: center;
                                 overflow: elide;
                                 horizontal-stretch: 1;
+                                // The detail gives way first.
+                                min-width: min(self.preferred-width, parent.width * 0.7);
                                 accessible-role: none;
                             }
                             if item.detail != "": Text {
@@ -310,12 +312,22 @@ export component Picker inherits Rectangle {
                                 color: Theme.muted-text;
                                 vertical-alignment: center;
                                 horizontal-stretch: 0;
+                                overflow: elide;
+                                min-width: 0px;
                                 accessible-role: none;
                             }
                         }
                         pick := TouchArea {
                             mouse-cursor: pointer;
                             clicked => { root.take(i); }
+                        }
+                        // What a narrow window cut off.
+                        TipTrigger {
+                            tip: root.full-width <= parent.width ? "" : item.detail != "" ? item.label + "  " + item.detail : item.label;
+                            hovered: pick.has-hover;
+                            ax: pick.absolute-position.x;
+                            ay: pick.absolute-position.y;
+                            ah: pick.height;
                         }
                     }
                 }

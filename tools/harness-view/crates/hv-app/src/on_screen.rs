@@ -3,18 +3,17 @@
 //! worker, which then stops or resumes rebuilding.
 
 use crate::AppWindow;
-use crate::worker::Cmd;
+use crate::worker::{Cmd, Post};
 use slint::ComponentHandle;
 use std::cell::Cell;
 use std::rc::Rc;
-use std::sync::mpsc::Sender;
 
 pub struct OnScreen {
     _timer: slint::Timer,
 }
 
 impl OnScreen {
-    pub fn start(ui: &AppWindow, tx: Sender<Cmd>) -> OnScreen {
+    pub fn start(ui: &AppWindow, worker: Post) -> OnScreen {
         let weak = ui.as_weak();
         let last = Rc::new(Cell::new(true));
         let timer = slint::Timer::default();
@@ -24,7 +23,7 @@ impl OnScreen {
             let now = w.is_visible() && !w.is_minimized();
             if now != last.get() {
                 last.set(now);
-                let _ = tx.send(Cmd::SetOnScreen(now));
+                worker.send(Cmd::SetOnScreen(now));
             }
         });
         OnScreen { _timer: timer }

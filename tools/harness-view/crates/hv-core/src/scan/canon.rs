@@ -83,5 +83,5 @@ pub fn scan_to_file(root: &Path, out: Option<&Path>) -> std::io::Result<(usize, 
     // Atomic: a reader (the page, a hook) never sees half a graph, and a link
     // at the destination is replaced, not written through.
     crate::toggle::atomic_write(&out_path, &to_canonical_json(&graph))?;
-    Ok((n, m, out_path.to_string_lossy().to_string()))
+    Ok((n, m, crate::paths::shown(&out_path)))
 }

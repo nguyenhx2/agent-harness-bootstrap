@@ -60,7 +60,8 @@ now, with Windows code signing and Apple notarisation later.
 7. A copy that runs a withdrawn version is told to update even if it skipped that release.
 8. Skills are installed and updated from the same manifest and only at the app's own version
    (invariant 6). Where Claude Code's own plugin command exists it is used; the verified zip is the
-   fallback. Skill auto-update is off by default.
+   fallback. Skill auto-update is off by default. What will be written is reviewed on a page of its
+   own before anything is (ADR 0014, point 9).
 9. The request carries `User-Agent: harness-view/<version>` and nothing about the user or the
    repository.
 10. The verifier is the `minisign-verify` crate. No cryptography is written here.
@@ -174,6 +175,12 @@ copy the updater's work folder (`state.json`) is in `harness-view-data/update/`.
   It posts Skills page messages (`Msg::Detected`, `Planned`, `Done`) rather than
   `Feed::Skills`, which the worker does not route; the inventory lives in the page's state.
   Automatic update (off by default) runs once at start and skips any copy with a local change.
+- **Several copies (2.1).** The ticked copies share one review and one confirmation. Each copy has
+  its own plan, its own "Replace my changes too" and its own result; each skill is downloaded once.
+  The job writes only when the confirmed folders are exactly the planned ones, in order. A copy that
+  cannot be planned or fails while it is written says so and the others go on: a copy is a folder of
+  its own, so nothing in one depends on another. Only a copy the app may write, at an older or
+  unknown version, can be ticked, and every other row says why it cannot.
 
 ## Note (security review of C1, 2026-12-22): what changed, and what remains
 
@@ -262,3 +269,26 @@ Decided before 2.0.0 was published, so no copy exists that follows the older rul
 - **The notes in the dialog** are the release body from GitHub's API, unsigned text shown as plain text;
   the manifest carries none. The dialog shows what is above the line `<!-- end of notes -->`, and the
   whole body when there is no such line. Nothing is decided from it.
+
+## Note (2.1, #113): the installed version is known, and Windows' list follows it
+
+- **What is installed is read, not remembered.** `OnDisk` asks the installed `harness-view` for its
+  version when the app starts, before each check, and when the file has changed (looked at every
+  half minute), so an update made by another window or by the command line shows too. One that does
+  not answer is read from the `VERSION` file beside it. Nothing is read while `.hv-swap` is there.
+- **Check 5 compares with the newer of the two**, the running version and the installed one. The
+  release that waits for a restart is not offered again, a newer one is, and the withdrawn notice is
+  about the version compared with. This only refuses more: nothing older than the running version
+  passes that did not before. After a rollback the version that still runs is not offered again
+  either.
+- **An install of the installed version is a refusal** (`AlreadyInstalled`), before anything is
+  downloaded, and no longer a success: only the caller decides that it is not an error.
+- **Restart** starts the program in the install folder, not the path the running one has now (the
+  swap renamed that). The new program says `ready` on its output once its window works; the old one
+  closes only then. A version without this (after a rollback) counts as started when it still runs
+  after ten seconds.
+- **Windows' list of apps** (`update/listed.rs`). After an install and a rollback, and at the app's
+  start for an update an older version made, `DisplayVersion` of our installer's entry is set to the
+  installed version, only when its `InstallLocation` is this folder and the copy is not portable.
+  Nothing reads it back: the installer compares the `VERSION` file and writes the whole entry again,
+  and its uninstaller does not look at it. A failure is a line in the log.

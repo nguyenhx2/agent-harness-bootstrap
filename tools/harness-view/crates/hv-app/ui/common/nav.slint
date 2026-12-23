@@ -4,6 +4,7 @@ import { Palette } from "std-widgets.slint";
 import { Theme, InputMode } from "theme.slint";
 import { Icon } from "icon.slint";
 import { TipHost, TipTrigger } from "tip.slint";
+import { NewsDot } from "button.slint";
 
 // Left navigation item (NavigationView-style): selection pill, hover fill, keyboard.
 // `compact` (the icons-only pane, from 640 px up to 1008 px): the icon alone, centred, with the
@@ -13,8 +14,10 @@ export component NavItem inherits Rectangle {
     in property <string> text;
     // A count after the name, such as the number of findings.
     in property <string> badge;
-    // A mark such as BETA: a coloured pill after the count.
+    // A mark such as BETA: a coloured pill after the count; a dot on the icon when `compact`.
     in property <string> mark;
+    // The mark says that something is ready, not that it is new: a green pill, a ring when `compact`.
+    in property <bool> mark-ready;
     in property <bool> selected;
     in property <bool> compact;
     callback clicked;
@@ -24,11 +27,14 @@ export component NavItem inherits Rectangle {
     border-radius: Theme.radius-control;
     background: selected ? Theme.selected-fill : touch.pressed ? Theme.subtle-pressed : touch.has-hover ? Theme.subtle-hover : transparent;
     accessible-role: tab;
-    accessible-label: badge != "" ? text + " " + badge : text;
+    property <string> extra: badge != "" ? badge : mark;
+    accessible-label: extra != "" ? text + " " + extra : text;
     accessible-item-selected: selected;
     accessible-action-default => {
         root.clicked();
     }
+
+    if compact && mark != "": NewsDot { ring: root.mark-ready; x: root.width / 2 + 4px; y: 6px; }
 
     if selected: Rectangle {
         x: 0;
@@ -68,14 +74,14 @@ export component NavItem inherits Rectangle {
             height: max(18px, mark-text.preferred-height + 6px);
             width: mark-text.preferred-width + 14px;
             border-radius: self.height / 2;
-            background: Theme.info-caution-bg;
+            background: root.mark-ready ? Theme.info-success-bg : Theme.info-caution-bg;
             border-width: 1px;
-            border-color: Theme.caution;
+            border-color: mark-text.color;
             mark-text := Text {
                 text: mark;
                 font-size: 11px;
                 font-weight: 700;
-                color: Theme.caution;
+                color: root.mark-ready ? Theme.success : Theme.caution;
                 accessible-role: none;
             }
         }
@@ -109,7 +115,7 @@ export component NavItem inherits Rectangle {
     }
 
     TipTrigger {
-        tip: root.compact ? (root.badge != "" ? root.text + " (" + root.badge + ")" : root.text) : "";
+        tip: root.compact ? (root.extra != "" ? root.text + " (" + root.extra + ")" : root.text) : "";
         hovered: touch.has-hover;
         ax: root.absolute-position.x;
         ay: root.absolute-position.y;

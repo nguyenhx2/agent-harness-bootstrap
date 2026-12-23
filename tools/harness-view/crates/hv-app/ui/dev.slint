@@ -1,0 +1,6 @@
+// What a debug build compiles instead of app.slint: the app's window, and the gallery of the shared
+// controls beside it (HV_DEV_PRESET=gallery). A release build compiles app.slint alone
+// (crates/hv-ui/build.rs), so nothing of the gallery is in it.
+
+export * from "app.slint";
+export { GalleryWindow } from "gallery.slint";

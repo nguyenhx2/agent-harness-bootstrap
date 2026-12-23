@@ -1736,7 +1736,7 @@ dependencies = [
 
 [[package]]
 name = "harness-view"
-version = "2.0.2"
+version = "2.1.0"
 dependencies = [
  "flate2",
  "hv-core",
@@ -1750,17 +1750,18 @@ dependencies = [
 
 [[package]]
 name = "harness-view-app"
-version = "2.0.2"
+version = "2.1.0"
 dependencies = [
  "hv-core",
+ "hv-ui",
  "i-slint-backend-testing",
  "png",
  "rfd",
  "serde_json",
  "slint",
- "slint-build",
  "windows-sys 0.61.2",
  "winresource",
+ "zip",
 ]
 
 [[package]]
@@ -1846,7 +1847,7 @@ checksum = "6dbf3de79e51f3d586ab4cb9d5c3e2c14aa28ed23d180cf89b4df0454a69cc87"
 
 [[package]]
 name = "hv-core"
-version = "2.0.2"
+version = "2.1.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1868,7 +1869,7 @@ dependencies = [
 
 [[package]]
 name = "hv-release"
-version = "2.0.2"
+version = "2.1.0"
 dependencies = [
  "anyhow",
  "flate2",
@@ -1878,6 +1879,14 @@ dependencies = [
  "sha2",
  "tar",
  "zip",
+]
+
+[[package]]
+name = "hv-ui"
+version = "2.1.0"
+dependencies = [
+ "slint",
+ "slint-build",
 ]
 
 [[package]]

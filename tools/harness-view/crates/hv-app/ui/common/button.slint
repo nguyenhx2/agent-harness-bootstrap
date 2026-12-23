@@ -117,6 +117,18 @@ export component Btn inherits Rectangle {
     }
 }
 
+// A small mark on an icon: something new behind it.
+export component NewsDot inherits Rectangle {
+    // A ring: something is ready and waits, where the full dot says that there is something to get.
+    in property <bool> ring;
+    width: ring ? 10px : 8px;
+    height: self.width;
+    border-radius: self.width / 2;
+    border-width: ring ? 2px : 0px;
+    border-color: Theme.success;
+    background: ring ? Theme.pane : Theme.attention;
+}
+
 // A lighter button in three weights: "primary" (the accent fill: one per pane at most),
 // "standard" (the neutral control fill and a thin stroke, the stroke and icon turning accent
 // under the pointer or with the keyboard's focus) and "subtle" (no fill or stroke until hovered).
@@ -127,6 +139,9 @@ export component ActBtn inherits Rectangle {
     in property <string> kind: "standard";
     in property <bool> enabled: true;
     in property <string> tip;
+    // A dot on the icon: there is news behind it. The tip says what.
+    in property <bool> dot;
+    in property <bool> dot-ready;
     callback clicked;
 
     property <bool> primary: kind == "primary";
@@ -192,6 +207,7 @@ export component ActBtn inherits Rectangle {
             root.clicked();
         }
     }
+    if root.dot: NewsDot { ring: root.dot-ready; x: root.width - self.width - 4px; y: 4px; }
     if focus.has-focus && InputMode.keyboard: Rectangle {
         border-width: Theme.focus-ring-width;
         border-radius: Theme.radius-control;
@@ -213,6 +229,9 @@ export component RowAction inherits Rectangle {
     in property <string> label;
     in property <bool> enabled: true;
     in property <bool> danger;
+    // False inside a list that has its own key for it: the Tab key passes it by.
+    in property <bool> focusable: true;
+    out property <bool> hovered: touch.has-hover;
     callback clicked;
 
     width: 28px;
@@ -235,7 +254,7 @@ export component RowAction inherits Rectangle {
     }
 
     focus := FocusScope {
-        enabled: root.enabled;
+        enabled: root.enabled && root.focusable;
         key-pressed(e) => {
             InputMode.keyboard = true;
             if (e.text == " " || e.text == "\n") {
@@ -268,5 +287,47 @@ export component RowAction inherits Rectangle {
         ax: root.absolute-position.x;
         ay: root.absolute-position.y;
         ah: root.height;
+    }
+}
+
+// An address that opens in the browser, whole however long it is: it wraps at its slashes.
+export component LinkText inherits Rectangle {
+    in property <string> text;
+    callback clicked;
+    vertical-stretch: 0;
+    forward-focus: focus;
+    accessible-role: button;
+    accessible-label: @tr("Open {}", root.text);
+    accessible-action-default => { root.clicked(); }
+    VerticalLayout {
+        Text {
+            text: root.text;
+            color: Palette.accent-background;
+            opacity: touch.pressed ? 0.6 : touch.has-hover ? 0.8 : 1;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+    }
+    focus := FocusScope {
+        key-pressed(e) => {
+            InputMode.keyboard = true;
+            if (e.text == " " || e.text == "\n") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            InputMode.keyboard = false;
+            root.clicked();
+        }
+    }
+    if focus.has-focus && InputMode.keyboard: Rectangle {
+        border-width: Theme.focus-ring-width;
+        border-radius: Theme.radius-control;
+        border-color: Theme.focus-ring;
     }
 }

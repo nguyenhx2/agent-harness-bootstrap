@@ -424,13 +424,13 @@ JA_COUNT_CHECKS = [
     ("command count (ja, noun first)", r"コマンド(\d{2,3})(?!\d)", "commands"),
     ("agent count (ja)",        _JA_NUM + r"エージェント", "agents"),
     ("agent count (ja, noun first)", r"エージェント(\d{2,3})(?!\d)", "agents"),
-    ("agent count (ja, seats)", r"エージェント (\d{1,3}) 席", "agents"),
+    ("agent count (ja, seats)", r"エージェント (\d{1,3}) 体(?!のうち)", "agents"),
     ("rule count (ja)",         _JA_NUM + r"ルール", "rules"),
-    # The roster range in Japanese: "18席のうち3〜17席". The English range pattern needs "to" and
+    # The roster range in Japanese: "18体のうち3〜17体". The English range pattern needs "to" and
     # "seats", so the Japanese figure (tailored-build.ja.svg) was never read at all.
-    ("roster total (ja)",       r"(\d+)席のうち", "agents"),
-    ("roster range low (ja)",   r"席のうち(\d+)(?:〜|~|から)\d+席", "roster_min"),
-    ("roster range high (ja)",  r"席のうち\d+(?:〜|~|から)(\d+)席", "roster_max"),
+    ("roster total (ja)",       r"(\d+) ?体のうち", "agents"),
+    ("roster range low (ja)",   r"体のうち ?(\d+)(?:〜|~|から)\d+ ?体", "roster_min"),
+    ("roster range high (ja)",  r"体のうち ?\d+(?:〜|~|から)(\d+) ?体", "roster_max"),
 ]
 COUNT_CHECKS = [
     ("agent count",   rf"{NUM} agents,", "agents"),
@@ -638,13 +638,13 @@ def self_test(c: dict[str, int]) -> list[str]:
         "agent badge":            "img.shields.io/badge/agents-{agents}%20%2B%20dev%20template",
         "command count (ja)":      "{hooks} のフックと {commands} のコマンド",
         "command count (ja, noun first)": "コマンド{commands}",
-        "agent count (ja)":        "{agents} のエージェントから席を選ぶ",
+        "agent count (ja)":        "{agents} のエージェントから必要なものを選ぶ",
         "agent count (ja, noun first)": "エージェント{agents}",
-        "agent count (ja, seats)": "alt エージェント {agents} 席と、モジュールごと",
+        "agent count (ja, seats)": "alt エージェント {agents} 体と、モジュールごと",
         "rule count (ja)":         "{rules} のルール、うち {scoped_rules} は対象パスでのみ",
-        "roster total (ja)":       "{agents}席のうち{roster_min}〜{roster_max}席、加えて実在する",
-        "roster range low (ja)":   "{agents}席のうち{roster_min}〜{roster_max}席、加えて実在する",
-        "roster range high (ja)":  "{agents}席のうち{roster_min}〜{roster_max}席、加えて実在する",
+        "roster total (ja)":       "{agents}体のうち{roster_min}〜{roster_max}体、加えて実在する",
+        "roster range low (ja)":   "{agents}体のうち{roster_min}〜{roster_max}体、加えて実在する",
+        "roster range high (ja)":  "{agents}体のうち{roster_min}〜{roster_max}体、加えて実在する",
     }
     for n, probe in ja_probes.items():
         lines[n] = probe
@@ -974,7 +974,10 @@ def main() -> int:
                   if not (historical and (c[0].startswith("captured")
                                           or c[0] == "path-scoped rules"))]
         active = (checks
-                  + (COUNT_CHECKS if rel in COUNT_FILES else [])
+                  # The roster range ("1 to 17 of the 18 seats") names what it counts, so every
+                  # current document answers for it: the wiki said it for releases, unread.
+                  + (COUNT_CHECKS if rel in COUNT_FILES else [] if historical else
+                     [k for k in COUNT_CHECKS if k[0].startswith("roster")])
                   + (SPLIT_CHECKS if rel in SPLIT_FILES else [])
                   + (BENCH_CHECKS if rel in BENCH_FILES else []))
         for name, pat, key in active:

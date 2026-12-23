@@ -140,12 +140,28 @@ read_payload() {
   fi
 }
 
+# patch_paths TEXT -> PP: every path a Codex patch names. Codex edits files through apply_patch and
+# sends the patch as tool_input.command; its parser reads a path only from these four headers, and
+# a content line starts with a space, + or -. A context line that quotes a header counts too: that
+# can only refuse more. Copied verbatim into protect-adr.sh and protect-harness.sh.
+patch_paths() {
+  local line re='^[^+*-]*\*\*\* (Add File|Delete File|Update File|Move to): (.+)$'
+  PP=()
+  while IFS= read -r line; do
+    [[ $line =~ $re ]] || continue
+    line=${BASH_REMATCH[2]}
+    PP+=("${line%"${line##*[![:space:]]}"}")
+  done <<< "$1"
+}
+
 read_payload
 [[ $payload == *[![:space:]]* ]] || fail_closed empty
-json_fields tool_input.file_path cwd
+json_fields tool_input.file_path cwd tool_input.command tool_name
 [ "$JF_OK" = 1 ] || fail_closed
-path="${JF[0]}"
-[ -z "$path" ] && exit 0
+# An edit names one path. A Codex patch names every file it touches, inside its text.
+PP=("${JF[0]}")
+[[ ${JF[3]} == apply_patch || ${JF[2]} == *'*** Begin Patch'* ]] && patch_paths "${JF[2]}"
+[ -z "${PP[0]}" ] && exit 0
 
 # Resolve against the payload's cwd so a relative file_path is checked against the right file
 # (parity with the PowerShell flavor).
@@ -157,17 +173,19 @@ path="${JF[0]}"
 # asymmetry the port self-test caught once it started exercising both flavors.
 base=$(norm_path "${JF[1]}")
 [ -z "$base" ] && base=$(pwd)
-abs=${path//\\//}
-case "$abs" in
-  [A-Za-z]:/*) abs=$(norm_path "$abs") ;;
-  /*) ;;
-  *) abs="${base//\\//}/$abs" ;;
-esac
+for path in "${PP[@]}"; do
+  abs=${path//\\//}
+  case "$abs" in
+    [A-Za-z]:/*) abs=$(norm_path "$abs") ;;
+    /*) ;;
+    *) abs="${base//\\//}/$abs" ;;
+  esac
 
-printf '%s' "$abs" | grep -Eq 'docs/architecture/decisions/ADR-[0-9]+[^/]*\.md$' || exit 0
+  [[ $abs =~ docs/architecture/decisions/ADR-[0-9]+[^/]*\.md$ ]] || continue
 
-if [ -f "$abs" ] && head -10 "$abs" | grep -Eq '^status:[[:space:]]*Accepted'; then
-  echo "BLOCKED: this ADR has status Accepted and is immutable. Create a new ADR with /new-adr and mark the old one 'Superseded by ADR-NNN' (only the status line may change)." >&2
-  exit 2
-fi
+  if [ -f "$abs" ] && head -10 "$abs" | grep -Eq '^status:[[:space:]]*Accepted'; then
+    echo "BLOCKED: this ADR has status Accepted and is immutable. Create a new ADR with /new-adr and mark the old one 'Superseded by ADR-NNN' (only the status line may change)." >&2
+    exit 2
+  fi
+done
 exit 0

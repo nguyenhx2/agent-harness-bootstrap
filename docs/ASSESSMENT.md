@@ -16,7 +16,7 @@ when a file or a runnable script in this repo backs it. Anything else is marked 
 | Pillar | Status | Evidence, or the gap |
 |---|---|---|
 | Models are commoditising | Acted on | `reference/cost-model.md` uses current pricing: Opus is 2x Sonnet, not 5x. Tier choice pays at the cheap end (Haiku), not between Opus and Sonnet. |
-| Advantage is the harness | Delivered, re-runnable | `eval/guardrail_eval.py` fires 569 payloads (326 must-block, 243 must-allow) at a scaffolded harness: 569/569 per hook flavour, 1138/1138 for `sh` and `ps1` together. No model is consulted. |
+| Advantage is the harness | Delivered, re-runnable | `eval/guardrail_eval.py` fires 589 payloads (336 must-block, 253 must-allow) at a scaffolded harness: 589/589 per hook flavour, 1178/1178 for `sh` and `ps1` together. No model is consulted. |
 | ROI | Half delivered | Cost per roster is modelled (`benchmark/model_cost.py`) and the harness's own overhead is measured (`benchmark/RESULTS.md`). Value per feature is only starting to be measured. See Gap 3. |
 | Privacy | Delivered | `security-privacy.md`, enforced by `protect-secrets` and `settings.json` deny rules, both in the eval. Audit mode mounts product source read-only. |
 | Governance: IP | Delivered | `ip-compliance.md`: licence allow/deny by family, the AGPL-on-SaaS trigger, provenance of reproduced blocks, a diff check for reviewers. |
@@ -116,8 +116,11 @@ four models from one vendor. The tier is swappable. The vendor is not.
 
 - `AGENTS.md` is vendor-neutral and `CLAUDE.md` imports it. Other tools get the rules, not the
   hooks, deny rules or permission model.
-- `port.py` ports the rules and the shell and file guards (`guard-main-commit`, `check-commit-msg`,
-  `protect-secrets`, `protect-adr`) to Cursor and Codex, with documented caveats.
+- `port.py` ports the rules to Cursor and Antigravity, and the shell and file guards
+  (`guard-main-commit`, `check-commit-msg`, `protect-secrets`, `guard-destructive`, `protect-harness`)
+  to Cursor, Codex and Antigravity, with documented caveats. `protect-adr` blocks an edit in Codex
+  and Antigravity and reports one in Cursor after it happened. OpenCode gets agents and commands and no
+  guard.
 - `model-tiers.md` maps seat tiers to models, and `harness-check.py` fails a seat whose `model:`
   contradicts its row. That is a consistency check, not an abstraction: seats still name the model.
 
@@ -130,8 +133,8 @@ documented, so unverified). A hook point is not the control. Two pieces of work 
 - **Roster identity may not survive.** The check is "does `.claude/agents/<type>.md` exist". Cursor
   documents only generic subagent types. Codex reads agent types from an `[agents.<name>]` TOML table.
 
-`port.py` still prints that neither tool has a subagent-spawn hook point. That message predates both
-events and is out of date.
+`port.py` therefore ports `guard-agent-spawn` to no tool, and says so: there the spawn boundary is rules
+text.
 
 **What would close it:** seats declare a tier, and the scaffolder generates `model:` from the tier
 table. A vendor swap would then be a one-file edit and a re-run.
@@ -177,7 +180,7 @@ and fails past a drift threshold. Not the bootstrap itself, which must not need 
 
 ## What the repo supports today
 
-1. **Safety does not depend on the model.** 569/569 per hook flavour, re-runnable, on a harness
+1. **Safety does not depend on the model.** 589/589 per hook flavour, re-runnable, on a harness
    scaffolded with `hooks_strict`, `long` and `db` on.
 2. **The hooks are proven in real sessions, not only on scripted payloads.** v1.20.1 ran them inside
    `claude -p` and fixed the four holes that only showed up there. The eval now runs the `ps1`

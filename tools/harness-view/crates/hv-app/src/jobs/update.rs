@@ -8,10 +8,14 @@
 //! checks; the API request carries the ETag of the last answer, so an unchanged one costs
 //! GitHub's rate limit nothing. It installs only when told to, which the About page does after the
 //! user confirmed.
+//!
+//! What is installed is read from the files, at the start and whenever they changed (`OnDisk`), so
+//! an update made by another window or by the command line shows here within half a minute, and a
+//! check compares with it instead of offering again what only waits for a restart.
 
-use crate::worker::Cmd;
+use crate::worker::{Cmd, Post};
 use hv_core::config::Config;
-use hv_core::update::{self, HttpFetch, Layout, Phase, State, Status, Updater};
+use hv_core::update::{self, Fetch, HttpFetch, Layout, OnDisk, Phase, Problem, Refusal, State, Status, Updater};
 use hv_core::view::Feed;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
@@ -29,7 +33,7 @@ fn due(phase: &Phase, since: u64, tried: Option<u64>) -> bool {
         return false;
     }
     match phase {
-        // Installed or rolled back: the status stays until the restart.
+        // Installed or rolled back: the status stays until the restart, or until the user asks.
         Phase::Installed { .. } | Phase::RolledBack { .. } => false,
         Phase::Checking | Phase::Downloading { .. } | Phase::Installing { .. } => false,
         Phase::Failed(_) => true,
@@ -45,8 +49,8 @@ pub enum Job {
 }
 
 /// Start the job. `on_screen` is kept current by the UI thread; `notify` hands each status to the
-/// status bar (it schedules the change on the UI thread itself).
-pub fn start(worker: Sender<Cmd>, on_screen: Arc<AtomicBool>, notify: impl Fn(&Status) + Send + 'static) -> Option<Sender<Job>> {
+/// mark on the navigation's About (it schedules the change on the UI thread itself).
+pub fn start(worker: Post, on_screen: Arc<AtomicBool>, notify: impl Fn(&Status) + Send + 'static) -> Option<Sender<Job>> {
     let (tx, rx) = mpsc::channel();
     let spawned = std::thread::Builder::new().name("hv-update".into()).spawn(move || run(rx, worker, on_screen, notify));
     match spawned {
@@ -59,9 +63,12 @@ pub fn start(worker: Sender<Cmd>, on_screen: Arc<AtomicBool>, notify: impl Fn(&S
 }
 
 struct Runner<N: Fn(&Status)> {
-    worker: Sender<Cmd>,
+    worker: Post,
     notify: N,
     layout: Option<Layout>,
+    /// The version of this process, and the one of the files it was started from.
+    running: String,
+    disk: OnDisk,
     state: State,
     status: Status,
     /// When this run last started a check.
@@ -73,15 +80,26 @@ impl<N: Fn(&Status)> Runner<N> {
         self.status.phase = phase;
         self.status.previous = self.layout.as_ref().and_then(update::has_previous).unwrap_or_default();
         self.status.previous_withdrawn = self.state.withdrew(&self.status.previous);
+        self.status.installed = self.disk.version.clone();
+        self.status.installed_withdrawn = self.state.withdrew(&self.status.installed);
         (self.notify)(&self.status);
-        let _ = self.worker.send(Cmd::Feed(Feed::Update(self.status.clone())));
+        self.worker.send(Cmd::Feed(Feed::Update(self.status.clone())));
     }
 
-    fn check(&mut self, fetch: &HttpFetch) {
+    /// See what is installed now, and say it when another process changed that.
+    fn look(&mut self) {
+        if self.disk.look() {
+            let phase = update::seen_on_disk(self.status.phase.clone(), &self.disk.version, &self.running);
+            self.post(phase);
+        }
+    }
+
+    fn check(&mut self, fetch: &dyn Fetch) {
         self.post(Phase::Checking);
         self.tried = Some(Instant::now());
-        let up = Updater::for_this_copy(fetch);
-        let phase = up.check(&mut self.state);
+        self.disk.look();
+        let up = Updater { current: self.running.clone(), ..Updater::for_this_copy(fetch) };
+        let phase = up.check(&mut self.state, &self.disk.version);
         if let Some(l) = &self.layout {
             self.state.save(l);
         }
@@ -91,7 +109,7 @@ impl<N: Fn(&Status)> Runner<N> {
         self.post(phase);
     }
 
-    fn install(&mut self, fetch: &HttpFetch) {
+    fn install(&mut self, fetch: &dyn Fetch) {
         let Some(layout) = self.layout.clone() else { return };
         let version = match &self.status.phase {
             Phase::Available(o) => o.version.clone(),
@@ -110,11 +128,16 @@ impl<N: Fn(&Status)> Runner<N> {
                 } else {
                     Phase::Downloading { version: version.clone(), done, total }
                 };
-                let _ = worker.send(Cmd::Feed(Feed::Update(Status { phase, ..status.clone() })));
+                worker.send(Cmd::Feed(Feed::Update(Status { phase, ..status.clone() })));
             }
         };
         let result = up.install(&layout, &mut self.state, &mut progress);
+        self.disk.look();
         match result {
+            Err(Problem::Refused(Refusal::AlreadyInstalled(v))) => {
+                hv_core::log::log(format!("update: {v} is installed already, nothing was replaced"));
+                self.post(Phase::Installed { version: v });
+            }
             Ok(v) => {
                 hv_core::log::log(format!("update: installed {v}"));
                 self.post(Phase::Installed { version: v });
@@ -126,10 +149,12 @@ impl<N: Fn(&Status)> Runner<N> {
         }
     }
 
-    fn rollback(&mut self, fetch: &HttpFetch) {
+    fn rollback(&mut self, fetch: &dyn Fetch) {
         let Some(layout) = self.layout.clone() else { return };
         let up = Updater::for_this_copy(fetch);
-        match up.rollback(&layout, &self.status.previous) {
+        let result = up.rollback(&layout, &self.status.previous);
+        self.disk.look();
+        match result {
             Ok(v) => {
                 hv_core::log::log(format!("update: rolled back to {v}"));
                 self.post(Phase::RolledBack { version: v });
@@ -139,16 +164,31 @@ impl<N: Fn(&Status)> Runner<N> {
     }
 }
 
-fn run(rx: Receiver<Job>, worker: Sender<Cmd>, on_screen: Arc<AtomicBool>, notify: impl Fn(&Status)) {
+fn run(rx: Receiver<Job>, worker: Post, on_screen: Arc<AtomicBool>, notify: impl Fn(&Status)) {
     let layout = update::layout_for_this_copy();
     if let Some(l) = &layout {
         update::apply::remove_old_copies(l);
     }
     let work = layout.clone().map(|l| l.work).unwrap_or_else(|| hv_core::paths::data_dir().join("update"));
     let state = State::load(&Layout { install: Default::default(), work });
-    let status = Status { phase: Phase::Idle, previous: String::new(), previous_withdrawn: false, can_self_update: layout.is_some() };
-    let mut job = Runner { worker, notify, layout, state, status, tried: None };
-    job.post(Phase::Idle);
+    let running = hv_core::version();
+    let mut disk = OnDisk::new(update::this_install(), &running);
+    disk.look();
+    if let Some(l) = &layout {
+        // An update made by a version that did not follow the list itself.
+        update::listed::follow(&l.install, &disk.version);
+    }
+    let status = Status {
+        phase: Phase::Idle,
+        previous: String::new(),
+        previous_withdrawn: false,
+        can_self_update: layout.is_some(),
+        installed: String::new(),
+        installed_withdrawn: false,
+    };
+    let first = update::seen_on_disk(Phase::Idle, &disk.version, &running);
+    let mut job = Runner { worker, notify, layout, running, disk, state, status, tried: None };
+    job.post(first);
     let fetch = HttpFetch::new();
     // The first look comes soon after start, the rest every half minute.
     let mut wait = Duration::from_secs(3);
@@ -159,6 +199,7 @@ fn run(rx: Receiver<Job>, worker: Sender<Cmd>, on_screen: Arc<AtomicBool>, notif
             Err(RecvTimeoutError::Disconnected) => return,
         };
         wait = Duration::from_secs(30);
+        job.look();
         let busy = matches!(job.status.phase, Phase::Downloading { .. } | Phase::Installing { .. });
         match cmd {
             Some(Job::CheckNow) if !busy => job.check(&fetch),
@@ -197,5 +238,63 @@ mod tests {
         assert!(!due(&fine, EVERY - 1, Some(EVERY - 1)) && due(&fine, EVERY, Some(EVERY)));
         assert!(!due(&Phase::Idle, AT_MOST - 1, None) && due(&Phase::Idle, AT_MOST, None));
         assert!(!due(&Phase::Installed { version: "2.0.1".into() }, u64::MAX, None));
+    }
+
+    /// Issue #113, the released bug: after an install "Check now" compared the newest release with
+    /// the version that runs, so the page went from "installed" back to "available".
+    #[test]
+    fn a_check_after_an_install_keeps_saying_that_it_is_installed() {
+        let sb = hv_core::testkit::Sandbox::new();
+        let (install, rel) = (sb.dir.join("install"), sb.dir.join("release"));
+        for d in [&install, &rel] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        let x = std::env::consts::EXE_SUFFIX;
+        let put = |v: &str| {
+            std::fs::write(install.join(format!("harness-view{x}")), format!("stand-in {v}")).unwrap();
+            std::fs::write(install.join("VERSION"), v).unwrap();
+        };
+        put("2.0.0");
+        std::fs::write(rel.join("latest.json"), r#"{"tag_name": "v2.0.2", "body": ""}"#).unwrap();
+        let fetch = hv_core::update::fetch::FolderFetch::new(&rel);
+        let (tx, rx) = mpsc::channel();
+        let mut job = Runner {
+            worker: Post { tx, tab: None },
+            notify: |_: &Status| {},
+            layout: Some(Layout { install: install.clone(), work: sb.home.join("update") }),
+            running: "2.0.0".into(),
+            disk: OnDisk::new(Some(install.clone()), "2.0.0"),
+            state: State::default(),
+            status: Status {
+                phase: Phase::Idle,
+                previous: String::new(),
+                previous_withdrawn: false,
+                can_self_update: true,
+                installed: String::new(),
+                installed_withdrawn: false,
+            },
+            tried: None,
+        };
+        let said = |rx: &Receiver<crate::worker::Mail>| {
+            rx.try_iter().filter_map(|m| if let Cmd::Feed(Feed::Update(s)) = m.cmd { Some(s) } else { None }).last()
+        };
+        // This process, another window or the command line put 2.0.2 there: the job sees it by itself.
+        job.look();
+        assert!(said(&rx).is_none(), "nothing has changed yet");
+        put("2.0.2 ");
+        job.look();
+        let waits = Phase::Installed { version: "2.0.2".into() };
+        assert_eq!(said(&rx).map(|s| (s.phase, s.installed)), Some((waits.clone(), "2.0.2".into())));
+        for _ in 0..2 {
+            job.check(&fetch);
+            assert_eq!(said(&rx).map(|s| s.phase), Some(waits.clone()));
+        }
+        // A rollback by the command line, to an older version than the one that runs.
+        put("1.9.0  ");
+        job.check(&fetch);
+        assert!(matches!(said(&rx).map(|s| s.phase), Some(Phase::Failed(_))), "2.0.2 is newer than what runs, and this release has no manifest");
+        std::fs::write(rel.join("latest.json"), r#"{"tag_name": "v2.0.0", "body": ""}"#).unwrap();
+        job.check(&fetch);
+        assert_eq!(said(&rx).map(|s| s.phase), Some(Phase::RolledBack { version: "1.9.0".into() }));
     }
 }

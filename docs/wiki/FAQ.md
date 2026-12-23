@@ -7,10 +7,14 @@
 It is built for Claude Code, and it ports. `python harness-bootstrap/scripts/port.py --target . --tool all`
 converts the rules to Cursor's format and registers the hooks for Cursor and Codex. Codex's hook
 payload matches Claude Code's, so its hooks are registered directly; Cursor gets a small adapter
-that translates the payload and the answer.
+that translates the payload and the answer. `--tool antigravity` and `--tool opencode` add those two.
+**Nothing blocks a call in OpenCode:** the porter writes no guard for it.
 
-The port carries **enforcement**, not just advice, for the secret, commit and ADR guards. The rest of
-the hook set stays Claude Code only. The adapter is self-tested in CI on both hook flavours.
+The port carries **enforcement**, not just advice, in Cursor, Codex and
+Antigravity: secrets, commits, destructive commands, and shell commands that write to the harness. The
+guard for accepted ADRs blocks an edit in Antigravity, reports one in Cursor only after it happened, and
+is not registered in Codex. The rest of the hook set stays Claude Code only. Each tool's limits are in
+[docs/tools](https://github.com/nguyenhx2/agent-harness-bootstrap/tree/main/docs/tools). The adapter is self-tested in CI on both hook flavours.
 
 ## Can spec-builder read my PDF, Word and Excel files?
 

@@ -2,7 +2,7 @@
 //! This file only dispatches; a page slice edits its own module and never this one.
 
 use crate::state::UiState;
-use crate::worker::Cmd;
+use crate::worker::{Cmd, Mail, Post};
 use crate::{AppWindow, ChoiceItem, Pick};
 use hv_core::view::Built;
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
@@ -11,6 +11,7 @@ use std::sync::mpsc::Sender;
 pub mod about;
 pub mod activity;
 pub mod assess;
+pub mod compare;
 pub mod detail;
 pub mod editors;
 pub mod harness;
@@ -19,23 +20,34 @@ pub mod operations;
 pub mod plan;
 pub mod settings;
 pub mod skills;
+pub mod tools;
 
-/// What a page's callbacks need: the way to the worker.
+/// What a page's callbacks need: the way to the worker, for the tab on screen when they fire.
 #[derive(Clone)]
 pub struct Ctx {
-    pub tx: Sender<Cmd>,
+    pub tx: Sender<Mail>,
 }
 
 impl Ctx {
     pub fn send(&self, cmd: Cmd) {
-        let _ = self.tx.send(cmd);
+        self.here().send(cmd);
+    }
+
+    /// The way to the worker for the tab on screen now, whichever is when it is used: for a job
+    /// this tab starts, and across a file dialog.
+    pub fn here(&self) -> Post {
+        Post { tx: self.tx.clone(), tab: crate::state::shown() }
+    }
+
+    /// The way to the worker for a job that belongs to the app and not to a folder.
+    pub fn app(&self) -> Post {
+        Post { tx: self.tx.clone(), tab: None }
     }
 }
 
 /// The lookups of the shared pickers (ui/common/picker.slint): pure, and the same matching the
 /// tables use.
-fn wire_pickers(ui: &AppWindow) {
-    let g = ui.global::<Pick>();
+pub fn wire_pickers(g: &Pick) {
     g.on_match(|list: ModelRc<ChoiceItem>, query| {
         let hits: Vec<i32> = list
             .iter()
@@ -49,7 +61,7 @@ fn wire_pickers(ui: &AppWindow) {
 }
 
 pub fn wire(ui: &AppWindow, ctx: &Ctx) {
-    wire_pickers(ui);
+    wire_pickers(&ui.global::<Pick>());
     harness::wire(ui, ctx);
     detail::wire(ui, ctx);
     editors::wire(ui, ctx);
@@ -61,6 +73,10 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     skills::wire(ui, ctx);
     settings::wire(ui, ctx);
     about::wire(ui, ctx);
+    compare::wire(ui, ctx);
+    tools::wire(ui, ctx);
+    crate::tabs::wire(ui, ctx);
+    crate::actions::wire(ui, ctx);
 }
 
 /// Apply views built at `generation`; a view older than what its part last showed is dropped.
@@ -78,6 +94,8 @@ pub fn apply(ui: &AppWindow, st: &mut UiState, generation: u64, views: Vec<Built
             Built::Skills(_) => "skills",
             Built::Settings(_) => "settings",
             Built::About(_) => "about",
+            Built::Compare(_) => "compare",
+            Built::Tools(_) => "tools",
         };
         if !st.fresh(part, generation) {
             continue;
@@ -94,6 +112,8 @@ pub fn apply(ui: &AppWindow, st: &mut UiState, generation: u64, views: Vec<Built
             Built::Skills(v) => skills::apply(ui, st, v),
             Built::Settings(v) => settings::apply(ui, st, v),
             Built::About(v) => about::apply(ui, st, v),
+            Built::Compare(v) => compare::apply(ui, st, v),
+            Built::Tools(v) => tools::apply(ui, st, v),
         }
     }
 }

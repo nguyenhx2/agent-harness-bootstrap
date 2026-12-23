@@ -28,7 +28,7 @@ pub fn read_json<T: DeserializeOwned>(path: &Path) -> Option<T> {
 fn replace(path: &Path, bytes: &[u8], sync: bool) -> Result<()> {
     use std::io::Write;
     if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).with_context(|| format!("create {}", dir.display()))?;
+        std::fs::create_dir_all(dir).with_context(|| format!("create {}", crate::paths::shown(dir)))?;
     }
     // Unique per call: two threads may save the same file at once.
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -41,11 +41,11 @@ fn replace(path: &Path, bytes: &[u8], sync: bool) -> Result<()> {
     };
     if let Err(e) = write() {
         let _ = std::fs::remove_file(&tmp);
-        return Err(anyhow::Error::new(e).context(format!("write {}", tmp.display())));
+        return Err(anyhow::Error::new(e).context(format!("write {}", crate::paths::shown(&tmp))));
     }
     if let Err(e) = std::fs::rename(&tmp, path) {
         let _ = std::fs::remove_file(&tmp);
-        return Err(anyhow::Error::new(e).context(format!("replace {}", path.display())));
+        return Err(anyhow::Error::new(e).context(format!("replace {}", crate::paths::shown(path))));
     }
     Ok(())
 }

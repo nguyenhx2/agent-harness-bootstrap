@@ -78,7 +78,7 @@
 
   <rect x="604" y="340" width="250" height="84" rx="8" fill="#495057" stroke="#212529" stroke-width="2"/>
   <text x="622" y="362" font-size="13" font-weight="700" fill="#F8F9FA">.claude/   +   docs/tasks/</text>
-  <text x="622" y="382" font-size="13" fill="#F8F9FA">18席のうち1〜17席、18ルール、</text>
+  <text x="622" y="382" font-size="13" fill="#F8F9FA">エージェント 18体のうち1〜17体、18ルール、</text>
   <text x="622" y="402" font-size="13" fill="#F8F9FA">26コマンド、27フック、ボード</text>
 
   <line x1="439" y1="424" x2="439" y2="441" stroke="#ADB5BD" stroke-width="2" fill="none"/>
@@ -90,7 +90,7 @@
   <rect x="24" y="452" width="832" height="76" rx="8" fill="#1D3557" stroke="#0B1B2B" stroke-width="2"/>
   <text x="42" y="475" font-size="14" font-weight="700" fill="#A8DADC">スキル探索   +   /skill-wire   -   任意、そしてチェックを入れるのはあなた</text>
   <text x="42" y="495" font-size="13" fill="#A8DADC">候補は検出したスタックに合わせて選ばれ、提示する前に全ファイルを読む。スキルはインターネット由来の指示書。</text>
-  <text x="42" y="513" font-size="13" fill="#A8DADC">チェックを入れないものは入らない。/skill-wireで席に紐付けるまで、どのスキルも役に立たない。</text>
+  <text x="42" y="513" font-size="13" fill="#A8DADC">チェックを入れないものは入らない。/skill-wireでエージェントに紐付けるまで、どのスキルも役に立たない。</text>
 
   <line x1="440" y1="528" x2="440" y2="535" stroke="#ADB5BD" stroke-width="2" fill="none"/>
   <polygon points="434,535 446,535 440,546" fill="#ADB5BD"/>

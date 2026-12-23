@@ -242,8 +242,7 @@ pub mod fs {
 
 /// A path as text for comparing: `/` separators, no `\\?\` prefix, lower case on Windows.
 pub fn norm(p: &Path) -> String {
-    let s = p.to_string_lossy().replace('\\', "/");
-    let s = s.strip_prefix("//?/").unwrap_or(&s).trim_end_matches('/').to_string();
+    let s = crate::paths::shown(p).replace('\\', "/").trim_end_matches('/').to_string();
     if cfg!(windows) { s.to_lowercase() } else { s }
 }
 

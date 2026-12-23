@@ -9,7 +9,7 @@ default-members = ["crates/hv-cli"]
 # frontmatter), NOT an independent number: scripts/validate_release.py fails the gate when they
 # drift, so a tagged build cannot ship a binary stamped with a stale version.
 [workspace.package]
-version = "2.0.2"
+version = "2.1.0"
 edition = "2024"
 license = "AGPL-3.0-only"
 authors = ["nguyenhx2"]
@@ -19,6 +19,7 @@ repository = "https://github.com/nguyenhx2/agent-harness-bootstrap"
 # a later slice uses `name.workspace = true` in its own crate and never edits this file.
 [workspace.dependencies]
 hv-core = { path = "crates/hv-core" }
+hv-ui = { path = "crates/hv-ui" }
 anyhow = "1.0.105"
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
 # Slint's own headless backend, for the app's UI behaviour tests only (a dev-dependency); the
@@ -41,7 +42,7 @@ slint-build = "=1.19.1"
 tar = { version = "0.4.46", default-features = false }
 unicode-width = "0.2.3"
 ureq = { version = "3", default-features = false, features = ["rustls"] }
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Storage_FileSystem", "Win32_System_Console"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_Registry"] }
 winresource = "0.1"
 zip = { version = "9.9", default-features = false, features = ["deflate-flate2"] }
 
