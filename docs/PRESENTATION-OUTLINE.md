@@ -145,14 +145,14 @@ invented content. `spec-check.py` regenerates both views and fails when either f
 ### Q6. "I want to understand and control how the agents work." - slide 15
 
 Harness View reads what is on disk with no model in the loop: a live graph of every agent, rule,
-hook, command and module; toggles that park a rule, hook or seat (a protected control needs a human
+hook, command and module; several projects open at once, and a comparison of two of them; toggles that park a rule, hook or seat (a protected control needs a human
 to type the phrase); run history from `agent-history`, and `agent-trace` for which rule loaded and
 why; `harness-check.py` proves every cross-link points at something real.
 
 ### Q7. "Once built, it is too much to check, and the score is vague." - slide 16
 
 `harness-view assess` is a plain rules engine, the same one behind the app and CI: a
-worklist ordered by weight x count / effort, a jump from each finding to its node, what changed since the last check, and
+worklist ordered by weight x count / effort, a jump from each finding to its node, a prompt that hands the fixes to your AI agent, what changed since a saved report, and
 a published rubric (`tools/harness-view/RUBRIC.md`) across six categories: Safety, Cost control,
 Traceability, Board health, Docs quality, Contract. The screenshot is a real harness: 219 nodes,
 655 edges, scored 98/100.
@@ -206,8 +206,8 @@ and `.sh` hooks through Git Bash.
 
 **One harness, three tools (slide 21).** Rules port to `.cursor/rules/*.mdc` and `AGENTS.md`;
 enforcement to `.cursor/hooks.json` (with an adapter) and `.codex/hooks.json`. Limits, out loud:
-Codex edits via `apply_patch` so the ADR guard is best-effort; Cursor's `afterFileEdit` only
-observes; neither tool has a subagent-spawn hook point.
+the ADR guard is not registered in Codex, which edits via `apply_patch`; Cursor's `afterFileEdit` only
+observes; the guard for starting agents is not carried over to either.
 
 ---
 

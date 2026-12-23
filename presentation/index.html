@@ -1044,11 +1044,11 @@ const S = [
       vi:"<code>harness-view assess</code> là một engine luật thuần tuý. Cùng engine đó chạy cho ứng dụng và CI.",
       ja:"<code>harness-view assess</code> は素朴なルールエンジンです。アプリもCIも同じエンジンで動きます。"},
  img:{en:"../docs/assets/harness-view-assess.png", ja:"../docs/assets/harness-view-assess-ja.png"},
- alt:{en:"The Harness View Assess view, with per-category bars and the findings list", vi:"Tab Assess của Harness View, với thanh điểm theo hạng mục và danh sách phát hiện", ja:"Harness View の Assess タブ。カテゴリ別のバーと所見一覧"},
+ alt:{en:"The Harness View Assess view, with per-category bars and the findings list", vi:"Trang Assess của Harness View, với thanh điểm theo hạng mục và danh sách phát hiện", ja:"Harness View の評価ページ。カテゴリ別のバーと所見一覧"},
  side:[
   {ic:"i-chart", t:{en:"Fix these first", vi:"Sửa cái này trước", ja:"まずこれを直す"}, d:{en:"Findings grouped by rule, ordered by weight x count / effort.", vi:"Phát hiện gom theo luật, xếp theo trọng số x số lượng / công sức.", ja:"所見をルールごとにまとめ、重み x 件数 / 手間で並べる。"}},
-  {ic:"i-target", t:{en:"From finding to fix", vi:"Từ phát hiện tới chỗ sửa", ja:"指摘から修正へ"}, d:{en:"Open the node in the graph, then change its model, effort or tools in the editor.", vi:"Mở node trong graph, rồi đổi model, effort hoặc tool trong trình sửa.", ja:"グラフでノードを開き、エディターでモデル、effort、ツールを変更。"}},
-  {ic:"i-clock", t:{en:"Since the last check", vi:"Từ lần kiểm trước", ja:"前回からの変化"}, d:{en:"Score before and after, findings fixed and new.", vi:"Điểm trước và sau, phát hiện đã sửa và mới.", ja:"前後のスコア、解消した所見と新しい所見。"}},
+  {ic:"i-target", t:{en:"From finding to fix", vi:"Từ phát hiện tới chỗ sửa", ja:"指摘から修正へ"}, d:{en:"Change a seat in the editor, or copy one prompt that has your AI agent fix the findings.", vi:"Sửa một vai trong trình sửa, hoặc sao chép một prompt để AI agent của bạn sửa các phát hiện.", ja:"エディターで席を変更するか、AIエージェントに修正を任せるプロンプトをコピー。"}},
+  {ic:"i-clock", t:{en:"Since a saved report", vi:"Từ một báo cáo đã lưu", ja:"保存したレポートからの変化"}, d:{en:"Score before and after, findings fixed and new.", vi:"Điểm trước và sau, phát hiện đã sửa và mới.", ja:"前後のスコア、解消した所見と新しい所見。"}},
   {ic:"i-doc", t:{en:"A published rubric", vi:"Rubric công khai", ja:"公開ルーブリック"}, d:{en:"Six categories, each with its own arithmetic, a rule ID, <code>file:line</code> evidence and the fix.", vi:"Sáu hạng mục, mỗi hạng mục có phép tính riêng, mã luật, bằng chứng <code>file:line</code> và cách sửa.", ja:"6カテゴリそれぞれに計算式、ルールID、<code>file:line</code> の証拠、修正方法。"}}],
  note:{en:"Captured on a real harness of 219 nodes and 655 edges; the rubric scores the harness 98/100.",
        vi:"Chụp trên một harness thật gồm 219 node và 655 cạnh; rubric chấm harness đó 98/100.",
@@ -1179,9 +1179,9 @@ const S = [
   {en:["<strong>Spawn boundary</strong>","<mark class='m2'>hook-enforced</mark>","rules text only","rules text only"],
    vi:["<strong>Ranh giới spawn</strong>","<mark class='m2'>hook cưỡng chế</mark>","chỉ là rules dạng chữ","chỉ là rules dạng chữ"],
    ja:["<strong>スポーン境界</strong>","<mark class='m2'>フックで強制</mark>","ルール文のみ","ルール文のみ"]}],
- note:{en:"Honest limits: Codex edits via apply_patch, so the {{g:adr|ADR}} guard is best-effort there; Cursor's afterFileEdit only observes; and neither tool has a subagent-spawn hook point.",
-       vi:"Giới hạn trung thực: Codex sửa file qua apply_patch nên guard {{g:adr|ADR}} chỉ ở mức nỗ lực tối đa; afterFileEdit của Cursor chỉ quan sát; và không công cụ nào có hook point cho việc spawn subagent.",
-       ja:"正直な限界: Codexは apply_patch 経由で編集するため{{g:adr|ADR}}ガードはベストエフォート、Cursorの afterFileEdit は観測のみ、そしてどちらにもサブエージェント生成のフックポイントがありません。"},
+ note:{en:"Honest limits: Codex edits via apply_patch, so the {{g:adr|ADR}} guard is not registered there; Cursor's afterFileEdit only observes; and the guard for starting agents is not carried over to either.",
+       vi:"Giới hạn trung thực: Codex sửa file qua apply_patch nên guard {{g:adr|ADR}} không được đăng ký ở đó; afterFileEdit của Cursor chỉ quan sát; và guard cho việc khởi động agent không được mang sang công cụ nào.",
+       ja:"正直な限界: Codexは apply_patch 経由で編集するため{{g:adr|ADR}}ガードを登録しません。Cursorの afterFileEdit は観測のみです。エージェント起動のガードはどちらにも引き継がれません。"},
  nav:{en:"Cursor & Codex", vi:"Cursor & Codex", ja:"Cursor と Codex"}},
 
 /* ============ PART 5 - PROOF ============ */
