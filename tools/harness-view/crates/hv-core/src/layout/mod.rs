@@ -424,10 +424,31 @@ pub fn fit(frame: Frame, canvas_w: f32, canvas_h: f32) -> Option<Fit> {
 /// worker builds a picture that will be fitted for this viewport, so the nodes and lines it sends
 /// are the ones of the fitted view and the canvas has nothing to ask for (ADR 0016). `None` until
 /// the canvas is measured.
-pub fn fitted(frame: Frame, vp: &Viewport, headed: bool) -> Option<Viewport> {
+///
+/// `selected` is the box of the selected node, `[x, y, w, h]` with no width when there is none:
+/// after a fit the canvas pans just enough to bring it on screen (`reveal` in `canvas.slint`), and
+/// so does this. Without it a selection at the far end of a picture wider than the canvas got the
+/// nodes of the other end.
+pub fn fitted(frame: Frame, vp: &Viewport, headed: bool, selected: [f32; 4]) -> Option<Viewport> {
     let f = fit(frame, vp.width, vp.height)?;
-    let pan_y = if headed { f.pan_y.min(-frame.y * f.zoom) } else { f.pan_y };
-    Some(Viewport { x: -f.pan_x / f.zoom, y: -pan_y / f.zoom, width: vp.width, height: vp.height, zoom: f.zoom })
+    let (mut pan_x, mut pan_y) = (f.pan_x, if headed { f.pan_y.min(-frame.y * f.zoom) } else { f.pan_y });
+    let [x, y, w, h] = selected;
+    if w > 0.0 {
+        // The edges the canvas keeps clear, in pixels: 8 at the sides, 6 above and below.
+        let near = |pan: f32, from: f32, len: f32, room: f32, clear: f32| {
+            let (before, after) = (pan + from * f.zoom - clear, pan + (from + len) * f.zoom + clear - room);
+            if before < 0.0 {
+                pan - before
+            } else if after > 0.0 {
+                pan - after.min(before)
+            } else {
+                pan
+            }
+        };
+        pan_x = near(pan_x, x, w, vp.width, 8.0);
+        pan_y = near(pan_y, y, h, vp.height, 6.0);
+    }
+    Some(Viewport { x: -pan_x / f.zoom, y: -pan_y / f.zoom, width: vp.width, height: vp.height, zoom: f.zoom })
 }
 
 /// How many rows of nodes the canvas of `vp` shows at the smallest zoom a fit picks: the length of

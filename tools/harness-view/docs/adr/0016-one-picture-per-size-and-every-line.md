@@ -90,6 +90,17 @@ What the numbers say:
    chosen for the view that fit gives and not for the stale one the canvas asked with. The view says
    which viewport it was made for, and the canvas does not ask for that again. One question, one
    answer.
+
+   The fitted view is the one the canvas ends on, so it includes the pan that brings the selected
+   node on screen (`reveal` in `canvas.slint`, and the same arithmetic in `layout::fitted`). And a
+   question counts only until its answer is here: the view says which question it answers
+   (`View::asked`), `viewport::shown` drops that question, and from then on only the picture says
+   what is on screen. The first version of this decision did neither. A node selected at the far
+   end of a graph wider than its canvas made the canvas fit and then pan to it; the worker had
+   built the picture for the fit without the pan, and the canvas, which had asked for the right
+   place, took that question for answered and never asked again. The column of the selected node
+   was drawn empty, with its heading and the ends of its lines (found on the sample, 1440 x 2600,
+   `skill:cloudflare` selected).
 3. **Every line is drawn by default** (ADR 0011, note). `layout::quiet` no longer counts the
    links: a graph rests only when the user chose it, or with the software renderer above 150 links.
 4. **`--features dev`** lets a release build read the development variables, for measuring only.
@@ -109,6 +120,22 @@ What the numbers say:
 
    Still std-widgets, with the animated thumb: the `TextEdit` of three dialogs, and any `ListView`
    that shows its own bar, which the test below refuses.
+7. **A Markdown table has round corners without a rounded clip** (`Table` in
+   `ui/parts/markdown.slint`). The GPU renderer draws what a rounded clip holds into a picture of
+   its own, as large as all of it, and does so again whenever something in it changes, a width for
+   one. The tab "The plan as written" of the sample holds a table of 127 rows: a frame after a
+   change of size took 29 to 54 ms (55,000 to 59,000 OpenGL calls) whenever the top of that table
+   was in view, against 6 ms when it was not, and the table itself came out black in the pictures
+   taken with the GPU renderer, before and after the table learned to fit its pane (#118). The
+   software renderer drew it, which is why no picture of the documentation shows it. Now the frame
+   only draws its border, the rows are clipped by the square `Flickable` they already stood in,
+   and the first and last cell of the heading round their own outer corner. The renderer then
+   leaves out the rows that are not on screen: 9 to 11 ms a frame, 1 frame, and the table is drawn.
+   Long Markdown is not cut into the part in view beyond that: with the clip gone no frame is over
+   50 ms, and laying out only a part would need the height of text that has not been laid out.
+
+   Other rounded clips remain (the detail panel, the cards of a table pane, a form's field): each
+   holds what fits its pane, not a whole file.
 
 ## Consequences
 
@@ -161,6 +188,17 @@ What the numbers say:
   the window of the testing backend, changes the size four times and holds that the worker was asked
   once, that its one answer was shown before the first frame, and that the picture is the same
   300 ms later. Seen red with the wait taken out (answers shown before the first frame: 0, not 1).
+- `ui_tests::the_graph_on_screen_is_that_of_the_view_on_screen_after_any_order_of_changes` runs a
+  real worker on a fixture grown wider and taller than the window, and goes through every order of
+  three of six changes (a selection, the detail panel, the window's size, a move, a zoom, another
+  arrangement), one order in three with a rest after each change and the others without. After each
+  order the window must come to rest with no question open, and the worker is asked beside the
+  window for exactly the view on screen: every node of its answer that reaches into the canvas must
+  be drawn. Then the same on Maps, and in two folders in two tabs. Seen red with both halves of the
+  correction taken out (the picture was for the left end, the canvas 459 units to the right), and
+  with the question kept after its answer. With only the selection left out of the fitted view it
+  stays green, because the canvas then asks a second time; that half is held by
+  `view::harness::tests::a_fitted_picture_is_built_where_the_selection_is`, seen red.
 - `ui_tests::the_lines_of_the_graph_carry_no_animation_of_their_own` reads `canvas.slint`: the
   testing backend does not say that an animation runs, so the source is what is held. Seen red with
   the animation put back on the lines.
@@ -172,6 +210,8 @@ What the numbers say:
   animation, no file takes the std-widgets `ScrollView`, and a file with a std-widgets `ListView`
   hides its bar. Seen red with an animation put back on the bar.
 - `ui_tests::a_page_scrolls_by_the_wheel_and_by_a_drag_on_its_bar` holds what the bar does.
+- `ui_tests::a_markdown_table_is_not_drawn_through_a_rounded_clip` reads `markdown.slint`. Seen red
+  with the clip put back.
 
 **Proven here, and not.** Proven, off screen, with the release profile and the GPU renderer: the
 counts above and the times inside the program. Not proven, because it needs the window on a screen,

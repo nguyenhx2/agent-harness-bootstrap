@@ -179,6 +179,10 @@ pub(crate) fn wire_shell(ui: &AppWindow, ctx: &Ctx, live: bool) {
     ui.global::<Nav>().on_navigate(move |i| {
         let Some(ui) = weak.upgrade() else { return };
         ui.global::<TipHost>().set_shown(false);
+        if ui.global::<Nav>().get_page() != i {
+            // The canvas of another page asks for itself: Harness and Maps each have one.
+            crate::viewport::forget();
+        }
         ui.global::<Nav>().set_page(i);
         if let (true, Some(p)) = (live, PageId::from_index(i)) {
             c.send(Cmd::SetPage(p));
