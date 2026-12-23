@@ -1,6 +1,6 @@
 // The Tools page: what of this harness each AI tool gets (ADR 0013), as a table with the whole tool
-// beside it. Data comes from hv_core::view::tools through `ToolsState`; nothing here decides
-// anything, and nothing here writes a file.
+// beside it, and in its place the page of a change (tooladd.slint). Data comes from
+// hv_core::view::tools through `ToolsState`; nothing here decides anything.
 
 import { Spinner } from "std-widgets.slint";
 import { Theme } from "../common/theme.slint";
@@ -13,6 +13,7 @@ import { ToolLogo, ToolTrademarks } from "../common/toollogo.slint";
 import { PaneSplitter } from "../common/splitter.slint";
 import { TableData, TablePane, DetailPane, EmptyNote, Fact, Facts, FileName } from "../common/tablepane.slint";
 import { WindowSize } from "../globals.slint";
+import { ToolChangePage, ToolChangeState } from "tooladd.slint";
 
 export struct ToolFile {
     // As it is in the folder, for its menu, and as it is drawn.
@@ -51,6 +52,10 @@ export struct ToolDetail {
     docs: string,
     docs-shown: string,
     docs-read: string,
+    // "Add Codex", whether it can be done now, and what it does or why it cannot; empty: nothing.
+    action: string,
+    can-act: bool,
+    why: string,
 }
 
 export global ToolsState {
@@ -70,6 +75,12 @@ export global ToolsState {
     in property <[ToolPart]> parts;
     in property <[string]> machine;
     in property <string> diagnostics;
+    // What earlier changes left here; empty: nothing.
+    in property <string> earlier;
+    in property <bool> earlier-unfinished;
+    in property <bool> earlier-undo;
+    // Files of the tools added are behind their sources.
+    in property <bool> earlier-behind;
     in-out property <length> pane-w: 460px;
     callback ask(string, string);
     callback open(string);
@@ -198,7 +209,23 @@ component Detail inherits DetailPane {
         spacing: Theme.space-1;
         for r in ToolsState.reasons: Line { text: r; }
     }
-    // The place of what can be done for this tool, once hv-core can: Add, Refresh, Undo.
+    if d.action != "": VerticalLayout {
+        spacing: Theme.space-2;
+        HorizontalLayout {
+            alignment: start;
+            Btn {
+                primary: true;
+                icon: @image-url("../icons/arrow-down-tray.svg");
+                text: d.action;
+                enabled: d.can-act;
+                clicked => { ToolChangeState.add(d.id); }
+            }
+        }
+        Line {
+            text: d.why;
+            color: Theme.muted-text;
+        }
+    }
     if d.guards != "": InfoBar {
         severity: "caution";
         // The room is the pane's, not the window's.
@@ -254,7 +281,16 @@ component ToolList inherits TablePane {
 component Tools inherits HorizontalLayout {
     property <bool> beside: WindowSize.width >= Theme.wide-from;
     property <bool> open: ToolsState.detail.id != "";
-    if !root.open || root.beside: ToolList { horizontal-stretch: 1; }
+    if !root.open || root.beside: Rectangle {
+        horizontal-stretch: 1;
+        min-height: list.min-height;
+        // Ends after its last line.
+        list := ToolList {
+            y: 0px;
+            width: 100%;
+            height: min(parent.height, self.preferred-height);
+        }
+    }
     if root.open && root.beside: PaneSplitter {
         pane-w <=> ToolsState.pane-w;
         min-w: 320px;
@@ -286,9 +322,33 @@ component Intro inherits VerticalLayout {
         title: ToolsState.no-guards;
         message: ToolsState.no-guards-text;
     }
+    if ToolsState.earlier != "" && ToolsState.earlier-unfinished: InfoBar {
+        severity: "caution";
+        title: @tr("The last change stopped half way");
+        message: ToolsState.earlier;
+        action-text: @tr("Undo the last change");
+        action => { ToolChangeState.undo(); }
+    }
+    if ToolsState.earlier != "" && !ToolsState.earlier-unfinished: FlexboxLayout {
+        spacing: Theme.space-3;
+        cross-axis-alignment: center;
+        Text {
+            text: ToolsState.earlier;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+        if ToolsState.earlier-behind: Btn {
+            text: @tr("Update their files");
+            clicked => { ToolChangeState.update-all(); }
+        }
+        if ToolsState.earlier-undo: Btn {
+            text: @tr("Undo the last change");
+            clicked => { ToolChangeState.undo(); }
+        }
+    }
 }
 
-export component ToolsPage inherits Rectangle {
+component Overview inherits Rectangle {
     property <bool> narrow: WindowSize.width < Theme.narrow-below;
     // On a narrow window the open tool has the page to itself.
     property <bool> whole: ToolsState.status == 2 && (ToolsState.detail.id == "" || WindowSize.width >= Theme.wide-from);
@@ -350,9 +410,21 @@ export component ToolsPage inherits Rectangle {
                 padding-right: Theme.space-3;
                 spacing: Theme.space-4;
                 Intro { }
-                ToolList { }
+                // As high as its lines: the page scrolls, not the table in it.
+                Rectangle {
+                    min-height: list.preferred-height;
+                    list := ToolList {
+                        width: 100%;
+                        height: 100%;
+                    }
+                }
                 ToolTrademarks { }
             }
         }
     }
+}
+
+export component ToolsPage inherits Rectangle {
+    if !ToolChangeState.open: Overview { }
+    if ToolChangeState.open: ToolChangePage { }
 }

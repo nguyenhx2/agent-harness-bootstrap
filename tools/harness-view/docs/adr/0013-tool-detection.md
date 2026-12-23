@@ -97,4 +97,10 @@ The page shows this report and adds no judgment. It says first what the harness 
 as what it is: everything the harness has reaches the tool. A tool without a running guard is said in
 its row and in its detail, also when its state is good. The window has words of its own for the reasons
 and the states, by their id: it speaks of a folder, not of a repository, and "the porter can add 3
-files" is "3 files it needs are not there", because the page has no button that adds them.
+files" is "3 files it needs are not there".
+
+Add, Update and Undo open a page over the table, like the review of the Skills page. What the tool does
+not get, and that nothing blocks a call where that is so, stands above the files. Files of the user are
+named and stay. Nothing is written before the button of that page, and hooks only after the typed words;
+`tools::port` checks both again. The run takes the folder's one place for an operation, so nothing else
+writes there meanwhile. A run that stopped half way is offered for undo before anything else.

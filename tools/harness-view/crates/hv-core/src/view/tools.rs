@@ -1,17 +1,21 @@
 //! The Tools page (ADR 0013): what of this harness each AI tool gets, from `Snapshot.tools`, the
-//! same report as `harness-view tools`. It only reads: nothing here adds a file or promises to.
+//! same report as `harness-view tools`, and the change that adds a tool or takes it back (`add`).
 //!
 //! "Set up" says that what the harness has reaches the tool, not that the harness has all it
 //! should. So the page says first what the harness has, and a folder or a tool without guards is
 //! said wherever its state is.
+
+pub mod add;
 
 use super::assess::{Chip, chips};
 use super::{Env, PageView, Placeholder};
 use crate::i18n::{current, tr, trf};
 use crate::snapshot::Snapshot;
 use crate::table::{self, Query, Row};
+use crate::tools::table::table as tools_table;
 use serde_json::Value;
 use std::collections::BTreeSet;
+use std::path::PathBuf;
 
 pub enum Msg {
     Table(table::Msg),
@@ -21,6 +25,8 @@ pub enum Msg {
     Files(String),
     /// A vendor's page: a web address opens in the browser.
     OpenLink(String),
+    /// Adding a tool, refreshing it, or undoing that.
+    Add(add::Msg),
 }
 
 #[derive(Debug, Default)]
@@ -30,6 +36,8 @@ pub struct State {
     pub open: String,
     /// The parts of the open tool that list every file.
     pub unfolded: BTreeSet<String>,
+    /// The change on screen in place of the table, if any.
+    pub change: Option<add::Change>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -94,9 +102,11 @@ pub struct Detail {
     pub machine: Vec<String>,
     pub docs: String,
     pub docs_read: String,
+    /// What this app can do for it.
+    pub offer: add::Offer,
 }
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default)]
 pub struct View {
     pub status: Status,
     pub message: String,
@@ -108,6 +118,11 @@ pub struct View {
     pub chips: Vec<Chip>,
     pub detail: Option<Detail>,
     pub diagnostics: Vec<String>,
+    /// What earlier changes left here.
+    pub earlier: add::Earlier,
+    pub change: Option<add::ChangeView>,
+    /// The folder this is of, for the job that a button starts.
+    pub root: PathBuf,
 }
 
 pub struct Page;
@@ -131,15 +146,27 @@ fn number(v: &Value, key: &str) -> usize {
 /// prints, and speaks of a repository and of the porter; the window says folder and copied.
 fn sentence(v: &Value) -> String {
     let ja = current() == "ja";
-    let said = match text(v, "id") {
+    let said = own_words(text(v, "id")).unwrap_or_else(|| {
+        let theirs = text(v, "text_ja");
+        if ja && !theirs.is_empty() { theirs.into() } else { text(v, "text").into() }
+    });
+    // Plain text: a code span is quoted.
+    super::text::code_quoted(&said, ja)
+}
+
+/// The sentences of the table that the window says in words of its own. Each stands for a text of
+/// the table, whose hash the tests keep: a new text there is a reason to read these again.
+fn own_words(id: &str) -> Option<String> {
+    Some(match id {
         "commands-antigravity" => tr("Antigravity replaced its workflows with skills, so a command is copied for it as a skill that points at the command in .claude/commands/."),
         "commands-codex" => tr("Codex calls its custom prompts deprecated and points to skills, so a command is copied for it as a skill. It is called by its skill name, not with a slash."),
         "commands-opencode" => tr("A command is copied for it as a file that points at the command in .claude/commands/. A shell command that Claude Code runs before the prompt is left to the model."),
         "guards-antigravity" => tr("The guards copied for this tool check shell commands, file reads and file edits. Antigravity goes on with a call when a hook fails, so the copied hook refuses the call itself when a guard cannot run. Only a hook that Antigravity ends for running too long lets the call through. The other hooks are not carried over."),
-        "guards-codex" => tr("The guards copied for this tool are those that read a shell command. For file edits there is only the guard for secrets, which reads the whole patch as text: an edit of a .env file is refused, and so is a patch that only mentions one, while an edit of an accepted decision record or of a guard is not stopped. The other hooks are not carried over."),
+        "guards-codex" => tr("The guards copied for this tool are those that read a shell command, and three that read a file edit: a patch that changes an accepted decision record or a guard is refused, and so is one that names a .env file, even if it only mentions it. The other hooks are not carried over."),
         "guards-cursor" => tr("The guards copied for this tool run before a shell command and a file read. An edit is checked only after it happened. The guard for starting agents is not carried over. While Cursor also imports the hooks of .claude/settings.json, which is its default, both sets run and a call is checked twice."),
         "seats-antigravity" => tr("An agent is copied for this tool as a file that points at the agent in .claude/agents/. The model, the tool list and the turn limit are not carried over: tools have other names in Antigravity, and its page names no turn limit."),
         "seats-codex" => tr("An agent is copied for this tool as a file that points at the agent in .claude/agents/. The model, the tool list and the turn limit are not carried over: Codex does not take the harness's model names, and its page names no tool list and no turn limit."),
+        "seats-cursor" => tr("Cursor reads .claude/agents/ itself. The fields its page lists include a model and `readonly`, but no tool list and no turn limit, so whether an agent's tool list and turn limit hold here is not known."),
         "seats-opencode" => tr("An agent is copied for this tool as a file that points at the agent in .claude/agents/. An agent without a tool for editing, for the shell, for other agents or for the web is denied it in OpenCode, and its turn limit becomes a step limit. The model and tool patterns such as Bash(git *) are not carried over."),
         "skills-pointer" => tr("A skill is copied for this tool as a short file that points at the skill in .claude/skills/. Fields of the skill other than its name and description are not carried over. Cursor, OpenCode, Copilot and Gemini CLI read .agents/skills/ too, so they may list a skill twice or list the copy."),
         "antigravity-python" => tr("The guards copied for Antigravity need Python 3 on PATH. Without it they refuse every shell command, file read and file edit."),
@@ -149,11 +176,8 @@ fn sentence(v: &Value) -> String {
         "deny-antigravity" => tr("The page read puts permission lists in each user's settings and names no file in the folder, so the deny list is not carried over."),
         "deny-not-stated" => tr("The pages read name no deny list in the folder for this tool. The deny list in .claude/settings.json is not carried over."),
         "cursor-import" => tr("True only while Cursor's setting \"Include Third-Party Plugins, Skills, and Other Configs\" is on. It is on by default and is not in the folder."),
-        _ if ja && !text(v, "text_ja").is_empty() => text(v, "text_ja").into(),
-        _ => text(v, "text").into(),
-    };
-    // Plain text: a code span is quoted.
-    super::text::code_quoted(&said, ja)
+        _ => return None,
+    })
 }
 
 pub fn part_name(id: &str) -> String {
@@ -232,7 +256,7 @@ fn guards(tool: &Value) -> (String, Notice) {
     let none = Value::Null;
     let g = list(tool, "parts").iter().find(|p| text(p, "part") == "guards").unwrap_or(&none);
     let warning = |id: &str| list(g, "warnings").iter().find(|w| text(w, "id") == id);
-    let limit = g.get("loss").map(sentence).unwrap_or_default();
+    let limit = limit_of(g);
     let notice = |title: String, text: String| Notice { title, text, none_runs: false };
     let none_runs = |title: String, text: String| Notice { title, text, none_runs: true };
     match text(g, "state") {
@@ -261,6 +285,17 @@ fn guards(tool: &Value) -> (String, Notice) {
     }
 }
 
+/// A sentence of the table's `warnings`, by its id.
+fn sentence_of(id: &str) -> String {
+    let t = tools_table().warnings.get(id);
+    t.map_or_else(|| id.into(), |t| sentence(&serde_json::json!({ "id": id, "text": t.en, "text_ja": t.ja })))
+}
+
+/// What the tool does not take over of this part, or "".
+fn limit_of(part: &Value) -> String {
+    part.get("loss").map(sentence).unwrap_or_default()
+}
+
 fn no_guards() -> Notice {
     Notice {
         title: tr("This harness has no guards"),
@@ -271,8 +306,11 @@ fn no_guards() -> Notice {
 
 /// A warning with the file it is about, and the size or the guard.
 fn warned(w: &Value) -> String {
-    let about: Vec<&str> = [text(w, "path"), text(w, "detail")].into_iter().filter(|s| !s.is_empty()).collect();
-    trf("{0}: {1}", &[&about.join(", "), &sentence(w)])
+    trf("{0}: {1}", &[&warned_about(text(w, "path"), text(w, "detail")), &sentence(w)])
+}
+
+fn warned_about(path: &str, detail: &str) -> String {
+    [path, detail].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ")
 }
 
 /// Why the tool is in its state, the most important first; never empty.
@@ -367,7 +405,7 @@ fn detail(tool: &Value, unfolded: &BTreeSet<String>) -> Detail {
             more,
             unfolded: open,
             warnings: list(p, "warnings").iter().map(warned).collect(),
-            limit: p.get("loss").map(sentence).unwrap_or_default(),
+            limit: limit_of(p),
             condition: p.get("condition").map(sentence).unwrap_or_default(),
             url: text(source, "url").into(),
             read: read_on(read, source.get("stated").and_then(Value::as_bool) != Some(false)),
@@ -395,6 +433,7 @@ fn detail(tool: &Value, unfolded: &BTreeSet<String>) -> Detail {
         machine: list(tool, "machine").iter().map(sentence).collect(),
         docs: text(docs, "url").into(),
         docs_read: if version.is_empty() { read_on(read, true) } else { trf("Read on {0}, for version {1}", &[&read, &version]) },
+        offer: add::Offer::default(),
     }
 }
 
@@ -443,12 +482,32 @@ pub fn from_report(report: &Value, state: &State) -> View {
         status: Status::Normal,
         has: has.join("\u{a0}\u{b7} "),
         lacks: lacks.join("\u{a0}\u{b7} "),
-        no_guards: if parts.iter().any(|p| *p == ("guards", 0)) { no_guards() } else { Notice::default() },
+        no_guards: if parts.contains(&("guards", 0)) { no_guards() } else { Notice::default() },
         table: table::view(&rows, &state.query, table::PAGE_SIZE),
         chips: chips(&rows, &state.query.filter, tr("All"), &names),
         detail: tools.iter().find(|t| !state.open.is_empty() && text(t, "id") == state.open).map(|t| detail(t, &state.unfolded)),
         ..View::default()
     }
+}
+
+/// The same page with what can be done here, or the change that was begun.
+pub fn with_changes(report: &Value, state: &State, known: &add::Known) -> View {
+    let mut v = from_report(report, state);
+    if v.status != Status::Normal {
+        return v;
+    }
+    let tools = list(report, "tools");
+    if let Some(d) = &mut v.detail {
+        d.offer = tools.iter().find(|t| text(t, "id") == d.id).map(|t| add::offer(t, known)).unwrap_or_default();
+    }
+    v.earlier = add::earlier(tools, known);
+    v.change = state.change.as_ref().map(|c| {
+        let mut c = add::view(report, c);
+        // Nothing else can be done until the run that stopped is undone.
+        c.can_undo |= c.phase == add::Phase::Failed && known.last.as_ref().is_some_and(|l| l.unfinished) && c.ask != Some(add::Ask::Undo);
+        c
+    });
+    v
 }
 
 /// A tool on the overview of the Assess page.
@@ -490,7 +549,7 @@ impl PageView for Page {
     type Msg = Msg;
     type View = View;
 
-    fn update(state: &mut State, msg: Msg, _snap: &Snapshot, _env: &Env) {
+    fn update(state: &mut State, msg: Msg, snap: &Snapshot, _env: &Env) {
         match msg {
             Msg::Table(m) => state.query.update(m),
             Msg::Open(id) => {
@@ -505,11 +564,14 @@ impl PageView for Page {
                 }
             }
             Msg::OpenLink(url) => crate::markdown::open_web(&url),
+            Msg::Add(m) => add::update(&mut state.change, m, &snap.root),
         }
     }
 
     fn build(snap: &Snapshot, state: &State, _env: &Env) -> View {
-        View { diagnostics: snap.diagnostics.clone(), ..from_report(&snap.tools, state) }
+        // Only the button of an open tool needs Python.
+        let known = add::Known::of(&snap.root, !state.open.is_empty());
+        View { diagnostics: snap.diagnostics.clone(), root: snap.root.clone(), ..with_changes(&snap.tools, state, &known) }
     }
 
     fn placeholder(p: Placeholder) -> View {
@@ -533,6 +595,19 @@ impl PageView for Page {
             ("no-match", || from_report(&fixture(), &State { query: Query { search: "nothing like this".into(), ..Query::default() }, ..State::default() })),
             ("only-instructions", || from_report(&only_instructions(), &State::default())),
             ("only-instructions-tool", || from_report(&only_instructions(), &opened("codex"))),
+            ("add-offered", || with_changes(&fixture(), &opened("codex"), &add::Known::default())),
+            ("add-no-python", || with_changes(&fixture(), &opened("opencode"), &add::Known { python_missing: true, ..add::Known::default() })),
+            ("add-earlier", || with_changes(&fixture(), &opened("codex"), &sample::known(false))),
+            ("add-unfinished", || with_changes(&fixture(), &State::default(), &sample::known(true))),
+            ("add-planning", || sample::change(&["codex"], add::Phase::Planning)),
+            ("add-codex", || sample::change(&["codex"], add::Phase::Asking)),
+            ("add-opencode", || sample::change(&["opencode"], add::Phase::Asking)),
+            ("add-writing", || sample::change(&["codex"], add::Phase::Writing)),
+            ("add-done", || sample::change(&["codex"], add::Phase::Done)),
+            ("add-partly", || sample::change(&["codex"], add::Phase::Partly)),
+            ("add-failed", || sample::change(&["codex"], add::Phase::Failed)),
+            ("undo-asked", || sample::undo(add::Phase::Asking)),
+            ("undo-done", || sample::undo(add::Phase::Done)),
             ("stale-rebuild", || View { diagnostics: vec![tr("The scan failed: the folder could not be read.")], ..from_report(&fixture(), &State::default()) }),
         ]
     }
@@ -552,6 +627,84 @@ fn only_instructions() -> Value {
     serde_json::from_str(include_str!("../../../../tests/golden/tools/only-instructions.json")).unwrap_or(Value::Null)
 }
 
+/// Changes for the presets, without a folder and without Python.
+mod sample {
+    use super::add::{Ask, Change, Known, Phase};
+    use super::{State, View, fixture, with_changes};
+    use crate::i18n::trf;
+    use crate::table::Query;
+    use crate::tools::port::{Action, Last, LeftOut, Outcome, Plan, PlanFile, RECORD};
+    use std::sync::Arc;
+
+    pub fn known(unfinished: bool) -> Known {
+        let last = Last { tools: vec!["codex".into()], unfinished, restore: vec![], remove: vec![".codex/agents/dev.toml".into()], keep: vec![] };
+        Known { python_missing: false, recorded: vec!["codex".into(), "opencode".into()], last: Some(last) }
+    }
+
+    fn plan(tools: &[&str]) -> Plan {
+        let codex = [
+            (".codex/agents/dev.toml", "seats", Action::Add, ".claude/agents/dev.md"),
+            (".codex/agents/review.toml", "seats", Action::Conflict, ".claude/agents/review.md"),
+            (".codex/agents/old.toml", "seats", Action::Remove, ""),
+            (".agents/skills/notes/SKILL.md", "skills", Action::Add, ".claude/skills/notes/SKILL.md"),
+            (".agents/skills/deploy/SKILL.md", "commands", Action::Keep, ".claude/commands/deploy.md"),
+            (".codex/hooks.json", "guards", Action::Update, ".claude/settings.json"),
+        ];
+        let opencode = [
+            (".opencode/agents/dev.md", "seats", Action::Add, ".claude/agents/dev.md"),
+            (".opencode/commands/deploy.md", "commands", Action::Add, ".claude/commands/deploy.md"),
+        ];
+        let open = tools == ["opencode"];
+        let files = if open { &opencode[..] } else { &codex[..] };
+        let file = |(path, part, action, from): &(&str, &str, Action, &str)| PlanFile {
+            path: path.to_string(),
+            part: part.to_string(),
+            action: *action,
+            from: (!from.is_empty()).then(|| from.to_string()),
+            shared: path.starts_with(".agents/"),
+            bytes: None,
+            have: None,
+        };
+        let record = (RECORD, "record", Action::Update, "");
+        let left = LeftOut { tool: "codex".into(), from: ".claude/commands/notes.md".into(), reason: "skip-name-taken".into() };
+        Plan {
+            root: Default::default(),
+            tools: tools.iter().map(|t| t.to_string()).collect(),
+            pointers: true,
+            files: files.iter().chain([&record]).map(file).collect(),
+            left_out: if open { vec![] } else { vec![left] },
+            warnings: vec![],
+            note: String::new(),
+            phrase: if open { String::new() } else { "write hooks".into() },
+            sources: vec![],
+        }
+    }
+
+    pub fn change(tools: &[&str], phase: Phase) -> View {
+        let p = plan(tools);
+        let wrote: Vec<String> = p.files.iter().filter(|f| f.action.writes()).map(|f| f.path.clone()).collect();
+        let outcome = match phase {
+            Phase::Done => Outcome { done: wrote.clone(), ..Outcome::default() },
+            Phase::Partly => Outcome { done: wrote[..2].to_vec(), kept: vec![], failed: Some((wrote[2].clone(), "Access is denied.".into())) },
+            _ => Outcome::default(),
+        };
+        let ask = Ask::Files { tools: p.tools.clone(), update: false, pointers: None };
+        let problem = if phase == Phase::Failed { trf("refused: {} changed since the plan was made. Make the plan again.", &[&wrote[0]]) } else { String::new() };
+        let plan = (phase != Phase::Planning).then(|| Arc::new(p));
+        let change = Change { id: 1, ask, phase, plan, last: None, outcome, problem, table: Query::grouped() };
+        with_changes(&fixture(), &State { change: Some(change), ..State::default() }, &Known::default())
+    }
+
+    pub fn undo(phase: Phase) -> View {
+        let (hooks, notes) = (".codex/hooks.json".to_string(), ".agents/skills/notes/SKILL.md".to_string());
+        let last = Last { tools: vec!["codex".into()], unfinished: false, restore: vec![RECORD.into(), hooks.clone()], remove: vec![".codex/agents/dev.toml".into()], keep: vec![notes.clone()] };
+        let done = vec![RECORD.to_string(), hooks, ".codex/agents/dev.toml".into()];
+        let outcome = if phase == Phase::Done { Outcome { done, kept: vec![notes], failed: None } } else { Outcome::default() };
+        let change = Change { id: 1, ask: Ask::Undo, phase, plan: None, last: Some(last), outcome, problem: String::new(), table: Query::default() };
+        with_changes(&fixture(), &State { change: Some(change), ..State::default() }, &Known::default())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -559,6 +712,53 @@ mod tests {
     use crate::testkit::{Sandbox, golden};
     use crate::tools;
     use std::path::Path;
+
+    /// The window's own words follow the table: when a text there changes, this fails until somebody
+    /// has read `own_words` for that id, in both languages, and recorded the new hash.
+    #[test]
+    fn the_words_of_the_window_follow_the_table() {
+        use sha2::{Digest, Sha256};
+        const READ: &[(&str, &str)] = &[
+            ("antigravity-python", "b282a4ba1c98"),
+            ("codex-git", "dfced671b4f1"),
+            ("commands-antigravity", "c7d5288e36a0"),
+            ("commands-codex", "6bcd81dcb77c"),
+            ("commands-opencode", "12219a4cb7dc"),
+            ("cursor-import", "2ac0727e471d"),
+            ("cursor-python", "f7cfef5ba1d3"),
+            ("deny-antigravity", "8c7352002bbf"),
+            ("deny-not-stated", "0cbc485777ea"),
+            ("guards-antigravity", "e9e707fef029"),
+            ("guards-codex", "b510317be0e4"),
+            ("guards-cursor", "5e8beab64bdf"),
+            ("rule-not-copied", "f864e12ddb44"),
+            ("seats-antigravity", "a4d32a3082c1"),
+            ("seats-codex", "c5c4b41805fb"),
+            ("seats-cursor", "802537a326f3"),
+            ("seats-opencode", "39ed5156a0f2"),
+            ("skills-pointer", "fa3cad1ad042"),
+        ];
+        let t = crate::tools::table::table();
+        let mut read: std::collections::BTreeMap<&str, &str> = READ.iter().copied().collect();
+        let mut wrong = Vec::new();
+        for (id, said) in t.losses.iter().chain(&t.machine).chain(&t.warnings) {
+            if own_words(id).is_none() {
+                // Shown as it is, so it has to be fit for the window.
+                for bad in ["porter", "repositor", " seat", "\u{79fb}\u{690d}", "\u{30ea}\u{30dd}\u{30b8}\u{30c8}\u{30ea}", "\u{5e2d}"] {
+                    if said.en.contains(bad) || said.ja.contains(bad) {
+                        wrong.push(format!("{id} says {bad:?}: give it words in own_words()"));
+                    }
+                }
+                continue;
+            }
+            let hash: String = Sha256::digest(format!("{}\n{}", said.en, said.ja)).iter().take(6).map(|b| format!("{b:02x}")).collect();
+            if read.remove(id.as_str()) != Some(hash.as_str()) {
+                wrong.push(format!("the table says {id} differently: read own_words() again, then record {hash}"));
+            }
+        }
+        wrong.extend(read.keys().map(|id| format!("{id} has no words of its own, or is not in the table")));
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
 
     fn report(root: &Path) -> Value {
         tools::to_json(&tools::detect(&Files::new(root)))
@@ -661,7 +861,7 @@ mod tests {
             for l in from_report(&r, &State::default()).table.lines {
                 let d = open(&r, &l.key);
                 assert_eq!(d.guards.title.is_empty(), l.cells[3] == "Registered", "{}: {:?}", l.key, l.cells);
-                assert_eq!(d.reasons.iter().filter(|x| x.contains("Nothing in this folder")).count() <= 1, true, "{:?}", d.reasons);
+                assert!(d.reasons.iter().filter(|x| x.contains("Nothing in this folder")).count() <= 1, "{:?}", d.reasons);
             }
         }
     }
@@ -738,7 +938,8 @@ mod tests {
         for (name, f) in Page::presets() {
             let v = f();
             assert!(v.status != Status::Error || *name == "error", "{name}: {}", v.message);
-            assert_eq!(v.detail.is_some(), name.contains("tool"), "{name}");
+            let opened = name.contains("tool") || ["add-offered", "add-no-python", "add-earlier"].contains(name);
+            assert_eq!(v.detail.is_some(), opened, "{name}");
         }
     }
 }

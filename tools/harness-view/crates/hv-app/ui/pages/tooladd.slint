@@ -1,0 +1,221 @@
+// The page of one change on the Tools page (ADR 0013): adding a tool, bringing its files up to date,
+// or taking the last change back. Like the review of the Skills page: what the tool will not get
+// comes first, then every file, one main button in the header, and afterwards what came of each file.
+// Filled from hv_core::view::tools::add; nothing here decides anything.
+
+import { LineEdit, Switch, Spinner } from "std-widgets.slint";
+import { Theme } from "../common/theme.slint";
+import { PageHeader, AboutCard } from "../common/card.slint";
+import { Btn } from "../common/button.slint";
+import { InfoBar } from "../common/infobar.slint";
+import { ScrollView } from "../common/scroll.slint";
+import { TableData, TablePane } from "../common/tablepane.slint";
+import { WindowSize } from "../globals.slint";
+
+// A sentence with the part or the file it is about; an empty `name`: the sentence alone.
+export struct Said {
+    name: string,
+    text: string,
+}
+
+export struct SaidSection {
+    title: string,
+    lines: [Said],
+}
+
+export global ToolChangeState {
+    in property <bool> open;
+    // "planning", "asking", "writing", "done", "partly" or "failed".
+    in property <string> phase;
+    in property <string> title;
+    in property <string> subtitle;
+    in property <string> tone;
+    in property <string> said;
+    in property <string> said-text;
+    in property <[Said]> cautions;
+    in property <[SaidSection]> sections;
+    in property <TableData> files;
+    // What has to be typed first; empty: nothing.
+    in property <string> phrase;
+    in property <string> phrase-shown;
+    in-out property <string> typed;
+    in property <bool> asks-pointers;
+    in property <bool> pointers;
+    in property <string> action;
+    in property <bool> ready;
+    in property <bool> undoes;
+    in property <bool> can-retry;
+    in property <bool> can-undo;
+    // For this tool, or for every tool an earlier change added.
+    callback add(string);
+    callback update-all();
+    callback undo();
+    callback set-pointers(bool);
+    callback confirm(string);
+    callback retry();
+    callback leave();
+    callback ask(string, string);
+}
+
+// Follows `on` after a click too, which ends a plain binding of `checked`.
+component PointersSwitch inherits Switch {
+    in property <bool> on: ToolChangeState.pointers;
+    text: @tr("Write them to .agents/skills/");
+    checked: on;
+    changed on => { self.checked = self.on; }
+    toggled => { ToolChangeState.set-pointers(self.checked); }
+}
+
+component SectionCard inherits AboutCard {
+    in property <SaidSection> section;
+    title: section.title;
+    for l in section.lines: VerticalLayout {
+        spacing: 2px;
+        if l.name != "": Text {
+            text: l.name;
+            font-weight: Theme.weight-strong;
+            wrap: word-wrap;
+        }
+        Text {
+            text: l.text;
+            wrap: word-wrap;
+        }
+    }
+}
+
+component PhraseCard inherits AboutCard {
+    title: @tr("Confirm the guards");
+    Text {
+        text: @tr("Some of these files make programs run when the tool is about to do something. To go on, type:");
+        wrap: word-wrap;
+    }
+    Text {
+        text: ToolChangeState.phrase-shown;
+        font-family: Theme.mono-font;
+        font-weight: Theme.weight-strong;
+    }
+    LineEdit {
+        text <=> ToolChangeState.typed;
+        accessible-label: @tr("Confirmation phrase");
+    }
+}
+
+// Every file; as high as its lines, and at most what a window shows of it beside the rest.
+component FilesPane inherits Rectangle {
+    in property <bool> over;
+    property <length> most: 420px;
+    vertical-stretch: 0;
+    min-height: min(list.preferred-height, most);
+    preferred-height: self.min-height;
+    list := TablePane {
+        y: 0px;
+        width: 100%;
+        height: 100%;
+        data: ToolChangeState.files;
+        label: @tr("Files of the change");
+        search-hint: @tr("Search the files");
+        group-text: ToolChangeState.undoes ? "" : @tr("Group by part");
+        empty-text: "";
+        columns: ToolChangeState.undoes ? [
+            { title: @tr("File"), gives: true },
+            { title: root.over ? @tr("What happened") : @tr("What happens"), mark: "state" },
+        ] : [
+            { title: @tr("File"), gives: true },
+            { title: root.over ? @tr("What happened") : @tr("What happens"), mark: "state" },
+            { title: @tr("Made from"), hide-below: 900px },
+        ];
+        menu: "row";
+        ask(what, value) => { ToolChangeState.ask(what, value); }
+    }
+}
+
+export component ToolChangePage inherits Rectangle {
+    property <string> phase: ToolChangeState.phase;
+    property <bool> over: phase == "done" || phase == "partly" || phase == "failed";
+    property <bool> typed: ToolChangeState.phrase == "" || ToolChangeState.typed == ToolChangeState.phrase;
+    VerticalLayout {
+        padding-top: WindowSize.page-pad;
+        spacing: Theme.space-4;
+        PageHeader {
+            padding-left: WindowSize.page-pad;
+            padding-right: WindowSize.page-pad;
+            title: ToolChangeState.title;
+            subtitle: ToolChangeState.subtitle;
+            reload: false;
+            back: @tr("Back to the tools");
+            can-go-back: root.phase != "writing";
+            go-back => { ToolChangeState.leave(); }
+            if root.phase == "planning" || root.phase == "asking": Btn {
+                text: @tr("Cancel");
+                clicked => { ToolChangeState.leave(); }
+            }
+            if root.phase == "asking" || root.phase == "writing": Btn {
+                primary: true;
+                icon: ToolChangeState.undoes ? @image-url("../icons/arrow-path.svg") : @image-url("../icons/arrow-down-tray.svg");
+                text: ToolChangeState.action;
+                enabled: root.phase == "asking" && ToolChangeState.ready && root.typed;
+                busy: root.phase == "writing";
+                clicked => { ToolChangeState.confirm(ToolChangeState.typed); }
+            }
+            if ToolChangeState.can-retry: Btn {
+                icon: @image-url("../icons/arrow-path.svg");
+                text: @tr("Try again");
+                clicked => { ToolChangeState.retry(); }
+            }
+            if ToolChangeState.can-undo: Btn {
+                text: @tr("Undo");
+                clicked => { ToolChangeState.undo(); }
+            }
+            if root.over: Btn {
+                primary: true;
+                text: @tr("Back to the tools");
+                clicked => { ToolChangeState.leave(); }
+            }
+        }
+        ScrollView {
+            content-width: self.visible-width;
+            VerticalLayout {
+                padding-left: WindowSize.page-pad;
+                padding-right: WindowSize.page-pad;
+                padding-bottom: WindowSize.page-pad;
+                spacing: Theme.space-3;
+                if ToolChangeState.said != "": InfoBar {
+                    severity: ToolChangeState.tone;
+                    title: ToolChangeState.said;
+                    message: ToolChangeState.said-text;
+                }
+                if root.phase == "planning": VerticalLayout {
+                    vertical-stretch: 1;
+                    alignment: center;
+                    Spinner {
+                        indeterminate: true;
+                        width: 32px;
+                        height: Theme.control-height;
+                        x: (parent.width - self.width) / 2;
+                    }
+                }
+                // Afterwards what came of each file is the news; the rest was read before.
+                if ToolChangeState.files.total > 0 && root.over: FilesPane { over: true; }
+                for c in ToolChangeState.cautions: InfoBar {
+                    severity: "caution";
+                    title: c.name;
+                    message: c.text;
+                    stacked: true;
+                }
+                for s in ToolChangeState.sections: SectionCard { section: s; }
+                if ToolChangeState.asks-pointers: AboutCard {
+                    title: @tr("Skills and commands");
+                    PointersSwitch { }
+                    Text {
+                        text: @tr("Cursor, OpenCode, GitHub Copilot and Gemini CLI read that folder too. Without the files this tool has no skills and commands of the harness.");
+                        color: Theme.muted-text;
+                        wrap: word-wrap;
+                    }
+                }
+                if ToolChangeState.phrase != "": PhraseCard { }
+                if ToolChangeState.files.total > 0 && !root.over: FilesPane { over: false; }
+                if root.phase != "planning": Rectangle { vertical-stretch: 1; }
+            }
+        }
+    }
+}

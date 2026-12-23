@@ -1408,6 +1408,51 @@ fn the_tools_page_opens_a_tool_and_says_what_stops_it() {
     assert!(shown(&ui, AccessibleRole::Button, "Back to the list") && said("This harness has no guards"));
 }
 
+/// The page of a change: the button is dead until the words are typed, one click hands the change to
+/// the job once, and while files are written there is no way out of the page.
+#[test]
+fn a_tool_is_added_only_after_its_page_was_confirmed() {
+    use hv_core::view::tools::{Msg as Tools, add};
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 4000.0));
+    let g = ui.global::<crate::ToolChangeState>();
+    let sent = || rx.try_iter().filter_map(|m| if let Cmd::Page(PageMsg::Tools(Tools::Add(m))) = m.cmd { Some(m) } else { None }).collect::<Vec<_>>();
+    show_preset(&ui, "tools", "add-no-python");
+    let button = labelled(&ui, AccessibleRole::Button, "Add OpenCode");
+    assert_eq!(button.accessible_enabled(), Some(false));
+    let said = |t: &str| ElementHandle::find_by_element_type_name(&ui, "Text").any(|e| e.accessible_label().is_some_and(|l| l.contains(t)));
+    assert!(said("Python 3 was not found"));
+
+    show_preset(&ui, "tools", "add-codex");
+    assert_eq!(g.get_phrase(), "write hooks");
+    sent();
+    let write = || labelled(&ui, AccessibleRole::Button, "Change 4 files");
+    assert_eq!(write().accessible_enabled(), Some(false), "it writes hooks without the words");
+    g.set_typed("write hook".into());
+    assert_eq!(write().accessible_enabled(), Some(false));
+    write().invoke_accessible_default_action();
+    assert!(sent().is_empty(), "a dead button wrote");
+    g.set_typed("write hooks".into());
+    assert_eq!(write().accessible_enabled(), Some(true));
+    write().invoke_accessible_default_action();
+    write().invoke_accessible_default_action();
+    // The preset's plan has no folder, so the job's own answer is a refusal; the question was one.
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    let all = sent();
+    assert_eq!(all.iter().filter(|m| matches!(m, add::Msg::Confirmed(1))).count(), 1, "confirmed twice");
+    assert_eq!(all.iter().filter(|m| matches!(m, add::Msg::Did(..))).count(), 1);
+    // What the tool does not get stands above the files.
+    let y = |role, name: &str| labelled(&ui, role, name).absolute_position().y;
+    assert!(y(AccessibleRole::Groupbox, "What Codex does not get, or gets differently") < y(AccessibleRole::Groupbox, "Confirm the guards"));
+
+    show_preset(&ui, "tools", "add-writing");
+    assert_eq!(labelled(&ui, AccessibleRole::Button, "Back to the tools").accessible_enabled(), Some(false));
+    show_preset(&ui, "tools", "add-unfinished");
+    sent();
+    labelled(&ui, AccessibleRole::Button, "Undo the last change").invoke_accessible_default_action();
+    assert!(matches!(&sent()[..], [add::Msg::Begin(_, add::Ask::Undo)]));
+}
+
 /// A right click, or the Menu key, on a line of a table asks for the menu of that finding, task or
 /// group, and its prompt is written by the worker like every other one.
 #[test]
