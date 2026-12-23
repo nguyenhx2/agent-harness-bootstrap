@@ -48,8 +48,7 @@ pub fn select_renderer(config: &Config, dev: &Dev) {
         }
         return;
     }
-    let software = std::env::var("HV_RENDERER").map(|v| v == "software").unwrap_or(false)
-        || config.renderer == "software";
+    let software = config.software_renderer();
     SOFTWARE.store(software, std::sync::atomic::Ordering::Relaxed);
     if software && let Err(e) = slint::BackendSelector::new().renderer_name("software".into()).select() {
         hv_core::log::warn(format!("software renderer unavailable, using the default: {e}"));
@@ -135,7 +134,11 @@ pub fn run(path: Option<PathBuf>) -> Result<(), slint::PlatformError> {
         }
     } else {
         let weak = ui.as_weak();
+        // A change of the canvas's size waits for the graph made for it (src/viewport.rs).
+        let answers = std::sync::Arc::new(crate::viewport::Answers::default());
+        crate::viewport::answers(Some(answers.clone()));
         let worker = Worker::spawn(config.clone(), true, move |out| {
+            let Some(out) = answers.offer(out) else { return };
             let weak = weak.clone();
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(ui) = weak.upgrade() {
@@ -202,7 +205,10 @@ pub(crate) fn handle(ui: &AppWindow, out: Out) {
     match out {
         // Built for a tab that is not on screen any more: that one is built again when it is.
         Out::Built { tab, .. } if tab != crate::state::shown() => {}
-        Out::Built { generation, views, .. } => crate::state::with(|st| pages::apply(ui, st, generation, views)),
+        Out::Built { generation, views, .. } => {
+            crate::dev::APPLIED.set(crate::dev::APPLIED.get() + 1);
+            crate::state::with(|st| pages::apply(ui, st, generation, views))
+        }
         Out::Activated(a) => crate::state::with(|st| tabs::activated(ui, st, *a)),
         Out::Tabs { tabs, active } => crate::state::with(|st| tabs::list(ui, st, &tabs, active)),
         Out::AskClose { tab, name, running, draft } => tabs::ask_close(ui, tab, &name, running.as_deref(), draft),

@@ -2237,3 +2237,103 @@ fn a_path_the_maps_page_has_no_room_for_is_whole_in_its_tooltip() {
     assert_eq!(hover(&long), long);
     assert_eq!(hover("src/a.rs"), "", "a path in full needs no tooltip");
 }
+
+/// The window with the real worker behind it, as app.rs starts it, on the Harness page of the
+/// fixture. The worker's answers come through the returned channel when nothing waits for them.
+fn window_with_worker() -> (hv_core::testkit::Sandbox, AppWindow, crate::worker::Worker, Receiver<Out>) {
+    let sb = hv_core::testkit::Sandbox::new();
+    let root = sb.repo("fixture");
+    // Windows reports the first read of new directories as a change of them.
+    hv_core::snapshot::SnapshotService::open(&root).unwrap();
+    backend();
+    let ui = AppWindow::new().unwrap();
+    let answers = std::sync::Arc::new(crate::viewport::Answers::default());
+    crate::viewport::answers(Some(answers.clone()));
+    // The counts below must not depend on how fast this machine is.
+    crate::viewport::patience(std::time::Duration::from_secs(20));
+    let (otx, orx) = channel();
+    let worker = crate::worker::Worker::spawn(hv_core::config::Config::default(), true, move |out| {
+        if let Some(out) = answers.offer(out) {
+            let _ = otx.send(out);
+        }
+    });
+    let ctx = Ctx { tx: worker.tx.clone() };
+    pages::wire(&ui, &ctx);
+    crate::app::wire_shell(&ui, &ctx, true);
+    ui.window().set_size(slint::LogicalSize::new(1280.0, 800.0));
+    ui.show().unwrap();
+    ui.global::<crate::Nav>().set_page(PageId::Harness.index());
+    ctx.send(Cmd::SetPage(PageId::Harness));
+    ctx.send(Cmd::Open(root));
+    (sb, ui, worker, orx)
+}
+
+/// Where every node of the graph is drawn, and how large.
+fn picture(ui: &AppWindow) -> Vec<(String, [i32; 4])> {
+    let mut nodes: Vec<_> = ElementHandle::find_by_element_type_name(ui, "GraphNode")
+        .map(|e| {
+            let (p, s) = (e.absolute_position(), e.size());
+            (e.accessible_label().unwrap_or_default().to_string(), [p.x, p.y, s.width, s.height].map(|v| (v * 10.0).round() as i32))
+        })
+        .collect();
+    nodes.sort();
+    nodes
+}
+
+/// Maximising and restoring (ADR 0016): the worker is asked once, its one answer is on screen
+/// before the first frame at the new size, and nothing moves after that. A second
+/// question means a second picture, which is the jump a person sees.
+#[test]
+fn a_change_of_size_asks_the_worker_once_and_draws_one_picture() {
+    let (_sb, ui, _worker, orx) = window_with_worker();
+    let g = ui.global::<crate::HarnessState>();
+    // What the worker sends when nothing waits for it, and time for the window to take it in.
+    let settle = |ms: u64| {
+        let end = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+        while std::time::Instant::now() < end {
+            for out in orx.try_iter() {
+                crate::app::handle(&ui, out);
+            }
+            pass(20);
+            let _ = picture(&ui);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    };
+    let start = std::time::Instant::now();
+    while !(g.get_status() == 2 && !picture(&ui).is_empty()) {
+        assert!(start.elapsed().as_secs() < 30, "the fixture's graph never came");
+        settle(50);
+    }
+    settle(400);
+    assert!(!g.get_quiet(), "every line is drawn until the user chooses otherwise");
+    let mut seen = Vec::new();
+    for (w, h) in [(2048.0, 1113.0), (1280.0, 800.0), (2048.0, 1113.0), (1280.0, 800.0)] {
+        let before = picture(&ui);
+        crate::dev::VIEWPORTS.set(0);
+        crate::dev::APPLIED.set(0);
+        ui.window().set_size(slint::LogicalSize::new(w, h));
+        // What runs before the first frame at the new size, and nothing else.
+        pass(1);
+        let first = picture(&ui);
+        assert_ne!(first, before, "{w}x{h}: the graph did not follow the window");
+        assert_eq!((crate::dev::VIEWPORTS.get(), crate::dev::APPLIED.get()), (1, 1), "{w}x{h}: questions to the worker and answers shown before the first frame");
+        settle(300);
+        assert_eq!(picture(&ui), first, "{w}x{h}: the picture moved after its first frame");
+        assert_eq!((crate::dev::VIEWPORTS.get(), crate::dev::APPLIED.get()), (1, 1), "{w}x{h}: questions to the worker and answers shown in all");
+        seen.push(first);
+    }
+    assert_eq!((&seen[0], &seen[1]), (&seen[2], &seen[3]), "the same size gives the same picture");
+    crate::viewport::answers(None);
+}
+
+/// The lines of the graph have no animation of their own (ADR 0016): one on every line starts with
+/// every new set of lines from the worker, and the GPU renderer then draws the whole window for
+/// each of its steps, with nothing moving. The pulse of a trace is one property of the canvas.
+#[test]
+fn the_lines_of_the_graph_carry_no_animation_of_their_own() {
+    let canvas = include_str!("../ui/graph/canvas.slint");
+    let lines = canvas.split_once("for e in root.edges: Path {").expect("the lines of the canvas").1;
+    let lines = &lines[..lines.find("\n            }").expect("the end of a line")];
+    assert!(!lines.contains("animate"), "a line of the graph animates:\n{lines}");
+    assert!(canvas.contains("animate lit {"), "the pulse of a trace has no animation left");
+}

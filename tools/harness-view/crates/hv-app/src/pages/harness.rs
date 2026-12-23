@@ -1,7 +1,7 @@
-//! The Harness page: callbacks to `view::harness::Msg`, and the view into `HarnessState`. Also the
-//! two helpers the Maps page shares, because both pages draw on the same canvas: `SceneRows`
-//! (the canvas models, updated in place) and `send_viewport` (pan and zoom to the worker,
-//! throttled).
+//! The Harness page: callbacks to `view::harness::Msg`, and the view into `HarnessState`. Also
+//! `SceneRows`, the canvas models updated in place, which the Maps page shares because both pages
+//! draw on the same canvas. What part of the graph is on screen goes to the worker through
+//! `crate::viewport`.
 
 use super::Ctx;
 use crate::convert::{int, s, txt};
@@ -17,9 +17,6 @@ use hv_core::view::harness::{ListRow, Msg, Status, View};
 use hv_core::view::tree::TreeRow;
 use hv_core::view::Msg as PageMsg;
 use slint::ComponentHandle;
-use std::cell::RefCell;
-use std::rc::Rc;
-use std::time::Duration;
 
 /// The outline of a kind's icon (`Theme.kind-icon`) as path commands, read from the same file.
 pub fn kind_outline(kind: &str) -> &'static str {
@@ -106,57 +103,6 @@ struct HarnessRows {
 
 thread_local! {
     static ROWS: HarnessRows = HarnessRows::default();
-    /// The viewport last sent to the worker, and the one waiting for the throttle.
-    static SENT: RefCell<Option<Viewport>> = const { RefCell::new(None) };
-    static PENDING: Rc<RefCell<Option<Viewport>>> = Rc::new(RefCell::new(None));
-}
-
-/// Whether the worker's answer for `last` still holds for `want`. A new canvas size always asks
-/// again: the worker spreads the rows and columns of a Flow over exactly that size, and an answer
-/// for a canvas 50 px narrower cuts a node at the right edge.
-fn near(want: &Viewport, last: &Viewport) -> bool {
-    if want.width == 0.0 || last.width == 0.0 {
-        return want == last;
-    }
-    let slack = hv_core::layout::VISIBLE_MARGIN / 2.0 / want.zoom.max(0.01);
-    (want.x - last.x).abs() < slack
-        && (want.y - last.y).abs() < slack
-        && (want.zoom / last.zoom - 1.0).abs() < 0.1
-        && (want.width - last.width).abs() < 1.0
-        && (want.height - last.height).abs() < 1.0
-}
-
-/// Tell the worker what part of the graph is on screen, at most once a frame, and only when the
-/// visible set could change: a pan smaller than half the margin the scene keeps around the
-/// viewport, or a small zoom, cannot bring a new node in. The worker answers with the graph view
-/// alone (`Worker::build_canvas`).
-pub fn send_viewport(ctx: &Ctx, vp: Viewport) {
-    let want = vp;
-    let last = SENT.with(|s| *s.borrow());
-    if let Some(l) = last {
-        if near(&want, &l) {
-            return;
-        }
-    }
-    let pending = PENDING.with(Rc::clone);
-    let was_waiting = pending.borrow_mut().replace(want).is_some();
-    if was_waiting {
-        return;
-    }
-    let ctx = ctx.clone();
-    slint::Timer::single_shot(Duration::from_millis(16), move || {
-        if let Some(v) = pending.borrow_mut().take() {
-            SENT.with(|s| *s.borrow_mut() = Some(v));
-            ctx.send(Cmd::Viewport(v));
-        }
-    });
-}
-
-/// Another folder is on screen: what was sent, and a move waiting for its frame, were for the one
-/// before.
-pub fn forget_viewport() {
-    SENT.with(|s| *s.borrow_mut() = None);
-    PENDING.with(|p| *p.borrow_mut() = None);
 }
 
 fn msg(m: Msg) -> Cmd {
@@ -242,8 +188,12 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     g.on_moved(move |id, x, y| c.send(msg(Msg::Moved { id: id.to_string(), x, y })));
     let c = ctx.clone();
     g.on_arrange(move || c.send(msg(Msg::Arrange)));
-    let c = ctx.clone();
-    g.on_viewport(move |x, y, width, height, zoom| send_viewport(&c, Viewport { x, y, width, height, zoom }));
+    let (c, weak) = (ctx.clone(), ui.as_weak());
+    g.on_viewport(move |x, y, width, height, zoom| {
+        if let Some(ui) = weak.upgrade() {
+            crate::viewport::send(&ui, &c, Viewport { x, y, width, height, zoom });
+        }
+    });
     let weak = ui.as_weak();
     g.on_open_repo(move || {
         if let Some(ui) = weak.upgrade() {
@@ -329,7 +279,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     let [x, y, w, h] = v.selected_box;
     g.set_selected_box(GraphFrame { x, y, w, h, ..GraphFrame::default() });
     g.set_quiet(v.quiet);
-    g.set_still_lines(crate::app::software_renderer() && v.links > hv_core::layout::QUIET_ABOVE);
+    g.set_still_lines(crate::app::software_renderer() && v.links > hv_core::layout::MANY_LINES);
     g.set_links(int(v.links as i64));
     g.set_can_expand(v.can_expand);
     g.set_can_collapse(v.can_collapse);
@@ -387,21 +337,12 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_list_at(v.list.iter().position(|r| r.selected).map_or(-1, |i| int(i as i64)));
     // The fitted view follows a new repository, arrangement or filter, not every rebuild. Set
     // last, after the content size it fits.
-    g.set_fit_key((v.fit_key as u32) as i32);
+    let key = (v.fit_key as u32) as i32;
+    let refit = g.get_fitted() != key;
+    g.set_fit_key(key);
+    if let Some(again) = crate::viewport::shown(v.viewport, refit) {
+        g.invoke_viewport(again.x, again.y, again.width, again.height, again.zoom);
+    }
     // A dropped node has its new place in this view.
     g.set_drag_id(s(""));
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_resize_asks_the_worker_again_and_a_small_pan_does_not() {
-        let last = Viewport { x: 0.0, y: 0.0, width: 1200.0, height: 600.0, zoom: 1.0 };
-        assert!(near(&Viewport { x: 30.0, ..last }, &last));
-        assert!(!near(&Viewport { x: 300.0, ..last }, &last));
-        assert!(!near(&Viewport { width: 1270.0, ..last }, &last));
-        assert!(!near(&Viewport { height: 570.0, ..last }, &last));
-    }
 }

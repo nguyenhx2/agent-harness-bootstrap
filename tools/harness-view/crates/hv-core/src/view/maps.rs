@@ -60,6 +60,8 @@ struct Cache {
     loads: BTreeMap<Source, ((PathBuf, u64, Stamp), Loaded)>,
     layout_key: Option<LayoutKey>,
     prepared: Option<Prepared>,
+    /// The `fit_key` of the last view built: what the canvas shows.
+    shown_fit: Option<u64>,
 }
 
 /// A source laid out: the input as drawn (folded or not), its layout, and the folders in it.
@@ -117,6 +119,8 @@ pub struct View {
     pub selected: String,
     pub selected_label: String,
     pub fit_key: u64,
+    /// The viewport `scene` was made for (`harness::View::viewport`).
+    pub viewport: layout::Viewport,
     pub diagnostics: Vec<String>,
 }
 
@@ -201,6 +205,8 @@ pub struct Look<'a> {
     pub viewport: layout::Viewport,
     pub metrics: Metrics,
     pub root: &'a std::path::Path,
+    /// `harness::Look::shown_fit`.
+    pub shown_fit: Option<u64>,
 }
 
 pub fn render(p: &Prepared, look: &Look) -> View {
@@ -220,8 +226,18 @@ pub fn render(p: &Prepared, look: &Look) -> View {
     } else {
         (None, 1.0)
     };
+    let mut fit = format!("{}|{}|{}|", look.root.display(), look.source.as_str(), look.how.arrangement.as_str());
+    for g in look.expanded {
+        fit.push_str(g);
+        fit.push(',');
+    }
+    fit.push_str(state_word(&state));
+    fit.push_str(&format!("|{r}|{}", if look.how.arrangement == Arrangement::MindMap { look.how.centre } else { "" }));
+    let fit_key = layout::fnv(&fit);
+    let refit = usable && look.shown_fit.is_some_and(|k| k != fit_key);
+    let viewport = refit.then(|| layout::fitted(spread.as_ref().unwrap_or(&p.layout).frame(), &look.viewport, false)).flatten().unwrap_or(look.viewport);
     let scene = if usable {
-        let draw = layout::Draw { selected, viewport: look.viewport, metrics: look.metrics, ..layout::Draw::default() };
+        let draw = layout::Draw { selected, viewport, metrics: look.metrics, ..layout::Draw::default() };
         let mut sc = layout::scene(&p.input, spread.as_ref().unwrap_or(&p.layout), &draw);
         // A folded card is a folder here, not a kind.
         for n in sc.nodes.iter_mut().filter(|n| n.kind == "cluster") {
@@ -239,13 +255,6 @@ pub fn render(p: &Prepared, look: &Look) -> View {
             if n.full.is_empty() { n.label.clone() } else { n.full.clone() }
         })
         .unwrap_or_default();
-    let mut fit = format!("{}|{}|{}|", look.root.display(), look.source.as_str(), look.how.arrangement.as_str());
-    for g in look.expanded {
-        fit.push_str(g);
-        fit.push(',');
-    }
-    fit.push_str(state_word(&state));
-    fit.push_str(&format!("|{r}|{}", if look.how.arrangement == Arrangement::MindMap { look.how.centre } else { "" }));
     View {
         status: Status::Normal,
         message: String::new(),
@@ -265,7 +274,8 @@ pub fn render(p: &Prepared, look: &Look) -> View {
         lines: look.how.lines,
         selected: selected.to_string(),
         selected_label,
-        fit_key: layout::fnv(&fit),
+        fit_key,
+        viewport,
         diagnostics: Vec::new(),
     }
 }
@@ -273,7 +283,8 @@ pub fn render(p: &Prepared, look: &Look) -> View {
 impl State {
     /// Forget what was read and laid out; it is made again when shown.
     pub fn shed(&mut self) {
-        *self.cache.get_mut().unwrap_or_else(|e| e.into_inner()) = Cache::default();
+        let c = self.cache.get_mut().unwrap_or_else(|e| e.into_inner());
+        *c = Cache { shown_fit: c.shown_fit, ..Cache::default() };
     }
 
     fn loads(&self, snap: &Snapshot) -> Vec<(Source, Loaded, Stamp)> {
@@ -393,6 +404,7 @@ impl PageView for Page {
         let p = state.prepared(snap, &loads, source, state.how(env));
         let states: Vec<(Source, FileState)> = loads.iter().map(|(s, l, _)| (*s, l.state.clone())).collect();
         let has_script = source.script().is_none_or(|s| snap.root.join(s).is_file());
+        let shown = state.cache.lock().unwrap_or_else(|e| e.into_inner()).shown_fit;
         let mut v = render(
             &p,
             &Look {
@@ -405,8 +417,10 @@ impl PageView for Page {
                 viewport: env.viewport,
                 metrics: state.metrics,
                 root: &snap.root,
+                shown_fit: Some(shown.unwrap_or(0)),
             },
         );
+        state.cache.lock().unwrap_or_else(|e| e.into_inner()).shown_fit = Some(v.fit_key);
         v.diagnostics = snap.diagnostics.clone();
         v
     }
@@ -478,6 +492,7 @@ fn preset(source: Source, file: serde_json::Value, state: FileState, expanded: &
             viewport: layout::Viewport::default(),
             metrics: Metrics::default(),
             root: std::path::Path::new("/home/user/work/example-repo"),
+            shown_fit: None,
         },
     )
 }

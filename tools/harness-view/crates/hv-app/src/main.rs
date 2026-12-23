@@ -24,6 +24,7 @@ mod state;
 mod table;
 mod tabs;
 mod toasts;
+mod viewport;
 #[cfg(test)]
 mod ui_tests;
 mod worker;

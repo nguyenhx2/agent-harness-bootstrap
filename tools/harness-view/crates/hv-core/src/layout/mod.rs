@@ -31,7 +31,7 @@ mod tree;
 pub use cluster::{CLUSTER_ABOVE, CLUSTER_PREFIX, Clustered, cluster};
 pub use flow::MAX_ROWS;
 pub use line::LineStyle;
-pub use scene::{Bucket, Draw, EdgeLabel, Fan, LiveMark, QUIET_ABOVE, STYLES, Scene, SceneNode, Span, VISIBLE_MARGIN, quiet, scene};
+pub use scene::{Bucket, Draw, EdgeLabel, Fan, LiveMark, MANY_LINES, STYLES, Scene, SceneNode, Span, VISIBLE_MARGIN, quiet, scene};
 
 use std::collections::{BTreeMap, BTreeSet};
 use unicode_width::UnicodeWidthChar;
@@ -417,6 +417,17 @@ pub fn fit(frame: Frame, canvas_w: f32, canvas_h: f32) -> Option<Fit> {
     let pan_x = pan(canvas_w, content_w, frame.x, frame.focus.0);
     let pan_y = pan(canvas_h, content_h, frame.y, frame.focus.1);
     Some(Fit { zoom, zoom_y, pan_x, pan_y })
+}
+
+/// What the canvas shows once it has fitted `frame` to the size of `vp`: `fit` as a viewport, the
+/// way `ui/graph/canvas.slint` applies it (under headings the columns start at the top). The
+/// worker builds a picture that will be fitted for this viewport, so the nodes and lines it sends
+/// are the ones of the fitted view and the canvas has nothing to ask for (ADR 0016). `None` until
+/// the canvas is measured.
+pub fn fitted(frame: Frame, vp: &Viewport, headed: bool) -> Option<Viewport> {
+    let f = fit(frame, vp.width, vp.height)?;
+    let pan_y = if headed { f.pan_y.min(-frame.y * f.zoom) } else { f.pan_y };
+    Some(Viewport { x: -f.pan_x / f.zoom, y: -pan_y / f.zoom, width: vp.width, height: vp.height, zoom: f.zoom })
 }
 
 /// How many rows of nodes the canvas of `vp` shows at the smallest zoom a fit picks: the length of
