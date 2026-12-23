@@ -1,6 +1,6 @@
 # ADR 0013: One table of AI tools, and what files can prove about them
 
-- Status: accepted, for detection only
+- Status: accepted
 - Date: 2026-12-23
 - Issue: #111
 
@@ -27,7 +27,8 @@ The vendors' pages differ in what they state. Three of the eight documentation s
    is not in CI, because a vendor's edit must not turn this repository red.
 3. **Five kinds.** `native`: the tool reads the harness's own file. `native_if`: it does under a
    condition outside the repository, which is named and never ticked. `generated`: `port.py` writes it
-   today, and the gate runs the porter to prove that. `own`: the tool has a place of its own and
+   today, and the gate runs the porter to prove that. A cell may name the guards (`needs`) of which the
+   harness must have one. `own`: the tool has a place of its own and
    nothing here writes it. `none`: the pages read name no place.
 4. **A state never claims more than the files prove.**
    - `full` needs an instruction file that is read whole, and every part the tool has a place for
@@ -43,21 +44,45 @@ The vendors' pages differ in what they state. Three of the eight documentation s
 6. **One result for every reader.** `Snapshot.tools` is the value `harness-view tools --json` prints,
    built in the same rebuild as the assessment. The files it reads are watched.
 
-## Open, with the owner
+## Adding a tool
 
-These belong to adding a tool, and nothing in this decision settles them:
+The owner decided three points on 2026-12-23: the app adds a tool by running its bundled `port.py`, so
+Python is needed for "Add" and for nothing else; the vendors' logos stand beside their names; OpenCode
+is offered in 2.1 as partly supported, with "nothing blocks a call" said plainly and no guard plugin.
 
-- which program generates another tool's files: the bundled `port.py`, or Rust code in the app;
-- whether the vendors' logos are shown;
-- whether OpenCode is offered while it has no guard. Its page documents a permission hook for
-  plugins, so a guard can be written, and nobody has written it.
+7. **One generator.** `port.py` writes the files for Cursor, Codex, Antigravity and OpenCode, in a
+   terminal and from the app. The app embeds it with the scaffolder's engine, compares both with the
+   embedded bytes before each run, and starts it with fixed arguments. It is not in `operations.json`:
+   that catalogue is what the Operations page offers, and this run has a plan of its own.
+8. **Added, never replaced.** A file that still has the hash in `.claude/harness.json`
+   (`skills.port`) is the porter's to update or, when its source is gone, to remove. Everything else
+   that differs is a conflict, and the app has no way to overwrite it. The untouched hook files of
+   2.0.1 and 2.0.2, which kept no record, are recognised by their exact content.
+9. **Agents, skills and commands are pointers.** Their text has one home. A pointer copies only the
+   name and the description, so it goes stale only when those change, and the record keeps the hash of
+   the source's frontmatter for it. Rules are copied, because the tools attach a rule's text by path.
+10. **The app does not take the script's word.** The script plans into a folder of the app's data and
+    names every path with its hash before and after. The app accepts a path only when it is plain, is one
+    the table says the porter writes for the tools asked for, and the staged bytes have the named hash.
+11. **The app writes.** Under the lock of the other editors, after every listed file and every source
+    is seen unchanged since the plan. Originals are kept in `<data>/tools/<root id>/` first. A run that
+    stops half way says where, keeps what happened, and blocks the next run until it is undone. Undo
+    puts back every file that is still as the run left it, and names the others.
+12. **Guards refuse when they cannot run.** Antigravity goes on when a hook fails, so its adapter
+    answers "deny" on every failure, and the registered command does when there is no Python. Codex and
+    Cursor block on their own terms; what still gets through is in the table's limits.
+
+Not done, and named in the table or in `docs/tools/`: the ported guard files are not protected by
+`protect-harness`; a Codex patch is searched for `.env` names only; Cursor may run the guards of
+`.claude/settings.json` beside the ported ones, so a call is checked twice (any `deny` wins, says its
+page).
 
 ## Consequences
 
 - A tool is added, or a vendor's change followed, in one file, with a page and a quote. The gate
   refuses a cell with neither.
 - `can_add` counts only files the porter writes today, so the page cannot offer a file no program
-  makes. When the porter learns a tool, its cell changes from `own` to `generated`, and the gate
+  makes. A source the porter left out is recorded with the reason and is not offered again. When the porter learns a tool, its cell changes from `own` to `generated`, and the gate
   fails until the table and the porter agree.
 - A harness ported by a version without the record shows its hook files as "not verified" until it is
   ported again by one that keeps the record.
