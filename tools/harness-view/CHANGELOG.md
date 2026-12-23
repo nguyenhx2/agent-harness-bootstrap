@@ -29,6 +29,10 @@ findings, and one design for every page.
   reaches.
 - **Menus and shortcuts** (#107, ADR 0014) on tabs, nodes, files, findings, tasks and skills: right
   click, the Menu key or Shift+F10. An entry that is not possible says why.
+- **Copies of a skill that compete** (#114, ADR 0015): Skills says which AI tool loads a skill more than
+  once, and what its documentation says about that. **Clean up** moves the copies you choose into the
+  app's data folder, and **Put back** returns them. One with your own changes, of a project, of a plugin
+  or behind a link stays.
 - **Several skill copies updated in one go** (#107), reviewed on a page of its own: every file first,
   then the result copy by copy, with a second try for those that failed.
 - **`name` and `extra` in every finding of `assess --json`:** what it is about, and its second value.

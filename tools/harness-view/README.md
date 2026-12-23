@@ -683,6 +683,20 @@ changed first, and writes nothing before you confirm. A file you changed is kept
 **Replace my changes too** for that copy. Afterwards the page says what was done, copy by copy. One that
 failed does not stop the others and can be tried again.
 
+### A skill that is loaded more than once
+
+An AI tool can load the same skill from several places, for example from a plugin and from your user
+folder, and the older copy can be the one it uses. The page says for which tool that is so and what the
+tool's documentation says about it, or that it says nothing.
+
+**Clean up** lists every copy with the reason to move it or to leave it. It proposes a copy only when it
+has no changes of yours and every tool that reads it keeps one that is not older. A copy of a project, a
+copy with your changes and a link stay. A copy of a plugin is never touched: the page gives the command
+of the tool that removes the plugin.
+
+The copies you choose are moved into the app's data folder, not deleted. **Put back** returns them and
+never replaces anything. Deleting them for good is an action of its own.
+
 ## Unsaved changes
 
 Esc, a click outside the dialog, **Close**, closing the tab and closing the window all ask "Discard changes?" when an

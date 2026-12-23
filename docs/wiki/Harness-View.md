@@ -107,7 +107,8 @@ skill. The shortcuts are in the
   difference with both sides. It only reads.
 - **Skills** installs and updates both skills from the signed release, one copy or several at once. A
   review page shows every file before anything is written, your changed files first, and then what was
-  done, copy by copy.
+  done, copy by copy. It also says when an AI tool loads a skill more than once. **Clean up** moves the
+  copies you choose away, and they can be put back.
 
 ## Updating
 

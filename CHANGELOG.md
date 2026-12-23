@@ -17,6 +17,8 @@ to fix.
 - Open several projects at once, each in its own tab. They come back when you start the app again.
 - Compare the harnesses of two projects: agents, models, rules, hooks, scores and findings, side by
   side.
+- Clean up copies of a skill that an AI tool loads more than once. They are moved away, not deleted, and
+  can be put back.
 - Copy prompt: one text that tells your AI agent what to fix, where, and how to check it. Take one
   finding, some, or all.
 - Carry a harness over to Antigravity and OpenCode, and its agents and skills to Codex. OpenCode gets no
