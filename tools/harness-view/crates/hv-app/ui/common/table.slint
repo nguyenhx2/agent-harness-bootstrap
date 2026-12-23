@@ -354,7 +354,7 @@ export component DataTable inherits Rectangle {
     }
 
     min-width: 200px;
-    preferred-height: head + max(4, lines.length) * Theme.row-height + (pages > 1 ? foot.height : 0px) + 2px;
+    preferred-height: head + max(4 * Theme.row-height, top-of(lines.length - 1) + height-of(lines.length - 1)) + (pages > 1 ? foot.height : 0px) + 2px;
     min-height: head + 5 * Theme.row-height;
     border-width: 1px;
     border-color: Theme.stroke;

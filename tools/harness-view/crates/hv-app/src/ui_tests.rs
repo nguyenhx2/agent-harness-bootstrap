@@ -1906,6 +1906,8 @@ fn the_main_column_of_every_table_takes_all_the_room_that_is_left() {
         ("activity", "verdicts", 4, 0),
         ("skills", "plan", 2, 0),
         ("compare", "normal", 5, 0),
+        ("operations", "normal", 4, 1),
+        ("operations", "runs", 4, 0),
     ] {
         let at = |width: f32| {
             ui.window().set_size(slint::LogicalSize::new(width, 900.0));
