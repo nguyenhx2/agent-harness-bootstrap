@@ -1914,7 +1914,9 @@ fn the_main_column_of_every_table_takes_all_the_room_that_is_left() {
             show_preset(&ui, page, state);
             column_widths(&ui)
         };
-        let (small, large) = (at(1700.0), at(2000.0));
+        // The operations have two columns of sentences, which are whole side by side from about 2200 px.
+        let from = if (page, state) == ("operations", "normal") { 2600.0 } else { 1700.0 };
+        let (small, large) = (at(from), at(from + 300.0));
         assert_eq!((small.len(), large.len()), (columns, columns), "{page}:{state}");
         for (i, (a, b)) in small.iter().zip(&large).enumerate() {
             if i == main {
@@ -1960,7 +1962,7 @@ fn a_long_value_on_another_page_takes_nothing_from_the_titles_here() {
 fn a_narrow_table_gives_the_main_column_a_line_of_its_own() {
     let (_sb, ui, _rx) = window();
     let place = |e: &ElementHandle| (e.absolute_position().x, e.absolute_position().y, e.size().width);
-    for (page, state, main, under) in [("plan", "normal", 1, 2), ("assess", "findings", 1, 1), ("compare", "normal", 0, 2)] {
+    for (page, state, main, under) in [("plan", "normal", 1, 2), ("assess", "findings", 1, 1), ("compare", "normal", 0, 2), ("operations", "normal", 0, 1)] {
         let at = |width: f32| {
             ui.window().set_size(slint::LogicalSize::new(width, 2400.0));
             show_preset(&ui, page, state);

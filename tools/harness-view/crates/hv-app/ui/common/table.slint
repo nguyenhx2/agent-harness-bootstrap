@@ -299,7 +299,7 @@ export component DataTable inherits Rectangle {
     property <int> last: !hidden(5) ? 5 : !hidden(4) ? 4 : !hidden(3) ? 3 : !hidden(2) ? 2 : !hidden(1) ? 1 : 0;
     // A narrow table whose columns do not fit has two lines to a row, in its header too: the main
     // column has the first one to itself, and the others stand under it.
-    property <bool> stacked: root.width < Theme.narrow-below && give < need(giver) + (giver-2 < 0 ? 0px : need(giver-2)) + (giver-3 < 0 ? 0px : need(giver-3)) && !(hidden(1) && giver == 0);
+    property <bool> stacked: root.width < Theme.narrow-below && give < need(giver) + (giver-2 < 0 ? 0px : need(giver-2)) + (giver-3 < 0 ? 0px : need(giver-3)) && last > 0;
     property <length> tall: stacked ? 2 * Theme.space-5 + Theme.space-1 : Theme.row-height;
     property <length> head: stacked ? 2 * Theme.header-height : Theme.header-height;
     // The others in their order. The one that gives way leaves the rest their room.
