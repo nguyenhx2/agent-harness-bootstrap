@@ -17,11 +17,11 @@ Codex は同じハーネスの移植版を動かし、ここがその参照実�
 
 | パス | 役割 |
 |---|---|
-| `.claude/agents/` | リポジトリの目的とフラグで選ばれる **18席のうち1〜17席**。どれも明示的な `model`、`effort`、`tools`、`maxTurns` を持つ |
+| `.claude/agents/` | リポジトリの目的とフラグで選ばれる **エージェント 18体のうち1〜17体**。どれも明示的な `model`、`effort`、`tools`、`maxTurns` を持つ |
 | `.claude/rules/*.md` | 最大 18 のルール (全フラグ有効時、無条件 7、パス限定 11)。`paths:` フロントマターで遅延読み込みになる |
 | `.claude/hooks/` | 最大 27 のフックスクリプト (macOS/Linux は `.sh`、Windows は `.ps1`) と README。どれを入れて登録するかはフラグが決める |
 | `.claude/scripts/` | ハーネスが自分自身に使う標準ライブラリのみの Python: `task.py`、`verify-plan.py`、`board-check.py`、`harness-check.py`、`code-graph.py`、`docs-graph.py`、`skill-check.py`、`harness-toggle.py`、`env-read.py`。`ci` フラグで `gates.py`、`gh_sync` で `gh-sync.py` が加わる |
-| `.claude/review/` | レビュー用のチェックリスト 3 件 (コード品質、セキュリティ、性能)。読むのはレビュー席だけで、コードを書くセッションには読み込まれない |
+| `.claude/review/` | レビュー用のチェックリスト 3 件 (コード品質、セキュリティ、性能)。読むのはレビュー担当だけで、コードを書くセッションには読み込まれない |
 | `.claude/settings.json` | 権限の許可/拒否リスト、`env` 内のスポーン上限、フックの登録 |
 | モジュールごとの `CLAUDE.md` | モジュールごとに一つ、40 行以内。そこにあるファイルを読んだときだけ読み込まれる |
 | `AGENTS.md` + `CLAUDE.md` | ベンダー中立の契約。`CLAUDE.md` は `@AGENTS.md` の薄いインポートと Claude 固有の部分 |
@@ -29,7 +29,7 @@ Codex は同じハーネスの移植版を動かし、ここがその参照実�
 `paths:` のないルールは毎セッション読み込まれ、`paths: [glob]` を持つルールは一致するファイルに
 触れたときだけ付きます。無条件に読み込まれるのは 7 つ: `00-overview`、`agent-guardrails`、
 `model-policy`、`task-tracking`、`conventional-commits`、`ai-governance`、`output-style`。最後の二つは
-`ai` と `terse` フラグのときだけ入るので、既定のインストールではもっと少なくなります。席の階層は
+`ai` と `terse` フラグのときだけ入るので、既定のインストールではもっと少なくなります。エージェントの階層は
 パス限定の `model-tiers` にあります。
 
 ## ツール呼び出しはどう確かめられるか

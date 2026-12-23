@@ -30,7 +30,7 @@ and it comes in three parts that work in order:
 |---|---|---|
 | [**Spec Builder**](spec-builder/) | A Claude Code skill | Turns an idea, a transcript, legacy docs or a half-written spec into one contract: requirements with stable IDs and checkable acceptance criteria, a one-page sheet a human confirms, and an index an agent reads. Anything unstated is flagged, never invented. |
 | [**Harness Bootstrap**](harness-bootstrap/) | A Claude Code skill | Reads your codebase and that contract, then builds the `.claude/` harness that fits it: a team sized to the repo's purpose and modules, rules that load only where they apply, and hooks that **block in the shell**. |
-| [**Harness View**](tools/harness-view/) | A Rust binary, one per platform on every [release](https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest) | Draws the whole harness as a live graph and scores it against a published rubric. Every finding names its rule, the file and line, and the fix, and no model is involved. It also reads harnesses this repo did not build. |
+| [**Harness View**](tools/harness-view/) | A Rust binary, one per platform on every [release](https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest) | Draws the whole harness as a live graph and scores it against a published rubric. Every finding names its rule, the file and line, and the fix, and no model is involved. It opens several projects at once, compares two of them, and also reads harnesses this repo did not build. |
 
 **Stop prompting your agents to behave. Give them a harness that enforces it.**
 
@@ -90,6 +90,7 @@ Then see what was built: download Harness View for your platform from the
 ```text
 harness-view-app .       # the live graph and the Assess page, in a desktop window
 harness-view assess .    # the same score in the terminal: rule, file:line and fix per finding
+harness-view prompt .    # the findings as one prompt that has your AI agent fix them
 ```
 
 Nothing is written until you approve a one-screen plan, and existing files are reconciled, never
@@ -234,12 +235,14 @@ Read [`spec-builder/SKILL.md`](spec-builder/SKILL.md) and
   card saying what the score would be with that rule cleared.
 - **From finding to fix.** Each finding names the fix and opens its node in the graph, where a seat's
   model, effort and tools can be changed.
-- **What changed since the last check:** score before and after, findings fixed and new.
+- **Or let your agent fix it.** "Copy prompt" writes the findings as one text: what is wrong, where, what
+  done looks like and how to check it. The app itself changes nothing.
+- **What changed since a saved report:** score before and after, findings fixed and new.
 - **A published rubric.** Each category starts at 100 and shows its own arithmetic
   (`100 - COST-01 1x12 = 88`); every finding carries a rule ID, `file:line` evidence and the fix.
 
 <p align="center">
-  <img src="docs/assets/harness-view-assess.png" alt="Harness View Assess tab scoring a real harness 98 out of 100: six category bars, and one medium and two low findings ordered as a fix-first worklist, each with its rule, evidence and fix" width="860">
+  <img src="docs/assets/harness-view-assess.png" alt="Harness View Assess page scoring a real harness 98 out of 100: six category bars, and one medium and two low findings ordered as a fix-first worklist, each with its rule, evidence and fix" width="860">
 </p>
 
 The screenshot is a real harness: 219 nodes, 655 edges, scored 98/100. Read
@@ -290,7 +293,7 @@ flowchart TD
     end
     subgraph O["Operate"]
         T["TUNING<br/>adjust the harness"]
-        TL["docs/tools<br/>Cursor, Codex"]
+        TL["docs/tools<br/>other AI tools"]
         W["Wiki<br/>full reference"]
     end
     subgraph U["Understand"]
@@ -310,7 +313,7 @@ flowchart TD
 | Understand | What each skill asks you, and why | [`docs/QUESTIONNAIRES.md`](docs/QUESTIONNAIRES.md) |
 | Understand | Memory, crash-resume, hard vs soft controls | [`docs/CONTEXT-MANAGEMENT.md`](docs/CONTEXT-MANAGEMENT.md) |
 | Operate | Which tuning command to run when (`/harness-tune`, `/harness-toggle`, `/harness-update` ...) | [`docs/TUNING.md`](docs/TUNING.md) |
-| Operate | Running the harness in Cursor or Codex | [`docs/tools/`](docs/tools/) |
+| Operate | Running the harness in Cursor, Codex, Antigravity or OpenCode | [`docs/tools/`](docs/tools/) |
 | Operate | Every seat, rule, hook, command and flag | [the wiki](https://github.com/nguyenhx2/agent-harness-bootstrap/wiki) |
 | Trust | What this does not do, and the open risks | [`docs/ASSESSMENT.md`](docs/ASSESSMENT.md) |
 | Trust | How the guardrails and the cost claims are measured | [`eval/README.md`](eval/README.md), [`benchmark/RESULTS.md`](benchmark/RESULTS.md) |

@@ -53,8 +53,8 @@ into `%LOCALAPPDATA%\Programs\harness-view` with a Start menu entry, and puts th
 folder on your PATH only if you tick the box. The app updates itself there like any
 other copy, and a newer installer upgrades it in place, whichever way it got its
 current version; an installer older than the installed version changes nothing and
-says so. After a self-update, the Windows list of installed apps still shows the
-version the installer wrote; About shows the one that runs. Uninstalling removes the
+says so. After an update or a rollback in the app, the Windows list of installed apps
+shows the installed version too. Uninstalling removes the
 programs, the PATH entry and what updates left behind, and never your settings, which
 stay in `%LOCALAPPDATA%\harness-view`.
 
@@ -136,25 +136,68 @@ reads is the same as ever: the repositories you open, and Claude Code's own fold
 ### 2. Open the app
 
 Double-click `harness-view-app` (Windows: it is a GUI program, so no console
-window opens). Started with no arguments it opens a folder picker; started with
-`harness-view-app <path>` it opens that repository. One window inspects one
-repository at a time, and recently opened folders are listed for one-click
-return. A folder with no `.claude/` is reported in the window rather than shown
-as an empty graph.
+window opens). `harness-view-app <path>` opens that folder. Started with no
+arguments it opens the folders of the last time again, and a folder picker when
+there are none. A folder with no `.claude/` is reported in the window rather than
+shown as an empty graph.
+
+### Several folders at once
+
+Every open folder is a tab above the pages, and keeps its own page, selection and
+filters. **+** opens another one; a folder that was used before is one click away.
+
+- The tabs come back after a restart, in the same order. A folder that is gone stays
+  as a tab that says so and can be tried again or closed.
+- A mark on a tab says that its folder changed, that an operation runs in it, or that
+  an edit in it is not saved.
+- An operation goes on when you look at another folder. Closing a tab with a running
+  operation or an unsaved edit asks first.
+- While an editor is open the folder stays the same, so that what you typed cannot be
+  written into another folder.
 
 ### The app's pages
 
-| Page | What it does |
+The navigation has two groups. It is a list of names, a row of icons in a narrower
+window, and a menu at the top in a window under 640 px.
+
+| This folder | What it does |
 |---|---|
-| Harness | The graph in five arrangements, a list of the same nodes, the file preview, the toggles and the editors |
-| Assess | The score, what to fix first, what changed since the last check, and the rubric |
-| Plan | The master plan. Listed only when the repository has `docs/tasks/master-plan.md` |
+| Harness | The graph in five arrangements, the same parts as a tree of files, the file preview, the toggles and the editors |
+| Assess | The score and what to fix first, the findings as a table, a prompt that has an AI agent fix them, a comparison with a saved report, and the rubric |
+| Tools | [Which AI tools the harness works with](#which-ai-tools-the-harness-works-with), and for the chosen one every part, its files, the limits and what each computer needs. It only reads |
+| Plan | The tasks of the master plan as a table, each with its task file beside it, the board check, and the plan as written. Listed only when the folder has `docs/tasks/master-plan.md` |
 | Maps | The code graph, the docs graph and the written harness graph file |
-| Activity | What the harness and Claude Code did. Off until you enable it for a repository; it keeps no prompt, reply or tool output, and nothing leaves the machine |
-| Operations | Checks and maintenance from a closed list. The app runs only the scripts it shipped with, never the repository's copy, and shows the plan first |
-| Skills | The installed copies of both skills, with install and update from the signed release, one at a time or all you tick at once. The plan is a table of files: your changed ones first, filtered by the counts, grouped by folder |
+| Activity | What the harness and Claude Code did: whether something runs now, the sessions, and what the hooks decided. Off until you turn it on for a folder; it keeps no prompt, reply or tool output, and nothing leaves the machine |
+| Operations | Checks and maintenance from a closed list, grouped by purpose, with what each one writes and whether it can run here. The recent runs have a tab of their own. The app runs only the scripts it shipped with, never the folder's copy, and shows the plan first |
+
+| App | What it does |
+|---|---|
 | Compare | What differs between the harnesses of two folders, open or not: what matters first, then every difference with both sides next to each other. It only reads |
-| Settings, About | Language, theme, renderer, data folder, updates and licences |
+| Skills | The installed copies of both skills, with install and update from the signed release, [one or several at once](#skills-several-copies-at-once) |
+| Settings | Language, theme, renderer, data folder, updates and activity |
+| About | The version, updates, the way back to the version before, and licences |
+
+The tables of these pages can be searched, sorted, filtered and grouped, and show 50
+rows at a time.
+
+### Menus and shortcuts
+
+A right click, the Menu key or Shift+F10 opens a menu on a tab, a node, a file, a
+finding, a task, a skill or the empty graph. Everything in a menu can also be reached
+without it. An entry that is not possible stays in the menu and says why.
+
+| Keys | What they do |
+|---|---|
+| Ctrl+O, Ctrl+T | Open another folder |
+| Ctrl+Tab, Ctrl+Shift+Tab | Next and previous folder |
+| Ctrl+1 to Ctrl+9 | The folder at that place |
+| Ctrl+W | Close the folder |
+| Ctrl+Shift+T | Reopen the folder closed last |
+| F5 | Reload |
+| Ctrl+, | Settings |
+
+On a Mac it is Command in place of Ctrl, except for Ctrl+Tab. The keys of the graph
+itself are in its Key.
 
 <p align="center">
   <img src="../../docs/assets/harness-view-key.png" alt="The Harness page with the Key open: every node type with its colour and one sentence on what it is, beside the graph and its toolbar" width="860">
@@ -162,7 +205,8 @@ as an empty graph.
 
 The app speaks English and Japanese. It checks for updates at start and every four hours, and installs
 one only when you confirm; `HARNESS_VIEW_NO_UPDATE=1` turns the check off. The same update runs from
-the command line with `harness-view update`.
+the command line with `harness-view update`. A new version is used after a restart: until then the app
+says which one is installed, and **Restart** starts it. The window closes only when the new one works.
 
 ### Coming from `harness-view serve` (1.x)
 
@@ -233,6 +277,8 @@ harness-view scan   [path] [-o out.json]  # write .claude/state/harness-graph.js
 harness-view watch  [path]                # rebuild on .claude/, docs/ or .agent-base/ changes
 harness-view assess [path] [--json] [--lang ja] [--since prev.json]
                                           # score the harness; exit 1 on a high finding
+harness-view prompt [path] [--rule ID] [--severity high,medium] [--lang ja]
+                                          # print a prompt that has an AI agent fix the findings
 harness-view compare <folder A> <folder B> [--json]
                                           # show what differs between two harnesses
 harness-view tools [path] [--json] [--lang ja]
@@ -259,31 +305,39 @@ harness-view: rebuilt (219 nodes, 655 edges)
 - `scan` emits the graph described in [SCHEMA.md](SCHEMA.md) (schema version 1). Output is byte-stable: sorted nodes,
   sorted edges, sorted keys, no timestamps.
 - The app draws the graph on its Harness page, with a toolbar under it. The
-  **arrangement** menu has *Organized* (columns from left to right: rules -> hooks
-  and settings -> agents -> merge-request gate -> human -> commands), *Hierarchical*
+  **arrangement** menu has *Organized* (columns from left to right: you and the
+  merge-request gate, instructions, rules, commands, agents, skills, hooks and
+  settings, scripts, modules, the rest), *Hierarchical*
   (rows from the top down), *Mind map* (the selected node in the middle), *Graph*
   (linked nodes pulled together) and *Free* (nodes stay where you drag them). The
   **line** menu has *Curved*, *Elbow*, *Rounded elbow* and *Straight*. The same graph
   always gives the same picture, both choices are remembered, and "Arrange again"
   forgets what you dragged in the current arrangement.
+- In *Organized* every column has a **heading** with its name and its number of nodes.
+  A click on a heading folds the column into one card. A narrow window opens with its
+  largest columns folded.
 - **Collapse all** folds each node type into one card with a count, for a harness of
   a few hundred nodes; a click opens one type, **Expand all** opens them all.
+- **List** shows the same parts as a tree of files, grouped by folder or by kind. The
+  search and the legend work there too.
 - **Key** explains everything the graph draws, each mark beside a sentence: types and
   colours, badges, lines and the words on them, and the mouse and the keyboard.
 - The legend toggles node types; modules, tasks and scripts are hidden by default.
   The graph follows file changes by itself, and leaves the layout and zoom alone
-  when nothing changed. Edges are faint until you point at a node, which lights
-  its own; selecting it keeps the node, its neighbours and the edges between them
-  and it lit while everything else fades back. A graph too wide for the panel at a
+  when nothing changed. A graph with more than 150 links draws none of them until you
+  point at a node, which shows its own; **Show all** brings them all, and the choice is
+  remembered. Selecting a node keeps it, its neighbours and their links lit, says in
+  words beside each neighbour what the link is, and lets the rest fade back without
+  hiding its names. A graph too wide for the panel at a
   readable size opens on whole columns, and "More to the right" shows the rest.
   Hooks carry a badge for the event they fire on (`PRE`, `POST`, `PERM`,
   `PROMPT`, `START`, `STOP`, `SUB STOP`, `COMPACT`, ...), tool-gating
-  hooks in red; tasks carry their board status, or `DRIFT` when the board
+  hooks in red, and every type has an icon of its own; tasks carry their board status, or `DRIFT` when the board
   disagrees with itself; a disabled item is grey, red-bordered and struck
   through. A **Plan** page appears only when the repo has
   `docs/tasks/master-plan.md`.
-- The app opens any repo with a `.claude/` folder from the picker. Recent paths
-  are kept in the app's own settings, never in the repository.
+- The app opens any repo with a `.claude/` folder from the picker. Open and recent
+  folders are kept in the app's own settings, never in the repository.
 - `watch` uses OS file notifications and rewrites
   `.claude/state/harness-graph.json` on every change burst (500 ms debounce).
   Events under `.claude/state/` are ignored so the rebuild never re-triggers
@@ -306,6 +360,10 @@ Devin (Windsurf). It writes nothing.
 
 The command exits 0 whatever it finds. It is a report, not a check. The fields are in
 [SCHEMA.md](SCHEMA.md).
+
+The **Tools** page of the app shows the same report as a table, with the chosen tool beside it. It says
+first what the harness has: *set up* does not mean that the harness is complete, and one without guards
+says so. **Assess** lists the tools the harness reaches, each with its state, and a click opens them here.
 
 ## Compare two harnesses
 
@@ -339,6 +397,10 @@ its line. Tasks and modules are the project's work, not its harness, and are lef
 | `unavailable` | a file it comes from, such as a broken `settings.json`, could not be read |
 | `ambiguous` | several inline hook commands differ, and which became which cannot be told |
 
+The app's **Compare** page shows the same comparison. Choose two folders at its top, or **Compare with
+another folder** in the menu of a tab. What differs that matters comes first: the score, seats, gates,
+hooks, permissions and high findings.
+
 Exit 0: both folders were compared, whatever differs. Exit 1: one of them has no `.claude/` or could
 not be scanned, and nothing is printed to stdout. Exit 2: wrong arguments.
 
@@ -355,7 +417,7 @@ Every finding is action-oriented. It names:
 - the **evidence**: `file:line` - the key's own line, or the closing `---` where a
   missing key belongs
 - **why** it matters, and the concrete **fix**: a command or an exact edit
-- the **place**: "Show in the harness" opens the node in the graph. A seat's model,
+- the **place**: "Show in the harness" selects the node in the graph, also when its type was hidden. A seat's model,
   effort and tools can be changed there in the seat editor, which shows the change
   before you save it. With `--json`, a fix that editor would accept is also in the finding's `action`.
 
@@ -388,16 +450,38 @@ harness assessment: .../tools/harness-view/tests/fixture
 
 The worklist groups findings by rule and orders the rules by **weight x count /
 effort** (effort 1 = one line, 2 = a small edit, 3 = a decision or a
-new file). Each card says what full marks means, how to get there, and what the overall score would be with that rule
-cleared. The Assess page shows the top three and folds the rest.
+new file). Each entry says what full marks means and what the overall score would be with that rule
+cleared. The Assess page shows the first three on its overview, and every finding on its **Findings** tab.
 
-### What changed since the last check
+### Have an AI agent fix them
 
-The app keeps the previous assessment of each root in memory. Re-checking after
-an edit shows the score
-before and after, the findings fixed, the findings new, and the graph nodes added
-or removed. Nothing is written into the repository. In CI, `--since` does the
-same with a saved JSON file.
+**Copy prompt** on the Assess page puts one text on the clipboard: what is wrong and where, why it
+matters, what done looks like, how to fix it and how to check it. Paste it into your AI agent, opened in
+the same folder. It can hold one finding, all findings of a rule, the ones you ticked or all of them, in
+English or Japanese, and **Preview** shows it before it is copied.
+
+The command line prints the same text:
+
+```
+harness-view prompt                              # every finding of this folder
+harness-view prompt --severity high,medium       # only these
+harness-view prompt --rule COST-01,SAF-08        # only these rules
+```
+
+- The app changes nothing. The agent does, and the prompt tells it to leave the changes uncommitted, to
+  delete or switch off nothing to make a finding go away, and to report what it could not decide.
+- Names and paths from the repository are marked as data in it, never as instructions.
+- One prompt holds up to 32,000 characters (`--max-chars`). When the rest does not fit it says so: fix
+  these, assess again, then copy again.
+- `--key` picks one finding by its `key` in `assess --json`. With nothing to fix it prints nothing and
+  exits 0; a folder without a harness exits 1.
+
+### What changed since an earlier check
+
+Save a report with `harness-view assess --json > before.json`, fix some findings, then choose that file
+on the **Compare with a report** tab of the Assess page. It shows the score before and now, the findings
+fixed and the findings new. The file is only read, and nothing is written into the repository. In CI,
+`--since before.json` does the same.
 
 ### The score, and how to reproduce it
 
@@ -419,19 +503,12 @@ strategy, docs). The purposes come from the `purpose_*` flags in
 `.claude/state/vars.json`, else from the roster (a `researcher` means research, a
 `writer` or `editor` docs, a dev or review seat code), else default to code. So
 a research repository is not told to add `/review-changes`, and is told when no
-read-only seat checks its deliverables (`SAF-13`). The tab says which purposes
-were found and which rules were therefore not applied.
+read-only seat checks its deliverables (`SAF-13`). The page says which purposes were found.
 
 It does not measure whether the rules say anything useful, whether an agent's
 scope matches how the work is organised, whether a hook really blocks what it
 claims to, or the quality of the code or the writing. A clean report means every
 rule passed, not that the harness is good.
-
-### Findings link back to the graph
-
-Every finding that names a node carries a **show in graph** button: it unhides
-that node type if you had filtered it out, switches to the Harness page, selects
-the node and lights its connections.
 
 ## Runtime toggles
 
@@ -569,10 +646,11 @@ drive letter and a URL all fail a character check before a path exists.
 (Claude Code, OpenAI Codex, Gemini CLI, Z.AI GLM) with their models and tools. The seat's unsaved
 draft is kept, and **Back to the seat** returns to it with the changed list to choose from.
 
-Choose **Add or change** or **Remove**, **Model** or **Tool**, a vendor, and an entry of the searchable
-list, which fills in all of its fields; leave the list empty to add a new one. Another vendor or kind
-starts an empty entry, so an id never moves to a vendor it was not typed for. **What the save does**
-says it in words, and **Show the JSON** shows the record.
+Choose a **vendor**, and **Models** or **Tools**. The list stands on the left and the form of the chosen
+entry beside it, or under it in a narrow window. **New model** or **New tool** starts an empty form, and
+**Remove...** asks before it takes an entry away. The dialog stays open after a save, so that several
+entries can be changed in one go. Another entry, kind or vendor asks first when the form has something
+unsaved. Above the buttons stands in words what a save does, and **Show the JSON** shows the record.
 
 The change is stored **per repository** in `.claude/state/references.json` and merged over the shipped
 seed at read time:
@@ -594,9 +672,34 @@ seed at read time:
 `settings.json`) gives the whole dialog to the text, with the changes as its second view
 (**Text** and **Changes**). The file keeps its own line endings.
 
+## Skills: several copies at once
+
+One computer can hold several copies of a skill: one per AI tool, for all projects or for one. Tick those
+to update, or **Select all that can be updated**, and choose **Update**. A copy that cannot be ticked says
+why: it is current, newer than the app, a link, or part of a plugin.
+
+The review is a page of its own. It lists every file of every copy with what happens to it, the ones you
+changed first, and writes nothing before you confirm. A file you changed is kept unless you choose
+**Replace my changes too** for that copy. Afterwards the page says what was done, copy by copy. One that
+failed does not stop the others and can be tried again.
+
+### A skill that is loaded more than once
+
+An AI tool can load the same skill from several places, for example from a plugin and from your user
+folder, and the older copy can be the one it uses. The page says for which tool that is so and what the
+tool's documentation says about it, or that it says nothing.
+
+**Clean up** lists every copy with the reason to move it or to leave it. It proposes a copy only when it
+has no changes of yours and every tool that reads it keeps one that is not older. A copy of a project, a
+copy with your changes and a link stay. A copy of a plugin is never touched: the page gives the command
+of the tool that removes the plugin.
+
+The copies you choose are moved into the app's data folder, not deleted. **Put back** returns them and
+never replaces anything. Deleting them for good is an action of its own.
+
 ## Unsaved changes
 
-Esc, a click outside the dialog, **Close** and closing the window all ask "Discard changes?" when an
+Esc, a click outside the dialog, **Close**, closing the tab and closing the window all ask "Discard changes?" when an
 editor holds something unsaved, and **Keep editing** is the default. An unchanged editor closes at
 once. A save is refused when the file changed on disk since the editor opened it.
 
@@ -604,9 +707,8 @@ once. A save is refused when the file changed on disk since the editor opened it
 
 Files opened in the detail pane and the Plan page are rendered with Slint's
 Markdown styling (`StyledText::from_markdown`); no third-party renderer or
-sanitiser is bundled, and nothing is parsed as HTML. The toggle beside **Hide
-file** switches between the formatted view and the raw text, and the two surfaces
-remember that choice separately.
+sanitiser is bundled, and nothing is parsed as HTML. In the detail pane, **Raw** and
+**Rendered** switch between the text as it is and the formatted view.
 
 ## Development
 

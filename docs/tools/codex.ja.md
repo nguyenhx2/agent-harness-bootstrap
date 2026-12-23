@@ -108,7 +108,7 @@ Bash のガードが受け取るペイロードは、Claude Code と同じです
   Codex のパーサーから取りました。Codex が形式を変えると、この 2 つのガードはパスを見つけられません。
   Codex は「ask」に対応していないため、ガードの変更は確認ではなく拒否になります。
 - **スポーンの境界はまだ移植できません。** Codex には `agent_type` マッチャー付きの
-  `SubagentStart` と `SubagentStop` がありますが、エージェントの種類は markdown の席ではなく
+  `SubagentStart` と `SubagentStop` がありますが、エージェントの種類は markdown のエージェントではなく
   `[agents.<name>]` の TOML 表から来ます。ポーターがその表も出力しない限り、フックの編成チェックが
   照合する相手がありません。到達はできるが、まだ同等ではありません。
 

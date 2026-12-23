@@ -7,6 +7,66 @@ This tool is versioned and released together with the two skills under one repo 
 [`docs/RELEASING.md`](../../docs/RELEASING.md). Its `Cargo.toml` version is gate-enforced against
 that number, so the binary can never report a version the release does not carry.
 
+## [2.1.0] - YYYY-MM-DD
+
+Several folders in one window, a comparison of two of them, a prompt that has an AI agent fix the
+findings, and one design for every page.
+
+### Added
+
+- **Folders as tabs** (#108, ADR 0012). Each keeps its own page, selection and filters, and all of them
+  come back after a restart. An operation goes on in the background. Closing a tab with an unsaved edit
+  or a running operation asks first.
+- **Compare,** a page and `harness-view compare <folder A> <folder B> [--json]` (#108): scores, seats,
+  rules, hooks, gates, permissions and findings of two harnesses. It only reads.
+- **Copy prompt** on Assess and Plan, and `harness-view prompt` (#111): one text with what is wrong,
+  where, why, when it is done and how to check it, for one finding, a rule, the ticked ones or all. Text
+  of the repository stands in it as data only. At most 32,000 characters (`--max-chars`).
+- **`harness-view tools [--json]`** (#111, ADR 0013): which parts of the harness reach each of eight AI
+  tools, and what is lost, with the vendor's page behind every fact. It exits 0 whatever it finds.
+- **A Tools page** with the same report (#111): a table of the tools with their logos, and beside it the
+  parts, files, limits and conditions of the chosen one. Assess lists those the harness
+  reaches.
+- **Menus and shortcuts** (#107, ADR 0014) on tabs, nodes, files, findings, tasks and skills: right
+  click, the Menu key or Shift+F10. An entry that is not possible says why.
+- **Copies of a skill that compete** (#114, ADR 0015): Skills says which AI tool loads a skill more than
+  once, and what its documentation says about that. **Clean up** moves the copies you choose into the
+  app's data folder, and **Put back** returns them. One with your own changes, of a project, of a plugin
+  or behind a link stays.
+- **Several skill copies updated in one go** (#107), reviewed on a page of its own: every file first,
+  then the result copy by copy, with a second try for those that failed.
+- **`name` and `extra` in every finding of `assess --json`:** what it is about, and its second value.
+
+### Changed
+
+- **The graph rests without its lines** above 150 links and shows those of the node you point at; "Show
+  all" brings them all. Columns have headings that fold them, every type has its icon, two nodes have one
+  line between them, and its words stand beside the neighbour.
+- **The columns of Organized have a new order,** from you and the gate to hooks, scripts and modules.
+- **The List is a tree of files,** by folder or by kind.
+- **Navigation in two groups,** "This folder" and "App". The title row and the status bar are gone:
+  Reload is in the page header, the version on About.
+- **Assess** has four tabs: overview, findings, compare with a report, how it is scored.
+- **Plan, Activity and Operations** are tables with the details beside them. Plan marks a task whose own
+  file has another status, and Activity says whether it is off, empty, idle or running.
+- **Models and tools** has its list beside the form, stays open after a save, and asks before another
+  entry takes the place of an unsaved one.
+
+### Fixed
+
+- **A clean "Models and tools" editor over a changed seat let the window close,** and the edit was lost.
+- **A finding whose line moved** counted as fixed plus new against a saved report, in the app and with
+  `--since`.
+- **The installed version was offered again** after an update (#113). The app and
+  `harness-view update --check` know what is installed, also when another window or the command line put
+  it there. **Restart** starts the new version and closes the window only when that one works.
+- **The Windows list of installed apps kept the old version** after an update or a rollback (#113).
+- **Zooming filled the memory:** the graph got a new layer texture at every zoom step.
+- **Long descriptions, prompts, commands and paths were cut** in the graph and the detail pane (#107).
+- **Messages showed Windows paths with the `\\?\` prefix.**
+- **A link said "invokes" or "delegates"** where a file only names a command, an agent or a hook. It says
+  "names" now.
+
 ## [2.0.2] - 2026-12-23
 
 ### Fixed

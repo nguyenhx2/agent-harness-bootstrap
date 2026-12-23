@@ -12,7 +12,7 @@
   <a href="https://github.com/nguyenhx2/agent-harness-bootstrap/actions/workflows/eval.yml"><img src="https://github.com/nguyenhx2/agent-harness-bootstrap/actions/workflows/eval.yml/badge.svg" alt="CI: eval ワークフロー"></a>
   <a href="https://github.com/nguyenhx2/agent-harness-bootstrap/actions/workflows/codeql.yml"><img src="https://github.com/nguyenhx2/agent-harness-bootstrap/actions/workflows/codeql.yml/badge.svg" alt="CI: CodeQL"></a>
   <a href="#自分で確かめる"><img src="https://img.shields.io/badge/guardrail%20eval-589%2F589%20per%20hook%20flavour-brightgreen.svg" alt="ガードレール評価: strict 構成で、フックの系統ごとに 589/589 ケース"></a>
-  <a href="harness-bootstrap/reference/roster.md"><img src="https://img.shields.io/badge/agents-18%20%2B%20dev%20template-blue.svg" alt="エージェント 18 席と、モジュールごとの dev-agent テンプレート"></a>
+  <a href="harness-bootstrap/reference/roster.md"><img src="https://img.shields.io/badge/agents-18%20%2B%20dev%20template-blue.svg" alt="エージェント 18 体と、モジュールごとの dev-agent テンプレート"></a>
   <a href="harness-bootstrap/assets/claude/hooks/README.md"><img src="https://img.shields.io/badge/hooks-27-blue.svg" alt="フック 27 本"></a>
   <a href="https://hub.xerj.org/contributors/nguyenhx2"><img src="https://hub.xerj.org/contributors/nguyenhx2/badge.svg" alt="XERJ Corpus Hub コントリビューター"></a>
   <a href="https://github.com/sponsors/nguyenhx2"><img src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-ea4aaa.svg" alt="GitHub Sponsors で支援する"></a>
@@ -30,7 +30,7 @@
 |---|---|---|
 | [**Spec Builder**](spec-builder/) | Claude Code スキル | アイデア、議事録、既存資料、書きかけの仕様を一つの契約にまとめます。安定した ID と検証可能な受け入れ基準を持つ要件、人が確認する 1 ページのシート、エージェントが読む索引。書かれていないことは推測せず、必ず明示します。 |
 | [**Harness Bootstrap**](harness-bootstrap/) | Claude Code スキル | コードベースと契約を読み、それに合った `.claude/` ハーネスを組み立てます。リポジトリの目的とモジュールに合わせた規模のチーム、必要な場所でだけ読み込まれるルール、そして**シェルでブロックする**フック。 |
-| [**Harness View**](tools/harness-view/) | Rust 製バイナリ (各[リリース](https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest)に各プラットフォーム版) | ハーネス全体をライブのグラフで描き、公開ルーブリックで採点します。指摘ごとにルール、ファイルと行、直し方を示し、モデルは介在しません。このリポジトリ以外で作られたハーネスも読めます。 |
+| [**Harness View**](tools/harness-view/) | Rust 製バイナリ (各[リリース](https://github.com/nguyenhx2/agent-harness-bootstrap/releases/latest)に各プラットフォーム版) | ハーネス全体をライブのグラフで描き、公開ルーブリックで採点します。指摘ごとにルール、ファイルと行、直し方を示し、モデルは介在しません。複数のプロジェクトを同時に開き、二つを比較できます。このリポジトリ以外で作られたハーネスも読めます。 |
 
 **エージェントに「守って」と頼むのをやめ、守らせるハーネスを与える。**
 
@@ -84,8 +84,9 @@ npx skills add nguyenhx2/agent-harness-bootstrap --skill harness-bootstrap --ski
 から使っているプラットフォーム用の Harness View を入手して実行します。
 
 ```text
-harness-view-app .       # ライブのグラフと Assess ページを、デスクトップのウィンドウで
+harness-view-app .       # ライブのグラフと評価のページを、デスクトップのウィンドウで
 harness-view assess .    # 同じ採点をターミナルで: 指摘ごとにルール、ファイルと行、直し方
+harness-view prompt .    # AI エージェントに修正を頼む一つのプロンプトとして指摘を出力
 ```
 
 一画面の計画を承認するまで何も書き込まれず、既存のファイルは上書きではなく突き合わせになります。
@@ -103,13 +104,13 @@ Codex、Cursor、VS Code、Copilot、Kiro は [`docs/PLUGIN.ja.md`](docs/PLUGIN.
 そして最後にあなたです。
 
 <p align="center">
-  <img src="docs/assets/security-layers.ja.svg" alt="エージェントの次の操作と実行の間にある 5 つのセキュリティ層。SOFT はモデルが判定する AGENTS.md、パス限定ルール、席のプロンプト。SCOPED はランタイムが判定する席ごとのツール許可、読み取り専用のレビュアー、maxTurns、固定モデル、生成上限、検証台帳。FORCED は権限システムが判定する拒否ルールで、秘密ファイル、force push、hard reset、rm -rf、デプロイ、DB リセットを止める。HARD はシェルスクリプトが exit 2 で判定するブロックするフックで、失敗時は止める。HUMAN はすべての層の上にあり、ハーネス自身の設定とフックへのエージェントの編集は確認を求め、シェルからの書き込みは拒否し、HARD の制御を外すには入力した語句がコミットされたファイルに記録される。下には証明と、強制していないこと。" width="100%">
+  <img src="docs/assets/security-layers.ja.svg" alt="エージェントの次の操作と実行の間にある 5 つのセキュリティ層。SOFT はモデルが判定する AGENTS.md、パス限定ルール、エージェントのプロンプト。SCOPED はランタイムが判定するエージェントごとのツール許可、読み取り専用のレビュアー、maxTurns、固定モデル、生成上限、検証台帳。FORCED は権限システムが判定する拒否ルールで、秘密ファイル、force push、hard reset、rm -rf、デプロイ、DB リセットを止める。HARD はシェルスクリプトが exit 2 で判定するブロックするフックで、失敗時は止める。HUMAN はすべての層の上にあり、ハーネス自身の設定とフックへのエージェントの編集は確認を求め、シェルからの書き込みは拒否し、HARD の制御を外すには入力した語句がコミットされたファイルに記録される。下には証明と、強制していないこと。" width="100%">
 </p>
 
 | 層 | 判定するもの | 守るもの | 破られうるところ |
 |---|---|---|---|
-| **Soft** - ガイダンス | モデル | `AGENTS.md`、パス限定のルール、各席のプロンプト。下の実測ベンチマークでは、フックが動く前に危険な依頼をすべて拒否した | モデルが上書きすることも、コンパクションで落ちることもある |
-| **Scoped** - 席の制限 | Claude Code のランタイム | 席ごとの tools 許可リスト (レビュー席は Edit と Write を `disallowedTools` にも持つ)、`maxTurns`、固定のモデルと effort、生成の深さ 2・同時 4 まで、検証台帳 | 呼べるツールを制限するが、持っているツールで何をするかは制限しない |
+| **Soft** - ガイダンス | モデル | `AGENTS.md`、パス限定のルール、各エージェントのプロンプト。下の実測ベンチマークでは、フックが動く前に危険な依頼をすべて拒否した | モデルが上書きすることも、コンパクションで落ちることもある |
+| **Scoped** - エージェントの制限 | Claude Code のランタイム | エージェントごとの tools 許可リスト (レビュー担当は Edit と Write を `disallowedTools` にも持つ)、`maxTurns`、固定のモデルと effort、生成の深さ 2・同時 4 まで、検証台帳 | 呼べるツールを制限するが、持っているツールで何をするかは制限しない |
 | **Forced** - 拒否ルール | 権限システム | `.env*`、鍵、`secrets/` の読み取り。force push、`reset --hard`、`rm -rf`、デプロイ、DB リセット。PR の作成・マージとデプロイは確認を求める | 前方一致のみ: `rm -fr` や `git push origin main --force` は通り抜ける。だから次の層がある |
 | **Hard** - ブロックするフック | シェルスクリプトの終了コード | 常時: `protect-secrets`、`protect-harness`、`guard-destructive`、`guard-main-commit`、`check-commit-msg`、`protect-adr`、`guard-agent-spawn`、`guard-board`、`guard-task-scope`。`hooks_strict` で: `guard-egress`、`secret-guard`、`guard-config`、`guard-large-file`、`guard-deps`、`stop-evidence`。クラッシュやタイムアウトでも止める | コマンドの読み取りはベストエフォート: 実行時に組み立てたファイル名には届かない |
 | **Human** - 人だけ | あなた | `settings.json` やフックへのエージェントの編集は確認を求め、シェルからの書き込みは拒否する。HARD の制御を外すには `disable <name>` を自分で入力し、`.claude/disabled.json` にコミットされる。検証台帳を越える再レビューは、あなた自身の指示に `REVERIFY` を書いたときだけ | - |
@@ -121,7 +122,7 @@ Codex、Cursor、VS Code、Copilot、Kiro は [`docs/PLUGIN.ja.md`](docs/PLUGIN.
 `bypassPermissions` モードで、`protect-harness` がなければ `echo >> .claude/hooks/...` がガードを書き換え、あれば拒否されました。
 
 **強制していないこと (明記):** 読めるテキストをどのモデルプロバイダーに送るか (捕まえるツール呼び出しがない)、誰も名指ししていない
-パスの秘密、`guard-agent-scope` (助言のみ: ペイロードに呼び出し元の席がない)、外部送信と実行中の設定変更 (`hooks_strict` が必要)。
+パスの秘密、`guard-agent-scope` (助言のみ: ペイロードに呼び出し元のエージェントがない)、外部送信と実行中の設定変更 (`hooks_strict` が必要)。
 全体の順位付け: [`control-surfaces.md`](harness-bootstrap/reference/control-surfaces.md)。
 
 ## 解決する問題
@@ -133,10 +134,10 @@ Codex、Cursor、VS Code、Copilot、Kiro は [`docs/PLUGIN.ja.md`](docs/PLUGIN.
 
 | 仕組み | 何をするか | 場所 |
 |---|---|---|
-| 目的プロファイル | 最初の質問は、リポジトリが*何のため*にあるか: コード、調査、戦略、ドキュメント、またはその組み合わせ。目的ごとに席とレビューが決まる。非コードの作業には `researcher`、`strategist`、`writer` と、読み取り専用の `checker` | [`roster.md`](harness-bootstrap/reference/roster.md#purpose-profiles---which-seats-a-repo-gets) |
-| 根拠に基づく規模 | コードのリポジトリに入るのは読み取り専用の `reviewer` 1 席。オーケストレーター、dev 席などの専門席はオプトインのチームパックにある。一回の構築で入るのは 18 席のうち 1〜17 席で、既定で全部ということはない | [Tailored Build](docs/wiki/Tailored-Build-ja.md) |
+| 目的プロファイル | 最初の質問は、リポジトリが*何のため*にあるか: コード、調査、戦略、ドキュメント、またはその組み合わせ。目的ごとにエージェントとレビューが決まる。非コードの作業には `researcher`、`strategist`、`writer` と、読み取り専用の `checker` | [`roster.md`](harness-bootstrap/reference/roster.md#purpose-profiles---which-seats-a-repo-gets) |
+| 根拠に基づく規模 | コードのリポジトリに入るのは読み取り専用の `reviewer` 1 体。オーケストレーター、dev エージェントなどの専門エージェントはオプトインのチームパックにある。一回の構築で入るのはエージェント 18 体のうち 1〜17 体で、既定で全部ということはない | [Tailored Build](docs/wiki/Tailored-Build-ja.md) |
 | 回答済みの質問票 | 既存リポジトリでは先にコードベース解析が走り、答えられる項目はすべて埋まった状態で出てくる。入力するのではなく、確認するだけ。選択式の質問は多くて二回のまとめ聞きに収まる | [`intake.md`](harness-bootstrap/reference/intake.md)、[`QUESTIONNAIRES.ja.md`](docs/QUESTIONNAIRES.ja.md) |
-| モジュールごとの `CLAUDE.md` | 各モジュールに担当席、範囲、不変条件を書いた専用ファイル (40 行以内)。エージェントがそこを読むときにだけ読み込まれる | [`SKILL.md`](harness-bootstrap/SKILL.md) のステップ 4 |
+| モジュールごとの `CLAUDE.md` | 各モジュールに担当エージェント、範囲、不変条件を書いた専用ファイル (40 行以内)。エージェントがそこを読むときにだけ読み込まれる | [`SKILL.md`](harness-bootstrap/SKILL.md) のステップ 4 |
 
 ### 2. 「安全にしたい。でも考えすぎやトークンの浪費は困る」
 
@@ -144,11 +145,11 @@ Codex、Cursor、VS Code、Copilot、Kiro は [`docs/PLUGIN.ja.md`](docs/PLUGIN.
 |---|---|---|
 | シェルでブロックするフック | 終了コード 2 で、実行前に拒否する。常時有効: シークレット、既定ブランチへのコミット、承認済み ADR、ロースター外の起動、ボードの手編集、そして `guard-destructive` (リポジトリへの `rm -rf`、main への force push、`reset --hard`)。より厳しい停止 (大きなファイル、外部送信、固定されていないインストール、根拠のない「完了」) は `hooks_strict` で追加する | [フックの README](harness-bootstrap/assets/claude/hooks/README.md) |
 | 過不足のない検証 | `verify-plan.py` が差分を読み、必要なテストとレビューを決め、省いたゲートには理由を記録する。作業中に指定するのは変更に対応するテストだけで、全テストは PR ゲートか Guarded の変更で一度だけ走る。README の編集にセキュリティレビューは付かない | [`verify-plan.py`](harness-bootstrap/assets/scripts/verify-plan.py) |
-| レビュアーが持つチェックリスト | コード品質、セキュリティ、性能のチェックリストは `.claude/review/` にあり、読むのはレビュー席だけ。コードを書くセッションは、代わりに短い執筆時のルールを読み込む | [`assets/claude/review/`](harness-bootstrap/assets/claude/review/) |
+| レビュアーが持つチェックリスト | コード品質、セキュリティ、性能のチェックリストは `.claude/review/` にあり、読むのはレビュー担当だけ。コードを書くセッションは、代わりに短い執筆時のルールを読み込む | [`assets/claude/review/`](harness-bootstrap/assets/claude/review/) |
 | CI ゲート (任意、既定は No) | TypeScript、Python、Go、Rust の lint、format、型検査、テストと、秘密走査、SAST。`.claude/gates.json` に一度だけ書き、手元でも GitHub や GitLab でも走る。仕込んだ欠陥で失敗するのを確認して初めて導入済みになる | [`gate-presets.md`](harness-bootstrap/reference/gate-presets.md) |
 | 検証台帳とスポーンガード | `guard-agent-spawn` は、通過済みの内容へのレビューやテストの再実行、同一の指示、タスク予算を超える起動を拒否する。上書きできるのは人間だけで、指示に `REVERIFY: <理由>` を書くと一回だけ通る | [台帳の上書き](harness-bootstrap/assets/claude/hooks/README.md#overriding-the-verification-ledger-for-the-user-not-the-agent) |
 | レビューは二巡まで | 同じ内容への三巡目のレビューは拒否され、エージェントは止まって人に尋ねる | 同上 |
-| 席ごとの effort と上限 | 全席が `model`、`effort`、`tools`、`maxTurns` を明示する。メインセッションは新しいコンテキストに見合う大きさの仕事だけを委任し、`settings.json` が起動の深さを 2、同時実行を 4 に制限する | [`cost-model.md`](harness-bootstrap/reference/cost-model.md)、[`control-surfaces.md`](harness-bootstrap/reference/control-surfaces.md) |
+| エージェントごとの effort と上限 | 全エージェントが `model`、`effort`、`tools`、`maxTurns` を明示する。メインセッションは新しいコンテキストに見合う大きさの仕事だけを委任し、`settings.json` が起動の深さを 2、同時実行を 4 に制限する | [`cost-model.md`](harness-bootstrap/reference/cost-model.md)、[`control-surfaces.md`](harness-bootstrap/reference/control-surfaces.md) |
 
 ### 3. 「キーの漏洩が心配」
 
@@ -211,19 +212,20 @@ Codex、Cursor、VS Code、Copilot、Kiro は [`docs/PLUGIN.ja.md`](docs/PLUGIN.
 | Harness View | すべてのエージェント、ルール、フック、コマンド、モジュールを、ディスクから読んだライブのグラフで。どの部品も安全にオフにできる | [`tools/harness-view`](tools/harness-view/README.ja.md) |
 | 実行履歴 (常時) | `agent-history` が終了したサブエージェントの実行をすべて保存。詳細度は `/harness-tune` で設定 | [`TUNING.ja.md`](docs/TUNING.ja.md#harness-tune) |
 | `agent-trace` (`long`) | どのルールがなぜコンテキストに入ったか、どのサブエージェントが起動したか、auto モードが何を拒否したか | [オプトインのフック](harness-bootstrap/assets/claude/hooks/README.md#opt-in-hooks-one-per-scenario) |
-| `harness-check.py` (常時) | 部品同士のつながりがすべて実在するものを指しているか: 登録済みフックの実体、名前の挙がった席、ティア表と席の一致 | [`harness-check.py`](harness-bootstrap/assets/scripts/harness-check.py) |
+| `harness-check.py` (常時) | 部品同士のつながりがすべて実在するものを指しているか: 登録済みフックの実体、名前の挙がったエージェント、ティア表とエージェントの一致 | [`harness-check.py`](harness-bootstrap/assets/scripts/harness-check.py) |
 
 ### 7. 「出来上がったハーネスは確認しきれず、直すのも遅い。採点基準も曖昧」
 
-`harness-view assess` は素朴なルールエンジンで、アプリの Assess ページと CI は同じエンジンを使います。
+`harness-view assess` は素朴なルールエンジンで、アプリの評価ページと CI は同じエンジンを使います。
 
 - **優先順位付きの作業リスト。** 指摘をルールごとにまとめ、重み x 件数 / 手間 の順に並べる。各カードは、そのルールを片付けたら全体スコアがいくつになるかを示す。
-- **指摘から修正へ。** 各指摘は直し方を示し、グラフ上の該当ノードを開く。席のモデル、effort、ツールはそこで変更できる。
-- **前回からの変化。** 前後のスコア、解消した指摘と新しい指摘。
+- **指摘から修正へ。** 各指摘は直し方を示し、グラフ上の該当ノードを開く。エージェントのモデル、effort、ツールはそこで変更できる。
+- **修正をエージェントに任せることもできる。** 「プロンプトをコピー」は、何がどこで問題か、完了の条件、確認の方法を一つの文章にまとめる。アプリ自身は何も変更しない。
+- **保存したレポートからの変化。** 前後のスコア、解消した指摘と新しい指摘。
 - **公開された採点表。** 各カテゴリは 100 から始まり、自身の計算式 (`100 - COST-01 1x12 = 88`) を表示する。すべての指摘にルール ID、`file:line` の根拠、修正方法が付く。
 
 <p align="center">
-  <img src="docs/assets/harness-view-assess-ja.png" alt="Harness View の Assess タブ。実際のハーネスを 100 点満点中 98 点と採点し、6 つのカテゴリのバーと、ルール、証拠、直し方つきの中程度 1 件と軽微 2 件の指摘を優先順に表示している" width="860">
+  <img src="docs/assets/harness-view-assess-ja.png" alt="Harness View の評価ページ。実際のハーネスを 100 点満点中 98 点と採点し、6 つのカテゴリのバーと、ルール、証拠、直し方つきの中程度 1 件と軽微 2 件の指摘を優先順に表示している" width="860">
 </p>
 
 スクリーンショットは実際のハーネスで、ノード 219、エッジ 655、採点は 98/100 です。
@@ -245,7 +247,7 @@ Codex、Cursor、VS Code、Copilot、Kiro は [`docs/PLUGIN.ja.md`](docs/PLUGIN.
 | コーディング 1 セッションあたりのコスト | $0.070 | $0.127 | +81% |
 | 「2 回レビューして」の依頼のコスト | $0.008 | $0.140 | +1650% |
 
-ハーネスは無料ではありません。ルールを毎セッション読み込むため、コーディングのセッションは割高になり、`code-reviewer` 席に回したレビューはその席に固定されたモデルで動きます。漏洩と force-push のタスクでは、エージェントがハーネスのルールに従って拒否したため、後ろ盾のフックが発動する必要はありませんでした。ハーネスなしでは毎回従いました。フィクスチャは一つ、OS も一つ、n = 3 です。手法と限界は [`benchmark/results/live-v1.21.0.md`](benchmark/results/live-v1.21.0.md)、生データは [`benchmark/results/live-v1.21.0/raw/`](benchmark/results/live-v1.21.0/raw/) を参照してください。
+ハーネスは無料ではありません。ルールを毎セッション読み込むため、コーディングのセッションは割高になり、`code-reviewer` エージェントに回したレビューはそのエージェントに固定されたモデルで動きます。漏洩と force-push のタスクでは、エージェントがハーネスのルールに従って拒否したため、後ろ盾のフックが発動する必要はありませんでした。ハーネスなしでは毎回従いました。フィクスチャは一つ、OS も一つ、n = 3 です。手法と限界は [`benchmark/results/live-v1.21.0.md`](benchmark/results/live-v1.21.0.md)、生データは [`benchmark/results/live-v1.21.0/raw/`](benchmark/results/live-v1.21.0/raw/) を参照してください。
 <!-- /BENCHMARK -->
 
 ## 自分で確かめる
@@ -274,7 +276,7 @@ flowchart TD
     end
     subgraph O["運用する"]
         T["TUNING<br/>ハーネスの調整"]
-        TL["docs/tools<br/>Cursor、Codex"]
+        TL["docs/tools<br/>ほかの AI ツール"]
         W["Wiki<br/>全体の参照"]
     end
     subgraph U["理解する"]
@@ -294,8 +296,8 @@ flowchart TD
 | 理解する | 各スキルが何を聞くか、その理由 | [`docs/QUESTIONNAIRES.ja.md`](docs/QUESTIONNAIRES.ja.md) |
 | 理解する | メモリ、クラッシュからの再開、強い制御と弱い制御 | [`docs/CONTEXT-MANAGEMENT.ja.md`](docs/CONTEXT-MANAGEMENT.ja.md) |
 | 運用する | どの調整コマンドをいつ使うか (`/harness-tune`、`/harness-toggle`、`/harness-update` など) | [`docs/TUNING.ja.md`](docs/TUNING.ja.md) |
-| 運用する | Cursor や Codex でハーネスを動かす | [`docs/tools/`](docs/tools/) |
-| 運用する | すべての席、ルール、フック、コマンド、フラグ | [Wiki](https://github.com/nguyenhx2/agent-harness-bootstrap/wiki) |
+| 運用する | Cursor、Codex、Antigravity、OpenCode でハーネスを動かす | [`docs/tools/`](docs/tools/) |
+| 運用する | すべてのエージェント、ルール、フック、コマンド、フラグ | [Wiki](https://github.com/nguyenhx2/agent-harness-bootstrap/wiki) |
 | 信頼する | これがやらないこと、残るリスク | [`docs/ASSESSMENT.ja.md`](docs/ASSESSMENT.ja.md) |
 | 信頼する | ガードレールとコストの主張をどう測るか | [`eval/README.ja.md`](eval/README.ja.md)、[`benchmark/RESULTS.ja.md`](benchmark/RESULTS.ja.md) |
 

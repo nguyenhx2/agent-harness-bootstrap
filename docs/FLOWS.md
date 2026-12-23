@@ -226,7 +226,7 @@ flowchart TD
     CI -->|"no"| SM
     SM -.->|"on request"| CODE["/code-graph"]
     SM -.->|"spec workflow"| DOC["/docs-graph"]
-    PORT["Port to Cursor, Codex"]
+    PORT["Port to other AI tools"]
     DONE(["Harness in place"])
 
     GATE -->|"a check fails"| FIX --> GATE
