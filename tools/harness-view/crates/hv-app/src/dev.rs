@@ -102,6 +102,9 @@ pub fn apply_preset(ui: &AppWindow, st: &mut UiState, page: &str, state: &str) -
         }
         return ok;
     }
+    if page == "toast" {
+        return apply_preset(ui, st, "assess", "findings") && crate::toasts::preset(state);
+    }
     let toggle = match (page, state) {
         ("harness", "toggle") => Some("toggle-soft"),
         ("harness", "toggle-hard") => Some("toggle-hard"),
