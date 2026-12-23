@@ -476,7 +476,7 @@ pub fn recover() {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::skills::detect;
     use crate::testkit::Sandbox;
@@ -649,6 +649,23 @@ mod tests {
         }
     }
 
+    /// Across drives the copy is wrong when it arrives: the old one stays, and nothing of the new one.
+    #[test]
+    fn a_copy_that_arrived_damaged_does_not_replace_the_whole_one() {
+        let sb = Sandbox::new();
+        let h = homes(&sb);
+        let c = a_copy(&h);
+        let harm = || {
+            for e in std::fs::read_dir(folder()).unwrap().flatten() {
+                std::fs::write(e.path().join("part/SKILL.md"), "half").unwrap();
+            }
+        };
+        let disk = Fake { far: true, at: None, seen: RefCell::default(), then: Some(("compare", &harm)) };
+        assert_eq!(remove_with(&disk, &h, None, &c), Err(MoveError::Changed));
+        assert!(is(&c.dir, &c.files) && list().is_empty() && beside_it(&c.dir).is_empty());
+        assert_eq!(std::fs::read_dir(folder()).unwrap().count(), 0);
+    }
+
     #[test]
     fn only_the_known_skill_folders_are_moved() {
         let sb = Sandbox::new();
@@ -684,7 +701,7 @@ mod tests {
     }
 
     /// A link to a folder, or a junction, which needs no special right on Windows.
-    fn link(to: &Path, at: &Path) {
+    pub(in crate::skills) fn link(to: &Path, at: &Path) {
         std::fs::create_dir_all(at.parent().unwrap()).unwrap();
         #[cfg(unix)]
         std::os::unix::fs::symlink(to, at).unwrap();

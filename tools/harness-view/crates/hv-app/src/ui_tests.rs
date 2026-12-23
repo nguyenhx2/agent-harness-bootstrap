@@ -2024,6 +2024,9 @@ fn a_clean_up_is_chosen_confirmed_and_undone_from_the_page() {
     let other = copies.iter().position(|c| c.path.contains(".agents")).unwrap();
     g.invoke_set_replace_local(other as i32, true);
     assert!(matches!(&asked()[..], [Skills::Choose(d, true)] if d.to_string_lossy().contains(".agents")));
+    // The command is copied with plain hyphens and drawn with ones that do not break.
+    let c = copies.iter().find(|c| !c.command.is_empty()).unwrap();
+    assert!(c.command.is_ascii() && c.command_text != c.command);
     // Back again, and for good only after its own question.
     show("copies");
     labelled(&ui, AccessibleRole::Button, "Put back").invoke_accessible_default_action();

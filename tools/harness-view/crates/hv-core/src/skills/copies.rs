@@ -255,6 +255,10 @@ impl Records {
 
     /// The installed plugin that keeps the commands of the skill folder `dir` from loading.
     fn taken(&self, dir: &Path, root: Option<&Path>) -> Option<Taken> {
+        // A skill that brings nothing else loses nothing.
+        if !["commands", "agents", "hooks"].iter().any(|d| dir.join(d).is_dir()) {
+            return None;
+        }
         let name = manifest_name(dir)?;
         self.installs.iter().flatten().find_map(|(id, scope, path, project)| {
             let on = *self.on.get(id)?;
@@ -379,7 +383,7 @@ pub fn explain(c: &Conflict, seen: &[Seen]) -> String {
         said.push(trf("{} loads the copy of a plugin beside the others, under the plugin's name.", &[&tool]));
     }
     if let Some(t) = c.copies.iter().filter_map(at).find_map(|s| s.taken.as_ref()).filter(|t| c.tool == Tool::ClaudeCode && t.on) {
-        said.push(trf("The extra commands come from the plugin {} only, whichever copy is newer.", &[&t.by]));
+        said.push(trf("The extra commands of the copy in the skills folder are not loaded: the plugin {} has the same name.", &[&t.by]));
     }
     if let (Some(n), true) = (&c.newest, c.old) {
         said.push(trf("An older copy can be the one that is used. The newest is {}.", &[n]));
@@ -789,13 +793,18 @@ mod tests {
         let a = advise(&detect(&h, None).seen, &clean);
         assert!(of(&a, &before).propose && !of(&a, &now).propose, "{a:?}");
         // A link to the one that would go keeps it.
-        #[cfg(unix)]
-        {
-            std::fs::create_dir_all(h.claude.join("skills")).unwrap();
-            std::os::unix::fs::symlink(&before, h.claude.join("skills").join(HB)).unwrap();
-            let a = advise(&detect(&h, None).seen, &clean);
-            assert!(!of(&a, &before).propose && !of(&a, &before).may_remove, "{a:?}");
-        }
+        let linked = h.claude.join("skills").join(HB);
+        crate::skills::removed::tests::link(&before, &linked);
+        let a = advise(&detect(&h, None).seen, &clean);
+        assert!(!of(&a, &before).propose && !of(&a, &before).may_remove, "{a:?}");
+        // Two that are read for sure and are the same: one goes, not both.
+        let sb = Sandbox::new();
+        let h = homes(&sb);
+        std::fs::create_dir_all(h.user.join(".cursor")).unwrap();
+        skill(h.user.join(".agents/skills").join(HB), "2.0.0");
+        skill(h.user.join(".cursor/skills").join(HB), "2.0.0");
+        let a = advise(&detect(&h, None).seen, &clean);
+        assert_eq!((a.len(), a.iter().filter(|a| a.propose).count()), (2, 1), "{a:?}");
     }
 
     #[test]
@@ -843,6 +852,8 @@ mod tests {
         let of_folder = || detect(&h, None).seen.into_iter().find(|s| s.install.path == folder).unwrap();
         assert_eq!(of_folder().taken, None, "a folder that is no plugin has no commands to lose");
         put(&folder.join(".claude-plugin/plugin.json"), r#"{"name": "harness-bootstrap"}"#);
+        assert_eq!(of_folder().taken, None, "nor has one without commands");
+        put(&folder.join("commands/harness-tune.md"), "x");
         let command = "claude plugin uninstall harness-bootstrap@agent-harness-bootstrap --scope user".to_string();
         let by = "harness-bootstrap@agent-harness-bootstrap".to_string();
         assert_eq!(of_folder().taken, Some(Taken { by: by.clone(), on: true, command: command.clone() }));

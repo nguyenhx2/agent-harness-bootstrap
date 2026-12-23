@@ -3,7 +3,7 @@
 //! the same one, built with the Settings page).
 
 use super::Ctx;
-use crate::convert::{s, txt};
+use crate::convert::{path, s, txt};
 use crate::jobs::skills::{self as job, Job};
 use crate::state::{Rows, UiState};
 use crate::worker::Cmd;
@@ -233,7 +233,7 @@ fn row(r: &Row) -> SkillRow {
         skill: txt(&r.skill),
         tool: txt(&r.tool),
         scope: txt(&r.scope),
-        path: txt(&r.path),
+        path: path(&r.path),
         version: txt(&r.version),
         status: s(status(r.status)),
         status_text: txt(&r.status_text),
@@ -276,10 +276,10 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_can_clean(v.can_clean);
     g.set_plan_cleaning(plan.cleaning);
     g.set_plan_warning(txt(&plan.warning));
-    g.set_kept_summary(txt(&v.kept.summary));
+    g.set_kept_summary(path(&v.kept.summary));
     let notice = v.notice.as_ref();
     g.set_notice_title(txt(notice.map(|n| n.title.as_str()).unwrap_or_default()));
-    g.set_notice_text(txt(notice.map(|n| n.text.as_str()).unwrap_or_default()));
+    g.set_notice_text(path(notice.map(|n| n.text.as_str()).unwrap_or_default()));
     g.set_notice_good(notice.is_some_and(|n| n.good));
 
     let u = ui.global::<SettingsSkillsState>();
@@ -302,14 +302,15 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
                 .iter()
                 .map(|c| PlanCopy {
                     name: txt(&c.name),
-                    path: txt(&c.path),
-                    summary: txt(&c.summary),
+                    path: path(&c.path),
+                    summary: path(&c.summary),
                     state: s(c.state),
                     state_text: txt(&c.state_text),
                     can_choose: c.can_choose,
                     replace_local: c.replace_local,
                     // To be copied, so exactly as it is.
                     command: s(&c.command),
+                    command_text: txt(&c.command),
                 })
                 .collect(),
         );
@@ -323,15 +324,16 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
                     copies: ModelRc::new(VecModel::from(
                         c.copies
                             .iter()
-                            .map(|r| RivalCopy { what_for: txt(&r.what_for), path: txt(&r.path), version: txt(&r.version), newest: r.newest, old: r.old })
+                            .map(|r| RivalCopy { what_for: txt(&r.what_for), path: path(&r.path), version: txt(&r.version), newest: r.newest, old: r.old })
                             .collect::<Vec<_>>(),
                     )),
                     source: s(&c.source),
                     command: s(&c.command),
+                    command_text: txt(&c.command),
                 })
                 .collect(),
         );
-        l.kept.sync(v.kept.rows.iter().map(|k| KeptCopy { id: s(&k.id), name: txt(&k.name), path: txt(&k.path), detail: txt(&k.detail) }).collect());
+        l.kept.sync(v.kept.rows.iter().map(|k| KeptCopy { id: s(&k.id), name: txt(&k.name), path: path(&k.path), detail: txt(&k.detail) }).collect());
         // Look again when the open repository changed, also for a new tab of the same one: what was
         // found went to the old tab.
         let now = Some((crate::state::shown(), v.root.clone()));

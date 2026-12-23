@@ -44,8 +44,9 @@ export struct PlanCopy {
     can-choose: bool,
     // In a clean-up: the copy goes.
     replace-local: bool,
-    // The tool's own command for this copy.
+    // The tool's own command for this copy, as it is copied and as it is drawn.
     command: string,
+    command-text: string,
 }
 
 // One copy of a skill that a tool loads more than once.
@@ -64,6 +65,7 @@ export struct SkillConflict {
     copies: [RivalCopy],
     source: string,
     command: string,
+    command-text: string,
 }
 
 // A copy that was moved away.
@@ -130,11 +132,12 @@ export global SkillsState {
 // A command of a tool, to run in a terminal: the app does not run it.
 component CommandRow inherits FlexboxLayout {
     in property <string> command;
+    in property <string> shown;
     spacing-horizontal: Theme.space-3;
     spacing-vertical: Theme.space-1;
     cross-axis-alignment: center;
     Text {
-        text: root.command;
+        text: root.shown;
         font-family: Theme.mono-font;
         font-size: Theme.text-caption;
         wrap: word-wrap;
@@ -339,7 +342,7 @@ component CopyRow inherits Rectangle {
                 toggled => { root.switched(self.checked); }
             }
         }
-        if copy.command != "": CommandRow { command: copy.command; }
+        if copy.command != "": CommandRow { command: copy.command; shown: copy.command-text; }
     }
 }
 
@@ -509,7 +512,7 @@ component ConflictItem inherits VerticalLayout {
                     wrap: word-wrap;
                 }
             }
-            if item.command != "": CommandRow { command: item.command; }
+            if item.command != "": CommandRow { command: item.command; shown: item.command-text; }
             HorizontalLayout {
                 alignment: start;
                 Btn {
