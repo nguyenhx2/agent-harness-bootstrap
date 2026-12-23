@@ -76,7 +76,8 @@ reaches the user.
    - The repo-root `CHANGELOG.md` gets a `## vX.Y.Z` section, which is the release page and the
      update dialog of the app. Write it for a user, as [The release notes](#the-release-notes) says.
    - No em dashes; every figure traces to a script.
-3. **Regenerate the plugin tree**: `py -3.13 scripts/build_plugins.py`.
+3. **Regenerate the plugin tree**: `py -3.13 scripts/build_plugins.py`, and the table of released
+   skill files with the releases tagged since: `py -3.13 scripts/skill_hashes.py`.
 4. **Run the gates.** All must pass:
 
    ```bash

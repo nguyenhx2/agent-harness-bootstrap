@@ -3,16 +3,17 @@
 //! the same one, built with the Settings page).
 
 use super::Ctx;
-use crate::convert::{s, txt};
+use crate::convert::{path, s, txt};
 use crate::jobs::skills::{self as job, Job};
 use crate::state::{Rows, UiState};
 use crate::worker::Cmd;
 use crate::table::{self, Table};
-use crate::{AppWindow, PlanCopy, SettingsSkillsState, SkillRow, SkillsState};
+use crate::{AppWindow, ConfirmDialogState, Dialogs, KeptCopy, PlanCopy, RivalCopy, SettingsSkillsState, SkillConflict, SkillRow, SkillsState};
+use hv_core::i18n::tr;
 use hv_core::view::skills::{Msg, Phase, Row, Status, View};
 use hv_core::view::Msg as PageMsg;
 use hv_core::view::tabs::TabId;
-use slint::ComponentHandle;
+use slint::{ComponentHandle, ModelRc, VecModel};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -36,7 +37,16 @@ struct Local {
     /// The copies of it that did not work out, and the repository the review was asked for in.
     failed: Vec<(PathBuf, String)>,
     reviewed_in: Option<PathBuf>,
+    /// The review is a clean-up: `review` then says which copies go.
+    cleaning: bool,
+    conflicts: Rows<SkillConflict>,
+    kept: Rows<KeptCopy>,
+    /// The copies the question about deleting them names.
+    emptied: Vec<String>,
 }
+
+/// The purpose of the question in the shared confirmation dialog.
+const EMPTY: &str = "skills-empty";
 
 thread_local! {
     static LOCAL: RefCell<Local> = RefCell::new(Local::default());
@@ -85,6 +95,8 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
         g.set_installs(l.installs.model());
         g.set_targets(l.targets.model());
         g.set_plan_copies(l.copies.model());
+        g.set_conflicts(l.conflicts.model());
+        g.set_kept(l.kept.model());
     });
     g.on_act(|key| {
         let place = LOCAL.with(|l| l.borrow().places.get(key.as_str()).cloned());
@@ -95,9 +107,41 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
         plan(listed_for(), copies);
     });
     g.on_retry(|| {
-        let (root, copies) = LOCAL.with(|l| (l.borrow().reviewed_in.clone(), l.borrow().failed.clone()));
-        plan(root, copies);
+        let (cleaning, root, copies) = LOCAL.with(|l| (l.borrow().cleaning, l.borrow().reviewed_in.clone(), l.borrow().failed.clone()));
+        if cleaning {
+            // Looked at again from the start: what is there now is what is asked about.
+            send(Job::LookToClean { root });
+        } else {
+            plan(root, copies);
+        }
     });
+    g.on_clean_up(|| {
+        let root = listed_for();
+        LOCAL.with(|l| l.borrow_mut().reviewed_in = root.clone());
+        send(Job::LookToClean { root });
+    });
+    g.on_put_back(|id| send(Job::PutBack(id.to_string())));
+    let w = ui.as_weak();
+    g.on_empty_kept(move || {
+        if let Some(ui) = w.upgrade() {
+            ask_to_empty(&ui);
+        }
+    });
+    crate::confirm::register(
+        EMPTY,
+        |ui| {
+            send(Job::Empty(LOCAL.with(|l| std::mem::take(&mut l.borrow_mut().emptied))));
+            crate::confirm::close(ui);
+        },
+        crate::confirm::close,
+    );
+    let w = ui.as_weak();
+    g.on_copy_text(move |text| {
+        if let Some(ui) = w.upgrade() {
+            crate::actions::copy(&ui, &text);
+        }
+    });
+    g.on_open_link(|url| super::about::open_url(&url));
     let c = ctx.clone();
     g.on_pick(move |key, on| {
         let place = LOCAL.with(|l| l.borrow().places.get(key.as_str()).cloned());
@@ -118,16 +162,20 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
             Some(dir.clone())
         });
         if let Some(dir) = dir {
-            c.send(Cmd::Page(PageMsg::Skills(Msg::ReplaceLocal(dir, on))));
+            let cleaning = LOCAL.with(|l| l.borrow().cleaning);
+            c.send(Cmd::Page(PageMsg::Skills(if cleaning { Msg::Choose(dir, on) } else { Msg::ReplaceLocal(dir, on) })));
         }
     });
     let c = ctx.clone();
     g.on_confirm_plan(move || {
-        let confirmed: Vec<_> = LOCAL.with(|l| l.borrow().review.iter().flatten().cloned().collect());
+        let (cleaning, mut confirmed) = LOCAL.with(|l| (l.borrow().cleaning, l.borrow().review.iter().flatten().cloned().collect::<Vec<_>>()));
+        if cleaning {
+            confirmed.retain(|(_, goes)| *goes);
+        }
         if !confirmed.is_empty() {
             // Said first: what the job answers comes after it.
             c.send(Cmd::Page(PageMsg::Skills(Msg::Confirmed)));
-            send(Job::Apply(confirmed));
+            send(if cleaning { Job::Clean(confirmed.into_iter().map(|(d, _)| d).collect()) } else { Job::Apply(confirmed) });
         }
     });
     let c = ctx.clone();
@@ -150,6 +198,26 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     }
 }
 
+/// Deleting the kept copies cannot be undone: the question names each one.
+fn ask_to_empty(ui: &AppWindow) {
+    use slint::Model;
+    let kept: Vec<KeptCopy> = LOCAL.with(|l| l.borrow().kept.0.iter().collect());
+    if kept.is_empty() {
+        return;
+    }
+    crate::confirm::close(ui);
+    LOCAL.with(|l| l.borrow_mut().emptied = kept.iter().map(|k| k.id.to_string()).collect());
+    let c = ui.global::<ConfirmDialogState>();
+    c.set_purpose(s(EMPTY));
+    c.set_title(s(tr("Delete the copies that were moved away?")));
+    c.set_message(s(tr("They are deleted for good and cannot be put back after that. The copies your tools load are not touched.")));
+    c.set_items_label(s(tr("Where they came from")));
+    c.set_items(ModelRc::new(VecModel::from(kept.iter().map(|k| k.path.clone()).collect::<Vec<_>>())));
+    c.set_confirm_text(s(tr("Delete for good")));
+    c.set_danger(true);
+    ui.global::<Dialogs>().set_open(s("confirm"));
+}
+
 fn status(s: Status) -> &'static str {
     match s {
         Status::Current => "success",
@@ -165,7 +233,7 @@ fn row(r: &Row) -> SkillRow {
         skill: txt(&r.skill),
         tool: txt(&r.tool),
         scope: txt(&r.scope),
-        path: txt(&r.path),
+        path: path(&r.path),
         version: txt(&r.version),
         status: s(status(r.status)),
         status_text: txt(&r.status_text),
@@ -205,6 +273,14 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_plan_local_text(txt(&plan.local_text));
     g.set_plan_writes(plan.writes as i32);
     g.set_plan_failed(plan.failed as i32);
+    g.set_can_clean(v.can_clean);
+    g.set_plan_cleaning(plan.cleaning);
+    g.set_plan_warning(txt(&plan.warning));
+    g.set_kept_summary(path(&v.kept.summary));
+    let notice = v.notice.as_ref();
+    g.set_notice_title(txt(notice.map(|n| n.title.as_str()).unwrap_or_default()));
+    g.set_notice_text(path(notice.map(|n| n.text.as_str()).unwrap_or_default()));
+    g.set_notice_good(notice.is_some_and(|n| n.good));
 
     let u = ui.global::<SettingsSkillsState>();
     u.set_ready(true);
@@ -217,22 +293,47 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         g.set_plan_files(l.files.data(&plan.table, &plan.chips, 0));
         l.places = v.installs.iter().chain(&v.targets).map(|r| (r.key.clone(), (r.place.clone(), r.skill_id.clone()))).collect();
         l.ticked = v.installs.iter().filter(|r| r.selected).map(|r| (r.place.clone(), r.skill_id.clone())).collect();
-        l.review = plan.copies.iter().map(|c| (!c.failed).then(|| (c.place.clone(), c.replace_local))).collect();
+        l.cleaning = plan.cleaning;
+        // In a clean-up only a copy with a choice can go.
+        l.review = plan.copies.iter().map(|c| (!c.failed && (c.can_choose || !plan.cleaning)).then(|| (c.place.clone(), c.replace_local))).collect();
         l.failed = plan.copies.iter().filter(|c| c.failed).map(|c| (c.place.clone(), c.skill_id.clone())).collect();
         l.copies.sync(
             plan.copies
                 .iter()
                 .map(|c| PlanCopy {
                     name: txt(&c.name),
-                    path: txt(&c.path),
-                    summary: txt(&c.summary),
+                    path: path(&c.path),
+                    summary: path(&c.summary),
                     state: s(c.state),
                     state_text: txt(&c.state_text),
                     can_choose: c.can_choose,
                     replace_local: c.replace_local,
+                    // To be copied, so exactly as it is.
+                    command: s(&c.command),
+                    command_text: txt(&c.command),
                 })
                 .collect(),
         );
+        l.conflicts.sync(
+            v.conflicts
+                .iter()
+                .map(|c| SkillConflict {
+                    title: txt(&c.title),
+                    text: txt(&c.text),
+                    old: c.old,
+                    copies: ModelRc::new(VecModel::from(
+                        c.copies
+                            .iter()
+                            .map(|r| RivalCopy { what_for: txt(&r.what_for), path: path(&r.path), version: txt(&r.version), newest: r.newest, old: r.old })
+                            .collect::<Vec<_>>(),
+                    )),
+                    source: s(&c.source),
+                    command: s(&c.command),
+                    command_text: txt(&c.command),
+                })
+                .collect(),
+        );
+        l.kept.sync(v.kept.rows.iter().map(|k| KeptCopy { id: s(&k.id), name: txt(&k.name), path: path(&k.path), detail: txt(&k.detail) }).collect());
         // Look again when the open repository changed, also for a new tab of the same one: what was
         // found went to the old tab.
         let now = Some((crate::state::shown(), v.root.clone()));

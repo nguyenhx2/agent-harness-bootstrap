@@ -5,13 +5,18 @@
 //! The page's state holds what the app's skills job reported (`Msg::Detected`, `Msg::Planned`,
 //! `Msg::Done`); `build` only maps it. Which row may be acted on is decided here.
 
+pub mod cleanup;
+
 use super::assess::Chip;
 use super::{Env, PageView, Placeholder};
 use crate::config::Config;
 use crate::i18n::{tr, trf};
 use crate::skills::{display_name, Change, Install, Inventory, Plan, ReadOnly, Scope, SkillError, Target, Tool};
+use crate::skills::copies::Advice;
+use crate::skills::removed::{Kept, MoveError};
 use crate::snapshot::Snapshot;
 use crate::table;
+use cleanup::{Cleanup, ConflictView, KeptView, Notice};
 use crate::update::manifest::is_newer;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -39,6 +44,18 @@ pub enum Msg {
     Wrote(Applied),
     /// What came of each copy that was confirmed.
     Done(Vec<Applied>),
+    /// The clean-up's review: what is proposed for each copy that competes with another.
+    CleanUp(Vec<Advice>),
+    /// Move this copy away, or let it stay.
+    Choose(PathBuf, bool),
+    /// What came of one confirmed copy.
+    Moved(PathBuf, Result<(), MoveError>),
+    /// All confirmed copies were tried.
+    Cleaned,
+    /// The copies that were moved away and can be put back.
+    Kept(Vec<Kept>),
+    /// What came of putting one back or of deleting them.
+    Said(Notice),
     /// Settings: update installed copies automatically.
     SetAutoUpdate(bool),
 }
@@ -105,6 +122,12 @@ pub struct State {
     pub phase: Phase,
     /// How the plan's files are shown; a new plan starts grouped, unsorted and unfiltered.
     pub table: table::Query,
+    /// The clean-up under review. Never at the same time as `review`.
+    pub cleanup: Option<Cleanup>,
+    pub kept: Vec<Kept>,
+    /// The folder they are in, as people read it.
+    pub kept_in: String,
+    pub notice: Option<Notice>,
 }
 
 /// Whether the app may update this copy: it can write there, and the copy is not this version or a
@@ -193,13 +216,19 @@ pub struct CopyView {
     pub state_text: String,
     pub failed: bool,
     pub local_changes: usize,
-    /// The user may choose what happens to those files.
+    /// The user may choose: what happens to those files, or in a clean-up whether the copy goes.
     pub can_choose: bool,
     pub replace_local: bool,
+    /// A tool's own command for this copy, to copy.
+    pub command: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct PlanView {
+    /// A clean-up: copies are moved away, and nothing is written into one.
+    pub cleaning: bool,
+    /// What the choices made so far would take away.
+    pub warning: String,
     pub title: String,
     pub phase: Phase,
     /// How it went, in one line, and what follows from it; empty while it is asked.
@@ -225,6 +254,12 @@ pub struct View {
     pub loading: bool,
     pub installs: Vec<Row>,
     pub targets: Vec<Row>,
+    /// The tools that load a skill from more than one place.
+    pub conflicts: Vec<ConflictView>,
+    /// There are copies that compete, so there is something to clean up.
+    pub can_clean: bool,
+    pub kept: KeptView,
+    pub notice: Option<Notice>,
     pub busy: String,
     pub plan: Option<PlanView>,
     /// How many copies can be ticked, and how many are.
@@ -377,6 +412,10 @@ fn written_text(files: usize) -> String {
     }
 }
 
+fn copy_state(next: bool, summary: String) -> (&'static str, String, String) {
+    if next { ("writing", tr("Writing"), summary) } else { ("waiting", tr("Waiting"), summary) }
+}
+
 /// `next`: the first copy that has no result yet, which is the one being written.
 fn copy_view(c: &Reviewed, phase: Phase, next: bool) -> CopyView {
     let local_changes = c.of.plan.as_ref().map_or(0, Plan::local_changes);
@@ -388,8 +427,7 @@ fn copy_view(c: &Reviewed, phase: Phase, next: bool) -> CopyView {
         (Ok(p), None) => {
             let files = writes_text(p.writes().count());
             match phase {
-                Phase::Writing if next => ("writing", tr("Writing"), files),
-                Phase::Writing => ("waiting", tr("Waiting"), files),
+                Phase::Writing => copy_state(next, files),
                 _ if local_changes > 0 => ("changed", tr("Changed here"), files),
                 _ => ("ready", tr("Ready"), files),
             }
@@ -407,6 +445,7 @@ fn copy_view(c: &Reviewed, phase: Phase, next: bool) -> CopyView {
         local_changes,
         can_choose: local_changes > 0 && phase == Phase::Asking,
         replace_local: c.of.plan.as_ref().is_ok_and(|p| p.replace_local),
+        command: String::new(),
     }
 }
 
@@ -485,6 +524,7 @@ fn plan_view(copies: &[Reviewed], phase: Phase, query: &table::Query) -> Option<
         local_text: local_text(&plans),
         writes,
         failed: copies.iter().filter(|c| c.failed(phase)).count(),
+        ..PlanView::default()
     })
 }
 
@@ -503,11 +543,15 @@ pub fn build_view(state: &State, config: &Config, root: PathBuf, operation_runni
         loading: state.inventory.is_none(),
         installs,
         targets,
+        conflicts: state.inventory.as_ref().map(|i| cleanup::conflict_views(&i.seen)).unwrap_or_default(),
+        can_clean: state.inventory.as_ref().is_some_and(|i| !crate::skills::copies::conflicts(&i.seen).is_empty()),
+        kept: cleanup::kept_view(&state.kept, &state.kept_in),
+        notice: state.notice.clone(),
         busy: state.busy.clone(),
-        plan: plan_view(&state.review, state.phase, &state.table),
+        plan: plan_view(&state.review, state.phase, &state.table).or_else(|| cleanup::plan_view(state)),
         selectable: can.len(),
         selected: can.intersection(&state.selected).count(),
-        can_act: state.busy.is_empty() && state.review.is_empty() && !operation_running,
+        can_act: state.busy.is_empty() && state.review.is_empty() && state.cleanup.is_none() && !operation_running,
         auto_update: config.skills.auto_update,
         root,
     }
@@ -564,6 +608,8 @@ impl PageView for Page {
             Msg::Planned(copies) => {
                 state.review = copies.into_iter().map(|of| Reviewed { at: state.at(&of.dir), of, result: None }).collect();
                 state.phase = Phase::Asking;
+                state.cleanup = None;
+                state.notice = None;
                 state.table = table::Query::grouped();
                 state.busy.clear();
                 // Nothing to ask: each says why.
@@ -579,18 +625,52 @@ impl PageView for Page {
                 }
             }
             Msg::PlanTable(m) => state.table.update(m),
-            Msg::CancelPlan if state.phase == Phase::Writing => {}
+            Msg::CancelPlan if state.phase == Phase::Writing || state.cleanup.as_ref().is_some_and(|c| c.phase == Phase::Writing) => {}
             Msg::CancelPlan => {
                 state.review.clear();
+                state.cleanup = None;
                 state.phase = Phase::Asking;
             }
             Msg::Confirmed => {
+                if let Some(c) = state.cleanup.as_mut().filter(|c| c.phase == Phase::Asking && c.items.iter().any(|i| i.chosen)) {
+                    c.phase = Phase::Writing;
+                }
                 if state.phase == Phase::Asking && !state.review.is_empty() {
                     state.phase = Phase::Writing;
                 }
             }
             Msg::Wrote(a) => wrote(state, a),
             Msg::Done(applied) => finish(state, applied),
+            Msg::CleanUp(advice) => {
+                state.busy.clear();
+                state.review.clear();
+                state.notice = None;
+                state.table = table::Query::grouped();
+                state.cleanup = Some(Cleanup::new(advice));
+            }
+            Msg::Choose(dir, on) => {
+                if let Some(c) = &mut state.cleanup {
+                    c.choose(&dir, on);
+                }
+            }
+            Msg::Moved(dir, result) => match &mut state.cleanup {
+                Some(c) => c.moved(&dir, result),
+                None => crate::log::warn(format!("skills: an answer for {}, which is not under review", crate::paths::shown(&dir))),
+            },
+            Msg::Cleaned => {
+                state.busy.clear();
+                if let Some(c) = &mut state.cleanup {
+                    c.finish();
+                }
+            }
+            Msg::Kept(kept) => {
+                state.kept = kept;
+                state.kept_in = crate::paths::shown(&crate::skills::removed::folder());
+            }
+            Msg::Said(n) => {
+                state.busy.clear();
+                state.notice = Some(n);
+            }
             Msg::SetAutoUpdate(on) => {
                 if let Err(e) = Config::update(|c| c.skills.auto_update = on) {
                     crate::log::error(format!("skills: could not save: {e:#}"));
@@ -639,6 +719,34 @@ impl PageView for Page {
                 state.busy = trf("Writing copy {} of {}...", &[&2, &2]);
                 let dir = state.review[0].of.dir.clone();
                 wrote(&mut state, Applied { dir, result: Ok(97) });
+                build_view(&state, &Config::default(), PathBuf::from(EXAMPLE), false)
+            }),
+            ("copies", || build_view(&sample_copies(), &Config::default(), PathBuf::from(EXAMPLE), false)),
+            ("off", || {
+                use crate::skills::copies::Taken;
+                let mut state = sample_copies();
+                state.kept.clear();
+                let i = state.inventory.as_mut().expect("the sample");
+                i.seen.retain(|s| s.install.scope == Scope::User && s.install.tool == Tool::ClaudeCode);
+                let by = "harness-bootstrap@agent-harness-bootstrap".to_string();
+                i.seen[0].taken = Some(Taken { command: format!("claude plugin uninstall {by} --scope user"), by, on: false });
+                build_view(&state, &Config::default(), PathBuf::from(EXAMPLE), false)
+            }),
+            ("clean", || {
+                let mut state = sample_copies();
+                state.cleanup = Some(Cleanup::new(sample_advice(&state)));
+                build_view(&state, &Config::default(), PathBuf::from(EXAMPLE), false)
+            }),
+            ("cleaned", || {
+                let mut state = sample_copies();
+                let mut c = Cleanup::new(sample_advice(&state));
+                let dirs: Vec<PathBuf> = c.items.iter().map(|i| i.advice.dir.clone()).collect();
+                dirs.iter().for_each(|d| c.choose(d, true));
+                for (n, d) in cleanup::chosen(&c).iter().enumerate() {
+                    c.moved(d, if n == 0 { Ok(()) } else { Err(MoveError::Changed) });
+                }
+                c.finish();
+                state.cleanup = Some(c);
                 build_view(&state, &Config::default(), PathBuf::from(EXAMPLE), false)
             }),
             ("results", || sample_results(true)),
@@ -729,6 +837,60 @@ fn sample_several() -> Inventory {
     inv.installs.insert(1, older(Tool::Cursor, ".cursor/skills", "harness-bootstrap"));
     inv.installs.insert(2, older(Tool::Codex, ".codex/skills", "spec-builder"));
     inv
+}
+
+/// The copies of one computer that compete: an old plugin beside a new folder copy, a second folder
+/// of Codex, and one the user changed; two that were moved away before.
+fn sample_copies() -> State {
+    use crate::skills::copies::{Loads, PluginUse, Seen};
+    let home = |rest: &str| PathBuf::from(format!("/home/user/{rest}"));
+    let v = crate::VERSION;
+    let see = |tool, scope, path: PathBuf, version: &str, readers: &[(Tool, Loads)], plugin: Option<PluginUse>| Seen {
+        install: Install {
+            tool,
+            scope,
+            skill: "harness-bootstrap".into(),
+            path,
+            version: Some(version.into()),
+            read_only: plugin.as_ref().map(|_| ReadOnly::Plugin),
+        },
+        readers: readers.to_vec(),
+        plugin,
+        linked_from: None,
+        taken: None,
+    };
+    let (yes, maybe) = (Loads::Yes, Loads::Maybe);
+    let plugin = PluginUse { id: "harness-bootstrap@agent-harness-bootstrap".into(), scope: "user".into(), loads: yes };
+    let cache = ".claude/plugins/cache/agent-harness-bootstrap/harness-bootstrap/1.19.0/skills/harness-bootstrap";
+    let seen = vec![
+        see(Tool::ClaudeCode, Scope::Project, home("projects/example-repo/.claude/skills/harness-bootstrap"), "1.20.0", &[(Tool::ClaudeCode, yes)], None),
+        see(Tool::ClaudeCode, Scope::User, home(".claude/skills/harness-bootstrap"), v, &[(Tool::ClaudeCode, yes)], None),
+        see(Tool::Codex, Scope::User, home(".agents/skills/harness-bootstrap"), v, &[(Tool::Codex, yes)], None),
+        see(Tool::Codex, Scope::User, home(".codex/skills/harness-bootstrap"), "1.18.0", &[(Tool::Codex, maybe)], None),
+        see(Tool::ClaudeCode, Scope::Plugin, home(cache), "1.19.0", &[(Tool::ClaudeCode, yes)], Some(plugin)),
+    ];
+    let installs = seen.iter().map(|s| s.install.clone()).collect();
+    let kept = |id: &str, from: &str, version: &str, at: u64| Kept {
+        id: id.into(),
+        skill: "harness-bootstrap".into(),
+        from: home(from),
+        version: Some(version.into()),
+        removed_at: at,
+        bytes: 3_400_000,
+    };
+    State {
+        inventory: Some(Inventory { installs, seen, ..Inventory::default() }),
+        table: table::Query::grouped(),
+        kept: vec![kept("2", ".cursor/skills/harness-bootstrap", "1.17.0", 1_797_000_000), kept("1", ".codex/skills/harness-bootstrap", "1.12.0", 1_796_000_000)],
+        kept_in: "/home/user/.local/share/harness-view/skills/removed".into(),
+        ..State::default()
+    }
+}
+
+fn sample_advice(state: &State) -> Vec<Advice> {
+    use crate::skills::copies::{advise, Own};
+    let own = |p: &Path| if p.starts_with(EXAMPLE) { Own::Yes(vec!["SKILL.md".into(), "assets/root/AGENTS.md".into()]) } else { Own::No };
+    advise(state.inventory.as_ref().map_or(&[][..], |i| &i.seen), &own)
 }
 
 /// Three copies under review: a large one, one with a local change, and one that cannot be updated.
@@ -1037,5 +1199,59 @@ mod tests {
         does(&mut st, Msg::CancelPlan);
         assert_eq!(st.selected, ticked.into_iter().filter(|d| *d != first).collect());
         assert_eq!(shown(&st).selected, 2);
+    }
+
+    #[test]
+    fn a_clean_up_moves_only_what_the_user_chose_and_may_choose() {
+        let mut st = sample_copies();
+        let advice = sample_advice(&st);
+        assert!(!shown(&st).conflicts.is_empty() && shown(&st).can_act);
+        does(&mut st, Msg::CleanUp(advice));
+        let v = shown(&st);
+        let p = v.plan.unwrap();
+        assert!(p.cleaning && !v.can_act);
+        // Proposed: the second folder of Codex and nothing else.
+        assert_eq!(p.copies.iter().filter(|c| c.replace_local).map(|c| c.path.as_str()).collect::<Vec<_>>(), ["/home/user/.codex/skills/harness-bootstrap"]);
+        assert!(p.copies.iter().all(|c| !c.summary.is_empty()), "a copy without a reason");
+        // The changed one and the plugin's cannot be chosen; the changed files are listed.
+        for c in p.copies.iter().filter(|c| c.path.contains("example-repo") || c.path.contains("plugins")) {
+            assert!(!c.can_choose);
+            does(&mut st, Msg::Choose(c.place.clone(), true));
+        }
+        assert_eq!((shown(&st).plan.unwrap().writes, p.table.total), (1, 2));
+        assert!(p.copies.iter().any(|c| c.command.starts_with("claude plugin uninstall")));
+        // Taking the last one of a tool is said before it is done.
+        assert_eq!(p.warning, "");
+        does(&mut st, Msg::Choose("/home/user/.agents/skills/harness-bootstrap".into(), true));
+        assert!(shown(&st).plan.unwrap().warning.contains("Codex"));
+        // While they are moved nothing can be chosen and the page is not left.
+        let chosen = cleanup::chosen(st.cleanup.as_ref().unwrap());
+        assert_eq!(chosen.len(), 2);
+        does(&mut st, Msg::Confirmed);
+        does(&mut st, Msg::Choose(chosen[0].clone(), false));
+        does(&mut st, Msg::CancelPlan);
+        assert_eq!(shown(&st).plan.map(|p| (p.phase, p.writes)), Some((Phase::Writing, 2)));
+        does(&mut st, Msg::Moved(chosen[0].clone(), Ok(())));
+        // No answer for the second is no success.
+        does(&mut st, Msg::Cleaned);
+        let p = shown(&st).plan.unwrap();
+        assert_eq!((p.phase, p.failed), (Phase::Partly, 1));
+        does(&mut st, Msg::CancelPlan);
+        assert!(shown(&st).plan.is_none() && shown(&st).can_act);
+    }
+
+    #[test]
+    fn nothing_chosen_is_nothing_to_confirm() {
+        let mut st = sample_copies();
+        let mut advice = sample_advice(&st);
+        // A proposal for a copy with the user's own changes would be a mistake: it is not followed.
+        for a in &mut advice {
+            a.propose = true;
+            a.changed = vec!["a.md".into()];
+        }
+        does(&mut st, Msg::CleanUp(advice));
+        assert_eq!(shown(&st).plan.unwrap().writes, 0);
+        does(&mut st, Msg::Confirmed);
+        assert_eq!(shown(&st).plan.unwrap().phase, Phase::Asking);
     }
 }

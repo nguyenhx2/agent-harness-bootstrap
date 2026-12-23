@@ -10,6 +10,7 @@ import { Btn } from "../common/button.slint";
 import { InfoBar } from "../common/infobar.slint";
 import { MenuArea } from "../common/menu.slint";
 import { StatusPill } from "../common/chip.slint";
+import { Icon } from "../common/icon.slint";
 import { Switch } from "std-widgets.slint";
 import { TableData, TablePane, Tick } from "../common/tablepane.slint";
 import { Product, WindowSize } from "../globals.slint";
@@ -41,7 +42,38 @@ export struct PlanCopy {
     state-text: string,
     // Files of it were changed here, and what happens to them is still open.
     can-choose: bool,
+    // In a clean-up: the copy goes.
     replace-local: bool,
+    // The tool's own command for this copy, as it is copied and as it is drawn.
+    command: string,
+    command-text: string,
+}
+
+// One copy of a skill that a tool loads more than once.
+export struct RivalCopy {
+    what-for: string,
+    path: string,
+    version: string,
+    newest: bool,
+    old: bool,
+}
+
+export struct SkillConflict {
+    title: string,
+    text: string,
+    old: bool,
+    copies: [RivalCopy],
+    source: string,
+    command: string,
+    command-text: string,
+}
+
+// A copy that was moved away.
+export struct KeptCopy {
+    id: string,
+    name: string,
+    path: string,
+    detail: string,
 }
 
 export global SkillsState {
@@ -78,13 +110,49 @@ export global SkillsState {
     callback cancel-plan();
     // Plan the copies that did not work out again.
     callback retry();
+    // The review is a clean-up, and what the choices made so far would take away.
+    in property <bool> plan-cleaning;
+    in property <string> plan-warning;
+    in property <[SkillConflict]> conflicts;
+    in property <bool> can-clean;
+    in property <[KeptCopy]> kept;
+    in property <string> kept-summary;
+    // What came of putting a copy back, or of deleting them; empty for nothing.
+    in property <string> notice-title;
+    in property <string> notice-text;
+    in property <bool> notice-good;
+    callback clean-up();
+    callback put-back(string);
+    callback empty-kept();
+    callback copy-text(string);
+    callback open-link(string);
     callback ask(string, string);
+}
+
+// A command of a tool, to run in a terminal: the app does not run it.
+component CommandRow inherits FlexboxLayout {
+    in property <string> command;
+    in property <string> shown;
+    spacing-horizontal: Theme.space-3;
+    spacing-vertical: Theme.space-1;
+    cross-axis-alignment: center;
+    Text {
+        text: root.shown;
+        font-family: Theme.mono-font;
+        font-size: Theme.text-caption;
+        wrap: word-wrap;
+    }
+    Btn {
+        icon: @image-url("../icons/clipboard-document.svg");
+        text: @tr("Copy the command");
+        clicked => { SkillsState.copy-text(root.command); }
+    }
 }
 
 // A switch that keeps following `on` after a click, which ends a plain binding of `checked`.
 component ReplaceSwitch inherits Switch {
     in property <bool> on;
-    text: @tr("Replace my changes too");
+    text: SkillsState.plan-cleaning ? @tr("Move this copy away") : @tr("Replace my changes too");
     checked: on;
     changed on => { self.checked = self.on; }
 }
@@ -274,6 +342,7 @@ component CopyRow inherits Rectangle {
                 toggled => { root.switched(self.checked); }
             }
         }
+        if copy.command != "": CommandRow { command: copy.command; shown: copy.command-text; }
     }
 }
 
@@ -302,8 +371,10 @@ component ReviewPage inherits Rectangle {
             }
             if root.phase == "asking" || root.phase == "writing": Btn {
                 primary: true;
-                icon: @image-url("../icons/arrow-down-tray.svg");
-                text: SkillsState.plan-writes == 0 ? @tr("Nothing to write") : @tr("Write {n} file" | "Write {n} files" % SkillsState.plan-writes);
+                icon: SkillsState.plan-cleaning ? @image-url("../icons/folder.svg") : @image-url("../icons/arrow-down-tray.svg");
+                text: SkillsState.plan-cleaning
+                    ? (SkillsState.plan-writes == 0 ? @tr("Nothing chosen") : @tr("Move {n} copy away" | "Move {n} copies away" % SkillsState.plan-writes))
+                    : SkillsState.plan-writes == 0 ? @tr("Nothing to write") : @tr("Write {n} file" | "Write {n} files" % SkillsState.plan-writes);
                 enabled: SkillsState.plan-writes > 0 && SkillsState.busy == "" && root.phase == "asking";
                 busy: root.phase == "writing";
                 clicked => { SkillsState.confirm-plan(); }
@@ -337,13 +408,20 @@ component ReviewPage inherits Rectangle {
                 }
                 if SkillsState.busy == "" && root.over: InfoBar {
                     severity: root.phase == "done" ? "success" : root.phase == "partly" ? "caution" : "critical";
-                    title: root.phase == "done" ? @tr("Done") : root.phase == "partly" ? @tr("Some copies were not updated") : @tr("Not updated");
+                    title: root.phase == "done" ? @tr("Done")
+                        : SkillsState.plan-cleaning ? (root.phase == "partly" ? @tr("Some copies were not moved") : @tr("Not moved"))
+                        : root.phase == "partly" ? @tr("Some copies were not updated") : @tr("Not updated");
                     message: SkillsState.plan-outcome;
                 }
                 if root.phase == "asking" && SkillsState.plan-local-changes > 0: InfoBar {
                     severity: "caution";
                     title: @tr("{n} file changed here" | "{n} files changed here" % SkillsState.plan-local-changes);
                     message: SkillsState.plan-local-text;
+                }
+                if SkillsState.plan-warning != "": InfoBar {
+                    severity: "caution";
+                    title: @tr("A tool loses its last copy");
+                    message: SkillsState.plan-warning;
                 }
                 VerticalLayout {
                     vertical-stretch: 0;
@@ -355,17 +433,17 @@ component ReviewPage inherits Rectangle {
                 }
                 if SkillsState.plan-files.total > 0: Rectangle {
                     vertical-stretch: 1;
-                    min-height: 420px;
-                    preferred-height: 420px;
+                    min-height: SkillsState.plan-cleaning ? 260px : 420px;
+                    preferred-height: self.min-height;
                     TablePane {
                         width: 100%;
                         height: 100%;
                         data: SkillsState.plan-files;
-                        label: @tr("Files of the plan");
+                        label: SkillsState.plan-cleaning ? @tr("Your own changes") : @tr("Files of the plan");
                         search-hint: @tr("Search the files");
                         group-text: root.several ? @tr("Group by copy") : @tr("Group by folder");
                         empty-text: @tr("This version has no files.");
-                        columns: [{ title: @tr("File"), gives: true }, { title: root.over ? @tr("What happened") : @tr("What happens"), status: true }];
+                        columns: [{ title: @tr("File"), gives: true }, { title: SkillsState.plan-cleaning ? @tr("Why it stays") : root.over ? @tr("What happened") : @tr("What happens"), status: true }];
                         menu: "row";
                         ask(what, value) => { SkillsState.ask(what, value); }
                     }
@@ -384,6 +462,110 @@ component LookAgainBtn inherits Btn {
     clicked => { SkillsState.refresh(); }
 }
 
+// A tool that loads one skill more than once: what its documentation says of that, and each copy.
+component ConflictItem inherits VerticalLayout {
+    in property <SkillConflict> item;
+    spacing: Theme.space-2;
+    HorizontalLayout {
+        spacing: Theme.space-2;
+        VerticalLayout {
+            alignment: start;
+            horizontal-stretch: 0;
+            padding-top: 2px;
+            Icon {
+                source: item.old ? @image-url("../icons/exclamation-triangle.svg") : @image-url("../icons/information-circle.svg");
+                tint: item.old ? Theme.status-color("caution") : Theme.muted-text;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: Theme.space-1;
+            Text {
+                text: item.title;
+                font-weight: Theme.weight-strong;
+                wrap: word-wrap;
+            }
+            Text {
+                text: item.text;
+                wrap: word-wrap;
+            }
+            for c in item.copies: FlexboxLayout {
+                spacing-horizontal: Theme.space-3;
+                spacing-vertical: Theme.space-1;
+                cross-axis-alignment: center;
+                StatusPill {
+                    status: c.newest ? "success" : c.old ? "caution" : "neutral";
+                    label: c.newest ? @tr("{} · newest", c.version) : c.version;
+                    font-family: "";
+                    min-width: self.preferred-width;
+                }
+                Text {
+                    text: c.path;
+                    font-size: Theme.text-caption;
+                    font-family: Theme.mono-font;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: c.what-for;
+                    font-size: Theme.text-caption;
+                    color: Theme.muted-text;
+                    wrap: word-wrap;
+                }
+            }
+            if item.command != "": CommandRow { command: item.command; shown: item.command-text; }
+            HorizontalLayout {
+                alignment: start;
+                Btn {
+                    icon: @image-url("../icons/book-open.svg");
+                    text: @tr("What the documentation says");
+                    clicked => { SkillsState.open-link(item.source); }
+                }
+            }
+        }
+    }
+}
+
+// A copy that was moved away.
+component KeptItem inherits HorizontalLayout {
+    in property <KeptCopy> item;
+    spacing: Theme.space-3;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        spacing: Theme.space-1;
+        FlexboxLayout {
+            spacing-horizontal: Theme.space-3;
+            cross-axis-alignment: center;
+            Text {
+                text: item.name;
+                font-weight: Theme.weight-strong;
+            }
+            Text {
+                text: item.detail;
+                font-size: Theme.text-caption;
+                color: Theme.muted-text;
+                wrap: word-wrap;
+            }
+        }
+        Text {
+            text: item.path;
+            font-size: Theme.text-caption;
+            font-family: Theme.mono-font;
+            color: Theme.muted-text;
+            wrap: word-wrap;
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 0;
+        Btn {
+            icon: @image-url("../icons/arrow-uturn-left.svg");
+            text: @tr("Put back");
+            enabled: SkillsState.can-act;
+            clicked => { SkillsState.put-back(item.id); }
+        }
+    }
+}
+
 component SkillList inherits Rectangle {
     property <bool> stack: WindowSize.stacked;
     view := ScrollView {
@@ -400,6 +582,24 @@ component SkillList inherits Rectangle {
             if SkillsState.busy != "": InfoBar {
                 severity: "informational";
                 title: SkillsState.busy;
+            }
+            if SkillsState.notice-title != "": InfoBar {
+                severity: SkillsState.notice-good ? "success" : "critical";
+                title: SkillsState.notice-title;
+                message: SkillsState.notice-text;
+            }
+            if !SkillsState.loading && SkillsState.conflicts.length > 0: AboutCard {
+                title: SkillsState.can-clean ? @tr("Loaded more than once") : @tr("Needs a look");
+                for c in SkillsState.conflicts: ConflictItem { item: c; }
+                if SkillsState.can-clean: HorizontalLayout {
+                    alignment: start;
+                    Btn {
+                        primary: true;
+                        text: @tr("Clean up...");
+                        enabled: SkillsState.can-act;
+                        clicked => { SkillsState.clean-up(); }
+                    }
+                }
             }
             if SkillsState.loading: Text {
                 text: @tr("Looking for installed skills...");
@@ -428,6 +628,22 @@ component SkillList inherits Rectangle {
                     stack: root.stack;
                     can-act: SkillsState.can-act;
                     act(k) => { SkillsState.act(k); }
+                }
+            }
+            if SkillsState.kept.length > 0: AboutCard {
+                title: @tr("Moved away");
+                Text {
+                    text: SkillsState.kept-summary;
+                    wrap: word-wrap;
+                }
+                for k in SkillsState.kept: KeptItem { item: k; }
+                HorizontalLayout {
+                    alignment: start;
+                    Btn {
+                        text: @tr("Delete them for good...");
+                        enabled: SkillsState.can-act;
+                        clicked => { SkillsState.empty-kept(); }
+                    }
                 }
             }
             Text {
