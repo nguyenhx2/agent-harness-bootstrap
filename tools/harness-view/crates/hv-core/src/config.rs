@@ -39,7 +39,7 @@ pub struct Config {
     /// How every graph draws its lines: "curved", "elbow", "rounded" or "straight".
     pub graph_lines: String,
     /// Every link of a harness graph at once, or only those of the node pointed at or selected.
-    /// Not chosen yet (`None`): by the number of links (`layout::quiet`).
+    /// Not chosen yet (`None`): every link, but for the software renderer (`layout::quiet`).
     pub graph_all_lines: Option<bool>,
     /// How the harness list groups its nodes: "folder" or "kind".
     pub list_by: String,
@@ -171,6 +171,12 @@ pub const HIDDEN_AT_FIRST: [&str; 3] = ["module", "script", "task"];
 pub const MAX_RECENT: usize = 10;
 
 impl Config {
+    /// Whether the window is drawn by the software renderer: chosen in the settings, or asked for
+    /// with `HV_RENDERER=software`.
+    pub fn software_renderer(&self) -> bool {
+        self.renderer == "software" || std::env::var("HV_RENDERER").is_ok_and(|v| v == "software")
+    }
+
     /// The saved config, or the defaults when there is none or it does not parse.
     pub fn load() -> Config {
         Self::load_from(&paths::config_file())

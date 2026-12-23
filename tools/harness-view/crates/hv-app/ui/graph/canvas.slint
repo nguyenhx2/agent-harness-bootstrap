@@ -120,6 +120,12 @@ export component GraphCanvas inherits Rectangle {
     property <int> fits: Menus.graph-fits;
     changed fits => { root.fit(); }
 
+    // The colour of the traced lines. The pulse is in the colour: an `opacity` would draw the whole
+    // canvas on a layer first. Animated here and not on the lines: there every new set of lines
+    // from the worker started the animation, and with it 850 ms of frames in which nothing moved
+    // (ADR 0016).
+    property <color> lit: root.pulse ? GraphLook.edge-color("lit").with-alpha(0.55) : GraphLook.edge-color("lit");
+    animate lit { duration: 850ms; easing: ease-in-out; }
     property <bool> dragging;
     property <length> start-x;
     property <length> start-y;
@@ -398,10 +404,8 @@ export component GraphCanvas inherits Rectangle {
                 visible: !root.moving || e.style == "lit";
                 commands: e.commands;
                 fill: transparent;
-                // The pulse is in the colour: an `opacity` would draw the whole canvas on a layer first.
-                stroke: e.style == "lit" && root.pulse ? GraphLook.edge-color("lit").with-alpha(0.55) : GraphLook.edge-color(e.style);
+                stroke: e.style == "lit" ? root.lit : GraphLook.edge-color(e.style);
                 stroke-width: e.style == "lit" ? 2.2px : 1.2px;
-                animate stroke { duration: 850ms; easing: ease-in-out; }
             }
 
             for n in root.nodes: GraphNode {

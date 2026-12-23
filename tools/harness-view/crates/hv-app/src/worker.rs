@@ -894,7 +894,21 @@ impl<P: Fn(Out)> Loop<P> {
         views
     }
 
+    /// The canvas shows what a graph view was made for: when that is its fitted view and not the
+    /// one asked for (`harness::View::viewport`), the next build starts from there.
+    fn remember_viewport(&mut self, views: &[Built]) {
+        let made_for = views.iter().find_map(|v| match v {
+            Built::Harness(h) => Some(h.viewport),
+            Built::Maps(m) => Some(m.viewport),
+            _ => None,
+        });
+        if let (Some(vp), Some(w)) = (made_for.filter(|vp| vp.width > 0.0), self.of(self.active)) {
+            w.env.viewport = vp;
+        }
+    }
+
     fn post_built(&mut self, views: Vec<Built>) {
+        self.remember_viewport(&views);
         self.generation += 1;
         self.counters.builds.fetch_add(1, Ordering::Relaxed);
         (self.post)(Out::Built { tab: self.active, generation: self.generation, views });
@@ -907,6 +921,7 @@ impl<P: Fn(Out)> Loop<P> {
         let mut views: Vec<Built> =
             PageId::ALL.into_iter().filter(|p| p.of_folder() && *p != page).flat_map(|p| placeholder(p, Placeholder::Loading)).collect();
         views.extend(self.views());
+        self.remember_viewport(&views);
         self.generation += 1;
         self.counters.builds.fetch_add(1, Ordering::Relaxed);
         let w = self.shown();

@@ -7,7 +7,7 @@
 //! folder, and what is clicked there still goes to the old folder.
 
 use crate::convert::{s, txt};
-use crate::pages::{self, Ctx, harness};
+use crate::pages::{self, Ctx};
 use crate::state::{self, UiState};
 use crate::worker::{Activated, Cmd, Post};
 use crate::{AppWindow, ConfirmDialogState, Dialogs, EditorState, HarnessState, MapsState, Nav, Repo, Selection, TabItem, TabsState, TipHost};
@@ -279,7 +279,7 @@ pub fn activated(ui: &AppWindow, st: &mut UiState, a: Activated) {
     ui.global::<TipHost>().set_shown(false);
     // What the window still held of the folder before: a pan waiting for its frame, a dialog
     // opened between the click on the tab and now. The editors' own dialogs close with their view.
-    harness::forget_viewport();
+    crate::viewport::forget();
     let dialogs = ui.global::<Dialogs>();
     if ["op-plan", "op-run"].contains(&dialogs.get_open().as_str()) {
         dialogs.set_open(s(""));

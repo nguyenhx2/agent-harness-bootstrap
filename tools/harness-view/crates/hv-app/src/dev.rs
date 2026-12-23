@@ -1,5 +1,7 @@
 //! Development variables (ADR 0009), read only in debug builds: in a release build every
-//! function here returns "nothing set", so they are not an attack surface.
+//! function here returns "nothing set", so they are not an attack surface. A release build made
+//! with `--features dev` reads them too: that is the build the numbers of ADR 0016 come from, and
+//! it is never shipped.
 //!
 //! | Variable | Effect |
 //! |---|---|
@@ -10,6 +12,7 @@
 //! | `HV_DEV_RENDERER=default` | with `HV_DEV_BACKGROUND`: the renderer a user gets, instead of the software one |
 //! | `HV_DEV_SELECT=<node id>` | select that node of the harness graph before the snapshot |
 //! | `HV_DEV_ZOOM=<steps>` | turn the wheel over the graph that often first, and print what a frame cost |
+//! | `HV_DEV_RESIZE=<idle ms>,<w>x<h>,...` | after the first picture, give the window each of these sizes in turn, in physical pixels, and print what every change cost (`resize_walk`) |
 //! | `HV_DEV_SNAPSHOT=<file.png>` | write the window to that file, then exit |
 //! | `HV_DEV_OPEN=menu\|lines\|key` | open that menu of the graph toolbar, or the Key, before the snapshot |
 //! | `HV_DEV_OPEN=picker:<label>` | open the list of the picker with that label |
@@ -46,8 +49,20 @@ pub struct Dev {
     pub snapshot: Option<PathBuf>,
 }
 
+/// Whether this build reads the development variables.
+const LIVE: bool = cfg!(any(debug_assertions, feature = "dev"));
+
+thread_local! {
+    /// What a change of the window's size set off, counted on the UI thread for `resize_walk` and
+    /// for the tests: the viewports sent to the worker and the answers of the worker put on screen.
+    pub static VIEWPORTS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    pub static APPLIED: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    /// How long the window waited for the worker's answer to a change of size, in microseconds.
+    pub static WAITED_US: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
 fn var(name: &str) -> Option<String> {
-    if !cfg!(debug_assertions) {
+    if !LIVE {
         return None;
     }
     std::env::var(name).ok().filter(|v| !v.is_empty())
@@ -86,7 +101,7 @@ impl Drop for OwnData {
 /// settings). First thing in `main`, before the log and the config. A caller that names the folder,
 /// or moved the per-user one into the temp folder, keeps its choice.
 pub fn own_data_folder() -> OwnData {
-    let ours = cfg!(debug_assertions) && std::env::vars_os().any(|(k, v)| !v.is_empty() && k.to_string_lossy().starts_with("HV_DEV_"));
+    let ours = LIVE && std::env::vars_os().any(|(k, v)| !v.is_empty() && k.to_string_lossy().starts_with("HV_DEV_"));
     if !ours || !hv_core::paths::is_the_users_own() {
         return OwnData(None);
     }
@@ -343,6 +358,15 @@ pub fn snapshot_later(ui: &AppWindow, out: PathBuf) {
             ui.global::<HarnessState>().set_pane_open(true);
         });
     }
+    if let Some(plan) = var("HV_DEV_RESIZE") {
+        let weak = ui.as_weak();
+        slint::Timer::single_shot(std::time::Duration::from_millis(1500), move || {
+            if let Some(ui) = weak.upgrade() {
+                resize_walk(&ui, &plan, out);
+            }
+        });
+        return;
+    }
     if let Some(steps) = var("HV_DEV_ZOOM").and_then(|v| v.parse().ok()) {
         let weak = ui.as_weak();
         slint::Timer::single_shot(std::time::Duration::from_millis(1500), move || {
@@ -431,6 +455,80 @@ fn zoom_walk(ui: &AppWindow, steps: u32, out: PathBuf) {
             let _ = ui.window().take_snapshot();
             frames.borrow_mut().push(t.elapsed().as_millis());
         }
+    });
+}
+
+/// Give the window each size of `plan` (`<idle ms>,<w>x<h>,...`, physical pixels) in turn, wait
+/// `idle` ms after each, and print what the change set off until the window stood still again:
+/// how long after the request the first frame was on screen, how many frames were drawn and the
+/// longest of them, how often the worker was asked for a view and how many answers were shown.
+/// One frame and no question is a change that cannot be seen twice. Then the snapshot.
+fn resize_walk(ui: &AppWindow, plan: &str, out: PathBuf) {
+    use std::time::Instant;
+    let mut it = plan.split(',');
+    let idle: u64 = it.next().and_then(|v| v.parse().ok()).unwrap_or(600);
+    let sizes: Vec<(u32, u32)> = it.filter_map(|s| s.split_once('x').and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?)))).collect();
+    // When each frame began and ended, since the renderer was told to say so.
+    let frames: std::rc::Rc<std::cell::RefCell<Vec<(Instant, Instant)>>> = std::rc::Rc::default();
+    let (began, drew) = (std::cell::Cell::new(Instant::now()), frames.clone());
+    let told = ui
+        .window()
+        .set_rendering_notifier(move |state, _| match state {
+            slint::RenderingState::BeforeRendering => began.set(Instant::now()),
+            slint::RenderingState::AfterRendering => drew.borrow_mut().push((began.get(), Instant::now())),
+            _ => {}
+        })
+        .is_ok();
+    eprintln!("resize-walk begin{}", if told { "" } else { " (this renderer does not say when it draws: no frame times)" });
+    let (weak, timer) = (ui.as_weak(), std::rc::Rc::new(slint::Timer::default()));
+    let kept = timer.clone();
+    let mut at = 0;
+    let mut asked: Option<(Instant, (u32, u32))> = None;
+    // The longest time the event loop did not come round, and how long the window took to accept a
+    // size: a late first frame with a long gap is this program, one with a short gap is the system.
+    let gap: std::rc::Rc<std::cell::Cell<f64>> = std::rc::Rc::default();
+    let (beat, widest, pulse) = (std::cell::Cell::new(Instant::now()), gap.clone(), std::rc::Rc::new(slint::Timer::default()));
+    let beating = pulse.clone();
+    pulse.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(5), move || {
+        let _ = &beating;
+        widest.set(widest.get().max(beat.replace(Instant::now()).elapsed().as_secs_f64() * 1e3));
+    });
+    let mut set = 0.0;
+    timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(idle), move || {
+        let Some(ui) = weak.upgrade() else { return };
+        if let Some((t, (w, h))) = asked.take() {
+            let drawn = frames.take();
+            let ms = |a: Instant, b: Instant| b.duration_since(a).as_secs_f64() * 1e3;
+            let first = drawn.first().map_or(-1.0, |f| ms(t, f.1));
+            let last = drawn.last().map_or(-1.0, |f| ms(t, f.1));
+            let longest = drawn.iter().map(|f| ms(f.0, f.1)).fold(0.0, f64::max);
+            let each: Vec<String> = drawn.iter().map(|f| format!("{:.0}+{:.1}", ms(t, f.0), ms(f.0, f.1))).collect();
+            eprintln!(
+                "resize {w}x{h} first={first:.1}ms last={last:.1}ms frames={} longest={longest:.1}ms viewports={} applied={} waited={:.1}ms set={set:.1}ms gap={:.0}ms [{}]",
+                drawn.len(),
+                VIEWPORTS.take(),
+                APPLIED.take(),
+                WAITED_US.take() as f64 / 1e3,
+                gap.get(),
+                each.join(" ")
+            );
+        }
+        let Some(&(w, h)) = sizes.get(at) else {
+            kept.stop();
+            eprintln!("resize-walk end");
+            snapshot_now(&ui, out.clone());
+            return;
+        };
+        at += 1;
+        frames.borrow_mut().clear();
+        VIEWPORTS.set(0);
+        APPLIED.set(0);
+        WAITED_US.set(0);
+        gap.set(0.0);
+        let now = Instant::now();
+        asked = Some((now, (w, h)));
+        ui.window().set_size(slint::PhysicalSize::new(w, h));
+        set = now.elapsed().as_secs_f64() * 1e3;
     });
 }
 

@@ -12,14 +12,18 @@ use std::collections::{BTreeMap, BTreeSet};
 /// Screen pixels around the viewport whose nodes are kept in the model, so a pan shows nodes
 /// before the next visible set arrives.
 pub const VISIBLE_MARGIN: f32 = 240.0;
-/// A graph with more edges than this rests without its lines: hundreds of them say nothing, and
-/// cost the most to draw.
-pub const QUIET_ABOVE: usize = 150;
+/// More edges than this are many for the software renderer, which draws a frame with them in a
+/// quarter of a second (ADR 0016): there they wait while the graph moves
+/// (`ui/graph/canvas.slint`, `still-lines`), and the graph rests without them until the user asks
+/// for them. Until 2.2.0 every renderer rested such a graph.
+pub const MANY_LINES: usize = 150;
 
 /// Whether a graph of `edges` edges shows only the lines of the node pointed at or selected.
-/// `all` is what the user chose, if they did.
-pub fn quiet(edges: usize, all: Option<bool>) -> bool {
-    !all.unwrap_or(edges <= QUIET_ABOVE)
+/// `all` is what the user chose, if they did. Until they do every line is drawn, whatever the
+/// number: the scene holds only the lines that cross the canvas. The one exception is the
+/// `software` renderer with many lines.
+pub fn quiet(edges: usize, all: Option<bool>, software: bool) -> bool {
+    !all.unwrap_or(!(software && edges > MANY_LINES))
 }
 
 /// A label on a line in layout units: its font (`ui/graph/canvas.slint`), its padding, the room of

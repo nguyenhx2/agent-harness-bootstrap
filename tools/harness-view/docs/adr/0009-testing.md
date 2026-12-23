@@ -32,6 +32,10 @@ repository's own rule: a gate is not trusted until it has been seen to fail.
    | `HV_DEV_LANG`, `HV_DEV_THEME`, `HV_DEV_SIZE=<w>x<h>` | language, light or dark, window size |
    | `HV_DEV_BACKGROUND=1` | draw without showing a window |
    | `HV_DEV_SNAPSHOT=<file.png>` | write the window to that file, then exit |
+   | `HV_DEV_RESIZE=<idle ms>,<w>x<h>,...` | give the window each size in turn and print what every change cost (ADR 0016) |
+
+   A release build made with `--features dev` reads them too. It exists to measure with the
+   optimisation a user gets, and is never shipped: the release workflow builds without the feature.
 
    Each page module registers its presets in one table, and a test fails when a page has none for
    its loading, empty, normal and error states. A preset fills the page's view model from fixture
