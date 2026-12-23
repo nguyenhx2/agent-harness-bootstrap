@@ -1,0 +1,183 @@
+// Facts of a thing, from hv_core::view::facts: a label in words with the file's own key in its
+// tooltip, and a text, a Markdown text or chips. A chip that leads somewhere is a link, with the
+// ordinary menu of what it leads to; one that should and does not has a quiet mark that says why.
+
+import { Palette } from "std-widgets.slint";
+import { Theme, InputMode } from "../common/theme.slint";
+import { Icon } from "../common/icon.slint";
+import { Menus } from "../common/menu.slint";
+import { TipTrigger } from "../common/tip.slint";
+import { MarkdownBlocks, MdBlock } from "markdown.slint";
+
+export struct FactChip {
+    text: string,
+    // Where it leads, "" for nowhere.
+    go: string,
+    kind: string,
+    menu-kind: string,
+    menu-key: string,
+    // The whole tooltip.
+    tip: string,
+    missing: bool,
+}
+
+export struct FactRow {
+    label: string,
+    key: string,
+    // 0 text, 1 text in the monospace font, 2 Markdown, 3 chips.
+    kind: int,
+    text: string,
+    blocks: [MdBlock],
+    chips: [FactChip],
+}
+
+export component ChipView inherits Rectangle {
+    in property <FactChip> chip;
+    callback go(string);
+    property <bool> link: chip.go != "";
+    // A name longer than the pane is cut, and its tooltip has all of it.
+    min-width: 0px;
+    property <bool> cut;
+    border-radius: Theme.radius-control;
+    border-width: 1px;
+    border-color: Theme.control-border;
+    background: !link ? transparent : touch.pressed ? Theme.control-pressed : touch.has-hover ? Theme.control-hover : Theme.control-fill;
+    HorizontalLayout {
+        padding-left: Theme.space-2;
+        padding-right: Theme.space-2;
+        padding-top: 2px;
+        padding-bottom: 2px;
+        spacing: Theme.space-1;
+        if root.link && chip.kind != "": Icon {
+            cross-axis-self-alignment: center;
+            width: 14px;
+            height: 14px;
+            source: Theme.kind-icon(chip.kind);
+            tint: Theme.kind-color(chip.kind);
+        }
+        Text {
+            text: chip.text;
+            min-width: 0px;
+            color: root.link ? Palette.accent-background : chip.missing ? Theme.muted-text : Palette.foreground;
+            overflow: elide;
+            vertical-alignment: center;
+            accessible-role: none;
+            property <bool> short: self.width < self.preferred-width - 0.5px;
+            init => { root.cut = self.short; }
+            changed short => { root.cut = self.short; }
+        }
+        if chip.missing: Icon {
+            cross-axis-self-alignment: center;
+            width: 14px;
+            height: 14px;
+            source: @image-url("../icons/question-mark-circle.svg");
+            tint: Theme.muted-text;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: root.link ? pointer : default;
+        clicked => {
+            InputMode.keyboard = false;
+            if (root.link) { root.go(chip.go); }
+        }
+        pointer-event(e) => {
+            if (chip.menu-kind != "") {
+                Menus.pointer(e, chip.menu-kind, chip.menu-key, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+    // Only what does something is a button, and a stop for Tab.
+    if !root.link: Rectangle {
+        accessible-role: text;
+        accessible-label: chip.text;
+        accessible-description: chip.tip;
+    }
+    if root.link: Rectangle {
+        accessible-role: button;
+        accessible-label: chip.text;
+        accessible-description: chip.tip;
+        accessible-action-default => { root.go(chip.go); }
+        focus := FocusScope {
+            focus-on-click: false;
+            key-pressed(e) => {
+                InputMode.keyboard = true;
+                if (chip.menu-kind != "" && Menus.is-key(e)) {
+                    Menus.open(chip.menu-kind, chip.menu-key, root.absolute-position.x, root.absolute-position.y + root.height);
+                    return accept;
+                }
+                if (e.text == "\n" || e.text == " ") {
+                    root.go(chip.go);
+                    return accept;
+                }
+                reject
+            }
+        }
+        if focus.has-focus && InputMode.keyboard: Rectangle {
+            border-width: Theme.focus-ring-width;
+            border-radius: Theme.radius-control;
+            border-color: Theme.focus-ring;
+        }
+    }
+    TipTrigger {
+        tip: !root.cut ? chip.tip : chip.tip == "" ? chip.text : chip.text + "\n" + chip.tip;
+        hovered: touch.has-hover;
+        ax: root.absolute-position.x;
+        ay: root.absolute-position.y;
+        ah: root.height;
+    }
+}
+
+component FactLabel inherits Rectangle {
+    in property <FactRow> fact;
+    horizontal-stretch: 0;
+    min-width: name.preferred-width;
+    min-height: name.preferred-height;
+    name := Text {
+        x: 0;
+        y: root.fact.kind == 3 ? 3px : 0px;
+        text: root.fact.label;
+        color: Theme.muted-text;
+    }
+    touch := TouchArea { }
+    TipTrigger {
+        // The word of the file, when it is another one.
+        tip: root.fact.key != "" && root.fact.key != root.fact.label ? root.fact.key : "";
+        hovered: touch.has-hover;
+        ax: root.absolute-position.x;
+        ay: root.absolute-position.y;
+        ah: name.preferred-height;
+    }
+}
+
+export component FactList inherits GridLayout {
+    in property <[FactRow]> facts;
+    callback go(string);
+    // A link in a Markdown value.
+    callback link(string);
+    spacing-horizontal: Theme.space-4;
+    spacing-vertical: Theme.space-2;
+    for f in root.facts: Row {
+        FactLabel { fact: f; }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            alignment: start;
+            if f.kind == 0 || f.kind == 1: Text {
+                text: f.text;
+                font-family: f.kind == 1 ? Theme.mono-font : "";
+                wrap: word-wrap;
+            }
+            if f.kind == 2: MarkdownBlocks {
+                blocks: f.blocks;
+                link(u) => { root.link(u); }
+            }
+            if f.kind == 3: FlexboxLayout {
+                spacing: Theme.space-1;
+                for c in f.chips: ChipView {
+                    chip: c;
+                    go(to) => { root.go(to); }
+                }
+            }
+        }
+    }
+}

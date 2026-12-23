@@ -10,6 +10,7 @@
 //! The file is read on the worker, once per selection and snapshot: the Harness page is rebuilt on
 //! every pan and zoom of the graph, and the cache keeps that from re-reading the disk each frame.
 
+use super::facts::{self, Fact};
 use super::harness::{Backing, kind_label, node_label};
 use super::{Env, PageView, Placeholder};
 use crate::i18n::{tr, trf};
@@ -61,14 +62,6 @@ pub enum Status {
     Unselected,
     Normal,
     Error,
-}
-
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Fact {
-    pub label: String,
-    pub value: String,
-    /// A path, an id or a command: drawn in the monospace font.
-    pub mono: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -130,41 +123,6 @@ pub struct View {
 }
 
 pub struct Page;
-
-/// A meta value as one line: strings as they are, lists joined, anything nested as compact JSON.
-fn meta_text(v: &Value) -> String {
-    match v {
-        Value::String(s) => s.clone(),
-        Value::Array(a) if a.iter().all(|x| !x.is_array() && !x.is_object()) => {
-            a.iter().map(meta_text).collect::<Vec<_>>().join(", ")
-        }
-        Value::Null => String::new(),
-        other => other.to_string(),
-    }
-}
-
-fn facts(n: &Node) -> Vec<Fact> {
-    let mut out = vec![
-        Fact { label: tr("Kind"), value: kind_label(n.kind.as_str()), mono: false },
-        Fact { label: tr("Id"), value: n.id.clone(), mono: true },
-    ];
-    if let Some(f) = &n.file {
-        out.push(Fact { label: tr("File"), value: f.clone(), mono: true });
-    }
-    if n.disabled {
-        out.push(Fact { label: tr("State"), value: tr("disabled"), mono: false });
-    }
-    if let Some(m) = n.meta.as_object() {
-        for (k, v) in m {
-            let value = meta_text(v);
-            if !value.is_empty() {
-                // The key is the scanner's own field name, shown as it is written in the file.
-                out.push(Fact { label: k.clone(), value, mono: matches!(v, Value::Array(_)) && k == "tools" });
-            }
-        }
-    }
-    out
-}
 
 fn neighbours(g: &Graph, id: &str) -> Vec<Neighbour> {
     let mut out: Vec<Neighbour> = Vec::new();
@@ -263,7 +221,7 @@ pub fn from_parts(g: &Graph, state: &State, p: Option<&Preview>) -> View {
         disabled: n.disabled,
         file: state.file.clone().or_else(|| n.file.clone()).unwrap_or_default(),
         followed: state.file.is_some(),
-        facts: facts(n),
+        facts: facts::of_node(g, n),
         neighbours: neighbours(g, &n.id),
         shown,
         raw: state.raw,
@@ -387,7 +345,7 @@ mod tests {
     fn a_selected_agent_shows_facts_neighbours_its_file_and_its_editors() {
         let v = preset_node("agent:app-dev", APP_DEV, false);
         assert_eq!(v.status, Status::Normal);
-        assert!(v.facts.iter().any(|f| f.label == "model"), "{:?}", v.facts);
+        assert!(v.facts.iter().any(|f| f.key == "model"), "{:?}", v.facts);
         // The file names the reviewer, and nothing says that this seat may start it.
         assert!(v.neighbours.iter().any(|n| n.id == "agent:code-reviewer" && n.outgoing && n.edge == "names"));
         let deploy = preset_node("cmd:deploy", DEPLOY, false);

@@ -1331,11 +1331,12 @@ fn the_plan_opens_a_task_and_activity_says_what_state_it_is_in() {
     ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
     show_preset(&ui, "plan", "normal");
     let g = ui.global::<crate::PlanState>();
-    let line = g.get_tasks().lines.iter().find(|l| !l.group).unwrap();
+    let line = g.get_rows().iter().find(|r| r.kind == 1).unwrap();
     labelled(&ui, AccessibleRole::ListItem, &line.spoken).invoke_accessible_default_action();
-    assert!(rx.try_iter().any(|m| matches!(m.cmd, Cmd::Page(PageMsg::Plan(Plan::Open(id))) if *id == *line.key)));
+    let sent: Vec<_> = rx.try_iter().filter_map(|m| if let Cmd::Page(PageMsg::Plan(m)) = m.cmd { Some(m) } else { None }).collect();
+    assert!(matches!(&sent[..], [Plan::In(g), Plan::OpenLink(to)] if *g == "phase:1" && *to == *line.go && to.starts_with("hv:task/")));
     show_preset(&ui, "plan", "task");
-    assert!(shown(&ui, AccessibleRole::Groupbox, "TASK-01"));
+    assert!(shown(&ui, AccessibleRole::Groupbox, &unbroken("TASK-01")));
     assert!(g.get_detail_blocks().row_count() > 3, "the task file is not shown");
 
     let button = |label: &str| shown(&ui, AccessibleRole::Button, label);
@@ -2067,7 +2068,6 @@ fn column_widths(ui: &AppWindow) -> Vec<f32> {
 fn the_main_column_of_every_table_takes_all_the_room_that_is_left() {
     let (_sb, ui, _rx) = window();
     for (page, state, columns, main) in [
-        ("plan", "normal", 6, 1),
         ("plan", "board", 4, 1),
         ("assess", "findings", 5, 1),
         ("assess", "compare", 3, 1),
@@ -2104,22 +2104,22 @@ fn a_long_value_on_another_page_takes_nothing_from_the_titles_here() {
     use hv_core::table::{view, Query, Row};
     let (_sb, ui, _rx) = window();
     ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
-    show_preset(&ui, "plan", "normal");
+    show_preset(&ui, "assess", "findings");
     let table = crate::table::Table::default();
     let widths = |status_here: &str, status_later: &str| {
         let row = |i: usize| Row {
             key: format!("T-{i}"),
-            cells: [format!("T-{i:02}"), "a title that is a paragraph ".repeat(20), if i == 55 { status_later } else { status_here }.into(), "dev".into(), "1".into(), "P1".into()].into(),
+            cells: [format!("T-{i:02}"), "a title that is a paragraph ".repeat(20), if i == 55 { status_later } else { status_here }.into(), "dev".into(), "here".into()].into(),
             rank: i as i64,
             ..Row::default()
         };
         let v = view(&(0..60).map(row).collect::<Vec<_>>(), &Query::default(), 50);
-        ui.global::<crate::PlanState>().set_tasks(table.data(&v, &[], 1));
+        ui.global::<crate::AssessState>().set_findings(table.data(&v, &[], 1));
         pass(20);
         column_widths(&ui)
     };
     let short = widths("Active", "Active");
-    assert_eq!(short.len(), 6);
+    assert_eq!(short.len(), 5);
     assert_eq!(widths("Active", "Done, and the task file says it is Active"), short);
     // On this page it is shown whole, and the title gives the room.
     let long = widths("Done, and the task file says it is Active", "Active");
@@ -2132,7 +2132,7 @@ fn a_long_value_on_another_page_takes_nothing_from_the_titles_here() {
 fn a_narrow_table_gives_the_main_column_a_line_of_its_own() {
     let (_sb, ui, _rx) = window();
     let place = |e: &ElementHandle| (e.absolute_position().x, e.absolute_position().y, e.size().width);
-    for (page, state, main, under) in [("plan", "normal", 1, 2), ("assess", "findings", 1, 1), ("compare", "normal", 0, 2), ("operations", "normal", 0, 1), ("tools", "normal", 0, 3)] {
+    for (page, state, main, under) in [("assess", "findings", 1, 1), ("compare", "normal", 0, 2), ("operations", "normal", 0, 1), ("tools", "normal", 0, 3)] {
         let at = |width: f32| {
             ui.window().set_size(slint::LogicalSize::new(width, 2400.0));
             show_preset(&ui, page, state);
@@ -2236,4 +2236,99 @@ fn a_path_the_maps_page_has_no_room_for_is_whole_in_its_tooltip() {
     let long = format!("src/{}end.rs", "a-folder/".repeat(20));
     assert_eq!(hover(&long), long);
     assert_eq!(hover("src/a.rs"), "", "a path in full needs no tooltip");
+}
+
+fn plan_msgs(rx: &Receiver<Mail>) -> Vec<hv_core::view::plan::Msg> {
+    rx.try_iter().filter_map(|m| if let Cmd::Page(PageMsg::Plan(m)) = m.cmd { Some(m) } else { None }).collect()
+}
+
+/// Of a plan of thousands of rows only those on screen are built, and one far down comes into view.
+#[test]
+fn the_tree_of_the_plan_builds_only_the_rows_in_view() {
+    let (_sb, ui, _rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    show_preset(&ui, "plan", "open");
+    let Some(Built::Plan(mut v)) = hv_core::view::preset("plan", "open").unwrap().into_iter().find(|v| matches!(v, Built::Plan(_))) else { panic!() };
+    v.tree.rows = v.tree.rows.iter().cycle().take(3000).cloned().enumerate().map(|(i, r)| hv_core::view::plan::tree::Row { name: format!("row {i}"), ..r }).collect();
+    let show = |at| {
+        let v = hv_core::view::plan::View { at, ..v.clone() };
+        crate::state::with(|st| pages::plan::apply(&ui, st, v));
+        (0..4).for_each(|_| pass(20));
+        ElementHandle::find_by_element_type_name(&ui, "PlanLine").filter_map(|e| e.accessible_label()).collect::<Vec<_>>()
+    };
+    let rows = show(None);
+    assert!(rows.len() > 5 && rows.len() < 60, "{} rows are built", rows.len());
+    assert!(show(Some(2500)).iter().any(|l| l.contains("row 2500")), "the chosen row is not in view");
+}
+
+/// The title has the room; with less of it the phase, the priority and the owner go, and in a narrow
+/// window a row has two lines. The id and the status are there at every width.
+#[test]
+fn a_row_of_the_plan_gives_up_its_lesser_columns_first() {
+    let (_sb, ui, _rx) = window();
+    let headings = |width: f32| {
+        ui.window().set_size(slint::LogicalSize::new(width, 900.0));
+        show_preset(&ui, "plan", "no-phases");
+        pass(20);
+        ElementHandle::find_by_element_type_name(&ui, "ColumnHeader").filter(|e| e.size().width > 1.0 && e.size().height > 1.0).filter_map(|e| e.accessible_label()).map(|l| l.to_string()).collect::<Vec<_>>()
+    };
+    assert_eq!(headings(1440.0), ["Task", "Title", "Status", "Owner", "Priority", "Phase"]);
+    let row = |ui: &AppWindow| ElementHandle::find_by_element_type_name(ui, "PlanLine").next().unwrap().size().height;
+    let wide = row(&ui);
+    let few = headings(840.0);
+    assert_eq!(few[..3], ["Task", "Title", "Status"]);
+    assert!(headings(375.0).is_empty() && row(&ui) > wide + 10.0);
+}
+
+#[test]
+fn the_tree_of_the_plan_works_from_the_keyboard() {
+    use hv_core::view::plan::{tree::Col, Msg as Plan};
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    show_preset(&ui, "plan", "normal");
+    labelled(&ui, AccessibleRole::Button, "Title").invoke_accessible_default_action();
+    labelled(&ui, AccessibleRole::Button, "Expand all").invoke_accessible_default_action();
+    assert!(matches!(&plan_msgs(&rx)[..], [Plan::Sort(Col::Title), Plan::FoldAll(true)]));
+    let first = ElementHandle::find_by_element_type_name(&ui, "PlanLine").next().unwrap();
+    let at = slint::LogicalPosition::new(first.absolute_position().x + 200.0, middle(&first));
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position: at });
+    for e in [WindowEvent::PointerPressed { position: at, button: slint::platform::PointerEventButton::Left }, WindowEvent::PointerReleased { position: at, button: slint::platform::PointerEventButton::Left }] {
+        ui.window().dispatch_event(e);
+    }
+    // A click on a group closes it; the keyboard is there then.
+    assert!(matches!(&plan_msgs(&rx)[..], [Plan::Fold(k, false)] if k == "phase:1"));
+    press(&ui, Key::LeftArrow);
+    assert!(matches!(&plan_msgs(&rx)[..], [Plan::Fold(k, false)] if k == "phase:1"));
+    press(&ui, Key::DownArrow);
+    press(&ui, Key::RightArrow);
+    assert!(matches!(&plan_msgs(&rx)[..], [Plan::Fold(k, true)] if k == "task:TASK-01"));
+    key(&ui, "\n");
+    assert!(matches!(&plan_msgs(&rx)[..], [Plan::In(_), Plan::OpenLink(to)] if to.starts_with("hv:task/")));
+    press(&ui, Key::Menu);
+    assert_eq!(asked(&rx).into_iter().map(|a| a.0).collect::<Vec<_>>(), [Target::Task("task:TASK-01".into())]);
+}
+
+/// What a fact names is a chip: a click goes there, a right click has the menu of it, and one that is
+/// not in the harness is no button.
+#[test]
+fn a_chip_of_the_facts_leads_to_what_it_names() {
+    use hv_core::view::facts::{Chip, Fact, Said};
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    show_preset(&ui, "detail", "normal");
+    let gone = Chip { missing: "not here".into(), ..Chip::text("gone") };
+    let facts = [Fact::new("skills", Said::Chips(vec![Chip::node("pdf", "skill:pdf", "skill"), gone]))];
+    ui.global::<crate::DetailState>().set_facts(slint::ModelRc::new(slint::VecModel::from(pages::detail::fact_rows(&facts))));
+    pass(20);
+    assert!(shown(&ui, AccessibleRole::Button, "pdf") && !shown(&ui, AccessibleRole::Button, "gone") && shown(&ui, AccessibleRole::Text, "gone"));
+    let chip = labelled(&ui, AccessibleRole::Button, "pdf");
+    rx.try_iter().count();
+    chip.invoke_accessible_default_action();
+    assert_eq!(ui.global::<crate::Selection>().get_node(), "skill:pdf");
+    let position = slint::LogicalPosition::new(chip.absolute_position().x + 10.0, middle(&chip));
+    let button = slint::platform::PointerEventButton::Right;
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position });
+    ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
+    ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+    assert_eq!(asked(&rx).into_iter().map(|a| a.0).collect::<Vec<_>>(), [Target::Node("skill:pdf".into())]);
 }

@@ -1,0 +1,13 @@
+// The text of a file as the Plan page shows it (ADR 0018). The one place that knows which component
+// draws a Markdown file: a better one is put in here and nowhere else.
+
+import { MarkdownBlocks, MdBlock } from "markdown.slint";
+
+export component FileBody inherits VerticalLayout {
+    in property <[MdBlock]> blocks;
+    callback link(string);
+    MarkdownBlocks {
+        blocks: root.blocks;
+        link(u) => { root.link(u); }
+    }
+}

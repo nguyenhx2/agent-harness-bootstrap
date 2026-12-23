@@ -118,7 +118,8 @@ over the same plans and compares (`hv-core/tests/plan_rows.rs`).
 20. **A skill that is named and not found is marked, not accused**: it can be installed for the user or
     come from a plugin, so the tooltip says that it is not in *this harness*. Tools are never marked:
     they are not nodes.
-21. Chips wrap between entries. One longer than the pane wraps inside itself; nothing is cut.
+21. Chips wrap between entries, never inside one. One longer than the pane is cut there, and its tooltip has
+    all of it.
 
 ### The seam to the new preview components
 

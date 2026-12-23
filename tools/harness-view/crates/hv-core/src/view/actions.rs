@@ -11,6 +11,7 @@
 
 use super::harness::kind_label;
 use super::assess::rule_of_group;
+use super::plan::read::file_id;
 use super::tabs::{Tab, TabId};
 use super::{Env, PageId, PageView, States, detail, harness, skills};
 use crate::i18n::{current, tr, trf};
@@ -647,7 +648,10 @@ fn rule(id: &str, f: &Facts) -> Vec<Entry> {
 }
 
 fn task(id: &str, f: &Facts) -> Vec<Entry> {
-    let node = f.snap.model.node(id).or_else(|| f.snap.model.node(&format!("task:{id}")));
+    let node = f.snap.model.node(id).or_else(|| f.snap.model.node(&format!("task:{id}"))).or_else(|| {
+        // The plan writes `TASK-007`, the file is `TASK-007-fix-login.md`.
+        f.snap.model.nodes.iter().find(|n| n.kind == NodeKind::Task && file_id(&n.label) == id)
+    });
     let shown = node.map_or(id, |n| n.label.as_str());
     let mut out = vec![
         Entry::new(Act::ShowInHarness, node.map(|n| n.id.as_str()).unwrap_or_default()).unless(node.is_none(), || tr("The plan names it, but it has no task file.")),

@@ -272,8 +272,10 @@ fn show_tab(ui: &AppWindow, tab: &str) {
         Some(PageId::Plan) => {
             let g = ui.global::<crate::PlanState>();
             g.invoke_show_tab(n);
-            if let Some(k) = first(g.get_tasks()) {
-                g.invoke_open(k);
+            let row = g.get_rows().iter().find(|r| r.kind == 1 && open.is_some_and(|k| k == "open" || r.name == k)).map(|r| r.go);
+            // One in a closed group is asked for by its key.
+            if let Some(go) = row.or_else(|| open.filter(|k| *k != "open").map(|k| s(hv_core::view::links::Go::Task(k.into()).href()))) {
+                g.invoke_open(go, s(""));
             }
         }
         Some(PageId::Tools) => {

@@ -70,8 +70,11 @@ app is the one that can fail a build.
   A graph with more than 150 links shows those of the node you point at; **Show all** brings them all.
 - **Key** explains every node colour, badge and line of the graph.
 - **List** shows the same nodes as a tree of files, by folder or by kind.
-- **Plan** appears when the folder has `docs/tasks/master-plan.md`: its tasks as a table, the file of
-  the chosen task beside it, and the board check. A task whose own file has another status is marked.
+- **Plan** appears when the folder has `docs/tasks/master-plan.md`: its tasks as a tree by
+  phase, status, owner or priority, with the progress of each group and what a task waits for under it. The
+  chosen task stands beside it, and every task, agent, requirement and file it names is a link; **Back**
+  returns. A task whose own file has another status, tasks that wait for each other, and a dependency that
+  is not there are marked. The board check has a tab of its own.
 
 Almost every node is a file. Click it for the real content, formatted or raw.
 
