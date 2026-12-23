@@ -33,8 +33,7 @@ pub(super) fn collect(b: &mut Build) {
                     let mut scoped = false;
                     match fm.get("paths") {
                         Some(v) => {
-                            let mut paths = as_list(v);
-                            paths.truncate(8);
+                            let paths = as_list(v);
                             scoped = !paths.is_empty();
                             meta.insert("scoped".into(), json!(scoped));
                             if scoped {

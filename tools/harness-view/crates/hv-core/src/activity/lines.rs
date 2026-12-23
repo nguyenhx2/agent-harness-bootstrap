@@ -9,7 +9,6 @@ use serde_json::Value;
 use std::io::{Read, Seek, SeekFrom};
 
 const MAX_LINE: u64 = 4 << 20;
-const MAX_CHARS: usize = 4000;
 
 /// The words of the call a `TextRef` points at: its description, then its prompt. `None` when the
 /// switch is off, the line moved, or it holds no such text.
@@ -25,10 +24,9 @@ pub fn read_text(r: &TextRef, show_text: bool) -> Option<String> {
     let blocks = v.get("message")?.get("content")?.as_array()?;
     let input = blocks.iter().find(|b| b.get("type").and_then(Value::as_str) == Some("tool_use"))?.get("input")?;
     let field = |k: &str| input.get(k).and_then(Value::as_str).map(str::trim).filter(|t| !t.is_empty());
-    let text = match (field("description"), field("prompt")) {
-        (Some(d), Some(p)) => format!("{d}\n\n{p}"),
-        (Some(t), None) | (None, Some(t)) => t.to_string(),
-        (None, None) => return None,
-    };
-    Some(if text.chars().count() > MAX_CHARS { text.chars().take(MAX_CHARS).chain("...".chars()).collect() } else { text })
+    match (field("description"), field("prompt")) {
+        (Some(d), Some(p)) => Some(format!("{d}\n\n{p}")),
+        (Some(t), None) | (None, Some(t)) => Some(t.to_string()),
+        (None, None) => None,
+    }
 }

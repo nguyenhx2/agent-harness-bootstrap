@@ -196,7 +196,6 @@ impl HarnessDigest {
             if let (Some(f), true) = (&n.file, domain != Domain::Hooks) {
                 o.set(Property::Content, content(&root.join(f)));
             }
-            // From the file, because the graph keeps the first 300 characters.
             o.text(Property::Description, fm.get("description").and_then(Json::as_str).map(scan::unquote));
             match domain {
                 Domain::Seats => seat(&mut o, n, &fm),
@@ -449,7 +448,6 @@ fn seat(o: &mut Object, n: &Node, fm: &BTreeMap<String, Json>) {
 }
 
 fn rule(o: &mut Object, fm: &BTreeMap<String, Json>) {
-    // From the frontmatter: the graph keeps the first eight paths.
     let paths: BTreeSet<String> = fm.get("paths").map(scan::as_list).unwrap_or_default().iter().map(|p| slashes(p)).collect();
     o.text(Property::Loads, Some(if paths.is_empty() { "always" } else { "by path" }.into()));
     if !paths.is_empty() {

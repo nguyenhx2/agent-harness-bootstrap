@@ -3,8 +3,8 @@
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 
-use super::hooks::{cap, hook_regs, HookReg};
-use super::text::{as_list, description, split_top, strip_comment, unquote};
+use super::hooks::{hook_regs, HookReg};
+use super::text::{as_list, description, split_top, strip_comment, unquote, whole};
 use super::{rel, Build};
 
 const REVIEWERS: &[&str] = &[
@@ -91,10 +91,8 @@ pub(super) fn agent_meta_extra(
             _ => {}
         }
     }
-    if let Some(Value::String(p)) = tree.get("initialPrompt") {
-        if !p.trim().is_empty() {
-            meta.insert("initialPrompt".into(), json!(cap(p, 300)));
-        }
+    if let Some(p) = whole(fm, "initialPrompt") {
+        meta.insert("initialPrompt".into(), json!(p));
     }
     for k in ["disallowedTools", "skills"] {
         if let Some(v) = fm.get(k) {
