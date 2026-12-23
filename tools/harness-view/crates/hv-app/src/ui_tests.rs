@@ -1697,7 +1697,9 @@ fn a_menu_opens_inside_the_window_says_why_not_and_does_what_is_chosen() {
     assert!(line("Close the others").is_none(), "a menu of another folder opened");
 
     open((790.0, 590.0));
-    let last = line("Reopen the folder closed last, Ctrl+Shift+T").expect("the menu is not shown, or without the shortcut");
+    // Ctrl+Shift+T, or Shift and Command on macOS.
+    let reopen = format!("Reopen the folder closed last, {}", hv_core::view::actions::Act::ReopenFolder.spec().keys.unwrap().shown());
+    let last = line(&reopen).expect("the menu is not shown, or without the shortcut");
     assert_eq!(last.accessible_enabled(), Some(false));
     assert_eq!(last.accessible_description().as_deref(), Some("No folder was closed since the app started."));
     for e in [line("Reload, F5").unwrap(), last] {
@@ -1706,7 +1708,7 @@ fn a_menu_opens_inside_the_window_says_why_not_and_does_what_is_chosen() {
     }
     rx.try_iter().count();
     // An entry that is not possible does nothing and stays; one that is does it and goes.
-    line("Reopen the folder closed last, Ctrl+Shift+T").unwrap().invoke_accessible_default_action();
+    line(&reopen).unwrap().invoke_accessible_default_action();
     assert!(line("Reload, F5").is_some());
     line("Close the others").unwrap().invoke_accessible_default_action();
     wait();
