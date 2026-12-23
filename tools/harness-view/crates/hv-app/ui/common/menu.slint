@@ -32,7 +32,8 @@ export struct MenuRow {
     // Why it cannot be done now; "" when it can.
     why: string,
     checked: bool,
-    danger: bool,
+    // Theme.tone-color.
+    tone: string,
     // It starts a group.
     first: bool,
 }
@@ -81,6 +82,8 @@ export struct ActionLook {
     label: string,
     icon: string,
     keys: string,
+    // Theme.tone-color.
+    tone: string,
 }
 
 export global Actions {
@@ -148,6 +151,7 @@ export component ActionBtn inherits ActBtn {
     property <string> says: root.explain != "" ? root.explain : root.look.label;
     icon: Icons.named(root.look.icon);
     text: root.compact ? "" : root.look.label;
+    tone: root.look.tone;
     tip: root.look.keys != "" ? @tr("{} ({})", root.says, root.look.keys)
         : root.compact || root.explain != "" ? root.says : "";
     clicked => {
@@ -236,7 +240,7 @@ component MenuLine inherits Rectangle {
                     opacity: root.can ? 1 : 0.45;
                     if item.checked || item.icon != "": Icon {
                         source: item.checked ? @image-url("../icons/check.svg") : Icons.named(item.icon);
-                        tint: item.danger ? Theme.critical : item.checked ? Palette.accent-background : Palette.foreground;
+                        tint: item.tone != "" ? Theme.tone-color(item.tone) : item.checked ? Palette.accent-background : Palette.foreground;
                     }
                 }
                 VerticalLayout {
@@ -246,7 +250,7 @@ component MenuLine inherits Rectangle {
                         text: item.label;
                         font-size: Theme.text-body;
                         font-weight: item.checked ? Theme.weight-strong : Theme.weight-normal;
-                        color: item.danger ? Theme.critical : Palette.foreground;
+                        color: Theme.tone-color(item.tone);
                         opacity: root.can ? 1 : 0.45;
                         wrap: word-wrap;
                         accessible-role: none;

@@ -62,8 +62,11 @@ RESUME_LOG_ROWS = 5    # rows `resume` prints
 LABELS = {"user", "the user", "agent", "orchestrator", "claude", "assistant"}
 PLACEHOLDERS = {"", "-", "tbd", "todo", "n/a"}
 
-TASK_RE = re.compile(r"^TASK-\d+$")
-ROW_RE = re.compile(r"^\|\s*(TASK-\d+)\s*\|")
+# TASK-048b is a task of its own, split off TASK-048. board-check.py reads the board by the same
+# pattern.
+CODE = r"TASK-\d+(?:[a-z](?![0-9A-Za-z]))?"
+TASK_RE = re.compile(rf"^{CODE}$")
+ROW_RE = re.compile(rf"^\|\s*({CODE})\s*\|")
 LOG_HEADING = "## Session log"
 CHECKPOINT_HEADING = "## Checkpoint"
 POINTER_MARK = "earlier rows archived to "
@@ -214,7 +217,7 @@ class Board:
     def next_code(self) -> str:
         nums = [int(m.group(1)) for p in self.files()
                 if (m := re.match(r"^TASK-(\d+)", p.name))]
-        nums += [int(c.split("-")[1]) for c in self.rows()]
+        nums += [int(re.sub(r"\D", "", c)) for c in self.rows()]
         return f"TASK-{(max(nums) if nums else 0) + 1:03d}"
 
 
@@ -303,7 +306,7 @@ def append_log(board: Board, path: pathlib.Path, text: str, who: str | None, wha
     pointer = [r for r in rows if POINTER_MARK in r]
     rest = [r for r in rows if POINTER_MARK not in r]
     if len(rest) > LOG_KEEP:
-        code = re.match(r"^(TASK-\d+)", path.name).group(1)
+        code = re.match(rf"^({CODE})", path.name).group(1)
         arc = board.archive / f"log-{code}.md"
         old, rest = rest[:-LOG_KEEP], rest[-LOG_KEEP:]
         prior = 0
@@ -372,7 +375,7 @@ def move_file(board: Board, path: pathlib.Path, text: str, status: str) -> pathl
     """Write `text` at the folder `status` lives in, then flip the row and verify it.
     The old file is removed only after the board row reads back correctly."""
     dest = board.tasks / FOLDER[status] / path.name
-    code = re.match(r"^(TASK-\d+)", path.name).group(1)
+    code = re.match(rf"^({CODE})", path.name).group(1)
     before = read(path)
     write_atomic(dest, text)
     try:
@@ -646,7 +649,7 @@ def cmd_resume(board: Board, a: argparse.Namespace) -> int:
             t = read(p)
             st = fm_get(t, "status")
             if st in ("Planned", "Active", "Blocked"):
-                code = re.match(r"^(TASK-\d+)", p.name).group(1)
+                code = re.match(rf"^({CODE})", p.name).group(1)
                 gate = fm_get(t, "human_gate")
                 rows.append((0 if gate else 1, code, st, fm_get(t, "priority") or "-",
                              fm_get(t, "owner") or "-", gate or ""))
@@ -864,6 +867,13 @@ def self_test() -> list[str]:
                 dead.append("importing verify-plan.py wrote bytecode beside the scripts")
         # retitle changes the frontmatter, the H1 and the row together; a failed row write
         # restores the file.
+        # A lettered row is a task of its own, and the next number does not trip over it.
+        plan = read(b.index)
+        write_atomic(b.index, plan.replace("| TASK-001 |", "| TASK-001b | split off | a | - | P1 | 1 | "
+                                           "Planned |\n| TASK-001 |", 1))
+        if "TASK-001b" not in b.rows() or "TASK-001" not in b.rows() or b.next_code() != "TASK-002":
+            dead.append("a lettered task code is not read from the board")
+        write_atomic(b.index, plan)
         run("retitle", "TASK-001", "Split the billing module")
         t = read(b.find("TASK-001"))
         if 'title: "TASK-001: Split the billing module"' not in t \

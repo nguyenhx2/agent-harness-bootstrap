@@ -124,7 +124,7 @@ AC_ID = re.compile(rf"^(?P<id>AC-{MOD}(?P<num>\d{{1,5}})\.(?P<n>\d{{1,3}}))\b[.:
 GWT = re.compile(r"^Given\b.+?\bwhen\b.+?\bthen\b\s*\S", re.I | re.S)
 DONE_WHEN = re.compile(r"^Done when\b\s*\S", re.I)
 DEF_ROW = re.compile(rf"^(?P<id>(?:BR|UC|US|AS|OI|CO|DP)-{MOD}\d{{1,5}})\b")
-TASK_FILE = re.compile(r"^(TASK-\d+)")
+TASK_FILE = re.compile(r"^(TASK-\d+(?:[a-z](?![0-9A-Za-z]))?)")   # TASK-048b is a task of its own
 
 PRIORITIES = {"must": "Must", "should": "Should", "could": "Could", "won't": "Won't",
               "wont": "Won't"}
@@ -1615,6 +1615,8 @@ def self_test_new() -> list[str]:
         old_rep, new_rep = Report(), Report()
         old_spec, new_spec = read_spec(old_root, old_rep), read_spec(new_root, new_rep)
         refs: dict[str, list[str]] = {}
+        (new_root / "docs/tasks/active/TASK-001b-refuse.md").write_text(
+            FIXTURE_TASK.replace("TASK-001", "TASK-001b"), encoding="utf-8")
         read_tasks(new_root, new_spec["frs"], new_rep, None, refs)
         (new_root / "tests").mkdir(exist_ok=True)
         (new_root / "tests/test_reject.py").write_text("# covers AC-01.2\n", encoding="utf-8")
@@ -1622,7 +1624,7 @@ def self_test_new() -> list[str]:
         rows = impact_rows(old_spec["frs"], new_spec["frs"], scan_tests(new_root), refs)
         if [r["id"] for r in rows] != ["FR-01"] or rows[0]["change"] != "changed":
             bad.append(f"impact: wrong FRs listed: {[(r['id'], r['change']) for r in rows]}")
-        elif rows[0]["tasks"] != ["TASK-001"] \
+        elif rows[0]["tasks"] != ["TASK-001", "TASK-001b"] \
                 or sorted(rows[0]["tests"]) != ["tests/test_flow.py", "tests/test_reject.py"] \
                 or rows[0]["criteria"] != ["AC-01.1", "AC-01.2"]:
             bad.append(f"impact: tasks, criteria or tests missing: {rows[0]}")

@@ -3,6 +3,7 @@
 - Status: accepted
 - Date: 2026-12-23
 - Amends: ADR 0002, point 1 (navigation, title row)
+- Amended by: ADR 0017 (a status bar is back, for the state of the folder and the preview theme)
 
 ## Context
 
@@ -18,7 +19,8 @@ the only keyboard shortcuts were those of the graph.
    The navigation has two groups, "This folder" and "App", from one list (`ui/nav.slint`). It is a
    pane with names from 1008 px, icons from 640 px, and below that a menu that opens from the bar at
    the top. Every page is in that list, so none can be missing at some width.
-2. **Nothing is said twice.** The title row and the status bar are gone. Reload is in the page
+2. **Nothing is said twice.** The title row and the status bar are gone (ADR 0017 brings a
+   bar back that says what no page header says). Reload is in the page
    header, where the facts it renews stand. A newer version is a mark on About, and on the menu
    button of a narrow window.
 3. **One header for every page** (`ui/common/page.slint`): the title at 20 px, one line of facts, the
@@ -54,6 +56,24 @@ the only keyboard shortcuts were those of the graph.
     builds only: `ui/dev.slint` is compiled there in place of `ui/app.slint`. Layout tests run over it,
     so a control that gets another height, or is squeezed in a narrow window, fails before a page
     shows it.
+12. **A colour says what an action does to what is there**, on a button and in a menu alike.
+
+    | Tone | Colour | For | Examples |
+    |---|---|---|---|
+    | main | accent fill | the one main action of a page or a dialog | Install, Save, Copy prompt |
+    | remove | red | what deletes, or loses something for good | Delete them for good, Remove, Discard |
+    | off | amber | what switches something off, stops it or parks it | Disable, Turn off, Stop, Move copies away |
+    | on | green | what switches it on again, or brings it back | Enable, Put back |
+    | neutral | the text colour | everything else | Close, Cancel, Reload, Copy, Undo that opens a review |
+
+    A main action that removes or switches off has that tone and no accent fill. A button that only
+    opens the page or the question where something is decided is neutral, unless its own words name the
+    removal. Switching on for the first time, on a page made for it, is the main action. The tone
+    colours the icon, the text and, under the pointer, the border, never the fill, so the contrast is
+    that of the text (4.5 at least, on every ground, tested). The words always say the same. `Tone` is
+    in the registry (`Act::tone`, which names every action), and a button of an action that has an
+    entry takes it from there (`Actions.look`). For the others `scripts/check_ui_tokens.py` compares
+    the words of a button with its `tone`.
 
 ## Consequences
 

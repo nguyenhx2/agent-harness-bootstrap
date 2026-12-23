@@ -70,10 +70,10 @@ matches the machine, so a hook that never ran there points at the launcher, not 
 The hook reads the verification ledger (`.claude/state/verify-ledger.jsonl`) and refuses:
 
 - a review or suite run on content that already passed
-- a seat dispatched twice on the same content with no result recorded
+- an agent dispatched twice on the same content with no result recorded
 - a third review round, or an identical brief
 - a dispatch past the task's budget (`dispatch_budget`, default 24)
-- a write-capable seat that names neither a registered `TASK-NNN` nor `TIER: direct` or
+- a write-capable agent that names neither a registered `TASK-NNN` nor `TIER: direct` or
   `TIER: standard`
 
 The message cites the ledger line. Use the recorded result, or change something and run the gate
@@ -92,8 +92,8 @@ can still be edited.
 python .claude/scripts/harness-check.py
 ```
 
-It checks that every registered hook script exists, every seat a command or table names exists, the
-tier table agrees with the seats, every cited rule exists, and every skill a seat lists is
+It checks that every registered hook script exists, every agent a command or table names exists, the
+tier table agrees with the agents, every cited rule exists, and every skill an agent lists is
 installed. Each finding names `file:line` and the fix.
 
 ## An agent cannot read a file it obviously needs
@@ -149,7 +149,7 @@ disagree, trust the script and open an issue.
   The scaffolder never overwrites or deletes what you wrote.
 - **Exit 1 on a variable** means an unresolved `{{VAR}}`. A placeholder in a rule file would match
   nothing and fail silently, so the run writes nothing instead. Fill it in `vars.json` and re-run.
-- **Exit 1 on the roster or links** means an invalid flag set, a second seat holding `Agent`, a
+- **Exit 1 on the roster or links** means an invalid flag set, a second agent holding `Agent`, a
   control installed but not wired, or a link `harness-check.py` cannot resolve. The message names
   the file and line.
 

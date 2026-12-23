@@ -63,7 +63,7 @@ export component InstructionDialog inherits MetaDialog {
                 content-width: self.visible-width;
                 VerticalLayout {
                     alignment: start;
-                    DiffView { rows: EditorState.diff; }
+                    DiffView { doc: EditorState.diff; }
                 }
             }
         }

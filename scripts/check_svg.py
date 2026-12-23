@@ -78,7 +78,8 @@ def parse(path: pathlib.Path) -> ET.Element | None:
         return None
 
 
-def check(path: pathlib.Path) -> list[str]:
+def check(path: pathlib.Path, drawn: bool = False) -> list[str]:
+    """`drawn`: a diagram with a draw.io source; the banners may embed a photograph, a diagram not."""
     problems: list[str] = []
     text = path.read_text(encoding="utf-8")
     root = parse(path)
@@ -91,6 +92,9 @@ def check(path: pathlib.Path) -> list[str]:
             problems.append(f"{path.name}: uses SMIL <{tag}>, which no media query can disable")
         if tag == "script":
             problems.append(f"{path.name}: contains a <script>, which never runs in an img context")
+        if drawn and tag in ("image", "foreignObject"):
+            problems.append(f"{path.name}: contains <{tag}>. An icon is drawn inline "
+                            f"(scripts/drawio_clean.py), and text is <text>")
 
     if EXTERNAL.search(text) or IMPORT.search(text):
         problems.append(f"{path.name}: references an external URL, which will not load in an "
@@ -128,7 +132,7 @@ def check(path: pathlib.Path) -> list[str]:
 
 # The overview figures whose boxes form a flow, by file-name prefix (the .ja
 # variants included). Only these get the orphan-box check.
-FLOW_FIGURES = ("harness-overview",)
+FLOW_FIGURES = ("harness-overview", "task-flow")
 
 
 def orphan_boxes(path: pathlib.Path) -> list[str]:
@@ -327,6 +331,13 @@ def self_test() -> list[str]:
                 f"self-test: the {name} fixture was "
                 f"{'accepted' if parsed else 'refused'}; the DOCTYPE check is "
                 f"{'not refusing entity declarations' if parsed else 'refusing ordinary figures'}")
+
+    for tag in ("image", "foreignObject", "script", "path"):
+        with tempfile.TemporaryDirectory() as d:
+            f = pathlib.Path(d) / "figure.svg"
+            f.write_text(f'<svg xmlns="http://www.w3.org/2000/svg"><title>t</title><{tag}/></svg>', encoding="utf-8")
+            if bool(check(f, drawn=True)) != (tag != "path"):
+                problems.append(f"self-test: a figure with <{tag}> is judged wrongly")
     return problems
 
 
@@ -342,7 +353,7 @@ def main() -> int:
 
     problems: list[str] = list(dead)
     for f in files:
-        found = check(f)
+        found = check(f, drawn=(ASSETS / "src" / f"{f.stem}.drawio").is_file())
         if f.name.startswith(FLOW_FIGURES):
             found += orphan_boxes(f)
         problems += found

@@ -172,6 +172,7 @@ fn apply_change(ui: &AppWindow, rows: &ToolsRows, v: Option<&add::ChangeView>) {
     g.set_action(txt(&v.action));
     g.set_ready(v.ready);
     g.set_undoes(v.ask == Some(Ask::Undo));
+    g.set_deletes(v.deletes);
     g.set_can_retry(v.can_retry);
     g.set_can_undo(v.can_undo);
     rows.cautions.sync(v.cautions.iter().map(said).collect());

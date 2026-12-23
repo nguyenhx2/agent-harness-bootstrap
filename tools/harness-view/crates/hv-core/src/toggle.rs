@@ -92,7 +92,7 @@ pub(crate) fn soft_reason(kind: &str, name: &str) -> Option<&'static str> {
         return Some(protects);
     }
     if kind == "agent" {
-        return Some(n_("It is a roster seat the orchestrator's routing table still lists, so parking it leaves a dispatch pointing at nothing."));
+        return Some(n_("It is an agent the orchestrator's routing table still lists, so parking it leaves a dispatch pointing at nothing."));
     }
     None
 }

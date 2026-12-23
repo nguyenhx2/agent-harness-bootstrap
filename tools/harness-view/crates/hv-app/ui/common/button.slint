@@ -3,19 +3,23 @@
 // Buttons: `Btn` (the standard Fluent button), `ActBtn` (lighter, three weights) and `RowAction`
 // (a small icon-only button for actions inside a list row). All are sized to their content,
 // show a focus ring for keyboard use only, and press with Space or Enter.
+//
+// `tone` says what the action does to what is there (Theme.tone-color): "remove", "off", "on" or
+// nothing. It colours the icon and the text, and the border under the pointer. An action of the
+// registry takes its tone from there (common/menu.slint).
 
 import { Palette, Spinner } from "std-widgets.slint";
 import { Theme, InputMode, Motion } from "theme.slint";
 import { Icon } from "icon.slint";
 import { TipHost, TipTrigger } from "tip.slint";
 
-// Fluent look, pointer cursor, and a red icon and text for destructive actions.
+// Fluent look, pointer cursor.
 // Icon-only when `text` is empty (give it a `tip` then: it is also the accessible label).
 export component Btn inherits Rectangle {
     in property <string> text;
     in property <image> icon;
     in property <bool> primary;
-    in property <bool> danger;
+    in property <string> tone;
     // Stands out without being the page's primary action: accent outline and tint.
     in property <bool> accent;
     in property <bool> enabled: true;
@@ -30,7 +34,7 @@ export component Btn inherits Rectangle {
     forward-focus: focus;
 
     property <bool> has-icon: icon.width > 0;
-    property <color> fg: primary ? Palette.accent-foreground : danger ? Theme.critical : accent ? Palette.accent-background : Palette.foreground;
+    property <color> fg: primary ? Palette.accent-foreground : tone != "" ? Theme.tone-color(tone) : accent ? Palette.accent-background : Palette.foreground;
 
     height: Theme.control-height;
     min-width: max(32px, lay.preferred-width);
@@ -38,7 +42,7 @@ export component Btn inherits Rectangle {
     horizontal-stretch: 0;
     border-radius: Theme.radius-control;
     border-width: primary ? 0px : accent ? 1.5px : 1px;
-    border-color: accent ? Palette.accent-background : Theme.control-border;
+    border-color: tone != "" && touch.has-hover ? fg : accent ? Palette.accent-background : Theme.control-border;
     opacity: enabled ? 1 : 0.45;
     background: primary
         ? (touch.pressed ? Palette.accent-background.with-alpha(0.8) : touch.has-hover ? Palette.accent-background.with-alpha(0.9) : Palette.accent-background)
@@ -137,6 +141,7 @@ export component ActBtn inherits Rectangle {
     in property <string> text;
     in property <image> icon;
     in property <string> kind: "standard";
+    in property <string> tone;
     in property <bool> enabled: true;
     in property <string> tip;
     // A dot on the icon: there is news behind it. The tip says what.
@@ -147,7 +152,7 @@ export component ActBtn inherits Rectangle {
     property <bool> primary: kind == "primary";
     property <bool> subtle: kind == "subtle";
     property <bool> hot: enabled && (touch.has-hover || (focus.has-focus && InputMode.keyboard));
-    property <color> fg: primary ? Palette.accent-foreground : Palette.foreground;
+    property <color> fg: primary ? Palette.accent-foreground : Theme.tone-color(tone);
 
     height: Theme.control-height;
     min-width: max(Theme.control-height, lay.preferred-width);
@@ -155,7 +160,7 @@ export component ActBtn inherits Rectangle {
     horizontal-stretch: 0;
     border-radius: Theme.radius-control;
     border-width: primary || subtle ? 0px : 1px;
-    border-color: hot ? Palette.accent-background.with-alpha(0.7) : Theme.control-border;
+    border-color: hot ? (tone != "" ? fg : Palette.accent-background.with-alpha(0.7)) : Theme.control-border;
     opacity: enabled ? 1 : 0.45;
     background: primary ? Palette.accent-background.with-alpha(touch.pressed ? 0.8 : touch.has-hover ? 0.9 : 1)
         : subtle ? (touch.pressed ? Theme.subtle-pressed : touch.has-hover ? Theme.selected-fill : transparent)
@@ -176,7 +181,7 @@ export component ActBtn inherits Rectangle {
         alignment: center;
         if icon.width > 0: Icon {
             source: root.icon;
-            tint: root.primary ? root.fg : root.hot ? Palette.accent-background : root.subtle ? Theme.muted-text : root.fg;
+            tint: root.primary || root.tone != "" ? root.fg : root.hot ? Palette.accent-background : root.subtle ? Theme.muted-text : root.fg;
             cross-axis-self-alignment: center;
         }
         if text != "": Text {
@@ -228,7 +233,7 @@ export component RowAction inherits Rectangle {
     in property <image> icon;
     in property <string> label;
     in property <bool> enabled: true;
-    in property <bool> danger;
+    in property <string> tone;
     // False inside a list that has its own key for it: the Tab key passes it by.
     in property <bool> focusable: true;
     out property <bool> hovered: touch.has-hover;
@@ -249,7 +254,7 @@ export component RowAction inherits Rectangle {
 
     Icon {
         source: icon;
-        tint: danger && enabled ? Theme.critical : touch.has-hover && enabled ? Palette.foreground : Theme.muted-text;
+        tint: tone != "" && enabled ? Theme.tone-color(tone) : touch.has-hover && enabled ? Palette.foreground : Theme.muted-text;
         opacity: enabled ? 1 : 0.35;
     }
 

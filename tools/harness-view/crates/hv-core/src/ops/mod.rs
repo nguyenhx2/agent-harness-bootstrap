@@ -282,10 +282,16 @@ pub fn check_arg(root: &Path, a: &Arg, value: &str) -> Result<(), String> {
     }
 }
 
-/// `^PREFIX[0-9]{1,N}$`, the one pattern shape the catalogue uses, matched without a regex engine.
+/// `^PREFIX[0-9]{1,N}$` or `^PREFIX[0-9]{1,N}[a-z]?$`, the pattern shapes the catalogue uses,
+/// matched without a regex engine.
 fn id_matches(pattern: &str, value: &str) -> bool {
     let Some(body) = pattern.strip_prefix('^').and_then(|p| p.strip_suffix('$')) else { return false };
     let Some((prefix, rest)) = body.split_once("[0-9]") else { return false };
+    let (rest, letter) = match rest.strip_suffix("[a-z]?") {
+        Some(r) => (r, true),
+        None => (rest, false),
+    };
+    let value = if letter { value.strip_suffix(|c: char| c.is_ascii_lowercase()).unwrap_or(value) } else { value };
     let max: usize = rest
         .strip_prefix("{1,")
         .and_then(|r| r.strip_suffix('}'))
@@ -667,6 +673,12 @@ mod tests {
         assert!(id_matches("^TASK-[0-9]{1,6}$", "TASK-12"));
         for bad in ["TASK-", "TASK-1234567", "task-1", "TASK-1x", " TASK-1", "-TASK-1"] {
             assert!(!id_matches("^TASK-[0-9]{1,6}$", bad), "{bad}");
+        }
+        for good in ["TASK-048", "TASK-048b"] {
+            assert!(id_matches("^TASK-[0-9]{1,6}[a-z]?$", good), "{good}");
+        }
+        for bad in ["TASK-b", "TASK-048bc", "TASK-048B", "TASK-1234567b"] {
+            assert!(!id_matches("^TASK-[0-9]{1,6}[a-z]?$", bad), "{bad}");
         }
         assert!(!id_matches("TASK-.*", "TASK-1"));
     }

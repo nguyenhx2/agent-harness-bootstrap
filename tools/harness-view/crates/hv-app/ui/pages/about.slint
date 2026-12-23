@@ -3,12 +3,12 @@
 // hv_core::view::about; the page decides nothing.
 
 import { Product } from "../globals.slint";
-import { ProgressIndicator, AboutSlint, Palette } from "std-widgets.slint";
+import { ProgressIndicator } from "std-widgets.slint";
 import { ScrollView } from "../common/scroll.slint";
 import { Theme } from "../common/theme.slint";
 import { PageHeader, AboutCard, UpdateNote, UpdateNotesView } from "../common/card.slint";
 import { Btn } from "../common/button.slint";
-import { ToolTrademarks } from "../common/toollogo.slint";
+import { ToolTrademarks, SlintBadge } from "../common/toollogo.slint";
 import { InfoBar } from "../common/infobar.slint";
 import { Field } from "../common/field.slint";
 import { WindowSize } from "../globals.slint";
@@ -234,12 +234,13 @@ export component AboutPage inherits Rectangle {
                                 color: Theme.muted-text;
                                 wrap: word-wrap;
                             }
+                            if c.name == "Slint": HorizontalLayout {
+                                padding-top: Theme.space-1;
+                                alignment: start;
+                                SlintBadge { }
+                            }
                         }
                         ToolTrademarks { }
-                        HorizontalLayout {
-                            alignment: start;
-                            AboutSlint { }
-                        }
                     }
                 }
             }

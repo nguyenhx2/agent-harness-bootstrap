@@ -178,34 +178,34 @@ specs answer that questionnaire with evidence instead of recall** (intake questi
 
 ```mermaid
 flowchart LR
-  S05["05 Functional requirements"]:::artifact
-  S07["07 NFRs + data classification"]:::artifact
-  S08["08 Data model"]:::artifact
-  S10["10 UI/UX"]:::artifact
-  S12["12 Feasibility"]:::artifact
+  S05["05 Functional requirements"]:::art
+  S07["07 NFRs + data classification"]:::art
+  S08["08 Data model"]:::art
+  S10["10 UI/UX"]:::art
+  S12["12 Feasibility"]:::art
 
-  J1["Cluster FRs by feature domain"]:::judgment
-  J2["Read the security posture"]:::judgment
-  J3["Triage Partial / No / PoC"]:::judgment
+  J1["Cluster FRs by feature domain"]:::mod
+  J2["Read the security posture"]:::mod
+  J3["Triage Partial / No / PoC"]:::mod
 
-  F1["flag: db"]:::deterministic
-  F2["flag: ui"]:::deterministic
-  F3["flag: ai"]:::deterministic
+  F1["flag: db"]:::det
+  F2["flag: ui"]:::det
+  F3["flag: ai"]:::det
 
-  R1["Module map + routing table"]:::artifact
-  R2["Data model rule + migrations"]:::artifact
-  R3["Frontend rule"]:::artifact
-  R4["Prompt-injection guardrails"]:::artifact
-  R5["settings.json deny + security-privacy strictness"]:::artifact
-  R6["master-plan Phase 1 backlog"]:::artifact
-  R7["Spec check contract"]:::artifact
+  R1["Module map + routing table"]:::art
+  R2["Data model rule + migrations"]:::art
+  R3["Frontend rule"]:::art
+  R4["Prompt-injection guardrails"]:::art
+  R5["settings.json deny + security-privacy strictness"]:::art
+  R6["master-plan Phase 1 backlog"]:::art
+  R7["Spec check contract"]:::art
 
   S05 --> J1
   J1 --> R1
   S08 --> F1
   F1 --> R2
-  F1 -.-> DE["flag: db_engineer"]:::deterministic --> ENG["db-engineer"]:::artifact
-  F1 -.-> DS["flag: db_seeder"]:::deterministic --> SEED["db-seeder"]:::artifact
+  F1 -.-> DE["flag: db_engineer"]:::det --> ENG["db-engineer"]:::art
+  F1 -.-> DS["flag: db_seeder"]:::det --> SEED["db-seeder"]:::art
   S10 --> F2
   F2 --> R3
   S05 --> F3
@@ -218,9 +218,9 @@ flowchart LR
   S05 --> R7
   S07 --> R7
 
-  classDef judgment fill:#5A189A,color:#E0AAFF
-  classDef deterministic fill:#2D6A4F,color:#D8F3DC
-  classDef artifact fill:#495057,color:#F8F9FA
+  classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+  classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+  classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
 ```
 
 ### 05 functional requirements to the module map

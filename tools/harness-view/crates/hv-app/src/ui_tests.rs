@@ -42,7 +42,7 @@ pub(crate) fn window() -> (hv_core::testkit::Sandbox, AppWindow, Receiver<Mail>)
     (sb, ui, rx)
 }
 
-fn tab(id: u64, name: &str) -> Tab {
+pub(crate) fn tab(id: u64, name: &str) -> Tab {
     Tab {
         id: TabId(id),
         name: name.into(),
@@ -103,7 +103,7 @@ pub(crate) fn press(ui: &AppWindow, key: Key) {
 }
 
 /// Whether an element with this accessible role and label is in the window now.
-fn shown(ui: &AppWindow, role: AccessibleRole, label: &str) -> bool {
+pub(crate) fn shown(ui: &AppWindow, role: AccessibleRole, label: &str) -> bool {
     ElementHandle::find_by_accessible_label(ui, label).any(|e| e.accessible_role() == Some(role))
 }
 
@@ -152,7 +152,7 @@ fn esc_on_an_editor_asks_hv_core_and_a_draft_is_kept_until_it_is_discarded() {
     assert_eq!(ui.global::<Dialogs>().get_open(), "");
 }
 
-fn element(ui: &AppWindow, role: AccessibleRole, label: &str) -> ElementHandle {
+pub(crate) fn element(ui: &AppWindow, role: AccessibleRole, label: &str) -> ElementHandle {
     ElementHandle::find_by_accessible_label(ui, label)
         .find(|e| e.accessible_role() == Some(role))
         .unwrap_or_else(|| panic!("no {role:?} {label:?}"))
@@ -379,7 +379,7 @@ fn middle(e: &ElementHandle) -> f32 {
     e.absolute_position().y + e.size().height / 2.0
 }
 
-fn labelled(ui: &AppWindow, role: AccessibleRole, label: &str) -> ElementHandle {
+pub(crate) fn labelled(ui: &AppWindow, role: AccessibleRole, label: &str) -> ElementHandle {
     ElementHandle::find_by_accessible_label(ui, label).find(|e| e.accessible_role() == Some(role)).unwrap_or_else(|| panic!("no {role:?} {label}"))
 }
 
@@ -604,6 +604,95 @@ fn message_bars_and_scroll_thumbs_can_be_read_in_both_themes() {
             assert!(contrast(over(t.get_scroll_thumb(), ground), over(ground, ground)) >= 3.0, "the dark scroll thumb");
         }
     }
+}
+
+/// The words of a toned button, on every ground it stands on, at rest, under the pointer and pressed.
+#[test]
+fn the_tone_of_a_button_can_be_read_in_both_themes() {
+    let (_sb, ui, _rx) = window();
+    for theme in ["dark", "light"] {
+        ui.set_theme(theme.into());
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+        let t = ui.global::<crate::Theme>();
+        assert_eq!(t.get_dark(), theme == "dark", "the theme did not change");
+        let neutral = t.invoke_tone_color("".into());
+        let page = if theme == "dark" { slint::Color::from_rgb_u8(0x1c, 0x1c, 0x1c) } else { slint::Color::from_rgb_u8(0xfa, 0xfa, 0xfa) };
+        for tone in ["remove", "off", "on"] {
+            let ink = t.invoke_tone_color(tone.into());
+            assert_ne!(ink, neutral, "{tone} has no colour");
+            for (ground, g) in [
+                ("page", page),
+                ("pane", t.get_pane()),
+                ("dialog", t.get_surface()),
+                ("menu", t.get_flyout()),
+                ("caution bar", t.get_info_caution_bg()),
+                ("critical bar", t.get_info_critical_bg()),
+                ("success bar", t.get_info_success_bg()),
+            ] {
+                let mut fills = vec![("a button", t.get_control_fill()), ("under the pointer", t.get_control_hover()), ("pressed", t.get_control_pressed())];
+                if ground == "menu" {
+                    fills = vec![("a row", g), ("the row", t.get_selected_fill()), ("pressed", t.get_subtle_pressed())];
+                }
+                for (state, fill) in fills {
+                    let [r, gr, b] = over(fill, g);
+                    let under = slint::Color::from_rgb_f32(r, gr, b);
+                    let c = contrast(over(ink, under), over(under, under));
+                    assert!(c >= 4.5, "{theme} {tone} on the {ground}, {state}: {c:.2}");
+                }
+            }
+        }
+    }
+}
+
+/// A field shows a description whole, and its dialog is the one thing that scrolls.
+#[test]
+fn a_description_is_shown_whole_and_grows_with_its_text() {
+    let (_sb, ui, _rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 1800.0));
+    let mut v = editors_preset("roster");
+    let height = |ui: &AppWindow| {
+        pass(50);
+        labelled(ui, AccessibleRole::TextInput, "Description").size().height
+    };
+    let line = |n: usize| (0..n).map(|i| format!("Line {i} of a description.")).collect::<Vec<_>>().join("\n");
+    v.roster.description = line(1);
+    apply(&ui, v.clone());
+    let one = height(&ui);
+    ui.global::<EditorState>().set_description(line(8).into());
+    let eight = height(&ui);
+    assert!(eight > one + 40.0, "8 lines got {eight}, one got {one}");
+    assert!(!shown(&ui, AccessibleRole::Button, "Show all of the text"), "8 lines are folded");
+    ui.global::<EditorState>().set_description(line(60).into());
+    assert!(height(&ui) <= 0.4 * 1800.0 + 1.0, "60 lines push the tools out of sight");
+    labelled(&ui, AccessibleRole::Button, "Show all of the text").invoke_accessible_default_action();
+    assert!(height(&ui) > 60.0 * 15.0, "the rest does not show");
+}
+
+/// The tooltip comes with the pointer and with the keyboard's focus.
+#[test]
+fn a_tool_says_what_it_does_under_the_pointer_and_with_the_keyboard() {
+    let (_sb, ui, _rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 1400.0));
+    apply(&ui, editors_preset("roster"));
+    pass(50);
+    let tip = || ui.global::<crate::TipHost>();
+    let bash = labelled(&ui, AccessibleRole::Checkbox, "Bash");
+    let at = slint::LogicalPosition::new(bash.absolute_position().x + 30.0, middle(&bash));
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position: at });
+    pass(700);
+    assert!(tip().get_shown(), "no tooltip under the pointer");
+    assert_eq!(tip().get_text(), "Runs shell commands in your environment.");
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position: slint::LogicalPosition::new(2.0, 2.0) });
+    pass(50);
+    assert!(!tip().get_shown(), "the tooltip stays");
+    for _ in 0..40 {
+        press(&ui, Key::Tab);
+        pass(700);
+        if tip().get_shown() && tip().get_text() == "Reads the contents of files." {
+            return;
+        }
+    }
+    panic!("the keyboard never got the tooltip of Read");
 }
 
 fn harness_msgs(rx: &Receiver<Mail>) -> Vec<hv_core::view::harness::Msg> {
@@ -1176,16 +1265,16 @@ fn a_comparison_is_narrowed_opened_and_followed_through_hv_core() {
     assert_eq!((mail.tab, ui.global::<crate::Nav>().get_page()), (Some(TabId(2)), PageId::Compare.index()));
 }
 
-fn show_preset(ui: &AppWindow, page: &str, state: &str) {
+pub(crate) fn show_preset(ui: &AppWindow, page: &str, state: &str) {
     crate::state::with(|st| assert!(crate::dev::apply_preset(ui, st, page, state), "no preset {page}:{state}"));
     pass(20);
 }
 
-fn pass(ms: u64) {
+pub(crate) fn pass(ms: u64) {
     i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(ms));
 }
 
-fn key(ui: &AppWindow, text: &str) {
+pub(crate) fn key(ui: &AppWindow, text: &str) {
     ui.window().dispatch_event(WindowEvent::KeyPressed { text: text.into() });
     ui.window().dispatch_event(WindowEvent::KeyReleased { text: text.into() });
 }
@@ -1277,7 +1366,7 @@ fn the_toast_says_how_much_was_copied_and_offers_the_prompt_when_it_was_not() {
         (e.size().height, e.absolute_position().y + e.size().height, ui.window().size().to_logical(ui.window().scale_factor()).height)
     };
     let (high, bottom, window) = shape();
-    assert!(high > 60.0 && high < 200.0 && bottom <= window && bottom > window - 40.0, "{high} px high, down to {bottom} of {window}");
+    assert!(high > 60.0 && high < 200.0 && bottom <= window - 26.0 && bottom > window - 66.0, "{high} px high, down to {bottom} of {window}");
     // The limit left some out: it says so, and stays until it is dismissed.
     let t = say(9, 12);
     assert!(t.len() == 1 && t[0].severity == "caution" && t[0].title.contains("9 of 12") && t[0].message.contains("32,000"), "{t:?}");
@@ -1335,11 +1424,12 @@ fn the_plan_opens_a_task_and_activity_says_what_state_it_is_in() {
     ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
     show_preset(&ui, "plan", "normal");
     let g = ui.global::<crate::PlanState>();
-    let line = g.get_tasks().lines.iter().find(|l| !l.group).unwrap();
+    let line = g.get_rows().iter().find(|r| r.kind == 1).unwrap();
     labelled(&ui, AccessibleRole::ListItem, &line.spoken).invoke_accessible_default_action();
-    assert!(rx.try_iter().any(|m| matches!(m.cmd, Cmd::Page(PageMsg::Plan(Plan::Open(id))) if *id == *line.key)));
+    let sent: Vec<_> = rx.try_iter().filter_map(|m| if let Cmd::Page(PageMsg::Plan(m)) = m.cmd { Some(m) } else { None }).collect();
+    assert!(matches!(&sent[..], [Plan::In(g), Plan::OpenLink(to)] if *g == "phase:1" && *to == *line.go && to.starts_with("hv:task/")));
     show_preset(&ui, "plan", "task");
-    assert!(shown(&ui, AccessibleRole::Groupbox, "TASK-01"));
+    assert!(shown(&ui, AccessibleRole::Groupbox, &unbroken("TASK-01")));
     assert!(g.get_detail_blocks().row_count() > 3, "the task file is not shown");
 
     let button = |label: &str| shown(&ui, AccessibleRole::Button, label);
@@ -1522,7 +1612,7 @@ pub(crate) fn wait() {
     i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(50));
 }
 
-fn strip(ui: &AppWindow, tabs: Vec<Tab>, active: u64) {
+pub(crate) fn strip(ui: &AppWindow, tabs: Vec<Tab>, active: u64) {
     crate::app::handle(ui, Out::Tabs { tabs, active: Some(TabId(active)) });
     wait();
 }
@@ -1881,7 +1971,7 @@ fn restarting_loses_nothing_and_a_program_that_does_not_start_keeps_the_window()
 fn a_page_title_stands_at_the_same_place_on_every_page() {
     let (_sb, ui, _rx) = window();
     for w in [480.0, 1024.0, 1700.0] {
-        ui.window().set_size(slint::LogicalSize::new(w, 900.0));
+        ui.window().set_size(slint::LogicalSize::new(w, 1100.0));
         let mut at = Vec::new();
         for (page, title) in [("harness", "Harness"), ("maps", "Maps"), ("operations", "Operations"), ("skills", "Skills"), ("settings", "Settings"), ("about", "About"), ("compare", "Compare"), ("tools", "Tools")] {
             crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, page, "normal")));
@@ -2071,7 +2161,6 @@ fn column_widths(ui: &AppWindow) -> Vec<f32> {
 fn the_main_column_of_every_table_takes_all_the_room_that_is_left() {
     let (_sb, ui, _rx) = window();
     for (page, state, columns, main) in [
-        ("plan", "normal", 6, 1),
         ("plan", "board", 4, 1),
         ("assess", "findings", 5, 1),
         ("assess", "compare", 3, 1),
@@ -2108,22 +2197,22 @@ fn a_long_value_on_another_page_takes_nothing_from_the_titles_here() {
     use hv_core::table::{view, Query, Row};
     let (_sb, ui, _rx) = window();
     ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
-    show_preset(&ui, "plan", "normal");
+    show_preset(&ui, "assess", "findings");
     let table = crate::table::Table::default();
     let widths = |status_here: &str, status_later: &str| {
         let row = |i: usize| Row {
             key: format!("T-{i}"),
-            cells: [format!("T-{i:02}"), "a title that is a paragraph ".repeat(20), if i == 55 { status_later } else { status_here }.into(), "dev".into(), "1".into(), "P1".into()].into(),
+            cells: [format!("T-{i:02}"), "a title that is a paragraph ".repeat(20), if i == 55 { status_later } else { status_here }.into(), "dev".into(), "here".into()].into(),
             rank: i as i64,
             ..Row::default()
         };
         let v = view(&(0..60).map(row).collect::<Vec<_>>(), &Query::default(), 50);
-        ui.global::<crate::PlanState>().set_tasks(table.data(&v, &[], 1));
+        ui.global::<crate::AssessState>().set_findings(table.data(&v, &[], 1));
         pass(20);
         column_widths(&ui)
     };
     let short = widths("Active", "Active");
-    assert_eq!(short.len(), 6);
+    assert_eq!(short.len(), 5);
     assert_eq!(widths("Active", "Done, and the task file says it is Active"), short);
     // On this page it is shown whole, and the title gives the room.
     let long = widths("Done, and the task file says it is Active", "Active");
@@ -2136,7 +2225,7 @@ fn a_long_value_on_another_page_takes_nothing_from_the_titles_here() {
 fn a_narrow_table_gives_the_main_column_a_line_of_its_own() {
     let (_sb, ui, _rx) = window();
     let place = |e: &ElementHandle| (e.absolute_position().x, e.absolute_position().y, e.size().width);
-    for (page, state, main, under) in [("plan", "normal", 1, 2), ("assess", "findings", 1, 1), ("compare", "normal", 0, 2), ("operations", "normal", 0, 1), ("tools", "normal", 0, 3)] {
+    for (page, state, main, under) in [("assess", "findings", 1, 1), ("compare", "normal", 0, 2), ("operations", "normal", 0, 1), ("tools", "normal", 0, 3)] {
         let at = |width: f32| {
             ui.window().set_size(slint::LogicalSize::new(width, 2400.0));
             show_preset(&ui, page, state);
@@ -2240,4 +2329,295 @@ fn a_path_the_maps_page_has_no_room_for_is_whole_in_its_tooltip() {
     let long = format!("src/{}end.rs", "a-folder/".repeat(20));
     assert_eq!(hover(&long), long);
     assert_eq!(hover("src/a.rs"), "", "a path in full needs no tooltip");
+}
+
+fn plan_msgs(rx: &Receiver<Mail>) -> Vec<hv_core::view::plan::Msg> {
+    rx.try_iter().filter_map(|m| if let Cmd::Page(PageMsg::Plan(m)) = m.cmd { Some(m) } else { None }).collect()
+}
+
+/// Of a plan of thousands of rows only those on screen are built, and one far down comes into view.
+#[test]
+fn the_tree_of_the_plan_builds_only_the_rows_in_view() {
+    let (_sb, ui, _rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    show_preset(&ui, "plan", "open");
+    let Some(Built::Plan(mut v)) = hv_core::view::preset("plan", "open").unwrap().into_iter().find(|v| matches!(v, Built::Plan(_))) else { panic!() };
+    v.tree.rows = v.tree.rows.iter().cycle().take(3000).cloned().enumerate().map(|(i, r)| hv_core::view::plan::tree::Row { name: format!("row {i}"), ..r }).collect();
+    let show = |at| {
+        let v = hv_core::view::plan::View { at, ..v.clone() };
+        crate::state::with(|st| pages::plan::apply(&ui, st, v));
+        (0..4).for_each(|_| pass(20));
+        ElementHandle::find_by_element_type_name(&ui, "PlanLine").filter_map(|e| e.accessible_label()).collect::<Vec<_>>()
+    };
+    let rows = show(None);
+    assert!(rows.len() > 5 && rows.len() < 60, "{} rows are built", rows.len());
+    assert!(show(Some(2500)).iter().any(|l| l.contains("row 2500")), "the chosen row is not in view");
+}
+
+/// A long title takes more lines and is never cut, and the row grows with it.
+#[test]
+fn a_long_title_of_the_plan_takes_the_lines_it_needs() {
+    let (_sb, ui, _rx) = window();
+    show_preset(&ui, "plan", "open");
+    let Some(Built::Plan(mut v)) = hv_core::view::preset("plan", "open").unwrap().into_iter().find(|v| matches!(v, Built::Plan(_))) else { panic!() };
+    v.tree.rows.iter_mut().for_each(|r| r.title = "paging to exhaustion, retry with a fallback ".repeat(8));
+    crate::state::with(|st| pages::plan::apply(&ui, st, v.clone()));
+    for width in [1440.0, 1024.0, 375.0] {
+        ui.window().set_size(slint::LogicalSize::new(width, 900.0));
+        (0..4).for_each(|_| pass(20));
+        let rows = ElementHandle::find_by_element_type_name(&ui, "PlanLine").collect::<Vec<_>>();
+        assert!(rows.iter().all(|r| r.size().height >= 50.0), "at {width}: {:?}", rows.iter().map(|r| r.size().height).collect::<Vec<_>>());
+        let mut ends = rows.iter().map(|r| (r.absolute_position().y, r.size().height)).collect::<Vec<_>>();
+        ends.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert!(ends.windows(2).all(|w| (w[0].0 + w[0].1 - w[1].0).abs() < 1.0), "at {width} the rows stand on each other");
+    }
+    // The chosen row stays in view when the rows grow with less width.
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    v.tree.rows = v.tree.rows.iter().cycle().take(60).cloned().enumerate().map(|(i, r)| hv_core::view::plan::tree::Row { name: format!("row {i}."), ..r }).collect();
+    v.at = Some(40);
+    crate::state::with(|st| pages::plan::apply(&ui, st, v));
+    for width in [1440.0, 1000.0, 700.0] {
+        ui.window().set_size(slint::LogicalSize::new(width, 900.0));
+        (0..4).for_each(|_| pass(20));
+        let row = ElementHandle::find_by_element_type_name(&ui, "PlanLine").find(|e| e.accessible_label().is_some_and(|l| l.contains("row 40.")));
+        let (y, h) = row.map(|e| (e.absolute_position().y, e.size().height)).unwrap_or((-1.0, 0.0));
+        assert!(y > 100.0 && y + h <= 900.0, "at {width} the chosen row is at {y}, {h} high");
+    }
+}
+
+/// The title has the room; with less of it the phase, the priority and the owner go, and in a narrow
+/// window a row has two lines. The id and the status are there at every width.
+#[test]
+fn a_row_of_the_plan_gives_up_its_lesser_columns_first() {
+    let (_sb, ui, _rx) = window();
+    let headings = |width: f32| {
+        ui.window().set_size(slint::LogicalSize::new(width, 900.0));
+        show_preset(&ui, "plan", "no-phases");
+        pass(20);
+        ElementHandle::find_by_element_type_name(&ui, "ColumnHeader").filter(|e| e.size().width > 1.0 && e.size().height > 1.0).filter_map(|e| e.accessible_label()).map(|l| l.to_string()).collect::<Vec<_>>()
+    };
+    assert_eq!(headings(1440.0), ["Task", "Title", "Status", "Owner", "Priority", "Phase"]);
+    let row = |ui: &AppWindow| ElementHandle::find_by_element_type_name(ui, "PlanLine").next().unwrap().size().height;
+    let wide = row(&ui);
+    let few = headings(840.0);
+    assert_eq!(few[..3], ["Task", "Title", "Status"]);
+    assert!(headings(375.0).is_empty() && row(&ui) > wide + 10.0);
+}
+
+#[test]
+fn the_tree_of_the_plan_works_from_the_keyboard() {
+    use hv_core::view::plan::{tree::Col, Msg as Plan};
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    show_preset(&ui, "plan", "normal");
+    labelled(&ui, AccessibleRole::Button, "Title").invoke_accessible_default_action();
+    labelled(&ui, AccessibleRole::Button, "Expand all").invoke_accessible_default_action();
+    assert!(matches!(&plan_msgs(&rx)[..], [Plan::Sort(Col::Title), Plan::FoldAll(true)]));
+    let first = ElementHandle::find_by_element_type_name(&ui, "PlanLine").next().unwrap();
+    let at = slint::LogicalPosition::new(first.absolute_position().x + 200.0, middle(&first));
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position: at });
+    for e in [WindowEvent::PointerPressed { position: at, button: slint::platform::PointerEventButton::Left }, WindowEvent::PointerReleased { position: at, button: slint::platform::PointerEventButton::Left }] {
+        ui.window().dispatch_event(e);
+    }
+    // A click on a group closes it; the keyboard is there then.
+    assert!(matches!(&plan_msgs(&rx)[..], [Plan::Fold(k, false)] if k == "phase:1"));
+    press(&ui, Key::LeftArrow);
+    assert!(matches!(&plan_msgs(&rx)[..], [Plan::Fold(k, false)] if k == "phase:1"));
+    press(&ui, Key::DownArrow);
+    press(&ui, Key::RightArrow);
+    assert!(matches!(&plan_msgs(&rx)[..], [Plan::Fold(k, true)] if k == "task:TASK-01"));
+    key(&ui, "\n");
+    assert!(matches!(&plan_msgs(&rx)[..], [Plan::In(_), Plan::OpenLink(to)] if to.starts_with("hv:task/")));
+    press(&ui, Key::Menu);
+    pass(20);
+    assert_eq!(asked(&rx).into_iter().map(|a| a.0).collect::<Vec<_>>(), [Target::Task("task:TASK-01".into())]);
+}
+
+/// What a fact names is a chip: a click goes there, a right click has the menu of it, and one that is
+/// not in the harness is no button. In the head of a file as in the facts of a node.
+#[test]
+fn a_chip_of_the_facts_leads_to_what_it_names() {
+    for head in [false, true] {
+        a_chip_leads(head);
+    }
+}
+
+fn a_chip_leads(head: bool) {
+    use hv_core::view::facts::{Chip, Fact, Said};
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    show_preset(&ui, "detail", "normal");
+    let gone = Chip { missing: "not here".into(), ..Chip::text("gone") };
+    let facts = [Fact::new("skills", Said::Chips(vec![Chip::node("pdf", "skill:pdf", "skill"), gone]))];
+    let rows = slint::ModelRc::new(slint::VecModel::from(pages::detail::fact_rows(&facts)));
+    let d = ui.global::<crate::DetailState>();
+    let (facts, rows) = if head { (Default::default(), rows) } else { (rows, Default::default()) };
+    d.set_facts(facts);
+    d.set_head(rows);
+    pass(20);
+    assert_eq!(shown(&ui, AccessibleRole::Groupbox, "Front matter"), head);
+    assert!(shown(&ui, AccessibleRole::Button, "pdf") && !shown(&ui, AccessibleRole::Button, "gone") && shown(&ui, AccessibleRole::Text, "gone"));
+    let chip = labelled(&ui, AccessibleRole::Button, "pdf");
+    rx.try_iter().count();
+    chip.invoke_accessible_default_action();
+    assert_eq!(ui.global::<crate::Selection>().get_node(), "skill:pdf");
+    let position = slint::LogicalPosition::new(chip.absolute_position().x + 10.0, middle(&chip));
+    let button = slint::platform::PointerEventButton::Right;
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position });
+    ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
+    ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+    assert_eq!(asked(&rx).into_iter().map(|a| a.0).collect::<Vec<_>>(), [Target::Node("skill:pdf".into())]);
+}
+
+/// The links of the app in the plan as written and in the preview are clicked as text, and tell the
+/// page where they lead.
+#[test]
+fn a_link_in_a_text_of_the_plan_goes_where_it_says() {
+    use hv_core::view::plan::Msg;
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 1600.0));
+    show_preset(&ui, "plan", "written");
+    let g = ui.global::<crate::PlanState>();
+    let written: Vec<crate::MdBlock> = slint::Model::iter(&g.get_blocks()).collect();
+    let clicked = |place: &str| {
+        let body = ElementHandle::find_by_element_type_name(&ui, "FileBody").next().expect("no text");
+        let (p, s) = (body.absolute_position(), body.size());
+        rx.try_iter().count();
+        for y in (0..(s.height as i32).min(1500 - p.y as i32)).step_by(10) {
+            for x in (4..s.width as i32).step_by(12) {
+                let position = slint::LogicalPosition::new(p.x + x as f32, p.y + y as f32);
+                let button = slint::platform::PointerEventButton::Left;
+                ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
+                ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+                if plan_msgs(&rx).iter().any(|m| matches!(m, Msg::OpenLink(l) if l.starts_with("hv:"))) {
+                    return;
+                }
+            }
+        }
+        panic!("no link in {place}");
+    };
+    clicked("the plan as written");
+    show_preset(&ui, "plan", "task");
+    // The file of the task in the fixture names nothing.
+    g.set_detail_blocks(slint::ModelRc::new(slint::VecModel::from(written)));
+    pass(20);
+    clicked("the preview");
+}
+
+/// The head of a file loses nothing on the way to the window: an empty value says so, and a comment
+/// and a nested block are there.
+#[test]
+fn the_head_of_a_file_is_shown_whole() {
+    let (_sb, ui, _rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 1600.0));
+    show_preset(&ui, "detail", "normal");
+    let g = hv_core::model::Graph::default();
+    let facts: Vec<_> = hv_core::frontmatter::fields("model: opus # the large one\nnone: []\nblank:\n# a remark\nhooks:\n  Stop: x\n").iter().map(|f| hv_core::view::facts::of_field(&g, "", f)).collect();
+    ui.global::<crate::DetailState>().set_head(slint::ModelRc::new(slint::VecModel::from(pages::detail::fact_rows(&facts))));
+    pass(20);
+    for text in ["opus", "the large one", "empty list", "empty", "a remark"] {
+        assert!(shown(&ui, AccessibleRole::Text, text), "{text}");
+    }
+    let blocks: Vec<_> = ElementHandle::find_by_element_type_name(&ui, "CodeView").filter_map(|e| e.accessible_label()).collect();
+    assert!(blocks.iter().any(|l| l == "Hooks"), "{blocks:?}");
+}
+
+/// The window with the real worker behind it, as app.rs starts it, on the Harness page of the
+/// fixture. The worker's answers come through the returned channel when nothing waits for them.
+fn window_with_worker() -> (hv_core::testkit::Sandbox, AppWindow, crate::worker::Worker, Receiver<Out>) {
+    let sb = hv_core::testkit::Sandbox::new();
+    let root = sb.repo("fixture");
+    // Windows reports the first read of new directories as a change of them.
+    hv_core::snapshot::SnapshotService::open(&root).unwrap();
+    backend();
+    let ui = AppWindow::new().unwrap();
+    let answers = std::sync::Arc::new(crate::viewport::Answers::default());
+    crate::viewport::answers(Some(answers.clone()));
+    // The counts below must not depend on how fast this machine is.
+    crate::viewport::patience(std::time::Duration::from_secs(20));
+    let (otx, orx) = channel();
+    let worker = crate::worker::Worker::spawn(hv_core::config::Config::default(), true, move |out| {
+        if let Some(out) = answers.offer(out) {
+            let _ = otx.send(out);
+        }
+    });
+    let ctx = Ctx { tx: worker.tx.clone() };
+    pages::wire(&ui, &ctx);
+    crate::app::wire_shell(&ui, &ctx, true);
+    ui.window().set_size(slint::LogicalSize::new(1280.0, 800.0));
+    ui.show().unwrap();
+    ui.global::<crate::Nav>().set_page(PageId::Harness.index());
+    ctx.send(Cmd::SetPage(PageId::Harness));
+    ctx.send(Cmd::Open(root));
+    (sb, ui, worker, orx)
+}
+
+/// Where every node of the graph is drawn, and how large.
+fn picture(ui: &AppWindow) -> Vec<(String, [i32; 4])> {
+    let mut nodes: Vec<_> = ElementHandle::find_by_element_type_name(ui, "GraphNode")
+        .map(|e| {
+            let (p, s) = (e.absolute_position(), e.size());
+            (e.accessible_label().unwrap_or_default().to_string(), [p.x, p.y, s.width, s.height].map(|v| (v * 10.0).round() as i32))
+        })
+        .collect();
+    nodes.sort();
+    nodes
+}
+
+/// Maximising and restoring (ADR 0016): the worker is asked once, its one answer is on screen
+/// before the first frame at the new size, and nothing moves after that. A second
+/// question means a second picture, which is the jump a person sees.
+#[test]
+fn a_change_of_size_asks_the_worker_once_and_draws_one_picture() {
+    let (_sb, ui, _worker, orx) = window_with_worker();
+    let g = ui.global::<crate::HarnessState>();
+    // What the worker sends when nothing waits for it, and time for the window to take it in.
+    let settle = |ms: u64| {
+        let end = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+        while std::time::Instant::now() < end {
+            for out in orx.try_iter() {
+                crate::app::handle(&ui, out);
+            }
+            pass(20);
+            let _ = picture(&ui);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    };
+    let start = std::time::Instant::now();
+    while !(g.get_status() == 2 && !picture(&ui).is_empty()) {
+        assert!(start.elapsed().as_secs() < 30, "the fixture's graph never came");
+        settle(50);
+    }
+    settle(400);
+    assert!(!g.get_quiet(), "every line is drawn until the user chooses otherwise");
+    let mut seen = Vec::new();
+    for (w, h) in [(2048.0, 1113.0), (1280.0, 800.0), (2048.0, 1113.0), (1280.0, 800.0)] {
+        let before = picture(&ui);
+        crate::dev::VIEWPORTS.set(0);
+        crate::dev::APPLIED.set(0);
+        ui.window().set_size(slint::LogicalSize::new(w, h));
+        // What runs before the first frame at the new size, and nothing else.
+        pass(1);
+        let first = picture(&ui);
+        assert_ne!(first, before, "{w}x{h}: the graph did not follow the window");
+        assert_eq!((crate::dev::VIEWPORTS.get(), crate::dev::APPLIED.get()), (1, 1), "{w}x{h}: questions to the worker and answers shown before the first frame");
+        settle(300);
+        assert_eq!(picture(&ui), first, "{w}x{h}: the picture moved after its first frame");
+        assert_eq!((crate::dev::VIEWPORTS.get(), crate::dev::APPLIED.get()), (1, 1), "{w}x{h}: questions to the worker and answers shown in all");
+        seen.push(first);
+    }
+    assert_eq!((&seen[0], &seen[1]), (&seen[2], &seen[3]), "the same size gives the same picture");
+    crate::viewport::answers(None);
+}
+
+/// The lines of the graph have no animation of their own (ADR 0016): one on every line starts with
+/// every new set of lines from the worker, and the GPU renderer then draws the whole window for
+/// each of its steps, with nothing moving. The pulse of a trace is one property of the canvas.
+#[test]
+fn the_lines_of_the_graph_carry_no_animation_of_their_own() {
+    let canvas = include_str!("../ui/graph/canvas.slint");
+    let lines = canvas.split_once("for e in root.edges: Path {").expect("the lines of the canvas").1;
+    let lines = &lines[..lines.find("\n            }").expect("the end of a line")];
+    assert!(!lines.contains("animate"), "a line of the graph animates:\n{lines}");
+    assert!(canvas.contains("animate lit {"), "the pulse of a trace has no animation left");
 }

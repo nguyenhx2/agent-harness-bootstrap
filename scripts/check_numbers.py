@@ -359,8 +359,8 @@ CHECKS = [
     ("path-scoped rules",     rf"{NUM} (?:of \d+ (?:rules are )?)?path-scoped", "scoped_rules"),
     # The roster range behind "tailored, not comprehensive". Both ends are checked, because a
     # claim that the build is smaller than the catalogue is only worth making if it is true.
-    ("roster range low",      r"\b(\d+) to \d+ of (?:the |them|its )?\d* ?seats?\b", "roster_min"),
-    ("roster range high",     r"\b\d+ to (\d+) of (?:the |them|its )?\d* ?seats?\b", "roster_max"),
+    ("roster range low",      r"\b(\d+) to \d+ of (?:the |them|its )?\d* ?(?:seat|agent)s?\b", "roster_min"),
+    ("roster range high",     r"\b\d+ to (\d+) of (?:the |them|its )?\d* ?(?:seat|agent)s?\b", "roster_max"),
     # spec-builder's selective set. The optional half is the one that drifted - the README said
     # eight while FLOWS, the outline and the deck in three languages all said nine - but both
     # halves are checked, because a claim about a "core" is only worth making if the core is real.
@@ -427,7 +427,7 @@ JA_COUNT_CHECKS = [
     ("agent count (ja, seats)", r"エージェント (\d{1,3}) 体(?!のうち)", "agents"),
     ("rule count (ja)",         _JA_NUM + r"ルール", "rules"),
     # The roster range in Japanese: "18体のうち3〜17体". The English range pattern needs "to" and
-    # "seats", so the Japanese figure (tailored-build.ja.svg) was never read at all.
+    # "seats", so a Japanese figure that carried one was never read at all.
     ("roster total (ja)",       r"(\d+) ?体のうち", "agents"),
     ("roster range low (ja)",   r"体のうち ?(\d+)(?:〜|~|から)\d+ ?体", "roster_min"),
     ("roster range high (ja)",  r"体のうち ?\d+(?:〜|~|から)(\d+) ?体", "roster_max"),
@@ -473,8 +473,8 @@ MEDIA_CHECKS = [
     ("media agent count",   r"(\d+) agents\b", "agents"),
     # The deck and the figures quote the roster range too, so it is policed on both paths:
     # the markdown walk covers the READMEs, this covers the deck and docs/assets/*.svg.
-    ("media roster low",    r"\b(\d+) to \d+ of (?:the |them|its )?\d* ?seats?\b", "roster_min"),
-    ("media roster high",   r"\b\d+ to (\d+) of (?:the |them|its )?\d* ?seats?\b", "roster_max"),
+    ("media roster low",    r"\b(\d+) to \d+ of (?:the |them|its )?\d* ?(?:seat|agent)s?\b", "roster_min"),
+    ("media roster high",   r"\b\d+ to (\d+) of (?:the |them|its )?\d* ?(?:seat|agent)s?\b", "roster_max"),
     # The deck states the spec set in all three languages. Vietnamese and Japanese need their own
     # patterns: neither phrases it with the word "optional", and the figure drifted in all three
     # at once precisely because nothing was reading any of them.
@@ -613,10 +613,10 @@ def self_test(c: dict[str, int]) -> list[str]:
         "payload total":          "fires {eval_cases} payloads at a real generated harness",
         "baseline block count":   "counts only the {bench_block} must-block payloads",
         "eval cases per flavor":  "the eval's full {eval_cases} cases per flavor include",
-        "roster range low":      "installs {roster_min} to {roster_max} of the 16 seats",
-        "roster range high":     "installs {roster_min} to {roster_max} of the 16 seats",
-        "media roster low":      "{roster_min} to {roster_max} of the 16 seats",
-        "media roster high":     "{roster_min} to {roster_max} of the 16 seats",
+        "roster range low":      "installs {roster_min} to {roster_max} of the 16 agents",
+        "roster range high":     "installs {roster_min} to {roster_max} of the 16 agents",
+        "media roster low":      "{roster_min} to {roster_max} of the 16 agents",
+        "media roster high":     "{roster_min} to {roster_max} of the 16 agents",
         "spec optional":         "{spec_core} core sections, up to {spec_optional} optional",
         "spec core":             "{spec_core} core sections, up to {spec_optional} optional",
         "media spec optional":      "({spec_core} core sections, up to {spec_optional} optional)",
@@ -974,7 +974,7 @@ def main() -> int:
                   if not (historical and (c[0].startswith("captured")
                                           or c[0] == "path-scoped rules"))]
         active = (checks
-                  # The roster range ("1 to 17 of the 18 seats") names what it counts, so every
+                  # The roster range ("1 to 17 of the 18 agents") names what it counts, so every
                   # current document answers for it: the wiki said it for releases, unread.
                   + (COUNT_CHECKS if rel in COUNT_FILES else [] if historical else
                      [k for k in COUNT_CHECKS if k[0].startswith("roster")])

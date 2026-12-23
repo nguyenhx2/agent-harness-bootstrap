@@ -9,7 +9,8 @@ import { LineEdit } from "std-widgets.slint";
 import { Theme } from "../common/theme.slint";
 import { MetaDialog, DialogBody, DialogPinned } from "../common/dialog.slint";
 import { Btn } from "../common/button.slint";
-import { FormField, Disclosure, CodeBlock } from "../common/form.slint";
+import { FormField, Disclosure, TextArea } from "../common/form.slint";
+import { CodeView } from "../parts/code.slint";
 import { InfoBar } from "../common/infobar.slint";
 import { Picker, Segmented } from "../common/picker.slint";
 import { TablePane } from "../common/tablepane.slint";
@@ -26,12 +27,15 @@ component EntryList inherits TablePane {
         ? [{ title: @tr("Tool"), gives: true }, { title: @tr("What it does"), gives: true, hide-below: 560px }, { title: @tr("From") }]
         : [{ title: @tr("Model"), gives: true }, { title: @tr("Id"), gives: true, hide-below: 480px }, { title: @tr("From") }];
     opens: true;
+    tells: root.tool ? 1 : -1;
     open-key: EditorState.ref-picked ? EditorState.ref-id : "";
     ask(what, value) => { EditorState.ref-ask(what, value); }
     open(k) => { EditorState.ref-pick(k); }
 }
 
 component EntryForm inherits VerticalLayout {
+    // The width it has.
+    in property <length> room;
     property <bool> tool: EditorState.ref-kind == "tool";
     property <bool> removes: EditorState.ref-op == "delete";
     alignment: start;
@@ -63,9 +67,11 @@ component EntryForm inherits VerticalLayout {
         }
     }
     if root.removes: InfoBar {
+        // Half a dialog is narrow whatever the window is.
+        stacked: true;
         severity: "caution";
         title: @tr("Remove {}?", EditorState.ref-heading);
-        message: @tr("The pickers of this folder no longer offer it. Seats that name it are not changed.");
+        message: @tr("The pickers of this folder no longer offer it. Agents that name it are not changed.");
         action-text: @tr("Keep it");
         action => { EditorState.ref-field("op", "upsert"); }
     }
@@ -89,9 +95,12 @@ component EntryForm inherits VerticalLayout {
     }
     if !root.removes: FormField {
         label: root.tool ? @tr("What it does") : @tr("Note");
-        LineEdit {
+        TextArea {
             text <=> EditorState.ref-note;
-            accessible-label: root.tool ? @tr("What it does") : @tr("Note");
+            one-line: true;
+            room: root.room;
+            least: Theme.control-height;
+            label: root.tool ? @tr("What it does") : @tr("Note");
             edited(t) => { EditorState.ref-field("note", t); }
         }
     }
@@ -110,7 +119,7 @@ component EntryForm inherits VerticalLayout {
     if !root.removes && EditorState.ref-picked: HorizontalLayout {
         alignment: start;
         Btn {
-            danger: true;
+            tone: "remove";
             text: @tr("Remove...");
             clicked => { EditorState.ref-field("op", "delete"); }
         }
@@ -168,6 +177,7 @@ export component ReferenceDialog inherits MetaDialog {
                 }
             }
             EntryForm {
+                room: (root.content-w - Theme.space-5) / 2;
                 horizontal-stretch: 1;
                 min-width: 0px;
                 preferred-width: 0px;
@@ -182,8 +192,11 @@ export component ReferenceDialog inherits MetaDialog {
                 height: 100%;
             }
         }
-        if !root.beside: EntryForm { vertical-stretch: 0; }
-        if EditorState.ref-change != "" && root.json: CodeBlock { text: EditorState.ref-change; }
+        if !root.beside: EntryForm { room: root.content-w; vertical-stretch: 0; }
+        if EditorState.ref-change.length > 0 && root.json: CodeView {
+            doc: EditorState.ref-change;
+            label: @tr("Changes");
+        }
     }
     DialogPinned {
         if EditorState.ref-saved != "": InfoBar {
@@ -210,6 +223,6 @@ export component ReferenceDialog inherits MetaDialog {
     }
     EditorButtons {
         save-text: root.removes ? @tr("Remove") : @tr("Save");
-        danger: root.removes;
+        tone: root.removes ? "remove" : "";
     }
 }

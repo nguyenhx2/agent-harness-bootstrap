@@ -176,3 +176,14 @@ export component ToolTrademarks inherits Text {
     color: Theme.muted-text;
     wrap: word-wrap;
 }
+
+// Slint's own badge, unchanged and small. The app uses Slint under the GPL (ADR 0001), which asks for
+// the licence and the notices but for no badge and no size; 48 px is where its words can still be read.
+// Each theme has the one whose plate is close to its ground: white on light, near black on dark.
+export component SlintBadge inherits Image {
+    height: 48px;
+    width: self.height * 212 / 97;
+    source: Theme.dark ? @image-url("../logos/MadeWithSlint-logo-light.svg") : @image-url("../logos/MadeWithSlint-logo-dark.svg");
+    accessible-role: image;
+    accessible-label: "#MadeWithSlint";
+}

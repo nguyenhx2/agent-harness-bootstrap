@@ -1,0 +1,610 @@
+// The tasks of the plan as a tree (ADR 0018). The rows come flat and in order from
+// hv_core::view::plan::tree, only those that are open, so a ListView builds just the ones on
+// screen. The headings sort the tasks of each group. A column is as wide as its longest text; the
+// title has what is left, and takes more lines rather than being cut. With little room the phase, the priority and the owner go, in
+// this order, and in a narrow list a row has two lines: what it is, and its title under it. The
+// preview has all of it.
+
+import { ListView, Palette } from "std-widgets.slint";
+import { ScrollThumb } from "../common/scroll.slint";
+import { Theme, InputMode } from "../common/theme.slint";
+import { Icon } from "../common/icon.slint";
+import { TipHost, TipTrigger } from "../common/tip.slint";
+import { Menus } from "../common/menu.slint";
+import { ColumnHeader } from "../common/table.slint";
+
+export struct PlanRow {
+    // 0 a group, 1 a task, 2 what the task above waits for, 3 what waits for it.
+    kind: int,
+    depth: int,
+    // What opens and closes it.
+    key: string,
+    // The link a click follows, "" for none.
+    go: string,
+    // The key of the group it stands in.
+    group: string,
+    name: string,
+    title: string,
+    // All of it in words: for the tooltip, and for a screen reader.
+    tip: string,
+    spoken: string,
+    status: string,
+    status-label: string,
+    owner: string,
+    priority: string,
+    phase: string,
+    done: int,
+    total: int,
+    // Something is wrong with what it waits for; something else is to be noted.
+    problem: bool,
+    noted: bool,
+    can-open: bool,
+    expanded: bool,
+    selected: bool,
+    parent: int,
+    menu-kind: string,
+    menu-key: string,
+}
+
+// The longest text of each column.
+export struct PlanWidest {
+    id: string,
+    status: string,
+    owner: string,
+    priority: string,
+    phase: string,
+}
+
+// The dot of a task state; the word always stands beside it.
+export component StateDot inherits Rectangle {
+    in property <string> status;
+    width: 10px;
+    height: 10px;
+    border-radius: self.height / 2;
+    background: root.status == "Planned" ? transparent : Theme.board-color(root.status);
+    border-width: root.status == "Planned" ? 1.5px : 0px;
+    border-color: Theme.neutral;
+}
+
+component Cell inherits Text {
+    vertical-alignment: center;
+    overflow: elide;
+    accessible-role: none;
+}
+
+// Text that takes the lines it needs, the first one level with the cells beside it.
+component Wrapped inherits VerticalLayout {
+    in property <string> text;
+    in property <color> color: Palette.foreground;
+    in property <length> pad;
+    padding-top: root.pad;
+    padding-bottom: root.pad;
+    alignment: start;
+    min-width: 0px;
+    Text {
+        text: root.text;
+        color: root.color;
+        wrap: word-wrap;
+        min-width: 0px;
+        accessible-role: none;
+    }
+}
+
+component Quiet inherits Cell {
+    font-size: Theme.text-caption;
+    color: Theme.muted-text;
+}
+
+// As ColumnHeader draws its text.
+component HeadText inherits Text {
+    font-size: Theme.text-caption;
+    font-weight: Theme.weight-strong;
+}
+
+component Mark inherits Icon {
+    in property <bool> problem;
+    source: problem ? @image-url("../icons/exclamation-triangle.svg") : @image-url("../icons/information-circle.svg");
+    tint: problem ? Theme.caution : Theme.muted-text;
+}
+
+component Progress inherits HorizontalLayout {
+    in property <int> done;
+    in property <int> total;
+    in property <bool> bar;
+    spacing: Theme.space-2;
+    horizontal-stretch: 0;
+    if root.bar && root.total > 0: Rectangle {
+        cross-axis-self-alignment: center;
+        width: 64px;
+        height: 4px;
+        border-radius: self.height / 2;
+        background: Theme.stroke;
+        Rectangle {
+            x: 0;
+            width: parent.width * root.done / max(1, root.total);
+            border-radius: parent.border-radius;
+            background: Theme.board-done;
+        }
+    }
+    Text {
+        text: root.total == 0 ? @tr("No tasks") : @tr("{0} of {1} done", root.done, root.total);
+        font-size: Theme.text-caption;
+        color: Theme.muted-text;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}
+
+component PlanLine inherits Rectangle {
+    in property <PlanRow> line;
+    in property <length> indent;
+    in property <length> id-w;
+    in property <length> status-w;
+    in property <length> owner-w;
+    in property <length> priority-w;
+    in property <length> phase-w;
+    in property <bool> two-lines;
+    // Above and below the text of a row of one line.
+    in property <length> pad;
+    in property <bool> cursor;
+    height: max(root.two-lines ? Theme.row-height + Theme.space-5 : Theme.row-height, body.preferred-height);
+    callback clicked();
+    callback toggled();
+    callback menu(length, length);
+
+    property <bool> group: line.kind == 0;
+    property <bool> dep: line.kind >= 2;
+    property <string> relation: line.kind == 2 ? @tr("Waits for") : @tr("Needed by");
+    property <bool> cut;
+    border-radius: Theme.radius-control;
+    background: line.selected ? Theme.selected-fill : touch.has-hover || fold-touch.has-hover ? Theme.subtle-hover : transparent;
+    accessible-role: list-item;
+    accessible-label: root.dep ? root.relation + " " + line.spoken : line.spoken;
+    accessible-description: line.tip;
+    accessible-expandable: line.can-open;
+    accessible-expanded: line.expanded;
+    accessible-item-selected: line.selected;
+    accessible-action-default => { root.clicked(); }
+    accessible-action-expand => { root.toggled(); }
+
+    if line.selected: Rectangle {
+        x: 0;
+        width: 3px;
+        height: 16px;
+        border-radius: self.width / 2;
+        background: Palette.accent-background;
+    }
+    touch := TouchArea {
+        mouse-cursor: line.go != "" || root.group ? pointer : default;
+        clicked => { root.clicked(); }
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.up) {
+                InputMode.keyboard = false;
+                TipHost.shown = false;
+                root.menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+    body := HorizontalLayout {
+        padding-left: Theme.space-2 + line.depth * root.indent;
+        // Clear of the scroll bar.
+        padding-right: root.two-lines ? Theme.space-4 : 0px;
+        spacing: 6px;
+        Rectangle {
+            width: 16px;
+            if line.can-open: Icon {
+                y: ((root.two-lines ? parent.height : Theme.row-height) - self.height) / 2;
+                width: 12px;
+                height: 12px;
+                source: line.expanded ? @image-url("../icons/chevron-down.svg") : @image-url("../icons/chevron-right.svg");
+                tint: Theme.muted-text;
+            }
+        }
+        if !root.two-lines && root.group: HorizontalLayout {
+            horizontal-stretch: 1;
+            padding-right: Theme.space-3;
+            spacing: Theme.space-3;
+            Cell {
+                cross-axis-self-alignment: start;
+                height: Theme.row-height;
+                text: line.name;
+                font-weight: Theme.weight-strong;
+                overflow: clip;
+                horizontal-stretch: 0;
+            }
+            Wrapped {
+                text: line.title;
+                color: Theme.muted-text;
+                pad: root.pad;
+                horizontal-stretch: 1;
+            }
+            if line.status-label != "": HorizontalLayout {
+                cross-axis-self-alignment: start;
+                height: Theme.row-height;
+                spacing: Theme.space-2;
+                horizontal-stretch: 0;
+                StateDot { cross-axis-self-alignment: center; status: line.status; }
+                Quiet { text: line.status-label; overflow: clip; }
+            }
+            Progress { cross-axis-self-alignment: start; height: Theme.row-height; bar: true; done: line.done; total: line.total; }
+        }
+        if !root.two-lines && !root.group: HorizontalLayout {
+            horizontal-stretch: 1;
+            spacing: 6px;
+            if !root.dep: Cell {
+                cross-axis-self-alignment: start;
+                height: Theme.row-height;
+                width: root.id-w;
+                text: line.name;
+            }
+            if root.dep: Quiet { cross-axis-self-alignment: start; height: Theme.row-height; text: root.relation; overflow: clip; horizontal-stretch: 0; }
+            if root.dep: Cell {
+                cross-axis-self-alignment: start;
+                height: Theme.row-height;
+                text: line.name;
+                color: line.go != "" ? Palette.accent-background : Palette.foreground;
+                horizontal-stretch: 0;
+                min-width: 0px;
+            }
+            if line.problem || line.noted: VerticalLayout {
+                cross-axis-self-alignment: start;
+                height: Theme.row-height;
+                alignment: center;
+                Mark { problem: line.problem; }
+            }
+            Wrapped {
+                text: line.title;
+                color: root.dep || line.status == "Superseded" || line.status == "Canceled" ? Theme.muted-text : Palette.foreground;
+                pad: root.pad;
+                horizontal-stretch: 1;
+            }
+        }
+        if !root.two-lines && !root.group: HorizontalLayout {
+            horizontal-stretch: 0;
+            HorizontalLayout {
+                cross-axis-self-alignment: start;
+                height: Theme.row-height;
+                width: root.status-w;
+                spacing: Theme.space-2;
+                alignment: start;
+                if line.status-label != "": StateDot { cross-axis-self-alignment: center; status: line.status; }
+                Cell { text: line.status-label; }
+            }
+            if root.owner-w > 0px: HorizontalLayout {
+                width: root.owner-w;
+                padding-right: Theme.space-4;
+                Wrapped { pad: root.pad; text: line.owner; }
+            }
+            if root.priority-w > 0px: Cell { cross-axis-self-alignment: start; height: Theme.row-height; width: root.priority-w; text: line.priority; }
+            if root.phase-w > 0px: Cell { cross-axis-self-alignment: start; height: Theme.row-height; width: root.phase-w; text: line.phase; }
+        }
+        if root.two-lines: VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            padding-top: 6px;
+            padding-bottom: 6px;
+            spacing: 2px;
+            HorizontalLayout {
+                spacing: 6px;
+                if root.dep: Quiet { text: root.relation; overflow: clip; horizontal-stretch: 0; }
+                Cell {
+                    text: line.name;
+                    font-weight: root.group ? Theme.weight-strong : Theme.weight-normal;
+                    color: root.dep && line.go != "" ? Palette.accent-background : Palette.foreground;
+                    min-width: 0px;
+                    horizontal-stretch: 0;
+                    property <bool> short: self.width < self.preferred-width - 0.5px;
+                    init => { root.cut = self.short; }
+                    changed short => { root.cut = self.short; }
+                }
+                if line.problem || line.noted: Mark { cross-axis-self-alignment: center; problem: line.problem; }
+                Rectangle { horizontal-stretch: 1; }
+                if root.group: Progress { bar: false; done: line.done; total: line.total; }
+                if !root.group && line.status-label != "": StateDot { cross-axis-self-alignment: center; status: line.status; }
+                if !root.group: Quiet { text: line.status-label; overflow: clip; horizontal-stretch: 0; }
+            }
+            if line.title != "": Wrapped {
+                text: line.title;
+                color: root.group || root.dep ? Theme.muted-text : Palette.foreground;
+            }
+        }
+    }
+    // The arrow of a task has a place of its own: the rest of the row shows the task.
+    fold-touch := TouchArea {
+        x: 0;
+        width: line.can-open ? Theme.space-2 + line.depth * root.indent + 22px : 0px;
+        mouse-cursor: pointer;
+        clicked => { root.toggled(); }
+    }
+    if root.cursor && InputMode.keyboard: Rectangle {
+        border-width: Theme.focus-ring-width;
+        border-radius: Theme.radius-control;
+        border-color: Theme.focus-ring;
+    }
+    TipTrigger {
+        tip: root.cut ? line.name + "\n" + line.tip : line.problem || line.noted ? line.tip : "";
+        hovered: touch.has-hover;
+        ax: root.absolute-position.x + Theme.space-5;
+        ay: root.absolute-position.y;
+        ah: root.height;
+    }
+}
+
+export component PlanTree inherits Rectangle {
+    in property <[PlanRow]> rows;
+    in property <PlanWidest> widest;
+    // The row to bring into view, -1 for none.
+    in property <int> at: -1;
+    // The tasks stand in groups; those are not the phases.
+    in property <bool> grouped;
+    in property <bool> with-phase;
+    // The sorted column, -1 for the plan's own order.
+    in property <int> sort: -1;
+    in property <bool> descending;
+    in property <string> empty-text;
+    callback fold(string, bool);
+    callback picked(PlanRow);
+    callback sort-by(int);
+    // Ctrl+F.
+    callback find();
+
+    out property <int> cursor;
+    property <bool> two-lines: root.width < 620px;
+    // The rows are not of one height: this is the least, for a page of the keyboard.
+    property <length> row-h: two-lines ? Theme.row-height + Theme.space-5 : Theme.row-height;
+    // Counts the menu key: the row it stands on knows its place.
+    property <int> menu-asked;
+    property <length> indent: two-lines ? 12px : 16px;
+    property <length> gap: Theme.space-4;
+    property <length> id-w: max(m-id.preferred-width, n-task.preferred-width + 16px);
+    property <length> status-w: max(m-status.preferred-width + 10px + Theme.space-2, n-status.preferred-width + 16px) + gap;
+    property <length> owner-want: max(m-owner.preferred-width, n-owner.preferred-width + 16px) + gap;
+    property <length> priority-want: max(m-priority.preferred-width, n-priority.preferred-width + 16px) + gap;
+    property <length> phase-want: with-phase ? max(m-phase.preferred-width, n-phase.preferred-width + 16px) + gap : 0px;
+    // The arrow, the id and a title of at least 260 px come first.
+    property <length> lead: Theme.space-2 + (grouped ? indent : 0px) + 22px + id-w + 6px;
+    property <length> room: root.width - 2px - lead - 260px - status-w;
+    property <bool> has-owner: owner-want <= room;
+    property <bool> has-priority: has-owner && owner-want + priority-want <= room;
+    property <bool> has-phase: with-phase && has-priority && owner-want + priority-want + phase-want <= room;
+    property <length> owner-w: has-owner ? owner-want : 0px;
+    property <length> priority-w: has-priority ? priority-want : 0px;
+    property <length> phase-w: has-phase ? phase-want : 0px;
+
+    border-radius: Theme.radius-card;
+    border-width: 1px;
+    border-color: Theme.stroke;
+    background: Theme.surface;
+    min-width: 0px;
+    min-height: 160px;
+    accessible-role: tree;
+    accessible-label: @tr("Tasks");
+
+    // Measures only.
+    Rectangle {
+        width: 0px;
+        height: 0px;
+        visible: false;
+        m-id := Text { text: root.widest.id; }
+        m-status := Text { text: root.widest.status; }
+        m-owner := Text { text: root.widest.owner; }
+        m-priority := Text { text: root.widest.priority; }
+        m-phase := Text { text: root.widest.phase; }
+        // A heading, and beside it the 16 px of the arrow of the sort.
+        n-task := HeadText { text: @tr("Task"); }
+        n-status := HeadText { text: @tr("Status"); }
+        n-owner := HeadText { text: @tr("Owner"); }
+        n-priority := HeadText { text: @tr("Priority"); }
+        n-phase := HeadText { text: @tr("Phase"); }
+    }
+
+    function show(i: int) {
+        list.ensure-row-visible(i, ScrollBehavior.instant);
+    }
+    function go(i: int) {
+        root.cursor = clamp(i, 0, max(0, root.rows.length - 1));
+        root.show(root.cursor);
+    }
+    function act(i: int) {
+        if (i < root.rows.length) {
+            if (root.rows[i].kind == 0) {
+                if (root.rows[i].can-open) {
+                    root.fold(root.rows[i].key, !root.rows[i].expanded);
+                }
+            } else if (root.rows[i].go != "") {
+                root.picked(root.rows[i]);
+            }
+        }
+    }
+    function turn(i: int) {
+        if (root.rows[i].can-open) {
+            root.fold(root.rows[i].key, !root.rows[i].expanded);
+        }
+    }
+    function ask(i: int, x: length, y: length) {
+        if (root.rows[i].menu-kind != "") {
+            Menus.open(root.rows[i].menu-kind, root.rows[i].menu-key, x, y);
+        }
+    }
+    public function take-focus() {
+        keys.focus();
+    }
+
+    // What is chosen elsewhere comes into view.
+    init => {
+        if (root.at >= 0) { root.go(root.at); }
+    }
+    changed at => {
+        if (root.at >= 0) { root.go(root.at); }
+    }
+    // The list gets its height after its rows, and the window may change it.
+    property <length> page: list.visible-height;
+    changed page => {
+        if (root.at >= 0) { root.show(root.at); }
+    }
+    // The preview takes room: the rows take more lines then, and the chosen one would move away.
+    property <length> across: list.visible-width;
+    changed across => {
+        if (root.at >= 0) { root.show(root.at); }
+    }
+
+    keys := FocusScope {
+        key-pressed(e) => {
+            InputMode.keyboard = true;
+            if (e.modifiers.control && e.text == "f") { root.find(); return accept; }
+            if (root.rows.length == 0) { return reject; }
+            if (Menus.is-key(e)) {
+                TipHost.shown = false;
+                root.show(root.cursor);
+                root.menu-asked += 1;
+                return accept;
+            }
+            if (e.text == Key.DownArrow) { root.go(root.cursor + 1); return accept; }
+            if (e.text == Key.UpArrow) { root.go(root.cursor - 1); return accept; }
+            if (e.text == Key.Home) { root.go(0); return accept; }
+            if (e.text == Key.End) { root.go(root.rows.length - 1); return accept; }
+            if (e.text == Key.PageDown) { root.go(root.cursor + max(1, floor(list.visible-height / root.row-h))); return accept; }
+            if (e.text == Key.PageUp) { root.go(root.cursor - max(1, floor(list.visible-height / root.row-h))); return accept; }
+            if (e.text == Key.RightArrow) {
+                if (root.rows[root.cursor].expanded) {
+                    root.go(root.cursor + 1);
+                } else {
+                    root.turn(root.cursor);
+                }
+                return accept;
+            }
+            if (e.text == Key.LeftArrow) {
+                if (root.rows[root.cursor].expanded) {
+                    root.turn(root.cursor);
+                } else {
+                    root.go(root.rows[root.cursor].parent);
+                }
+                return accept;
+            }
+            if (e.text == "\n" || e.text == " ") { root.act(root.cursor); return accept; }
+            reject
+        }
+        // Placed, so the tree takes the width it is given: its columns follow from that.
+        VerticalLayout {
+            x: 0;
+            y: 0;
+            width: root.width;
+            height: root.height;
+            padding: 1px;
+            Rectangle {
+                height: root.two-lines ? 0px : Theme.header-height;
+                visible: !root.two-lines;
+                clip: true;
+                // A heading starts 8 px before its text, which stands over that of the cells.
+                HorizontalLayout {
+                    Rectangle { width: root.lead - root.id-w - 6px - 8px; }
+                    ColumnHeader {
+                        width: root.id-w + 6px;
+                        text: @tr("Task");
+                        active: root.sort == 0;
+                        descending: root.descending;
+                        clicked => { root.sort-by(0); }
+                    }
+                    ColumnHeader {
+                        text: @tr("Title");
+                        horizontal-stretch: 1;
+                        active: root.sort == 1;
+                        descending: root.descending;
+                        clicked => { root.sort-by(1); }
+                    }
+                    ColumnHeader {
+                        width: root.status-w;
+                        text: @tr("Status");
+                        active: root.sort == 2;
+                        descending: root.descending;
+                        clicked => { root.sort-by(2); }
+                    }
+                    ColumnHeader {
+                        width: root.owner-w;
+                        visible: root.has-owner;
+                        text: @tr("Owner");
+                        active: root.sort == 3;
+                        descending: root.descending;
+                        clicked => { root.sort-by(3); }
+                    }
+                    ColumnHeader {
+                        width: root.priority-w;
+                        visible: root.has-priority;
+                        text: @tr("Priority");
+                        active: root.sort == 4;
+                        descending: root.descending;
+                        clicked => { root.sort-by(4); }
+                    }
+                    ColumnHeader {
+                        width: root.phase-w;
+                        visible: root.has-phase;
+                        text: @tr("Phase");
+                        active: root.sort == 5;
+                        descending: root.descending;
+                        clicked => { root.sort-by(5); }
+                    }
+                    Rectangle { width: 8px; }
+                }
+            }
+            if !root.two-lines: Rectangle {
+                height: 1px;
+                background: Theme.stroke;
+            }
+            Rectangle {
+                vertical-stretch: 1;
+                list := ListView {
+                    for row[i] in root.rows: PlanLine {
+                        line: row;
+                        pad: max(0px, (Theme.row-height - m-id.preferred-height) / 2);
+                        property <int> asked: root.menu-asked;
+                        changed asked => {
+                            if (i == root.cursor) {
+                                root.ask(i, self.absolute-position.x + Theme.space-5, self.absolute-position.y + self.height);
+                            }
+                        }
+                        indent: root.indent;
+                        id-w: root.id-w;
+                        status-w: root.status-w;
+                        owner-w: root.owner-w;
+                        priority-w: root.priority-w;
+                        phase-w: root.phase-w;
+                        two-lines: root.two-lines;
+                        cursor: i == root.cursor && keys.has-focus;
+                        clicked => {
+                            keys.focus();
+                            InputMode.keyboard = false;
+                            root.cursor = i;
+                            root.act(i);
+                        }
+                        toggled => {
+                            keys.focus();
+                            InputMode.keyboard = false;
+                            root.cursor = i;
+                            root.turn(i);
+                        }
+                        menu(x, y) => {
+                            keys.focus();
+                            root.cursor = i;
+                            root.ask(i, x, y);
+                        }
+                    }
+                }
+                ScrollThumb {
+                    width: 100%;
+                    height: 100%;
+                    content: list.content-height;
+                    page: list.visible-height;
+                    offset: list.content-y;
+                }
+                if root.rows.length == 0: Text {
+                    width: parent.width - 2 * Theme.space-4;
+                    text: root.empty-text;
+                    color: Theme.muted-text;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}

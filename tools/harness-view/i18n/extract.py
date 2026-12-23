@@ -6,7 +6,8 @@ translated there already. A build tool, not a gate: scripts/check_i18n.py is the
 UI: @tr("...") in crates/hv-app/ui/**/*.slint. Rust: tr("..."), trf("...", ...) and n_("...")
 in crates/*/src/**/*.rs. English is the source language, so the msgid is the English text.
 Data: the title, summary and argument labels of every entry of harness-bootstrap/assets/
-operations.json, which hv-core compiles in and shows through tr() on the field (ADR 0006).
+operations.json, which hv-core compiles in and shows through tr() on the field (ADR 0006), and
+what every tool of assets/references/models-and-tools.json does (view::editors).
 
 A Slint plural, @tr("{n} file" | "{n} files" % count), is one entry with a msgid_plural, and its
 translation is msgstr[0]: Slint looks a plural up only in msgstr[N], so a plain msgstr on it would
@@ -79,6 +80,13 @@ def collect(tool: pathlib.Path = TOOL) -> dict[str, str]:
             for text in [o.get("title"), o.get("summary")] + [a.get("label") for a in o.get("args", [])]:
                 if isinstance(text, str):
                     found.setdefault(text, f"{rel}:{o.get('id', '')}")
+    ref = tool.parent.parent / "harness-bootstrap" / "assets" / "references" / "models-and-tools.json"
+    if ref.is_file():
+        rel = "../../harness-bootstrap/assets/references/models-and-tools.json"
+        for vendor in json.loads(ref.read_text(encoding="utf-8")).get("vendors", {}).values():
+            for t in vendor.get("tools", []):
+                if isinstance(t.get("desc"), str):
+                    found.setdefault(t["desc"], f"{rel}:{t.get('name', '')}")
     found.pop("", None)
     return found
 

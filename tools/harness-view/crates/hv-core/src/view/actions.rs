@@ -11,6 +11,7 @@
 
 use super::harness::kind_label;
 use super::assess::rule_of_group;
+use super::plan::read::file_id;
 use super::tabs::{Tab, TabId};
 use super::{Env, PageId, PageView, States, detail, harness, skills};
 use crate::i18n::{current, tr, trf};
@@ -94,8 +95,32 @@ pub struct Spec {
     /// The name of its icon in `ui/icons`, without `.svg`.
     pub icon: &'static str,
     pub keys: Option<Keys>,
-    /// It takes something away: drawn in red.
-    pub danger: bool,
+    pub tone: Tone,
+}
+
+/// What an action does to what is there, which is its colour in a menu and on a button (ADR 0014,
+/// point 12).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tone {
+    Neutral,
+    /// Deletes something, or loses it for good: red.
+    Remove,
+    /// Switches something off, stops it or parks it: amber.
+    Off,
+    /// Switches it on again, or brings it back: green.
+    On,
+}
+
+impl Tone {
+    /// The name the window knows it by (`Theme.tone-color`).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Tone::Neutral => "",
+            Tone::Remove => "remove",
+            Tone::Off => "off",
+            Tone::On => "on",
+        }
+    }
 }
 
 /// A shortcut. `ctrl` is Command on macOS, except with Tab, which is Control on every system.
@@ -320,7 +345,7 @@ impl Act {
             Act::Settings => (tr("Settings"), "cog-6-tooth", ctrl(',')),
             Act::Details => (tr("Show the details"), "information-circle", None),
             Act::OpenGroup => (tr("Open this group"), "chevron-double-down", None),
-            Act::EditSeat => (tr("Edit seat"), "pencil-square", None),
+            Act::EditSeat => (tr("Edit agent"), "pencil-square", None),
             Act::EditSteps => (tr("Edit steps"), "pencil-square", None),
             Act::EditFile => (tr("Edit file"), "pencil-square", None),
             Act::SwitchOff => (tr("Disable"), "no-symbol", None),
@@ -359,7 +384,25 @@ impl Act {
             Act::StepOn => (tr("Switch on"), "eye", None),
             Act::StepDelete => (tr("Delete"), "trash", del),
         };
-        Spec { label, icon, keys, danger: matches!(self, Act::SwitchOff | Act::StepDelete) }
+        Spec { label, icon, keys, tone: self.tone() }
+    }
+
+    /// Every action is named here, so a new one does not compile before somebody chose its tone.
+    pub fn tone(self) -> Tone {
+        match self {
+            Act::StepDelete => Tone::Remove,
+            Act::SwitchOff | Act::StepOff => Tone::Off,
+            Act::SwitchOn | Act::StepOn => Tone::On,
+            // Closing a folder deletes nothing; it asks when something would be lost.
+            Act::OpenFolder | Act::ShowFolder | Act::Reload | Act::NextFolder | Act::PreviousFolder | Act::MoveLeft | Act::MoveRight
+            | Act::CloseFolder | Act::CloseOthers | Act::CloseRight | Act::ReopenFolder | Act::Terminal | Act::CompareWith | Act::Settings
+            | Act::Details | Act::OpenGroup | Act::EditSeat | Act::EditSteps | Act::EditFile | Act::HideKind | Act::ShowInHarness
+            | Act::Fit | Act::ArrangeAgain | Act::ExpandAll | Act::CollapseAll | Act::ShowKey | Act::ShowList | Act::ShowGraph
+            | Act::OpenDocs | Act::InstallSkill | Act::LookAgain | Act::CopyName | Act::CopyId | Act::CopyPath | Act::CopyRule
+            | Act::CopyFix | Act::CopyPrompt | Act::CopyRow | Act::Reveal | Act::Undo | Act::Redo
+            | Act::StepUp | Act::StepDown | Act::StepTop | Act::StepBottom | Act::StepList | Act::StepDuplicate | Act::StepAbove
+            | Act::StepBelow => Tone::Neutral,
+        }
     }
 }
 
@@ -778,7 +821,10 @@ fn rule(id: &str, f: &Facts) -> Vec<Entry> {
 }
 
 fn task(id: &str, f: &Facts) -> Vec<Entry> {
-    let node = f.snap.model.node(id).or_else(|| f.snap.model.node(&format!("task:{id}")));
+    let node = f.snap.model.node(id).or_else(|| f.snap.model.node(&format!("task:{id}"))).or_else(|| {
+        // The plan writes `TASK-007`, the file is `TASK-007-fix-login.md`.
+        f.snap.model.nodes.iter().find(|n| n.kind == NodeKind::Task && file_id(&n.label) == id)
+    });
     let shown = node.map_or(id, |n| n.label.as_str());
     let mut out = vec![
         Entry::new(Act::ShowInHarness, node.map(|n| n.id.as_str()).unwrap_or_default()).unless(node.is_none(), || tr("The plan names it, but it has no task file.")),
@@ -863,6 +909,25 @@ mod tests {
 
     fn get(m: &[Entry], act: Act) -> &Entry {
         m.iter().find(|e| e.act == act).unwrap_or_else(|| panic!("no {act:?} in {:?}", m.iter().map(|e| e.act).collect::<Vec<_>>()))
+    }
+
+    /// `tone` names every action, so none can be without one; here the words are held to it.
+    #[test]
+    fn an_action_that_takes_something_away_has_the_colour_for_it() {
+        for a in Act::ALL {
+            let label = a.spec().label;
+            let starts = |words: &[&str]| words.iter().any(|w| label.starts_with(w));
+            let need = if starts(&["Delete", "Remove", "Discard"]) {
+                Tone::Remove
+            } else if starts(&["Disable", "Turn off", "Stop"]) {
+                Tone::Off
+            } else if starts(&["Enable", "Turn on", "Put back"]) {
+                Tone::On
+            } else {
+                Tone::Neutral
+            };
+            assert_eq!(a.spec().tone, need, "{a:?}: {label}");
+        }
     }
 
     #[test]

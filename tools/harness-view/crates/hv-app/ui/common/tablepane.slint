@@ -74,6 +74,8 @@ export component TablePane inherits VerticalLayout {
     in property <string> empty-text;
     in property <bool> pickable;
     in property <bool> opens;
+    // DataTable.tells.
+    in property <int> tells: -1;
     in property <string> open-key;
     in property <string> action;
     in property <image> action-icon;
@@ -144,6 +146,7 @@ export component TablePane inherits VerticalLayout {
         empty-text: root.empty-text;
         pickable: root.pickable;
         opens: root.opens;
+        tells: root.tells;
         open-key: root.open-key;
         action: root.action;
         action-icon: root.action-icon;
@@ -203,6 +206,12 @@ export component DetailPane inherits Rectangle {
     // Off for a pane that always shows one of the lines.
     in property <bool> can-close: true;
     callback close();
+    // Where its content is seen, for a CodeView in it.
+    out property <length> view-top: scroll.absolute-position.y;
+    out property <length> view-bottom: scroll.absolute-position.y + scroll.height;
+    public function scroll-by(d: length) {
+        scroll.content-y = clamp(scroll.content-y - d, min(0px, scroll.visible-height - scroll.content-height), 0px);
+    }
     border-width: 1px;
     border-color: Theme.stroke;
     border-radius: Theme.radius-card;
@@ -244,7 +253,7 @@ export component DetailPane inherits Rectangle {
             height: 1px;
             background: Theme.stroke;
         }
-        ScrollView {
+        scroll := ScrollView {
             content-width: self.visible-width;
             VerticalLayout {
                 alignment: start;

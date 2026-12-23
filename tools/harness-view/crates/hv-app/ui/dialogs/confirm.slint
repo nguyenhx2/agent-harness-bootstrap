@@ -17,7 +17,8 @@ export global ConfirmDialogState {
     in property <string> title;
     in property <string> message;
     in property <string> confirm-text;
-    in property <bool> danger;
+    // What saying yes does (Theme.tone-color); "" is the usual main action.
+    in property <string> tone;
     // Shown above the list of items, e.g. "Files it changes".
     in property <string> items-label;
     // Paths, shown one per line in the monospace face.
@@ -99,8 +100,8 @@ export component ConfirmDialog inherits MetaDialog {
             clicked => { ConfirmDialogState.cancelled(); }
         }
         Btn {
-            primary: !ConfirmDialogState.danger;
-            danger: ConfirmDialogState.danger;
+            primary: ConfirmDialogState.tone == "";
+            tone: ConfirmDialogState.tone;
             text: ConfirmDialogState.confirm-text;
             enabled: ConfirmDialogState.phrase == "" || ConfirmDialogState.typed == ConfirmDialogState.phrase;
             clicked => { ConfirmDialogState.accepted(); }

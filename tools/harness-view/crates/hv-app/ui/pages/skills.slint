@@ -370,7 +370,8 @@ component ReviewPage inherits Rectangle {
                 clicked => { SkillsState.cancel-plan(); }
             }
             if root.phase == "asking" || root.phase == "writing": Btn {
-                primary: true;
+                primary: !SkillsState.plan-cleaning;
+                tone: SkillsState.plan-cleaning ? "off" : "";
                 icon: SkillsState.plan-cleaning ? @image-url("../icons/folder.svg") : @image-url("../icons/arrow-down-tray.svg");
                 text: SkillsState.plan-cleaning
                     ? (SkillsState.plan-writes == 0 ? @tr("Nothing chosen") : @tr("Move {n} copy away" | "Move {n} copies away" % SkillsState.plan-writes))
@@ -559,6 +560,7 @@ component KeptItem inherits HorizontalLayout {
         horizontal-stretch: 0;
         Btn {
             icon: @image-url("../icons/arrow-uturn-left.svg");
+            tone: "on";
             text: @tr("Put back");
             enabled: SkillsState.can-act;
             clicked => { SkillsState.put-back(item.id); }
@@ -640,6 +642,7 @@ component SkillList inherits Rectangle {
                 HorizontalLayout {
                     alignment: start;
                     Btn {
+                        tone: "remove";
                         text: @tr("Delete them for good...");
                         enabled: SkillsState.can-act;
                         clicked => { SkillsState.empty-kept(); }

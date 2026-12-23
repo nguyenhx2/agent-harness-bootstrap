@@ -185,6 +185,11 @@ fn credits() -> Vec<Credit> {
             text: tr("The logos of the AI tools, from gilbarbara/logos and Wikimedia Commons, drawn as published."),
         },
         Credit {
+            name: tr("Preview themes"),
+            licence: "MIT".into(),
+            text: tr("Light+, Dark+ and Monokai by Microsoft and Colorsublime, GitHub by Primer, Solarized by Ethan Schoonover, Dracula by Dracula Theme, Nord by Sven Greb, One Dark by Binaryify. Their colours, as published."),
+        },
+        Credit {
             name: "lobe-icons".into(),
             licence: "MIT".into(),
             text: tr("The provider icons, by LobeHub. The marks are trademarks of their owners, who do not endorse this app."),

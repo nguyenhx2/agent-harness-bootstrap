@@ -2,11 +2,11 @@
 // change are written, line by line, and the body is never touched (hv_core::agentedit).
 // ui/app.slint shows `RosterDialog` while `Dialogs.open == "roster"`.
 
-import { TextEdit } from "std-widgets.slint";
 import { Theme } from "../common/theme.slint";
 import { MetaDialog, DialogBody } from "../common/dialog.slint";
 import { Btn } from "../common/button.slint";
-import { FormField } from "../common/form.slint";
+import { WindowSize } from "../globals.slint";
+import { FormField, TextArea } from "../common/form.slint";
 import { Picker, Segmented } from "../common/picker.slint";
 import { CheckList } from "../common/checklist.slint";
 import { EditorState, EditorChanges, EditorButtons } from "../parts/editors.slint";
@@ -18,7 +18,7 @@ export component RosterDialog inherits MetaDialog {
     asking: EditorState.asking;
     keep => { EditorState.keep-editing(); }
     discard => { EditorState.discard(); }
-    DialogBody {
+    body := DialogBody {
         FormField {
             label: @tr("Model");
             HorizontalLayout {
@@ -55,11 +55,13 @@ export component RosterDialog inherits MetaDialog {
         FormField {
             label: @tr("Description");
             error: EditorState.description == "" ? @tr("Empty: the file keeps the description it has.") : "";
-            TextEdit {
+            TextArea {
                 text <=> EditorState.description;
-                wrap: word-wrap;
-                height: 72px;
-                accessible-label: @tr("Description");
+                label: @tr("Description");
+                room: root.content-w;
+                // Up to two fifths of the window, so the tools under it stay in sight.
+                most: max(200px, WindowSize.height * 0.4);
+                caret(y, h) => { body.reveal(y, h); }
                 edited(t) => { EditorState.description-edited(t); }
             }
         }

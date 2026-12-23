@@ -12,14 +12,9 @@ import { Disclosure } from "../common/form.slint";
 import { WindowSize } from "../globals.slint";
 import { Btn } from "../common/button.slint";
 import { InfoBar } from "../common/infobar.slint";
+import { CodeView } from "code.slint";
 import { TableData } from "../common/tablepane.slint";
 import { MdBlock } from "markdown.slint";
-
-export struct DiffRow {
-    // 0 same, 1 added, 2 removed, 3 skipped lines.
-    kind: int,
-    text: string,
-}
 
 export struct StepItem {
     // The step's id, or a negative number for the line that adds one to a list.
@@ -40,7 +35,7 @@ export struct StepItem {
 export global EditorState {
     in property <string> title;
     in property <string> file;
-    in property <[DiffRow]> diff;
+    in property <[string]> diff;
     in property <int> diff-added;
     in property <int> diff-removed;
     in property <bool> changed;
@@ -105,7 +100,7 @@ export global EditorState {
     in-out property <string> ref-id;
     in-out property <string> ref-label;
     in-out property <string> ref-note;
-    in property <string> ref-change;
+    in property <[string]> ref-change;
     // Instruction.
     in-out property <string> text;
     // The last write's result.
@@ -152,47 +147,12 @@ export global EditorState {
     callback dismiss();
 }
 
-// The change a save would make: added lines green, removed red, unchanged ones muted, and the
-// unchanged runs between changes folded to one line. Monospace, wrapping only at spaces.
-export component DiffView inherits Rectangle {
-    in property <[DiffRow]> rows;
-    border-width: 1px;
-    border-color: Theme.stroke;
-    border-radius: Theme.radius-control;
-    background: Theme.pane;
-    VerticalLayout {
-        padding: Theme.space-2;
-        if rows.length == 0: Text {
-            text: @tr("No change yet.");
-            color: Theme.muted-text;
-            wrap: word-wrap;
-        }
-        for r in rows: Rectangle {
-            background: r.kind == 1 ? Theme.success.with-alpha(0.12) : r.kind == 2 ? Theme.critical.with-alpha(0.12) : transparent;
-            HorizontalLayout {
-                padding-left: 4px;
-                padding-right: 4px;
-                spacing: 6px;
-                Text {
-                    text: r.kind == 1 ? "+" : r.kind == 2 ? "-" : r.kind == 3 ? "…" : " ";
-                    font-family: Theme.mono-font;
-                    font-size: Theme.text-caption;
-                    color: r.kind == 1 ? Theme.success : r.kind == 2 ? Theme.critical : Theme.muted-text;
-                    horizontal-stretch: 0;
-                    accessible-role: none;
-                }
-                Text {
-                    text: r.text;
-                    font-family: r.kind == 3 ? "" : Theme.mono-font;
-                    font-size: Theme.text-caption;
-                    color: r.kind == 0 || r.kind == 3 ? Theme.muted-text : Palette.foreground;
-                    wrap: word-wrap;
-                    horizontal-stretch: 1;
-                    accessible-label: (r.kind == 1 ? @tr("Added: ") : r.kind == 2 ? @tr("Removed: ") : "") + r.text;
-                }
-            }
-        }
-    }
+// The change a save would make, in the colours of the file: added lines on green, removed on red,
+// and the unchanged runs between changes folded to one line. Always broken to its width.
+export component DiffView inherits CodeView {
+    always-wrap: true;
+    label: @tr("Changes");
+    empty: @tr("No change yet.");
 }
 
 // Why a save was refused; pinned above the buttons, so it is in sight wherever the form stands.
@@ -225,7 +185,7 @@ export component EditorChanges inherits DialogPinned {
             content-width: self.visible-width;
             rows := VerticalLayout {
                 alignment: start;
-                DiffView { rows: EditorState.diff; }
+                DiffView { doc: EditorState.diff; }
             }
         }
     }
@@ -235,15 +195,15 @@ export component EditorChanges inherits DialogPinned {
 // Close and Save, under the scrolling part of a dialog so they never scroll away.
 export component EditorButtons inherits DialogFoot {
     in property <string> save-text: @tr("Save");
-    // The save takes something away.
-    in property <bool> danger;
+    // What the save does (Theme.tone-color).
+    in property <string> tone;
     Btn {
-        text: EditorState.nested ? @tr("Back to the seat") : @tr("Close");
+        text: EditorState.nested ? @tr("Back to the agent") : @tr("Close");
         clicked => { EditorState.close(); }
     }
     Btn {
-        primary: !root.danger;
-        danger: root.danger;
+        primary: root.tone == "";
+        tone: root.tone;
         text: root.save-text;
         enabled: EditorState.changed;
         clicked => { EditorState.save(); }

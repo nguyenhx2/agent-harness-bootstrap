@@ -20,7 +20,7 @@ use hv_core::ops::RunState;
 use hv_core::snapshot::{CoreError, check_root};
 use hv_core::view::actions::{self, Act, Entry, Facts, Target};
 use hv_core::view::tabs::{self, Tab, TabId};
-use hv_core::view::{AppStates, Built, Canvas, Env, Feed, HarnessLook, Msg, PageId, PageView, Placeholder, editors, harness, maps, operations, assess, placeholder, skills};
+use hv_core::view::{AppStates, Built, Canvas, Env, Feed, HarnessLook, Msg, PageId, PageView, Placeholder, editors, harness, maps, operations, assess, placeholder, skills, status};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -132,6 +132,8 @@ pub enum Out {
     Saved(Result<(), String>),
     /// The recently opened roots, most recent first.
     Recent(Vec<PathBuf>),
+    /// The status bar; sent only when it differs from the last one.
+    Status(Box<status::View>),
 }
 
 pub struct Activated {
@@ -193,10 +195,12 @@ impl Drop for Worker {
 
 fn run<P: Fn(Out)>(rx: Receiver<Mail>, mut l: Loop<P>) {
     l.start();
+    l.post_status();
     while let Ok(mail) = rx.recv() {
         if !l.handle(mail) {
             break;
         }
+        l.post_status();
     }
 }
 
@@ -229,6 +233,8 @@ struct Loop<P: Fn(Out)> {
     generation: u64,
     clock: u64,
     next_id: u64,
+    /// The status bar as the window has it.
+    status: Option<status::View>,
 }
 
 impl<P: Fn(Out)> Loop<P> {
@@ -254,6 +260,7 @@ impl<P: Fn(Out)> Loop<P> {
             generation: 0,
             clock: 0,
             next_id: 1,
+            status: None,
         }
     }
 
@@ -859,6 +866,21 @@ impl<P: Fn(Out)> Loop<P> {
 
     // Views.
 
+    fn post_status(&mut self) {
+        let w = self.shown();
+        let v = status::view(&status::Facts {
+            snap: w.snap.as_deref().filter(|_| w.failed.is_empty()),
+            reading: w.scanning,
+            read_at: w.read_at.as_ref().filter(|_| w.failed.is_empty()),
+            page: w.page,
+            env: &w.env,
+        });
+        if self.status.as_ref() != Some(&v) {
+            self.status = Some(v.clone());
+            (self.post)(Out::Status(Box::new(v)));
+        }
+    }
+
     fn build_if(&mut self, tab: Option<TabId>) {
         if tab == self.active {
             self.build();
@@ -894,7 +916,21 @@ impl<P: Fn(Out)> Loop<P> {
         views
     }
 
+    /// The canvas shows what a graph view was made for: when that is its fitted view and not the
+    /// one asked for (`harness::View::viewport`), the next build starts from there.
+    fn remember_viewport(&mut self, views: &[Built]) {
+        let made_for = views.iter().find_map(|v| match v {
+            Built::Harness(h) => Some(h.viewport),
+            Built::Maps(m) => Some(m.viewport),
+            _ => None,
+        });
+        if let (Some(vp), Some(w)) = (made_for.filter(|vp| vp.width > 0.0), self.of(self.active)) {
+            w.env.viewport = vp;
+        }
+    }
+
     fn post_built(&mut self, views: Vec<Built>) {
+        self.remember_viewport(&views);
         self.generation += 1;
         self.counters.builds.fetch_add(1, Ordering::Relaxed);
         (self.post)(Out::Built { tab: self.active, generation: self.generation, views });
@@ -907,6 +943,7 @@ impl<P: Fn(Out)> Loop<P> {
         let mut views: Vec<Built> =
             PageId::ALL.into_iter().filter(|p| p.of_folder() && *p != page).flat_map(|p| placeholder(p, Placeholder::Loading)).collect();
         views.extend(self.views());
+        self.remember_viewport(&views);
         self.generation += 1;
         self.counters.builds.fetch_add(1, Ordering::Relaxed);
         let w = self.shown();
@@ -1027,6 +1064,43 @@ mod tests {
         let ja = wait_for(&orx, Duration::from_secs(5), |a| a.categories.iter().any(|c| c.name == "Safety" && c.label != "Safety"));
         assert!(ja.is_some(), "the language switch did not rebuild the page in Japanese");
         i18n::set_language("en");
+        drop(w);
+    }
+
+    /// The status bar is told when something it says has changed, and not after every message.
+    #[test]
+    fn the_status_bar_is_told_only_of_changes() {
+        let sb = Sandbox::new();
+        let root = sb.repo("fixture");
+        let (otx, orx) = mpsc::channel();
+        let w = Worker::spawn(Config::default(), true, move |o| {
+            let _ = otx.send(o);
+        });
+        let on = std::cell::Cell::new(None);
+        let told = |ms| {
+            let end = Instant::now() + Duration::from_millis(ms);
+            let mut out = Vec::new();
+            while let Ok(o) = orx.recv_timeout(end.saturating_duration_since(Instant::now())) {
+                match o {
+                    Out::Status(v) => out.push(v),
+                    Out::Tabs { active, .. } => on.set(active),
+                    _ => {}
+                }
+            }
+            out
+        };
+        tell(&w, Cmd::Open(root));
+        let first = told(2500);
+        assert!(first.last().is_some_and(|v| !v.read.text.is_empty()), "nothing says when the folder was read");
+        assert!(first.windows(2).all(|p| p[0] != p[1]));
+        for _ in 0..5 {
+            tell(&w, Cmd::SetOnScreen(true));
+        }
+        assert_eq!(told(500).len(), 0, "told again of the same");
+        for page in [PageId::Assess, PageId::Maps] {
+            w.tx.send(Mail { tab: on.get(), cmd: Cmd::SetPage(page) }).unwrap();
+        }
+        assert!(!told(500).is_empty(), "another page says something else");
         drop(w);
     }
 

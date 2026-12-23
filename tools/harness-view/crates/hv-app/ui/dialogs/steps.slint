@@ -567,6 +567,8 @@ export component StepsDialog inherits MetaDialog {
             alignment: end;
             spacing: Theme.space-2;
             ActBtn {
+                // Gives up what was written here.
+                tone: "remove";
                 text: @tr("Load the new file");
                 clicked => { EditorState.steps-again(); }
             }
@@ -627,7 +629,7 @@ export component StepsDialog inherits MetaDialog {
                     content-width: self.visible-width;
                     VerticalLayout {
                         alignment: start;
-                        DiffView { rows: EditorState.diff; }
+                        DiffView { doc: EditorState.diff; }
                     }
                 }
             }

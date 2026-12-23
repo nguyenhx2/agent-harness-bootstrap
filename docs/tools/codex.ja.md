@@ -40,10 +40,10 @@ flowchart TD
     R -->|"いいえ"| I
     R -->|"はい"| ON
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
     class P,ON det
     class T,R hum
     class I gate
@@ -58,6 +58,10 @@ flowchart TD
 両方が済むまで、ガードはディスク上にあっても動きません。移植の失敗と判断する前に確かめてください。
 
 ## 配置されるもの
+
+<p align="center">
+  <img src="../assets/harness-ports.ja.svg" alt="ハーネスの七つの部品と五つの AI ツールの表です。Claude Code: 指示 動く、ファイル別ルール 動く、ガード 動く、拒否ルール 動く、エージェント 動く、スキル 動く、コマンド 動く。 Codex: 指示 動く、ファイル別ルール なし、ガード 一部、拒否ルール なし、エージェント 一部、スキル 一部、コマンド 一部。 Antigravity: 指示 動く、ファイル別ルール 動く、ガード 一部、拒否ルール なし、エージェント 一部、スキル 一部、コマンド 一部。 OpenCode: 指示 動く、ファイル別ルール なし、ガード なし、拒否ルール なし、エージェント 一部、スキル 動く、コマンド 一部。 Cursor: 指示 動く、ファイル別ルール 動く、ガード 一部、拒否ルール なし、エージェント 一部、スキル 動く、コマンド なし。" width="830">
+</p>
 
 | パス | 役割 |
 |---|---|

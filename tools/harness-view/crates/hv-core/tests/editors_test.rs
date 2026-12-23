@@ -4,11 +4,12 @@
 //! phrase; an interrupted roster write is rolled back by the journal; and a file changed on disk
 //! after the editor opened it is never overwritten.
 
+use hv_core::code::Mark;
 use hv_core::config::Config;
 use hv_core::journal;
 use hv_core::snapshot::{Snapshot, SnapshotService};
 use hv_core::testkit::Sandbox;
-use hv_core::view::editors::{DiffKind, Msg, Open, Page, State, Tier, StepMsg};
+use hv_core::view::editors::{Msg, Open, Page, State, Tier, StepMsg};
 use hv_core::stepedit::Do;
 use hv_core::view::{Env, PageView};
 use std::fs;
@@ -62,7 +63,8 @@ fn a_reordered_step_is_saved_and_shown_as_a_diff_first() {
     let down = Msg::Step { seq: 1, what: StepMsg::Do { id: row(0).key, what: Do::Down } };
     let v = send(&mut st, &s, down);
     assert!(v.changed);
-    assert!(v.diff.iter().any(|l| l.kind == DiffKind::Added) && v.diff.iter().any(|l| l.kind == DiffKind::Removed));
+    let has = |m| (0..v.diff.len()).any(|i| v.diff.mark(i) == m);
+    assert!(has(Mark::Added) && has(Mark::Removed));
     let v = send(&mut st, &s, Msg::Save);
     assert!(v.problem.is_empty(), "{}", v.problem);
     assert!(v.notice.contains("deploy.md"), "{}", v.notice);
@@ -88,14 +90,14 @@ fn a_file_that_changes_under_the_step_editor_is_said_and_never_overwritten() {
     let v = Page::build(&s, &st, &env());
     assert!(v.steps.stale && !v.changed && v.steps.rows.len() == 7, "the change is not said, or took the draft with it");
     // What a save would take out of the new file is there to be seen before the choice.
-    assert!(v.diff.iter().any(|l| l.kind == DiffKind::Removed && l.text == "More."), "{:?}", v.diff);
+    assert!((0..v.diff.len()).any(|i| v.diff.mark(i) == Mark::Removed && v.diff.line(i) == "More."), "{:?}", v.diff);
     let v = send(&mut st, &s, Msg::Save);
     assert!(!v.problem.is_empty() && v.open == Open::Steps);
     assert_eq!(fs::read_to_string(&file).unwrap(), theirs);
     // Kept: the steps and their history stay, and the save is the one the diff shows.
     let v = send(&mut st, &s, Msg::StepsKeep);
     assert!(!v.steps.stale && v.changed && v.steps.can_undo);
-    assert!(v.diff.iter().any(|l| l.kind == DiffKind::Removed && l.text == "More."));
+    assert!((0..v.diff.len()).any(|i| v.diff.mark(i) == Mark::Removed && v.diff.line(i) == "More."));
     // It changes once more, and this time the new one is taken.
     fs::write(&file, theirs.replace("More.", "Even more.")).unwrap();
     assert!(Page::build(&s, &st, &env()).steps.stale);
@@ -321,7 +323,7 @@ fn the_vendor_follows_the_model_and_offers_its_own_effort_levels() {
     assert_eq!((on(&v.roster.models), on(&v.roster.efforts)), (vec!["fable"], vec!["max"]));
     send(&mut st, &s, Msg::RosterModel("opus".into()));
     let v = send(&mut st, &s, Msg::RosterEffort("high".into()));
-    let changed: Vec<&str> = v.diff.iter().filter(|l| l.kind == DiffKind::Added).map(|l| l.text.as_str()).collect();
+    let changed: Vec<&str> = (0..v.diff.len()).filter(|i| v.diff.mark(*i) == Mark::Added).map(|i| v.diff.line(i)).collect();
     assert_eq!(changed, ["model: opus", "effort: high"], "{:?}", v.diff);
 }
 

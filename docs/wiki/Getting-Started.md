@@ -48,7 +48,7 @@ flowchart TD
     B["2. Ask what code<br/>cannot decide"]
     C{"3. Plan OK?"}
     D["4. Scaffold"]
-    K[/"ADDED / KEPT"/]
+    K[/"ADDED / UPDATED / KEPT"/]
     X[/"CONFLICT queue"/]
     E(["5. Summary and next step"])
 
@@ -59,10 +59,10 @@ flowchart TD
     D --> K --> E
     D --> X -->|"you reconcile"| E
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
     class A,B mod
     class C,E hum
     class D,RC det
@@ -77,12 +77,12 @@ flowchart TD
    them. The closed choices come as one pre-answered questionnaire of at most two calls, in your
    language. Anything the analysis already answered is not asked again. In a code repo it also offers pipeline
    gates (default No).
-3. **It shows the plan.** Files created, kept and modified, and the roster with each seat's model
+3. **It shows the plan.** Files created, kept and modified, and the roster with each agent's model
    and effort. You confirm or change it.
 4. **It scaffolds.** The scaffolder **never overwrites a file**. Each one is `ADDED`, `KEPT`
    (identical) or `CONFLICT` (exists and differs). A `CONFLICT` is the reconciliation queue, not an
    error. It also writes a short `CLAUDE.md` into each module, and ends by checking that every link
-   between seats, hooks, rules and commands resolves.
+   between agents, hooks, rules and commands resolves.
 5. **You get a summary and a next step**, usually `/task-resume`.
 
 ## Your first loop
