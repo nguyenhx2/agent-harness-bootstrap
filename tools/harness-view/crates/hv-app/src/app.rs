@@ -14,15 +14,25 @@ use hv_core::view::PageId;
 use slint::ComponentHandle;
 use std::path::PathBuf;
 
+static SOFTWARE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The software renderer was chosen for this run.
+pub fn software_renderer() -> bool {
+    SOFTWARE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Pick the renderer before the first window: the software renderer when the settings or
 /// `HV_RENDERER=software` ask for it, and always for a background dev run, which also keeps the
 /// window off screen and out of the task bar.
 pub fn select_renderer(config: &Config, dev: &Dev) {
     if dev.background {
         use slint::winit_030::winit;
-        let picked = slint::BackendSelector::new()
-            .backend_name("winit".into())
-            .renderer_name("software".into())
+        let mut backend = slint::BackendSelector::new().backend_name("winit".into());
+        if !dev::default_renderer() {
+            backend = backend.renderer_name("software".into());
+            SOFTWARE.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        let picked = backend
             .with_winit_window_attributes_hook(|a| {
                 let a = a.with_active(false).with_position(winit::dpi::PhysicalPosition::new(-20000, -20000));
                 #[cfg(windows)]
@@ -40,6 +50,7 @@ pub fn select_renderer(config: &Config, dev: &Dev) {
     }
     let software = std::env::var("HV_RENDERER").map(|v| v == "software").unwrap_or(false)
         || config.renderer == "software";
+    SOFTWARE.store(software, std::sync::atomic::Ordering::Relaxed);
     if software && let Err(e) = slint::BackendSelector::new().renderer_name("software".into()).select() {
         hv_core::log::warn(format!("software renderer unavailable, using the default: {e}"));
     }

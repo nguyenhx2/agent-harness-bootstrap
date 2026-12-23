@@ -34,6 +34,7 @@ pub enum Act {
     CloseRight,
     ReopenFolder,
     Terminal,
+    CompareWith,
     // The app.
     Settings,
     // Things of a folder.
@@ -125,7 +126,7 @@ impl Keys {
 }
 
 impl Act {
-    pub const ALL: [Act; 39] = [
+    pub const ALL: [Act; 40] = [
         Act::OpenFolder,
         Act::ShowFolder,
         Act::Reload,
@@ -138,6 +139,7 @@ impl Act {
         Act::CloseRight,
         Act::ReopenFolder,
         Act::Terminal,
+        Act::CompareWith,
         Act::Settings,
         Act::Details,
         Act::OpenGroup,
@@ -182,6 +184,7 @@ impl Act {
             Act::CloseRight => "close-right",
             Act::ReopenFolder => "reopen-folder",
             Act::Terminal => "terminal",
+            Act::CompareWith => "compare-with",
             Act::Settings => "settings",
             Act::Details => "details",
             Act::OpenGroup => "open-group",
@@ -233,6 +236,7 @@ impl Act {
             Act::CloseRight => (tr("Close those to the right"), "", None),
             Act::ReopenFolder => (tr("Reopen the folder closed last"), "arrow-uturn-left", shift('t')),
             Act::Terminal => (tr("Open a terminal here"), "command-line", None),
+            Act::CompareWith => (tr("Compare with another folder"), "view-columns", None),
             Act::Settings => (tr("Settings"), "cog-6-tooth", ctrl(',')),
             Act::Details => (tr("Show the details"), "information-circle", None),
             Act::OpenGroup => (tr("Open this group"), "chevron-double-down", None),
@@ -338,6 +342,10 @@ impl Target {
             "map-node" => Target::MapNode(key),
             "seat" => Target::Seat(key),
             "file" => Target::File(key),
+            // A group of the harness list (view::tree): a folder is a path; a kind, and the nodes
+            // without a file, are not, and have what the page has.
+            "group" if key.starts_with(':') => Target::Canvas,
+            "group" => Target::File(key),
             "finding" => Target::Finding(key),
             "rule" => Target::Rule(key),
             "task" => Target::Task(key),
@@ -480,6 +488,7 @@ fn tab(id: TabId, f: &Facts) -> Vec<Entry> {
     let gone = || tr("The folder is not there.");
     out.push(Entry::new(Act::Reveal, &t.path).unless(t.missing, gone));
     out.push(Entry::new(Act::Terminal, &t.path).unless(t.missing, gone));
+    out.push(Entry::new(Act::CompareWith, &me).unless(t.missing, gone));
     if f.tabs.len() > 1 {
         out.push(Entry::new(Act::MoveLeft, &me).first().unless(at == 0, || tr("It is the first one.")));
         out.push(Entry::new(Act::MoveRight, &me).unless(last, || tr("It is the last one.")));
@@ -786,6 +795,12 @@ mod tests {
         assert!(!get(&b.menu("file", "../../secret.txt"), Act::Reveal).enabled());
         assert!(get(&b.menu("file", "../../secret.txt"), Act::Reveal).arg.is_empty());
         assert!(get(&b.menu("file", "AGENTS.md"), Act::Reveal).enabled());
+        // A folder of the list is a path too; a kind there is not.
+        let m = b.menu("group", ".claude/agents/");
+        assert_eq!(get(&m, Act::CopyPath).arg, ".claude/agents/");
+        assert!(get(&m, Act::Reveal).enabled() && std::path::Path::new(&get(&m, Act::Reveal).arg).is_dir());
+        assert!(!get(&b.menu("group", "../"), Act::Reveal).enabled());
+        assert_eq!(Target::parse("group", &crate::view::tree::kind_key("agent")), Some(Target::Canvas));
         assert_eq!(get(&b.menu("file", "AGENTS.md"), Act::ShowInHarness).arg, "instr:agents");
     }
 
@@ -808,7 +823,7 @@ mod tests {
         assert!(!get(&b.menu("task", "TASK-99"), Act::ShowInHarness).enabled());
         let m = b.menu("canvas", "");
         assert!(!get(&m, Act::ExpandAll).enabled() && get(&m, Act::CollapseAll).enabled() && get(&m, Act::ShowKey).enabled());
-        b.states.harness.list = true;
+        b.states.harness.list = Some(true);
         let m = b.menu("canvas", "");
         assert!(!get(&m, Act::Fit).enabled() && get(&m, Act::ShowGraph).enabled());
     }

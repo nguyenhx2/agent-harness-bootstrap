@@ -21,7 +21,7 @@ import { ProviderIcon } from "common/provider.slint";
 import { Field } from "common/field.slint";
 import { MetaDialog, DialogBody, DialogPinned, DialogFoot } from "common/dialog.slint";
 import { PageHeader, SectionTitle } from "common/page.slint";
-import { TableData, TablePane, PageTabs, DetailPane, Facts, EmptyNote } from "common/tablepane.slint";
+import { TableData, TablePane, PageTabs, DetailPane, Facts, EmptyNote, FileName } from "common/tablepane.slint";
 import { Toast } from "common/toast.slint";
 import { ScrollView } from "common/scroll.slint";
 import { TipLayer } from "common/tip.slint";
@@ -183,6 +183,7 @@ component Navigation inherits Part {
         for v in ["claude", "openai", "gemini", "glm", "no drawing of this one"]: ProviderIcon { icon: v; width: 20px; height: 20px; }
     }
     Field { label: "File"; value: ".claude/hooks/" + Samples.long + ".sh"; mono: true; }
+    FileName { text: ".claude/rules/" + Samples.long + ".md"; file: "rule"; }
     FeatureRow { icon: @image-url("icons/bolt.svg"); title: "A feature"; text: "What it is for, in one sentence."; }
     UpdateNotesView { notes: [{ heading: "2.1.0", text: "Folder tabs, one table for every list." }, { heading: "2.0.2", text: "Hooks start from the root." }]; }
 }

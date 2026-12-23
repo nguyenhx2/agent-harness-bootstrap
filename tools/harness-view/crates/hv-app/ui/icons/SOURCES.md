@@ -5,7 +5,13 @@ Copyright (c) Tailwind Labs, Inc. (https://github.com/tailwindlabs/heroicons/blo
 Each copy has `stroke="currentColor"` replaced by `#000000`: Slint tints them through `colorize`.
 Each file keeps its Heroicons name. Most were copied from ccsk's `ui/icons/` (MIT, the same
 Heroicons files); the ones marked "Heroicons" below were taken from
-`https://cdn.jsdelivr.net/npm/heroicons@2.2.0/24/outline/<name>.svg`.
+`https://cdn.jsdelivr.net/npm/heroicons@2.2.0/24/outline/<name>.svg`, and the ones marked "Heroicons
+tag" from the official repository at its tag v2.2.0:
+`https://raw.githubusercontent.com/tailwindlabs/heroicons/v2.2.0/optimized/24/outline/<name>.svg`.
+
+The kinds of the harness graph (`Theme.kind-icon`) also use document-text (instruction),
+command-line (command), cpu-chip (agent), puzzle-piece (skill), bolt (hook), cog-6-tooth (settings)
+and question-mark-circle (a kind the app does not know) from this table.
 
 Only the icons the app uses are here.
 
@@ -52,12 +58,23 @@ Only the icons the app uses are here.
 | bars-3.svg | The menu of a narrow window | Heroicons |
 | plus.svg | Open another folder | Heroicons |
 | arrow-uturn-left.svg | Reopen the folder closed last | Heroicons |
-| folder.svg | Show a folder | Heroicons |
+| folder.svg | Show a folder; a folder of the harness list, a folded card | Heroicons |
 | pencil-square.svg | Edit; a folder with something not saved | Heroicons |
 | eye-slash.svg | Hide a type | Heroicons |
 | clipboard-document.svg | Copy | Heroicons |
-| eye.svg | Preview | Heroicons |
+| eye.svg | Preview; graph toolbar: all lines | Heroicons |
 | cpu-chip.svg | A vendor without an icon of its own | Heroicons |
+| view-columns.svg | Navigation: Compare; a folder tab: compare with another | Heroicons |
+| arrows-right-left.svg | Compare: swap A and B | Heroicons |
+| scale.svg | Graph kind: rule | Heroicons tag |
+| clipboard-document-list.svg | Graph kind: review checklist | Heroicons tag |
+| shield-check.svg | Graph kind: gate | Heroicons tag |
+| user.svg | Graph kind: human | Heroicons tag |
+| code-bracket.svg | Graph kind: script | Heroicons tag |
+| cube.svg | Graph kind: module | Heroicons tag |
+| flag.svg | Graph kind: task | Heroicons tag |
+| book-open.svg | Graph kind: doc | Heroicons tag |
+| circle-stack.svg | Graph kind: state | Heroicons tag |
 
 ## Provider icons
 

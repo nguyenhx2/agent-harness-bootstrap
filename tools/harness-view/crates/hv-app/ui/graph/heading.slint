@@ -1,0 +1,155 @@
+// The heading over one column of the harness graph (hv_core::view::harness::ColumnHead): the icon and
+// the name of what the column shows, how many, and whether it is folded. It follows the graph
+// sideways and stays put while the graph moves up and down. A click, Enter or Space folds the column
+// into one card and opens it again. With no room for the name it keeps the icon and the number, and
+// the name is in the tooltip.
+
+import { Palette } from "std-widgets.slint";
+import { Theme, InputMode } from "../common/theme.slint";
+import { Icon } from "../common/icon.slint";
+import { TipHost, TipTrigger } from "../common/tip.slint";
+import { GraphLook } from "node.slint";
+
+export struct GraphColumnData {
+    col: int,
+    // The span of the column, and the span its heading may use, in layout units.
+    x: float,
+    w: float,
+    left: float,
+    right: float,
+    icon: string,
+    label: string,
+    count: int,
+    folded: bool,
+    foldable: bool,
+    // A line of the pointed or selected node ends here, for every node under it: what it says while
+    // a node is selected, and the way it runs ("up" to the heading, "down" from it, "" both).
+    lit: bool,
+    fan: string,
+    way: string,
+}
+
+export component ColumnHeading inherits Rectangle {
+    in property <GraphColumnData> head;
+    // The room between the headings beside it, on screen.
+    in property <length> room;
+    callback toggled();
+
+    property <bool> told: head.fan != "";
+    // Far out a column is narrower than even these: the fold arrow goes first, then the number, then
+    // the way of a fan. The icon stays, and the tip says it all.
+    property <length> bare: 6px * 2 + 16px;
+    property <length> counted: 6px + number.preferred-width;
+    property <bool> pointed: told && head.way != "" && room >= bare + 18px;
+    property <bool> numbered: room >= bare + (pointed ? 18px : 0px) + counted;
+    property <bool> arrowed: head.foldable && room >= bare + (pointed ? 18px : 0px) + counted + 18px;
+    property <length> around: bare + (told || !numbered ? 0px : counted) + (pointed ? 18px : 0px) + (arrowed ? 18px : 0px);
+    property <color> ink: head.lit ? GraphLook.edge-color("lit") : Palette.foreground;
+    // The name is there whole or not at all.
+    out property <bool> named: room >= around + 6px + name.preferred-width;
+    property <string> what: @tr("{0}: {1}", head.label, head.count) + (told ? ", " + head.fan : "");
+    // Without room for the words of a fan its number stays, and the tip says the rest.
+    width: around + (named ? 6px + name.preferred-width : told && numbered ? counted : 0px);
+    border-radius: Theme.radius-control;
+    background: !head.foldable ? transparent : touch.pressed ? Theme.subtle-pressed : touch.has-hover ? Theme.selected-fill : transparent;
+    accessible-role: button;
+    accessible-enabled: head.foldable;
+    accessible-label: what;
+    accessible-expandable: head.foldable;
+    accessible-expanded: !head.folded;
+    accessible-action-default => {
+        if (head.foldable) {
+            root.toggled();
+        }
+    }
+
+    border-width: head.lit ? 1px : 0px;
+    border-color: root.ink;
+
+    name := Text {
+        visible: false;
+        text: told ? head.fan : head.label;
+        font-size: Theme.text-caption;
+        font-weight: Theme.weight-strong;
+        accessible-role: none;
+    }
+    number := Text {
+        visible: false;
+        text: head.count;
+        font-size: Theme.text-caption;
+        accessible-role: none;
+    }
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        spacing: 6px;
+        alignment: start;
+        Icon {
+            cross-axis-self-alignment: center;
+            source: Theme.kind-icon(head.icon);
+            tint: GraphLook.fill(head.icon, false);
+        }
+        if root.pointed: Icon {
+            width: 12px;
+            height: 12px;
+            cross-axis-self-alignment: center;
+            source: head.way == "up" ? @image-url("../icons/chevron-up.svg") : @image-url("../icons/chevron-down.svg");
+            tint: root.ink;
+        }
+        if root.named: Text {
+            text: name.text;
+            font-size: Theme.text-caption;
+            font-weight: Theme.weight-strong;
+            color: root.ink;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        if root.numbered && (!told || !root.named): Text {
+            text: head.count;
+            font-size: Theme.text-caption;
+            color: Theme.muted-text;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        if root.arrowed: Icon {
+            width: 12px;
+            height: 12px;
+            cross-axis-self-alignment: center;
+            source: head.folded ? @image-url("../icons/chevron-right.svg") : @image-url("../icons/chevron-down.svg");
+            tint: Theme.muted-text;
+        }
+    }
+    focus := FocusScope {
+        enabled: head.foldable;
+        key-pressed(e) => {
+            InputMode.keyboard = true;
+            if (e.text == " " || e.text == "\n") {
+                root.toggled();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: head.foldable ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            if (head.foldable) {
+                InputMode.keyboard = false;
+                TipHost.shown = false;
+                root.toggled();
+            }
+        }
+    }
+    if focus.has-focus && InputMode.keyboard: Rectangle {
+        border-width: Theme.focus-ring-width;
+        border-radius: Theme.radius-control;
+        border-color: Theme.focus-ring;
+    }
+    if head.foldable || !named: TipTrigger {
+        tip: !head.foldable ? what : head.folded ? @tr("{}. Click to open the column", what) : @tr("{}. Click to fold the column into one card", what);
+        hovered: touch.has-hover || (focus.has-focus && InputMode.keyboard);
+        ax: root.absolute-position.x;
+        ay: root.absolute-position.y;
+        ah: root.height;
+    }
+}

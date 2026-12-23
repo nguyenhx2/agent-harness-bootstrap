@@ -3,6 +3,7 @@
 
 pub mod activity;
 pub mod clipboard;
+pub mod compare;
 pub mod ops;
 pub mod skills;
 pub mod update;

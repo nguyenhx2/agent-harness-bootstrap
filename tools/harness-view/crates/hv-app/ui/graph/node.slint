@@ -5,7 +5,7 @@
 // disabled node is greyed, its label struck through and badged OFF; a hook carries its event, a
 // task its board state or DRIFT, an agent its tier.
 
-import { Theme, Motion } from "../common/theme.slint";
+import { Theme } from "../common/theme.slint";
 import { TipTrigger } from "../common/tip.slint";
 
 export struct GraphNodeData {
@@ -14,6 +14,9 @@ export struct GraphNodeData {
     // The full name when `label` was elided, else "".
     full: string,
     kind: string,
+    // The outline of its icon (`Theme.kind-icon`) as SVG path commands: that of its own kind, or of
+    // the nodes a folded card holds.
+    icon: string,
     // The box in layout units (logical pixels at zoom 1).
     x: float,
     y: float,
@@ -34,10 +37,15 @@ export struct GraphEdgeData {
     commands: string,
 }
 
+// The words of a traced link: its middle and size, and the way it runs ("left", "right", "up",
+// "down") when the two nodes have links both ways.
 export struct GraphLabelData {
     x: float,
     y: float,
+    w: float,
+    h: float,
     text: string,
+    way: string,
 }
 
 // A node's live state: "running", "waiting", "blocked" or "done".
@@ -51,6 +59,13 @@ export struct GraphLiveData {
 }
 
 export global GraphLook {
+    // `base` pixels at `zoom`, in whole pixels and never more than its share. Text takes its size
+    // from here: the renderer keeps the picture of every glyph at every size it has drawn, for as
+    // long as the app runs, so a size per zoom step filled the memory with letters.
+    public pure function whole-px(base: float, zoom: float) -> length {
+        return max(1, floor(base * zoom + 0.01)) * 1px;
+    }
+
     // The badge colours of a tone (1.x nodeBadge): event, block, off, lib, drift, tiers,
     // cluster, board:<state>, tier:<tier>.
     public pure function badge-bg(tone: string) -> color {
@@ -105,29 +120,60 @@ export component GraphNode inherits Rectangle {
     in property <GraphNodeData> node;
     in property <float> zoom: 1;
     in property <bool> hovered;
-    in property <bool> pulse;
+    // One end of a line lit by the pointer: a ring around it, seen on every fill.
+    in property <bool> ringed;
     property <length> u: 1px * zoom;
     width: node.w * u;
     height: node.h * u;
     border-radius: 6 * u;
-    background: GraphLook.fill(node.kind, node.disabled);
+    // Outside the trace: a ghost, still readable.
+    property <bool> pictured: 14 * root.zoom >= 9;
+    property <bool> ghost: node.dim && !node.selected;
+    property <color> kind-fill: GraphLook.fill(node.kind, node.disabled);
+    // A folded card is slate in both themes, so its words are white in both.
+    property <color> on-fill: node.kind == "cluster" && !node.disabled ? #ffffff : Theme.on-kind;
+    property <color> ink: ghost ? Theme.muted-text : on-fill;
+    background: ghost ? Theme.ghost-fill(kind-fill) : kind-fill;
     border-width: node.selected ? max(2px, 2.5 * u) : node.hit ? max(2px, 2 * u) : node.disabled ? max(1px, 1.5 * u) : max(1px, 1 * u);
-    border-color: node.selected ? Theme.focus-ring : node.hit ? Theme.caution : node.disabled ? Theme.critical : #00000026;
-    opacity: node.dim ? 0.18 : node.disabled ? 0.8 : 1;
+    border-color: node.selected ? Theme.focus-ring : node.hit ? Theme.caution : ghost ? Theme.ghost-border(kind-fill) : node.disabled ? Theme.critical : #00000026;
     accessible-role: button;
     accessible-label: (node.full != "" ? node.full : node.label) + (node.badge != "" ? ", " + node.badge : "") + (node.disabled ? ", " + @tr("switched off") : "");
     accessible-item-selected: node.selected;
-    animate opacity { duration: Motion.reduce ? 0ms : 160ms; }
 
+    if root.ringed: Rectangle {
+        x: -4 * u;
+        y: -4 * u;
+        width: parent.width + 8 * u;
+        height: parent.height + 8 * u;
+        border-radius: 9 * u;
+        border-width: max(1.5px, 2 * u);
+        border-color: GraphLook.edge-color("lit");
+    }
     HorizontalLayout {
-        padding-left: 10 * u;
-        padding-right: node.badge != "" ? 4 * u : 10 * u;
+        padding-left: GraphLook.whole-px(8, root.zoom);
+        padding-right: node.badge != "" && !ghost ? 4 * u : 8 * u;
         spacing: 4 * u;
+        // Under 9 px an icon is a smudge: the colour and the name carry on without it.
+        // Drawn as a line and not as an image: the renderer keeps a tinted picture of every image
+        // of every node, and makes it again as the zoom grows, which filled the memory.
+        if root.pictured: Path {
+            cross-axis-self-alignment: center;
+            horizontal-stretch: 0;
+            width: GraphLook.whole-px(14, root.zoom);
+            height: self.width;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: node.icon;
+            stroke: ghost ? kind-fill : on-fill;
+            stroke-width: self.width / 16;
+            stroke-line-cap: round;
+            stroke-line-join: round;
+        }
         label := Text {
             text: node.label;
-            color: Theme.on-kind;
-            font-size: 12 * u;
-            horizontal-alignment: node.badge != "" ? left : center;
+            color: root.ink;
+            font-size: GraphLook.whole-px(12, root.zoom);
+            horizontal-alignment: node.badge != "" || root.pictured ? left : center;
             vertical-alignment: center;
             overflow: elide;
             horizontal-stretch: 1;
@@ -138,11 +184,11 @@ export component GraphNode inherits Rectangle {
                 y: (parent.height - self.height) / 2;
                 width: min(parent.width, label.preferred-width) + 4 * u;
                 height: max(1px, 1.4 * u);
-                background: Theme.on-kind;
+                background: root.ink;
             }
         }
-        if node.badge != "": Rectangle {
-            y: (parent.height - self.height) / 2;
+        if node.badge != "" && !ghost: Rectangle {
+            cross-axis-self-alignment: center;
             height: 17 * u;
             width: badge-text.preferred-width + 8 * u;
             border-radius: 4 * u;
@@ -151,7 +197,7 @@ export component GraphNode inherits Rectangle {
             badge-text := Text {
                 text: node.badge;
                 color: GraphLook.badge-fg(node.tone);
-                font-size: 10.2 * u;
+                font-size: GraphLook.whole-px(10.2, root.zoom);
                 font-weight: 600;
                 horizontal-alignment: center;
                 vertical-alignment: center;

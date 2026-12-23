@@ -80,18 +80,17 @@ component Heading inherits Text {
     accessible-role: text;
 }
 
-// A kind's colour and its name; the word is always shown, never the colour alone.
+// A kind's icon and its name; the word is always shown, never the colour alone.
 component KindMark inherits HorizontalLayout {
     in property <string> kind;
     in property <string> label;
     spacing: 6px;
     alignment: start;
-    Rectangle {
-        y: (parent.height - self.height) / 2;
-        width: 10px;
-        height: 10px;
-        border-radius: self.height / 2;
-        background: Theme.kind-color(root.kind);
+    Icon {
+        cross-axis-self-alignment: center;
+        horizontal-stretch: 0;
+        source: Theme.kind-icon(root.kind);
+        tint: Theme.kind-color(root.kind);
     }
     Text {
         text: root.label;
@@ -130,13 +129,11 @@ component NeighbourRow inherits Rectangle {
             min-width: self.preferred-width;
             vertical-alignment: center;
         }
-        Rectangle {
-            y: (parent.height - self.height) / 2;
-            width: 8px;
-            height: 8px;
+        Icon {
+            cross-axis-self-alignment: center;
             horizontal-stretch: 0;
-            border-radius: Theme.radius-control;
-            background: Theme.kind-color(n.kind);
+            source: Theme.kind-icon(n.kind);
+            tint: Theme.kind-color(n.kind);
         }
         Text {
             text: n.label;
