@@ -520,5 +520,8 @@ fn tab_stays_in_the_dialog_and_passes_a_code_block_by() {
         press(&b.ui, Key::Tab);
         walk.push(focused(&b.ui));
     }
-    assert!(!walk.iter().any(|w| w.contains("CodeView::") && w.contains("Code, sh")), "a code block in a step is a stop:\n  {}", walk.join("\n  "));
+    // The pane of the changes is the one code to stop at.
+    assert!(walk.iter().any(|w| w.contains("StepList::keys")), "Tab misses the list:\n  {}", walk.join("\n  "));
+    let code: std::collections::BTreeSet<_> = walk.iter().filter(|w| w.contains("CodeView::")).collect();
+    assert_eq!(code.len(), 1, "a code block in a step is a stop:\n  {}", walk.join("\n  "));
 }
