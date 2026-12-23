@@ -868,14 +868,63 @@ fn a_heading_names_its_column_and_folds_it() {
     let canvas = ElementHandle::find_by_element_type_name(&ui, "GraphCanvas").next().unwrap().absolute_position();
     let position = slint::LogicalPosition::new(canvas.x + 3.0, canvas.y + 200.0);
     let button = slint::platform::PointerEventButton::Left;
-    let found = (1..40).any(|n| {
+    // Space is pressed on a heading and on nothing else: on the way there are buttons that open a
+    // menu or change the picture, and what they do is not this test's business.
+    ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
+    ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+    let mut walk = vec![focused(&ui)];
+    assert!(walk[0].contains("GraphCanvas::keys"), "a click on the graph gave the focus to {}", walk[0]);
+    while walk.len() < 40 && !walk[walk.len() - 1].contains("ColumnHeading::") {
+        press(&ui, Key::Tab);
+        walk.push(focused(&ui));
+    }
+    let way = walk.join("\n  ");
+    assert!(walk[walk.len() - 1].contains("ColumnHeading::"), "no heading is reached by Tab from the graph. The focus went to:\n  {way}");
+    // After the buttons of the graph itself, and before anything outside it.
+    assert!(walk[1..walk.len() - 1].iter().all(|w| w.contains("ActBtn::") || w.contains("ToolBtn::")), "Tab left the graph before its headings:\n  {way}");
+    folds();
+    press(&ui, Key::Space);
+    assert_eq!(folds().len(), 1, "Space on a heading did not fold its column. The focus went to:\n  {way}");
+}
+
+/// TEMPORARY, for CI on Linux: the old loop of the test above, saying where the focus is.
+#[test]
+fn zz_the_old_loop_says_where_the_focus_goes() {
+    use hv_core::view::harness::Msg;
+    let (_sb, ui, rx) = window();
+    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "quiet")));
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+    let canvas = ElementHandle::find_by_element_type_name(&ui, "GraphCanvas").next().unwrap().absolute_position();
+    let position = slint::LogicalPosition::new(canvas.x + 3.0, canvas.y + 200.0);
+    let button = slint::platform::PointerEventButton::Left;
+    let mut log = vec![format!("canvas at {},{}", canvas.x, canvas.y)];
+    harness_msgs(&rx);
+    for n in 1..40 {
         ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
         ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+        let clicked = focused(&ui);
         (0..n).for_each(|_| press(&ui, Key::Tab));
+        let tabbed = focused(&ui);
         press(&ui, Key::Space);
-        !folds().is_empty()
-    });
-    assert!(found, "no heading is reached by Tab");
+        let msgs = harness_msgs(&rx);
+        let fold = msgs.iter().any(|m| matches!(m, Msg::FoldColumn(..)));
+        log.push(format!("{n}: click -> {clicked} | tabs -> {tabbed} | space -> {} msgs, fold {fold}, then {}", msgs.len(), focused(&ui)));
+        if fold {
+            break;
+        }
+    }
+    panic!("OLDLOOP\n{}", log.join("\n"));
+}
+
+/// What has the focus: the names and ids of the item's elements, its label, and where it is. The
+/// testing backend has no word for it, so this asks Slint's window.
+fn focused(ui: &AppWindow) -> String {
+    let Some(item) = i_slint_core::window::WindowInner::from_pub(ui.window()).focus_item.borrow().upgrade() else { return "nothing".into() };
+    let names: Vec<String> = item.element_type_names_and_ids(0).unwrap_or_default().iter().map(|(t, id)| format!("{t} {id}")).collect();
+    let label = item.accessible_string_property(i_slint_core::accessibility::AccessibleStringProperty::Label).unwrap_or_default();
+    let at = item.map_to_window(Default::default());
+    format!("{} {label:?} at {:.0},{:.0}", names.join(" < "), at.x, at.y)
 }
 
 /// With the software renderer the many lines wait while the graph moves, and then come back.

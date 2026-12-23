@@ -29,6 +29,7 @@ windows-sys.workspace = true
 [dev-dependencies]
 hv-core = { workspace = true, features = ["testkit"] }
 i-slint-backend-testing.workspace = true
+i-slint-core.workspace = true
 serde_json.workspace = true
 zip.workspace = true
 
