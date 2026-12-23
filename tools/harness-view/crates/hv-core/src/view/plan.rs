@@ -15,6 +15,7 @@ use crate::preview::{self, Preview};
 use crate::snapshot::Snapshot;
 use crate::table::{self, Query, Row};
 use serde_json::Value;
+use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 /// The plan file, repository-relative.
 pub const FILE: &str = "docs/tasks/master-plan.md";
@@ -121,6 +122,9 @@ pub struct StatusCount {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Detail {
     pub task: Task,
+    /// The first sentence of the title, and the whole title when that is more.
+    pub lead: String,
+    pub text: String,
     /// Repository-relative, or "" when the scanner found none.
     pub file: String,
     /// The `key: value` lines at the top of the file, as written.
@@ -211,11 +215,45 @@ fn board_rows(board: &[BoardFinding]) -> Vec<Row> {
     board.iter().enumerate().map(row).collect()
 }
 
+/// The widest a heading of a task gets, in columns of a fixed-width font.
+const LEAD: usize = 120;
+
+/// The first sentence of a title. In some plans a title is a paragraph; one whose first sentence is
+/// long too ends at a pause, or after a word, with "...".
+fn first_sentence(title: &str) -> String {
+    let after = |i: usize, c: char| title[i + c.len_utf8()..].chars().next();
+    let ends = |i: usize, c: char| match c {
+        '\u{3002}' | '\u{ff01}' | '\u{ff1f}' => true,
+        // Not "e.g. this", "v2.0" or "app.slint": a capital or a digit starts a sentence.
+        '.' | '!' | '?' => {
+            after(i, c).is_some_and(char::is_whitespace)
+                && title[i + 1..].trim_start().chars().next().is_some_and(|n| !n.is_lowercase())
+        }
+        _ => false,
+    };
+    let end = title.char_indices().find(|(i, c)| ends(*i, *c)).map_or(title.len(), |(i, c)| i + c.len_utf8());
+    let lead = title[..end].trim();
+    if UnicodeWidthStr::width(lead) <= LEAD {
+        return lead.to_string();
+    }
+    let mut width = 0;
+    let room = lead.char_indices().find(|(_, c)| {
+        width += UnicodeWidthChar::width(*c).unwrap_or(0);
+        width > LEAD - 3
+    });
+    let cut = &lead[..room.map_or(lead.len(), |(i, _)| i)];
+    // A word is not cut in two; Japanese has no spaces to stop at.
+    let cut = cut.rfind([' ', '\u{3001}']).filter(|i| *i > cut.len() / 2).map_or(cut, |i| &cut[..i]);
+    format!("{}...", cut.trim_end_matches([' ', ',', ';', ':', '-', '(', '.', '\u{3001}']))
+}
+
 /// The task `id` with its file, read through `read`.
 fn detail(tasks: &[Task], id: &str, g: &Graph, read: &dyn Fn(&str) -> Preview) -> Option<Detail> {
     let task = tasks.iter().find(|t| !id.is_empty() && t.id == id)?.clone();
     let file = g.nodes.iter().find(|n| n.id == task.node).and_then(|n| n.file.clone()).unwrap_or_default();
-    let mut d = Detail { task, file, ..Detail::default() };
+    let lead = first_sentence(&task.title);
+    let text = if lead == task.title { String::new() } else { task.title.clone() };
+    let mut d = Detail { task, lead, text, file, ..Detail::default() };
     if d.file.is_empty() {
         d.note = tr("No file of this task was found in docs/tasks, so there is only what the plan says.");
         return Some(d);
@@ -510,6 +548,26 @@ mod tests {
         assert_eq!(f.table.matched, drift);
         assert_eq!(f.chips.iter().map(|c| c.count).collect::<Vec<_>>(), v.chips.iter().map(|c| c.count).collect::<Vec<_>>(), "a filter changes a count");
         assert!(v.board_table.total == v.board.len() && !v.board.is_empty());
+    }
+
+    #[test]
+    fn a_title_that_is_a_paragraph_is_headed_by_its_first_sentence() {
+        for whole in ["Wire the login flow", "Upload, e.g. a zip file, to app.slint v2.0", "\u{3042}\u{3044}\u{3046}\u{3002}", ""] {
+            assert_eq!(first_sentence(whole), whole);
+        }
+        assert_eq!(first_sentence("Upload for FR-01. A FEATURE, not a tweak - spec first."), "Upload for FR-01.");
+        assert_eq!(first_sentence("\u{3042}\u{3044}\u{3002}\u{3046}\u{3048}\u{3002}"), "\u{3042}\u{3044}\u{3002}");
+        // A first sentence that is a paragraph itself stops after a word.
+        let long = "word ".repeat(100);
+        let lead = first_sentence(&long);
+        assert!(lead.ends_with("word...") && lead.len() <= LEAD, "{lead}");
+        let kana = "\u{3042}".repeat(200);
+        assert!(UnicodeWidthStr::width(first_sentence(&kana).as_str()) <= LEAD);
+        // Nothing is lost: the whole title is the text under it.
+        let task = |title: &str| Task { id: "T-1".into(), title: title.into(), ..Task::default() };
+        let of = |title: &str| detail(&[task(title)], "T-1", &Graph::default(), &|_| Preview::TooLarge { bytes: 0 }).unwrap();
+        assert_eq!((of("One. Two.").lead.as_str(), of("One. Two.").text.as_str()), ("One.", "One. Two."));
+        assert_eq!((of("One").lead.as_str(), of("One").text.as_str()), ("One", ""));
     }
 
     #[test]
