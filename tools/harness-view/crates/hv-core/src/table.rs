@@ -29,6 +29,8 @@ pub struct Row {
     pub group: String,
     /// How the status is drawn: "success", "caution", "attention" or "neutral".
     pub tone: String,
+    /// What is odd about its status, in words: a mark beside it, with this in the tooltip.
+    pub note: String,
 }
 
 /// What the user asked of a table: kept in the page's state.
@@ -96,10 +98,14 @@ pub struct Line {
     /// A group's header has one cell, its name.
     pub cells: Vec<String>,
     pub tone: String,
+    /// `Row::note`.
+    pub note: String,
     /// Ticked by the user (`View::tick`).
     pub ticked: bool,
     /// The rows of a group that match.
     pub count: usize,
+    /// The headers of groups before this line: they are lower than a row of two lines.
+    pub heads: usize,
     pub folded: bool,
 }
 
@@ -111,8 +117,8 @@ pub struct View {
     pub matched: usize,
     pub page: usize,
     pub pages: usize,
-    /// The longest text of each column over all rows, so the columns keep their width from page to
-    /// page. The window measures it in the font it draws with.
+    /// The longest text of each column on this page: a long value on another page takes no room from
+    /// the names here. The window measures it in the font it draws with.
     pub widest: Vec<String>,
     pub search: String,
     pub filter: String,
@@ -133,7 +139,7 @@ pub fn matches(text: &str, query: &str) -> bool {
 pub fn matching<'a>(rows: &'a [Row], q: &Query) -> Vec<&'a Row> {
     rows.iter()
         .filter(|r| q.filter.is_empty() || r.filter == q.filter)
-        .filter(|r| matches(&r.cells.join("\n"), &q.search))
+        .filter(|r| matches(&format!("{}\n{}", r.cells.join("\n"), r.note), &q.search))
         .collect()
 }
 
@@ -220,16 +226,21 @@ pub fn view(rows: &[Row], q: &Query, page_size: usize) -> View {
                 if q.grouped && !r.short.is_empty() && !cells.is_empty() {
                     cells[0] = r.short.clone();
                 }
-                lines.push(Line { key: r.key.clone(), cells, tone: r.tone.clone(), ..Line::default() });
+                lines.push(Line { key: r.key.clone(), cells, tone: r.tone.clone(), note: r.note.clone(), ..Line::default() });
             }
         }
     }
 
+    let mut heads = 0;
+    for l in &mut lines {
+        l.heads = heads;
+        heads += usize::from(l.group);
+    }
     let columns = rows.iter().map(|r| r.cells.len()).max().unwrap_or(0);
     let widest = (0..columns)
         .map(|c| {
-            let cell = |r: &Row| if c == 0 && q.grouped && !r.short.is_empty() { r.short.clone() } else { text(r, c) };
-            rows.iter().map(cell).max_by_key(|t| UnicodeWidthStr::width(t.as_str())).unwrap_or_default()
+            let cells = lines.iter().filter(|l| !l.group).filter_map(|l| l.cells.get(c));
+            cells.max_by_key(|t| UnicodeWidthStr::width(t.as_str())).cloned().unwrap_or_default()
         })
         .collect();
     View {
@@ -425,10 +436,14 @@ mod tests {
     }
 
     #[test]
-    fn columns_are_as_wide_as_their_longest_text_on_any_page() {
-        let v = view(&rows(), &Query::default(), 1);
-        assert_eq!(v.widest, ["a/file10.md", "yours"]);
-        assert_eq!(view(&rows(), &Query::grouped(), 1).widest[0].len(), "file10.md".len());
+    fn columns_are_as_wide_as_their_longest_text_on_this_page() {
+        let all = view(&rows(), &Query::default(), 50);
+        assert_eq!(all.widest, ["a/file10.md", "yours"]);
+        assert_eq!(view(&rows(), &Query::grouped(), 50).widest[0].len(), "file10.md".len());
+        for page in 0..all.lines.len() {
+            let v = view(&rows(), &Query { page, ..Query::default() }, 1);
+            assert_eq!(v.widest, v.lines[0].cells, "page {page} is as wide as another one");
+        }
         assert_eq!(view(&[], &Query::default(), 50), View { pages: 1, sort: -1, ..View::default() });
     }
 }

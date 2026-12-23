@@ -137,6 +137,19 @@ fn copied(p: &Prompt, ok: bool) {
     }
 }
 
+/// The toast of a development picture (`toast:copied`, `toast:limit`, `toast:failed`); nothing is
+/// put on the clipboard.
+pub fn preset(state: &str) -> bool {
+    let of = |included| Prompt { included, total: 63, chars: 31_204, ..Prompt::default() };
+    match state {
+        "copied" => copied(&of(63), true),
+        "limit" => copied(&of(41), true),
+        "failed" => copied(&of(63), false),
+        _ => return false,
+    }
+    true
+}
+
 /// Show a prompt to be read. `live`: the Assess page writes it again when its language changes.
 pub fn show_prompt(ui: &AppWindow, text: &str, included: usize, total: usize, chars: usize, live: bool) {
     let g = ui.global::<PromptDialogState>();
