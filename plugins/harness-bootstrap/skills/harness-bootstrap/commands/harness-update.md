@@ -65,10 +65,11 @@ Procedure:
    overwrite or a hand edit can resurrect a deliberately disabled control; `reapply` re-quarantines
    it and re-strips its `settings.json` registration.
 5. **Re-port to the RECORDED tools** - do not ask again, and do not re-scan the tree: the tools read
-   each other's files, so it does not name its own. No `target_*` flag in `vars.json`: skip this step.
+   each other's files, so it does not name its own.
    `python ${CLAUDE_PLUGIN_ROOT}/scripts/port.py --target . --tool recorded`
-   When it answers that no tool is recorded (a port from before 2.1), or a flag was added since, name
-   the tools of the flags once: `--tool cursor,codex,antigravity,opencode`, only those that are set.
+   It answers that no tool is recorded: without a `target_*` flag in `vars.json` this step is done;
+   with one (a port from before 2.1), or when a flag was added since, name the tools of the flags
+   once: `--tool cursor,codex,antigravity,opencode`, only those that are set.
    It exits 1 when a file is a `CONFLICT`: someone edited it, and it was left alone. Tell the user
    which ones, and resolve them by hand like step 2's queue, never with `--force` in bulk.
 6. **Verify**: the scaffolder's spawn-boundary lint passed (exit 0), the `AGENTS.md` routing table covers every
