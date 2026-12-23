@@ -20,6 +20,9 @@
 //! that is a link, or that sits under a linked folder inside its scope, is not written (it would
 //! write into whatever the link points at, often a repository's own source).
 
+pub mod copies;
+pub mod removed;
+
 use crate::i18n::{tr, trf};
 use crate::update::manifest::is_newer;
 use crate::update::{self, Problem, Updater};
@@ -175,6 +178,8 @@ pub struct Target {
 pub struct Inventory {
     pub installs: Vec<Install>,
     pub targets: Vec<Target>,
+    /// Who reads each copy (`copies::look`), for what competes with what.
+    pub seen: Vec<copies::Seen>,
 }
 
 fn is_link(p: &Path) -> bool {
@@ -268,6 +273,7 @@ pub fn detect(homes: &Homes, root: Option<&Path>) -> Inventory {
             }
         }
     }
+    inv.seen = copies::look(homes, root, &inv);
     inv
 }
 
@@ -308,6 +314,17 @@ impl From<Problem> for SkillError {
     fn from(p: Problem) -> SkillError {
         SkillError::Fetch(p)
     }
+}
+
+/// The published files of one version of a skill, from that version's own signed release: what a copy
+/// is compared with to see whether its user changed it.
+pub fn published(up: &Updater, skill: &str, version: &str, work: &Path) -> Result<BTreeMap<String, Vec<u8>>, SkillError> {
+    // It becomes part of a URL and of a path.
+    if !update::manifest::is_semver(version) {
+        return Err(SkillError::Archive(version.to_string()));
+    }
+    let of = Updater { fetch: up.fetch, keys: up.keys.clone(), current: version.to_string(), target: up.target.clone() };
+    read_archive(&fetch_skill(&of, skill, &work.join(version))?, skill)
 }
 
 /// The verified skill zip of the app's own version, downloaded into `work`.
