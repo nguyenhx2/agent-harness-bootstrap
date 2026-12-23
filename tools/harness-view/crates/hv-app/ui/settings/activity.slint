@@ -53,6 +53,7 @@ export component SettingsActivitySection inherits VerticalLayout {
         header: r.current ? @tr("Activity on (open now)") : @tr("Activity on");
         description: r.path;
         Btn {
+            tone: "off";
             icon: @image-url("../icons/no-symbol.svg");
             text: @tr("Turn off");
             tip: @tr("Stops reading and deletes what was kept for this folder");

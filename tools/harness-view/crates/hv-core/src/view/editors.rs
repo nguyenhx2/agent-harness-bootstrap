@@ -155,6 +155,8 @@ pub struct Choice {
     pub value: String,
     pub label: String,
     pub on: bool,
+    /// What it does, in one sentence, for a tool.
+    pub tip: String,
 }
 
 /// A vendor as the pickers show it (`crate::providers`).
@@ -433,7 +435,8 @@ fn read_capped(path: &Path) -> Result<String, String> {
 }
 
 /// The tool categories of the reference, in the order the editors show them.
-pub const CATEGORIES: [&str; 9] = ["read", "search", "write", "execute", "web", "agent", "task", "mcp", "other"];
+pub const CATEGORIES: [&str; 13] =
+    ["read", "search", "write", "execute", "web", "agent", "task", "plan", "schedule", "worktree", "mcp", "share", "other"];
 
 pub fn category_name(category: &str) -> String {
     match category {
@@ -443,9 +446,49 @@ pub fn category_name(category: &str) -> String {
         "execute" => tr("Running commands"),
         "web" => tr("Web"),
         "agent" => tr("Agents"),
-        "task" => tr("Tasks and plans"),
+        "task" => tr("Tasks"),
+        "plan" => tr("Plan mode"),
+        "schedule" => tr("Scheduling"),
+        "worktree" => tr("Worktrees"),
         "mcp" => tr("MCP servers"),
+        "share" => tr("Asking and sharing"),
         _ => tr("Other tools"),
+    }
+}
+
+/// `mcp__server__tool`: the server and the tool; the tool is empty when the entry means all of them.
+fn mcp_parts(name: &str) -> Option<(&str, &str)> {
+    let rest = name.strip_prefix("mcp__")?;
+    let (server, tool) = rest.split_once("__").unwrap_or((rest, ""));
+    (!server.is_empty()).then_some((server, if tool == "*" { "" } else { tool }))
+}
+
+/// The tool an entry of a `tools` line names: `Agent(reviewer)` is the Agent tool.
+fn tool_name(entry: &str) -> &str {
+    entry.split_once('(').map_or(entry, |(name, _)| name).trim()
+}
+
+/// A sentence of the reference in the language of the window, as a field holds it: without the marks
+/// that keep Japanese phrases together. Empty for none (the catalogue keeps its header under the
+/// empty text).
+fn said_of(desc: &str) -> String {
+    match desc.trim() {
+        "" => String::new(),
+        d => tr(d).replace(super::cjk::JOINER, ""),
+    }
+}
+
+/// What a tool does, in one sentence. `desc` is what the reference says of it: the shipped sentences
+/// (models-and-tools.json, the one place they stand) are translated, one written for this folder is
+/// shown as it is.
+pub fn tool_tip(entry: &str, desc: Option<&str>) -> String {
+    if let Some(d) = desc.map(str::trim).filter(|d| !d.is_empty()) {
+        return tr(d);
+    }
+    match mcp_parts(tool_name(entry)) {
+        Some((server, "")) => trf("All tools of the MCP server {}.", &[&server]),
+        Some((server, _)) => trf("A tool of the MCP server {}.", &[&server]),
+        None => tr("Harness View does not know this tool."),
     }
 }
 
@@ -655,7 +698,7 @@ impl State {
     fn group_tools(&mut self) {
         let r = &self.view.roster;
         let category = |c: &Choice| {
-            let known = self.categories.get(&c.value).map(String::as_str);
+            let known = self.categories.get(tool_name(&c.value)).map(String::as_str);
             known.unwrap_or(if c.value.starts_with("mcp__") { "mcp" } else { "other" }).to_string()
         };
         let mut shown: Vec<(usize, String, &Choice)> = r
@@ -707,7 +750,7 @@ impl State {
             return (s("label"), s("note"), String::new());
         }
         let category = s("category");
-        (String::new(), s("desc"), if category.is_empty() { "other".into() } else { category })
+        (String::new(), said_of(&s("desc")), if category.is_empty() { "other".into() } else { category })
     }
 
     /// Why the id cannot be saved; "" while it is empty or fine.
@@ -748,11 +791,12 @@ impl State {
         let mut lines = Vec::new();
         for (key, name, now) in fields {
             let was = have.and_then(|e| e.get(*key)).and_then(Value::as_str).unwrap_or_default().trim();
+            let was = if *key == "desc" { said_of(was) } else { was.to_string() };
             // An empty field is not written, so it changes nothing.
-            if now.is_empty() || now == was {
+            if now.is_empty() || *now == was {
                 continue;
             }
-            lines.push(if was.is_empty() { trf("{}: {}", &[name, &said(key, now)]) } else { trf("{}: {} (was: {})", &[name, &said(key, now), &said(key, was)]) });
+            lines.push(if was.is_empty() { trf("{}: {}", &[name, &said(key, now)]) } else { trf("{}: {} (was: {})", &[name, &said(key, now), &said(key, &was)]) });
         }
         let first = match (have.is_some(), tool) {
             (true, _) if lines.is_empty() => return (Vec::new(), false),
@@ -776,8 +820,13 @@ impl State {
             entry.insert(id_key.into(), json!(r.id.trim()));
             // A tool has a description and a category where a model has a label and a note.
             let fields = if r.kind == "tool" { [("desc", &r.note), ("category", &r.category)] } else { [("label", &r.label), ("note", &r.note)] };
+            // The shipped sentence is shown translated; saving another field must not keep it as text
+            // of this folder in that language.
+            let shipped = self.reference_entry().and_then(|e| e.get("desc")).and_then(Value::as_str).unwrap_or_default();
             for (key, v) in fields {
-                if !v.trim().is_empty() {
+                if key == "desc" && !shipped.is_empty() && v.trim() == said_of(shipped) {
+                    entry.insert(key.into(), json!(shipped));
+                } else if !v.trim().is_empty() {
                     entry.insert(key.into(), json!(v.trim()));
                 }
             }
@@ -804,7 +853,7 @@ impl State {
                 let filter = if here.and_then(|h| h.get(&id)).is_some() { "here" } else { "shipped" };
                 let label = text(e, "label");
                 Row {
-                    cells: vec![if label.is_empty() { id.clone() } else { label }, if tool { text(e, "desc") } else { id.clone() }, source_name(filter)],
+                    cells: vec![if label.is_empty() { id.clone() } else { label }, if tool { tool_tip(&id, Some(&text(e, "desc"))) } else { id.clone() }, source_name(filter)],
                     key: id,
                     rank: n as i64,
                     filter: filter.into(),
@@ -883,13 +932,13 @@ impl State {
                     .filter_map(|x| {
                         let id = x.get("id")?.as_str()?.to_string();
                         let label = x.get("label").and_then(Value::as_str).unwrap_or(&id).to_string();
-                        Some(Choice { on: id == model, value: id, label })
+                        Some(Choice { on: id == model, value: id, label, ..Choice::default() })
                     })
                     .collect()
             })
             .unwrap_or_default();
         if !model.is_empty() && !models.iter().any(|c| c.on) {
-            models.push(Choice { value: model.clone(), label: model.clone(), on: true });
+            models.push(Choice { value: model.clone(), label: model.clone(), on: true, ..Choice::default() });
         }
         // The vendor's own effort levels; one with none (Codex, Gemini, Z.AI) offers no effort.
         let effort = s("effort");
@@ -899,7 +948,7 @@ impl State {
             .map(|l| {
                 l.iter()
                     .filter_map(Value::as_str)
-                    .map(|e| Choice { value: e.to_string(), label: e.to_string(), on: e == effort })
+                    .map(|e| Choice { value: e.to_string(), label: e.to_string(), on: e == effort, ..Choice::default() })
                     .collect()
             })
             .unwrap_or_default();
@@ -908,6 +957,11 @@ impl State {
             Some(Value::String(t)) => t.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect(),
             _ => Vec::new(),
         };
+        let said: std::collections::HashMap<String, String> = list("tools")
+            .iter()
+            .filter_map(|x| Some((x.get("name")?.as_str()?.to_string(), x.get("desc")?.as_str()?.to_string())))
+            .collect();
+        let tip = |entry: &str| tool_tip(entry, said.get(tool_name(entry)).map(String::as_str));
         let mut tools: Vec<Choice> = vref
             .get("tools")
             .and_then(Value::as_array)
@@ -915,7 +969,7 @@ impl State {
                 m.iter()
                     .filter_map(|x| {
                         let name = x.get("name")?.as_str()?.to_string();
-                        Some(Choice { on: had.contains(&name), label: name.clone(), value: name })
+                        Some(Choice { on: had.contains(&name), label: name.clone(), tip: tip(&name), value: name })
                     })
                     .collect()
             })
@@ -923,7 +977,7 @@ impl State {
         // The seat's own order first, so an untouched list compares equal; then the rest.
         let mut ordered: Vec<Choice> = had
             .iter()
-            .map(|h| Choice { value: h.clone(), label: h.clone(), on: true })
+            .map(|h| Choice { value: h.clone(), label: h.clone(), on: true, tip: tip(h) })
             .collect();
         tools.retain(|c| !had.contains(&c.value));
         ordered.extend(tools);
@@ -1439,6 +1493,18 @@ impl PageView for Page {
             ("steps", || preset_steps(true)),
             ("roster", preset_roster),
             ("instruction", preset_instruction),
+            // As long as real ones are, with tools of MCP servers and one nobody knows.
+            ("roster-long", || {
+                let mut st = roster_state();
+                let front = crate::agentedit::read_frontmatter(LONG_SEAT).unwrap_or_default();
+                st.original = LONG_SEAT.to_string();
+                st.agent_front = front.clone();
+                st.view.title = trf("Seat {}", &[&"security-reviewer"]);
+                st.view.file = ".claude/agents/security-reviewer.md".into();
+                st.set_roster("security-reviewer", &front, &crate::agentedit::seed_value().unwrap_or(Value::Null));
+                st.refresh();
+                st.view
+            }),
             ("roster-chosen", || {
                 let mut st = roster_state();
                 st.view.roster.tools_chosen_only = true;
@@ -1487,6 +1553,8 @@ fn preset_steps(edited: bool) -> View {
     st.refresh();
     st.view
 }
+
+const LONG_SEAT: &str = "---\nname: security-reviewer\ndescription: Reviews a change for security before it is merged. Use it after every change to authentication, authorization, session handling, file upload, payment, personal data, or anything that builds a query, a shell command or a path from what a user sent. It reads the diff and the code around it, follows each input from where it enters to where it is used, and reports only what it can show with a file and a line. It does not edit code and does not run the application. It compares the change with the rules in .claude/rules/security.md and with the findings of earlier reviews, says which of them are fixed, and marks each new one as high, medium or low with the reason. Do not use it for style, naming or performance: code-reviewer does that.\nmodel: opus\neffort: high\nmaxTurns: 30\ntools: Read, Grep, Glob, Agent(code-reviewer), mcp__github__get_pull_request, mcp__sentry, Teleport\n---\nbody\n";
 
 fn roster_state() -> State {
     let front = crate::agentedit::read_frontmatter(APP_DEV).unwrap_or_default();
@@ -1814,6 +1882,61 @@ mod tests {
         st.refresh();
         let names: Vec<&str> = st.view.roster.tool_groups.iter().flat_map(|g| g.tools.iter().map(|t| t.label.as_str())).collect();
         assert_eq!(names, ["WebFetch", "WebSearch"]);
+    }
+
+    /// Every tool the app ships has a sentence of its own and a group (in Japanese:
+    /// tests/tool_text_test.rs).
+    #[test]
+    fn every_shipped_tool_says_what_it_does() {
+        let seed = crate::agentedit::seed_value().unwrap();
+        let mut n = 0;
+        for (vendor, v) in seed["vendors"].as_object().unwrap() {
+            for t in v["tools"].as_array().into_iter().flatten() {
+                let (name, desc) = (t["name"].as_str().unwrap(), t["desc"].as_str().unwrap_or_default());
+                assert!(desc.ends_with('.') && !desc.contains(['`', '\n']) && !desc.contains("See "), "{vendor} {name}: not one plain sentence: {desc}");
+                assert!(CATEGORIES.contains(&t["category"].as_str().unwrap()), "{vendor} {name}: no such group");
+                n += 1;
+            }
+        }
+        assert!(n >= 90, "only {n} tools were looked at");
+        let mut st = roster_state();
+        st.refresh();
+        assert!(st.view.roster.tools.iter().all(|t| !t.tip.is_empty()));
+        // A long rest is a list nobody reads.
+        let rest = st.view.roster.tool_groups.last().unwrap();
+        assert!(rest.name == "Other tools" && rest.tools.len() <= 4, "{} holds {}", rest.name, rest.tools.len());
+    }
+
+    /// Another group for a shipped tool keeps the shipped sentence, whatever language it is shown in.
+    #[test]
+    fn a_shipped_sentence_is_saved_as_it_was_shipped() {
+        let mut st = State { reference: crate::agentedit::seed_value().unwrap(), ..State::default() };
+        st.view.reference.kind = "tool".into();
+        st.view.reference.vendor = "claude-code".into();
+        st.reference_fill("Bash");
+        assert_eq!(st.view.reference.note, "Runs shell commands in your environment.");
+        st.view.reference.category = "other".into();
+        let (lines, changed) = st.reference_summary();
+        assert!(changed && lines.len() == 2, "only the group changes: {lines:?}");
+        assert_eq!(st.reference_body().unwrap()["entry"]["desc"], "Runs shell commands in your environment.");
+    }
+
+    #[test]
+    fn a_tool_that_is_not_shipped_says_where_it_comes_from() {
+        assert_eq!(tool_tip("mcp__github__create_issue", None), "A tool of the MCP server github.");
+        assert_eq!(tool_tip("mcp__github", None), "All tools of the MCP server github.");
+        assert_eq!(tool_tip("mcp__github__*", None), "All tools of the MCP server github.");
+        assert_eq!(tool_tip("Teleport", None), "Harness View does not know this tool.");
+        assert_eq!(tool_tip("Teleport", Some("Moves the team.")), "Moves the team.");
+        let seed = crate::agentedit::seed_value().unwrap();
+        let front = crate::agentedit::read_frontmatter("---\nname: a\ntools: Agent(reviewer), mcp__github__create_issue\n---\nbody\n").unwrap();
+        let mut st = State::default();
+        st.view.open = Open::Roster;
+        st.set_roster("a", &front, &seed);
+        st.refresh();
+        let of = |name: &str| st.view.roster.tool_groups.iter().find(|g| g.tools.iter().any(|t| t.value == name)).unwrap();
+        assert_eq!((of("Agent(reviewer)").name.as_str(), of("mcp__github__create_issue").name.as_str()), ("Agents", "MCP servers"));
+        assert!(of("Agent(reviewer)").tools.iter().all(|t| !t.tip.contains("does not know")));
     }
 
     #[test]

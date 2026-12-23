@@ -341,6 +341,7 @@ export component ActivityPage inherits Rectangle {
             title: @tr("Activity");
             subtitle: @tr("Sessions, agents, tools and hook verdicts of this folder, read from this machine only");
             if ActivityState.status >= 3 && ActivityState.status <= 4: Btn {
+                tone: "off";
                 icon: @image-url("../icons/no-symbol.svg");
                 text: @tr("Turn off");
                 tip: @tr("Stops reading and deletes what was kept for this folder");

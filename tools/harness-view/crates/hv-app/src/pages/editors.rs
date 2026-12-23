@@ -15,6 +15,7 @@ use crate::table::{self, Table};
 use crate::worker::Cmd;
 use crate::{AppWindow, ConfirmDialogState, DetailState, Dialogs, CheckGroup, ChoiceItem, DiffRow, EditorState, StepItem};
 use hv_core::i18n::{tr, trf};
+use hv_core::view::actions::Act;
 use hv_core::view::editors::{category_name, Choice, CATEGORIES, DiffKind, Msg, Open, Tier, ToggleView, View};
 use hv_core::view::Msg as PageMsg;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
@@ -200,6 +201,7 @@ fn choices(list: &[Choice]) -> Vec<ChoiceItem> {
             // The id beside a name that is not the id.
             detail: if c.label == c.value { s("") } else { txt(&c.value) },
             on: c.on,
+            tip: txt(&c.tip),
             ..ChoiceItem::default()
         })
         .collect()
@@ -377,7 +379,7 @@ fn toggle(ui: &AppWindow, t: Option<&ToggleView>) {
     }
     c.set_message(txt(&if why.is_empty() { what } else { format!("{}\n\n{what}", why.join(if hv_core::i18n::current() == "ja" { "" } else { " " })) }));
     c.set_confirm_text(s(&if t.enable { tr("Enable") } else { tr("Disable") }));
-    c.set_danger(!t.enable);
+    c.set_tone(s(if t.enable { "" } else { Act::SwitchOff.tone().as_str() }));
     c.set_items_label(s(tr("Files it changes")));
     c.set_note_label(s(&if t.enable { String::new() } else { tr("Reason (kept in disabled.json)") }));
     c.set_phrase(s(if hard { &t.phrase } else { "" }));

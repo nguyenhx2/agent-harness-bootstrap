@@ -151,7 +151,7 @@ export component MetaDialog inherits Rectangle {
                         alignment: end;
                         spacing: Theme.space-2;
                         Btn {
-                            danger: true;
+                            tone: "remove";
                             text: @tr("Discard");
                             clicked => { root.discard(); }
                         }
@@ -177,6 +177,14 @@ export component DialogBody inherits Rectangle {
     preferred-height: lay.preferred-height;
     min-height: min(120px, lay.preferred-height);
     vertical-stretch: 1;
+    // Scroll as far as it takes to show this part of the window (the line with the caret).
+    public function reveal(y: length, h: length) {
+        if (y < view.absolute-position.y) {
+            view.content-y += view.absolute-position.y - y;
+        } else if (y + h > view.absolute-position.y + root.height) {
+            view.content-y -= y + h - view.absolute-position.y - root.height;
+        }
+    }
     view := ScrollView {
         width: 100%;
         height: 100%;

@@ -79,8 +79,32 @@ pub struct Spec {
     /// The name of its icon in `ui/icons`, without `.svg`.
     pub icon: &'static str,
     pub keys: Option<Keys>,
-    /// It takes something away: drawn in red.
-    pub danger: bool,
+    pub tone: Tone,
+}
+
+/// What an action does to what is there, which is its colour in a menu and on a button (ADR 0014,
+/// point 12).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tone {
+    Neutral,
+    /// Deletes something, or loses it for good: red.
+    Remove,
+    /// Switches something off, stops it or parks it: amber.
+    Off,
+    /// Switches it on again, or brings it back: green.
+    On,
+}
+
+impl Tone {
+    /// The name the window knows it by (`Theme.tone-color`).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Tone::Neutral => "",
+            Tone::Remove => "remove",
+            Tone::Off => "off",
+            Tone::On => "on",
+        }
+    }
 }
 
 /// A shortcut. `ctrl` is Command on macOS, except with Tab, which is Control on every system.
@@ -270,7 +294,22 @@ impl Act {
             Act::CopyRow => (tr("Copy the row"), "clipboard-document", None),
             Act::Reveal => (tr("Show in the file manager"), "folder-open", None),
         };
-        Spec { label, icon, keys, danger: self == Act::SwitchOff }
+        Spec { label, icon, keys, tone: self.tone() }
+    }
+
+    /// Every action is named here, so a new one does not compile before somebody chose its tone.
+    pub fn tone(self) -> Tone {
+        match self {
+            Act::SwitchOff => Tone::Off,
+            Act::SwitchOn => Tone::On,
+            // Closing a folder deletes nothing; it asks when something would be lost.
+            Act::OpenFolder | Act::ShowFolder | Act::Reload | Act::NextFolder | Act::PreviousFolder | Act::MoveLeft | Act::MoveRight
+            | Act::CloseFolder | Act::CloseOthers | Act::CloseRight | Act::ReopenFolder | Act::Terminal | Act::CompareWith | Act::Settings
+            | Act::Details | Act::OpenGroup | Act::EditSeat | Act::EditSteps | Act::EditFile | Act::HideKind | Act::ShowInHarness
+            | Act::Fit | Act::ArrangeAgain | Act::ExpandAll | Act::CollapseAll | Act::ShowKey | Act::ShowList | Act::ShowGraph
+            | Act::OpenDocs | Act::InstallSkill | Act::LookAgain | Act::CopyName | Act::CopyId | Act::CopyPath | Act::CopyRule
+            | Act::CopyFix | Act::CopyPrompt | Act::CopyRow | Act::Reveal => Tone::Neutral,
+        }
     }
 }
 
@@ -732,6 +771,25 @@ mod tests {
 
     fn get(m: &[Entry], act: Act) -> &Entry {
         m.iter().find(|e| e.act == act).unwrap_or_else(|| panic!("no {act:?} in {:?}", m.iter().map(|e| e.act).collect::<Vec<_>>()))
+    }
+
+    /// `tone` names every action, so none can be without one; here the words are held to it.
+    #[test]
+    fn an_action_that_takes_something_away_has_the_colour_for_it() {
+        for a in Act::ALL {
+            let label = a.spec().label;
+            let starts = |words: &[&str]| words.iter().any(|w| label.starts_with(w));
+            let need = if starts(&["Delete", "Remove", "Discard"]) {
+                Tone::Remove
+            } else if starts(&["Disable", "Turn off", "Stop"]) {
+                Tone::Off
+            } else if starts(&["Enable", "Turn on", "Put back"]) {
+                Tone::On
+            } else {
+                Tone::Neutral
+            };
+            assert_eq!(a.spec().tone, need, "{a:?}: {label}");
+        }
     }
 
     #[test]

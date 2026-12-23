@@ -12,7 +12,7 @@ use crate::state::{self, UiState};
 use crate::worker::{Activated, Cmd, Post};
 use crate::{AppWindow, ConfirmDialogState, Dialogs, EditorState, HarnessState, MapsState, Nav, Repo, Selection, TabItem, TabsState, TipHost};
 use hv_core::i18n::{tr, trf};
-use hv_core::view::actions::state_words;
+use hv_core::view::actions::{Tone, state_words};
 use hv_core::view::tabs::{self, Tab, TabId};
 use hv_core::view::{Canvas, HarnessLook};
 use hv_core::view::{Msg, editors};
@@ -164,7 +164,8 @@ pub fn ask_close(ui: &AppWindow, tab: TabId, name: &str, running: Option<&str>, 
     c.set_title(txt(trf("Close {}?", &[&name])));
     c.set_message(txt(why.join("\n\n")));
     c.set_confirm_text(s(tr("Close the tab")));
-    c.set_danger(true);
+    // An unsaved edit is lost for good; a run is only stopped.
+    c.set_tone(s(if draft { Tone::Remove } else { Tone::Off }.as_str()));
     ui.global::<Dialogs>().set_open(s("confirm"));
 }
 
@@ -187,7 +188,7 @@ pub fn may_leave(ui: &AppWindow, ctx: &Ctx, restart: bool) -> bool {
     c.set_title(s(if restart { tr("Restart Harness View?") } else { tr("Close Harness View?") }));
     c.set_message(txt(trf("An operation is still running in {}. Closing the window stops it.", &[&busy.join(", ")])));
     c.set_confirm_text(s(if restart { tr("Restart") } else { tr("Close the window") }));
-    c.set_danger(true);
+    c.set_tone(s(Tone::Off.as_str()));
     ui.global::<Dialogs>().set_open(s("confirm"));
     false
 }

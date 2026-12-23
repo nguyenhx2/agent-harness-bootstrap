@@ -42,308 +42,308 @@
       "tools": [
         {
           "name": "Agent",
-          "desc": "Spawns a subagent with its own context window to handle a task. With agent teams enabled, a call that carries a `name` can launch a teammate instead. ",
+          "desc": "Starts a subagent with its own context window to handle a task.",
           "category": "agent",
           "permission": "no",
           "verified": true
         },
         {
           "name": "Artifact",
-          "desc": "Publishes an HTML or Markdown file as an artifact: a private, interactive page on claude.ai. You can share it with a public link, or inside your organ",
-          "category": "other",
+          "desc": "Publishes an HTML file to claude.ai as a private, interactive page that you can share.",
+          "category": "share",
           "permission": "yes",
           "verified": true
         },
         {
           "name": "AskUserQuestion",
-          "desc": "Asks multiple-choice questions to gather requirements or clarify ambiguity. Questions stay open until you answer them by default. See AskUserQuestion ",
-          "category": "other",
+          "desc": "Asks you multiple-choice questions to gather requirements or clear up what is unclear.",
+          "category": "share",
           "permission": "no",
           "verified": true
         },
         {
           "name": "Bash",
-          "desc": "Executes shell commands in your environment. See Bash tool behavior",
+          "desc": "Runs shell commands in your environment.",
           "category": "execute",
           "permission": "yes",
           "verified": true
         },
         {
           "name": "CronCreate",
-          "desc": "Schedules a recurring or one-shot prompt within the current session. Tasks are session-scoped and restored on `--resume` or `--continue` if unexpired.",
-          "category": "other",
+          "desc": "Schedules a prompt to run once or repeatedly within the current session.",
+          "category": "schedule",
           "permission": "no",
           "verified": true
         },
         {
           "name": "CronDelete",
-          "desc": "Cancels a scheduled task by ID",
-          "category": "other",
+          "desc": "Cancels a scheduled task of the session by its ID.",
+          "category": "schedule",
           "permission": "no",
           "verified": true
         },
         {
           "name": "CronList",
-          "desc": "Lists all scheduled tasks in the session",
-          "category": "other",
+          "desc": "Lists all scheduled tasks of the session.",
+          "category": "schedule",
           "permission": "no",
           "verified": true
         },
         {
           "name": "Edit",
-          "desc": "Makes targeted edits to specific files. See Edit tool behavior",
+          "desc": "Makes targeted edits to specific files.",
           "category": "write",
           "permission": "yes",
           "verified": true
         },
         {
           "name": "EndConversation",
-          "desc": "Ends the session, in rare cases of sustained abusive input or when you ask Claude to demonstrate the tool. Requires Claude Code v2.1.213 or later. See",
+          "desc": "Ends the session, after sustained abusive input or when you ask for it and confirm.",
           "category": "other",
           "permission": "no",
           "verified": true
         },
         {
           "name": "EnterPlanMode",
-          "desc": "Switches to plan mode to design an approach before coding",
-          "category": "other",
+          "desc": "Has Claude design an approach before it writes code.",
+          "category": "plan",
           "permission": "no",
           "verified": true
         },
         {
           "name": "EnterWorktree",
-          "desc": "Creates an isolated git worktree and switches into it. Pass a `path` to switch into an existing worktree instead of creating a new one. On first entry",
-          "category": "other",
+          "desc": "Creates an isolated git worktree and switches into it, or switches into an existing one.",
+          "category": "worktree",
           "permission": "yes",
           "verified": true
         },
         {
           "name": "ExitPlanMode",
-          "desc": "Presents a plan for approval and exits plan mode",
-          "category": "other",
+          "desc": "Presents a plan for your approval and leaves plan mode.",
+          "category": "plan",
           "permission": "yes",
           "verified": true
         },
         {
           "name": "ExitWorktree",
-          "desc": "Exits a worktree session and returns to the original directory. Not available to subagents that already run in their own working directory, such as wi",
-          "category": "other",
+          "desc": "Leaves a worktree, keeps or removes it, and returns to the original folder.",
+          "category": "worktree",
           "permission": "no",
           "verified": true
         },
         {
           "name": "Glob",
-          "desc": "Finds files based on pattern matching. See Glob tool behavior",
+          "desc": "Finds files by a name pattern.",
           "category": "search",
           "permission": "no",
           "verified": true
         },
         {
           "name": "Grep",
-          "desc": "Searches for patterns in file contents. See Grep tool behavior",
+          "desc": "Searches the contents of files for a pattern.",
           "category": "search",
           "permission": "no",
           "verified": true
         },
         {
           "name": "ListAgents",
-          "desc": "Lists the agents Claude can message with `SendMessage`, apart from agent team teammates, which Claude reaches through the team's roster: subagents in ",
+          "desc": "Lists the agents and sessions that Claude can message with SendMessage.",
           "category": "agent",
           "permission": "no",
           "verified": true
         },
         {
           "name": "ListMcpResourcesTool",
-          "desc": "Lists resources exposed by connected MCP servers",
-          "category": "other",
+          "desc": "Lists the resources that connected MCP servers offer.",
+          "category": "mcp",
           "permission": "no",
           "verified": true
         },
         {
           "name": "LSP",
-          "desc": "Code intelligence via language servers: jump to definitions, find references, report type errors and warnings. See LSP tool behavior",
+          "desc": "Uses language servers to jump to definitions, find references and report type errors.",
           "category": "read",
           "permission": "no",
           "verified": true
         },
         {
           "name": "Monitor",
-          "desc": "Runs a command in the background and feeds each output line back to Claude, so it can react to log entries, file changes, or polled status mid-convers",
+          "desc": "Runs a command in the background and gives each line of its output to Claude as it comes.",
           "category": "execute",
           "permission": "yes",
           "verified": true
         },
         {
           "name": "NotebookEdit",
-          "desc": "Modifies Jupyter notebook cells. See NotebookEdit tool behavior",
+          "desc": "Changes the cells of a Jupyter notebook.",
           "category": "write",
           "permission": "yes",
           "verified": true
         },
         {
           "name": "PowerShell",
-          "desc": "Executes PowerShell commands natively. See PowerShell tool for availability",
+          "desc": "Runs PowerShell commands natively.",
           "category": "execute",
           "permission": "yes",
           "verified": true
         },
         {
           "name": "PushNotification",
-          "desc": "Sends a desktop notification, and a phone push when Remote Control is connected, so a long-running task or scheduled task can reach you when you step ",
-          "category": "other",
+          "desc": "Sends you a desktop notification, and a push to your phone with Remote Control or in a cloud session.",
+          "category": "share",
           "permission": "no",
           "verified": true
         },
         {
           "name": "Read",
-          "desc": "Reads the contents of files. See Read tool behavior",
+          "desc": "Reads the contents of files.",
           "category": "read",
           "permission": "no",
           "verified": true
         },
         {
           "name": "ReadMcpResourceTool",
-          "desc": "Reads a specific MCP resource by URI",
-          "category": "other",
+          "desc": "Reads one resource of an MCP server by its URI.",
+          "category": "mcp",
           "permission": "no",
           "verified": true
         },
         {
           "name": "RemoteTrigger",
-          "desc": "Creates, updates, runs, and lists Routines on claude.ai. Backs the `/schedule` command. The `RemoteTrigger` input reference documents every action and",
-          "category": "other",
+          "desc": "Creates, updates, runs and lists cloud scheduled tasks on claude.ai.",
+          "category": "schedule",
           "permission": "no",
           "verified": true
         },
         {
           "name": "ReportFindings",
-          "desc": "Reports code-review findings as a structured list, with a file, summary, and failure scenario per finding, so Claude Code can render them instead of p",
+          "desc": "Reports the findings of a code review as a structured list.",
           "category": "other",
           "permission": "no",
           "verified": true
         },
         {
           "name": "ScheduleWakeup",
-          "desc": "Reschedules the next iteration of a self-paced `/loop`. Claude calls this at the end of each iteration to pick when the next one runs, between one min",
-          "category": "other",
+          "desc": "Sets when the next round of a self-paced /loop runs, or ends the loop.",
+          "category": "schedule",
           "permission": "no",
           "verified": true
         },
         {
           "name": "SendMessage",
-          "desc": "Sends a message to another agent: an agent team teammate, a subagent it resumes by agent ID or name, or one of your other Claude Code sessions, on thi",
+          "desc": "Sends a message to a teammate, a subagent or another of your Claude Code sessions.",
           "category": "agent",
           "permission": "no",
           "verified": true
         },
         {
           "name": "SendUserFile",
-          "desc": "Sends files from the session to you with an optional caption, so a generated report, diagram, screenshot, or built artifact reaches your device instea",
-          "category": "other",
+          "desc": "Delivers files from the session, such as a report or a screenshot, to the Claude app.",
+          "category": "share",
           "permission": "no",
           "verified": true
         },
         {
           "name": "ShareOnboardingGuide",
-          "desc": "Uploads `ONBOARDING.md` and returns a share link teammates can open in Claude Code. Called from `/team-onboarding` after the guide is written. Availab",
-          "category": "other",
+          "desc": "Uploads ONBOARDING.md and returns a link that teammates can open in Claude Code.",
+          "category": "share",
           "permission": "yes",
           "verified": true
         },
         {
           "name": "Skill",
-          "desc": "Executes a skill within the main conversation",
+          "desc": "Runs a skill.",
           "category": "agent",
           "permission": "yes",
           "verified": true
         },
         {
           "name": "TaskCreate",
-          "desc": "Creates a new task in the task list. Claude Code leaves it out on the models listed under Task tool availability unless you opt in",
+          "desc": "Creates a task in the task list.",
           "category": "task",
           "permission": "no",
           "verified": true
         },
         {
           "name": "TaskGet",
-          "desc": "Retrieves full details for a specific task. Claude Code leaves it out on the models listed under Task tool availability unless you opt in",
+          "desc": "Gets the details of one task.",
           "category": "task",
           "permission": "no",
           "verified": true
         },
         {
           "name": "TaskList",
-          "desc": "Lists all tasks with their current status. Claude Code leaves it out on the models listed under Task tool availability unless you opt in",
+          "desc": "Lists all tasks with their status.",
           "category": "task",
           "permission": "no",
           "verified": true
         },
         {
           "name": "TaskOutput",
-          "desc": "Retrieves output from a background task. Deprecated in favor of `Read` on the task's output file path. When no task matches the ID, the error lists th",
+          "desc": "Got the output of a background task until Claude Code 2.1.277 removed it; Read opens the output file instead.",
           "category": "task",
           "permission": "no",
           "verified": true
         },
         {
           "name": "TaskStop",
-          "desc": "Stops a running background task by ID. It also accepts an agent-team teammate or a named background agent by agent ID or name. Before v2.1.198, it acc",
+          "desc": "Stops a running background task, teammate or background agent.",
           "category": "task",
           "permission": "no",
           "verified": true
         },
         {
           "name": "TaskUpdate",
-          "desc": "Updates task status, dependencies, details, or deletes tasks. Claude Code leaves it out on the models listed under Task tool availability unless you o",
+          "desc": "Changes the status, dependencies or details of a task, or deletes it.",
           "category": "task",
           "permission": "no",
           "verified": true
         },
         {
           "name": "TodoWrite",
-          "desc": "Manages the session task checklist. Disabled by default in favor of `TaskCreate`, `TaskGet`, `TaskList`, and `TaskUpdate`. Set `CLAUDE_CODE_ENABLE_TAS",
+          "desc": "Manages the session's checklist; it is off by default, in favor of the Task tools.",
           "category": "task",
           "permission": "no",
           "verified": true
         },
         {
           "name": "ToolSearch",
-          "desc": "Searches for and loads deferred tools when tool search is enabled",
+          "desc": "Searches for tools that are not loaded yet, and loads them.",
           "category": "other",
           "permission": "no",
           "verified": true
         },
         {
           "name": "WaitForMcpServers",
-          "desc": "Waits for one or more MCP servers that are still connecting in the background, so a request can use their tools without restarting the session. Claude",
-          "category": "other",
+          "desc": "Waits for MCP servers that are still connecting, so a request can use their tools.",
+          "category": "mcp",
           "permission": "no",
           "verified": true
         },
         {
           "name": "WebFetch",
-          "desc": "Fetches content from a specified URL. See WebFetch tool behavior",
+          "desc": "Fetches the content of a URL.",
           "category": "web",
           "permission": "yes",
           "verified": true
         },
         {
           "name": "WebSearch",
-          "desc": "Performs web searches. See WebSearch tool behavior",
+          "desc": "Searches the web.",
           "category": "web",
           "permission": "yes",
           "verified": true
         },
         {
           "name": "Workflow",
-          "desc": "Runs a dynamic workflow: a script that orchestrates many subagents in the background and returns one consolidated result",
+          "desc": "Runs a script that directs many subagents in the background and returns one result.",
           "category": "agent",
           "permission": "yes",
           "verified": true
         },
         {
           "name": "Write",
-          "desc": "Creates or overwrites files. See Write tool behavior",
+          "desc": "Creates files or overwrites them.",
           "category": "write",
           "permission": "yes",
           "verified": true
@@ -459,14 +459,14 @@
         {
           "name": "request_permissions",
           "desc": "Asks the user to grant additional sandbox/network permissions mid-task.",
-          "category": "other",
+          "category": "share",
           "permission": "yes",
           "verified": true
         },
         {
           "name": "request_user_input",
           "desc": "Pauses the turn to ask the user a question and waits for their reply.",
-          "category": "other",
+          "category": "share",
           "permission": "yes",
           "verified": true
         },
@@ -693,28 +693,28 @@
         {
           "name": "ask_user",
           "desc": "Asks the user one or more structured questions and waits for their answers.",
-          "category": "other",
+          "category": "share",
           "permission": "yes",
           "verified": true
         },
         {
           "name": "activate_skill",
           "desc": "Loads and activates a named Gemini CLI skill definition for the session.",
-          "category": "other",
+          "category": "agent",
           "permission": "unknown",
           "verified": true
         },
         {
           "name": "enter_plan_mode",
           "desc": "Switches the agent into read-only planning mode before making changes.",
-          "category": "task",
+          "category": "plan",
           "permission": "no",
           "verified": true
         },
         {
           "name": "exit_plan_mode",
           "desc": "Exits planning mode and submits the finished plan.",
-          "category": "task",
+          "category": "plan",
           "permission": "unknown",
           "verified": true
         },
@@ -791,14 +791,14 @@
         {
           "name": "read_mcp_resource",
           "desc": "Reads a specific resource exposed by a configured MCP server.",
-          "category": "read",
+          "category": "mcp",
           "permission": "unknown",
           "verified": true
         },
         {
           "name": "list_mcp_resources",
           "desc": "Lists resources available from configured MCP servers.",
-          "category": "search",
+          "category": "mcp",
           "permission": "no",
           "verified": true
         }
