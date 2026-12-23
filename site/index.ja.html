@@ -427,7 +427,7 @@
           <p class="rd__k">段階 S4 <b>Harness View</b></p>
           <p class="rd__t">ディスク上のハーネスを読み取って描画します。モデルは介在しません。</p>
           <ul>
-            <li>すべての配線を示すフロー表示とグラフ表示。どのノードも開けるファイル</li>
+            <li>すべての配線を示すグラフと、その元になるファイルのツリー</li>
             <li>決定的な採点と、名指しされた検出結果</li>
           </ul>
           <p class="rd__out"><span>書き出し</span> スコアと、問題ごとに名指しされた検出結果</p>
@@ -909,7 +909,7 @@
           <rect class="n-box" x="8" y="178" width="104" height="46" rx="3"/>
           <text class="n-code" x="18" y="195">APP</text>
           <text class="n-name" x="18" y="209">ウィンドウ</text>
-          <text class="n-sub" x="18" y="220">フロー + グラフ</text>
+          <text class="n-sub" x="18" y="220">グラフ + ファイル</text>
 
           <rect class="n-box" x="118" y="178" width="104" height="46" rx="3"/>
           <text class="n-code" x="128" y="195">ASSESS</text>
@@ -929,7 +929,7 @@
       </div>
       <figcaption class="vw__cap">
         <p><b>ここにモデルの意見はありません。</b><code>scan</code> はバイト単位で安定したグラフ - ソート済み、タイムスタンプなし - を書き出し、アプリ、採点、監視は同じファイル群の三通りの読み方です。
-          Assess ページと CI の <code class="tok">harness-view assess</code> は同じエンジンです。</p>
+          評価ページと CI の <code class="tok">harness-view assess</code> は同じエンジンです。</p>
         <p>アプリはネットワークポートを開きません。書き込みが受け取るのはパスではなくファイル名だけで、保護された制御には確認フレーズの手入力が必要です。</p>
       </figcaption>
       </figure>
@@ -947,6 +947,10 @@
             <code>Agent(a, b)</code> の許可はエッジとして描きます。</p>
         </li>
         <li>
+          <h3><svg aria-hidden="true"><use href="#i-doc"/></svg>複数のプロジェクトを同時に</h3>
+          <p>フォルダごとにタブで開き、再起動後も同じタブが戻ります。二つを比較すると、エージェント、モデル、ルール、フック、検出結果の違いが分かります。</p>
+        </li>
+        <li>
           <h3><svg aria-hidden="true"><use href="#i-lens"/></svg>ボードの食い違いを名指し</h3>
           <p>フォルダ、状態、ボードの行が食い違うタスクはグラフ上で <code>DRIFT</code> と表示され、ボード健全性の減点になります。</p>
         </li>
@@ -956,12 +960,12 @@
         <figure class="shot">
           <img src="docs/assets/harness-view-flow-ja.png" width="1440" height="900" loading="lazy" decoding="async"
                alt="実在プロジェクトの Harness View グラフ。左に指示ファイルとルール、中央にフックとスキル、右にエージェント席が並び、下にツールバーがある">
-          <figcaption><b>グラフ</b>には、列で並べる配置からマインドマップまで五つの配置と、四つの線の種類があります。すべての色、バッジ、線の意味は「図の見方」で確認でき、ノードをクリックすると、つながりをたどれます。モックではなく実在のハーネスです。ノード 219、エッジ 655。</figcaption>
+          <figcaption><b>グラフ</b>には、列で並べる配置からマインドマップまで五つの配置と、四つの線の種類があります。すべての色、バッジ、線の意味は「図の見方」で確認でき、ノードにポインターを合わせると、つながりが表示されます。モックではなく実在のハーネスです。ノード 219、エッジ 655。</figcaption>
         </figure>
         <figure class="shot">
           <img src="docs/assets/harness-view-assess-ja.png" width="1440" height="900" loading="lazy" decoding="async"
-               alt="Harness View の Assess タブ。実在ハーネスを 100 点満点中 98 点と採点し、ボード健全性・契約・コスト管理・ドキュメント品質・安全性・トレーサビリティのカテゴリ別バーと、直し方を添えた medium 一件と low 二件の検出結果を表示">
-          <figcaption><b>Assess</b> は素朴なルールエンジンで、実在のハーネスを 98/100 と採点し、その導出をカテゴリごとに見せます。減点にはそれぞれ、ルール、根拠、直し方が付きます。ノードを名指しする検出結果は、グラフ上で場所を示せます。</figcaption>
+               alt="Harness View の評価ページ。実在ハーネスを 100 点満点中 98 点と採点し、ボード健全性・契約・コスト管理・ドキュメント品質・安全性・トレーサビリティのカテゴリ別バーと、直し方を添えた medium 一件と low 二件の検出結果を表示">
+          <figcaption><b>評価</b>は素朴なルールエンジンで、実在のハーネスを 98/100 と採点し、その導出をカテゴリごとに見せます。減点にはそれぞれ、ルール、根拠、直し方が付きます。「プロンプトをコピー」を使うと、検出結果を一つの文章にまとめて AI エージェントに渡せます。</figcaption>
         </figure>
       </div>
 
@@ -974,6 +978,9 @@
 harness-view scan   [path]                <span class="cmt"># .claude/state/harness-graph.json を書き出す</span>
 harness-view watch  [path]                <span class="cmt"># .claude/・docs/・.agent-base/ の変更で再構築</span>
 harness-view assess [path] [--json]       <span class="cmt"># 採点し、high があれば exit 1</span>
+harness-view prompt [path] [--lang ja]    <span class="cmt"># AI エージェントに修正を頼むプロンプトを出力</span>
+harness-view compare &lt;A&gt; &lt;B&gt;              <span class="cmt"># 二つのハーネスの違いを表示</span>
+harness-view tools  [path] [--lang ja]    <span class="cmt"># 対応する AI ツールと制限を表示</span>
 harness-view rubric [--lang ja]           <span class="cmt"># 採点の根拠となるルーブリックを表示</span>
 harness-view update [--check | --apply | --rollback]  <span class="cmt"># 署名を検証する自己更新</span></code></pre></div>
         </div>

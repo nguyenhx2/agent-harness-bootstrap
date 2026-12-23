@@ -436,7 +436,7 @@
           <p class="rd__k">Stage S4 <b>Harness View</b></p>
           <p class="rd__t">Reads the harness off disk and renders it, with no model in the loop.</p>
           <ul>
-            <li>Flow and graph views of every wire; every node is a file you can open</li>
+            <li>A graph of every wire and a tree of the files behind it</li>
             <li>A deterministic score with each finding named</li>
           </ul>
           <p class="rd__out"><span>writes</span> a score, and a named finding for each problem</p>
@@ -942,7 +942,7 @@
           <rect class="n-box" x="8" y="178" width="104" height="46" rx="3"/>
           <text class="n-code" x="18" y="195">APP</text>
           <text class="n-name" x="18" y="209">the window</text>
-          <text class="n-sub" x="18" y="220">flow + graph</text>
+          <text class="n-sub" x="18" y="220">graph + files</text>
 
           <rect class="n-box" x="118" y="178" width="104" height="46" rx="3"/>
           <text class="n-code" x="128" y="195">ASSESS</text>
@@ -983,6 +983,11 @@
             preloads and <code>Agent(a, b)</code> grants drawn as edges.</p>
         </li>
         <li>
+          <h3><svg aria-hidden="true"><use href="#i-doc"/></svg>Several projects at once</h3>
+          <p>Each folder opens in a tab of its own, and they come back after a restart. Compare two of them to
+            see which seats, models, rules, hooks and findings differ.</p>
+        </li>
+        <li>
           <h3><svg aria-hidden="true"><use href="#i-lens"/></svg>Board drift, named</h3>
           <p>A task whose folder, status and board row disagree is marked <code>DRIFT</code> in the graph
             and counted against board health.</p>
@@ -994,15 +999,15 @@
           <img src="docs/assets/harness-view-flow.png" width="1440" height="900" loading="lazy" decoding="async"
                alt="Harness View graph of a real project in the Organized arrangement: instructions and rules on the left, hooks and skills in the middle, agent seats on the right, and a toolbar below">
           <figcaption><b>The graph</b> has five arrangements, from ordered columns to a mind map, and four line
-            styles. A key explains every colour, badge and line, and clicking a node traces what it is
+            styles. A key explains every colour, badge and line, and pointing at a node shows what it is
             connected to. A real harness, not a mock-up: 219 nodes, 655 edges.</figcaption>
         </figure>
         <figure class="shot">
           <img src="docs/assets/harness-view-assess.png" width="1440" height="900" loading="lazy" decoding="async"
-               alt="Harness View Assess tab scoring a real harness 98 out of 100, with per-category bars for board health, contract, cost control, docs quality, safety and traceability, and one medium and two low findings, each with the fix that clears it">
+               alt="Harness View Assess page scoring a real harness 98 out of 100, with per-category bars for board health, contract, cost control, docs quality, safety and traceability, and one medium and two low findings, each with the fix that clears it">
           <figcaption><b>Assess</b> is a plain rules engine, scoring a real harness 98/100 with the
             per-category derivation shown. Every deduction names its rule, the evidence and the fix,
-            and every finding that names a node can be shown in the graph.</figcaption>
+            and "Copy prompt" hands the findings to your AI agent as one text.</figcaption>
         </figure>
       </div>
 
@@ -1015,6 +1020,9 @@
 harness-view scan   [path]                <span class="cmt"># write .claude/state/harness-graph.json</span>
 harness-view watch  [path]                <span class="cmt"># rebuild on .claude/, docs/ or .agent-base/ changes</span>
 harness-view assess [path] [--json]       <span class="cmt"># score it; exit 1 on a high finding</span>
+harness-view prompt [path]                <span class="cmt"># a prompt that has an AI agent fix the findings</span>
+harness-view compare &lt;A&gt; &lt;B&gt;              <span class="cmt"># what differs between two harnesses</span>
+harness-view tools  [path]                <span class="cmt"># which AI tools the harness works with</span>
 harness-view rubric [--lang ja]           <span class="cmt"># print the rubric behind every score</span>
 harness-view update [--check | --apply | --rollback]  <span class="cmt"># verified self-update</span></code></pre></div>
         </div>
