@@ -749,7 +749,9 @@ Markdown styling (`StyledText::from_markdown`); no third-party renderer or
 sanitiser is bundled, and nothing is parsed as HTML. In the detail pane, **Raw** and
 **Rendered** switch between the text as it is and the formatted view. The head of a file (its front
 matter) is a table with lists as chips; a skill, an agent or a command that the facts above it already
-link to is not said again there. Code blocks have the colours of the preview theme, and an HTML
+link to is not said again there. A table fits the width of its pane; one whose longest
+words do not fit side by side has a bar of its own, and Shift with the wheel moves it sideways. Code
+blocks have the colours of the preview theme, and an HTML
 comment is one quiet line.
 
 ## Development
