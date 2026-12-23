@@ -10,7 +10,7 @@ msgstr ""
 msgid "+ is only in B, - is only in A"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:232
+#: crates/hv-core/src/view/tools.rs:233
 msgid "1 copy differs from its source"
 msgstr ""
 
@@ -18,7 +18,7 @@ msgstr ""
 msgid "1 differs"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:234
+#: crates/hv-core/src/view/tools.rs:235
 msgid "1 file copied for it is not known to be current"
 msgstr ""
 
@@ -30,7 +30,7 @@ msgstr ""
 msgid "1 file is yours and stays as it is"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:233
+#: crates/hv-core/src/view/tools.rs:234
 msgid "1 file it needs is not there"
 msgstr ""
 
@@ -38,7 +38,7 @@ msgstr ""
 msgid "1 file stays as it is"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:231
+#: crates/hv-core/src/view/tools.rs:232
 msgid "1 file was changed after it was copied for it"
 msgstr ""
 
@@ -66,15 +66,15 @@ msgstr ""
 msgid "1 match"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:238
+#: crates/hv-core/src/view/tools.rs:239
 msgid "1 part has files of its own, which are not checked here"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:239
+#: crates/hv-core/src/view/tools.rs:240
 msgid "1 part has nothing in the place this tool reads"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:240
+#: crates/hv-core/src/view/tools.rs:241
 msgid "1 part is read only under a condition"
 msgstr ""
 
@@ -98,7 +98,7 @@ msgstr ""
 msgid "1 thing could not be read"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:237
+#: crates/hv-core/src/view/tools.rs:238
 msgid "1 warning"
 msgstr ""
 
@@ -146,7 +146,7 @@ msgstr ""
 msgid "A folded type: one card for all its nodes, with their number. Click to open it"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:264
+#: crates/hv-core/src/view/tools.rs:265
 msgid "A guard is registered, but its script is not there"
 msgstr ""
 
@@ -182,7 +182,7 @@ msgstr ""
 msgid "A rule, from .claude/rules"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:264
+#: crates/hv-core/src/view/tools.rs:265
 msgid "A script is missing"
 msgstr ""
 
@@ -190,7 +190,7 @@ msgstr ""
 msgid "A script that a hook or a command runs"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:159
+#: crates/hv-core/src/view/tools.rs:160
 msgid "A skill is copied for this tool as a short file that points at the skill in .claude/skills/. Fields of the skill other than its name and description are not carried over. Cursor, OpenCode, Copilot and Gemini CLI read .agents/skills/ too, so they may list a skill twice or list the copy."
 msgstr ""
 
@@ -346,7 +346,7 @@ msgstr ""
 msgid "All runs"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:320
+#: crates/hv-core/src/view/tools.rs:321
 msgid "All {} parts of this harness reach it"
 msgstr ""
 
@@ -378,7 +378,7 @@ msgstr ""
 msgid "Ambiguous"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:158
+#: crates/hv-core/src/view/tools.rs:159
 msgid "An agent is copied for this tool as a file that points at the agent in .claude/agents/. An agent without a tool for editing, for the shell, for other agents or for the web is denied it in OpenCode, and its turn limit becomes a step limit. The model and tool patterns such as Bash(git *) are not carried over."
 msgstr ""
 
@@ -638,7 +638,7 @@ msgstr ""
 msgid "Cancelled. Nothing was written."
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:263
+#: crates/hv-core/src/view/tools.rs:264
 msgid "Cannot be read"
 msgstr ""
 
@@ -686,7 +686,7 @@ msgstr ""
 msgid "Changed"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:212
+#: crates/hv-core/src/view/tools.rs:213
 msgid "Changed after it was copied"
 msgstr ""
 
@@ -998,11 +998,11 @@ msgstr ""
 msgid "Copied"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:208
+#: crates/hv-core/src/view/tools.rs:209
 msgid "Copied for this tool, up to date"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:213
+#: crates/hv-core/src/view/tools.rs:214
 msgid "Copied, not known to be current"
 msgstr ""
 
@@ -1096,6 +1096,10 @@ msgstr ""
 msgid "Could not write the skill: {}"
 msgstr ""
 
+#: crates/hv-core/src/view/tools.rs:158
+msgid "Cursor reads .claude/agents/ itself. The fields its page lists include a model and `readonly`, but no tool list and no turn limit, so whether an agent's tool list and turn limit hold here is not known."
+msgstr ""
+
 #: crates/hv-app/ui/pages/tooladd.slint:179
 msgid "Cursor, OpenCode, GitHub Copilot and Gemini CLI read that folder too. Without the files this tool has no skills and commands of the harness."
 msgstr ""
@@ -1160,7 +1164,7 @@ msgstr ""
 msgid "Denied"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:182
+#: crates/hv-core/src/view/tools.rs:183
 msgid "Deny list"
 msgstr ""
 
@@ -1176,7 +1180,7 @@ msgstr ""
 msgid "Did not succeed"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:272
+#: crates/hv-core/src/view/tools.rs:273
 msgid "Differ from their source"
 msgstr ""
 
@@ -1188,7 +1192,7 @@ msgstr ""
 msgid "Differs from its file"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:211
+#: crates/hv-core/src/view/tools.rs:212
 msgid "Differs from its source"
 msgstr ""
 
@@ -1444,7 +1448,7 @@ msgstr ""
 msgid "File"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:215
+#: crates/hv-core/src/view/tools.rs:216
 msgid "Files are missing"
 msgstr ""
 
@@ -1452,7 +1456,7 @@ msgstr ""
 msgid "Files it changes"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:214
+#: crates/hv-core/src/view/tools.rs:215
 msgid "Files of its own, not checked"
 msgstr ""
 
@@ -1840,7 +1844,7 @@ msgstr ""
 msgid "It goes with this folder, for everyone who works in it."
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:235
+#: crates/hv-core/src/view/tools.rs:236
 msgid "It has hook files of its own, which are not checked here"
 msgstr ""
 
@@ -1908,7 +1912,7 @@ msgstr ""
 msgid "It protects accepted ADRs from silent edits."
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:229
+#: crates/hv-core/src/view/tools.rs:230
 msgid "It reads no instruction file of this folder"
 msgstr ""
 
@@ -1928,7 +1932,7 @@ msgstr ""
 msgid "Its own scripts"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:258
+#: crates/hv-core/src/view/tools.rs:259
 msgid "Its own, not checked"
 msgstr ""
 
@@ -2048,7 +2052,7 @@ msgstr ""
 msgid "List the tasks"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:421
+#: crates/hv-core/src/view/tools.rs:422
 msgid "Listed as a target of this harness"
 msgstr ""
 
@@ -2357,7 +2361,7 @@ msgstr ""
 msgid "No folder was closed since the app started."
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:293
+#: crates/hv-core/src/view/tools.rs:294
 msgid "No guard of the harness stops a call, whichever tool you use. Hook files of a tool's own are not checked here."
 msgstr ""
 
@@ -2377,7 +2381,7 @@ msgstr ""
 msgid "No output."
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:217
+#: crates/hv-core/src/view/tools.rs:218
 msgid "No place for it is documented"
 msgstr ""
 
@@ -2457,7 +2461,7 @@ msgstr ""
 msgid "Not in this folder"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:209
+#: crates/hv-core/src/view/tools.rs:210
 msgid "Not in this harness"
 msgstr ""
 
@@ -2505,7 +2509,7 @@ msgstr ""
 msgid "Not set"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:191
+#: crates/hv-core/src/view/tools.rs:192
 msgid "Not set up"
 msgstr ""
 
@@ -2517,7 +2521,7 @@ msgstr ""
 msgid "Not updated"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:274
+#: crates/hv-core/src/view/tools.rs:275
 msgid "Not verified"
 msgstr ""
 
@@ -2553,11 +2557,11 @@ msgstr ""
 msgid "Nothing differs. The two harnesses are the same."
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:230
+#: crates/hv-core/src/view/tools.rs:231
 msgid "Nothing in this folder stops a call"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:256
+#: crates/hv-core/src/view/tools.rs:257
 msgid "Nothing in this folder stops a call of this tool"
 msgstr ""
 
@@ -2581,7 +2585,7 @@ msgstr ""
 msgid "Nothing of this kind differs."
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:216
+#: crates/hv-core/src/view/tools.rs:217
 msgid "Nothing there"
 msgstr ""
 
@@ -2653,7 +2657,7 @@ msgstr ""
 msgid "Older than {}"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:271
+#: crates/hv-core/src/view/tools.rs:272
 msgid "On a condition"
 msgstr ""
 
@@ -2701,7 +2705,7 @@ msgstr ""
 msgid "Only the folders you choose are moved, into a folder of this app, and they can be put back."
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:162
+#: crates/hv-core/src/view/tools.rs:163
 msgid "Only the rules directly in .claude/rules/ are copied, so this one has no copy."
 msgstr ""
 
@@ -2741,7 +2745,7 @@ msgstr ""
 msgid "Open a folder to see the details of its harness."
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:571
+#: crates/hv-core/src/view/tools.rs:572
 msgid "Open a folder to see which AI tools its harness reaches."
 msgstr ""
 
@@ -2841,7 +2845,7 @@ msgstr ""
 msgid "Part of agent-harness-bootstrap. The third-party notices in every download list the work of others it contains."
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:190
+#: crates/hv-core/src/view/tools.rs:191
 msgid "Partly set up"
 msgstr ""
 
@@ -2981,7 +2985,7 @@ msgstr ""
 msgid "Raw"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:207
+#: crates/hv-core/src/view/tools.rs:208
 msgid "Read as it is"
 msgstr ""
 
@@ -2997,11 +3001,11 @@ msgstr ""
 msgid "Read it again"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:426
+#: crates/hv-core/src/view/tools.rs:427
 msgid "Read on {0}, for version {1}"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:379
+#: crates/hv-core/src/view/tools.rs:380
 msgid "Read on {}"
 msgstr ""
 
@@ -3009,7 +3013,7 @@ msgstr ""
 msgid "Read the prompt before it is copied"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:210
+#: crates/hv-core/src/view/tools.rs:211
 msgid "Read under a condition"
 msgstr ""
 
@@ -3085,7 +3089,7 @@ msgstr ""
 msgid "Regenerate the spec sheet and index"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:275
+#: crates/hv-core/src/view/tools.rs:276
 msgid "Registered"
 msgstr ""
 
@@ -3393,7 +3397,7 @@ msgstr ""
 msgid "Sessions, agents, tools and hook verdicts of this folder, read from this machine only"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:189
+#: crates/hv-core/src/view/tools.rs:190
 msgid "Set up"
 msgstr ""
 
@@ -3661,7 +3665,7 @@ msgstr ""
 msgid "Swap A and B"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:262
+#: crates/hv-core/src/view/tools.rs:263
 msgid "Switched off"
 msgstr ""
 
@@ -3781,7 +3785,7 @@ msgstr ""
 msgid "The file is not there."
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:263
+#: crates/hv-core/src/view/tools.rs:264
 msgid "The file that registers the guards cannot be read"
 msgstr ""
 
@@ -3797,7 +3801,7 @@ msgstr ""
 msgid "The files could not be replaced, so nothing was changed: {}"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:256
+#: crates/hv-core/src/view/tools.rs:257
 msgid "The files that run the guards of the harness for it are not there."
 msgstr ""
 
@@ -3813,19 +3817,19 @@ msgstr ""
 msgid "The folder is not there."
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:262
+#: crates/hv-core/src/view/tools.rs:263
 msgid "The guards are switched off"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:160
+#: crates/hv-core/src/view/tools.rs:161
 msgid "The guards copied for Antigravity need Python 3 on PATH. Without it they refuse every shell command, file read and file edit."
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:161
+#: crates/hv-core/src/view/tools.rs:162
 msgid "The guards copied for Codex start through git, which has to be on PATH."
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:163
+#: crates/hv-core/src/view/tools.rs:164
 msgid "The guards copied for Cursor start through python3, which has to be on PATH."
 msgstr ""
 
@@ -3841,23 +3845,23 @@ msgstr ""
 msgid "The guards copied for this tool run before a shell command and a file read. An edit is checked only after it happened. The guard for starting agents is not carried over. While Cursor also imports the hooks of .claude/settings.json, which is its default, both sets run and a call is checked twice."
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:258
+#: crates/hv-core/src/view/tools.rs:259
 msgid "The guards of this tool are files of its own"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:274
+#: crates/hv-core/src/view/tools.rs:275
 msgid "The guards of this tool are not known to be current"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:272
+#: crates/hv-core/src/view/tools.rs:273
 msgid "The guards of this tool differ from those of the harness"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:273
+#: crates/hv-core/src/view/tools.rs:274
 msgid "The guards of this tool were changed after they were copied"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:236
+#: crates/hv-core/src/view/tools.rs:237
 msgid "The guards run only under a condition"
 msgstr ""
 
@@ -3869,7 +3873,7 @@ msgstr ""
 msgid "The harness graph has not been written to a file"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:409
+#: crates/hv-core/src/view/tools.rs:410
 msgid "The harness keeps no list"
 msgstr ""
 
@@ -3965,19 +3969,19 @@ msgstr ""
 msgid "The new version starts the next time you open {}."
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:319
+#: crates/hv-core/src/view/tools.rs:320
 msgid "The one part this harness has reaches it: {}"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:379
+#: crates/hv-core/src/view/tools.rs:380
 msgid "The page does not say it. Read on {}"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:164
+#: crates/hv-core/src/view/tools.rs:165
 msgid "The page read puts permission lists in each user's settings and names no file in the folder, so the deny list is not carried over."
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:165
+#: crates/hv-core/src/view/tools.rs:166
 msgid "The pages read name no deny list in the folder for this tool. The deny list in .claude/settings.json is not carried over."
 msgstr ""
 
@@ -4209,7 +4213,7 @@ msgstr ""
 msgid "They are deleted for good and cannot be put back after that. The copies your tools load are not touched."
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:258
+#: crates/hv-core/src/view/tools.rs:259
 msgid "They are not checked here, so nothing says that they stop what the harness stops."
 msgstr ""
 
@@ -4333,7 +4337,7 @@ msgstr ""
 msgid "This folder's harness has no {}. Run /harness-update to bring it to the version this operation works with."
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:292
+#: crates/hv-core/src/view/tools.rs:293
 msgid "This harness has no guards"
 msgstr ""
 
@@ -4449,7 +4453,7 @@ msgstr ""
 msgid "Top folder"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:166
+#: crates/hv-core/src/view/tools.rs:167
 msgid "True only while Cursor's setting \"Include Third-Party Plugins, Skills, and Other Configs\" is on. It is on by default and is not in the folder."
 msgstr ""
 
@@ -4715,7 +4719,7 @@ msgstr ""
 msgid "What the step does; @ or a backtick suggests names and paths"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:464
+#: crates/hv-core/src/view/tools.rs:465
 msgid "What the tools read in this folder is not known. Reload the folder to try again."
 msgstr ""
 
@@ -4976,7 +4980,7 @@ msgstr ""
 msgid "changed"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:339
+#: crates/hv-core/src/view/tools.rs:340
 msgid "changed after it was copied"
 msgstr ""
 
@@ -4996,7 +5000,7 @@ msgstr ""
 msgid "command"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:350
+#: crates/hv-core/src/view/tools.rs:351
 msgid "copy of {}"
 msgstr ""
 
@@ -5008,7 +5012,7 @@ msgstr ""
 msgid "delegates"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:337
+#: crates/hv-core/src/view/tools.rs:338
 msgid "differs from its source"
 msgstr ""
 
@@ -5100,7 +5104,7 @@ msgstr ""
 msgid "its documentation no longer names this folder"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:338
+#: crates/hv-core/src/view/tools.rs:339
 msgid "its source is gone"
 msgstr ""
 
@@ -5152,7 +5156,7 @@ msgstr ""
 msgid "not built"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:340
+#: crates/hv-core/src/view/tools.rs:341
 msgid "not known to be current"
 msgstr ""
 
@@ -5164,7 +5168,7 @@ msgstr ""
 msgid "not saved"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:341
+#: crates/hv-core/src/view/tools.rs:342
 msgid "not there"
 msgstr ""
 
@@ -5408,7 +5412,7 @@ msgstr ""
 msgid "{0} of {1} findings, {2} characters. The rest did not fit in one prompt: fix these, assess again, then copy again."
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:321
+#: crates/hv-core/src/view/tools.rs:322
 msgid "{0} of {1} parts of this harness reach it, and it has no documented place for the rest"
 msgstr ""
 
@@ -5416,19 +5420,19 @@ msgstr ""
 msgid "{0} {1}"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:351
+#: crates/hv-core/src/view/tools.rs:352
 msgid "{0}, source: {1}"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:372
+#: crates/hv-core/src/view/tools.rs:373
 msgid "{0}, {1}"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:532
+#: crates/hv-core/src/view/tools.rs:533
 msgid "{0}. Limits: {1}"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:327
+#: crates/hv-core/src/view/tools.rs:328
 msgid "{0}. {1}"
 msgstr ""
 
@@ -5534,7 +5538,7 @@ msgstr ""
 msgid "{} characters"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:232
+#: crates/hv-core/src/view/tools.rs:233
 msgid "{} copies differ from their source"
 msgstr ""
 
@@ -5570,7 +5574,7 @@ msgstr ""
 msgid "{} earlier lines are not kept."
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:371
+#: crates/hv-core/src/view/tools.rs:372
 msgid "{} files"
 msgstr ""
 
@@ -5582,11 +5586,11 @@ msgstr ""
 msgid "{} files are yours and stay as they are"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:234
+#: crates/hv-core/src/view/tools.rs:235
 msgid "{} files copied for it are not known to be current"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:233
+#: crates/hv-core/src/view/tools.rs:234
 msgid "{} files it needs are not there"
 msgstr ""
 
@@ -5598,7 +5602,7 @@ msgstr ""
 msgid "{} files there now were fingerprinted. If any changes before the run, it is refused."
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:231
+#: crates/hv-core/src/view/tools.rs:232
 msgid "{} files were changed after they were copied for it"
 msgstr ""
 
@@ -5770,15 +5774,15 @@ msgstr ""
 msgid "{} of {} things differ."
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:240
+#: crates/hv-core/src/view/tools.rs:241
 msgid "{} parts are read only under a condition"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:238
+#: crates/hv-core/src/view/tools.rs:239
 msgid "{} parts have files of their own, which are not checked here"
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:239
+#: crates/hv-core/src/view/tools.rs:240
 msgid "{} parts have nothing in the place this tool reads"
 msgstr ""
 
@@ -5830,7 +5834,7 @@ msgstr ""
 msgid "{} uses the copy for all folders, and not the one in this folder."
 msgstr ""
 
-#: crates/hv-core/src/view/tools.rs:237
+#: crates/hv-core/src/view/tools.rs:238
 msgid "{} warnings"
 msgstr ""
 
