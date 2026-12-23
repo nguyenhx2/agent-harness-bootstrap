@@ -110,7 +110,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     let key = (v.fit_key as u32) as i32;
     let refit = g.get_fitted() != key;
     g.set_fit_key(key);
-    if let Some(again) = crate::viewport::shown(v.viewport, refit) {
+    if let Some(again) = crate::viewport::shown(v.viewport, v.asked, refit) {
         g.invoke_viewport(again.x, again.y, again.width, again.height, again.zoom);
     }
 }

@@ -2691,8 +2691,14 @@ fn the_head_of_a_file_is_shown_whole() {
 /// The window with the real worker behind it, as app.rs starts it, on the Harness page of the
 /// fixture. The worker's answers come through the returned channel when nothing waits for them.
 fn window_with_worker() -> (hv_core::testkit::Sandbox, AppWindow, crate::worker::Worker, Receiver<Out>) {
+    window_with_worker_on(|_| {})
+}
+
+/// The same, on a fixture that `grow` has added to first.
+fn window_with_worker_on(grow: impl Fn(&std::path::Path)) -> (hv_core::testkit::Sandbox, AppWindow, crate::worker::Worker, Receiver<Out>) {
     let sb = hv_core::testkit::Sandbox::new();
     let root = sb.repo("fixture");
+    grow(&root);
     // Windows reports the first read of new directories as a change of them.
     hv_core::snapshot::SnapshotService::open(&root).unwrap();
     backend();
@@ -2857,4 +2863,240 @@ fn a_page_scrolls_by_the_wheel_and_by_a_drag_on_its_bar() {
     ui.window().dispatch_event(WindowEvent::PointerScrolled { position: over_page, delta_x: 0.0, delta_y: 20.0 });
     ui.window().dispatch_event(WindowEvent::PointerScrolled { position: over_page, delta_x: 0.0, delta_y: 100_000.0 });
     assert!((top(&ui) - start).abs() < 0.5, "the page did not come back from its end: {} and not {start}", top(&ui));
+}
+
+/// Seats, commands, rules and skills enough that the graph is wider and taller than a window.
+fn many_files(root: &std::path::Path) {
+    let claude = root.join(".claude");
+    for i in 0..40 {
+        let write = |rel: String, text: String| {
+            let path = claude.join(rel);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        write(format!("agents/seat-{i:02}.md"), format!("---\nname: seat-{i:02}\ndescription: Seat {i}.\nskills: far-{i:02}\n---\n\nUses the skill far-{i:02}.\n"));
+        write(format!("commands/do-{i:02}.md"), format!("---\ndescription: Command {i}.\n---\n\nAsk seat-{i:02}.\n"));
+        write(format!("rules/rule-{i:02}.md"), format!("# Rule {i}\n\nFor seat-{i:02}.\n"));
+        write(format!("skills/far-{i:02}/SKILL.md"), format!("---\nname: far-{i:02}\ndescription: Skill {i}.\n---\n\n# Far {i}\n"));
+    }
+}
+
+/// The picture on screen is the one of the part of the graph on screen, whatever came before and
+/// in whatever order: a selection, a change of the window's size, a move, a zoom, the detail panel
+/// opening and closing (ADR 0016). The worker makes a picture that will be fitted for its fitted
+/// view and not for the one asked; while the canvas took its question for answered by that, a node
+/// selected at the far end of a wide graph stood in a column without nodes.
+#[test]
+fn the_graph_on_screen_is_that_of_the_view_on_screen_after_any_order_of_changes() {
+    use hv_core::layout::Viewport;
+    let (sb, ui, worker, orx) = window_with_worker_on(many_files);
+    let g = ui.global::<crate::HarnessState>();
+    let canvas = |ui: &AppWindow| {
+        let c = ElementHandle::find_by_element_type_name(ui, "GraphCanvas").next()?;
+        Some((c.absolute_position(), c.size()))
+    };
+    let drain = |ui: &AppWindow| {
+        let mut n = 0;
+        for out in orx.try_iter() {
+            crate::app::handle(ui, out);
+            n += 1;
+        }
+        pass(20);
+        // What a frame does: the canvas is laid out, so it sees its new size.
+        let _ = canvas(ui);
+        n
+    };
+    // Until the window shows the right picture and the worker has nothing more to say.
+    let rest = |ui: &AppWindow, what: &str| -> (Viewport, Viewport) {
+        let (start, mut calm) = (std::time::Instant::now(), 0);
+        loop {
+            let said = drain(ui);
+            match crate::viewport::at_rest() {
+                Ok(at) if said == 0 && calm >= 2 => return at,
+                Ok(_) if said == 0 => calm += 1,
+                _ => calm = 0,
+            }
+            assert!(start.elapsed().as_secs() < 20, "{what}: the window never came to rest: {:?}", crate::viewport::at_rest());
+            std::thread::sleep(std::time::Duration::from_millis(3));
+        }
+    };
+    let start = std::time::Instant::now();
+    while !(g.get_status() == 2 && !picture(&ui).is_empty()) {
+        assert!(start.elapsed().as_secs() < 30, "the graph never came");
+        drain(&ui);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    rest(&ui, "start");
+    let ids = |ui: &AppWindow, maps: bool| -> std::collections::BTreeSet<String> {
+        let nodes = if maps { ui.global::<crate::MapsState>().get_nodes() } else { ui.global::<crate::HarnessState>().get_nodes() };
+        nodes.iter().map(|n| n.id.to_string()).collect()
+    };
+    // What the worker draws for exactly this viewport, asked beside the window: every node of it
+    // that reaches into the canvas is on screen.
+    let check = |ui: &AppWindow, what: &str, maps: bool| {
+        let (want, _) = rest(ui, what);
+        worker.tx.send(Mail { tab: crate::state::shown(), cmd: Cmd::Viewport(want) }).unwrap();
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        let nodes = loop {
+            let out = orx.recv_timeout(end.saturating_duration_since(std::time::Instant::now())).unwrap_or_else(|_| panic!("{what}: the worker did not answer"));
+            if let Out::Built { views, .. } = &out {
+                let scene = views.iter().find_map(|v| match v {
+                    Built::Harness(h) if !maps && h.asked == want => Some((h.scene.nodes.clone(), h.viewport)),
+                    Built::Maps(m) if maps && m.asked == want => Some((m.scene.nodes.clone(), m.viewport)),
+                    _ => None,
+                });
+                if let Some((nodes, made_for)) = scene {
+                    assert_eq!(made_for, want, "{what}: the worker made the picture for another view than the one on screen");
+                    break nodes;
+                }
+            }
+            crate::app::handle(ui, out);
+        };
+        let on_screen = ids(ui, maps);
+        let (right, under) = (want.x + want.width / want.zoom, want.y + want.height / want.zoom);
+        let missing: Vec<&str> = nodes.iter().filter(|n| n.x < right && n.x + n.w > want.x && n.y < under && n.y + n.h > want.y).filter(|n| !on_screen.contains(&n.id)).map(|n| n.id.as_str()).collect();
+        assert!(missing.is_empty(), "{what}: in view at {want:?} and not drawn: {missing:?}");
+        assert!(!nodes.is_empty(), "{what}: the view at {want:?} is empty");
+        // And the canvas is where it said it is.
+        if !maps {
+            let g = ui.global::<crate::HarnessState>();
+            let at = (-g.get_pan_x() / g.get_zoom(), g.get_zoom());
+            assert!((at.0 - want.x).abs() < 1.0 && (at.1 - want.zoom).abs() < 1e-3, "{what}: the canvas is at {at:?} and said {want:?}");
+            // A node just selected, or one of a picture just fitted, is brought into view; later
+            // the user may move away from it.
+            let selected = g.get_selected().to_string();
+            let brought = what.ends_with("\"select\"]") || what.ends_with("\"arrange\"]");
+            assert!(!brought || selected.is_empty() || on_screen.contains(&selected), "{what}: {selected} is selected and not drawn");
+        }
+    };
+    let ops: [(&str, &dyn Fn(&AppWindow)); 6] = [
+        ("select", &|ui| {
+            let g = ui.global::<crate::HarnessState>();
+            g.invoke_select(if g.get_selected() == "skill:far-39" { "agent:seat-00" } else { "skill:far-39" }.into());
+        }),
+        ("panel", &|ui| {
+            let g = ui.global::<crate::HarnessState>();
+            g.set_pane_open(!g.get_pane_open());
+        }),
+        ("size", &|ui| {
+            let wide = ui.window().size().to_logical(1.0).width > 1100.0;
+            ui.window().set_size(if wide { slint::LogicalSize::new(900.0, 620.0) } else { slint::LogicalSize::new(1500.0, 900.0) });
+        }),
+        ("move", &|ui| {
+            let g = ui.global::<crate::HarnessState>();
+            g.set_touched(true);
+            g.set_pan_x(g.get_pan_x() - 260.0);
+            g.set_pan_y(g.get_pan_y() - 140.0);
+        }),
+        ("zoom", &|ui| {
+            let Some((p, s)) = canvas(ui) else { return };
+            let position = slint::LogicalPosition::new(p.x + s.width / 2.0, p.y + s.height / 2.0);
+            ui.window().dispatch_event(WindowEvent::PointerMoved { position });
+            ui.window().dispatch_event(WindowEvent::PointerScrolled { position, delta_x: 0.0, delta_y: 120.0 });
+            let g = ui.global::<crate::HarnessState>();
+            g.set_touched(true);
+            g.set_zoom(g.get_zoom() * if g.get_zoom() > 1.2 { 0.6 } else { 1.3 });
+        }),
+        // Another arrangement is another picture, which the canvas fits again.
+        ("arrange", &|ui| {
+            let g = ui.global::<crate::HarnessState>();
+            g.invoke_set_arrangement(if g.get_arrangement() == "organized" { "hierarchical" } else { "organized" }.into());
+        }),
+    ];
+    // Every order of every three of the six. One order in three waits for the worker after each
+    // change; the others do not, so an answer comes back to a window that has moved on.
+    let mut order = Vec::new();
+    fn orders(left: &mut Vec<usize>, taken: &mut Vec<usize>, out: &mut Vec<Vec<usize>>) {
+        if taken.len() == 3 {
+            out.push(taken.clone());
+            return;
+        }
+        for i in 0..left.len() {
+            let x = left.remove(i);
+            taken.push(x);
+            orders(left, taken, out);
+            taken.pop();
+            left.insert(i, x);
+        }
+    }
+    orders(&mut (0..ops.len()).collect(), &mut Vec::new(), &mut order);
+    assert_eq!(order.len(), 120);
+    let mut moved = 0;
+    for (n, seq) in order.iter().enumerate() {
+        let names: Vec<&str> = seq.iter().map(|&i| ops[i].0).collect();
+        for &i in seq {
+            ops[i].1(&ui);
+            if n % 3 == 0 {
+                rest(&ui, &format!("{names:?} after {}", ops[i].0));
+            } else {
+                drain(&ui);
+            }
+        }
+        check(&ui, &format!("order {n} {names:?}"), false);
+        moved += (crate::viewport::at_rest().unwrap().0.x > 50.0) as usize;
+    }
+    assert!(moved > 20, "the view was away from the left end after {moved} orders only: the graph fits the window");
+    // Maps has the same canvas and its own picture.
+    ui.global::<crate::Nav>().invoke_navigate(PageId::Maps.index());
+    for step in 0..6 {
+        ui.window().set_size(if step % 2 == 0 { slint::LogicalSize::new(900.0, 620.0) } else { slint::LogicalSize::new(1500.0, 900.0) });
+        if step >= 3 {
+            let m = ui.global::<crate::MapsState>();
+            m.set_pan_x(m.get_pan_x() - 120.0);
+        }
+        if ui.global::<crate::MapsState>().get_nodes().row_count() > 0 {
+            check(&ui, &format!("maps, step {step}"), true);
+        } else {
+            drain(&ui);
+        }
+    }
+    ui.global::<crate::Nav>().invoke_navigate(PageId::Harness.index());
+    check(&ui, "back on the Harness page", false);
+    // A second folder in a second tab, and back: each has its own picture and its own view.
+    let other = sb.dir.join("repos").join("second");
+    hv_core::testkit::copy_as_committed(&sb.dir.join("repos").join("fixture"), &other);
+    worker.tx.send(Mail { tab: None, cmd: Cmd::Open(other) }).unwrap();
+    let start = std::time::Instant::now();
+    while ui.global::<crate::TabsState>().get_tabs().row_count() < 2 {
+        assert!(start.elapsed().as_secs() < 30, "the second folder never came");
+        drain(&ui);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    for round in 0..4 {
+        let tabs = ui.global::<crate::TabsState>().get_tabs();
+        let id = tabs.row_data(round % 2).unwrap().id;
+        ui.global::<crate::TabsState>().invoke_activate(id);
+        let start = std::time::Instant::now();
+        let on = |ui: &AppWindow| ui.global::<crate::TabsState>().get_tabs().row_data(round % 2).is_some_and(|t| t.active);
+        while !on(&ui) {
+            assert!(start.elapsed().as_secs() < 30, "tab {round} never came");
+            drain(&ui);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        // A folder opens on the page it had; the graph is on this one.
+        ui.global::<crate::Nav>().invoke_navigate(PageId::Harness.index());
+        while crate::viewport::at_rest().is_err() || ui.global::<crate::HarnessState>().get_status() != 2 || picture(&ui).is_empty() {
+            assert!(start.elapsed().as_secs() < 30, "the graph of tab {round} never came: {:?}", crate::viewport::at_rest());
+            drain(&ui);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        ops[round % ops.len()].1(&ui);
+        check(&ui, &format!("tab {} of two, round {round}", round % 2), false);
+    }
+    crate::viewport::answers(None);
+}
+
+/// A Markdown table has round corners without a rounded clip (ADR 0016): the GPU renderer draws
+/// what a rounded clip holds into a picture of its own, the rows out of view with the others, on
+/// every frame after a change of size. The plan as written, 127 rows, took 29 to 54 ms a frame
+/// that way and its table came out black. The testing backend draws nothing, so the source is held.
+#[test]
+fn a_markdown_table_is_not_drawn_through_a_rounded_clip() {
+    let source = include_str!("../ui/parts/markdown.slint");
+    let table = source.split_once("\ncomponent Table ").expect("the table of markdown.slint").1;
+    let table = &table[..table.find("\nexport component ").expect("the end of the table")];
+    let code: String = table.lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
+    assert!(!code.contains("clip:"), "the table clips by itself:\n{code}");
+    assert!(code.contains("Flickable {"), "nothing clips the rows of a table");
+    assert!(source.contains("border-top-left-radius") && source.contains("border-top-right-radius"), "the heading of a table does not follow its frame's corners");
 }
