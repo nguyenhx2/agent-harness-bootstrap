@@ -92,7 +92,7 @@ entries can be changed in one go.
 Several folders can be open at once, each in a tab of its own, and they come back after a restart. The
 pages stand in two groups, in English or Japanese:
 
-- **This folder:** Harness, Assess, Plan, Maps, Activity and Operations.
+- **This folder:** Harness, Assess, Tools, Plan, Maps, Activity and Operations.
 - **App:** Compare, Skills, Settings and About.
 
 A right click, the Menu key or Shift+F10 opens a menu on a tab, a node, a file, a finding, a task or a
@@ -153,6 +153,9 @@ mostly for eighteen rules loading in every session and seats renamed without the
 Cursor, GitHub Copilot, Gemini CLI and Devin (Windsurf), and what each of them cannot take over. Every
 fact names the vendor's page it comes from. It is a report from files: it does not start any tool, and a
 setting on your machine is listed as a condition, not as a fact.
+
+The **Tools** page shows the same report as a table, with the parts, files and limits of the chosen tool
+beside it. Assess lists the tools the harness reaches, each with its state.
 
 ## Where the data comes from
 

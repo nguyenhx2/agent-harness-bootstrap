@@ -20,7 +20,7 @@ to fix.
 - Copy prompt: one text that tells your AI agent what to fix, where, and how to check it. Take one
   finding, some, or all.
 - See which AI tools a harness works with, and what each of them cannot take over, with
-  `harness-view tools`.
+  `harness-view tools` or on the new Tools page.
 
 ### Changed
 

@@ -164,6 +164,7 @@ window, and a menu at the top in a window under 640 px.
 |---|---|
 | Harness | The graph in five arrangements, the same parts as a tree of files, the file preview, the toggles and the editors |
 | Assess | The score and what to fix first, the findings as a table, a prompt that has an AI agent fix them, a comparison with a saved report, and the rubric |
+| Tools | [Which AI tools the harness works with](#which-ai-tools-the-harness-works-with), and for the chosen one every part, its files, the limits and what each computer needs. It only reads |
 | Plan | The tasks of the master plan as a table, each with its task file beside it, the board check, and the plan as written. Listed only when the folder has `docs/tasks/master-plan.md` |
 | Maps | The code graph, the docs graph and the written harness graph file |
 | Activity | What the harness and Claude Code did: whether something runs now, the sessions, and what the hooks decided. Off until you turn it on for a folder; it keeps no prompt, reply or tool output, and nothing leaves the machine |
@@ -358,6 +359,10 @@ Devin (Windsurf). It writes nothing.
 
 The command exits 0 whatever it finds. It is a report, not a check. The fields are in
 [SCHEMA.md](SCHEMA.md).
+
+The **Tools** page of the app shows the same report as a table, with the chosen tool beside it. It says
+first what the harness has: *set up* does not mean that the harness is complete, and one without guards
+says so. **Assess** lists the tools the harness reaches, each with its state, and a click opens them here.
 
 ## Compare two harnesses
 

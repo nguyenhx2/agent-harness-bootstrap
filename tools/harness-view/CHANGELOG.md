@@ -24,6 +24,9 @@ findings, and one design for every page.
   of the repository stands in it as data only. At most 32,000 characters (`--max-chars`).
 - **`harness-view tools [--json]`** (#111, ADR 0013): which parts of the harness reach each of eight AI
   tools, and what is lost, with the vendor's page behind every fact. It exits 0 whatever it finds.
+- **A Tools page** with the same report (#111): a table of the tools with their logos, and beside it the
+  parts, files, limits and conditions of the chosen one. Assess lists those the harness
+  reaches.
 - **Menus and shortcuts** (#107, ADR 0014) on tabs, nodes, files, findings, tasks and skills: right
   click, the Menu key or Shift+F10. An entry that is not possible says why.
 - **Several skill copies updated in one go** (#107), reviewed on a page of its own: every file first,
