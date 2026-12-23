@@ -324,9 +324,9 @@ harness-view: rebuilt (219 nodes, 655 edges)
   colours, badges, lines and the words on them, and the mouse and the keyboard.
 - The legend toggles node types; modules, tasks and scripts are hidden by default.
   The graph follows file changes by itself, and leaves the layout and zoom alone
-  when nothing changed. A graph with more than 150 links draws none of them until you
-  point at a node, which shows its own; **Show all** brings them all, and the choice is
-  remembered. Selecting a node keeps it, its neighbours and their links lit, says in
+  when nothing changed. Every link is drawn; the eye button in the toolbar rests the graph, so
+  that only the links of the node you point at show, and **Show all** brings them back. The choice
+  is remembered. Selecting a node keeps it, its neighbours and their links lit, says in
   words beside each neighbour what the link is, and lets the rest fade back without
   hiding its names. A graph too wide for the panel at a
   readable size opens on whole columns, and "More to the right" shows the rest.

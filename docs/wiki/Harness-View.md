@@ -67,7 +67,8 @@ app is the one that can fail a build.
 - **Graph** draws every part of the harness and how it is wired. Five arrangements: Organized
   (columns by type, each with a heading that folds it), Hierarchical, Mind map, Graph and Free, where
   you drag the nodes yourself. Four line styles, zoom, and folding by type sit in the toolbar below it.
-  A graph with more than 150 links shows those of the node you point at; **Show all** brings them all.
+  Every link is drawn. The eye button rests the graph, which then shows the links of the node you point
+  at; **Show all** brings them all back.
 - **Key** explains every node colour, badge and line of the graph.
 - **List** shows the same nodes as a tree of files, by folder or by kind.
 - **Plan** appears when the folder has `docs/tasks/master-plan.md`: its tasks as a table, the file of
