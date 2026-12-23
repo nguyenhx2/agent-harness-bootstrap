@@ -2337,3 +2337,74 @@ fn the_lines_of_the_graph_carry_no_animation_of_their_own() {
     assert!(!lines.contains("animate"), "a line of the graph animates:\n{lines}");
     assert!(canvas.contains("animate lit {"), "the pulse of a trace has no animation left");
 }
+
+/// No scroll bar animates (ADR 0016). The thumb of the std-widgets bar animates its length, and
+/// the GPU renderer draws the whole window for every step: seven or eight frames after each change
+/// of the window's size, with nothing moving. So the bar is ours (`common/scroll.slint`), it has no
+/// animation, no page takes the std-widgets `ScrollView`, and a std-widgets `ListView` hides its
+/// own bar. The testing backend does not say that an animation runs, so the source is what is held.
+#[test]
+fn no_scroll_bar_animates() {
+    fn walk(dir: &std::path::Path, found: &mut Vec<(String, String)>) {
+        for entry in std::fs::read_dir(dir).expect("the ui folder").flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(&path, found);
+            } else if path.extension().is_some_and(|e| e == "slint") {
+                found.push((path.display().to_string(), std::fs::read_to_string(&path).expect("a slint file")));
+            }
+        }
+    }
+    let mut files = Vec::new();
+    walk(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ui"), &mut files);
+    assert!(files.len() > 40, "the ui folder was not read: {} files", files.len());
+    let mut bars = 0;
+    for (name, text) in &files {
+        let std_names: Vec<&str> = text.lines().filter(|l| l.contains("\"std-widgets.slint\"")).flat_map(|l| l.split(|c: char| !c.is_alphanumeric())).collect();
+        assert!(!std_names.contains(&"ScrollView"), "{name} takes the std-widgets ScrollView, whose thumb animates");
+        if std_names.contains(&"ListView") {
+            assert!(text.contains("vertical-scrollbar-policy: always-off;"), "{name} shows the bar of a std-widgets ListView, whose thumb animates");
+        }
+        if name.replace('\\', "/").ends_with("common/scroll.slint") {
+            bars += 1;
+            assert!(text.contains("export component ScrollBar") && text.contains("export component ScrollView"), "the scroll bar moved out of {name}");
+            let code: String = text.lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
+            assert!(!code.contains("animate"), "{name} animates");
+        }
+    }
+    assert_eq!(bars, 1, "common/scroll.slint was not found");
+}
+
+/// The scroll bar of `common/scroll.slint` does what the std-widgets one did: the wheel scrolls
+/// the page, a drag on the bar scrolls it by the share of the track, and neither goes past an end.
+#[test]
+fn a_page_scrolls_by_the_wheel_and_by_a_drag_on_its_bar() {
+    let (_sb, ui, _rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 420.0));
+    show_preset(&ui, "settings", "normal");
+    let top = |ui: &AppWindow| labelled(ui, AccessibleRole::Groupbox, "Language").absolute_position().y;
+    let start = top(&ui);
+    let over_page = slint::LogicalPosition::new(700.0, 300.0);
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position: over_page });
+    ui.window().dispatch_event(WindowEvent::PointerScrolled { position: over_page, delta_x: 0.0, delta_y: -40.0 });
+    let wheeled = top(&ui);
+    assert!((start - wheeled - 40.0).abs() < 0.5, "the wheel moved the page from {start} to {wheeled}");
+    // The bar is the last 14px of the page; a drag begins anywhere on it.
+    let button = slint::platform::PointerEventButton::Left;
+    let on_bar = |y: f32| slint::LogicalPosition::new(1440.0 - 7.0, y);
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position: on_bar(200.0) });
+    ui.window().dispatch_event(WindowEvent::PointerPressed { position: on_bar(200.0), button });
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position: on_bar(230.0) });
+    ui.window().dispatch_event(WindowEvent::PointerReleased { position: on_bar(230.0), button });
+    let dragged = top(&ui);
+    assert!(dragged < wheeled - 30.0, "a drag of 30px on the bar moved the page from {wheeled} to {dragged}");
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position: over_page });
+    ui.window().dispatch_event(WindowEvent::PointerScrolled { position: over_page, delta_x: 0.0, delta_y: 100_000.0 });
+    assert!((top(&ui) - start).abs() < 0.5, "the page went past its top: {} and not {start}", top(&ui));
+    // To the end and back: an element that is scrolled out of view is not found, so the end is
+    // told by the way back, which is as long as the way there.
+    ui.window().dispatch_event(WindowEvent::PointerScrolled { position: over_page, delta_x: 0.0, delta_y: -100_000.0 });
+    ui.window().dispatch_event(WindowEvent::PointerScrolled { position: over_page, delta_x: 0.0, delta_y: 20.0 });
+    ui.window().dispatch_event(WindowEvent::PointerScrolled { position: over_page, delta_x: 0.0, delta_y: 100_000.0 });
+    assert!((top(&ui) - start).abs() < 0.5, "the page did not come back from its end: {} and not {start}", top(&ui));
+}
