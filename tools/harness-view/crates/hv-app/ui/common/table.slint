@@ -318,7 +318,7 @@ export component DataTable inherits Rectangle {
             : lead + (i > 0 ? w0 : 0px) + (i > 1 ? w1 : 0px) + (i > 2 ? w2 : 0px) + (i > 3 ? w3 : 0px) + (i > 4 ? w4 : 0px);
     }
     pure function col-w(i: int) -> length {
-        return stacked ? max(0px, i == giver ? root.width - tail - lead : min(under(i), root.width - tail - col-x(i)))
+        return stacked ? max(0px, i == giver ? root.width - lead - max(tail, Theme.space-4) : min(under(i), root.width - tail - col-x(i)))
             : i == last ? max(0px, root.width - tail - col-x(i)) : i == 0 ? w0 : i == 1 ? w1 : i == 2 ? w2 : i == 3 ? w3 : w4;
     }
     // A group's header has one line always, so a row stands by the headers before it.
@@ -388,7 +388,7 @@ export component DataTable inherits Rectangle {
         background: Theme.pane;
         for c[i] in root.columns: ColumnHeader {
             visible: !root.hidden(i);
-            x: root.col-x(i) + (root.stacked && i == root.giver ? root.indent : 0px) + Theme.space-1;
+            x: root.col-x(i) + (root.stacked ? root.indent-of(i) : 0px) + Theme.space-1;
             y: root.first(i) ? 0px : Theme.header-height;
             width: root.hidden(i) ? 0px : root.col-w(i) - Theme.space-1;
             text: c.title;
