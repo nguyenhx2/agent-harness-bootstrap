@@ -132,8 +132,18 @@ fn number(v: &Value, key: &str) -> usize {
 fn sentence(v: &Value) -> String {
     let ja = current() == "ja";
     let said = match text(v, "id") {
-        "guards-codex" => tr("The guards copied for this tool are those that read a shell command, and for file edits only the guard for secrets. The other hooks are not carried over."),
-        "guards-cursor" => tr("The guards copied for this tool run before a shell command and a file read. An edit is checked only after it happened. The guard for starting agents is not carried over."),
+        "commands-antigravity" => tr("Antigravity replaced its workflows with skills, so a command is copied for it as a skill that points at the command in .claude/commands/."),
+        "commands-codex" => tr("Codex calls its custom prompts deprecated and points to skills, so a command is copied for it as a skill. It is called by its skill name, not with a slash."),
+        "commands-opencode" => tr("A command is copied for it as a file that points at the command in .claude/commands/. A shell command that Claude Code runs before the prompt is left to the model."),
+        "guards-antigravity" => tr("The guards copied for this tool check shell commands, file reads and file edits. Antigravity goes on with a call when a hook fails, so the copied hook refuses the call itself when a guard cannot run. Only a hook that Antigravity ends for running too long lets the call through. The other hooks are not carried over."),
+        "guards-codex" => tr("The guards copied for this tool are those that read a shell command. For file edits there is only the guard for secrets, which reads the whole patch as text: an edit of a .env file is refused, and so is a patch that only mentions one, while an edit of an accepted decision record or of a guard is not stopped. The other hooks are not carried over."),
+        "guards-cursor" => tr("The guards copied for this tool run before a shell command and a file read. An edit is checked only after it happened. The guard for starting agents is not carried over. While Cursor also imports the hooks of .claude/settings.json, which is its default, both sets run and a call is checked twice."),
+        "seats-antigravity" => tr("An agent is copied for this tool as a file that points at the agent in .claude/agents/. The model, the tool list and the turn limit are not carried over: tools have other names in Antigravity, and its page names no turn limit."),
+        "seats-codex" => tr("An agent is copied for this tool as a file that points at the agent in .claude/agents/. The model, the tool list and the turn limit are not carried over: Codex does not take the harness's model names, and its page names no tool list and no turn limit."),
+        "seats-opencode" => tr("An agent is copied for this tool as a file that points at the agent in .claude/agents/. An agent without a tool for editing, for the shell, for other agents or for the web is denied it in OpenCode, and its turn limit becomes a step limit. The model and tool patterns such as Bash(git *) are not carried over."),
+        "skills-pointer" => tr("A skill is copied for this tool as a short file that points at the skill in .claude/skills/. Fields of the skill other than its name and description are not carried over. Cursor, OpenCode, Copilot and Gemini CLI read .agents/skills/ too, so they may list a skill twice or list the copy."),
+        "antigravity-python" => tr("The guards copied for Antigravity need Python 3 on PATH. Without it they refuse every shell command, file read and file edit."),
+        "codex-git" => tr("The guards copied for Codex start through git, which has to be on PATH."),
         "rule-not-copied" => tr("Only the rules directly in .claude/rules/ are copied, so this one has no copy."),
         "cursor-python" => tr("The guards copied for Cursor start through python3, which has to be on PATH."),
         "deny-antigravity" => tr("The page read puts permission lists in each user's settings and names no file in the folder, so the deny list is not carried over."),
@@ -227,7 +237,9 @@ fn guards(tool: &Value) -> (String, Notice) {
     let none_runs = |title: String, text: String| Notice { title, text, none_runs: true };
     match text(g, "state") {
         "absent" => return (tr("None"), no_guards()),
-        "not_set" | "unsupported" | "missing" => return (tr("None"), none_runs(tr("Nothing in this folder stops a call of this tool"), limit)),
+        // What the copies would do is no comfort where there are none; it stays with the part.
+        "missing" => return (tr("None"), none_runs(tr("Nothing in this folder stops a call of this tool"), tr("The files that run the guards of the harness for it are not there."))),
+        "not_set" | "unsupported" => return (tr("None"), none_runs(tr("Nothing in this folder stops a call of this tool"), limit)),
         "own" => return (tr("Its own, not checked"), notice(tr("The guards of this tool are files of its own"), tr("They are not checked here, so nothing says that they stop what the harness stops."))),
         _ => {}
     }
@@ -578,7 +590,7 @@ mod tests {
         assert_eq!((v.status, v.table.total, v.table.lines.len()), (Status::Normal, 8, 8));
         assert!(v.table.lines.iter().all(|l| l.cells.len() == 5 && l.cells.iter().all(|c| !c.is_empty())), "{:?}", v.table.lines);
         assert_eq!(row(&v, "claude-code"), ["Claude Code", "Set up", "All 7 parts of this harness reach it", "Registered", "0"]);
-        assert_eq!(row(&v, "antigravity")[1..], ["Partly set up", "Nothing in this folder stops a call", "None", "6"]);
+        assert_eq!(row(&v, "antigravity")[1..], ["Partly set up", "Nothing in this folder stops a call", "None", "5"]);
         assert_eq!(row(&v, "copilot")[2..4], ["The guards run only under a condition", "On a condition"]);
         assert_eq!(v.has.replace('\u{a0}', " "), "Instructions 2 \u{b7} Rules 2 \u{b7} Agents 1 \u{b7} Skills 1 \u{b7} Commands 1 \u{b7} Guards 2 \u{b7} Deny list 2");
         assert!(v.lacks.is_empty() && v.no_guards == Notice::default());
@@ -714,7 +726,7 @@ mod tests {
     fn the_overview_names_the_tools_and_does_not_hide_that_there_are_no_guards() {
         let w = works_with(&fixture());
         assert_eq!(w.tools.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), ["claude-code", "codex", "antigravity", "opencode", "cursor", "copilot", "devin"]);
-        assert_eq!(w.tools[2].hint, "Nothing in this folder stops a call. Limits: 6");
+        assert_eq!(w.tools[2].hint, "Nothing in this folder stops a call. Limits: 5");
         assert_eq!((w.not_set_up.as_str(), w.note.as_str()), ("Gemini\u{a0}CLI", ""));
         assert_eq!(works_with(&only_instructions()).note, "This harness has no guards");
         assert_eq!(works_with(&Value::Null), WorksWith::default());
