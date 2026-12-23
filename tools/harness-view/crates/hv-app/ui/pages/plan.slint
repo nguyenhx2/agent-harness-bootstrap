@@ -9,7 +9,7 @@ import { PageHeader } from "../common/card.slint";
 import { Btn, ActBtn } from "../common/button.slint";
 import { InfoBar } from "../common/infobar.slint";
 import { PaneSplitter } from "../common/splitter.slint";
-import { TableData, TablePane, PageTabs, DetailPane, EmptyNote, Fact, Facts } from "../common/tablepane.slint";
+import { TableData, TablePane, PageTabs, DetailPane, EmptyNote, Fact, Facts, FileName } from "../common/tablepane.slint";
 import { WindowSize } from "../globals.slint";
 import { MarkdownBlocks, MdBlock } from "../parts/markdown.slint";
 
@@ -24,6 +24,8 @@ export struct PlanDetail {
     drift: string,
     node: string,
     file: string,
+    // `file` as it is on disk, for its menu.
+    path: string,
     // Why there is no text of the file.
     note: string,
 }
@@ -127,7 +129,10 @@ component TaskDetail inherits DetailPane {
     }
     if d.file != "" && d.note == "": VerticalLayout {
         spacing: Theme.space-2;
-        PartTitle { text: d.file; font-family: Theme.mono-font; }
+        FileName {
+            text: d.file;
+            file: d.path;
+        }
         if PlanState.file-facts.length > 0: Facts { facts: PlanState.file-facts; }
         Rectangle { height: Theme.space-1; }
         MarkdownBlocks {

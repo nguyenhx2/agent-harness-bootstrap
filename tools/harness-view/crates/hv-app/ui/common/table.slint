@@ -265,10 +265,11 @@ export component DataTable inherits Rectangle {
     property <length> tail: action == "" ? 0px : action-short ? 32px + Theme.space-1 : act-text.preferred-width + 16px + 3 * Theme.space-2 + Theme.space-1;
     property <length> room: root.width - lead - tail;
     property <length> give: room - (need-0 + need-1 + need-2 + need-3 + need-4 + need-5) + need(giver) + (giver-2 < 0 ? 0px : need(giver-2));
-    // The first may keep the larger part, and no less than it needs when the other leaves it.
-    property <length> give-1: giver-2 < 0 ? min(need(giver), max(96px, give)) : min(need(giver), max(96px, max(give - need(giver-2), give * 0.7)));
+    // The first may keep the larger part, and no less than it needs when the other leaves it. The
+    // other keeps the room of a short word, so a status is whole beside a long title.
+    property <length> give-1: giver-2 < 0 ? min(need(giver), max(72px, give)) : min(need(giver), max(72px, max(give - need(giver-2), min(give * 0.7, give - 112px))));
     pure function width-of(i: int) -> length {
-        return i == giver ? give-1 : i == giver-2 ? min(need(i), max(96px, give - give-1)) : need(i);
+        return i == giver ? give-1 : i == giver-2 ? min(need(i), max(72px, give - give-1)) : need(i);
     }
     property <length> w0: width-of(0);
     property <length> w1: width-of(1);

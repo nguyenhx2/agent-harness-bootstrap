@@ -117,6 +117,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
             drift: if t.drift { txt(trf("the task file says {}", &[&status_label(&t.file_status)])) } else { s("") },
             node: s(&t.node),
             file: txt(&d.file),
+            path: s(&d.file),
             note: txt(&d.note),
         });
         let facts = [(tr("Owner"), &t.owner), (tr("Phase"), &t.phase), (tr("Priority"), &t.priority), (tr("Waits for"), &t.deps)];

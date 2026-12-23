@@ -7,7 +7,7 @@ import { Theme } from "theme.slint";
 import { ScrollView } from "scroll.slint";
 import { RowAction } from "button.slint";
 import { CountChip, FilterChip } from "chip.slint";
-import { Menus } from "menu.slint";
+import { Menus, MenuArea } from "menu.slint";
 import { DataTable, TableColumn, TableLine } from "table.slint";
 
 export struct TableChip {
@@ -40,6 +40,26 @@ export component Tick inherits CheckBox {
     horizontal-stretch: 0;
     checked: on;
     changed on => { self.checked = self.on; }
+}
+
+// The name of a file of the folder, whole, with the menu of that file.
+export component FileName inherits Rectangle {
+    // As it is drawn, and as it is on disk.
+    in property <string> text;
+    in property <string> file;
+    vertical-stretch: 0;
+    if root.file != "": MenuArea {
+        kind: "file";
+        key: root.file;
+        label: root.text;
+    }
+    VerticalLayout {
+        Text {
+            text: root.text;
+            font-family: Theme.mono-font;
+            wrap: word-wrap;
+        }
+    }
 }
 
 export component TablePane inherits VerticalLayout {

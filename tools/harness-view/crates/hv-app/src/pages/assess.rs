@@ -198,6 +198,7 @@ fn detail(d: &hv_core::view::assess::Detail) -> AssessDetail {
         why: txt(&f.why),
         fix: txt(&f.fix),
         evidence: txt(&f.evidence),
+        file: s(f.evidence.rsplit_once(':').filter(|(_, line)| line.parse::<u32>().is_ok()).map_or(f.evidence.as_str(), |(file, _)| file)),
         node: s(&f.node),
         done: txt(&d.done),
         same_rule: int(d.same_rule as i64),

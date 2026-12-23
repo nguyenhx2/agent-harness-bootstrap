@@ -1477,3 +1477,26 @@ fn a_skill_copy_and_the_node_in_the_pane_have_their_menu_without_a_mouse() {
     assert!(copies.len() > 1 && copies.iter().all(|t| matches!(t, Target::Copy(k) if !k.is_empty())), "{copies:?}");
     assert!(matches!(&menus("detail", "normal")[..], [Target::Node(id)] if !id.is_empty()));
 }
+
+/// The file a finding or a task is about, and each rule to fix first, have their menu too, by the
+/// name on disk and without the line number.
+#[test]
+fn the_files_in_the_details_and_the_rules_to_fix_first_have_their_menu() {
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 1600.0));
+    let menus = |page: &str, state: &str| {
+        show_preset(&ui, page, state);
+        rx.try_iter().count();
+        for e in ElementHandle::find_by_element_type_name(&ui, "MenuArea").collect::<Vec<_>>() {
+            e.invoke_accessible_default_action();
+        }
+        asked(&rx).into_iter().map(|(t, _)| t).collect::<Vec<_>>()
+    };
+    let rules: Vec<Target> = assess_preset("normal").fix_first.iter().map(|f| Target::Rule(f.rubric.clone())).collect();
+    assert!(!rules.is_empty());
+    assert_eq!(menus("assess", "normal"), rules);
+    let place = assess_preset("selected").detail.unwrap().finding.evidence;
+    assert_eq!(place, ".claude/settings.json:23");
+    assert_eq!(menus("assess", "selected"), [Target::File(".claude/settings.json".into())]);
+    assert_eq!(menus("plan", "task"), [Target::File("docs/tasks/active/TASK-01.md".into())]);
+}
