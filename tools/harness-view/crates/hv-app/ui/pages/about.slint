@@ -8,6 +8,7 @@ import { ScrollView } from "../common/scroll.slint";
 import { Theme } from "../common/theme.slint";
 import { PageHeader, AboutCard, UpdateNote, UpdateNotesView } from "../common/card.slint";
 import { Btn } from "../common/button.slint";
+import { ToolTrademarks } from "../common/toollogo.slint";
 import { InfoBar } from "../common/infobar.slint";
 import { Field } from "../common/field.slint";
 import { WindowSize } from "../globals.slint";
@@ -210,6 +211,7 @@ export component AboutPage inherits Rectangle {
                                 wrap: word-wrap;
                             }
                         }
+                        ToolTrademarks { }
                         HorizontalLayout {
                             alignment: start;
                             AboutSlint { }

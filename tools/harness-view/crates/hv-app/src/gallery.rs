@@ -109,6 +109,27 @@ mod tests {
         "PaneSplitter", // a line to drag
     ];
 
+    /// Every tool of the table has its drawing, under the name the table gives it, and every logo
+    /// file loads.
+    #[test]
+    fn every_tool_of_the_table_has_its_logo() {
+        let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ui");
+        let control = std::fs::read_to_string(ui.join("common/toollogo.slint")).unwrap();
+        let table: serde_json::Value = serde_json::from_str(hv_core::tools::table::TABLE).unwrap();
+        for t in table["tools"].as_array().unwrap() {
+            let (id, name) = (t["id"].as_str().unwrap(), t["name"].as_str().unwrap());
+            assert!(control.contains(&format!("tool == \"{id}\" ? \"{name}\"")), "{id} is not named {name:?} in toollogo.slint");
+            assert!(control.contains(&format!("logos/tool-{id}.svg")), "toollogo.slint draws no mark for {id}");
+        }
+        for f in std::fs::read_dir(ui.join("logos")).unwrap() {
+            let f = f.unwrap().path();
+            if f.extension().is_some_and(|x| x == "svg") {
+                let size = slint::Image::load_from_path(&f).unwrap_or_else(|_| panic!("{} does not load", f.display())).size();
+                assert!(size.width > 0 && size.height > 0, "{} has no size", f.display());
+            }
+        }
+    }
+
     #[test]
     fn every_shared_control_is_in_the_gallery() {
         let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ui");
