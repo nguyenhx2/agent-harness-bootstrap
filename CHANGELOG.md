@@ -40,6 +40,8 @@ to fix.
 
 - Closing the window no longer loses an unsaved agent behind the Models and tools editor.
 - A finding that only moved to another line is no longer shown as fixed and new again.
+- After an update the app says that the new version waits for a restart, with a Restart button, and no
+  longer offers it again. The Windows list of apps shows the right version.
 - Zooming the graph in and out no longer takes more and more memory.
 - Paths on Windows are shown the way you know them.
 

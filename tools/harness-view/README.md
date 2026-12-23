@@ -53,8 +53,8 @@ into `%LOCALAPPDATA%\Programs\harness-view` with a Start menu entry, and puts th
 folder on your PATH only if you tick the box. The app updates itself there like any
 other copy, and a newer installer upgrades it in place, whichever way it got its
 current version; an installer older than the installed version changes nothing and
-says so. After a self-update, the Windows list of installed apps still shows the
-version the installer wrote; About shows the one that runs. Uninstalling removes the
+says so. After an update or a rollback in the app, the Windows list of installed apps
+shows the installed version too. Uninstalling removes the
 programs, the PATH entry and what updates left behind, and never your settings, which
 stay in `%LOCALAPPDATA%\harness-view`.
 
@@ -205,7 +205,8 @@ itself are in its Key.
 
 The app speaks English and Japanese. It checks for updates at start and every four hours, and installs
 one only when you confirm; `HARNESS_VIEW_NO_UPDATE=1` turns the check off. The same update runs from
-the command line with `harness-view update`.
+the command line with `harness-view update`. A new version is used after a restart: until then the app
+says which one is installed, and **Restart** starts it. The window closes only when the new one works.
 
 ### Coming from `harness-view serve` (1.x)
 

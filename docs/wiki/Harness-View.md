@@ -112,7 +112,8 @@ skill. The shortcuts are in the
 ## Updating
 
 The app checks for a new release and installs it only when you confirm. From a terminal:
-`harness-view update --check`, `--apply` or `--rollback`. Only a release manifest signed with the
+`harness-view update --check`, `--apply` or `--rollback`. The new version is used after a restart; the app
+says so and has a **Restart** button. Only a release manifest signed with the
 project's key is accepted.
 
 ## What Assess scores

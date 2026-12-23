@@ -53,6 +53,10 @@ findings, and one design for every page.
 - **A clean "Models and tools" editor over a changed seat let the window close,** and the edit was lost.
 - **A finding whose line moved** counted as fixed plus new against a saved report, in the app and with
   `--since`.
+- **The installed version was offered again** after an update (#113). The app and
+  `harness-view update --check` know what is installed, also when another window or the command line put
+  it there. **Restart** starts the new version and closes the window only when that one works.
+- **The Windows list of installed apps kept the old version** after an update or a rollback (#113).
 - **Zooming filled the memory:** the graph got a new layer texture at every zoom step.
 - **Messages showed Windows paths with the `\\?\` prefix.**
 - **A link said "invokes" or "delegates"** where a file only names a command, an agent or a hook. It says
