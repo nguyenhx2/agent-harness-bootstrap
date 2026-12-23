@@ -14,6 +14,8 @@ mod app;
 mod confirm;
 mod convert;
 mod dev;
+#[cfg(debug_assertions)]
+mod gallery;
 mod jobs;
 mod on_screen;
 mod pages;

@@ -92,6 +92,10 @@ pub fn run(path: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     let dev = dev::read();
     let used = i18n::set_language(dev.lang.as_deref().unwrap_or(&config.language));
     select_renderer(&config, &dev);
+    #[cfg(debug_assertions)]
+    if let Some((_, part)) = dev.preset.as_ref().filter(|(page, _)| page == "gallery") {
+        return crate::gallery::run(&dev, part);
+    }
 
     let ui = AppWindow::new()?;
     #[cfg(windows)]
@@ -165,7 +169,7 @@ pub(crate) fn wire_shell(ui: &AppWindow, ctx: &Ctx, live: bool) {
     });
     let (c, w) = (ctx.clone(), ui.as_weak());
     ui.global::<RepoDialogState>().on_browse(move || {
-        let picked = rfd::FileDialog::new().set_title(i18n::tr("Open a repository")).pick_folder();
+        let picked = rfd::FileDialog::new().set_title(i18n::tr("Open a folder")).pick_folder();
         if let (Some(dir), Some(ui)) = (picked, w.upgrade()) {
             tabs::ask(&ui, &c, Cmd::Open(dir));
         }

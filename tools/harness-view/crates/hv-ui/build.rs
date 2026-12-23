@@ -1,4 +1,5 @@
-//! Compiles the window (`../hv-app/ui/app.slint`) with the Japanese catalogue bundled.
+//! Compiles the window (`../hv-app/ui/app.slint`, and in a debug build the gallery of the shared
+//! controls with it: `dev.slint`) with the Japanese catalogue bundled.
 //!
 //! Translations: `tools/harness-view/i18n/<lang>/LC_MESSAGES/harness-view-app.po`, bundled, with no
 //! per-component context, so Rust (`hv_core::i18n`) looks up the same msgids (ADR 0003). What is
@@ -102,7 +103,10 @@ fn main() {
     println!("cargo:rerun-if-changed=../hv-core/src/view/cjk.rs");
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-env-changed=PROFILE");
-    if let Err(e) = slint_build::compile_with_config("../hv-app/ui/app.slint", config) {
-        panic!("compile ui/app.slint: {e}");
+    // A debug build has the gallery of the shared controls beside the app's window; a release build
+    // has no trace of it.
+    let ui = if std::env::var("PROFILE").is_ok_and(|p| p == "debug") { "dev.slint" } else { "app.slint" };
+    if let Err(e) = slint_build::compile_with_config(format!("../hv-app/ui/{ui}"), config) {
+        panic!("compile ui/{ui}: {e}");
     }
 }
