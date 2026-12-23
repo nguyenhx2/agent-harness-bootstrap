@@ -243,7 +243,7 @@ component ScoreCard inherits AboutCard {
         title: @tr("No findings. Every rule that applies passes.");
     }
     if AssessState.total-findings > 0: Muted {
-        text: @tr("Copy prompt writes the findings, where they are and what each fix must reach as one text. Paste it into your AI agent, opened in this repository, and it can fix them.");
+        text: @tr("Copy prompt writes the findings, where they are and what each fix must reach as one text. Paste it into your AI agent, opened in this folder, and it can fix them.");
     }
     if AssessState.total-findings > 0: PromptLanguage { }
 }
@@ -608,7 +608,7 @@ export component AssessPage inherits Rectangle {
                 primary: true;
                 icon: @image-url("../icons/clipboard-document.svg");
                 text: @tr("Copy prompt for the {n} finding" | "Copy prompt for all {n} findings" % AssessState.total-findings);
-                tip: @tr("One text that tells an AI agent what to fix in this repository and how to check it");
+                tip: @tr("One text that tells an AI agent what to fix in this folder and how to check it");
                 clicked => { AssessState.copy("all", ""); }
             }
         }
@@ -635,16 +635,16 @@ export component AssessPage inherits Rectangle {
                 Btn {
                     primary: true;
                     icon: @image-url("../icons/folder-open.svg");
-                    text: @tr("Open a repository");
+                    text: @tr("Open a folder");
                     clicked => { AssessState.open-repo(); }
                 }
             }
         }
         if AssessState.status == 3: InfoBar {
             severity: "critical";
-            title: @tr("This repository cannot be assessed");
+            title: @tr("This folder cannot be assessed");
             message: AssessState.message;
-            action-text: @tr("Open another repository");
+            action-text: @tr("Open another folder");
             action => { AssessState.open-repo(); }
         }
         if AssessState.status == 1 || AssessState.status == 3: Rectangle { vertical-stretch: 1; }

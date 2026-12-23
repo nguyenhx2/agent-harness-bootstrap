@@ -155,9 +155,9 @@ component AgentItem inherits Rectangle {
 component OptIn inherits VerticalLayout {
     spacing: 16px;
     AboutCard {
-        title: @tr("Activity is off for this repository");
+        title: @tr("Activity is off for this folder");
         Text {
-            text: @tr("When you turn it on, this app reads these files while this page is on screen. It keeps ids, agent types, models, tool names, token counts and times; never prompts, replies or tool output. The choice is stored in this app's own settings, not in the repository.");
+            text: @tr("When you turn it on, this app reads these files while this page is on screen. It keeps ids, agent types, models, tool names, token counts and times; never prompts, replies or tool output. The choice is stored in this app's own settings, not in the folder.");
             wrap: word-wrap;
         }
         for s in ActivityState.sources: VerticalLayout {
@@ -181,7 +181,7 @@ component OptIn inherits VerticalLayout {
             Btn {
                 primary: true;
                 icon: @image-url("../icons/bolt.svg");
-                text: @tr("Turn on activity for this repository");
+                text: @tr("Turn on activity for this folder");
                 clicked => { ActivityState.enable(); }
             }
         }
@@ -263,7 +263,7 @@ component Sessions inherits HorizontalLayout {
         data: ActivityState.sessions;
         label: @tr("Sessions");
         search-hint: @tr("Search the sessions");
-        empty-text: @tr("No Claude Code session of this repository was found yet.");
+        empty-text: @tr("No Claude Code session of this folder was found yet.");
         columns: [
             { title: @tr("Session") },
             { title: @tr("Last seen"), mark: "state" },
@@ -303,7 +303,7 @@ component On inherits VerticalLayout {
     if ActivityState.nothing: EmptyNote {
         vertical-stretch: 0;
         title: @tr("Nothing yet");
-        text: @tr("Activity is on, and no Claude Code session of this repository was found. Start one in this folder: it shows here by itself, with its agents, tokens and hook verdicts.");
+        text: @tr("Activity is on, and no Claude Code session of this folder was found. Start one in this folder: it shows here by itself, with its agents, tokens and hook verdicts.");
     }
     if ActivityState.nothing: Rectangle { vertical-stretch: 1; }
     if !ActivityState.nothing && ActivityState.last-seen != "": NowBar { }
@@ -321,7 +321,7 @@ component On inherits VerticalLayout {
         data: ActivityState.verdicts;
         label: @tr("Hook verdicts");
         search-hint: @tr("Search the verdicts");
-        empty-text: ActivityState.has-hook-log ? @tr("No hook has decided anything yet.") : @tr("This repository keeps no log of its hook verdicts.");
+        empty-text: ActivityState.has-hook-log ? @tr("No hook has decided anything yet.") : @tr("This folder keeps no log of its hook verdicts.");
         columns: [
             { title: @tr("Hook"), gives: true },
             { title: @tr("Decision"), mark: "state" },
@@ -339,11 +339,11 @@ export component ActivityPage inherits Rectangle {
         spacing: Theme.space-4;
         PageHeader {
             title: @tr("Activity");
-            subtitle: @tr("Sessions, agents, tools and hook verdicts of this repository, read from this machine only");
+            subtitle: @tr("Sessions, agents, tools and hook verdicts of this folder, read from this machine only");
             if ActivityState.status >= 3 && ActivityState.status <= 4: Btn {
                 icon: @image-url("../icons/no-symbol.svg");
                 text: @tr("Turn off");
-                tip: @tr("Stops reading and deletes what was kept for this repository");
+                tip: @tr("Stops reading and deletes what was kept for this folder");
                 clicked => { ActivityState.disable(); }
             }
         }
@@ -358,7 +358,7 @@ export component ActivityPage inherits Rectangle {
                 x: (parent.width - self.width) / 2;
             }
             Text {
-                text: ActivityState.status == 0 ? @tr("Opening the repository...") : @tr("Reading this repository's activity...");
+                text: ActivityState.status == 0 ? @tr("Opening the folder...") : @tr("Reading this folder's activity...");
                 horizontal-alignment: center;
             }
         }

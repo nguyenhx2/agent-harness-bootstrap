@@ -183,7 +183,7 @@ pub fn problem(e: &CoreError) -> String {
     let shown = |p: &Path| hv_core::paths::shown(p);
     match e {
         CoreError::NoHarness(p) => trf(
-            "{} has no .claude/ folder. Choose the root of a repository that ran Harness Bootstrap.",
+            "{} has no .claude/ in it. Choose the folder Harness Bootstrap ran in.",
             &[&shown(p)],
         ),
         CoreError::NotFound(p) => trf("{} does not exist or cannot be read.", &[&shown(p)]),

@@ -152,11 +152,11 @@ pub fn notice(source: Source, state: &FileState, has_script: bool) -> (String, S
             };
             let text = match (source.script(), has_script) {
                 (Some(script), false) => trf(
-                    "This repository has neither {0} nor {1}, the script that builds it. Update the harness with Harness Bootstrap, then run the command below from the repository root.",
+                    "This folder has neither {0} nor {1}, the script that builds it. Update the harness with Harness Bootstrap, then run the command below in this folder.",
                     &[&file, &script],
                 ),
                 _ => trf(
-                    "This repository has no {}. Run the command below from the repository root; the map appears here as soon as the file exists.",
+                    "This folder has no {}. Run the command below in this folder; the map appears here as soon as the file exists.",
                     &[&file],
                 ),
             };
@@ -403,7 +403,7 @@ impl PageView for Page {
             Placeholder::Loading => View { status: Status::Loading, ..View::default() },
             Placeholder::NoRepository => View {
                 status: Status::Empty,
-                message: tr("Open a repository to see its code and docs maps."),
+                message: tr("Open a folder to see its code and docs maps."),
                 ..View::default()
             },
             Placeholder::Failed(why) => View { status: Status::Error, message: why, ..View::default() },
