@@ -212,8 +212,7 @@ pub fn apply_preset(ui: &AppWindow, st: &mut UiState, page: &str, state: &str) -
     if open {
         crate::tabs::list(ui, st, &tabs(), Some(TabId(1)));
     }
-    let mut config = hv_core::config::Config::default();
-    config.theme = ui.get_theme().to_string();
+    let config = hv_core::config::Config { theme: ui.get_theme().to_string(), ..Default::default() };
     let env = hv_core::view::Env::new(std::sync::Arc::new(config));
     crate::statusbar::apply(ui, &hv_core::view::status::preset(id, open, &env));
     crate::pages::apply(ui, st, u64::MAX, views);

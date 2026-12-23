@@ -1052,6 +1052,43 @@ mod tests {
         drop(w);
     }
 
+    /// The status bar is told when something it says has changed, and not after every message.
+    #[test]
+    fn the_status_bar_is_told_only_of_changes() {
+        let sb = Sandbox::new();
+        let root = sb.repo("fixture");
+        let (otx, orx) = mpsc::channel();
+        let w = Worker::spawn(Config::default(), true, move |o| {
+            let _ = otx.send(o);
+        });
+        let on = std::cell::Cell::new(None);
+        let told = |ms| {
+            let end = Instant::now() + Duration::from_millis(ms);
+            let mut out = Vec::new();
+            while let Ok(o) = orx.recv_timeout(end.saturating_duration_since(Instant::now())) {
+                match o {
+                    Out::Status(v) => out.push(v),
+                    Out::Tabs { active, .. } => on.set(active),
+                    _ => {}
+                }
+            }
+            out
+        };
+        tell(&w, Cmd::Open(root));
+        let first = told(2500);
+        assert!(first.last().is_some_and(|v| !v.read.text.is_empty()), "nothing says when the folder was read");
+        assert!(first.windows(2).all(|p| p[0] != p[1]));
+        for _ in 0..5 {
+            tell(&w, Cmd::SetOnScreen(true));
+        }
+        assert_eq!(told(500).len(), 0, "told again of the same");
+        for page in [PageId::Assess, PageId::Maps] {
+            w.tx.send(Mail { tab: on.get(), cmd: Cmd::SetPage(page) }).unwrap();
+        }
+        assert!(!told(500).is_empty(), "another page says something else");
+        drop(w);
+    }
+
     /// The prompt is written from the folder it was asked in, in the language of prompts and not of
     /// the window, and a folder that was closed gets none.
     #[test]

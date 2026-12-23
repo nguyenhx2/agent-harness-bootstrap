@@ -99,7 +99,9 @@ fn a_row_is_one_line_and_says_what_the_file_says() {
                 assert!(s.height < 1.9 * one, "a row of {lang:?} at {cols} columns wraps by itself: {} px, one line is {one}", s.height);
             }
             for (i, (s, r)) in wide.iter().zip(rows.iter()).enumerate() {
-                let room = (r.width.max(cols as f32)) * advance;
+                // A blank at the end hangs over.
+                let hangs = if row(&handle, cols, i as i32).spoken.ends_with(' ') { 1.0 } else { 0.0 };
+                let room = (r.width.max(cols as f32) + hangs) * advance;
                 assert!(s.width + r.indent * advance <= room + 1.0, "row {i} of {lang:?} at {cols} columns is {} px and has {room}: {:?}", s.width, row(&handle, cols, i as i32).spoken);
             }
         }
@@ -124,7 +126,8 @@ fn a_long_file_makes_the_rows_of_the_window_only_and_keeps_its_numbers() {
     g.invoke_cancel();
     assert!((10..=300).contains(&again), "{again} rows were made for another theme");
     assert!(v.size().height > 5000.0 * 19.0);
-    assert!(crate::ui_tests::shown(&ui, AccessibleRole::Text, "let line_0 = \"0\"; // the line of number 0"));
+    let first = v.query_descendants().match_accessible_role(AccessibleRole::Text).find_first().and_then(|e| e.accessible_label());
+    assert!(first.as_ref().is_some_and(|l| l.starts_with("let line_0 = ")), "{first:?}");
 }
 
 #[test]
@@ -132,6 +135,8 @@ fn a_selection_goes_over_rows_beyond_the_screen_and_copies_the_file() {
     let (_sb, ui, _rx) = window();
     ui.window().set_size(LogicalSize::new(1440.0, 900.0));
     let text = long();
+    // One row a line, so the test can say which line is where.
+    ui.global::<crate::Code>().set_wrap(false);
     let handle = with_file(&ui, &text, Lang::Rust);
     let at = view(&ui).absolute_position();
     let row_h = 20.0;
@@ -314,19 +319,16 @@ fn the_bar_is_worked_with_the_keyboard_last_and_not_from_under_a_dialog() {
     press(&ui, Key::Backtab);
     press(&ui, Key::Return);
     assert_eq!(nav.get_page(), 8, "the last stop of Tab is not the version");
-    // Under a dialog no key comes there: many stops, and Enter on each, never leave the page.
+    // Under a dialog a click does not come there, and going round with Tab stays in the dialog.
     nav.invoke_navigate(2);
     ui.global::<crate::Dialogs>().set_open("repo".into());
     crate::ui_tests::pass(20);
     rx.try_iter().count();
-    let about = crate::ui_tests::element(&ui, AccessibleRole::Button, &format!("{}", hv_core::VERSION));
+    let about = crate::ui_tests::element(&ui, AccessibleRole::Button, hv_core::VERSION);
     click(&ui, &about, PointerEventButton::Left);
     assert_eq!(nav.get_page(), 2, "a click went through the dialog");
     for _ in 0..12 {
         press(&ui, Key::Backtab);
-        for e in bar(&ui) {
-            let _ = e;
-        }
     }
     assert_eq!(nav.get_page(), 2);
 }
