@@ -193,6 +193,7 @@ fn line(l: &table::Line) -> TableLine {
         cells: ModelRc::new(VecModel::from(l.cells.iter().map(txt).collect::<Vec<_>>())),
         tone: s(&l.tone),
         count: l.count as i32,
+        heads: l.heads as i32,
         folded: l.folded,
         ..TableLine::default()
     }

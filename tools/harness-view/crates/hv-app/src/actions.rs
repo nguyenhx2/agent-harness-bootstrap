@@ -5,7 +5,7 @@
 use crate::convert::{s, txt};
 use crate::pages::Ctx;
 use crate::state;
-use crate::worker::Cmd;
+use crate::worker::{Cmd, Post};
 use crate::{ActionLook, Actions, AppWindow, Dialogs, Echo, HarnessState, MapsState, MenuRow, Menus, Nav, Selection, SkillsState, TabsState};
 use crate::{jobs, tabs};
 use hv_core::i18n::{tr, trf};
@@ -169,6 +169,12 @@ fn hand(act: Act, arg: &str) {
     }
 }
 
+/// Copy `text` and say so.
+pub fn copy(ui: &AppWindow, text: &str) {
+    hand(Act::CopyRow, text);
+    said(ui, tr("Copied"));
+}
+
 /// Do it. Every action has its arm here, so none is offered that does nothing.
 pub fn run(ui: &AppWindow, e: &Entry) {
     if !e.enabled() {
@@ -198,6 +204,11 @@ pub fn run(ui: &AppWindow, e: &Entry) {
             }
         }
         Act::ReopenFolder => tabs_state.invoke_reopen(),
+        Act::CompareWith => {
+            if let (Some(tab), Some(c)) = (tab, OPEN.with(|o| o.borrow().ctx.clone())) {
+                crate::pages::compare::with_tab(ui, &Post { tab: Some(tab), ..c.here() });
+            }
+        }
         Act::Settings => ui.global::<Nav>().invoke_navigate(PageId::Settings.index()),
         Act::Details => {
             harness.invoke_select(s(arg));

@@ -810,6 +810,69 @@ fn a_skill_is_asked_for_by_its_folder_and_not_by_the_path_shown() {
     assert_eq!(copies, [(row.place, row.skill_id)]);
 }
 
+#[test]
+fn a_comparison_is_narrowed_opened_and_followed_through_hv_core() {
+    use hv_core::view::compare::{Msg, Page};
+    let (_sb, ui, rx) = window();
+    let show = |name: &str| {
+        let presets = <Page as hv_core::view::PageView>::presets();
+        let v = presets.iter().find(|(n, _)| *n == name).unwrap().1();
+        crate::state::with(|st| crate::pages::compare::apply(&ui, st, v));
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(50));
+    };
+    // The folders of a preset are nowhere, so the readings answer too: those are left out.
+    let sent = || -> Vec<String> {
+        rx.try_iter()
+            .filter_map(|m| match m.cmd {
+                Cmd::Page(PageMsg::Compare(m)) => Some(match m {
+                    Msg::Look(n) => format!("look {n}"),
+                    Msg::Table(m) => format!("{m:?}"),
+                    Msg::Select(k) => format!("select {k}"),
+                    Msg::Swap => "swap".into(),
+                    _ => return None,
+                }),
+                Cmd::Show { root, node } => Some(format!("show {node} in {}", root.display())),
+                _ => None,
+            })
+            .collect()
+    };
+    let button = |label: &str| element(&ui, AccessibleRole::Button, &unbroken(label)).invoke_accessible_default_action();
+    let size = |w: f32| {
+        ui.window().set_size(slint::LogicalSize::new(w, 900.0));
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(50));
+    };
+    ui.global::<crate::Nav>().set_page(PageId::Compare.index());
+    size(1440.0);
+    show("normal");
+    sent();
+    button("1 high finding only in A");
+    button("Only in A 3");
+    button("Swap A and B");
+    assert_eq!(sent(), ["look 0", "Filter(\"only in A\")", "swap"]);
+    // A line says all of itself, and opens.
+    let line = ui.global::<crate::CompareState>().get_table().lines.iter().find(|l| l.key.ends_with("app-dev\u{1f}tools")).unwrap();
+    assert!(line.spoken.starts_with("app-dev, Tools, Changed, "), "{}", line.spoken);
+    element(&ui, AccessibleRole::ListItem, &line.spoken).invoke_accessible_default_action();
+    assert_eq!(sent(), [format!("select {}", line.key)]);
+
+    // Beside the list where there is room, in its place where there is none.
+    show("detail");
+    let table = || ElementHandle::find_by_accessible_label(&ui, "Differences").any(|e| e.accessible_role() == Some(AccessibleRole::Table));
+    assert!(table() && shown(&ui, AccessibleRole::Button, "Close the details"));
+    size(1024.0);
+    assert!(!table());
+    button("Show in B");
+    button("Back to the list");
+    assert_eq!(sent(), ["show agent:app-dev in /home/user/work/docs-site", "select "]);
+
+    // The menu of a tab speaks for its own tab, and the page opens.
+    crate::app::handle(&ui, Out::Tabs { tabs: vec![tab(1, "one"), tab(2, "two")], active: Some(TabId(2)) });
+    ui.global::<crate::Nav>().set_page(0);
+    crate::actions::run(&ui, &hv_core::view::actions::Entry::new(hv_core::view::actions::Act::CompareWith, "2"));
+    let mail = rx.try_iter().find(|m| matches!(m.cmd, Cmd::Page(PageMsg::Compare(Msg::With)))).expect("the comparison is asked for");
+    assert_eq!((mail.tab, ui.global::<crate::Nav>().get_page()), (Some(TabId(2)), PageId::Compare.index()));
+}
+
 fn show_preset(ui: &AppWindow, page: &str, state: &str) {
     crate::state::with(|st| assert!(crate::dev::apply_preset(ui, st, page, state), "no preset {page}:{state}"));
     pass(20);
@@ -1240,7 +1303,7 @@ fn every_page_can_be_reached_at_every_size() {
     activate(&ui, 1, HarnessLook::default(), 11);
     strip(&ui, vec![Tab { has_plan: true, ..tab(1, "one") }], 1);
     let nav = ui.global::<crate::Nav>();
-    let pages = ["Harness", "Assess", "Plan", "Maps", "Activity", "Operations", "Skills", "Settings", "About"];
+    let pages = ["Harness", "Assess", "Plan", "Maps", "Activity", "Operations", "Skills", "Settings", "About", "Compare"];
     for (w, h) in [(360.0, 480.0), (480.0, 600.0), (640.0, 480.0), (1008.0, 480.0), (1440.0, 900.0)] {
         ui.window().set_size(slint::LogicalSize::new(w, h));
         for (i, name) in pages.iter().enumerate() {
@@ -1272,7 +1335,7 @@ fn a_page_title_stands_at_the_same_place_on_every_page() {
     for w in [480.0, 1024.0, 1700.0] {
         ui.window().set_size(slint::LogicalSize::new(w, 900.0));
         let mut at = Vec::new();
-        for (page, title) in [("maps", "Maps"), ("operations", "Operations"), ("skills", "Skills"), ("settings", "Settings"), ("about", "About")] {
+        for (page, title) in [("maps", "Maps"), ("operations", "Operations"), ("skills", "Skills"), ("settings", "Settings"), ("about", "About"), ("compare", "Compare")] {
             crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, page, "normal")));
             wait();
             let e = labelled(&ui, AccessibleRole::Text, title);
@@ -1435,6 +1498,7 @@ fn the_main_column_of_every_table_takes_all_the_room_that_is_left() {
         ("activity", "normal", 6, 2),
         ("activity", "verdicts", 4, 0),
         ("skills", "plan", 2, 0),
+        ("compare", "normal", 5, 0),
     ] {
         let at = |width: f32| {
             ui.window().set_size(slint::LogicalSize::new(width, 900.0));
@@ -1479,4 +1543,34 @@ fn a_long_value_on_another_page_takes_nothing_from_the_titles_here() {
     // On this page it is shown whole, and the title gives the room.
     let long = widths("Done, and the task file says it is Active", "Active");
     assert!(long[2] > short[2] + 50.0 && long[1] < short[1] - 50.0, "{short:?} {long:?}");
+}
+
+/// Where the main column and another one do not fit side by side in a narrow window, the main one has
+/// the whole first line of its row and the short values stand under it, inside the table.
+#[test]
+fn a_narrow_table_gives_the_main_column_a_line_of_its_own() {
+    let (_sb, ui, _rx) = window();
+    let place = |e: &ElementHandle| (e.absolute_position().x, e.absolute_position().y, e.size().width);
+    for (page, state, main, under) in [("plan", "normal", 1, 2), ("assess", "findings", 1, 1), ("compare", "normal", 0, 2)] {
+        let at = |width: f32| {
+            ui.window().set_size(slint::LogicalSize::new(width, 900.0));
+            show_preset(&ui, page, state);
+            let table = place(&ElementHandle::find_by_element_type_name(&ui, "DataTable").next().unwrap());
+            let cells: Vec<_> = ElementHandle::find_by_element_id(&ui, "DataTable::cell").map(|e| place(&e)).filter(|c| c.2 > 0.0).collect();
+            (table, cells)
+        };
+        let (table, cells) = at(375.0);
+        let row = &cells[..=under];
+        let first = row[main];
+        assert!(first.2 > table.2 - 100.0, "{page}: the main column has {} of {} px", first.2, table.2);
+        for (i, c) in row.iter().enumerate().filter(|(i, _)| *i != main) {
+            assert!(c.1 > first.1 + 10.0, "{page}: column {i} is beside the main one");
+            assert!(c.0 + c.2 <= table.0 + table.2 + 0.5, "{page}: column {i} leaves the table");
+        }
+        // The next row starts under both lines.
+        assert!(cells[under + 1].1.max(cells[under + 1 + main].1) > row.iter().map(|c| c.1).fold(0.0, f32::max) + 10.0, "{page}: rows overlap");
+        // With room for all of them there is one line.
+        let (_, cells) = at(1440.0);
+        assert!((cells[0].1 - cells[1].1).abs() < 1.0, "{page}: two lines in a wide window");
+    }
 }

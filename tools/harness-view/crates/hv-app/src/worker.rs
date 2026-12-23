@@ -43,6 +43,8 @@ pub enum Cmd {
     /// The folder asked for was looked at.
     Located { asked: PathBuf, page: Option<PageId>, found: Result<PathBuf, CoreError> },
     Activate(TabId),
+    /// Show this node of a folder in the Harness page, in the tab it has or in a new one.
+    Show { root: PathBuf, node: String },
     /// `sure`: the user knows what is lost (`Out::AskClose`).
     Close { tab: TabId, sure: bool },
     Move { tab: TabId, to: usize },
@@ -207,6 +209,8 @@ struct Loop<P: Fn(Out)> {
     /// The tab of the last run to show when the folder asked for at the start cannot be opened.
     fallback: Option<TabId>,
     app: AppStates,
+    /// The node `Cmd::Show` asked for, until its folder was looked at.
+    node: Option<(PathBuf, String)>,
     /// Tabs with an operation under way, also after they were closed.
     operations: HashSet<TabId>,
     /// The font as a page measured it, for the folders opened later.
@@ -234,6 +238,7 @@ impl<P: Fn(Out)> Loop<P> {
             active: None,
             fallback: None,
             app: AppStates::default(),
+            node: None,
             operations: HashSet::new(),
             metrics: None,
             closed: Vec::new(),
@@ -276,6 +281,10 @@ impl<P: Fn(Out)> Loop<P> {
             Cmd::Open(root) => self.locate(root, None),
             Cmd::Located { asked, page, found } => self.located(&asked, page, found),
             Cmd::Activate(id) => self.activate(id),
+            Cmd::Show { root, node } => {
+                self.node = Some((root.clone(), node));
+                self.locate(root, Some(PageId::Harness));
+            }
             Cmd::Close { tab, sure } => self.close(tab, sure),
             Cmd::Move { tab, to } => {
                 if let Some(from) = self.at(tab) {
@@ -507,6 +516,7 @@ impl<P: Fn(Out)> Loop<P> {
     }
 
     fn located(&mut self, asked: &Path, page: Option<PageId>, found: Result<PathBuf, CoreError>) {
+        let node = self.node.take_if(|n| n.0 == asked).map(|n| n.1);
         match found {
             Ok(root) => {
                 self.fallback = None;
@@ -522,6 +532,7 @@ impl<P: Fn(Out)> Loop<P> {
                 self.reload_config();
                 self.post_recent();
                 (self.post)(Out::Opened);
+                self.point_at(id, node);
                 self.activate(id);
                 // Also when an open editor kept the tab in the background.
                 self.save_session();
@@ -538,6 +549,23 @@ impl<P: Fn(Out)> Loop<P> {
                 }
                 (self.post)(Out::OpenFailed { message });
             }
+        }
+    }
+
+    /// Select `node` in the Harness page of a tab. Not while its editor is open: the page stays.
+    fn point_at(&mut self, id: TabId, node: Option<String>) {
+        let (Some(node), Some(i)) = (node, self.at(id)) else { return };
+        let w = &mut self.tabs[i];
+        if w.states.editors.is_open() {
+            return;
+        }
+        w.page = PageId::Harness;
+        w.states.harness.look.pane_open = true;
+        let snap = w.snapshot();
+        w.states.update(&mut self.app, Msg::Harness(harness::Msg::Select(node.clone())), &snap, &w.env);
+        w.states.update(&mut self.app, Msg::Detail(hv_core::view::detail::Msg::Select(node)), &snap, &w.env);
+        if self.active == Some(id) {
+            self.show();
         }
     }
 

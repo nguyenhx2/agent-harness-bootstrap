@@ -56,6 +56,7 @@ fn line(l: &Line, name: usize) -> TableLine {
         tone: s(&l.tone),
         note: txt(&l.note),
         count: l.count as i32,
+        heads: l.heads as i32,
         folded: l.folded,
         ticked: l.ticked,
         spoken: s(spoken),

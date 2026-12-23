@@ -41,17 +41,17 @@ impl Object {
     /// One line for the folder that has the object, when the other does not.
     pub(super) fn summary(&self) -> Value {
         let get = |p| self.properties.get(&p);
-        let mut parts: Vec<String> = Vec::new();
+        let mut facts = Vec::new();
         if get(Property::Enabled) == Some(&Value::Flag(false)) {
-            parts.push("disabled".into());
+            facts.push((Property::Enabled, Value::Flag(false)));
         }
         for p in [Property::Model, Property::Effort, Property::Loads, Property::Events, Property::Command, Property::GatedBy, Property::Severity, Property::Score] {
-            parts.extend(get(p).map(|v| v.to_string()));
+            facts.extend(get(p).map(|v| (p, v.clone())));
         }
         if let Some(Value::Set(t)) = get(Property::Tools) {
-            parts.push(format!("{} tools", t.len()));
+            facts.push((Property::Tools, Value::Number(t.len() as i64)));
         }
-        Value::Text(if parts.is_empty() { "present".into() } else { parts.join(", ") })
+        Value::Object(facts)
     }
 }
 
@@ -339,6 +339,7 @@ impl HarnessDigest {
         let plain = |s: &str| Object { label: [s.to_string(), s.to_string()], ..Object::default() };
 
         let mut o = plain("Overall");
+        o.label[1] = "総合".into();
         o.set(Property::Score, value(score(report, None)));
         if self.assessed {
             let capped = report.get("scores").and_then(|s| s.get("capped_by_safety")).and_then(Json::as_bool);

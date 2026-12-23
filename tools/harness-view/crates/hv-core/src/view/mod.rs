@@ -149,10 +149,11 @@ pub enum PageId {
     Skills,
     Settings,
     About,
+    Compare,
 }
 
 impl PageId {
-    pub const ALL: [PageId; 9] = [
+    pub const ALL: [PageId; 10] = [
         PageId::Harness,
         PageId::Assess,
         PageId::Plan,
@@ -162,6 +163,7 @@ impl PageId {
         PageId::Skills,
         PageId::Settings,
         PageId::About,
+        PageId::Compare,
     ];
 
     /// The name used in `HV_DEV_PRESET`, the config's `last_page` and `Nav.page` order.
@@ -176,12 +178,13 @@ impl PageId {
             PageId::Skills => "skills",
             PageId::Settings => "settings",
             PageId::About => "about",
+            PageId::Compare => "compare",
         }
     }
 
     /// Whether the page shows the open folder; the others are the app's own, whatever is open.
     pub fn of_folder(self) -> bool {
-        !matches!(self, PageId::Skills | PageId::Settings | PageId::About)
+        !matches!(self, PageId::Skills | PageId::Settings | PageId::About | PageId::Compare)
     }
 
     pub fn parse(s: &str) -> Option<PageId> {
@@ -211,6 +214,7 @@ pub enum Msg {
     Skills(skills::Msg),
     Settings(settings::Msg),
     About(about::Msg),
+    Compare(compare::Msg),
 }
 
 /// What a job thread posts to the worker (IMPLEMENTATION.md section 7).
@@ -240,6 +244,7 @@ pub struct AppStates {
     pub skills: skills::State,
     pub settings: settings::State,
     pub about: about::State,
+    pub compare: compare::State,
 }
 
 /// A built view, tagged by the part of the window it is for. Moved once from the worker to the
@@ -258,6 +263,7 @@ pub enum Built {
     Skills(skills::View),
     Settings(settings::View),
     About(about::View),
+    Compare(compare::View),
 }
 
 impl States {
@@ -317,6 +323,10 @@ impl States {
                 about::Page::update(&mut app.about, m, snap, env);
                 PageId::About
             }
+            Msg::Compare(m) => {
+                compare::Page::update(&mut app.compare, m, snap, env);
+                PageId::Compare
+            }
         }
     }
 
@@ -345,6 +355,7 @@ impl States {
                 Built::Activity(activity::Page::build(snap, &self.activity, env)),
             ],
             PageId::About => vec![Built::About(about::Page::build(snap, &app.about, env))],
+            PageId::Compare => vec![Built::Compare(compare::Page::build(snap, &app.compare, env))],
         }
     }
 }
@@ -375,6 +386,7 @@ pub fn needs_repository(page: PageId) -> bool {
         PageId::Skills => skills::Page::NEEDS_REPOSITORY,
         PageId::Settings => settings::Page::NEEDS_REPOSITORY,
         PageId::About => about::Page::NEEDS_REPOSITORY,
+        PageId::Compare => compare::Page::NEEDS_REPOSITORY,
     }
 }
 
@@ -394,6 +406,7 @@ pub fn placeholder(page: PageId, p: Placeholder) -> Vec<Built> {
         PageId::Skills => vec![Built::Skills(skills::Page::placeholder(p))],
         PageId::Settings => vec![Built::Settings(settings::Page::placeholder(p))],
         PageId::About => vec![Built::About(about::Page::placeholder(p))],
+        PageId::Compare => vec![Built::Compare(compare::Page::placeholder(p))],
     }
 }
 
@@ -415,6 +428,7 @@ pub fn preset(page: &str, name: &str) -> Option<Vec<Built>> {
         "skills" => one(find::<skills::Page>(name, Built::Skills)),
         "settings" => one(find::<settings::Page>(name, Built::Settings)),
         "about" => one(find::<about::Page>(name, Built::About)),
+        "compare" => one(find::<compare::Page>(name, Built::Compare)),
         _ => None,
     }
 }
@@ -436,6 +450,7 @@ pub fn preset_table() -> Vec<(&'static str, bool, Vec<&'static str>)> {
         ("skills", skills::Page::STUB, names::<skills::Page>()),
         ("settings", settings::Page::STUB, names::<settings::Page>()),
         ("about", about::Page::STUB, names::<about::Page>()),
+        ("compare", compare::Page::STUB, names::<compare::Page>()),
     ]
 }
 

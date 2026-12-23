@@ -104,6 +104,8 @@ pub struct Line {
     pub ticked: bool,
     /// The rows of a group that match.
     pub count: usize,
+    /// The headers of groups before this line: they are lower than a row of two lines.
+    pub heads: usize,
     pub folded: bool,
 }
 
@@ -229,6 +231,11 @@ pub fn view(rows: &[Row], q: &Query, page_size: usize) -> View {
         }
     }
 
+    let mut heads = 0;
+    for l in &mut lines {
+        l.heads = heads;
+        heads += usize::from(l.group);
+    }
     let columns = rows.iter().map(|r| r.cells.len()).max().unwrap_or(0);
     let widest = (0..columns)
         .map(|c| {

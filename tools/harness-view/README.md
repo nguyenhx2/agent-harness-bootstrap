@@ -153,6 +153,7 @@ as an empty graph.
 | Activity | What the harness and Claude Code did. Off until you enable it for a repository; it keeps no prompt, reply or tool output, and nothing leaves the machine |
 | Operations | Checks and maintenance from a closed list. The app runs only the scripts it shipped with, never the repository's copy, and shows the plan first |
 | Skills | The installed copies of both skills, with install and update from the signed release, one at a time or all you tick at once. The plan is a table of files: your changed ones first, filtered by the counts, grouped by folder |
+| Compare | What differs between the harnesses of two folders, open or not: what matters first, then every difference with both sides next to each other. It only reads |
 | Settings, About | Language, theme, renderer, data folder, updates and licences |
 
 <p align="center">

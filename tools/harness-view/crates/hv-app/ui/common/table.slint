@@ -27,7 +27,7 @@ export struct TableColumn {
     // A mark before the text by the line's tone, the text in the usual colour: "severity" (the
     // tone is a severity), "board" (a task state), "state" (a key of Theme.status-color).
     mark: string,
-    // Elided when the columns do not fit; at most two of a table.
+    // Elided when the columns do not fit; at most three of a table.
     gives: bool,
     // Not shown while the table is narrower than this.
     hide-below: length,
@@ -45,6 +45,8 @@ export struct TableLine {
     // What is odd about the state: a mark after it in the "board" column, this in the tooltip.
     note: string,
     count: int,
+    // The headers of groups before this line.
+    heads: int,
     folded: bool,
     ticked: bool,
     // What a screen reader says of the line; empty: the name and the second cell.
@@ -255,25 +257,37 @@ export component DataTable inherits Rectangle {
     pure function need(i: int) -> length {
         return i == 0 ? need-0 : i == 1 ? need-1 : i == 2 ? need-2 : i == 3 ? need-3 : i == 4 ? need-4 : i == 5 ? need-5 : 0px;
     }
-    // The columns that give way: `giver` and `giver-2`, -1 for none.
+    // The columns that give way: `giver`, `giver-2` and `giver-3`, -1 for none.
     pure function gives(i: int) -> bool {
         return i < columns.length && columns[i].gives && !hidden(i);
     }
     property <int> giver: gives(0) ? 0 : gives(1) ? 1 : gives(2) ? 2 : gives(3) ? 3 : gives(4) ? 4 : gives(5) ? 5 : 0;
     property <int> giver-2: giver < 1 && gives(1) ? 1 : giver < 2 && gives(2) ? 2 : giver < 3 && gives(3) ? 3 : giver < 4 && gives(4) ? 4 : giver < 5 && gives(5) ? 5 : -1;
+    property <int> giver-3: giver-2 < 0 ? -1 : giver-2 < 2 && gives(2) ? 2 : giver-2 < 3 && gives(3) ? 3 : giver-2 < 4 && gives(4) ? 4 : giver-2 < 5 && gives(5) ? 5 : -1;
     // The ticks before the columns and the button after them.
     property <length> lead: pickable ? Theme.space-3 + 18px : 0px;
     property <bool> action-short: root.width < 560px;
     property <length> tail: action == "" ? 0px : action-short ? 32px + Theme.space-1 : act-text.preferred-width + 16px + 3 * Theme.space-2 + Theme.space-1;
     property <length> room: root.width - lead - tail;
-    property <length> give: room - (need-0 + need-1 + need-2 + need-3 + need-4 + need-5) + need(giver) + (giver-2 < 0 ? 0px : need(giver-2));
+    property <length> give: room - (need-0 + need-1 + need-2 + need-3 + need-4 + need-5) + need(giver) + (giver-2 < 0 ? 0px : need(giver-2)) + (giver-3 < 0 ? 0px : need(giver-3));
+    // Three share alike, and what one does not need goes to the others.
+    pure function fair(mine: length, x: length, y: length) -> length {
+        return mine <= give / 3 ? mine
+            : x <= give / 3 && y <= give / 3 ? min(mine, give - x - y)
+            : x <= give / 3 ? min(mine, max((give - x) / 2, give - x - y))
+            : y <= give / 3 ? min(mine, max((give - y) / 2, give - x - y))
+            : give / 3;
+    }
     // The first is the main column: it takes everything the others leave, so nothing in it is cut
-    // beside empty space. The second is whole as long as that fits. When it does not, it keeps what
-    // the first does not need, a third, or the room of a short word.
-    property <length> give-2: giver-2 < 0 ? 0px : min(need(giver-2), max(112px, max(give * 0.3, give - need(giver))));
-    property <length> give-1: max(72px, give - give-2);
+    // beside empty space. The others are whole as long as that fits. When it does not, one keeps
+    // what the main one does not need, a third, or the room of a short word.
+    property <length> give-2: giver-2 < 0 ? 0px
+        : giver-3 >= 0 ? min(need(giver-2), max(72px, fair(need(giver-2), need(giver), need(giver-3))))
+        : min(need(giver-2), max(112px, max(give * 0.3, give - need(giver))));
+    property <length> give-3: giver-3 < 0 ? 0px : min(need(giver-3), max(72px, fair(need(giver-3), need(giver), need(giver-2))));
+    property <length> give-1: max(72px, give - give-2 - give-3);
     pure function width-of(i: int) -> length {
-        return i == giver ? give-1 : i == giver-2 ? give-2 : need(i);
+        return i == giver ? give-1 : i == giver-2 ? give-2 : i == giver-3 ? give-3 : need(i);
     }
     property <length> w0: width-of(0);
     property <length> w1: width-of(1);
@@ -281,11 +295,38 @@ export component DataTable inherits Rectangle {
     property <length> w3: width-of(3);
     property <length> w4: width-of(4);
     property <int> last: !hidden(5) ? 5 : !hidden(4) ? 4 : !hidden(3) ? 3 : !hidden(2) ? 2 : !hidden(1) ? 1 : 0;
+    // A narrow table whose columns do not fit has two lines to a row, in its header too: the main
+    // column has the first one to itself, and the others stand under it.
+    property <bool> stacked: root.width < Theme.narrow-below && give < need(giver) + (giver-2 < 0 ? 0px : need(giver-2)) + (giver-3 < 0 ? 0px : need(giver-3)) && !(hidden(1) && giver == 0);
+    property <length> tall: stacked ? 2 * Theme.space-5 + Theme.space-1 : Theme.row-height;
+    property <length> head: stacked ? 2 * Theme.header-height : Theme.header-height;
+    // The others in their order. The one that gives way leaves the rest their room.
+    property <length> under-start: lead + (giver == 0 ? indent : 0px);
+    property <length> under-give: max(72px, root.width - tail - under-start - (need-0 + need-1 + need-2 + need-3 + need-4 + need-5) + need(giver) + need(giver-2));
+    pure function under(i: int) -> length {
+        return i == giver ? 0px : i == giver-2 ? min(need(i), under-give) : need(i);
+    }
+    pure function first(i: int) -> bool {
+        return !stacked || i == giver;
+    }
+    // Where the name of a group's rows starts, which is under the group's.
+    pure function indent-of(i: int) -> length {
+        return i == 0 || (stacked && i == giver) ? indent : 0px;
+    }
     pure function col-x(i: int) -> length {
-        return lead + (i > 0 ? w0 : 0px) + (i > 1 ? w1 : 0px) + (i > 2 ? w2 : 0px) + (i > 3 ? w3 : 0px) + (i > 4 ? w4 : 0px);
+        return stacked ? (i == giver ? lead : under-start + (i > 0 ? under(0) : 0px) + (i > 1 ? under(1) : 0px) + (i > 2 ? under(2) : 0px) + (i > 3 ? under(3) : 0px) + (i > 4 ? under(4) : 0px))
+            : lead + (i > 0 ? w0 : 0px) + (i > 1 ? w1 : 0px) + (i > 2 ? w2 : 0px) + (i > 3 ? w3 : 0px) + (i > 4 ? w4 : 0px);
     }
     pure function col-w(i: int) -> length {
-        return i == last ? max(0px, root.width - tail - col-x(i)) : i == 0 ? w0 : i == 1 ? w1 : i == 2 ? w2 : i == 3 ? w3 : w4;
+        return stacked ? max(0px, i == giver ? root.width - tail - lead : min(under(i), root.width - tail - col-x(i)))
+            : i == last ? max(0px, root.width - tail - col-x(i)) : i == 0 ? w0 : i == 1 ? w1 : i == 2 ? w2 : i == 3 ? w3 : w4;
+    }
+    // A group's header has one line always, so a row stands by the headers before it.
+    pure function top-of(i: int) -> length {
+        return i < 0 || i >= lines.length ? 0px : i * tall - lines[i].heads * (tall - Theme.row-height);
+    }
+    pure function height-of(i: int) -> length {
+        return i < 0 || i >= lines.length ? 0px : lines[i].group ? Theme.row-height : tall;
     }
     pure function mark-color(mark: string, tone: string) -> color {
         return mark == "severity" ? Theme.severity-color(tone) : mark == "board" ? Theme.board-color(tone) : Theme.status-color(tone);
@@ -293,7 +334,7 @@ export component DataTable inherits Rectangle {
     function select(i: int) {
         if (lines.length > 0) {
             root.selected = clamp(i, 0, lines.length - 1);
-            view.content-y = min(0px, clamp(view.content-y, 0px - root.selected * Theme.row-height, view.height - (root.selected + 1) * Theme.row-height));
+            view.content-y = min(0px, clamp(view.content-y, 0px - top-of(root.selected), view.height - top-of(root.selected) - height-of(root.selected)));
         }
     }
     function move-to(i: int) {
@@ -311,8 +352,8 @@ export component DataTable inherits Rectangle {
     }
 
     min-width: 200px;
-    preferred-height: Theme.header-height + max(4, lines.length) * Theme.row-height + (pages > 1 ? foot.height : 0px) + 2px;
-    min-height: Theme.header-height + 5 * Theme.row-height;
+    preferred-height: head + max(4, lines.length) * Theme.row-height + (pages > 1 ? foot.height : 0px) + 2px;
+    min-height: head + 5 * Theme.row-height;
     border-width: 1px;
     border-color: Theme.stroke;
     border-radius: Theme.radius-control;
@@ -343,11 +384,12 @@ export component DataTable inherits Rectangle {
     Rectangle {
         x: 0px;
         y: 0px;
-        height: Theme.header-height;
+        height: root.head;
         background: Theme.pane;
         for c[i] in root.columns: ColumnHeader {
             visible: !root.hidden(i);
-            x: root.col-x(i) + Theme.space-1;
+            x: root.col-x(i) + (root.stacked && i == root.giver ? root.indent : 0px) + Theme.space-1;
+            y: root.first(i) ? 0px : Theme.header-height;
             width: root.hidden(i) ? 0px : root.col-w(i) - Theme.space-1;
             text: c.title;
             active: root.sort == i;
@@ -358,8 +400,8 @@ export component DataTable inherits Rectangle {
 
     // Loading, nothing to list, or nothing that matches.
     if root.lines.length == 0: VerticalLayout {
-        y: Theme.header-height;
-        height: root.height - Theme.header-height;
+        y: root.head;
+        height: root.height - root.head;
         alignment: center;
         spacing: Theme.space-3;
         padding: Theme.space-3;
@@ -391,14 +433,14 @@ export component DataTable inherits Rectangle {
     // and Right fold and unfold a group, Space and Enter do either.
     keys := FocusScope {
         x: 0px;
-        y: Theme.header-height;
+        y: root.head;
         width: root.width;
-        height: root.height - Theme.header-height - (root.pages > 1 ? foot.height : 0px);
+        height: root.height - root.head - (root.pages > 1 ? foot.height : 0px);
         enabled: root.lines.length > 0;
         key-pressed(e) => {
             InputMode.keyboard = true;
             if (Menus.is-key(e) && root.selected >= 0 && root.selected < root.lines.length) {
-                root.menu(root.lines[root.selected].key, self.absolute-position.x + Theme.space-5, self.absolute-position.y + view.content-y + (root.selected + 1) * Theme.row-height);
+                root.menu(root.lines[root.selected].key, self.absolute-position.x + Theme.space-5, self.absolute-position.y + view.content-y + root.top-of(root.selected) + root.height-of(root.selected));
                 return accept;
             }
             if (e.text == Key.UpArrow) { root.move-to(root.selected - 1); return accept; }
@@ -434,12 +476,12 @@ export component DataTable inherits Rectangle {
             width: 100%;
             height: 100%;
             content-width: self.width;
-            content-height: root.lines.length * Theme.row-height;
+            content-height: root.top-of(root.lines.length - 1) + root.height-of(root.lines.length - 1);
             for l[i] in root.lines: line := Rectangle {
                 property <bool> current: i == root.selected || (!l.group && root.open-key != "" && l.key == root.open-key);
-                y: i * Theme.row-height;
+                y: root.top-of(i);
                 width: root.width;
-                height: Theme.row-height;
+                height: l.group ? Theme.row-height : root.tall;
                 background: current ? Theme.selected-fill : l.group ? Theme.info-neutral-bg : touch.has-hover ? Theme.subtle-hover : transparent;
                 accessible-role: list-item;
                 accessible-label: l.spoken != "" ? l.spoken : l.group ? l.shown + ", " + @tr("{n} file" | "{n} files" % l.count)
@@ -539,9 +581,9 @@ export component DataTable inherits Rectangle {
                 }
                 if root.action != "": LineAction {
                     x: root.width - root.tail;
-                    y: 2px;
+                    y: (parent.height - self.height) / 2;
                     width: root.tail - Theme.space-1;
-                    height: parent.height - 4px;
+                    height: Theme.row-height - 4px;
                     text: root.action;
                     icon: root.action-icon;
                     icon-only: root.action-short;
@@ -552,8 +594,10 @@ export component DataTable inherits Rectangle {
                     for c[n] in root.columns: Rectangle {
                         visible: !root.hidden(n);
                         property <bool> cut: cell.preferred-width > cell.width + 0.5px;
-                        x: root.col-x(n) + Theme.space-3 + (n == 0 ? root.indent : 0px);
-                        width: root.hidden(n) ? 0px : root.col-w(n) - Theme.space-3 - (n == 0 ? root.indent : 0px);
+                        x: root.col-x(n) + Theme.space-3 + root.indent-of(n);
+                        y: root.first(n) ? (root.stacked ? 2px : 0px) : parent.height / 2;
+                        width: root.hidden(n) ? 0px : root.col-w(n) - Theme.space-3 - root.indent-of(n);
+                        height: root.stacked ? parent.height / 2 - 2px : parent.height;
                         HorizontalLayout {
                             spacing: Theme.space-2;
                             if c.status: Icon {
@@ -592,7 +636,7 @@ export component DataTable inherits Rectangle {
                             cell := Text {
                                 text: l.cells[n];
                                 font-size: Theme.text-body;
-                                color: c.status ? Theme.status-color(l.tone) : Palette.foreground;
+                                color: c.status ? Theme.status-color(l.tone) : root.first(n) ? Palette.foreground : Theme.muted-text;
                                 vertical-alignment: center;
                                 overflow: elide;
                                 min-width: 0px;
@@ -609,7 +653,7 @@ export component DataTable inherits Rectangle {
                         }
                         // In a group the name is the file's own; the tooltip has the whole path.
                         TipTrigger {
-                            tip: !touch.has-hover || touch.mouse-x < parent.x || touch.mouse-x > parent.x + parent.width ? ""
+                            tip: !touch.has-hover || touch.mouse-x < parent.x || touch.mouse-x > parent.x + parent.width || touch.mouse-y < parent.y || touch.mouse-y > parent.y + parent.height ? ""
                                 : c.mark == "board" && l.note != "" ? cell.text + " \u{b7} " + l.note
                                 : n == 0 && root.grouped && !root.opens ? l.shown : parent.cut ? cell.text : "";
                             hovered: self.tip != "";

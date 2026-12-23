@@ -22,6 +22,7 @@ import { OperationsPage, OperationsState } from "pages/operations.slint";
 import { SkillsPage, SkillsState } from "pages/skills.slint";
 import { SettingsPage, SettingsState } from "pages/settings.slint";
 import { AboutPage, AboutState } from "pages/about.slint";
+import { ComparePage, CompareState } from "pages/compare.slint";
 
 import { SettingsGeneralState } from "settings/general.slint";
 import { SettingsUpdatesState } from "settings/updates.slint";
@@ -44,7 +45,7 @@ import { OpRunDialog, OpRunDialogState } from "dialogs/op-run.slint";
 import { PromptDialog, PromptDialogState } from "dialogs/prompt.slint";
 
 export { Theme, Motion, InputMode, Nav, Repo, Selection, Dialogs, Toasts, UpdateNews, DataFolder, TipHost }
-export { HarnessState, AssessState, PlanState, MapsState, ActivityState, OperationsState, SkillsState, SettingsState, AboutState }
+export { HarnessState, AssessState, PlanState, MapsState, ActivityState, OperationsState, SkillsState, SettingsState, AboutState, CompareState }
 export { SettingsGeneralState, SettingsUpdatesState, SettingsActivityState, SettingsSkillsState, DetailState, EditorState }
 export { GraphFit, GraphFrame }
 export { TabsState, Menus, Actions, Echo }
@@ -174,6 +175,7 @@ export component AppWindow inherits Window {
                         if Nav.page == 6: SkillsPage { }
                         if Nav.page == 7: SettingsPage { }
                         if Nav.page == 8: AboutPage { }
+                        if Nav.page == 9: ComparePage { }
                     }
                 }
             }
