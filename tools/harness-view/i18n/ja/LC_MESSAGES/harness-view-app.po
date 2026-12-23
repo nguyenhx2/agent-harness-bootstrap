@@ -292,6 +292,10 @@ msgstr "対応が不明"
 msgid "An agent seat, from .claude/agents"
 msgstr ".claude/agents にあるエージェントの席"
 
+#: crates/hv-core/src/tools/port.rs:187
+msgid "An earlier run stopped half way. Undo it first."
+msgstr "以前の実行が途中で止まっています。先に元に戻してください。"
+
 #: crates/hv-app/src/tabs.rs:137
 msgid "An edit in this folder is not saved. Closing the tab loses it."
 msgstr "このフォルダーの編集内容は保存されていません。タブを閉じると失われます。"
@@ -503,6 +507,10 @@ msgstr "中止"
 #: crates/hv-core/src/view/operations.rs:314
 msgid "Cancelled"
 msgstr "キャンセル"
+
+#: crates/hv-core/src/tools/port.rs:214
+msgid "Cancelled. Nothing was written."
+msgstr "キャンセルしました。何も書き込んでいません。"
 
 #: crates/hv-core/src/view/skills.rs:384
 msgid "Cannot be updated"
@@ -1946,6 +1954,10 @@ msgstr "表示できるタスクファイルがありません"
 msgid "No tool matches."
 msgstr "一致するツールはありません。"
 
+#: crates/hv-core/src/tools/port.rs:227
+msgid "No tool was added to this harness by the porter yet."
+msgstr "このハーネスには、移植スクリプトで追加したツールがまだありません。"
+
 #: crates/hv-app/ui/graph/toolbar.slint:342
 msgid "Nodes stay where you drag them, and nothing moves by itself"
 msgstr "ノードはドラッグした位置に留まり、勝手に動くことはありません"
@@ -2389,6 +2401,10 @@ msgstr "Python 3 が見つかりません (python3、python、py -3)。スクリ
 #: crates/hv-core/src/ops/mod.rs:521
 msgid "Python 3 was not found."
 msgstr "Python 3 が見つかりません。"
+
+#: crates/hv-core/src/tools/port.rs:189
+msgid "Python 3 was not found. Adding a tool needs it; everything else works without."
+msgstr "Python 3 が見つかりません。ツールの追加には必要ですが、それ以外は Python なしで動きます。"
 
 #: crates/hv-app/ui/parts/detail.slint:304
 msgid "Raw"
@@ -3126,6 +3142,10 @@ msgstr "指示ファイルにエージェントの名前がある"
 msgid "The interface icons, by Tailwind Labs."
 msgstr "画面のアイコン (Tailwind Labs 作)。"
 
+#: crates/hv-core/src/tools/port.rs:527
+msgid "The kept original of {} is missing or damaged."
+msgstr "{} の保存された元のファイルがないか、壊れています。"
+
 #: crates/hv-app/ui/settings/general.slint:40
 msgid "The language of the window. Changes at once."
 msgstr "ウィンドウの表示言語です。すぐに切り替わります。"
@@ -3201,6 +3221,18 @@ msgstr "計画に、Task 列と Status 列を持つタスク一覧がありま�
 #: crates/hv-core/src/view/actions.rs:644
 msgid "The plan names it, but it has no task file."
 msgstr "プランに名前はありますが、タスク ファイルがありません。"
+
+#: crates/hv-core/src/tools/port.rs:215
+msgid "The porter did not finish in time. Nothing was written."
+msgstr "移植スクリプトが時間内に終わりませんでした。何も書き込んでいません。"
+
+#: crates/hv-core/src/tools/port.rs:216
+msgid "The porter stopped, and nothing was written: {}"
+msgstr "移植スクリプトが止まりました。何も書き込んでいません: {}"
+
+#: crates/hv-core/src/tools/port.rs:219
+msgid "The porter's plan could not be read. Nothing was written."
+msgstr "移植スクリプトの計画を読み取れませんでした。何も書き込んでいません。"
 
 #: crates/hv-app/src/toasts.rs:118
 msgid "The prompt could not be copied"
@@ -3346,6 +3378,10 @@ msgstr "コードグラフはまだありません"
 msgid "There is no docs graph yet"
 msgstr "ドキュメントグラフはまだありません"
 
+#: crates/hv-core/src/tools/port.rs:509
+msgid "There is no run to undo on this folder."
+msgstr "このフォルダーに、元に戻せる実行はありません。"
+
 #: crates/hv-core/src/view/actions.rs:499
 msgid "There is none to the right."
 msgstr "右側にはありません。"
@@ -3469,6 +3505,10 @@ msgstr "このフォルダーのハーネスには {} がありません。/harn
 #: crates/hv-core/src/view/detail.rs:229
 msgid "This is a binary file ({} bytes); it is not shown."
 msgstr "バイナリファイル ({} バイト) のため表示しません。"
+
+#: crates/hv-core/src/tools/port.rs:516
+msgid "This is not a path inside the folder."
+msgstr "このフォルダーの中のパスではありません。"
 
 #: crates/hv-app/src/pages/editors.rs:373
 msgid "This item is protected."
@@ -4197,9 +4237,21 @@ msgstr "拒否: フォルダーを読み取れません ({})。"
 msgid "refused: the plan no longer matches the operation. Make the plan again."
 msgstr "拒否: 計画が操作と一致しなくなりました。計画を作り直してください。"
 
+#: crates/hv-core/src/tools/port.rs:183
+msgid "refused: the porter writes no files for {}."
+msgstr "拒否: 移植スクリプトは {} のファイルを作成しません。"
+
+#: crates/hv-core/src/tools/port.rs:276
+msgid "refused: the porter's plan names {}, which is not a file it may write. Nothing was written."
+msgstr "拒否: 移植スクリプトの計画に、書き込みを許可されていない {} が含まれています。何も書き込んでいません。"
+
 #: crates/hv-core/src/ops/mod.rs:481
 msgid "refused: type {} to run this operation."
 msgstr "拒否: この操作を実行するには {} と入力してください。"
+
+#: crates/hv-core/src/tools/port.rs:422
+msgid "refused: type {} to write the hooks."
+msgstr "拒否: フックを書き込むには {} と入力してください。"
 
 #: crates/hv-core/src/ops/mod.rs:550
 msgid "refused: {} changed since the plan was made. Make the plan again."
@@ -4407,6 +4459,10 @@ msgstr "{} - {}"
 msgid "{} cannot be read"
 msgstr "{} を読み取れません"
 
+#: crates/hv-core/src/tools/port.rs:134
+msgid "{} cannot be read ({})."
+msgstr "{} を読み取れません ({})。"
+
 #: crates/hv-core/src/view/editors.rs:1078
 msgid "{} cannot be switched off or on."
 msgstr "{} はオン・オフを切り替えられません。"
@@ -4423,9 +4479,21 @@ msgstr "計画の作成後に {} が変更されました。これ以上は書�
 msgid "{} changed after this file was written, so the map below may be missing what changed. Build it again with the command below."
 msgstr "このファイルの書き出し後に {} が変更されたため、下のマップには変更が反映されていない可能性があります。下のコマンドで作り直してください。"
 
+#: crates/hv-core/src/tools/port.rs:492
+msgid "{} changed while the run was going on."
+msgstr "実行中に {} が変更されました。"
+
 #: crates/hv-app/ui/dialogs/prompt.slint:25
 msgid "{} characters"
 msgstr "{} 文字"
+
+#: crates/hv-core/src/tools/port.rs:156
+msgid "{} could not be created ({})."
+msgstr "{} を作成できませんでした ({})。"
+
+#: crates/hv-core/src/tools/port.rs:500
+msgid "{} could not be deleted ({})."
+msgstr "{} を削除できませんでした ({})。"
 
 #: crates/hv-core/src/view/plan.rs:226
 msgid "{} could not be read."

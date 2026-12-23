@@ -4,8 +4,11 @@
 //! `print.rs` gives the result as `harness-view tools` shows it. A state never claims more than
 //! the files prove: what depends on a machine is listed as a condition, a file somebody else
 //! wrote is named and not judged, and what a tool cannot take over is counted.
+//!
+//! `port.rs` adds a tool, brings its files up to date, and takes the last run back.
 
 mod detect;
+pub mod port;
 mod print;
 pub mod table;
 
