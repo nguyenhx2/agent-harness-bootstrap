@@ -14,19 +14,22 @@ import { Btn } from "../common/button.slint";
 import { InfoBar } from "../common/infobar.slint";
 import { CodeView } from "code.slint";
 import { TableData } from "../common/tablepane.slint";
+import { MdBlock } from "markdown.slint";
 
 export struct StepItem {
-    group: int,
-    index: int,
+    // The step's id, or a negative number for the line that adds one to a list.
+    key: int,
     num: string,
-    text: string,
-    shown: string,
+    // The text, for a screen reader; what is drawn are the blocks.
+    spoken: string,
+    blocks: [MdBlock],
     enabled: bool,
-    can-disable: bool,
-    // The first row of its group: shows the heading above it.
-    heading: string,
+    typing: bool,
+    add: bool,
     first: bool,
-    last: bool,
+    heading: string,
+    // The prose before the list.
+    intro: [MdBlock],
 }
 
 export global EditorState {
@@ -46,8 +49,24 @@ export global EditorState {
     // Steps.
     in property <[StepItem]> steps;
     in property <string> body;
-    in-out property <string> insert-text;
-    in property <[string]> suggestions;
+    in property <int> step-chosen;
+    in property <string> step-chosen-spoken;
+    // The step in the field, 0 for none, and what the field holds. Here and not in the row: a row is
+    // a place in the list, not a step. Carets are byte offsets, as TextInput has them.
+    in property <int> step-typing;
+    in-out property <string> step-text;
+    in property <int> step-caret;
+    // Goes up when the caret was set from here, or the field is to take the keys again.
+    in-out property <int> step-caret-set;
+    in property <[string]> step-suggestions;
+    // The suggestion Enter takes, -1 for none.
+    in-out property <int> step-hot: -1;
+    in property <bool> step-can-undo;
+    in property <bool> step-can-redo;
+    // Why the last thing asked for was not done.
+    in property <string> step-said;
+    // The file on disk is another one now.
+    in property <bool> step-stale;
     // Roster.
     in property <[ChoiceItem]> models;
     in property <string> model-value;
@@ -87,14 +106,29 @@ export global EditorState {
     // The last write's result.
     in property <string> notice;
 
-    callback step-move(int, int, int);
-    callback step-enabled(int, int, bool);
-    callback step-retitle(int, int, string);
-    callback insert-edited(string);
-    callback pick(int);
-    callback step-insert(int);
-    // A step's text box holds something not applied yet, or no longer does.
-    callback step-typing(int, int, bool);
+    callback step-open(int);
+    callback step-choose(int);
+    callback step-go(int);
+    // The field's text and caret after each change.
+    callback step-edited(string, int);
+    // The caret of the field is here now.
+    callback step-moved(int);
+    // Enter over a range of the text; false when it is a line break, which the field types itself.
+    callback step-enter(string, int, int) -> bool;
+    callback step-backspace();
+    callback step-leave();
+    callback step-pick(int);
+    callback step-quiet();
+    callback step-do(int, string);
+    // A step, the row it was dropped on, and whether after it.
+    callback step-drop(int, int, bool);
+    // A key press: text, control, shift, alt, meta, and whether it is a field's. True when it was a
+    // shortcut of the editor.
+    callback step-key(string, bool, bool, bool, bool, bool) -> bool;
+    callback step-undo();
+    callback step-redo();
+    callback steps-again();
+    callback steps-keep();
     callback model(string);
     callback effort(string);
     callback tool(string, bool);
@@ -133,7 +167,7 @@ export component EditorProblem inherits VerticalLayout {
 // What a save changes, between the form and the buttons: how many lines, always in sight, and the
 // diff itself, open where the window has the height for it.
 export component EditorChanges inherits DialogPinned {
-    property <bool> open: WindowSize.height >= 800px;
+    in-out property <bool> open: WindowSize.height >= 800px;
     HorizontalLayout {
         alignment: start;
         Disclosure {

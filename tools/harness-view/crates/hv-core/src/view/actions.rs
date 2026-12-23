@@ -18,6 +18,7 @@ use crate::i18n::{current, tr, trf};
 use crate::layout::CLUSTER_PREFIX;
 use crate::model::{Node, NodeKind};
 use crate::snapshot::Snapshot;
+use crate::stepedit::Do;
 use serde_json::Value;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -70,6 +71,20 @@ pub enum Act {
     CopyPrompt,
     CopyRow,
     Reveal,
+    // The step editor (`Act::of_steps`).
+    Undo,
+    Redo,
+    StepUp,
+    StepDown,
+    StepTop,
+    StepBottom,
+    StepList,
+    StepDuplicate,
+    StepAbove,
+    StepBelow,
+    StepOff,
+    StepOn,
+    StepDelete,
 }
 
 /// How an action looks wherever it stands.
@@ -113,6 +128,7 @@ impl Tone {
 pub struct Keys {
     pub ctrl: bool,
     pub shift: bool,
+    pub alt: bool,
     pub key: Key,
 }
 
@@ -121,10 +137,13 @@ pub enum Key {
     Char(char),
     Tab,
     F(u8),
+    Up,
+    Down,
+    Delete,
 }
 
 const fn ctrl(c: char) -> Option<Keys> {
-    Some(Keys { ctrl: true, shift: false, key: Key::Char(c) })
+    Some(Keys { ctrl: true, shift: false, alt: false, key: Key::Char(c) })
 }
 
 impl Keys {
@@ -137,6 +156,9 @@ impl Keys {
         let mut out = String::new();
         let ctrl = if !mac { "Ctrl+" } else if self.key == Key::Tab { "\u{2303}" } else { "\u{2318}" };
         let shift = if mac { "\u{21e7}" } else { "Shift+" };
+        if self.alt {
+            out.push_str(if mac { "\u{2325}" } else { "Alt+" });
+        }
         // macOS writes Shift before Command and after Control.
         for (on, text) in if mac && self.key != Key::Tab { [(self.shift, shift), (self.ctrl, ctrl)] } else { [(self.ctrl, ctrl), (self.shift, shift)] } {
             if on {
@@ -147,13 +169,16 @@ impl Keys {
             Key::Char(c) => out.extend(c.to_uppercase()),
             Key::Tab => out.push_str("Tab"),
             Key::F(n) => out.push_str(&format!("F{n}")),
+            Key::Up => out.push('\u{2191}'),
+            Key::Down => out.push('\u{2193}'),
+            Key::Delete => out.push_str(if mac { "\u{2326}" } else { "Del" }),
         }
         out
     }
 }
 
 impl Act {
-    pub const ALL: [Act; 41] = [
+    pub const ALL: [Act; 54] = [
         Act::OpenFolder,
         Act::ShowFolder,
         Act::Reload,
@@ -195,7 +220,43 @@ impl Act {
         Act::CopyPrompt,
         Act::CopyRow,
         Act::Reveal,
+        Act::Undo,
+        Act::Redo,
+        Act::StepUp,
+        Act::StepDown,
+        Act::StepTop,
+        Act::StepBottom,
+        Act::StepList,
+        Act::StepDuplicate,
+        Act::StepAbove,
+        Act::StepBelow,
+        Act::StepOff,
+        Act::StepOn,
+        Act::StepDelete,
     ];
+
+    /// Only of the step editor: found by `step_shortcut` and by no page.
+    pub fn of_steps(self) -> bool {
+        matches!(self, Act::Undo | Act::Redo) || self.step(0).is_some()
+    }
+
+    /// What it does to a step; `list`: where `StepList` goes.
+    pub fn step(self, list: usize) -> Option<Do> {
+        Some(match self {
+            Act::StepUp => Do::Up,
+            Act::StepDown => Do::Down,
+            Act::StepTop => Do::Top,
+            Act::StepBottom => Do::Bottom,
+            Act::StepList => Do::List(list),
+            Act::StepDuplicate => Do::Duplicate,
+            Act::StepAbove => Do::Above,
+            Act::StepBelow => Do::Below,
+            Act::StepOff => Do::Off,
+            Act::StepOn => Do::On,
+            Act::StepDelete => Do::Delete,
+            _ => return None,
+        })
+    }
 
     /// The name the window knows it by: `open-folder`.
     pub fn as_str(self) -> &'static str {
@@ -241,6 +302,19 @@ impl Act {
             Act::CopyPrompt => "copy-prompt",
             Act::CopyRow => "copy-row",
             Act::Reveal => "reveal",
+            Act::Undo => "undo",
+            Act::Redo => "redo",
+            Act::StepUp => "step-up",
+            Act::StepDown => "step-down",
+            Act::StepTop => "step-top",
+            Act::StepBottom => "step-bottom",
+            Act::StepList => "step-list",
+            Act::StepDuplicate => "step-duplicate",
+            Act::StepAbove => "step-above",
+            Act::StepBelow => "step-below",
+            Act::StepOff => "step-off",
+            Act::StepOn => "step-on",
+            Act::StepDelete => "step-delete",
         }
     }
 
@@ -249,9 +323,11 @@ impl Act {
     }
 
     pub fn spec(self) -> Spec {
-        let shift = |c| Some(Keys { ctrl: true, shift: true, key: Key::Char(c) });
-        let tab = |shift| Some(Keys { ctrl: true, shift, key: Key::Tab });
-        let f5 = Some(Keys { ctrl: false, shift: false, key: Key::F(5) });
+        let shift = |c| Some(Keys { ctrl: true, shift: true, alt: false, key: Key::Char(c) });
+        let tab = |shift| Some(Keys { ctrl: true, shift, alt: false, key: Key::Tab });
+        let f5 = Some(Keys { ctrl: false, shift: false, alt: false, key: Key::F(5) });
+        let alt = |key| Some(Keys { ctrl: false, shift: false, alt: true, key });
+        let del = Some(Keys { ctrl: false, shift: false, alt: false, key: Key::Delete });
         let (label, icon, keys) = match self {
             Act::OpenFolder => (tr("Open another folder"), "plus", ctrl('o')),
             Act::ShowFolder => (tr("Show this folder"), "folder", None),
@@ -294,6 +370,19 @@ impl Act {
             Act::CopyPrompt => (tr("Copy a prompt that fixes it"), "clipboard-document", None),
             Act::CopyRow => (tr("Copy the row"), "clipboard-document", None),
             Act::Reveal => (tr("Show in the file manager"), "folder-open", None),
+            Act::Undo => (tr("Undo"), "arrow-uturn-left", ctrl('z')),
+            Act::Redo => (tr("Redo"), "arrow-uturn-right", shift('z')),
+            Act::StepUp => (tr("Move up"), "chevron-up", alt(Key::Up)),
+            Act::StepDown => (tr("Move down"), "chevron-down", alt(Key::Down)),
+            Act::StepTop => (tr("Move to the top"), "chevron-double-up", None),
+            Act::StepBottom => (tr("Move to the bottom"), "chevron-double-down", None),
+            Act::StepList => (tr("Move to the other list"), "arrows-right-left", None),
+            Act::StepDuplicate => (tr("Duplicate"), "document-duplicate", None),
+            Act::StepAbove => (tr("Insert a step above"), "plus", None),
+            Act::StepBelow => (tr("Insert a step below"), "plus", None),
+            Act::StepOff => (tr("Switch off"), "eye-slash", None),
+            Act::StepOn => (tr("Switch on"), "eye", None),
+            Act::StepDelete => (tr("Delete"), "trash", del),
         };
         Spec { label, icon, keys, tone: self.tone() }
     }
@@ -301,15 +390,18 @@ impl Act {
     /// Every action is named here, so a new one does not compile before somebody chose its tone.
     pub fn tone(self) -> Tone {
         match self {
-            Act::SwitchOff => Tone::Off,
-            Act::SwitchOn => Tone::On,
+            Act::StepDelete => Tone::Remove,
+            Act::SwitchOff | Act::StepOff => Tone::Off,
+            Act::SwitchOn | Act::StepOn => Tone::On,
             // Closing a folder deletes nothing; it asks when something would be lost.
             Act::OpenFolder | Act::ShowFolder | Act::Reload | Act::NextFolder | Act::PreviousFolder | Act::MoveLeft | Act::MoveRight
             | Act::CloseFolder | Act::CloseOthers | Act::CloseRight | Act::ReopenFolder | Act::Terminal | Act::CompareWith | Act::Settings
             | Act::Details | Act::OpenGroup | Act::EditSeat | Act::EditSteps | Act::EditFile | Act::HideKind | Act::ShowInHarness
             | Act::Fit | Act::ArrangeAgain | Act::ExpandAll | Act::CollapseAll | Act::ShowKey | Act::ShowList | Act::ShowGraph
             | Act::OpenDocs | Act::InstallSkill | Act::LookAgain | Act::CopyName | Act::CopyId | Act::CopyPath | Act::CopyRule
-            | Act::CopyFix | Act::CopyPrompt | Act::CopyRow | Act::Reveal => Tone::Neutral,
+            | Act::CopyFix | Act::CopyPrompt | Act::CopyRow | Act::Reveal | Act::Undo | Act::Redo
+            | Act::StepUp | Act::StepDown | Act::StepTop | Act::StepBottom | Act::StepList | Act::StepDuplicate | Act::StepAbove
+            | Act::StepBelow => Tone::Neutral,
         }
     }
 }
@@ -338,12 +430,31 @@ pub fn shortcut(text: &str, ctrl: bool, shift: bool, alt: bool, meta: bool) -> O
         '\u{f704}'..='\u{f70f}' => Key::F((c as u32 - 0xf703) as u8),
         c => Key::Char(c.to_lowercase().next().unwrap_or(c)),
     };
-    let pressed = Keys { ctrl, shift, key };
+    let pressed = Keys { ctrl, shift, alt: false, key };
     // Ctrl+T opens a tab in every program that has them.
-    if pressed == (Keys { ctrl: true, shift: false, key: Key::Char('t') }) {
+    if pressed == (Keys { ctrl: true, shift: false, alt: false, key: Key::Char('t') }) {
         return Some((Act::OpenFolder, None));
     }
-    Act::ALL.into_iter().find(|a| a.spec().keys == Some(pressed)).map(|a| (a, None))
+    Act::ALL.into_iter().find(|a| !a.of_steps() && a.spec().keys == Some(pressed)).map(|a| (a, None))
+}
+
+/// What a key press asks of the step editor; the arguments are those of `shortcut`. `typing`: the
+/// keys are a field's, so Delete takes a letter.
+pub fn step_shortcut(text: &str, ctrl: bool, shift: bool, alt: bool, meta: bool, typing: bool) -> Option<Act> {
+    let mut chars = text.chars();
+    let (Some(c), None, false) = (chars.next(), chars.next(), meta) else { return None };
+    let key = match c {
+        '\u{f700}' => Key::Up,
+        '\u{f701}' => Key::Down,
+        '\u{7f}' => Key::Delete,
+        c => Key::Char(c.to_lowercase().next().unwrap_or(c)),
+    };
+    let pressed = Keys { ctrl, shift, alt, key };
+    // Redo has two names on Windows and Linux.
+    if !cfg!(target_os = "macos") && Some(pressed) == self::ctrl('y') {
+        return Some(Act::Redo);
+    }
+    Act::ALL.into_iter().find(|a| a.of_steps() && a.spec().keys == Some(pressed)).filter(|a| !typing || *a != Act::StepDelete)
 }
 
 /// What a menu is opened on. A key is what the thing is called in the folder, not where it stands
@@ -373,6 +484,8 @@ pub enum Target {
     Tool(String),
     /// One copy of a skill, by the row's key on the Skills page.
     Copy(String),
+    /// A step of the open editor by its key (`stepedit`).
+    Step(i32),
     /// A row with nothing of its own to do: its text.
     Row(String),
 }
@@ -398,6 +511,7 @@ impl Target {
             "task" => Target::Task(key),
             "tool" => Target::Tool(key),
             "skill" => Target::Copy(key),
+            "step" => Target::Step(key.parse().ok()?),
             "row" => Target::Row(key),
             _ => return None,
         })
@@ -476,6 +590,7 @@ pub fn menu(target: &Target, f: &Facts) -> Vec<Entry> {
         Target::Task(id) => task(id, f),
         Target::Tool(id) => tool(id, f),
         Target::Copy(key) => copy(key, f),
+        Target::Step(id) => step(*id, f),
         Target::Row(text) if text.is_empty() => Vec::new(),
         Target::Row(text) => vec![Entry::new(Act::CopyRow, text)],
     }
@@ -548,6 +663,25 @@ fn tab(id: TabId, f: &Facts) -> Vec<Entry> {
         out.push(Entry::new(Act::CloseRight, &me).unless(last, || tr("There is none to the right.")));
     }
     out.push(reopen(f));
+    out
+}
+
+fn step(id: i32, f: &Facts) -> Vec<Entry> {
+    let Some((e, on)) = f.states.editors.steps().and_then(|e| Some((e, e.is_on(id)?))) else { return Vec::new() };
+    let entry = |act: Act| {
+        let why = act.step(0).and_then(|d| e.why(id, d)).unwrap_or_default();
+        Entry { why, ..Entry::new(act, id.to_string()) }
+    };
+    let mut out = vec![entry(Act::StepUp), entry(Act::StepDown), entry(Act::StepTop), entry(Act::StepBottom)];
+    out.extend(e.other_lists(id).into_iter().map(|(list, heading)| {
+        let label = if heading.is_empty() { tr("Move to the list without a heading") } else { trf("Move to \u{201c}{}\u{201d}", &[&heading]) };
+        Entry { label, ..Entry::new(Act::StepList, format!("{id}:{list}")) }
+    }));
+    out.push(entry(Act::StepAbove).first());
+    out.push(entry(Act::StepBelow));
+    out.push(entry(Act::StepDuplicate));
+    out.push(entry(if on { Act::StepOff } else { Act::StepOn }).first());
+    out.push(entry(Act::StepDelete).first());
     out
 }
 
@@ -785,9 +919,9 @@ mod tests {
             let starts = |words: &[&str]| words.iter().any(|w| label.starts_with(w));
             let need = if starts(&["Delete", "Remove", "Discard"]) {
                 Tone::Remove
-            } else if starts(&["Disable", "Turn off", "Stop"]) {
+            } else if starts(&["Disable", "Turn off", "Switch off", "Stop"]) {
                 Tone::Off
-            } else if starts(&["Enable", "Turn on", "Put back"]) {
+            } else if starts(&["Enable", "Turn on", "Switch on", "Put back"]) {
                 Tone::On
             } else {
                 Tone::Neutral
@@ -833,6 +967,21 @@ mod tests {
         let k = Act::ReopenFolder.spec().keys.unwrap();
         assert_eq!((k.shown_on(false).as_str(), k.shown_on(true).as_str()), ("Ctrl+Shift+T", "\u{21e7}\u{2318}T"));
         assert_eq!(Act::Reload.spec().keys.unwrap().shown(), "F5");
+    }
+
+    #[test]
+    fn the_step_editor_has_its_own_shortcuts_and_no_page_has_them() {
+        let key = |a: Act| a.spec().keys.unwrap();
+        assert_eq!((key(Act::StepUp).shown_on(false).as_str(), key(Act::StepUp).shown_on(true).as_str()), ("Alt+\u{2191}", "\u{2325}\u{2191}"));
+        assert_eq!(key(Act::Redo).shown_on(true), "\u{21e7}\u{2318}Z");
+        let press = |t: &str, ctrl, shift, alt, typing| step_shortcut(t, ctrl, shift, alt, false, typing);
+        assert_eq!(press("\u{f700}", false, false, true, true), Some(Act::StepUp));
+        assert_eq!(press("\u{f701}", false, false, false, true), None, "an arrow moves the caret");
+        assert_eq!(press("z", true, false, false, true), Some(Act::Undo));
+        assert_eq!(press("Z", true, true, false, true), Some(Act::Redo));
+        assert_eq!((press("\u{7f}", false, false, false, false), press("\u{7f}", false, false, false, true)), (Some(Act::StepDelete), None));
+        assert_eq!(press("z", false, false, false, false), None);
+        assert_eq!((shortcut("z", true, false, false, false), shortcut("\u{7f}", false, false, false, false)), (None, None));
     }
 
     #[test]

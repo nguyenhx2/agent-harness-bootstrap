@@ -26,6 +26,7 @@ use crate::i18n::{tr, trf};
 use crate::model::{Node, NodeKind};
 use crate::providers::provider;
 use crate::snapshot::Snapshot;
+use crate::stepedit::{self, Do};
 use crate::steps;
 use crate::table::{self, Row};
 use serde_json::{json, Map, Value};
@@ -36,15 +37,9 @@ use std::sync::Arc;
 pub enum Msg {
     /// Open the step editor for a command node.
     OpenSteps(String),
-    StepMove { group: usize, from: usize, to: usize },
-    StepEnabled { group: usize, index: usize, on: bool },
-    StepRetitle { group: usize, index: usize, text: String },
-    /// The text typed into the new-step box (completion follows its end).
-    InsertText(String),
-    /// Complete the new-step text with suggestion `n` of the current list.
-    PickSuggestion(usize),
-    /// Insert the new-step text into `group` at `index`.
-    StepInsert { group: usize, index: usize },
+    /// Something done in the step editor. `seq` counts what the window sent, so it can tell an answer
+    /// to the last of it from an older one.
+    Step { seq: u32, what: StepMsg },
     /// Open the roster editor for an agent node.
     OpenRoster(String),
     RosterModel(String),
@@ -82,10 +77,35 @@ pub enum Msg {
     /// The answers to that question.
     Discard,
     KeepEditing,
-    /// A step's text is being typed (`on`), or its box was closed without applying it.
-    StepTyping { group: usize, index: usize, on: bool },
+    /// The file changed on disk under the step editor: take the new one and give up the changes, or
+    /// keep the steps, whose diff is against the new one from here.
+    StepsAgain,
+    StepsKeep,
     /// Forget the last result message.
     Dismiss,
+}
+
+/// Carets are CHAR indices.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StepMsg {
+    /// Edit a step, or start one from the line that adds one (`stepedit::Row::key`).
+    Open(i32),
+    Choose(i32),
+    /// Choose the row so many further on.
+    Go(i32),
+    /// The field says this now.
+    Text { text: String, caret: usize },
+    Enter { text: String, from: usize, to: usize },
+    /// In a field without text.
+    Backspace,
+    Leave,
+    /// Take suggestion `n`; close the list of them.
+    Pick(usize),
+    Quiet,
+    Do { id: i32, what: Do },
+    Drop { id: i32, over: i32, after: bool },
+    Undo,
+    Redo,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -126,32 +146,35 @@ pub struct DiffLine {
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct StepRow {
-    pub group: usize,
-    pub index: usize,
-    pub num: String,
-    /// The step's source text, what the retitle box starts from.
-    pub text: String,
-    /// The text as it reads: a line break the author made only to wrap the source is a space.
-    pub shown: String,
-    pub enabled: bool,
-    /// False when the step holds the comment terminator and so cannot be switched off.
-    pub can_disable: bool,
-}
-
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct StepGroup {
+    pub row: stepedit::Row,
+    /// Of the first row of a list and the line that adds one: its heading, and the prose before the list as it reads.
     pub heading: String,
     pub intro: String,
-    pub steps: Vec<StepRow>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct StepsView {
-    pub groups: Vec<StepGroup>,
+    pub rows: Vec<StepRow>,
     /// The command has no numbered list: its prose, shown as it is.
     pub body: String,
-    pub insert_text: String,
+    /// The key of the chosen row, 0 for none.
+    pub chosen: i32,
+    /// The step in the field, 0 for none, with its text and caret.
+    pub typing: i32,
+    pub text: String,
+    pub caret: usize,
+    /// The last `Msg::Step` this answers.
+    pub seq: u32,
     pub suggestions: Vec<String>,
+    /// The first suggestion is taken by Enter without choosing it.
+    pub eager: bool,
+    pub can_undo: bool,
+    pub can_redo: bool,
+    /// Why the last thing asked for was not done.
+    pub said: String,
+    /// The file on disk is not the one that was opened. The diff is against the new one then, and
+    /// nothing is saved before a choice.
+    pub stale: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -285,7 +308,11 @@ pub struct State {
     /// The file as read when the editor opened.
     original: String,
     path: PathBuf,
-    parsed: Option<steps::Parsed>,
+    steps: Option<stepedit::Editor>,
+    /// Where the word starts whose suggestions were closed.
+    quiet: Option<usize>,
+    /// When a letter came last: after a pause, undo starts anew.
+    typed: Option<std::time::Instant>,
     agent_front: Map<String, Value>,
     /// The category of each tool of the seat's vendor.
     categories: std::collections::HashMap<String, String>,
@@ -296,14 +323,15 @@ pub struct State {
     /// What "Discard changes?" was asked for, when it was not closing.
     next: Option<Msg>,
     instruction: (String, String),
-    /// The steps whose text is open in a box that has been typed in.
-    typing: std::collections::HashSet<(usize, usize)>,
     /// The seat "Models and tools" was opened from, with its unsaved draft.
     parent: Option<Box<State>>,
     view: View,
 }
 
 pub struct Page;
+
+/// How long typing rests before undo takes what follows by itself.
+const TYPING_PAUSE: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// Largest file an editor opens: the caps of the writers it saves through.
 pub const EDIT_CAP: u64 = 512 * 1024;
@@ -569,9 +597,9 @@ impl State {
     fn is_dirty(&self) -> bool {
         let v = &self.view;
         v.changed
-            || !self.typing.is_empty()
             || match v.open {
-                Open::Steps => !v.steps.insert_text.trim().is_empty(),
+                // Changed, but not in a way that can be saved.
+                Open::Steps => self.proposed().is_err(),
                 Open::Roster => {
                     let had = self.agent_front.get("description").and_then(Value::as_str).unwrap_or_default();
                     self.proposed().is_err() || v.roster.description.trim() != had.trim()
@@ -589,7 +617,7 @@ impl State {
     /// The text a save would write, for the open editor.
     fn proposed(&self) -> Result<String, String> {
         match self.view.open {
-            Open::Steps => Ok(self.parsed.as_ref().map(steps::serialize).unwrap_or_default()),
+            Open::Steps => self.steps.as_ref().map_or_else(|| Ok(self.original.clone()), stepedit::Editor::text),
             Open::Roster => {
                 let changes = self.roster_changes();
                 if changes.is_empty() {
@@ -602,11 +630,15 @@ impl State {
         }
     }
 
+    /// The change from `old` to `new`, in the colours of the file.
+    fn change(&self, old: &str, new: &str) -> Arc<Code> {
+        Arc::new(Code::of_diff(&diff(old, new, 3), old, new, Lang::of_file(&self.view.file, new)))
+    }
+
     fn refresh(&mut self) {
         match self.proposed() {
             Ok(new) => {
-                let lang = Lang::of_file(&self.view.file, &new);
-                self.view.diff = Arc::new(Code::of_diff(&diff(&self.original, &new, 3), &self.original, &new, lang));
+                self.view.diff = self.change(&self.original, &new);
                 self.view.changed = new != self.original;
             }
             Err(e) => {
@@ -638,36 +670,85 @@ impl State {
         self.view.dirty = self.is_dirty();
     }
 
-    fn steps_view(&self) -> StepsView {
-        let mut v = std::mem::take(&mut self.view.steps.clone());
-        let Some(p) = &self.parsed else { return v };
-        v.body = if p.has_steps { String::new() } else { p.body.clone() };
-        v.groups = p
-            .groups
-            .iter()
-            .enumerate()
-            .filter(|(_, g)| !g.steps.is_empty())
-            .map(|(gi, g)| StepGroup {
-                heading: g.heading.clone().unwrap_or_default(),
-                intro: g.intro.clone(),
-                steps: g
-                    .steps
-                    .iter()
-                    .enumerate()
-                    .map(|(i, s)| StepRow {
-                        group: gi,
-                        index: i,
-                        // A list the editor changed is renumbered on save; show it as it will be.
-                        num: if g.dirty { (i + 1).to_string() } else { s.num.clone() },
-                        text: s.text_body.clone(),
-                        shown: soft_breaks(&s.text_body),
-                        enabled: !s.disabled,
-                        can_disable: steps::can_disable_step(s),
-                    })
-                    .collect(),
+    /// The open step editor.
+    pub fn steps(&self) -> Option<&stepedit::Editor> {
+        self.steps.as_ref()
+    }
+
+    fn steps_view(&mut self) -> StepsView {
+        let old = std::mem::take(&mut self.view.steps);
+        let Some(e) = &self.steps else { return old };
+        let rows = e
+            .rows()
+            .into_iter()
+            .map(|row| {
+                // The line that adds a step says to which list.
+                let (heading, intro) = if row.first || row.add { e.heading(row.group) } else { ("", "") };
+                StepRow { heading: heading.to_string(), intro: if row.first { intro.to_string() } else { String::new() }, row }
             })
             .collect();
-        v
+        let (typing, text, caret) = e.typing().unwrap_or_default();
+        StepsView {
+            rows,
+            body: if e.has_steps() { String::new() } else { e.body().to_string() },
+            chosen: e.chosen(),
+            typing,
+            text: text.to_string(),
+            caret,
+            can_undo: e.can_undo(),
+            can_redo: e.can_redo(),
+            ..old
+        }
+    }
+
+    fn step(&mut self, snap: &Snapshot, seq: u32, what: StepMsg) {
+        let Some(e) = self.steps.as_mut() else { return };
+        self.view.steps.seq = seq;
+        self.view.steps.said.clear();
+        self.view.steps.suggestions.clear();
+        // Suggestions follow what is typed; a caret that only moves closes them.
+        let was = e.typing().map(|t| t.1.to_string());
+        let mut suggest = false;
+        match what {
+            StepMsg::Open(key) => e.open(key),
+            StepMsg::Choose(key) => e.choose(key),
+            StepMsg::Go(by) => e.go(by),
+            StepMsg::Text { text, caret } => {
+                suggest = was.is_some_and(|w| w != text);
+                if self.typed.replace(std::time::Instant::now()).is_some_and(|t| t.elapsed() > TYPING_PAUSE) {
+                    e.pause();
+                }
+                e.type_text(&text, caret);
+            }
+            StepMsg::Enter { text, from, to } => e.enter(&text, from, to),
+            StepMsg::Backspace => e.backspace(),
+            StepMsg::Leave => e.leave(),
+            StepMsg::Pick(n) => {
+                if let Some((_, text, caret)) = e.typing() {
+                    let (ctx, found) = suggestions(snap, text, caret);
+                    let done = steps::apply_completion(text, ctx.as_ref(), found.get(n));
+                    e.pause();
+                    e.type_text(&done.text, done.caret);
+                    e.pause();
+                    // A folder leads to the next level.
+                    suggest = done.text.chars().nth(done.caret.wrapping_sub(1)) == Some('/');
+                }
+            }
+            StepMsg::Quiet => self.quiet = e.typing().and_then(|(_, t, c)| steps::completion_context(t, c)).map(|c| c.start),
+            StepMsg::Do { id, what } => self.view.steps.said = e.act(id, what),
+            StepMsg::Drop { id, over, after } => e.drop_at(id, over, after),
+            StepMsg::Undo => e.undo(),
+            StepMsg::Redo => e.redo(),
+        }
+        if let Some((_, text, caret)) = e.typing().filter(|_| suggest) {
+            let (ctx, found) = suggestions(snap, text, caret);
+            let at = ctx.as_ref().map(|c| c.start);
+            if at != self.quiet {
+                self.quiet = None;
+                self.view.steps.suggestions = found.into_iter().map(|s| s.value).collect();
+                self.view.steps.eager = ctx.is_some_and(|c| c.tick || c.kind == steps::CtxKind::Mention);
+            }
+        }
     }
 
     fn roster_changes(&self) -> Map<String, Value> {
@@ -905,7 +986,7 @@ impl State {
         let path = snap.root.join(".claude").join("commands").join(format!("{name}.md"));
         let path = crate::contain::writable_file(&snap.root, &path)?;
         let text = read_capped(&path)?;
-        self.parsed = Some(steps::parse(&text));
+        self.steps = Some(stepedit::Editor::new(steps::parse(&text)));
         self.original = text;
         self.path = path;
         self.view.open = Open::Steps;
@@ -1104,6 +1185,9 @@ impl State {
         }
         match self.view.open {
             Open::Steps => {
+                if let Some(e) = self.steps.as_mut() {
+                    e.leave();
+                }
                 let out = self.proposed()?;
                 let _held = crate::journal::lock(&self.root)?;
                 self.unchanged_on_disk()?;
@@ -1173,48 +1257,21 @@ impl State {
     }
 }
 
-/// Join the lines of a paragraph, as Markdown reads them; a blank line, a list item, a table row,
-/// a quote, a heading or a code fence keeps its own line.
-pub fn soft_breaks(text: &str) -> String {
-    let mut out = String::new();
-    let mut fence = false;
-    let mut prev_blank = true;
-    for line in text.split('\n') {
-        let t = line.trim_start();
-        let own = t.is_empty()
-            || fence
-            || t.starts_with("```")
-            || t.starts_with(['-', '*', '+', '|', '>', '#'])
-            || t.split_once(['.', ')']).is_some_and(|(n, _)| !n.is_empty() && n.len() <= 3 && n.bytes().all(|b| b.is_ascii_digit()));
-        if t.starts_with("```") {
-            fence = !fence;
-        }
-        if !out.is_empty() {
-            out.push(if own || prev_blank || fence { '\n' } else { ' ' });
-        }
-        out.push_str(if own { line } else { t });
-        prev_blank = t.is_empty();
-    }
-    out
-}
-
 fn pretty(v: &Value) -> String {
     serde_json::to_string_pretty(&crate::scan::sort_keys_deep(v)).unwrap_or_default()
 }
 
-/// Suggestions for the new-step box: graph names, commands and paths matching the token at the
-/// end of `text`.
-fn suggestions(snap: &Snapshot, text: &str) -> Vec<String> {
-    let caret = text.chars().count();
-    let Some(ctx) = steps::completion_context(text, caret) else { return Vec::new() };
+/// What the caret is in the middle of, and the names, commands and paths of the graph for it.
+fn suggestions(snap: &Snapshot, text: &str, caret: usize) -> (Option<steps::CompletionCtx>, Vec<steps::Suggestion>) {
+    let Some(ctx) = steps::completion_context(text, caret) else { return (None, Vec::new()) };
     let nodes: Vec<steps::NodeRef> = snap
         .model
         .nodes
         .iter()
         .map(|n| steps::NodeRef { id: n.id.clone(), kind: n.kind.as_str().to_string(), file: n.file.clone().unwrap_or_default() })
         .collect();
-    let items = steps::suggestions_from_graph(&nodes);
-    steps::rank_suggestions(&items, &ctx, steps::RANK_LIMIT).into_iter().map(|s| s.value).collect()
+    let found = steps::rank_suggestions(&steps::suggestions_from_graph(&nodes), &ctx, steps::RANK_LIMIT);
+    (Some(ctx), found)
 }
 
 impl State {
@@ -1313,62 +1370,20 @@ impl PageView for Page {
                 let r = state.open_instruction(snap, &id);
                 opened(state, r);
             }
-            Msg::StepMove { group, from, to } => {
-                if let Some(p) = state.parsed.as_mut() {
-                    if let Err(e) = steps::reorder(p, group, from, to) {
-                        state.view.problem = e;
+            Msg::Step { seq, what } => state.step(snap, seq, what),
+            Msg::StepsKeep => match read_capped(&state.path) {
+                Ok(text) => state.original = text,
+                Err(e) => state.view.problem = e,
+            },
+            Msg::StepsAgain => {
+                let seq = state.view.steps.seq;
+                match read_capped(&state.path) {
+                    Ok(text) => {
+                        state.steps = Some(stepedit::Editor::new(steps::parse(&text)));
+                        state.original = text;
+                        state.view.steps = StepsView { seq, ..StepsView::default() };
                     }
-                }
-            }
-            Msg::StepEnabled { group, index, on } => {
-                if let Some(p) = state.parsed.as_mut() {
-                    if let Err(e) = steps::set_enabled(p, group, index, on) {
-                        state.view.problem = e;
-                    }
-                }
-            }
-            Msg::StepRetitle { group, index, text } => {
-                if let Some(p) = state.parsed.as_mut() {
-                    match steps::retitle(p, group, index, &text) {
-                        Ok(_) => {
-                            state.typing.remove(&(group, index));
-                        }
-                        Err(e) => state.view.problem = e,
-                    }
-                }
-            }
-            Msg::InsertText(text) => {
-                state.view.steps.suggestions = suggestions(snap, &text);
-                state.view.steps.insert_text = text;
-            }
-            Msg::PickSuggestion(n) => {
-                let text = state.view.steps.insert_text.clone();
-                let caret = text.chars().count();
-                let ctx = steps::completion_context(&text, caret);
-                let nodes: Vec<steps::NodeRef> = snap
-                    .model
-                    .nodes
-                    .iter()
-                    .map(|x| steps::NodeRef { id: x.id.clone(), kind: x.kind.as_str().to_string(), file: x.file.clone().unwrap_or_default() })
-                    .collect();
-                let items = steps::suggestions_from_graph(&nodes);
-                let ranked = ctx.as_ref().map(|c| steps::rank_suggestions(&items, c, steps::RANK_LIMIT)).unwrap_or_default();
-                let done = steps::apply_completion(&text, ctx.as_ref(), ranked.get(n));
-                state.view.steps.insert_text = done.text;
-                state.view.steps.suggestions.clear();
-            }
-            Msg::StepInsert { group, index } => {
-                let text = state.view.steps.insert_text.trim().to_string();
-                if let Some(issue) = steps::step_text_issue(&text) {
-                    state.view.problem = issue.to_string();
-                } else if let Some(g) = state.parsed.as_mut().and_then(|p| p.groups.get_mut(group)) {
-                    match steps::insert_step(g, index, &text) {
-                        Ok(_) => {
-                            state.view.steps.insert_text.clear();
-                            state.view.steps.suggestions.clear();
-                        }
-                        Err(e) => state.view.problem = e,
-                    }
+                    Err(e) => state.view.problem = e,
                 }
             }
             Msg::RosterModel(m) => {
@@ -1459,13 +1474,6 @@ impl PageView for Page {
                 state.next = None;
                 state.view.asking = false;
             }
-            Msg::StepTyping { group, index, on } => {
-                if on {
-                    state.typing.insert((group, index));
-                } else {
-                    state.typing.remove(&(group, index));
-                }
-            }
             Msg::Dismiss => state.view.notice.clear(),
         }
         if state.view.open != Open::None {
@@ -1478,7 +1486,18 @@ impl PageView for Page {
     }
 
     fn build(_snap: &Snapshot, state: &State, _env: &Env) -> View {
-        state.view.clone()
+        let mut v = state.view.clone();
+        // A folder that changed is built again, so this is seen when it happens and not at the save.
+        if v.open == Open::Steps && !state.path.as_os_str().is_empty() {
+            if let Ok(now) = read_capped(&state.path) {
+                if now != state.original {
+                    v.steps.stale = true;
+                    v.changed = false;
+                    v.diff = state.proposed().map(|t| state.change(&now, &t)).unwrap_or_default();
+                }
+            }
+        }
+        v
     }
 
     fn placeholder(_p: Placeholder) -> View {
@@ -1541,19 +1560,26 @@ const DEPLOY: &str = include_str!("../../../../tests/fixture/.claude/commands/de
 const APP_DEV: &str = include_str!("../../../../tests/fixture/.claude/agents/app-dev.md");
 const AGENTS: &str = include_str!("../../../../tests/fixture/AGENTS.md");
 
-fn preset_steps(edited: bool) -> View {
-    let mut st = State { original: DEPLOY.to_string(), parsed: Some(steps::parse(DEPLOY)), ..State::default() };
+fn steps_state() -> State {
+    let mut st = State { original: DEPLOY.to_string(), steps: Some(stepedit::Editor::new(steps::parse(DEPLOY))), ..State::default() };
     st.view.open = Open::Steps;
+    st
+}
+
+fn preset_steps(edited: bool) -> View {
+    let mut st = steps_state();
     st.view.title = trf("Steps of /{}", &[&"deploy"]);
     st.view.file = ".claude/commands/deploy.md".into();
     if edited {
-        if let Some(p) = st.parsed.as_mut() {
-            let g = p.groups.iter().position(|g| g.steps.len() > 1).unwrap_or(0);
-            let _ = steps::reorder(p, g, 0, 1);
-            let _ = steps::set_enabled(p, g, 2, false);
+        if let Some(e) = st.steps.as_mut() {
+            e.act(1, Do::Down);
+            e.act(3, Do::Off);
+            e.open(5);
+            let text = "Deploy from the merged commit with `check";
+            e.type_text(text, text.len());
         }
-        st.view.steps.insert_text = "Run `check".into();
-        st.view.steps.suggestions = vec!["check-env".into()];
+        st.view.steps.suggestions = vec!["check-env".into(), "check-board".into()];
+        st.view.steps.eager = true;
     }
     st.refresh();
     st.view
@@ -1658,13 +1684,6 @@ mod tests {
         assert_eq!(diff("a\n", "a\r\n", 3)[0].kind, DiffKind::Skipped);
         let order: Vec<DiffKind> = diff("x\nold\ny\n", "x\nnew\ny\n", 1).iter().map(|l| l.kind).collect();
         assert_eq!(order, [DiffKind::Same, DiffKind::Removed, DiffKind::Added, DiffKind::Same]);
-    }
-
-    #[test]
-    fn soft_breaks_join_a_paragraph_and_keep_structure() {
-        assert_eq!(soft_breaks("one\ntwo\n\n- a\n- b\n```\nx\ny\n```"), "one two\n\n- a\n- b\n```\nx\ny\n```");
-        assert_eq!(soft_breaks("a\n   b"), "a b");
-        assert_eq!(soft_breaks("a\n2. b"), "a\n2. b");
     }
 
     fn field(st: &mut State, f: &str, v: &str) {
@@ -1856,15 +1875,47 @@ mod tests {
         field(&mut st, "id", "not an id");
         assert!(st.view.dirty && !st.view.changed && !st.view.reference.id_problem.is_empty());
 
-        let mut st = State { original: DEPLOY.into(), parsed: Some(steps::parse(DEPLOY)), ..State::default() };
-        st.view.open = Open::Steps;
-        does(&mut st, &snap, Msg::StepTyping { group: 0, index: 0, on: true });
-        assert!(st.view.dirty, "text typed into a step is lost on close");
-        does(&mut st, &snap, Msg::StepTyping { group: 0, index: 0, on: false });
-        assert!(!st.view.dirty);
-        does(&mut st, &snap, Msg::InsertText("a new step".into()));
+        let mut st = steps_state();
+        let step = |st: &mut State, what| does(st, &snap, Msg::Step { seq: 1, what });
+        step(&mut st, StepMsg::Open(1));
+        assert!(!st.view.dirty, "opening a step is no change");
+        step(&mut st, StepMsg::Text { text: "Typed".into(), caret: 5 });
+        assert!(st.view.dirty && st.view.changed, "text typed into a step is lost on close");
+        step(&mut st, StepMsg::Undo);
+        assert!(!st.view.dirty && !st.view.changed, "undone to the start, and it can be saved");
+        step(&mut st, StepMsg::Leave);
+        step(&mut st, StepMsg::Do { id: 1, what: Do::Off });
+        step(&mut st, StepMsg::Open(1));
+        step(&mut st, StepMsg::Text { text: "a --> b".into(), caret: 7 });
+        assert!(st.view.dirty && !st.view.changed && st.view.problem.contains("-->"), "{}", st.view.problem);
         does(&mut st, &snap, Msg::Close);
         assert!(st.view.asking);
+    }
+
+    #[test]
+    fn suggestions_come_at_the_caret_and_stay_closed_when_closed() {
+        let sb = crate::testkit::Sandbox::new();
+        let snap = crate::snapshot::SnapshotService::open(&sb.repo("fixture")).unwrap().current();
+        let mut st = steps_state();
+        let step = |st: &mut State, what| does(st, &snap, Msg::Step { seq: 7, what });
+        let say = |t: &str, at: &str| StepMsg::Text { text: t.into(), caret: t[..t.find(at).unwrap() + at.len()].chars().count() };
+        step(&mut st, StepMsg::Open(1));
+        // In the middle of the text, after characters of more than one byte.
+        step(&mut st, say("\u{65e5}\u{672c} `app-d now", "`app-d"));
+        assert_eq!(st.view.steps.suggestions.first().map(String::as_str), Some("app-dev"));
+        assert!(st.view.steps.eager && st.view.steps.seq == 7);
+        step(&mut st, StepMsg::Pick(0));
+        assert_eq!((st.view.steps.text.as_str(), st.view.steps.caret), ("\u{65e5}\u{672c} `app-dev` now", 12));
+        assert!(st.view.steps.suggestions.is_empty());
+        step(&mut st, say("see `ap", "`ap"));
+        assert!(!st.view.steps.suggestions.is_empty());
+        step(&mut st, StepMsg::Quiet);
+        step(&mut st, say("see `app", "`app"));
+        assert!(st.view.steps.suggestions.is_empty(), "closed, and back with the next letter");
+        step(&mut st, say("see `app` or @", "@"));
+        assert!(!st.view.steps.suggestions.is_empty());
+        step(&mut st, say("run /dep", "/dep"));
+        assert!(!st.view.steps.suggestions.is_empty() && !st.view.steps.eager, "Enter would take a command nobody chose");
     }
 
     #[test]

@@ -20,8 +20,6 @@ export component Btn inherits Rectangle {
     in property <image> icon;
     in property <bool> primary;
     in property <string> tone;
-    // Short for `tone: "remove"`.
-    in property <bool> danger;
     // Stands out without being the page's primary action: accent outline and tint.
     in property <bool> accent;
     in property <bool> enabled: true;
@@ -36,8 +34,7 @@ export component Btn inherits Rectangle {
     forward-focus: focus;
 
     property <bool> has-icon: icon.width > 0;
-    property <string> says: danger ? "remove" : tone;
-    property <color> fg: primary ? Palette.accent-foreground : says != "" ? Theme.tone-color(says) : accent ? Palette.accent-background : Palette.foreground;
+    property <color> fg: primary ? Palette.accent-foreground : tone != "" ? Theme.tone-color(tone) : accent ? Palette.accent-background : Palette.foreground;
 
     height: Theme.control-height;
     min-width: max(32px, lay.preferred-width);
@@ -45,7 +42,7 @@ export component Btn inherits Rectangle {
     horizontal-stretch: 0;
     border-radius: Theme.radius-control;
     border-width: primary ? 0px : accent ? 1.5px : 1px;
-    border-color: says != "" && touch.has-hover ? fg : accent ? Palette.accent-background : Theme.control-border;
+    border-color: tone != "" && touch.has-hover ? fg : accent ? Palette.accent-background : Theme.control-border;
     opacity: enabled ? 1 : 0.45;
     background: primary
         ? (touch.pressed ? Palette.accent-background.with-alpha(0.8) : touch.has-hover ? Palette.accent-background.with-alpha(0.9) : Palette.accent-background)
@@ -237,8 +234,6 @@ export component RowAction inherits Rectangle {
     in property <string> label;
     in property <bool> enabled: true;
     in property <string> tone;
-    // Short for `tone: "remove"`.
-    in property <bool> danger;
     // False inside a list that has its own key for it: the Tab key passes it by.
     in property <bool> focusable: true;
     out property <bool> hovered: touch.has-hover;
@@ -259,7 +254,7 @@ export component RowAction inherits Rectangle {
 
     Icon {
         source: icon;
-        tint: (danger || tone != "") && enabled ? Theme.tone-color(danger ? "remove" : tone) : touch.has-hover && enabled ? Palette.foreground : Theme.muted-text;
+        tint: tone != "" && enabled ? Theme.tone-color(tone) : touch.has-hover && enabled ? Palette.foreground : Theme.muted-text;
         opacity: enabled ? 1 : 0.35;
     }
 
