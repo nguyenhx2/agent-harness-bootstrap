@@ -868,8 +868,10 @@ fn a_heading_names_its_column_and_folds_it() {
     let canvas = ElementHandle::find_by_element_type_name(&ui, "GraphCanvas").next().unwrap().absolute_position();
     let position = slint::LogicalPosition::new(canvas.x + 3.0, canvas.y + 200.0);
     let button = slint::platform::PointerEventButton::Left;
-    // Space is pressed on a heading and on nothing else: on the way there are buttons that open a
-    // menu or change the picture, and what they do is not this test's business.
+    // Space is pressed on a heading and on nothing else. This used to press it after every number
+    // of Tabs until a column folded: on the way it opened the menu of the arrangements, the click
+    // that closed the menu left the focus on its button, and the walk from there ended on the
+    // status bar, where on Linux, one stop further than on Windows, Space left the page.
     ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
     ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
     let mut walk = vec![focused(&ui)];
@@ -885,54 +887,6 @@ fn a_heading_names_its_column_and_folds_it() {
     folds();
     press(&ui, Key::Space);
     assert_eq!(folds().len(), 1, "Space on a heading did not fold its column. The focus went to:\n  {way}");
-}
-
-/// TEMPORARY, for CI on Linux: the old loop of the test above, saying where the focus is.
-#[test]
-fn zz_the_old_loop_says_where_the_focus_goes() {
-    use hv_core::view::harness::Msg;
-    let (_sb, ui, rx) = window();
-    let heads = |ui: &AppWindow| -> Vec<ElementHandle> { ElementHandle::find_by_element_type_name(ui, "ColumnHeading").collect() };
-    for (w, h) in [(1440.0, 900.0), (1024.0, 768.0), (480.0, 720.0)] {
-        ui.window().set_size(slint::LogicalSize::new(w, h));
-        crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "quiet")));
-        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
-        let _ = heads(&ui).iter().map(|e| (e.absolute_position().x, e.size().width)).count();
-    }
-    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
-    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "quiet")));
-    for zoom in [1.0, 0.3, 0.15] {
-        ui.global::<crate::HarnessState>().set_zoom(zoom);
-        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
-        let _ = heads(&ui).iter().map(|e| (e.absolute_position().x, e.size().width)).count();
-    }
-    crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, "harness", "quiet")));
-    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
-    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
-    harness_msgs(&rx);
-    labelled(&ui, AccessibleRole::Button, "Rules: 23").invoke_accessible_default_action();
-    let canvas = ElementHandle::find_by_element_type_name(&ui, "GraphCanvas").next().unwrap().absolute_position();
-    let position = slint::LogicalPosition::new(canvas.x + 3.0, canvas.y + 200.0);
-    let button = slint::platform::PointerEventButton::Left;
-    let g = ui.global::<crate::HarnessState>();
-    let mut log = vec![format!("canvas at {},{} zoom {} pan {},{}", canvas.x, canvas.y, g.get_zoom(), g.get_pan_x(), g.get_pan_y())];
-    log.push(heads(&ui).iter().map(|e| format!("{:?}@{:.0}", e.accessible_label().unwrap_or_default(), e.absolute_position().x)).collect::<Vec<_>>().join(" "));
-    harness_msgs(&rx);
-    for n in 1..40 {
-        ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
-        ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
-        let clicked = focused(&ui);
-        (0..n).for_each(|_| press(&ui, Key::Tab));
-        let tabbed = focused(&ui);
-        press(&ui, Key::Space);
-        let msgs = harness_msgs(&rx);
-        let fold = msgs.iter().any(|m| matches!(m, Msg::FoldColumn(..)));
-        log.push(format!("{n}: click -> {clicked} | tabs -> {tabbed} | space -> {:?} fold {fold}, then {}", msgs.iter().map(std::mem::discriminant).collect::<Vec<_>>(), focused(&ui)));
-        if fold {
-            break;
-        }
-    }
-    panic!("OLDLOOP\n{}", log.join("\n"));
 }
 
 /// What has the focus: the names and ids of the item's elements, its label, and where it is. The

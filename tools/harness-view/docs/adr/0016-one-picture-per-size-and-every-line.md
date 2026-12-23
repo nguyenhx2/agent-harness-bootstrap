@@ -72,7 +72,10 @@ What the numbers say:
    page, which draws in 3 ms, and with the software renderer too. It was measured while other
    builds kept the machine busy, on a window that is off screen, so it may be the load, the place of
    the window, or what the owner sees. The tables leave that time out; `HV_DEV_RESIZE` prints it as
-   `set=`.
+   `set=`. A second try to measure it on a quiet machine found none: for 40 minutes a compiler was
+   always running, and 40 changes taken meanwhile, at about a quarter of the processor in use, had
+   15 slow ones (53 to 462 ms). So the share rose with the load here, which does not say that a
+   quiet machine has none.
 
 ## Decision
 
