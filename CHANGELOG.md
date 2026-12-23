@@ -7,6 +7,39 @@ parts: [`harness-bootstrap`](harness-bootstrap/CHANGELOG.md), [`spec-builder`](s
 and [`harness-view`](tools/harness-view/CHANGELOG.md). How a release is made:
 [`docs/RELEASING.md`](docs/RELEASING.md).
 
+## v2.2.0
+
+Harness View reads better and moves better: themes for previews, a status bar, a plan you can open like
+a tree, and a list to write the steps of a command in.
+
+### Added
+
+- Ten themes for previews, like those of VS Code. Point at one in the status bar to see it at once.
+- Previews have colours and line numbers, and a switch to wrap long lines.
+- A status bar on every page: when the folder was read, the score, the activity, the theme, the language
+  and the version.
+- Every tool in the agent editor says what it does when you point at it.
+- Skills, agents, commands and tasks named in the details of a part are links.
+
+### Changed
+
+- The Plan page is a tree: open a phase to see its tasks, and a task to see what it waits for. Group it
+  by phase, status, owner or priority, and read a task beside the list.
+- Edit the steps of a command in one list: Enter adds the next step, drag a step to move it, and undo
+  takes back everything.
+- Buttons have colours: red deletes, amber turns off, green turns on. The description of an agent is
+  shown in full while you edit it.
+- The graph shows every line when it opens. The eye button hides them.
+- Markdown is easier to read, with clear headings, tables and code.
+- The figures in the documentation are drawn again in one style, in English and Japanese.
+
+### Fixed
+
+- Making the window larger or smaller draws each page once. The graph no longer jumps through two other
+  pictures first.
+- Tasks that stood below a comment in the plan were missing.
+- The question before you remove a model or a tool fits its box.
+
 ## v2.1.0
 
 Harness View opens several projects at once, compares them, and hands what it finds to your AI agent

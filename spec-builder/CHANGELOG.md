@@ -6,6 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 This skill is released together with `harness-bootstrap` under one repo version - see
 [`docs/RELEASING.md`](../docs/RELEASING.md).
 
+## [2.2.0] - 2026-12-24
+
+### Fixed
+
+- **`spec-check.py` reads a task id with a letter, such as `TASK-048b`** (#118). It took it for `TASK-048`.
+
+### Changed
+
+- The diagrams of `reference/ba-standards.md` have the colours of the other documents (#121).
+
 ## [2.1.0] - 2026-12-23
 
 No change to the skill. The version moves with the Harness View release.

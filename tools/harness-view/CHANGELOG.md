@@ -7,6 +7,55 @@ This tool is versioned and released together with the two skills under one repo 
 [`docs/RELEASING.md`](../../docs/RELEASING.md). Its `Cargo.toml` version is gate-enforced against
 that number, so the binary can never report a version the release does not carry.
 
+## [2.2.0] - 2026-12-24
+
+Preview themes and a status bar, the plan as a linked tree, a step editor to write in, and one drawing
+for a change of the window's size.
+
+### Added
+
+- **Ten preview themes** (#117, ADR 0017): Light+, Dark+, GitHub Light and Dark, Solarized Light and Dark,
+  Monokai, Dracula, Nord and One Dark, one kept for the light look and one for the dark. The picker, in the
+  status bar and in Settings, shows a theme while you point at it; Esc puts the old one back. They colour
+  file previews, Markdown code, the plan and every diff.
+- **Code previews** with line numbers, a switch for long lines, selection beyond the screen, and "Format"
+  for JSON (#117).
+- **A status bar** (#117): time of the scan, score and findings, nodes and links, a running operation,
+  activity; theme, language, look and version on the right. It drops whole items when it is narrow.
+- **A sentence for each of Claude Code's 44 shipped tools** (#119), on hover and with the keyboard, in
+  English and Japanese, and clearer groups of tools. An MCP tool names its server.
+- **Links in the facts of a node** (#118): skills, agents, commands, tasks and files that the graph knows,
+  with the menu of the node. A skill that is not found says so.
+
+### Changed
+
+- **Plan is a tree** (#118, ADR 0018) of phases, tasks, what a task waits for and what needs it. Group by
+  phase, status, owner, priority or not at all; the headings sort inside a group. The preview has the
+  task's facts and file with links and a way back. What is open is kept per folder.
+- **Edit steps is a list you write in** (#120, ADR 0019). Enter starts or splits a step, Shift+Enter adds a
+  line, Backspace joins. Drag by the dots or press Alt+Up and Alt+Down, also into another list by drag or
+  menu. Undo covers everything. A save writes only the lines you changed, and prose between steps stays.
+  When the file changed on disk you keep your steps or load the new file.
+- **Every line of the graph is drawn** when a folder opens (#116). A choice you saved is kept. With the
+  software renderer a graph of more than 150 links still opens without them.
+- **Colours for buttons and menus** (#119, ADR 0014): red deletes, amber turns off or stops, green turns on.
+- **The description of an agent** is shown whole and grows with its text (#119).
+- **"Agent" instead of "seat"** in the window, in `assess`, `rubric` and the copied prompt (#119).
+- **Markdown previews** have a clear rhythm of headings, tables that share the width of their pane, and the
+  front matter as a table (#117, #118). The Slint badge on About is small (#119).
+
+### Fixed
+
+- **A change of the window's size draws a page once** (#116, ADR 0016). The graph went through two or three
+  different pictures, and a page with a scroll bar was drawn for a quarter of a second.
+- **Tasks below an HTML comment in the plan's index were lost** (#118), and rows of other tables were taken
+  for tasks. Cycles and missing dependencies are marked. An id such as `TASK-048b` is a task of its own.
+- **Inline code with a hyphen** stood in two boxes (#117).
+- **The question before a model or tool is removed** ran out of its box (#119).
+- **Tab stays inside an open dialog** (#120). From its last button it went on to the navigation behind it.
+- **A Markdown table was cut off at the edge of its pane** (#118). Its columns share the width, and one that
+  still does not fit moves by its own bar or by Shift and the wheel.
+
 ## [2.1.0] - 2026-12-23
 
 Several folders in one window, a comparison of two of them, a prompt that has an AI agent fix the
