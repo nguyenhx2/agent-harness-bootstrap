@@ -97,8 +97,8 @@ export component InfoBar inherits Rectangle {
     in property <string> action-text;
     in property <bool> closable;
     in property <bool> stacked: WindowSize.width < Theme.narrow-below;
-    // The action deletes something: red text.
-    in property <bool> danger-action;
+    // The tone of the action (Theme.tone-color).
+    in property <string> action-tone;
     // Seconds until the bar closes by itself, shown as a ring round the close button; 0: it stays.
     in property <int> timeout;
     callback action;
@@ -185,7 +185,7 @@ export component InfoBar inherits Rectangle {
                 if action-text != "": Btn {
                     cross-axis-self-alignment: center;
                     text: action-text;
-                    danger: root.danger-action;
+                    tone: root.action-tone;
                     clicked => {
                         root.action();
                     }
@@ -247,7 +247,7 @@ export component InfoBar inherits Rectangle {
                     alignment: start;
                     Btn {
                         text: action-text;
-                        danger: root.danger-action;
+                        tone: root.action-tone;
                         clicked => {
                             root.action();
                         }

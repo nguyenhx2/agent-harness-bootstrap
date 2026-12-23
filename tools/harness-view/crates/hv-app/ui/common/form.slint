@@ -129,3 +129,104 @@ export component CodeBlock inherits Rectangle {
         }
     }
 }
+
+// A text of more than one line. It is as tall as its text and never scrolls by itself, so there is
+// one thing to scroll: the page or the dialog it stands in. A text taller than `most` starts folded,
+// with a button for the rest; working in it unfolds it. `caret` says where in the window the caret
+// is while typing, for what scrolls to follow (DialogBody.reveal).
+export component TextArea inherits VerticalLayout {
+    in-out property <string> text <=> input.text;
+    in property <string> label;
+    // Lines wrap, and Enter does not start a new one.
+    in property <bool> one-line;
+    // The width it has. Its height comes from it, so the layout cannot be asked for it.
+    in property <length> room;
+    in property <length> least: 3 * line + 2 * pad;
+    in property <length> most: 100000px;
+    callback edited(string);
+    callback caret(length, length);
+
+    property <length> line: 20px;
+    property <length> pad: 9px;
+    property <length> full: max(least, input.preferred-height + 2 * pad);
+    property <bool> long: full > most;
+    property <bool> open;
+    forward-focus: input;
+    alignment: start;
+    spacing: Theme.space-1;
+
+    box := Rectangle {
+        height: root.long && !root.open ? root.most : root.full;
+        border-radius: Theme.radius-control;
+        border-width: 1px;
+        border-color: Theme.control-border;
+        background: Palette.control-background;
+        clip: true;
+        accessible-role: text-input;
+        accessible-label: root.label;
+        accessible-value: input.text;
+        accessible-action-set-value(v) => {
+            input.text = v;
+            root.edited(v);
+        }
+        ContextMenuArea {
+            Menu {
+                MenuItem { title: @tr("Undo"); activated => { input.undo(); } }
+                MenuItem { title: @tr("Redo"); activated => { input.redo(); } }
+                MenuSeparator { }
+                MenuItem { title: @tr("Cut"); enabled: input.has-selection; activated => { input.cut(); } }
+                MenuItem { title: @tr("Copy"); enabled: input.has-selection; activated => { input.copy(); } }
+                MenuItem { title: @tr("Paste"); activated => { input.paste(); } }
+                MenuItem { title: @tr("Select all"); enabled: input.text != ""; activated => { input.select-all(); } }
+            }
+            // Under the text there is still the field.
+            TouchArea {
+                mouse-cursor: MouseCursor.text;
+                clicked => { input.focus(); }
+            }
+            input := TextInput {
+                x: Theme.space-3;
+                y: root.pad;
+                width: root.room - 2 * Theme.space-3;
+                height: self.preferred-height;
+                single-line: false;
+                wrap: word-wrap;
+                font-size: Theme.text-body;
+                color: Palette.foreground;
+                selection-background-color: Palette.selection-background;
+                selection-foreground-color: Palette.selection-foreground;
+                accessible-role: none;
+                key-pressed(e) => {
+                    if (e.text == "\n" && root.one-line) { return accept; }
+                    reject
+                }
+                edited => { root.edited(self.text); }
+                changed has-focus => {
+                    if (self.has-focus) {
+                        root.open = true;
+                    }
+                }
+                cursor-position-changed(at) => {
+                    if (self.has-focus) {
+                        root.caret(self.absolute-position.y + at.y, root.line);
+                    }
+                }
+            }
+        }
+        // The line under a field that has the focus, as the std fields draw it.
+        if input.has-focus: Rectangle {
+            x: Theme.radius-control;
+            y: parent.height - 2px;
+            width: parent.width - 2 * Theme.radius-control;
+            height: 2px;
+            background: Palette.accent-background;
+        }
+    }
+    if root.long: HorizontalLayout {
+        alignment: start;
+        Disclosure {
+            text: root.open ? @tr("Show less") : @tr("Show all of the text");
+            open <=> root.open;
+        }
+    }
+}

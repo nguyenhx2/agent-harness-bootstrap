@@ -98,8 +98,9 @@ fn apply_language(ui: &AppWindow, used: &str) {
 }
 
 pub fn run(path: Option<PathBuf>) -> Result<(), slint::PlatformError> {
-    let config = Config::load();
+    let mut config = Config::load();
     let dev = dev::read();
+    dev::preview(&mut config);
     let used = i18n::set_language(dev.lang.as_deref().unwrap_or(&config.language));
     select_renderer(&config, &dev);
     #[cfg(debug_assertions)]
@@ -112,6 +113,7 @@ pub fn run(path: Option<PathBuf>) -> Result<(), slint::PlatformError> {
     sharp_window_icon(&ui);
     apply_language(&ui, used);
     ui.set_theme(s(dev.theme.as_deref().unwrap_or(&config.theme)));
+    crate::code::start(&ui, &config);
     // A portable copy that cannot save says so on every page, from the first frame (ADR 0010).
     ui.global::<DataFolder>().set_problem(txt(hv_core::paths::data_problem().unwrap_or_default()));
     let (w, h) = dev.size.or(config.window.map(|g| (g.w, g.h))).unwrap_or((1280, 800));
@@ -238,6 +240,7 @@ pub(crate) fn handle(ui: &AppWindow, out: Out) {
             apply_language(ui, used);
             ui.global::<DataFolder>().set_problem(txt(hv_core::paths::data_problem().unwrap_or_default()));
         }
+        Out::Status(v) => crate::statusbar::apply(ui, &v),
         Out::Saved(done) => crate::restart::saved(ui, done),
         Out::Prompt(p) => crate::toasts::copy_prompt(ui, *p),
         Out::Recent(list) => crate::state::with(|st| {

@@ -1,6 +1,6 @@
 # Tool logos
 
-The logos `ui/common/toollogo.slint` draws. `tool-<id>.svg` is the mark of the tool with that id in
+The logos `ui/common/toollogo.slint` draws, and Slint's badge. `tool-<id>.svg` is the mark of the tool with that id in
 `harness-bootstrap/assets/tools.json`; `logo-<id>.svg` is its full logo, where one of the sources has
 one. All were downloaded on 2026-12-23.
 
@@ -23,6 +23,8 @@ its new source, date and hash.
 | logo-copilot.svg | [Wikimedia Commons, File:GitHub Copilot (2025).svg](https://commons.wikimedia.org/wiki/File:GitHub_Copilot_(2025).svg), revision 1114764866 | Public domain (PD-textlogo), marked "trademarked" | GitHub Copilot, GitHub, Inc. | 99a5a70dd13bf74e127a09b3284c666603a010d50abaf3424f2b745f87a5e81f |
 | tool-gemini-cli.svg | [gilbarbara/logos@875d71c](https://github.com/gilbarbara/logos/blob/875d71c5a8e4aa90a33f8b3ea15b8945de9cc183/logos/google-gemini-icon.svg) (the Gemini mark; Gemini CLI has no logo of its own there) | CC0-1.0 | Gemini, Google LLC | a7a4032753f2364288c86d0fb96b74861b341540adcac7d8b8ad33566cef40d7 |
 | tool-devin.svg | [gilbarbara/logos@875d71c](https://github.com/gilbarbara/logos/blob/875d71c5a8e4aa90a33f8b3ea15b8945de9cc183/logos/devin.svg) | CC0-1.0 | Devin, its owner | ef2b91907e7508b46361c4eb8610193bb9392712b903ea2638126ec56c77262b |
+| MadeWithSlint-logo-dark.svg | [slint-ui/slint, crate i-slint-compiler 1.19.1](https://github.com/slint-ui/slint/blob/v1.19.1/internal/compiler/widgets/common/MadeWithSlint-logo-dark.svg) (the badge on About in the light theme: its plate is white) | CC-BY-ND-4.0 | Slint, SixtyFPS GmbH | a994c8ce0e21d008fdd5a6f23b45b5c13a2208ce5c4a8a8e8fd09c0d0cb6175b |
+| MadeWithSlint-logo-light.svg | [slint-ui/slint, crate i-slint-compiler 1.19.1](https://github.com/slint-ui/slint/blob/v1.19.1/internal/compiler/widgets/common/MadeWithSlint-logo-light.svg) (the same in the dark theme: its plate is dark) | CC-BY-ND-4.0 | Slint, SixtyFPS GmbH | 304c2c215c30ea0ffab092de14c622d3ead3ae2c77ec89f57b67c2e836bd30f5 |
 
 gilbarbara/logos is CC0-1.0 for the drawings; its licence keeps trademark rights with their owners
 (clause 4a) and its README says the logos are the property of their respective owners.

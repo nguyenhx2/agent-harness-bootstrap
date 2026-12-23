@@ -16,6 +16,11 @@ count must match exactly. One more fails, and one fewer fails too, with the new
 number to write down, so the list can only shrink. A file that is not listed has
 no allowance.
 
+It also holds every button to the rule of tones (ADR 0014, point 12): one whose
+words begin with Delete, Remove or Discard has `tone: "remove"`, one that says
+Disable, Turn off or Stop has "off", one that says Enable or Put back has "on".
+A tone that is an expression passes when the word is in it.
+
     python scripts/check_ui_tokens.py [--self-test]
 
 Exit 0 = every size comes from the theme or is listed, 1 = something is not.
@@ -102,8 +107,63 @@ def check(files: dict[str, str], allowed: dict[tuple[str, str], int]) -> list[st
     return problems
 
 
+TONES = {
+    "remove": ("Delete", "Remove", "Discard"),
+    "off": ("Disable", "Turn off", "Stop", "Never for"),
+    "on": ("Enable", "Put back"),
+}
+# Words that start alike and do something else.
+NOT_A_TONE = {"Stop comparing"}
+BUTTON = re.compile(r"\b(Btn|ActBtn|RowAction)\s*\{")
+
+
+def block(text: str, start: int) -> str:
+    """The body of the element whose `{` is just before `start`."""
+    depth, quoted, i = 1, False, start
+    while i < len(text) and depth:
+        c = text[i]
+        if c == "\\" and quoted:
+            i += 1
+        elif c == '"':
+            quoted = not quoted
+        elif not quoted:
+            depth += (c == "{") - (c == "}")
+        i += 1
+    return text[start:i]
+
+
+def untoned(text: str) -> list[tuple[int, str, str]]:
+    """(line, words, the tone it needs) of every button that lacks its tone."""
+    text = re.sub(r"//[^\n]*", "", text)
+    found = []
+    for m in BUTTON.finditer(text):
+        body = block(text, m.end())
+        says = re.search(r"(?:^|[\s;{])(?:text|label):([^;]*);", body)
+        if not says:
+            continue
+        tone = re.search(r"(?:^|[\s;{])tone:([^;]*);", body)
+        for words in re.findall(r'"((?:[^"\\]|\\.)*)"', says.group(1)):
+            for need, starts in TONES.items():
+                if words in NOT_A_TONE or not re.match(rf"(?:{'|'.join(starts)})\b", words):
+                    continue
+                act = {"off": "switch-off", "on": "switch-on"}.get(need)
+                if not tone or not (f'"{need}"' in tone.group(1) or act and f'"{act}"' in tone.group(1)):
+                    found.append((text.count("\n", 0, m.start()) + 1, words, need))
+    return found
+
+
 def self_test() -> list[str]:
     bad = []
+    for words, need in (("Delete them for good...", "remove"), ("Turn off", "off"), ("Put back", "on")):
+        bare = 'Btn { text: @tr("%s"); }' % words
+        if [n for _, _, n in untoned(bare)] != [need]:
+            bad.append(f"a button that says {words} without a tone passes")
+        if untoned('Btn { tone: "%s"; text: @tr("%s"); clicked => { x(); } }' % (need, words)):
+            bad.append(f"a button that says {words} with its tone is reported")
+        if not untoned('Btn { tone: "wrong"; text: @tr("%s"); }' % words):
+            bad.append(f"a button that says {words} with another tone passes")
+    if untoned('Btn { text: @tr("Save"); } ActBtn { text: @tr("Stop comparing"); }'):
+        bad.append("a neutral button is reported")
     planted = {
         "a font size": ("Text { font-size: 13px; }", "font-size"),
         "a font size in a choice": ("Text { font-size: small ? 11px : Theme.text-body; }", "font-size"),
@@ -150,6 +210,11 @@ def main() -> int:
     outside = [n for n in files if not n.startswith("common/")]
     if len(outside) < 20:
         print(f"check_ui_tokens: only {len(outside)} screens under {UI}; the folder moved?")
+        return 1
+    toneless = [f"{n}:{line}: \"{words}\" needs tone: \"{need}\"" for n, text in files.items() for line, words, need in untoned(text)]
+    if toneless:
+        print("check_ui_tokens: buttons without the tone of what they do (ADR 0014, point 12):")
+        print("\n".join(f"  {t}" for t in toneless))
         return 1
     problems = check(files, ALLOWED)
     if problems:

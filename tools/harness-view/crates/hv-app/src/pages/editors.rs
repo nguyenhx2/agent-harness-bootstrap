@@ -13,16 +13,18 @@ use crate::convert::{s, txt};
 use crate::state::{Rows, UiState};
 use crate::table::{self, Table};
 use crate::worker::Cmd;
-use crate::{AppWindow, ConfirmDialogState, DetailState, Dialogs, CheckGroup, ChoiceItem, DiffRow, EditorState, StepItem};
+use crate::{AppWindow, ConfirmDialogState, DetailState, Dialogs, CheckGroup, ChoiceItem, EditorState, StepItem};
+use hv_core::code::{Code, Lang, Mark};
 use hv_core::i18n::{tr, trf};
-use hv_core::view::editors::{category_name, Choice, CATEGORIES, DiffKind, Msg, Open, Tier, ToggleView, View};
+use hv_core::view::actions::Act;
+use hv_core::view::editors::{category_name, Choice, CATEGORIES, Msg, Open, Tier, ToggleView, View};
 use hv_core::view::Msg as PageMsg;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
+use std::sync::Arc;
 
 #[derive(Default)]
 struct EditorRows {
-    diff: Rows<DiffRow>,
     steps: Rows<StepItem>,
     models: Rows<ChoiceItem>,
     efforts: Rows<ChoiceItem>,
@@ -44,6 +46,8 @@ struct Shown {
 }
 
 thread_local! {
+    /// The change of the reference editor as last shown.
+    static CHANGE: RefCell<Arc<Code>> = RefCell::default();
     static ROWS: RefCell<EditorRows> = RefCell::new(EditorRows::default());
     static SHOWN: RefCell<Shown> = RefCell::new(Shown::default());
 }
@@ -66,7 +70,6 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     let g = ui.global::<EditorState>();
     ROWS.with(|r| {
         let r = r.borrow();
-        g.set_diff(r.diff.model());
         g.set_steps(r.steps.model());
         g.set_models(r.models.model());
         g.set_efforts(r.efforts.model());
@@ -200,6 +203,7 @@ fn choices(list: &[Choice]) -> Vec<ChoiceItem> {
             // The id beside a name that is not the id.
             detail: if c.label == c.value { s("") } else { txt(&c.value) },
             on: c.on,
+            tip: txt(&c.tip),
             ..ChoiceItem::default()
         })
         .collect()
@@ -219,9 +223,10 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_title(txt(&v.title));
     g.set_file(txt(&v.file));
     g.set_changed(v.changed);
-    let lines = |k: DiffKind| v.diff.iter().filter(|l| l.kind == k).count() as i32;
-    g.set_diff_added(lines(DiffKind::Added));
-    g.set_diff_removed(lines(DiffKind::Removed));
+    let lines = |k: Mark| (0..v.diff.len()).filter(|i| v.diff.mark(*i) == k).count() as i32;
+    g.set_diff(crate::code::doc(&v.diff));
+    g.set_diff_added(lines(Mark::Added));
+    g.set_diff_removed(lines(Mark::Removed));
     g.set_problem(txt(&v.problem));
     g.set_body(txt(&v.steps.body));
     g.set_suggestions(ModelRc::new(VecModel::from(v.steps.suggestions.iter().map(txt).collect::<Vec<_>>())));
@@ -254,7 +259,14 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
             .map(|t| CheckGroup { name: txt(&t.name), items: ModelRc::new(VecModel::from(choices(&t.tools))) })
             .collect::<Vec<_>>(),
     )));
-    g.set_ref_change(txt(&r.change));
+    g.set_ref_change(CHANGE.with(|c| {
+        // The same text keeps its handle, and with it what is selected in it.
+        let mut c = c.borrow_mut();
+        if c.text() != r.change {
+            *c = Arc::new(Code::new(Lang::Json, r.change.as_str()));
+        }
+        crate::code::doc(&c)
+    }));
 
     let mut steps = Vec::new();
     for grp in &v.steps.groups {
@@ -276,20 +288,6 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     }
     ROWS.with(|rows| {
         let rows = rows.borrow();
-        rows.diff.sync(
-            v.diff
-                .iter()
-                .map(|l| DiffRow {
-                    kind: match l.kind {
-                        DiffKind::Same => 0,
-                        DiffKind::Added => 1,
-                        DiffKind::Removed => 2,
-                        DiffKind::Skipped => 3,
-                    },
-                    text: txt(&l.text),
-                })
-                .collect(),
-        );
         rows.steps.sync(steps);
         rows.models.sync(choices(&seat.models).into_iter().map(|c| ChoiceItem { icon: s(&seat.vendor_icon), ..c }).collect());
         rows.efforts.sync(choices(&seat.efforts));
@@ -377,7 +375,7 @@ fn toggle(ui: &AppWindow, t: Option<&ToggleView>) {
     }
     c.set_message(txt(&if why.is_empty() { what } else { format!("{}\n\n{what}", why.join(if hv_core::i18n::current() == "ja" { "" } else { " " })) }));
     c.set_confirm_text(s(&if t.enable { tr("Enable") } else { tr("Disable") }));
-    c.set_danger(!t.enable);
+    c.set_tone(s(if t.enable { "" } else { Act::SwitchOff.tone().as_str() }));
     c.set_items_label(s(tr("Files it changes")));
     c.set_note_label(s(&if t.enable { String::new() } else { tr("Reason (kept in disabled.json)") }));
     c.set_phrase(s(if hard { &t.phrase } else { "" }));

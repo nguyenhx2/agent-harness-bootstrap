@@ -44,6 +44,8 @@ export global ToolChangeState {
     in property <string> action;
     in property <bool> ready;
     in property <bool> undoes;
+    // The main button deletes files.
+    in property <bool> deletes;
     in property <bool> can-retry;
     in property <bool> can-undo;
     // For this tool, or for every tool an earlier change added.
@@ -150,7 +152,8 @@ export component ToolChangePage inherits Rectangle {
                 clicked => { ToolChangeState.leave(); }
             }
             if root.phase == "asking" || root.phase == "writing": Btn {
-                primary: true;
+                primary: !ToolChangeState.deletes;
+                tone: ToolChangeState.deletes ? "remove" : "";
                 icon: ToolChangeState.undoes ? @image-url("../icons/arrow-path.svg") : @image-url("../icons/arrow-down-tray.svg");
                 text: ToolChangeState.action;
                 enabled: root.phase == "asking" && ToolChangeState.ready && root.typed;

@@ -30,7 +30,7 @@ pub(crate) fn backend() {
     }
 }
 
-fn window() -> (hv_core::testkit::Sandbox, AppWindow, Receiver<Mail>) {
+pub(crate) fn window() -> (hv_core::testkit::Sandbox, AppWindow, Receiver<Mail>) {
     let sb = hv_core::testkit::Sandbox::new();
     backend();
     let ui = AppWindow::new().unwrap();
@@ -42,7 +42,7 @@ fn window() -> (hv_core::testkit::Sandbox, AppWindow, Receiver<Mail>) {
     (sb, ui, rx)
 }
 
-fn tab(id: u64, name: &str) -> Tab {
+pub(crate) fn tab(id: u64, name: &str) -> Tab {
     Tab {
         id: TabId(id),
         name: name.into(),
@@ -97,13 +97,13 @@ fn editor_msgs(rx: &Receiver<Mail>) -> Vec<Msg> {
         .collect()
 }
 
-fn press(ui: &AppWindow, key: Key) {
+pub(crate) fn press(ui: &AppWindow, key: Key) {
     ui.window().dispatch_event(WindowEvent::KeyPressed { text: key.into() });
     ui.window().dispatch_event(WindowEvent::KeyReleased { text: key.into() });
 }
 
 /// Whether an element with this accessible role and label is in the window now.
-fn shown(ui: &AppWindow, role: AccessibleRole, label: &str) -> bool {
+pub(crate) fn shown(ui: &AppWindow, role: AccessibleRole, label: &str) -> bool {
     ElementHandle::find_by_accessible_label(ui, label).any(|e| e.accessible_role() == Some(role))
 }
 
@@ -148,7 +148,7 @@ fn esc_on_an_editor_asks_hv_core_and_a_draft_is_kept_until_it_is_discarded() {
     assert_eq!(ui.global::<Dialogs>().get_open(), "");
 }
 
-fn element(ui: &AppWindow, role: AccessibleRole, label: &str) -> ElementHandle {
+pub(crate) fn element(ui: &AppWindow, role: AccessibleRole, label: &str) -> ElementHandle {
     ElementHandle::find_by_accessible_label(ui, label)
         .find(|e| e.accessible_role() == Some(role))
         .unwrap_or_else(|| panic!("no {role:?} {label:?}"))
@@ -375,7 +375,7 @@ fn middle(e: &ElementHandle) -> f32 {
     e.absolute_position().y + e.size().height / 2.0
 }
 
-fn labelled(ui: &AppWindow, role: AccessibleRole, label: &str) -> ElementHandle {
+pub(crate) fn labelled(ui: &AppWindow, role: AccessibleRole, label: &str) -> ElementHandle {
     ElementHandle::find_by_accessible_label(ui, label).find(|e| e.accessible_role() == Some(role)).unwrap_or_else(|| panic!("no {role:?} {label}"))
 }
 
@@ -600,6 +600,95 @@ fn message_bars_and_scroll_thumbs_can_be_read_in_both_themes() {
             assert!(contrast(over(t.get_scroll_thumb(), ground), over(ground, ground)) >= 3.0, "the dark scroll thumb");
         }
     }
+}
+
+/// The words of a toned button, on every ground it stands on, at rest, under the pointer and pressed.
+#[test]
+fn the_tone_of_a_button_can_be_read_in_both_themes() {
+    let (_sb, ui, _rx) = window();
+    for theme in ["dark", "light"] {
+        ui.set_theme(theme.into());
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+        let t = ui.global::<crate::Theme>();
+        assert_eq!(t.get_dark(), theme == "dark", "the theme did not change");
+        let neutral = t.invoke_tone_color("".into());
+        let page = if theme == "dark" { slint::Color::from_rgb_u8(0x1c, 0x1c, 0x1c) } else { slint::Color::from_rgb_u8(0xfa, 0xfa, 0xfa) };
+        for tone in ["remove", "off", "on"] {
+            let ink = t.invoke_tone_color(tone.into());
+            assert_ne!(ink, neutral, "{tone} has no colour");
+            for (ground, g) in [
+                ("page", page),
+                ("pane", t.get_pane()),
+                ("dialog", t.get_surface()),
+                ("menu", t.get_flyout()),
+                ("caution bar", t.get_info_caution_bg()),
+                ("critical bar", t.get_info_critical_bg()),
+                ("success bar", t.get_info_success_bg()),
+            ] {
+                let mut fills = vec![("a button", t.get_control_fill()), ("under the pointer", t.get_control_hover()), ("pressed", t.get_control_pressed())];
+                if ground == "menu" {
+                    fills = vec![("a row", g), ("the row", t.get_selected_fill()), ("pressed", t.get_subtle_pressed())];
+                }
+                for (state, fill) in fills {
+                    let [r, gr, b] = over(fill, g);
+                    let under = slint::Color::from_rgb_f32(r, gr, b);
+                    let c = contrast(over(ink, under), over(under, under));
+                    assert!(c >= 4.5, "{theme} {tone} on the {ground}, {state}: {c:.2}");
+                }
+            }
+        }
+    }
+}
+
+/// A field shows a description whole, and its dialog is the one thing that scrolls.
+#[test]
+fn a_description_is_shown_whole_and_grows_with_its_text() {
+    let (_sb, ui, _rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 1800.0));
+    let mut v = editors_preset("roster");
+    let height = |ui: &AppWindow| {
+        pass(50);
+        labelled(ui, AccessibleRole::TextInput, "Description").size().height
+    };
+    let line = |n: usize| (0..n).map(|i| format!("Line {i} of a description.")).collect::<Vec<_>>().join("\n");
+    v.roster.description = line(1);
+    apply(&ui, v.clone());
+    let one = height(&ui);
+    ui.global::<EditorState>().set_description(line(8).into());
+    let eight = height(&ui);
+    assert!(eight > one + 40.0, "8 lines got {eight}, one got {one}");
+    assert!(!shown(&ui, AccessibleRole::Button, "Show all of the text"), "8 lines are folded");
+    ui.global::<EditorState>().set_description(line(60).into());
+    assert!(height(&ui) <= 0.4 * 1800.0 + 1.0, "60 lines push the tools out of sight");
+    labelled(&ui, AccessibleRole::Button, "Show all of the text").invoke_accessible_default_action();
+    assert!(height(&ui) > 60.0 * 15.0, "the rest does not show");
+}
+
+/// The tooltip comes with the pointer and with the keyboard's focus.
+#[test]
+fn a_tool_says_what_it_does_under_the_pointer_and_with_the_keyboard() {
+    let (_sb, ui, _rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 1400.0));
+    apply(&ui, editors_preset("roster"));
+    pass(50);
+    let tip = || ui.global::<crate::TipHost>();
+    let bash = labelled(&ui, AccessibleRole::Checkbox, "Bash");
+    let at = slint::LogicalPosition::new(bash.absolute_position().x + 30.0, middle(&bash));
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position: at });
+    pass(700);
+    assert!(tip().get_shown(), "no tooltip under the pointer");
+    assert_eq!(tip().get_text(), "Runs shell commands in your environment.");
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position: slint::LogicalPosition::new(2.0, 2.0) });
+    pass(50);
+    assert!(!tip().get_shown(), "the tooltip stays");
+    for _ in 0..40 {
+        press(&ui, Key::Tab);
+        pass(700);
+        if tip().get_shown() && tip().get_text() == "Reads the contents of files." {
+            return;
+        }
+    }
+    panic!("the keyboard never got the tooltip of Read");
 }
 
 fn harness_msgs(rx: &Receiver<Mail>) -> Vec<hv_core::view::harness::Msg> {
@@ -1172,16 +1261,16 @@ fn a_comparison_is_narrowed_opened_and_followed_through_hv_core() {
     assert_eq!((mail.tab, ui.global::<crate::Nav>().get_page()), (Some(TabId(2)), PageId::Compare.index()));
 }
 
-fn show_preset(ui: &AppWindow, page: &str, state: &str) {
+pub(crate) fn show_preset(ui: &AppWindow, page: &str, state: &str) {
     crate::state::with(|st| assert!(crate::dev::apply_preset(ui, st, page, state), "no preset {page}:{state}"));
     pass(20);
 }
 
-fn pass(ms: u64) {
+pub(crate) fn pass(ms: u64) {
     i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(ms));
 }
 
-fn key(ui: &AppWindow, text: &str) {
+pub(crate) fn key(ui: &AppWindow, text: &str) {
     ui.window().dispatch_event(WindowEvent::KeyPressed { text: text.into() });
     ui.window().dispatch_event(WindowEvent::KeyReleased { text: text.into() });
 }
@@ -1273,7 +1362,7 @@ fn the_toast_says_how_much_was_copied_and_offers_the_prompt_when_it_was_not() {
         (e.size().height, e.absolute_position().y + e.size().height, ui.window().size().to_logical(ui.window().scale_factor()).height)
     };
     let (high, bottom, window) = shape();
-    assert!(high > 60.0 && high < 200.0 && bottom <= window && bottom > window - 40.0, "{high} px high, down to {bottom} of {window}");
+    assert!(high > 60.0 && high < 200.0 && bottom <= window - 26.0 && bottom > window - 66.0, "{high} px high, down to {bottom} of {window}");
     // The limit left some out: it says so, and stays until it is dismissed.
     let t = say(9, 12);
     assert!(t.len() == 1 && t[0].severity == "caution" && t[0].title.contains("9 of 12") && t[0].message.contains("32,000"), "{t:?}");
@@ -1488,7 +1577,7 @@ fn a_line_of_a_table_has_the_menu_of_what_it_shows() {
 }
 
 /// Press and release a mouse button in the middle of `e`.
-fn click(ui: &AppWindow, e: &ElementHandle, button: slint::platform::PointerEventButton) {
+pub(crate) fn click(ui: &AppWindow, e: &ElementHandle, button: slint::platform::PointerEventButton) {
     let (p, s) = (e.absolute_position(), e.size());
     let position = slint::LogicalPosition::new(p.x + s.width / 2.0, p.y + s.height / 2.0);
     ui.window().dispatch_event(WindowEvent::PointerMoved { position });
@@ -1497,7 +1586,7 @@ fn click(ui: &AppWindow, e: &ElementHandle, button: slint::platform::PointerEven
 }
 
 /// A key with Ctrl, and Shift.
-fn chord(ui: &AppWindow, key: &str, shift: bool) {
+pub(crate) fn chord(ui: &AppWindow, key: &str, shift: bool) {
     let held = |k: Key, down: bool| {
         let text = k.into();
         ui.window().dispatch_event(if down { WindowEvent::KeyPressed { text } } else { WindowEvent::KeyReleased { text } });
@@ -1518,7 +1607,7 @@ fn wait() {
     i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(50));
 }
 
-fn strip(ui: &AppWindow, tabs: Vec<Tab>, active: u64) {
+pub(crate) fn strip(ui: &AppWindow, tabs: Vec<Tab>, active: u64) {
     crate::app::handle(ui, Out::Tabs { tabs, active: Some(TabId(active)) });
     wait();
 }
@@ -1877,7 +1966,7 @@ fn restarting_loses_nothing_and_a_program_that_does_not_start_keeps_the_window()
 fn a_page_title_stands_at_the_same_place_on_every_page() {
     let (_sb, ui, _rx) = window();
     for w in [480.0, 1024.0, 1700.0] {
-        ui.window().set_size(slint::LogicalSize::new(w, 900.0));
+        ui.window().set_size(slint::LogicalSize::new(w, 1100.0));
         let mut at = Vec::new();
         for (page, title) in [("harness", "Harness"), ("maps", "Maps"), ("operations", "Operations"), ("skills", "Skills"), ("settings", "Settings"), ("about", "About"), ("compare", "Compare"), ("tools", "Tools")] {
             crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, page, "normal")));

@@ -10,6 +10,7 @@ use crate::worker::Cmd;
 use crate::table::{self, Table};
 use crate::{AppWindow, ConfirmDialogState, Dialogs, KeptCopy, PlanCopy, RivalCopy, SettingsSkillsState, SkillConflict, SkillRow, SkillsState};
 use hv_core::i18n::tr;
+use hv_core::view::actions::Tone;
 use hv_core::view::skills::{Msg, Phase, Row, Status, View};
 use hv_core::view::Msg as PageMsg;
 use hv_core::view::tabs::TabId;
@@ -214,7 +215,7 @@ fn ask_to_empty(ui: &AppWindow) {
     c.set_items_label(s(tr("Where they came from")));
     c.set_items(ModelRc::new(VecModel::from(kept.iter().map(|k| k.path.clone()).collect::<Vec<_>>())));
     c.set_confirm_text(s(tr("Delete for good")));
-    c.set_danger(true);
+    c.set_tone(s(Tone::Remove.as_str()));
     ui.global::<Dialogs>().set_open(s("confirm"));
 }
 

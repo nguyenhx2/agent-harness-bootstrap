@@ -180,6 +180,14 @@ window, and a menu at the top in a window under 640 px.
 The tables of these pages can be searched, sorted, filtered and grouped, and show 50
 rows at a time.
 
+### The status bar
+
+The bar at the lower edge of every page says what is true for the open folder: an operation that runs,
+when the folder was read, the score and the number of findings, nodes and links, and whether activity
+is on. On the right are the preview theme, the language, the look, and the version or an update that
+waits. A click opens the page behind the item; a click on the time reads the folder again. A narrow
+window leaves out whole items, the less important ones first.
+
 ### Menus and shortcuts
 
 A right click, the Menu key or Shift+F10 opens a menu on a tab, a node, a file, a
@@ -438,8 +446,8 @@ Every finding is action-oriented. It names:
 - the **evidence**: `file:line` - the key's own line, or the closing `---` where a
   missing key belongs
 - **why** it matters, and the concrete **fix**: a command or an exact edit
-- the **place**: "Show in the harness" selects the node in the graph, also when its type was hidden. A seat's model,
-  effort and tools can be changed there in the seat editor, which shows the change
+- the **place**: "Show in the harness" selects the node in the graph, also when its type was hidden. An agent's model,
+  effort and tools can be changed there in the agent editor, which shows the change
   before you save it. With `--json`, a fix that editor would accept is also in the finding's `action`.
 
 ```
@@ -597,6 +605,16 @@ deliberately narrow:
 - the body is capped at 256 KB and truncated with a visible marker
 - it is shown as text or as styled Markdown, never as markup that could run
 
+JSON, YAML, TOML, shell, PowerShell, Python, JavaScript, TypeScript, Rust, HTML, CSS and Markdown are
+shown in colours, with line numbers. Drag, Shift and a click, a double click or Ctrl+A select, and
+Ctrl+C copies the text as the file has it, without the numbers. **Format** prints a JSON file with one
+entry on each line; the file itself stays as it is.
+
+The colours come from one of ten themes known from VS Code. Click the theme in the status bar, or open
+**Settings**: moving through the list shows each theme on the page at once, Enter keeps it and Esc puts
+the old one back. The light and the dark look of the window each keep a theme of their own. Line numbers
+and the wrapping of long lines are switched in the same list.
+
 ## Editing command steps
 
 Select a command and choose **Edit steps**. The dialog lists its numbered steps, one row each:
@@ -648,7 +666,7 @@ one is a toggle's job. Refusals come back as plain text the app shows verbatim.
 
 ## Editing the roster
 
-Select an agent and choose **Edit seat**. The dialog is one column of labelled fields: a **Model**
+Select an agent and choose **Edit agent**. The dialog is one column of labelled fields: a **Model**
 list with a search, **Effort** as a row of choices (only for a vendor that has effort levels),
 **Description**, and **Tools** as a list with a search, groups, a count and **Selected only**.
 
@@ -663,9 +681,9 @@ drive letter and a URL all fail a character check before a path exists.
 
 ### Models and tools
 
-**Edit models and tools**, in the seat editor, opens the catalogue behind those lists: four vendors
-(Claude Code, OpenAI Codex, Gemini CLI, Z.AI GLM) with their models and tools. The seat's unsaved
-draft is kept, and **Back to the seat** returns to it with the changed list to choose from.
+**Edit models and tools**, in the agent editor, opens the catalogue behind those lists: four vendors
+(Claude Code, OpenAI Codex, Gemini CLI, Z.AI GLM) with their models and tools. The agent's unsaved
+draft is kept, and **Back to the agent** returns to it with the changed list to choose from.
 
 Choose a **vendor**, and **Models** or **Tools**. The list stands on the left and the form of the chosen
 entry beside it, or under it in a narrow window. **New model** or **New tool** starts an empty form, and
@@ -729,7 +747,9 @@ once. A save is refused when the file changed on disk since the editor opened it
 Files opened in the detail pane and the Plan page are rendered with Slint's
 Markdown styling (`StyledText::from_markdown`); no third-party renderer or
 sanitiser is bundled, and nothing is parsed as HTML. In the detail pane, **Raw** and
-**Rendered** switch between the text as it is and the formatted view.
+**Rendered** switch between the text as it is and the formatted view. The head of a file (its front
+matter) is a table with lists as chips, code blocks have the colours of the preview theme, and an HTML
+comment is one quiet line.
 
 ## Development
 

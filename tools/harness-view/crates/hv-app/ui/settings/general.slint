@@ -4,6 +4,8 @@ import { Theme } from "../common/theme.slint";
 import { SettingsCard, SectionTitle } from "../common/card.slint";
 import { FitComboBox } from "../common/combo.slint";
 import { InfoBar } from "../common/infobar.slint";
+import { Btn } from "../common/button.slint";
+import { Code } from "../parts/code.slint";
 import { WindowSize } from "../globals.slint";
 
 export global SettingsGeneralState {
@@ -58,6 +60,27 @@ export component SettingsGeneralSection inherits VerticalLayout {
             current-index: SettingsGeneralState.theme;
             selected => {
                 SettingsGeneralState.set-theme(self.current-index);
+            }
+        }
+    }
+    SettingsCard {
+        stacked: root.stack;
+        icon: @image-url("../icons/code-bracket.svg");
+        header: @tr("Preview theme");
+        description: @tr("The colours of previewed files, one choice for each look of the window. Line numbers and wrapping are in the same list.");
+        HorizontalLayout {
+            spacing: Theme.space-2;
+            Btn {
+                icon: @image-url("../icons/sun.svg");
+                text: Code.light-name;
+                tip: @tr("For the light look");
+                clicked => { Code.pick(false); }
+            }
+            Btn {
+                icon: @image-url("../icons/moon.svg");
+                text: Code.dark-name;
+                tip: @tr("For the dark look");
+                clicked => { Code.pick(true); }
             }
         }
     }

@@ -225,6 +225,9 @@ export component DataTable inherits Rectangle {
     in-out property <int> selected: -1;
     in property <bool> pickable;
     in property <bool> opens;
+    // The column whose text is the tooltip of the name, and of the line the keys are on; -1: none.
+    // For a sentence that says what the name is, and that a narrow table does not show.
+    in property <int> tells: -1;
     // The key of the line that is open beside the table; the arrows open the next one then.
     in property <string> open-key;
     in property <string> action;
@@ -597,6 +600,13 @@ export component DataTable inherits Rectangle {
                     label: root.action + ": " + (l.spoken != "" ? l.spoken : l.cells[0]);
                     clicked => { root.act(l.key, l.group); }
                 }
+                if root.tells >= 0 && !l.group: TipTrigger {
+                    tip: l.cells[root.tells];
+                    hovered: keys.has-focus && InputMode.keyboard && i == root.selected;
+                    ax: line.absolute-position.x + Theme.space-3;
+                    ay: line.absolute-position.y;
+                    ah: line.height;
+                }
                 if !l.group: Rectangle {
                     for c[n] in root.columns: Rectangle {
                         visible: !root.hidden(n);
@@ -667,6 +677,7 @@ export component DataTable inherits Rectangle {
                         TipTrigger {
                             tip: !touch.has-hover || touch.mouse-x < parent.x || touch.mouse-x > parent.x + parent.width || touch.mouse-y < parent.y || touch.mouse-y > parent.y + parent.height ? ""
                                 : c.mark == "board" && l.note != "" ? cell.text + " \u{b7} " + l.note
+                                : n == 0 && root.tells >= 0 ? (parent.cut ? cell.text + " \u{b7} " : "") + l.cells[root.tells]
                                 : n == 0 && root.grouped && !root.opens ? l.shown : parent.cut ? cell.text : "";
                             hovered: self.tip != "";
                             ax: parent.absolute-position.x;
