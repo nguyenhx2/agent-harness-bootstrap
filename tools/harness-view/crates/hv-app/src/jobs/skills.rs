@@ -80,7 +80,8 @@ struct Runner {
 }
 
 /// The published files of a version of a skill, or why there are none.
-type Published = Box<dyn Fn(&str, &str) -> Result<BTreeMap<String, Vec<u8>>, String> + Send>;
+type Published = Box<dyn Fn(&str, &str) -> Fetched + Send>;
+type Fetched = Result<BTreeMap<String, Vec<u8>>, String>;
 
 fn from_its_release() -> Published {
     let fetch = HttpFetch::new();
@@ -192,7 +193,7 @@ impl Runner {
         self.post(Msg::Busy(tr("Comparing the copies with their published versions...")));
         let found = skills::detect(&self.homes, root.as_deref());
         let competing: BTreeSet<PathBuf> = copies::conflicts(&found.seen).into_iter().flat_map(|c| c.copies).collect();
-        let mut published: BTreeMap<(String, String), Result<BTreeMap<String, Vec<u8>>, String>> = BTreeMap::new();
+        let mut published: BTreeMap<(String, String), Fetched> = BTreeMap::new();
         let mut own: BTreeMap<PathBuf, Own> = BTreeMap::new();
         for i in found.installs.iter().filter(|i| competing.contains(&i.path) && i.scope != Scope::Plugin && i.read_only.is_none()) {
             // The files first: what is written from here on is a change since the user looked.

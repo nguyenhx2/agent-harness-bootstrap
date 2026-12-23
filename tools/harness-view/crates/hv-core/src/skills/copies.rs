@@ -196,12 +196,15 @@ fn readers_of(homes: &Homes, root: Option<&Path>, parent: &Path) -> Vec<(Tool, L
     out
 }
 
+/// One install: the id, the scope, the folder, and the project it is for.
+type Recorded = (String, String, PathBuf, Option<PathBuf>);
+
 /// Claude Code's records of its plugins. Its page: "`installed_plugins.json` records each install
 /// with its `scope`, `installPath`, and `version`" and "Plugins load at session start from
 /// `installed_plugins.json` and the cache". A version in the cache that no install names is an old one
 /// it has not deleted yet.
 struct Records {
-    installs: Option<Vec<(String, String, PathBuf, Option<PathBuf>)>>,
+    installs: Option<Vec<Recorded>>,
     /// What the settings files say of a plugin, on or off. One that none names is on by the page
     /// ("Defaults to `true`") and was off when it was tried, so nothing is claimed of it.
     on: BTreeMap<String, bool>,
