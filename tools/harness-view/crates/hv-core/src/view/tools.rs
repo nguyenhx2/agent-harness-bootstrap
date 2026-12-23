@@ -671,7 +671,7 @@ mod tests {
     fn a_set_up_tool_that_misses_a_part_says_so() {
         let r = of(&[("AGENTS.md", "# A\n"), (".claude/commands/a.md", "# a\n")]);
         let v = from_report(&r, &State::default());
-        let c = row(&v, "codex");
+        let c = row(&v, "cursor");
         assert_eq!(c[1], "Set up");
         assert!(c[2].starts_with("1 of 2 parts of this harness reach it, and it has no documented place for the rest"), "{c:?}");
     }

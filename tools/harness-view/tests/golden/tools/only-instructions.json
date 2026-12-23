@@ -201,6 +201,11 @@
           "id": "codex-review",
           "text": "Codex skips a project hook until you have reviewed it with /hooks, and skips it again after it changes.",
           "text_ja": "Codex は、/hooks で確認するまでプロジェクトのフックを飛ばし、フックが変わると再び飛ばします。"
+        },
+        {
+          "id": "codex-git",
+          "text": "The porter's guards for Codex start through git, which has to be on PATH.",
+          "text_ja": "移植スクリプトの Codex 用ガードは git を通して起動するため、PATH に git が必要です。"
         }
       ],
       "name": "Codex",
@@ -342,6 +347,11 @@
           "id": "antigravity-trust",
           "text": "Antigravity blocks .agents/hooks.json and .agents/agents/ until every folder of the project is trusted.",
           "text_ja": "Antigravity は、プロジェクトのすべてのフォルダーが信頼されるまで .agents/hooks.json と .agents/agents/ をブロックします。"
+        },
+        {
+          "id": "antigravity-python",
+          "text": "The porter's guards for Antigravity need Python 3 on PATH. Without it they refuse every shell command, file read and file edit.",
+          "text_ja": "移植スクリプトの Antigravity 用ガードには、PATH に Python 3 が必要です。ない場合、すべてのシェルコマンド、ファイルの読み取り、ファイルの編集を拒否します。"
         }
       ],
       "name": "Antigravity",

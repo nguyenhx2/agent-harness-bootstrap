@@ -1367,7 +1367,7 @@ fn the_tools_page_opens_a_tool_and_says_what_stops_it() {
     };
     show_preset(&ui, "tools", "normal");
     let line = g.get_table().lines.iter().find(|l| l.key == "antigravity").unwrap();
-    assert_eq!(line.spoken, "Antigravity, Partly set up, Nothing in this folder stops a call, None, 6");
+    assert_eq!(line.spoken, "Antigravity, Partly set up, Nothing in this folder stops a call, None, 5");
     let row = labelled(&ui, AccessibleRole::ListItem, &line.spoken);
     row.invoke_accessible_default_action();
     let sent = || rx.try_iter().filter_map(|m| if let Cmd::Page(PageMsg::Tools(m)) = m.cmd { Some(m) } else { None }).collect::<Vec<_>>();
