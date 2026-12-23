@@ -1402,3 +1402,74 @@ fn the_files_in_the_details_and_the_rules_to_fix_first_have_their_menu() {
     assert_eq!(menus("assess", "selected"), [Target::File(".claude/settings.json".into())]);
     assert_eq!(menus("plan", "task"), [Target::File("docs/tasks/active/TASK-01.md".into())]);
 }
+
+/// The widths of the columns of the table on screen, by the cells of its first line.
+fn column_widths(ui: &AppWindow) -> Vec<f32> {
+    let mut cells: Vec<_> = ElementHandle::find_by_element_id(ui, "DataTable::cell")
+        .map(|e| (e.absolute_position(), e.size().width))
+        .filter(|(_, w)| *w > 0.0)
+        .collect();
+    let top = cells.iter().map(|(p, _)| p.y).fold(f32::MAX, f32::min);
+    cells.retain(|(p, _)| p.y < top + 1.0);
+    cells.sort_by(|a, b| a.0.x.total_cmp(&b.0.x));
+    cells.into_iter().map(|(_, w)| w).collect()
+}
+
+/// Text is cut only when the space has run out: whatever a table has more than its short values need
+/// goes to its main column. Every table of the app is asked.
+#[test]
+fn the_main_column_of_every_table_takes_all_the_room_that_is_left() {
+    let (_sb, ui, _rx) = window();
+    for (page, state, columns, main) in [
+        ("plan", "normal", 6, 1),
+        ("plan", "board", 4, 1),
+        ("assess", "findings", 5, 1),
+        ("assess", "compare", 3, 1),
+        ("activity", "normal", 6, 2),
+        ("activity", "verdicts", 4, 0),
+        ("skills", "plan", 2, 0),
+    ] {
+        let at = |width: f32| {
+            ui.window().set_size(slint::LogicalSize::new(width, 900.0));
+            show_preset(&ui, page, state);
+            column_widths(&ui)
+        };
+        let (small, large) = (at(1700.0), at(2000.0));
+        assert_eq!((small.len(), large.len()), (columns, columns), "{page}:{state}");
+        for (i, (a, b)) in small.iter().zip(&large).enumerate() {
+            if i == main {
+                assert!(b > &(a + 50.0), "{page}:{state}: the main column got {} px of the new room", b - a);
+            } else {
+                assert!((a - b).abs() < 1.0, "{page}:{state}: column {i} went from {a} to {b} px, the main one was to get that");
+            }
+        }
+    }
+}
+
+/// A column of short values is as wide as the longest one on this page, not on another.
+#[test]
+fn a_long_value_on_another_page_takes_nothing_from_the_titles_here() {
+    use hv_core::table::{view, Query, Row};
+    let (_sb, ui, _rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    show_preset(&ui, "plan", "normal");
+    let table = crate::table::Table::default();
+    let widths = |status_here: &str, status_later: &str| {
+        let row = |i: usize| Row {
+            key: format!("T-{i}"),
+            cells: [format!("T-{i:02}"), "a title that is a paragraph ".repeat(20), if i == 55 { status_later } else { status_here }.into(), "dev".into(), "1".into(), "P1".into()].into(),
+            rank: i as i64,
+            ..Row::default()
+        };
+        let v = view(&(0..60).map(row).collect::<Vec<_>>(), &Query::default(), 50);
+        ui.global::<crate::PlanState>().set_tasks(table.data(&v, &[], 1));
+        pass(20);
+        column_widths(&ui)
+    };
+    let short = widths("Active", "Active");
+    assert_eq!(short.len(), 6);
+    assert_eq!(widths("Active", "Done, and the task file says it is Active"), short);
+    // On this page it is shown whole, and the title gives the room.
+    let long = widths("Done, and the task file says it is Active", "Active");
+    assert!(long[2] > short[2] + 50.0 && long[1] < short[1] - 50.0, "{short:?} {long:?}");
+}
