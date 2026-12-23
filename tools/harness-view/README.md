@@ -10,10 +10,10 @@ involved - it only reads files and reports relationships.
 It does not assume a coding repository. A research or writing harness (a
 `researcher`, a `writer`, an `editor`, no tests, no code graph) scans and
 assesses on the same terms, and an [orchestrator-kit](SCHEMA.md#task-board)
-install - its `.agent-base/tasks` board, its seat-registered guard hooks and
+install - its `.agent-base/tasks` board, its agent-registered guard hooks and
 its spawn allowlist - is read as well. What it reads from each file is listed in
 [SCHEMA.md](SCHEMA.md): every documented subagent frontmatter field, hooks on
-any event from settings.json and from a seat's own `hooks:`, `skills:` preloads
+any event from settings.json and from an agent's own `hooks:`, `skills:` preloads
 and `Agent(a, b)` spawn grants as edges.
 
 This tool is the only writer of the harness graph. It is a desktop app
@@ -165,7 +165,7 @@ window, and a menu at the top in a window under 640 px.
 | Harness | The graph in five arrangements, the same parts as a tree of files, the file preview, the toggles and the editors |
 | Assess | The score and what to fix first, the findings as a table, a prompt that has an AI agent fix them, a comparison with a saved report, and the rubric |
 | Tools | [Which AI tools the harness works with](#which-ai-tools-the-harness-works-with), and for the chosen one every part, its files, the limits and what each computer needs. For Codex, Antigravity and OpenCode it also [adds the files](#add-a-tool-to-the-harness) |
-| Plan | The tasks of the master plan as a table, each with its task file beside it, the board check, and the plan as written. Listed only when the folder has `docs/tasks/master-plan.md` |
+| Plan | The tasks of the master plan as a tree: phases with their goal and progress, their tasks, and under a task what it waits for and what waits for it. Group by phase, status, owner or priority, sort by a heading, and read a task beside the tree, where every task, agent, requirement and file is a link. Then the board check, and the plan as written. Listed only when the folder has `docs/tasks/master-plan.md` |
 | Maps | The code graph, the docs graph and the written harness graph file |
 | Activity | What the harness and Claude Code did: whether something runs now, the sessions, and what the hooks decided. Off until you turn it on for a folder; it keeps no prompt, reply or tool output, and nothing leaves the machine |
 | Operations | Checks and maintenance from a closed list, grouped by purpose, with what each one writes and whether it can run here. The recent runs have a tab of their own. The app runs only the scripts it shipped with, never the folder's copy, and shows the plan first |
@@ -257,7 +257,7 @@ harness-view --help
   of the tree are all refused by the same check.
 - Toggling is tiered: HARD-protected controls need a confirmation phrase typed
   literally, SOFT-protected ones need an explicit acknowledgement, and roster
-  seats are at least SOFT. Full detail under [Runtime toggles](#runtime-toggles).
+  agents are at least SOFT. Full detail under [Runtime toggles](#runtime-toggles).
 - Every write takes a bare file NAME, never a path, so the only thing it can
   write is `.claude/commands/<name>.md`, `.claude/agents/<name>.md` or a known
   instruction file. Full detail under [Editing command steps](#editing-command-steps).
@@ -406,13 +406,13 @@ harness comparison
   B: .../tools/harness-view/tests/kit-fixture
   score: 97 -> 99 (+2)
   ...
-seats
+agents
   app-dev
     only in A: sonnet, medium, 6 tools
   ...
 ```
 
-It covers the scores, seats, rules, hooks, gates, commands, skills, the settings that guard,
+It covers the scores, agents, rules, hooks, gates, commands, skills, the settings that guard,
 instruction files, review checklists, scripts and findings. Objects are paired by their id, and files
 by their content with CRLF read as LF. A finding is paired by its rule and what it is about, never by
 its line. Tasks and modules are the project's work, not its harness, and are left out.
@@ -427,7 +427,7 @@ its line. Tasks and modules are the project's work, not its harness, and are lef
 | `ambiguous` | several inline hook commands differ, and which became which cannot be told |
 
 The app's **Compare** page shows the same comparison. Choose two folders at its top, or **Compare with
-another folder** in the menu of a tab. What differs that matters comes first: the score, seats, gates,
+another folder** in the menu of a tab. What differs that matters comes first: the score, agents, gates,
 hooks, permissions and high findings.
 
 Exit 0: both folders were compared, whatever differs. Exit 1: one of them has no `.claude/` or could
@@ -530,9 +530,9 @@ The weights are a stated convention, not a measurement.
 A rule applies to `all` repositories, to `code`, or to `non-code` (research,
 strategy, docs). The purposes come from the `purpose_*` flags in
 `.claude/state/vars.json`, else from the roster (a `researcher` means research, a
-`writer` or `editor` docs, a dev or review seat code), else default to code. So
+`writer` or `editor` docs, a dev or review agent code), else default to code. So
 a research repository is not told to add `/review-changes`, and is told when no
-read-only seat checks its deliverables (`SAF-13`). The page says which purposes were found.
+read-only agent checks its deliverables (`SAF-13`). The page says which purposes were found.
 
 It does not measure whether the rules say anything useful, whether an agent's
 scope matches how the work is organised, whether a hook really blocks what it
@@ -552,9 +552,9 @@ It uses the same contract as the harness's `/harness-toggle` command:
 - `.claude/disabled.json` is the committed record: atomic writes, sorted keys,
   no dates.
 
-Roster seats toggle here too: a parked agent moves to
+Roster agents toggle here too: a parked agent moves to
 `.claude/disabled/agents/X.md` and the graph greys it out, exactly like a rule.
-Parking a seat is reversible and recorded; ADDING or RETIRING one is still a
+Parking an agent is reversible and recorded; ADDING or RETIRING one is still a
 roster change and goes through `/harness-bootstrap:harness-update`.
 
 Safety model, in two tiers:
@@ -562,7 +562,7 @@ Safety model, in two tiers:
 **HARD** - the `protect-secrets`, `guard-agent-spawn` and `protect-harness` hooks, the
 `security-privacy` and `agent-guardrails` rules, the `/review-changes` and `/spec-lock` commands,
 and the `orchestrator`, `code-reviewer`, `security-reviewer`, `reviewer`, `checker` and
-`spec-guardian` seats. Refused unless the operation carries
+`spec-guardian` agents. Refused unless the operation carries
 `confirm_hard` holding the literal phrase `disable <name>`. The app prompts for
 it and uses what was typed, byte for byte: nothing is trimmed or case-folded, so
 `Disable x` and `disable x ` are both refused again. This is the same gate
@@ -572,10 +572,10 @@ behalf; in the app there is no model in the loop at all, so the human typing
 it *is* the gate rather than a proxy for it.
 
 **SOFT** - the `guard-main-commit`, `check-commit-msg` and `protect-adr` hooks,
-the `ai-governance` and `ci` rules, and **every** agent seat (by category, not by name: the
+the `ai-governance` and `ci` rules, and **every** agent (by category, not by name: the
 orchestrator's routing table still lists it). Refused until the
 operation carries `confirm_soft: true`; the app asks for that explicitly. A HARD
-seat needs both flags, because it is in both tiers.
+agent needs both flags, because it is in both tiers.
 
 Enabling is never gated. Restoring a control is not the risk the tiers exist for.
 
@@ -629,7 +629,7 @@ Select a command and choose **Edit steps**. The dialog lists its numbered steps,
 - **Add** - write it under **New step**, then use **Add the new step here** under the group it
   belongs to; it goes to the end of that group.
 - **Suggestions** - in the **New step** field, `@`, a backtick, a slash, `.claude/` or `docs/` offers
-  the names and files the graph knows: seats, rules, hooks, commands and their paths. A click takes
+  the names and files the graph knows: agents, rules, hooks, commands and their paths. A click takes
   one.
 - **Save** - one write for everything changed. Above the buttons, the number of lines added and
   removed stays in sight and opens into the diff.
@@ -673,10 +673,10 @@ list with a search, **Effort** as a row of choices (only for a vendor that has e
 The write touches only the keys that changed: the body below the frontmatter is copied through byte
 for byte, and inside the frontmatter an untouched key keeps its position, its comments and its blank
 lines. CRLF stays CRLF. An empty description keeps the one the file has. `name` is refused rather
-than ignored - renaming a seat is a routing-table change, not a field edit. A disabled agent is not
+than ignored - renaming an agent is a routing-table change, not a field edit. A disabled agent is not
 editable; enable it first. The change is shown above the buttons before you save it.
 
-The roster write takes a bare seat name, never a path, so `..`, a separator, a
+The roster write takes a bare agent name, never a path, so `..`, a separator, a
 drive letter and a URL all fail a character check before a path exists.
 
 ### Models and tools
@@ -748,7 +748,8 @@ Files opened in the detail pane and the Plan page are rendered with Slint's
 Markdown styling (`StyledText::from_markdown`); no third-party renderer or
 sanitiser is bundled, and nothing is parsed as HTML. In the detail pane, **Raw** and
 **Rendered** switch between the text as it is and the formatted view. The head of a file (its front
-matter) is a table with lists as chips, code blocks have the colours of the preview theme, and an HTML
+matter) is a table with lists as chips; a skill, an agent or a command that the facts above it already
+link to is not said again there. Code blocks have the colours of the preview theme, and an HTML
 comment is one quiet line.
 
 ## Development

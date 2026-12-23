@@ -57,7 +57,7 @@
       "script": "verify-plan.py",
       "argv": [["--target", "{root}"], ["--task", "{task}"]],
       "args": [
-        {"name": "task", "type": "id", "pattern": "^TASK-[0-9]{1,6}$", "required": false, "label": "Task"}
+        {"name": "task", "type": "id", "pattern": "^TASK-[0-9]{1,6}[a-z]?$", "required": false, "label": "Task"}
       ],
       "writes": [],
       "requires": [".claude"],
@@ -170,7 +170,7 @@
       "script": "task.py",
       "argv": [["--target", "{root}", "move", "{task}", "{state}"], ["--note", "{note}"], ["--who", "harness-view"]],
       "args": [
-        {"name": "task", "type": "id", "pattern": "^TASK-[0-9]{1,6}$", "required": true, "label": "Task"},
+        {"name": "task", "type": "id", "pattern": "^TASK-[0-9]{1,6}[a-z]?$", "required": true, "label": "Task"},
         {"name": "state", "type": "enum", "values": ["Planned", "Active", "Blocked", "Pending", "Done"], "required": true, "label": "State"},
         {"name": "note", "type": "text", "max": 500, "required": false, "label": "Note"}
       ],

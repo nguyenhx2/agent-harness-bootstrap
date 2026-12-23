@@ -1,0 +1,26 @@
+// The text of a file as the Plan page shows it (ADR 0018): Markdown, or the text in its colours.
+// Both follow the theme of the preview.
+
+import { MarkdownBlocks, MdBlock } from "markdown.slint";
+import { CodeView } from "code.slint";
+
+export component FileBody inherits VerticalLayout {
+    in property <[MdBlock]> blocks;
+    in property <[string]> code;
+    // What of the window shows it, and how to move that: see CodeView.
+    in property <length> view-top;
+    in property <length> view-bottom;
+    callback link(string);
+    callback scroll-by(length);
+    if root.code.length == 0: MarkdownBlocks {
+        blocks: root.blocks;
+        link(u) => { root.link(u); }
+        scroll-by(d) => { root.scroll-by(d); }
+    }
+    if root.code.length > 0: CodeView {
+        doc: root.code;
+        view-top: root.view-top;
+        view-bottom: root.view-bottom;
+        scroll-by(d) => { root.scroll-by(d); }
+    }
+}

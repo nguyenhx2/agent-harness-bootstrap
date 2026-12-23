@@ -69,8 +69,8 @@ path that fails in a subfolder, and nothing you wrote is changed or removed.
 
 ## Why so few agents? Other kits ship far more.
 
-That is the point. See [[Tailored Build]]. A seat nobody routes work to is a context bill and a
-harder routing table, not capability in reserve. A run installs 1 to 17 of the 18 seats. A code
+That is the point. See [[Tailored Build]]. An agent nobody routes work to is a context bill and a
+harder routing table, not capability in reserve. A run installs 1 to 17 of the 18 agents. A code
 repo gets one, the read-only `reviewer`; the orchestrator, dev agents and other specialists are an
 opt-in team pack, because the measured result was the same without them.
 
@@ -112,7 +112,7 @@ processes rather than 4 on a default harness.
 ## Is this over-engineering for a small project?
 
 Possibly, and the questionnaire has a lightweight answer for that: minimal ceremony, no methodology
-rule, the review gate kept. The default code build is one seat, the read-only `reviewer`, and a research
+rule, the review gate kept. The default code build is one agent, the read-only `reviewer`, and a research
 or documentation repo gets two. Small work is also never forced through the orchestrator: the main
 session does the work at every tier, and the orchestrator is installed only if you opt in. If that is still too much,
 delete `.claude/`.

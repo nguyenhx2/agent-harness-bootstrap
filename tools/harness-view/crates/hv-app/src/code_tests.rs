@@ -285,7 +285,7 @@ fn a_value_of_the_bar_lays_nothing_else_out() {
     ui.window().set_size(LogicalSize::new(1024.0, 700.0));
     show_preset(&ui, "plan", "normal");
     let places = |ui: &AppWindow| -> Vec<(f32, f32, f32, f32)> {
-        ["PageHeader", "TablePane", "NavList", "StatusBar", "Facts"]
+        ["PageHeader", "PlanTree", "NavList", "StatusBar", "Facts"]
             .iter()
             .flat_map(|k| ElementHandle::find_by_element_type_name(ui, k))
             .map(|e| (e.absolute_position().x, e.absolute_position().y, e.size().width, e.size().height))
@@ -342,4 +342,32 @@ fn a_toast_stands_above_the_bar() {
     let echo = ElementHandle::find_by_element_type_name(&ui, "EchoLayer").next().unwrap();
     let low = echo.query_descendants().find_all().iter().filter(|e| e.size().height > 0.0 && e.size().height < 100.0).map(|e| e.absolute_position().y + e.size().height).fold(0.0, f32::max);
     assert!(low > 0.0 && low <= 674.0, "the note ends at {low}");
+}
+
+/// The preview of the Plan page shows a file that is not Markdown as the details do: in colour, only
+/// the lines in view, and the pane goes along with a selection.
+#[test]
+fn a_file_on_the_plan_page_is_code_and_its_pane_follows_a_selection() {
+    let (_sb, ui, _rx) = window();
+    ui.window().set_size(LogicalSize::new(1440.0, 900.0));
+    show_preset(&ui, "plan", "task");
+    let text = long();
+    ui.global::<crate::Code>().set_wrap(false);
+    let g = ui.global::<crate::PlanState>();
+    g.set_detail_blocks(Default::default());
+    MADE.set(0);
+    let handle = doc(&Arc::new(Code::new(Lang::Rust, text.as_str())));
+    g.set_detail_code(handle.clone());
+    crate::ui_tests::pass(20);
+    let at = view(&ui).absolute_position();
+    assert!((5..=200).contains(&MADE.get()), "{} rows were made for 5000 lines", MADE.get());
+    let left = PointerEventButton::Left;
+    let position = pointer(&ui, at.x + 68.0, at.y + 18.0);
+    ui.window().dispatch_event(WindowEvent::PointerPressed { position, button: left });
+    let position = pointer(&ui, at.x + 200.0, 899.0);
+    for _ in 0..60 {
+        crate::ui_tests::pass(41);
+    }
+    ui.window().dispatch_event(WindowEvent::PointerReleased { position, button: left });
+    assert!(view(&ui).absolute_position().y < at.y - 200.0, "the pane did not follow the drag");
 }

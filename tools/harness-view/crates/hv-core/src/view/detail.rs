@@ -10,10 +10,10 @@
 //! The file is read on the worker, once per selection and snapshot: the Harness page is rebuilt on
 //! every pan and zoom of the graph, and the cache keeps that from re-reading the disk each frame.
 
+use super::facts::{self, Fact};
 use super::harness::{Backing, kind_label, node_label};
 use super::{Env, PageView, Placeholder};
 use crate::code::Code;
-use crate::frontmatter::Field;
 use crate::i18n::{tr, trf};
 use crate::markdown::{self, LinkTarget};
 use crate::model::{Graph, Node, NodeKind};
@@ -69,14 +69,6 @@ pub enum Status {
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Fact {
-    pub label: String,
-    pub value: String,
-    /// A path, an id or a command: drawn in the monospace font.
-    pub mono: bool,
-}
-
-#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Neighbour {
     pub id: String,
     pub label: String,
@@ -92,7 +84,11 @@ pub struct Neighbour {
 pub enum Shown {
     #[default]
     None,
-    Markdown { frontmatter: Vec<Field>, blocks: Vec<markdown::Block> },
+    Markdown {
+        /// The head of the file. In the pane, without what the facts of the node say (`facts::apart`).
+        head: Vec<Fact>,
+        blocks: Vec<markdown::Block>,
+    },
     /// A text in its colours, with line numbers.
     Code(Arc<Code>),
     /// Why there is nothing to show (too large, binary, refused, missing), in the UI language.
@@ -136,41 +132,6 @@ pub struct View {
 }
 
 pub struct Page;
-
-/// A meta value as one line: strings as they are, lists joined, anything nested as compact JSON.
-fn meta_text(v: &Value) -> String {
-    match v {
-        Value::String(s) => s.clone(),
-        Value::Array(a) if a.iter().all(|x| !x.is_array() && !x.is_object()) => {
-            a.iter().map(meta_text).collect::<Vec<_>>().join(", ")
-        }
-        Value::Null => String::new(),
-        other => other.to_string(),
-    }
-}
-
-fn facts(n: &Node) -> Vec<Fact> {
-    let mut out = vec![
-        Fact { label: tr("Kind"), value: kind_label(n.kind.as_str()), mono: false },
-        Fact { label: tr("Id"), value: n.id.clone(), mono: true },
-    ];
-    if let Some(f) = &n.file {
-        out.push(Fact { label: tr("File"), value: f.clone(), mono: true });
-    }
-    if n.disabled {
-        out.push(Fact { label: tr("State"), value: tr("disabled"), mono: false });
-    }
-    if let Some(m) = n.meta.as_object() {
-        for (k, v) in m {
-            let value = meta_text(v);
-            if !value.is_empty() {
-                // The key is the scanner's own field name, shown as it is written in the file.
-                out.push(Fact { label: k.clone(), value, mono: matches!(v, Value::Array(_)) && k == "tools" });
-            }
-        }
-    }
-    out
-}
 
 fn neighbours(g: &Graph, id: &str) -> Vec<Neighbour> {
     let mut out: Vec<Neighbour> = Vec::new();
@@ -218,11 +179,11 @@ pub(crate) fn actions(n: &Node) -> Actions {
     }
 }
 
-/// What the file area shows for `p`.
-pub fn shown(p: &Preview, raw: bool, tidy: bool) -> Shown {
+/// What the file area shows for `p`, the file `rel`.
+pub fn shown(g: &Graph, rel: &str, p: &Preview, raw: bool, tidy: bool) -> Shown {
     match p {
         Preview::Markdown { frontmatter, blocks, .. } if !raw => {
-            Shown::Markdown { frontmatter: frontmatter.clone(), blocks: blocks.clone() }
+            Shown::Markdown { head: frontmatter.iter().map(|f| facts::of_field(g, rel, f)).collect(), blocks: blocks.clone() }
         }
         Preview::Json { tidy: t, .. } if tidy => Shown::Code(t.clone()),
         Preview::Markdown { code, .. } | Preview::Json { code, .. } | Preview::Text { code } => Shown::Code(code.clone()),
@@ -251,7 +212,19 @@ pub fn from_parts(g: &Graph, state: &State, p: Option<&Preview>) -> View {
             ..View::default()
         };
     };
-    let shown = p.map(|p| shown(p, state.raw, state.tidy)).unwrap_or_default();
+    let file = state.file.clone().or_else(|| n.file.clone()).unwrap_or_default();
+    let mut shown = p.map(|p| shown(g, &file, p, state.raw, state.tidy)).unwrap_or_default();
+    let mut facts = facts::of_node(g, n);
+    // A file a link led to is another one, and says nothing of this node.
+    if state.file.is_none()
+        && let Some(Preview::Markdown { frontmatter, .. }) = p
+    {
+        let (node, rest) = facts::apart(facts, frontmatter.iter().map(|f| facts::of_field(g, &file, f)).collect());
+        facts = node;
+        if let Shown::Markdown { head, .. } = &mut shown {
+            *head = rest;
+        }
+    }
     let can_tidy = matches!(p, Some(Preview::Json { .. }));
     View {
         status: Status::Normal,
@@ -261,9 +234,9 @@ pub fn from_parts(g: &Graph, state: &State, p: Option<&Preview>) -> View {
         kind_label: kind_label(n.kind.as_str()),
         label: node_label(&n.id, &n.label),
         disabled: n.disabled,
-        file: state.file.clone().or_else(|| n.file.clone()).unwrap_or_default(),
+        file,
         followed: state.file.is_some(),
-        facts: facts(n),
+        facts,
         neighbours: neighbours(g, &n.id),
         shown,
         raw: state.raw,
@@ -395,7 +368,10 @@ mod tests {
     fn a_selected_agent_shows_facts_neighbours_its_file_and_its_editors() {
         let v = preset_node("agent:app-dev", APP_DEV, false);
         assert_eq!(v.status, Status::Normal);
-        assert!(v.facts.iter().any(|f| f.label == "model"), "{:?}", v.facts);
+        // What the head of the file says is said there, and not again in the facts.
+        let Shown::Markdown { head, .. } = &v.shown else { panic!() };
+        assert!(head.iter().any(|f| f.key == "model") && head.iter().any(|f| f.key == "description"), "{head:?}");
+        assert!(!v.facts.iter().any(|f| f.key == "model" || f.key == "description"), "{:?}", v.facts);
         // The file names the reviewer, and nothing says that this seat may start it.
         assert!(v.neighbours.iter().any(|n| n.id == "agent:code-reviewer" && n.outgoing && n.edge == "names"));
         let deploy = preset_node("cmd:deploy", DEPLOY, false);
@@ -446,6 +422,12 @@ mod tests {
         // the cache answers a rebuild of the same generation without the disk
         std::fs::remove_file(root.join("CLAUDE.md")).unwrap();
         assert!(matches!(Page::build(&snap, &st, &env).shown, Shown::Markdown { .. }));
+        // another file says nothing of the node, so its facts are whole again
+        let model = |st: &State| Page::build(&snap, st, &env).facts.iter().any(|f| f.key == "model");
+        Page::update(&mut st, Msg::Select("agent:app-dev".into()), &snap, &env);
+        assert!(!model(&st));
+        st.file = Some(".claude/agents/code-reviewer.md".into());
+        assert!(model(&st));
         // a node that left the graph says so
         Page::update(&mut st, Msg::Select("agent:gone".into()), &snap, &env);
         assert_eq!(Page::build(&snap, &st, &env).status, Status::Unselected);

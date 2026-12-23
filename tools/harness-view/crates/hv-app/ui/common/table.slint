@@ -56,7 +56,7 @@ export struct TableLine {
 }
 
 // A column's header: click (or Space, Enter) to sort, again to turn the order around.
-component ColumnHeader inherits Rectangle {
+export component ColumnHeader inherits Rectangle {
     in property <string> text;
     in property <bool> active;
     in property <bool> descending;

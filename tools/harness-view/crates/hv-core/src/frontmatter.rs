@@ -203,17 +203,6 @@ fn unquote(v: &str) -> String {
     }
 }
 
-/// The fields as names and one-line texts, for a list of facts.
-pub fn pairs(fields: &[Field]) -> Vec<(String, String)> {
-    let text = |v: &Value| match v {
-        Value::Text(t) => t.clone(),
-        Value::List(l) => l.join(", "),
-        Value::Block(c) => c.text().lines().map(str::trim).collect::<Vec<_>>().join(" "),
-        Value::Note(_) => String::new(),
-    };
-    fields.iter().filter(|f| !matches!(f.value, Value::Note(_))).map(|f| (f.key.clone(), text(&f.value))).collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -238,7 +227,6 @@ mod tests {
         assert_eq!(get("").value, Value::Note("a remark".into()));
         let Value::Block(c) = &get("hooks").value else { panic!() };
         assert_eq!(c.text(), "PreToolUse:\n  - matcher: Edit # why");
-        assert_eq!(pairs(&f)[2], ("tools".into(), "Read, Bash(git push, x), it's".into()));
     }
 
     /// Every word of the head is in what is shown.

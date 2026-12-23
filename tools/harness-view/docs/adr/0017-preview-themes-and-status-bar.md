@@ -100,8 +100,9 @@ Three facts bound the design:
 ### Markdown
 
 14. **Two components with stable names**, for every page: `MarkdownBlocks` (`ui/parts/markdown.slint`,
-    fed by `pages::detail::md_blocks`) and `FrontMatter` (`ui/parts/frontmatter.slint`, fed by
-    `pages::detail::front_fields` from `hv_core::frontmatter::fields`).
+    fed by `pages::detail::md_blocks`) and `FrontMatter` (`ui/parts/facts.slint`, fed by
+    `pages::detail::fact_rows` from `hv_core::frontmatter::fields` through `facts::of_field`: one
+    component with the facts of a node, ADR 0018 point 23).
 15. Front matter is read into values: a text, a list (drawn as chips), or a nested block (drawn as
     YAML in colour). It is a reader for showing, not a YAML parser: what it does not know it shows as
     written, and a test holds that nothing of the head is lost. An HTML comment is one quiet line of muted text, not a code box.

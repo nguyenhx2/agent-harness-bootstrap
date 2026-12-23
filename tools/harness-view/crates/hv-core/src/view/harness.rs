@@ -961,7 +961,7 @@ pub(super) fn save_lines(name: &str) {
 }
 
 /// Save a change to this repository's preferences.
-fn save_prefs(root: &Path, f: impl FnOnce(&mut RepoPrefs)) {
+pub(crate) fn save_prefs(root: &Path, f: impl FnOnce(&mut RepoPrefs)) {
     if root.as_os_str().is_empty() {
         return;
     }

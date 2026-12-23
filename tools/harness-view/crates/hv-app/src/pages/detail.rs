@@ -5,10 +5,11 @@ use super::Ctx;
 use crate::convert::{s, txt};
 use crate::state::{Rows, UiState};
 use crate::worker::Cmd;
-use crate::{AppWindow, DetailFact, DetailLink, DetailState, FrontField, MdBlock, MdRow};
-use hv_core::frontmatter::{Field, Value};
+use crate::{AppWindow, DetailLink, DetailState, FactChip, FactRow, MdBlock, MdRow, Selection};
 use hv_core::markdown::{Align, Block, Inline};
 use hv_core::view::detail::{Msg, Shown, Status, View};
+use hv_core::view::facts::{Chip, Fact, Said};
+use hv_core::view::links::Go;
 use hv_core::view::text::{unbroken, unbroken_md};
 use hv_core::view::Msg as PageMsg;
 use slint::{ComponentHandle, ModelRc, StyledText, VecModel};
@@ -18,9 +19,9 @@ use std::cell::RefCell;
 /// `state.rs`, which belongs to the skeleton.
 #[derive(Default)]
 struct DetailRows {
-    facts: Rows<DetailFact>,
+    facts: Rows<FactRow>,
     neighbours: Rows<DetailLink>,
-    frontmatter: Rows<FrontField>,
+    head: Rows<FactRow>,
     blocks: Rows<MdBlock>,
 }
 
@@ -130,26 +131,28 @@ pub fn md_blocks(blocks: &[Block]) -> Vec<MdBlock> {
         .collect()
 }
 
-/// The head of a Markdown file as the rows `FrontMatter` draws.
-pub fn front_fields(fields: &[Field]) -> Vec<FrontField> {
-    fields
+/// hv-core's facts as the rows `FactList` and `FrontMatter` draw.
+pub fn fact_rows(facts: &[Fact]) -> Vec<FactRow> {
+    let chip = |c: &Chip| FactChip {
+        text: txt(&c.text),
+        go: s(&c.go),
+        kind: s(&c.kind),
+        menu_kind: s(&c.menu.0),
+        menu_key: s(&c.menu.1),
+        tip: txt([c.tip.as_str(), c.missing.as_str()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n")),
+        missing: !c.missing.is_empty(),
+    };
+    facts
         .iter()
         .map(|f| {
-            let mut row = FrontField { key: txt(&f.key), note: txt(&f.note), ..FrontField::default() };
-            match &f.value {
-                Value::Text(t) => row.text = txt(t),
-                Value::List(items) => {
-                    row.kind = 1;
-                    row.items = ModelRc::new(VecModel::from(items.iter().map(txt).collect::<Vec<_>>()));
-                }
-                Value::Block(code) => {
-                    row.kind = 2;
-                    row.code = crate::code::doc(code);
-                }
-                Value::Note(t) => {
-                    row.kind = 3;
-                    row.text = txt(t);
-                }
+            let mut row = FactRow { label: txt(&f.label), key: txt(&f.key), note: txt(&f.note), ..FactRow::default() };
+            match &f.said {
+                Said::Text(t) => row.text = txt(t),
+                Said::Mono(t) => (row.kind, row.text) = (1, txt(t)),
+                Said::Rich(b) => (row.kind, row.blocks) = (2, ModelRc::new(VecModel::from(md_blocks(b)))),
+                Said::Chips(c) => (row.kind, row.chips) = (3, ModelRc::new(VecModel::from(c.iter().map(chip).collect::<Vec<_>>()))),
+                Said::Code(c) => (row.kind, row.code) = (4, crate::code::doc(c)),
+                Said::Comment(t) => (row.kind, row.text) = (5, txt(t)),
             }
             row
         })
@@ -162,7 +165,7 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
         let r = r.borrow();
         g.set_facts(r.facts.model());
         g.set_neighbours(r.neighbours.model());
-        g.set_frontmatter(r.frontmatter.model());
+        g.set_head(r.head.model());
         g.set_blocks(r.blocks.model());
     });
     let send = |ctx: &Ctx, m: Msg| ctx.send(Cmd::Page(PageMsg::Detail(m)));
@@ -174,6 +177,12 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     g.on_show_tidy(move |on| send(&c, Msg::Tidy(on)));
     let c = ctx.clone();
     g.on_open_link(move |href| send(&c, Msg::OpenLink(href.to_string())));
+    let (c, weak) = (ctx.clone(), ui.as_weak());
+    g.on_go(move |to| match (Go::parse(&to), weak.upgrade()) {
+        (Some(Go::Node(id)), Some(ui)) => ui.global::<Selection>().invoke_select(s(id)),
+        (Some(Go::File(rel)), _) => send(&c, Msg::OpenLink(rel)),
+        _ => {}
+    });
     let c = ctx.clone();
     g.on_back(move || send(&c, Msg::Back));
 }
@@ -204,11 +213,11 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_can_steps(v.actions.steps);
     g.set_can_roster(v.actions.roster);
     g.set_can_instruction(v.actions.instruction);
-    let (shown, mut front, mut blocks, mut code, mut note) = (0, Vec::new(), Vec::new(), ModelRc::default(), String::new());
+    let (shown, mut head, mut blocks, mut code, mut note) = (0, Vec::new(), Vec::new(), ModelRc::default(), String::new());
     let shown = match &v.shown {
         Shown::None => shown,
-        Shown::Markdown { frontmatter, blocks: b } => {
-            front = front_fields(frontmatter);
+        Shown::Markdown { head: h, blocks: b } => {
+            head = fact_rows(h);
             blocks = md_blocks(b);
             1
         }
@@ -226,14 +235,14 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_note(txt(&note));
     ROWS.with(|r| {
         let r = r.borrow();
-        r.facts.sync(v.facts.iter().map(|f| DetailFact { label: txt(&f.label), value: txt(&f.value), mono: f.mono }).collect());
+        r.facts.sync(fact_rows(&v.facts));
         r.neighbours.sync(
             v.neighbours
                 .iter()
                 .map(|n| DetailLink { id: s(&n.id), label: txt(&n.label), kind: s(&n.kind), edge: txt(&n.edge), outgoing: n.outgoing })
                 .collect(),
         );
-        r.frontmatter.sync(front);
+        r.head.sync(head);
         r.blocks.sync(blocks);
     });
 }

@@ -71,8 +71,11 @@ app is the one that can fail a build.
   at; **Show all** brings them all back.
 - **Key** explains every node colour, badge and line of the graph.
 - **List** shows the same nodes as a tree of files, by folder or by kind.
-- **Plan** appears when the folder has `docs/tasks/master-plan.md`: its tasks as a table, the file of
-  the chosen task beside it, and the board check. A task whose own file has another status is marked.
+- **Plan** appears when the folder has `docs/tasks/master-plan.md`: its tasks as a tree by
+  phase, status, owner or priority, with the progress of each group and what a task waits for under it. The
+  chosen task stands beside it, and every task, agent, requirement and file it names is a link; **Back**
+  returns. A task whose own file has another status, tasks that wait for each other, and a dependency that
+  is not there are marked. The board check has a tab of its own.
 
 Almost every node is a file. Click it for the real content, formatted or raw.
 
@@ -139,16 +142,16 @@ Each names its rule id, the evidence as `file:line`, why it matters and a concre
 Typical findings:
 
 - a rule loaded in every session that matches no file
-- an agent seat with no module, or a module with no owner
+- an agent with no module, or a module with no owner
 - a skill installed but wired to nothing
 - a hook that ships but is not registered in `settings.json`
 - an agent with no explicit `model` or `effort`, which silently bills at the caller's tier
 - a reviewer that holds `Edit` or `Write`
 - a task whose owner does not exist
-- a research or documentation repo with no read-only seat checking its deliverables
+- a research or documentation repo with no read-only agent checking its deliverables
 
 Against three real harnesses it scored the generated one 99 and two hand-maintained ones 79 and 64,
-mostly for eighteen rules loading in every session and seats renamed without the board following.
+mostly for eighteen rules loading in every session and agents renamed without the board following.
 
 ## Which AI tools it works with
 

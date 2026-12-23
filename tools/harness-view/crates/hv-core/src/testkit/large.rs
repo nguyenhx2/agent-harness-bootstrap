@@ -584,7 +584,8 @@ mod tests {
     fn the_plan_has_100_tasks_linked_to_the_graph() {
         let s = snapshot();
         let p = crate::preview::from_bytes(plan::FILE, plan_markdown().into_bytes());
-        let v = plan::from_parts(&p, &s.model, &s.assessment, &plan::State::default(), &|f| crate::preview::Preview::Missing(f.into()));
+        let parts = plan::Parts { plan: &p, graph: &s.model, assessment: &s.assessment, prefs: &Default::default(), homes: &Arc::default, read: &|f| crate::preview::Preview::Missing(f.into()) };
+        let v = plan::from_parts(&parts, &plan::State::default());
         assert_eq!(v.tasks.len(), 100);
         assert!(v.tasks.iter().all(|t| !t.node.is_empty()), "a row without its task file");
         assert_eq!(v.tasks.iter().filter(|t| t.drift).count(), 5);

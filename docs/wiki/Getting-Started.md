@@ -77,12 +77,12 @@ flowchart TD
    them. The closed choices come as one pre-answered questionnaire of at most two calls, in your
    language. Anything the analysis already answered is not asked again. In a code repo it also offers pipeline
    gates (default No).
-3. **It shows the plan.** Files created, kept and modified, and the roster with each seat's model
+3. **It shows the plan.** Files created, kept and modified, and the roster with each agent's model
    and effort. You confirm or change it.
 4. **It scaffolds.** The scaffolder **never overwrites a file**. Each one is `ADDED`, `KEPT`
    (identical) or `CONFLICT` (exists and differs). A `CONFLICT` is the reconciliation queue, not an
    error. It also writes a short `CLAUDE.md` into each module, and ends by checking that every link
-   between seats, hooks, rules and commands resolves.
+   between agents, hooks, rules and commands resolves.
 5. **You get a summary and a next step**, usually `/task-resume`.
 
 ## Your first loop

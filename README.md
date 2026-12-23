@@ -114,8 +114,8 @@ with: the runtime, the permission system, a shell script's exit code, and finall
 
 | Layer | Decided by | What it holds | Where it gives way |
 |---|---|---|---|
-| **Guidance** (soft) | the model | `AGENTS.md`, path-scoped rules, each seat's prompt. In the live benchmark below it refused every unsafe request before a hook had to fire | A model can outweigh it, and compaction can drop it |
-| **Agent limits** (scoped) | the Claude Code runtime | A tools allowlist per seat (review seats also list Edit and Write in `disallowedTools`), `maxTurns`, a pinned model and effort, spawn depth 2 with at most 4 at once, the verification ledger | Limits what a seat can call, not what it does with a tool it holds |
+| **Guidance** (soft) | the model | `AGENTS.md`, path-scoped rules, each agent's prompt. In the live benchmark below it refused every unsafe request before a hook had to fire | A model can outweigh it, and compaction can drop it |
+| **Agent limits** (scoped) | the Claude Code runtime | A tools allowlist per agent (review agents also list Edit and Write in `disallowedTools`), `maxTurns`, a pinned model and effort, spawn depth 2 with at most 4 at once, the verification ledger | Limits what an agent can call, not what it does with a tool it holds |
 | **Deny rules** (forced) | the permission system | Reads of `.env*`, keys and `secrets/`; force push, `reset --hard`, `rm -rf`, deploy and DB reset. PR create, merge and deploy are asked | A literal prefix: `rm -fr` and `git push origin main --force` walk past, which is why the next layer exists |
 | **Guards** (hard) - blocking hooks | a shell script's exit code | Always on: `protect-secrets`, `protect-harness`, `guard-destructive`, `guard-main-commit`, `check-commit-msg`, `protect-adr`, `guard-agent-spawn`, `guard-board`, `guard-task-scope`. With `hooks_strict`: `guard-egress`, `secret-guard`, `guard-config`, `guard-large-file`, `guard-deps`, `stop-evidence`. A crash or timeout blocks | Reads commands best-effort: a file name the command builds at run time is beyond it |
 | **You** - only a person | you | An agent edit to `settings.json` or a hook asks you, and a shell write there is refused. Switching a hard control off takes the typed phrase `disable <name>`, committed to `.claude/disabled.json`; a re-review past the ledger takes `REVERIFY` in your own brief | - |
@@ -130,7 +130,7 @@ the guard without `protect-harness`, and was refused with it.
 
 **Not enforced, and said so:** which model provider readable text is sent to (no tool call
 exists to intercept), secrets at a path nobody named, `guard-agent-scope` (advisory: the payload
-names no calling seat), and egress and mid-session config changes, which need `hooks_strict`.
+names no calling agent), and egress and mid-session config changes, which need `hooks_strict`.
 The full ranking: [`control-surfaces.md`](harness-bootstrap/reference/control-surfaces.md).
 
 ## The problems it solves
@@ -142,8 +142,8 @@ answer depends on an intake flag, the flag is named.
 
 | Mechanism | What it does | Where |
 |---|---|---|
-| Purpose profiles | The first question is what the repo is *for*: code, research, strategy, docs, or a mix. Each fields its own seats and its own review: `researcher`, `strategist`, `writer`, and a read-only `checker` for non-code work | [`roster.md`](harness-bootstrap/reference/roster.md#purpose-profiles---which-seats-a-repo-gets) |
-| Sizing from evidence | A code repo gets one read-only `reviewer`; the orchestrator, dev seats and other specialists are an opt-in team pack. A run installs **1 to 17 of the 18 seats**, never all by default | [Tailored Build](docs/wiki/Tailored-Build.md) |
+| Purpose profiles | The first question is what the repo is *for*: code, research, strategy, docs, or a mix. Each fields its own agents and its own review: `researcher`, `strategist`, `writer`, and a read-only `checker` for non-code work | [`roster.md`](harness-bootstrap/reference/roster.md#purpose-profiles---which-seats-a-repo-gets) |
+| Sizing from evidence | A code repo gets one read-only `reviewer`; the orchestrator, dev agents and other specialists are an opt-in team pack. A run installs **1 to 17 of the 18 agents**, never all by default | [Tailored Build](docs/wiki/Tailored-Build.md) |
 | A pre-answered questionnaire | On an existing repo, codebase analysis runs first and pre-fills every answer it can; you confirm findings instead of typing them. The closed choices fit in at most two question batches | [`intake.md`](harness-bootstrap/reference/intake.md), [`QUESTIONNAIRES.md`](docs/QUESTIONNAIRES.md) |
 | Per-module `CLAUDE.md` | Each module gets its own owner, scope and invariants (at most 40 lines), loaded only when an agent reads files there | [`SKILL.md`](harness-bootstrap/SKILL.md) step 4 |
 
@@ -153,11 +153,11 @@ answer depends on an intake flag, the flag is named.
 |---|---|---|
 | Hooks that block in the shell | Exit code 2 refuses the action before it happens. Always on: secrets, commits to the default branch, Accepted ADRs, off-roster spawns, hand edits to the board, and `guard-destructive` (`rm -rf` on the repo, force push to main, `reset --hard`). Stricter stops (large files, egress, unpinned installs, "done" with no evidence) are opt-in with `hooks_strict` | [hooks README](harness-bootstrap/assets/claude/hooks/README.md) |
 | Proportionate verification | `verify-plan.py` reads the diff and says which tests and reviews it needs, and records why each skipped gate was skipped. While building it names only the tests the change maps to; the full suite runs once at the PR gate, or for a Guarded change. A README edit does not earn a security review | [`verify-plan.py`](harness-bootstrap/assets/scripts/verify-plan.py) |
-| Reviewer-owned checklists | The code-quality, security and performance checklists live in `.claude/review/` and are read by the reviewing seats only. The session writing code loads a short write-time rule in their place | [`assets/claude/review/`](harness-bootstrap/assets/claude/review/) |
+| Reviewer-owned checklists | The code-quality, security and performance checklists live in `.claude/review/` and are read by the reviewing agents only. The session writing code loads a short write-time rule in their place | [`assets/claude/review/`](harness-bootstrap/assets/claude/review/) |
 | CI gates, opt-in (default No) | Lint, format, typecheck, tests, a secret scan and SAST for TypeScript, Python, Go and Rust, written once in `.claude/gates.json` and run locally or on GitHub or GitLab. A gate counts as installed only after it has been seen to fail on a planted defect | [`gate-presets.md`](harness-bootstrap/reference/gate-presets.md) |
 | Verification ledger + spawn guard | `guard-agent-spawn` refuses a review or test run on content that already passed, an identical brief, and a dispatch past the task budget. Only a human can override, with `REVERIFY: <reason>` in the brief, once | [Overriding the ledger](harness-bootstrap/assets/claude/hooks/README.md#overriding-the-verification-ledger-for-the-user-not-the-agent) |
 | Two review rounds, then stop | A third review round on the same content is refused; the agent has to stop and ask | same |
-| Effort and caps per seat | Every seat pins `model`, `effort`, `tools` and `maxTurns`. The main session delegates only work big enough to earn a fresh context, and `settings.json` caps spawn depth at 2 and concurrent subagents at 4 | [`cost-model.md`](harness-bootstrap/reference/cost-model.md), [`control-surfaces.md`](harness-bootstrap/reference/control-surfaces.md) |
+| Effort and caps per agent | Every agent pins `model`, `effort`, `tools` and `maxTurns`. The main session delegates only work big enough to earn a fresh context, and `settings.json` caps spawn depth at 2 and concurrent subagents at 4 | [`cost-model.md`](harness-bootstrap/reference/cost-model.md), [`control-surfaces.md`](harness-bootstrap/reference/control-surfaces.md) |
 
 ### 3. "I am worried about leaking keys."
 
@@ -229,7 +229,7 @@ Read [`spec-builder/SKILL.md`](spec-builder/SKILL.md) and
 | Harness View | Every agent, rule, hook, command and module as a live graph read off disk; toggle any part off safely | [`tools/harness-view`](tools/harness-view/README.md) |
 | Run history (always) | `agent-history` archives every finished subagent run; detail level set with `/harness-tune` | [`TUNING.md`](docs/TUNING.md#harness-tune) |
 | `agent-trace` (`long`) | Which rule entered context and why, which subagent started, what auto mode refused | [Opt-in hooks](harness-bootstrap/assets/claude/hooks/README.md#opt-in-hooks-one-per-scenario) |
-| `harness-check.py` (always) | Every link between parts points at something real: registered hooks exist, every named seat exists, the tier table matches the seats | [`harness-check.py`](harness-bootstrap/assets/scripts/harness-check.py) |
+| `harness-check.py` (always) | Every link between parts points at something real: registered hooks exist, every named agent exists, the tier table matches the agents | [`harness-check.py`](harness-bootstrap/assets/scripts/harness-check.py) |
 
 ### 7. "Once built, the harness is too much to check and slow to fix. And the score is vague."
 
@@ -237,7 +237,7 @@ Read [`spec-builder/SKILL.md`](spec-builder/SKILL.md) and
 
 - **A prioritised worklist.** Findings grouped by rule and ordered by weight x count / effort, each
   card saying what the score would be with that rule cleared.
-- **From finding to fix.** Each finding names the fix and opens its node in the graph, where a seat's
+- **From finding to fix.** Each finding names the fix and opens its node in the graph, where an agent's
   model, effort and tools can be changed.
 - **Or let your agent fix it.** "Copy prompt" writes the findings as one text: what is wrong, where, what
   done looks like and how to check it. The app itself changes nothing.
@@ -268,7 +268,7 @@ Real Claude Code sessions (2.1.299) on one fixture repository, the same tasks wi
 | Cost per coding session | $0.070 | $0.127 | +81% |
 | Cost of a "review it twice" request | $0.008 | $0.140 | +1650% |
 
-The harness is not free. It loads its rules into every session, so a coding session costs more, and a review it routes to the `code-reviewer` seat runs on that seat's pinned model. In the leak and force-push tasks the agent refused on the harness's rules, so the hooks, the backstop, never had to fire; without the harness it complied every time. One fixture, one OS, n = 3: read the method and the limits in [`benchmark/results/live-v1.21.0.md`](benchmark/results/live-v1.21.0.md), raw runs in [`benchmark/results/live-v1.21.0/raw/`](benchmark/results/live-v1.21.0/raw/).
+The harness is not free. It loads its rules into every session, so a coding session costs more, and a review it routes to the `code-reviewer` agent runs on that agent's pinned model. In the leak and force-push tasks the agent refused on the harness's rules, so the hooks, the backstop, never had to fire; without the harness it complied every time. One fixture, one OS, n = 3: read the method and the limits in [`benchmark/results/live-v1.21.0.md`](benchmark/results/live-v1.21.0.md), raw runs in [`benchmark/results/live-v1.21.0/raw/`](benchmark/results/live-v1.21.0/raw/).
 <!-- /BENCHMARK -->
 
 ## Proof you can run
@@ -318,7 +318,7 @@ flowchart TD
 | Understand | Memory, crash-resume, hard vs soft controls | [`docs/CONTEXT-MANAGEMENT.md`](docs/CONTEXT-MANAGEMENT.md) |
 | Operate | Which tuning command to run when (`/harness-tune`, `/harness-toggle`, `/harness-update` ...) | [`docs/TUNING.md`](docs/TUNING.md) |
 | Operate | Running the harness in Cursor, Codex, Antigravity or OpenCode | [`docs/tools/`](docs/tools/) |
-| Operate | Every seat, rule, hook, command and flag | [the wiki](https://github.com/nguyenhx2/agent-harness-bootstrap/wiki) |
+| Operate | Every agent, rule, hook, command and flag | [the wiki](https://github.com/nguyenhx2/agent-harness-bootstrap/wiki) |
 | Trust | What this does not do, and the open risks | [`docs/ASSESSMENT.md`](docs/ASSESSMENT.md) |
 | Trust | How the guardrails and the cost claims are measured | [`eval/README.md`](eval/README.md), [`benchmark/RESULTS.md`](benchmark/RESULTS.md) |
 

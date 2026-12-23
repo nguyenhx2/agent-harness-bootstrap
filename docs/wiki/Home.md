@@ -42,7 +42,7 @@ Blue runs a model, violet is a deterministic program, grey is a file on disk.
 |---|---|
 | Install it and run it once | [[Getting Started]] |
 | Understand why the build is small on purpose | [[Tailored Build]] |
-| Look up a seat, a rule, a hook, a command, a flag | the reference pages below |
+| Look up an agent, a rule, a hook, a command, a flag | the reference pages below |
 | See what your harness actually looks like | [[Harness View]] |
 | Work out why something is not firing | [[Troubleshooting]] |
 | Ask the obvious question | [[FAQ]] |
@@ -52,7 +52,7 @@ Blue runs a model, violet is a deterministic program, grey is a file on disk.
 These five pages are **generated from the repository** by `scripts/build_wiki.py`, which is why
 their counts can be trusted:
 
-- [[Agent Reference]] - the seats, their model and effort, and when each is installed
+- [[Agent Reference]] - the agents, their model and effort, and when each is installed
 - [[Rule Reference]] - which rules load in every session and which are path-scoped
 - [[Hook Reference]] - what blocks what, and the exit code that does it
 - [[Command Reference]] - every slash command the harness installs

@@ -143,6 +143,13 @@ pub struct RepoPrefs {
     /// (`view::tree`): folders with a trailing slash, or a name after a colon.
     pub collapsed_folders: BTreeSet<String>,
     pub expanded_folders: BTreeSet<String>,
+    /// The Plan page (ADR 0018): how its tasks are grouped and sorted ("" until chosen), what the user
+    /// opened and closed (`view::plan::tree::Folds`), and the width of the preview, 0 until it was moved.
+    pub plan_group: String,
+    pub plan_sort: String,
+    pub plan_open: BTreeSet<String>,
+    pub plan_closed: BTreeSet<String>,
+    pub plan_pane: u32,
     /// "organized", "hierarchical", "mind-map", "graph" or "free".
     pub arrangement: String,
 }
@@ -158,6 +165,11 @@ impl Default for RepoPrefs {
             folds_chosen: false,
             collapsed_folders: BTreeSet::new(),
             expanded_folders: BTreeSet::new(),
+            plan_group: String::new(),
+            plan_sort: String::new(),
+            plan_open: BTreeSet::new(),
+            plan_closed: BTreeSet::new(),
+            plan_pane: 0,
             arrangement: "organized".into(),
         }
     }

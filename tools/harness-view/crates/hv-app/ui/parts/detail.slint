@@ -8,24 +8,18 @@ import { Spinner, Palette } from "std-widgets.slint";
 import { ScrollView } from "../common/scroll.slint";
 import { Theme } from "../common/theme.slint";
 import { Btn, ActBtn } from "../common/button.slint";
-import { MenuArea, Actions } from "../common/menu.slint";
+import { MenuArea, Menus, Actions } from "../common/menu.slint";
 import { InfoBar } from "../common/infobar.slint";
 import { Icon } from "../common/icon.slint";
 import { TipTrigger } from "../common/tip.slint";
 import { Selection } from "../globals.slint";
 import { MarkdownBlocks, MdBlock } from "markdown.slint";
-import { FrontMatter, FrontField } from "frontmatter.slint";
+import { FactList, FactRow, FrontMatter } from "facts.slint";
 import { CodeView } from "code.slint";
 import { EditorState } from "editors.slint";
 
 export { MdBlock, MdRow } from "markdown.slint";
-export { FrontField } from "frontmatter.slint";
-
-export struct DetailFact {
-    label: string,
-    value: string,
-    mono: bool,
-}
+export { FactRow, FactChip } from "facts.slint";
 
 export struct DetailLink {
     id: string,
@@ -47,11 +41,12 @@ export global DetailState {
     in property <bool> disabled;
     in property <string> file;
     in property <bool> followed;
-    in property <[DetailFact]> facts;
+    in property <[FactRow]> facts;
     in property <[DetailLink]> neighbours;
     // 0 nothing, 1 Markdown, 3 a text in its colours, 4 a note.
     in property <int> shown;
-    in property <[FrontField]> frontmatter;
+    // The head of the file, without what the facts say.
+    in property <[FactRow]> head;
     in property <[MdBlock]> blocks;
     in property <[string]> code;
     in property <string> note;
@@ -71,6 +66,8 @@ export global DetailState {
     callback show-raw(bool);
     callback show-tidy(bool);
     callback open-link(string);
+    // A chip of the facts.
+    callback go(string);
     callback back();
     callback toggle();
     callback edit-steps();
@@ -114,6 +111,9 @@ component NeighbourRow inherits Rectangle {
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { Selection.select(n.id); }
+        pointer-event(e) => {
+            Menus.pointer(e, "node", n.id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+        }
     }
     HorizontalLayout {
         padding: 4px;
@@ -263,24 +263,10 @@ export component DetailPane inherits VerticalLayout {
             VerticalLayout {
                 spacing: 6px;
                 Heading { text: @tr("Facts"); }
-                GridLayout {
-                    spacing-horizontal: 12px;
-                    spacing-vertical: 4px;
-                    for f in DetailState.facts: Row {
-                        Text {
-                            text: f.label;
-                            color: Theme.muted-text;
-                            font-size: Theme.text-caption;
-                            horizontal-stretch: 0;
-                            min-width: self.preferred-width;
-                        }
-                        Text {
-                            text: f.value;
-                            font-family: f.mono ? Theme.mono-font : "";
-                            wrap: word-wrap;
-                            horizontal-stretch: 1;
-                        }
-                    }
+                FactList {
+                    facts: DetailState.facts;
+                    go(to) => { DetailState.go(to); }
+                    link(u) => { DetailState.open-link(u); }
                 }
             }
             if DetailState.neighbours.length > 0: VerticalLayout {
@@ -329,9 +315,13 @@ export component DetailPane inherits VerticalLayout {
                         clicked => { DetailState.show-tidy(!DetailState.tidy); }
                     }
                 }
-                if DetailState.shown == 1 && DetailState.frontmatter.length > 0: VerticalLayout {
+                if DetailState.shown == 1 && DetailState.head.length > 0: VerticalLayout {
                     padding-bottom: Theme.space-3;
-                    FrontMatter { fields: DetailState.frontmatter; }
+                    FrontMatter {
+                        facts: DetailState.head;
+                        go(to) => { DetailState.go(to); }
+                        link(u) => { DetailState.open-link(u); }
+                    }
                 }
                 if DetailState.shown == 1: MarkdownBlocks {
                     blocks: DetailState.blocks;

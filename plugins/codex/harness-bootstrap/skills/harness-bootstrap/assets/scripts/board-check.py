@@ -39,10 +39,12 @@ SKIP_NAMES = {"master-plan.md", "README.md"}
 SKIP_DIRS = {"log"}  # docs/tasks/log/ holds archived session logs (task.py), not task files
 FOLDER = {"Planned": "active", "Active": "active", "Blocked": "active",
           "Pending": "pending", "Done": "done"}
-ROW = re.compile(r"^\|\s*(TASK-\d+)\s*\|")
+# TASK-048b is a task of its own, split off TASK-048. task.py reads the board by the same pattern.
+CODE = r"TASK-\d+(?:[a-z](?![0-9A-Za-z]))?"
+ROW = re.compile(rf"^\|\s*({CODE})\s*\|")
 
 FRONTMATTER = re.compile(r"^---\n(.*?)\n---\n", re.DOTALL)
-TASK_CODE = re.compile(r"TASK-\d+")
+TASK_CODE = re.compile(CODE)
 
 
 def task_files(root: pathlib.Path) -> list[pathlib.Path]:
@@ -248,6 +250,9 @@ def self_test() -> list[str]:
         "file with no row": ({"active/TASK-003-c.md": task("TASK-003", "Planned")}, None, 1),
         "template placeholder row": ({}, board + "| TASK-003 | <first task> | Planned |\n", 0),
         # Front matter that would be a finding if the archive were scanned as a task file.
+        "a letter makes another task": ({"active/TASK-002b-c.md": task("TASK-002b", "Active")},
+                                        board + "| TASK-002b | c | Active |\n", 0),
+        "row of a lettered task with no file": ({}, board + "| TASK-002b | c | Active |\n", 1),
         "log archive is not a task": ({"log/log-TASK-001.md": "---\nstatus: Archived\n---\n"},
                                       None, 0),
         # Malformed input is a finding, never a traceback or a silently replaced byte.
