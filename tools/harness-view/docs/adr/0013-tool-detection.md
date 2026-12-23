@@ -62,3 +62,11 @@ These belong to adding a tool, and nothing in this decision settles them:
 - A harness ported by a version without the record shows its hook files as "not verified" until it is
   ported again by one that keeps the record.
 - The table is as old as its `read` date. The report shows the date.
+
+## Note: the Tools page (2.1)
+
+The page shows this report and adds no judgment. It says first what the harness has, so "Set up" reads
+as what it is: everything the harness has reaches the tool. A tool without a running guard is said in
+its row and in its detail, also when its state is good. The window has words of its own for the reasons
+and the states, by their id: it speaks of a folder, not of a repository, and "the porter can add 3
+files" is "3 files it needs are not there", because the page has no button that adds them.

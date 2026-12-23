@@ -13,7 +13,7 @@
 //! | `HV_DEV_SNAPSHOT=<file.png>` | write the window to that file, then exit |
 //! | `HV_DEV_OPEN=menu\|lines\|key` | open that menu of the graph toolbar, or the Key, before the snapshot |
 //! | `HV_DEV_OPEN=picker:<label>` | open the list of the picker with that label |
-//! | `HV_DEV_OPEN=tab:<n>[:open]` | on Assess, Plan and Activity: that tab, and the first line of its table opened |
+//! | `HV_DEV_OPEN=tab:<n>[:open]` | on Assess, Plan, Tools and Activity: that tab, and the first line of its table opened, or `:<key>` for the line with that key |
 //! | `HV_DEV_OPEN=context:<x>,<y>:<kind>[:<key>]` | with a real folder: open the menu of that thing there |
 //! | `HV_DEV_OPEN=pages` | open the navigation of a narrow window |
 //! | `HV_DEV_TABS=<n>` or `marks` | with a preset: that many folders in the strip, or one of each mark |
@@ -224,9 +224,9 @@ pub fn snapshot_when_open(ui: &AppWindow, out: PathBuf) {
 
 /// `<n>` or `<n>:open` on the page on screen, asked for the way a click does.
 fn show_tab(ui: &AppWindow, tab: &str) {
-    let (n, open) = tab.split_once(':').map_or((tab, false), |(n, _)| (n, true));
+    let (n, open) = tab.split_once(':').map_or((tab, None), |(n, k)| (n, Some(k)));
     let n: i32 = n.parse().unwrap_or(0);
-    let first = |t: crate::TableData| t.lines.iter().find(|l| open && !l.group).map(|l| l.key);
+    let first = |t: crate::TableData| t.lines.iter().find(|l| !l.group && open.is_some_and(|k| k == "open" || l.key == k)).map(|l| l.key);
     match PageId::from_index(ui.global::<Nav>().get_page()) {
         Some(PageId::Assess) => {
             let g = ui.global::<crate::AssessState>();
@@ -239,6 +239,12 @@ fn show_tab(ui: &AppWindow, tab: &str) {
             let g = ui.global::<crate::PlanState>();
             g.invoke_show_tab(n);
             if let Some(k) = first(g.get_tasks()) {
+                g.invoke_open(k);
+            }
+        }
+        Some(PageId::Tools) => {
+            let g = ui.global::<crate::ToolsState>();
+            if let Some(k) = first(g.get_table()) {
                 g.invoke_open(k);
             }
         }

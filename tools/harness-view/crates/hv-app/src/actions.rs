@@ -13,7 +13,7 @@ use hv_core::view::actions::{Act, Entry, Target, shortcut};
 use hv_core::prompt;
 use hv_core::view::assess::What;
 use hv_core::view::tabs::TabId;
-use hv_core::view::{Msg, PageId, editors};
+use hv_core::view::{Msg, PageId, editors, tools};
 use slint::{ComponentHandle, Model};
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -242,6 +242,7 @@ pub fn run(ui: &AppWindow, e: &Entry) {
         Act::ShowKey => harness.set_key_open(true),
         Act::ShowList => harness.invoke_show_list(true),
         Act::ShowGraph => harness.invoke_show_list(false),
+        Act::OpenDocs => send(Cmd::Page(Msg::Tools(tools::Msg::OpenLink(arg.into())))),
         Act::InstallSkill => crate::pages::skills::act_on(&PathBuf::from(arg)),
         Act::LookAgain => ui.global::<SkillsState>().invoke_refresh(),
         Act::CopyPath | Act::CopyId | Act::CopyName | Act::CopyRule => {

@@ -19,6 +19,7 @@ Only the icons the app uses are here.
 |---|---|---|
 | share.svg | Navigation: Harness | ccsk |
 | clipboard-document-check.svg | Navigation: Assess | Heroicons |
+| squares-plus.svg | Navigation: Tools | Heroicons tag |
 | list-bullet.svg | Navigation: Plan | Heroicons |
 | map.svg | Navigation: Maps | Heroicons |
 | bolt.svg | Navigation: Activity | ccsk |

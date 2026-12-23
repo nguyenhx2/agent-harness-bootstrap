@@ -1343,6 +1343,58 @@ fn the_plan_opens_a_task_and_activity_says_what_state_it_is_in() {
     assert!(says("1 session is running, 1 agent at work"));
 }
 
+/// The Tools page: every tool a line that says all of it, and the whole of one beside it, with its
+/// guards, limits, files and the pages it is based on. It has no button that writes.
+#[test]
+fn the_tools_page_opens_a_tool_and_says_what_stops_it() {
+    use hv_core::view::actions::Target;
+    use hv_core::view::tools::Msg as Tools;
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 6000.0));
+    let g = ui.global::<crate::ToolsState>();
+    // A bar is read out with its title first; a space may be one that does not break.
+    let plain = |t: &str| t.replace('\u{a0}', " ");
+    let said = |t: &str| {
+        let label = |e: ElementHandle| e.accessible_label().map(|l| plain(&l)).unwrap_or_default();
+        ["Text", "InfoBar"].iter().any(|n| ElementHandle::find_by_element_type_name(&ui, n).map(label).any(|l| l == t || l.starts_with(&format!("{t}. "))))
+    };
+    show_preset(&ui, "tools", "normal");
+    let line = g.get_table().lines.iter().find(|l| l.key == "antigravity").unwrap();
+    assert_eq!(line.spoken, "Antigravity, Partly set up, Nothing in this folder stops a call, None, 6");
+    let row = labelled(&ui, AccessibleRole::ListItem, &line.spoken);
+    row.invoke_accessible_default_action();
+    let sent = || rx.try_iter().filter_map(|m| if let Cmd::Page(PageMsg::Tools(m)) = m.cmd { Some(m) } else { None }).collect::<Vec<_>>();
+    assert!(matches!(&sent()[..], [Tools::Open(id)] if id == "antigravity"));
+    let at = row.absolute_position();
+    let (position, button) = (slint::LogicalPosition::new(at.x + 40.0, at.y + 10.0), slint::platform::PointerEventButton::Right);
+    ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
+    ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+    assert!(rx.try_iter().any(|m| matches!(m.cmd, Cmd::Menu { target: Target::Tool(id), .. } if id == "antigravity")));
+    assert!(!said("This harness has no guards"));
+
+    show_preset(&ui, "tools", "tool-no-guard");
+    assert!(shown(&ui, AccessibleRole::Groupbox, "Antigravity"));
+    assert!(said("Nothing in this folder stops a call of this tool"), "the detail hides that nothing stops a call");
+    for part in ["Instructions", "Rules", "Agents", "Skills", "Commands", "Guards", "Deny list", "On each computer", "Documentation"] {
+        assert!(said(part), "no {part}");
+    }
+    assert_eq!(ElementHandle::find_by_accessible_label(&ui, "Limit").count(), 6);
+    sent();
+    let links: Vec<ElementHandle> = ElementHandle::find_by_element_type_name(&ui, "LinkText").collect();
+    assert_eq!(links.len(), 8, "a part without its source");
+    links[0].invoke_accessible_default_action();
+    assert!(matches!(&sent()[..], [Tools::OpenLink(u)] if u.starts_with("https://antigravity.google/")));
+
+    // "Set up" on AGENTS.md alone: what there is and is not stands above it.
+    show_preset(&ui, "tools", "only-instructions");
+    assert!(said("This harness has no guards") && said("This harness has: Instructions 1"));
+    assert!(said("It does not have: Rules \u{b7} Agents \u{b7} Skills \u{b7} Commands \u{b7} Guards \u{b7} Deny list"));
+    // The open tool of a narrow window has the page, and still says it.
+    ui.window().set_size(slint::LogicalSize::new(480.0, 6000.0));
+    show_preset(&ui, "tools", "only-instructions-tool");
+    assert!(shown(&ui, AccessibleRole::Button, "Back to the list") && said("This harness has no guards"));
+}
+
 /// A right click, or the Menu key, on a line of a table asks for the menu of that finding, task or
 /// group, and its prompt is written by the worker like every other one.
 #[test]
@@ -1567,7 +1619,7 @@ fn shortcuts_reach_the_folders_from_every_page_and_not_from_under_a_dialog() {
     let (_sb, ui, rx) = window();
     activate(&ui, 1, HarnessLook::default(), 11);
     strip(&ui, vec![tab(1, "one"), tab(2, "two"), tab(3, "three")], 1);
-    for page in 0..9 {
+    for page in 0..PageId::ALL.len() as i32 {
         ui.global::<crate::Nav>().invoke_navigate(page);
         wait();
         rx.try_iter().count();
@@ -1671,7 +1723,7 @@ fn every_page_can_be_reached_at_every_size() {
     activate(&ui, 1, HarnessLook::default(), 11);
     strip(&ui, vec![Tab { has_plan: true, ..tab(1, "one") }], 1);
     let nav = ui.global::<crate::Nav>();
-    let pages = ["Harness", "Assess", "Plan", "Maps", "Activity", "Operations", "Skills", "Settings", "About", "Compare"];
+    let pages = ["Harness", "Assess", "Plan", "Maps", "Activity", "Operations", "Skills", "Settings", "About", "Compare", "Tools"];
     for (w, h) in [(360.0, 480.0), (480.0, 600.0), (640.0, 480.0), (1008.0, 480.0), (1440.0, 900.0)] {
         ui.window().set_size(slint::LogicalSize::new(w, h));
         for (i, name) in pages.iter().enumerate() {
@@ -1703,7 +1755,7 @@ fn a_page_title_stands_at_the_same_place_on_every_page() {
     for w in [480.0, 1024.0, 1700.0] {
         ui.window().set_size(slint::LogicalSize::new(w, 900.0));
         let mut at = Vec::new();
-        for (page, title) in [("harness", "Harness"), ("maps", "Maps"), ("operations", "Operations"), ("skills", "Skills"), ("settings", "Settings"), ("about", "About"), ("compare", "Compare")] {
+        for (page, title) in [("harness", "Harness"), ("maps", "Maps"), ("operations", "Operations"), ("skills", "Skills"), ("settings", "Settings"), ("about", "About"), ("compare", "Compare"), ("tools", "Tools")] {
             crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, page, "normal")));
             wait();
             let e = labelled(&ui, AccessibleRole::Text, title);

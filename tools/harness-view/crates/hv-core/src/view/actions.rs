@@ -55,6 +55,8 @@ pub enum Act {
     ShowKey,
     ShowList,
     ShowGraph,
+    // Tools.
+    OpenDocs,
     // Skills.
     InstallSkill,
     LookAgain,
@@ -126,7 +128,7 @@ impl Keys {
 }
 
 impl Act {
-    pub const ALL: [Act; 40] = [
+    pub const ALL: [Act; 41] = [
         Act::OpenFolder,
         Act::ShowFolder,
         Act::Reload,
@@ -157,6 +159,7 @@ impl Act {
         Act::ShowKey,
         Act::ShowList,
         Act::ShowGraph,
+        Act::OpenDocs,
         Act::InstallSkill,
         Act::LookAgain,
         Act::CopyName,
@@ -202,6 +205,7 @@ impl Act {
             Act::ShowKey => "show-key",
             Act::ShowList => "show-list",
             Act::ShowGraph => "show-graph",
+            Act::OpenDocs => "open-docs",
             Act::InstallSkill => "install-skill",
             Act::LookAgain => "look-again",
             Act::CopyName => "copy-name",
@@ -254,6 +258,7 @@ impl Act {
             Act::ShowKey => (tr("Show the Key"), "question-mark-circle", None),
             Act::ShowList => (tr("Show as a list"), "list-bullet", None),
             Act::ShowGraph => (tr("Show as a graph"), "share", None),
+            Act::OpenDocs => (tr("Open its documentation"), "book-open", None),
             Act::InstallSkill => (tr("Install or update"), "arrow-down-tray", None),
             Act::LookAgain => (tr("Look again"), "arrow-path", None),
             Act::CopyName => (tr("Copy the name"), "clipboard-document", None),
@@ -324,6 +329,8 @@ pub enum Target {
     Rule(String),
     /// A task by its id or its node's.
     Task(String),
+    /// An AI tool by its id in `Snapshot.tools`.
+    Tool(String),
     /// One copy of a skill, by the row's key on the Skills page.
     Copy(String),
     /// A row with nothing of its own to do: its text.
@@ -349,6 +356,7 @@ impl Target {
             "finding" => Target::Finding(key),
             "rule" => Target::Rule(key),
             "task" => Target::Task(key),
+            "tool" => Target::Tool(key),
             "skill" => Target::Copy(key),
             "row" => Target::Row(key),
             _ => return None,
@@ -426,6 +434,7 @@ pub fn menu(target: &Target, f: &Facts) -> Vec<Entry> {
         Target::Finding(key) => finding(key, f),
         Target::Rule(key) => rule(rule_of_group(key), f),
         Target::Task(id) => task(id, f),
+        Target::Tool(id) => tool(id, f),
         Target::Copy(key) => copy(key, f),
         Target::Row(text) if text.is_empty() => Vec::new(),
         Target::Row(text) => vec![Entry::new(Act::CopyRow, text)],
@@ -650,6 +659,14 @@ fn task(id: &str, f: &Facts) -> Vec<Entry> {
     out
 }
 
+fn tool(id: &str, f: &Facts) -> Vec<Entry> {
+    let all = f.snap.tools.get("tools").and_then(Value::as_array);
+    let Some(t) = all.into_iter().flatten().find(|t| t.get("id").and_then(Value::as_str) == Some(id)) else { return Vec::new() };
+    let docs = t.pointer("/docs/url").and_then(Value::as_str).unwrap_or_default();
+    let name = t.get("name").and_then(Value::as_str).unwrap_or(id);
+    vec![Entry::new(Act::OpenDocs, docs), Entry::new(Act::CopyName, name).first()]
+}
+
 fn copy(key: &str, f: &Facts) -> Vec<Entry> {
     let v = skills::Page::build(f.snap, f.skills, f.env);
     let Some(r) = v.installs.iter().chain(&v.targets).find(|r| r.key == key) else { return Vec::new() };
@@ -720,11 +737,14 @@ mod tests {
     #[test]
     fn every_action_has_its_own_name_and_shortcut_and_an_icon_that_is_there() {
         let icons = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../hv-app/ui/icons");
+        // A name the menu does not map is drawn as nothing.
+        let menu = std::fs::read_to_string(icons.join("../common/menu.slint")).unwrap();
         for (i, a) in Act::ALL.into_iter().enumerate() {
             assert_eq!(Act::parse(a.as_str()), Some(a));
             let s = a.spec();
             assert!(!s.label.is_empty());
             assert!(s.icon.is_empty() || icons.join(format!("{}.svg", s.icon)).is_file(), "{a:?} has no icon {}", s.icon);
+            assert!(s.icon.is_empty() || menu.contains(&format!("name == \"{}\"", s.icon)), "the menu does not draw {}", s.icon);
             for b in &Act::ALL[i + 1..] {
                 assert_ne!(a.as_str(), b.as_str());
                 assert!(s.keys.is_none() || s.keys != b.spec().keys, "{a:?} and {b:?} have one shortcut");
@@ -821,6 +841,9 @@ mod tests {
             assert_eq!(get(&b.menu("task", key), Act::ShowInHarness).arg, "task:TASK-01");
         }
         assert!(!get(&b.menu("task", "TASK-99"), Act::ShowInHarness).enabled());
+        let m = b.menu("tool", "codex");
+        assert!(get(&m, Act::OpenDocs).arg.starts_with("https://") && get(&m, Act::CopyName).arg == "Codex");
+        assert!(b.menu("tool", "gone").is_empty());
         let m = b.menu("canvas", "");
         assert!(!get(&m, Act::ExpandAll).enabled() && get(&m, Act::CollapseAll).enabled() && get(&m, Act::ShowKey).enabled());
         b.states.harness.list = Some(true);

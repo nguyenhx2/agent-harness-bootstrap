@@ -16,6 +16,7 @@ import { Palette, Spinner } from "std-widgets.slint";
 import { Theme, InputMode, Motion } from "theme.slint";
 import { Icon } from "icon.slint";
 import { Btn, RowAction } from "button.slint";
+import { ProviderIcon } from "provider.slint";
 import { ScrollView } from "scroll.slint";
 import { Menus } from "menu.slint";
 import { TipHost, TipTrigger } from "tip.slint";
@@ -25,7 +26,8 @@ export struct TableColumn {
     // The text has the line's tone, with its icon.
     status: bool,
     // A mark before the text by the line's tone, the text in the usual colour: "severity" (the
-    // tone is a severity), "board" (a task state), "state" (a key of Theme.status-color).
+    // tone is a severity), "board" (a task state), "state" (a key of Theme.status-color), "tool" (the place of the logo of the tool
+    // whose id is the key of the line).
     mark: string,
     // Elided when the columns do not fit; at most three of a table.
     gives: bool,
@@ -585,6 +587,12 @@ export component DataTable inherits Rectangle {
                                     border-width: hollow ? 1.5px : 0px;
                                     border-color: Theme.neutral;
                                 }
+                            }
+                            if c.mark == "tool": ProviderIcon {
+                                width: 14px;
+                                height: 14px;
+                                cross-axis-self-alignment: center;
+                                icon: l.key;
                             }
                             if c.mark == "state": Icon {
                                 width: 14px;
