@@ -119,8 +119,9 @@ pub struct View {
     pub selected: String,
     pub selected_label: String,
     pub fit_key: u64,
-    /// The viewport `scene` was made for (`harness::View::viewport`).
+    /// The viewport `scene` was made for, and the one asked for (`harness::View::viewport`).
     pub viewport: layout::Viewport,
+    pub asked: layout::Viewport,
     pub diagnostics: Vec<String>,
 }
 
@@ -235,7 +236,7 @@ pub fn render(p: &Prepared, look: &Look) -> View {
     fit.push_str(&format!("|{r}|{}", if look.how.arrangement == Arrangement::MindMap { look.how.centre } else { "" }));
     let fit_key = layout::fnv(&fit);
     let refit = usable && look.shown_fit.is_some_and(|k| k != fit_key);
-    let viewport = refit.then(|| layout::fitted(spread.as_ref().unwrap_or(&p.layout).frame(), &look.viewport, false)).flatten().unwrap_or(look.viewport);
+    let viewport = refit.then(|| layout::fitted(spread.as_ref().unwrap_or(&p.layout).frame(), &look.viewport, false, [0.0; 4])).flatten().unwrap_or(look.viewport);
     let scene = if usable {
         let draw = layout::Draw { selected, viewport, metrics: look.metrics, ..layout::Draw::default() };
         let mut sc = layout::scene(&p.input, spread.as_ref().unwrap_or(&p.layout), &draw);
@@ -276,6 +277,7 @@ pub fn render(p: &Prepared, look: &Look) -> View {
         selected_label,
         fit_key,
         viewport,
+        asked: look.viewport,
         diagnostics: Vec::new(),
     }
 }

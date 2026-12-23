@@ -90,6 +90,17 @@ What the numbers say:
    chosen for the view that fit gives and not for the stale one the canvas asked with. The view says
    which viewport it was made for, and the canvas does not ask for that again. One question, one
    answer.
+
+   The fitted view is the one the canvas ends on, so it includes the pan that brings the selected
+   node on screen (`reveal` in `canvas.slint`, and the same arithmetic in `layout::fitted`). And a
+   question counts only until its answer is here: the view says which question it answers
+   (`View::asked`), `viewport::shown` drops that question, and from then on only the picture says
+   what is on screen. The first version of this decision did neither. A node selected at the far
+   end of a graph wider than its canvas made the canvas fit and then pan to it; the worker had
+   built the picture for the fit without the pan, and the canvas, which had asked for the right
+   place, took that question for answered and never asked again. The column of the selected node
+   was drawn empty, with its heading and the ends of its lines (found on the sample, 1440 x 2600,
+   `skill:cloudflare` selected).
 3. **Every line is drawn by default** (ADR 0011, note). `layout::quiet` no longer counts the
    links: a graph rests only when the user chose it, or with the software renderer above 150 links.
 4. **`--features dev`** lets a release build read the development variables, for measuring only.
@@ -161,6 +172,17 @@ What the numbers say:
   the window of the testing backend, changes the size four times and holds that the worker was asked
   once, that its one answer was shown before the first frame, and that the picture is the same
   300 ms later. Seen red with the wait taken out (answers shown before the first frame: 0, not 1).
+- `ui_tests::the_graph_on_screen_is_that_of_the_view_on_screen_after_any_order_of_changes` runs a
+  real worker on a fixture grown wider and taller than the window, and goes through every order of
+  three of six changes (a selection, the detail panel, the window's size, a move, a zoom, another
+  arrangement), one order in three with a rest after each change and the others without. After each
+  order the window must come to rest with no question open, and the worker is asked beside the
+  window for exactly the view on screen: every node of its answer that reaches into the canvas must
+  be drawn. Then the same on Maps, and in two folders in two tabs. Seen red with both halves of the
+  correction taken out (the picture was for the left end, the canvas 459 units to the right), and
+  with the question kept after its answer. With only the selection left out of the fitted view it
+  stays green, because the canvas then asks a second time; that half is held by
+  `view::harness::tests::a_fitted_picture_is_built_where_the_selection_is`, seen red.
 - `ui_tests::the_lines_of_the_graph_carry_no_animation_of_their_own` reads `canvas.slint`: the
   testing backend does not say that an animation runs, so the source is what is held. Seen red with
   the animation put back on the lines.

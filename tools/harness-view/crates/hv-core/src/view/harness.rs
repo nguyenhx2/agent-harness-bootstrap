@@ -207,6 +207,8 @@ pub struct View {
     /// The viewport `scene` was made for: the one asked for, or the fitted one when `fit_key` is
     /// new to the canvas (`Look::shown_fit`).
     pub viewport: layout::Viewport,
+    /// The viewport that was asked for, which the canvas knows its question by.
+    pub asked: layout::Viewport,
     /// Nodes the filter hides.
     pub hidden_nodes: usize,
     /// Why the last rebuild failed, when the data shown is from the build before.
@@ -824,7 +826,8 @@ pub fn render(p: &Prepared, look: &Look) -> View {
     fit.push_str(&format!("|{}", look.how.rows));
     let fit_key = layout::fnv(&fit);
     let refit = look.shown_fit.is_some_and(|k| k != fit_key);
-    let viewport = refit.then(|| layout::fitted(drawn.frame(), &look.viewport, !columns.is_empty())).flatten().unwrap_or(look.viewport);
+    let selected_box = p.input.find(selected).and_then(|i| drawn.nodes.get(i)).map_or([0.0; 4], |b| [b.x, b.y, b.w, b.h]);
+    let viewport = refit.then(|| layout::fitted(drawn.frame(), &look.viewport, !columns.is_empty(), selected_box)).flatten().unwrap_or(look.viewport);
     let nodes_of = |col: u32| p.input.nodes.iter().enumerate().filter(|(_, n)| n.column == Some(col)).map(|(i, _)| i).collect();
     let spans: Vec<layout::Span> = columns.iter().map(|c| layout::Span { x: c.x, w: c.w, nodes: nodes_of(c.col) }).collect();
     let draw = layout::Draw { selected, columns: &spans, hovered: look.hovered, hits, viewport, live: look.live, metrics: look.metrics, quiet };
@@ -850,7 +853,6 @@ pub fn render(p: &Prepared, look: &Look) -> View {
             LegendRow { kind: k.to_string(), label: kind_label(k), count: c, shown: c > 0 && !look.hidden.contains(*k), present: c > 0 }
         })
         .collect();
-    let selected_box = p.input.find(selected).and_then(|i| drawn.nodes.get(i)).map_or([0.0; 4], |b| [b.x, b.y, b.w, b.h]);
     let hidden_nodes = look.model.nodes.iter().filter(|n| look.hidden.contains(n.kind.as_str())).count();
     let list = if look.list {
         list_rows(&leaves(&p.all, look.model), look.by_kind, look.search, look.folds, selected)
@@ -891,6 +893,7 @@ pub fn render(p: &Prepared, look: &Look) -> View {
         selected_folded: selected.starts_with(CLUSTER_PREFIX),
         fit_key,
         viewport,
+        asked: look.viewport,
         hidden_nodes,
         diagnostics: Vec::new(),
     }
@@ -1654,7 +1657,7 @@ mod tests {
         let small = layout::Viewport { x: 0.0, y: 0.0, width: 1270.0, height: 561.0, zoom: 1.0 };
         e.viewport = small;
         let first = Page::build(&snap, &st, &e);
-        assert_eq!(Some(first.viewport), layout::fitted(first.scene.frame, &small, !first.columns.is_empty()), "the first picture");
+        assert_eq!(Some(first.viewport), layout::fitted(first.scene.frame, &small, !first.columns.is_empty(), [0.0; 4]), "the first picture");
         // Moved by the user: the same picture, where they look.
         e.viewport = layout::Viewport { x: 400.0, zoom: 2.0, ..small };
         let moved = Page::build(&snap, &st, &e);
@@ -1664,12 +1667,47 @@ mod tests {
         e.viewport = layout::Viewport { width: 2540.0, height: 1150.0, ..e.viewport };
         let big = Page::build(&snap, &st, &e);
         assert_ne!(big.fit_key, first.fit_key);
-        assert_eq!(Some(big.viewport), layout::fitted(big.scene.frame, &e.viewport, !big.columns.is_empty()));
+        assert_eq!(Some(big.viewport), layout::fitted(big.scene.frame, &e.viewport, !big.columns.is_empty(), [0.0; 4]));
         assert_ne!(big.viewport, e.viewport);
         // What the canvas would ask for after its own fit is what it already has.
         e.viewport = big.viewport;
         let again = Page::build(&snap, &st, &e);
         assert_eq!((again.viewport, &again.scene.nodes, &again.scene.buckets), (big.viewport, &big.scene.nodes, &big.scene.buckets));
+        assert_eq!(again.asked, e.viewport, "a view says what was asked for");
+    }
+
+    /// After a fit the canvas pans to the selected node, so a picture that will be fitted is built
+    /// for that place: a selection at the far end of a picture wider than its canvas is in it.
+    #[test]
+    fn a_fitted_picture_is_built_where_the_selection_is() {
+        let sb = Sandbox::new();
+        let root = sb.repo("fixture");
+        let mut snap = SnapshotService::open(&root).unwrap().current().as_ref().clone();
+        let v = large_graph();
+        snap.model = Graph::from_value(&v).into();
+        snap.graph = v.into();
+        let mut e = env();
+        e.viewport = layout::Viewport { x: 0.0, y: 0.0, width: 700.0, height: 561.0, zoom: 1.0 };
+        let plain = Page::build(&snap, &State::default(), &e);
+        // Every node the plain fit leaves out, selected in turn.
+        let out: Vec<String> = snap.model.nodes.iter().map(|n| n.id.clone()).filter(|id| !plain.scene.nodes.iter().any(|p| &p.id == id)).collect();
+        assert!(out.len() > 10, "the picture fits its canvas: {} nodes are left out", out.len());
+        let mut moved = 0;
+        for id in out {
+            let st = State { selected: id.clone(), ..State::default() };
+            let shown = Page::build(&snap, &st, &e);
+            if shown.selected != id {
+                // In a folded kind: its card is not this node.
+                continue;
+            }
+            assert!(shown.scene.nodes.iter().any(|n| n.id == id), "{id} is selected and not in its own picture");
+            let [x, _, w, _] = shown.selected_box;
+            let vp = shown.viewport;
+            assert!(x >= vp.x && x + w <= vp.x + vp.width / vp.zoom, "{id} at {x} is not in the view from {} to {}", vp.x, vp.x + vp.width / vp.zoom);
+            assert_eq!(Some(vp), layout::fitted(shown.scene.frame, &e.viewport, !shown.columns.is_empty(), shown.selected_box));
+            moved += (vp != plain.viewport) as usize;
+        }
+        assert!(moved > 5, "only {moved} selections moved the view");
     }
 
     /// The list and the graph show the same selection: choosing a node in one opens the folders it is

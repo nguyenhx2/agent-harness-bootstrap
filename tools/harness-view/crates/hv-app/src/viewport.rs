@@ -26,7 +26,12 @@ const WAIT: Duration = Duration::from_millis(50);
 thread_local! {
     /// What the canvas shows now.
     static WANT: Cell<Option<Viewport>> = const { Cell::new(None) };
-    /// The viewport last asked for, and the one the picture on screen was made for.
+    /// The viewport asked for and not answered yet, and the one the picture on screen was made for.
+    /// They differ: the worker makes a picture that will be fitted for its fitted view, whatever
+    /// was asked. So a question stops counting when its answer is here (`shown`), and from then on
+    /// only the picture itself says what is on screen. Kept after its answer, a question the worker
+    /// answered with another view stopped the canvas from asking for the part it really shows: a
+    /// selected node at the far end of a wide graph stood in an empty column.
     static ASKED: Cell<Option<Viewport>> = const { Cell::new(None) };
     static SHOWN: Cell<Option<Viewport>> = const { Cell::new(None) };
     /// A pan or a zoom waiting for its frame.
@@ -166,12 +171,15 @@ fn made_for(out: &Out, want: &Viewport) -> bool {
         })
 }
 
-/// A graph made for `vp` is on screen now. `refit`: its canvas will fit it, and then says what it
-/// shows by itself. Without that, the viewport to ask for again, when the canvas shows another
-/// part than the picture was made for and nothing has asked for it: the worker took the picture
-/// for one that would be fitted.
-pub fn shown(vp: Viewport, refit: bool) -> Option<Viewport> {
+/// A graph made for `vp` is on screen now, the answer to the question `asked`. `refit`: its canvas
+/// will fit it, and then says what it shows by itself. Without that, the viewport to ask for
+/// again, when the canvas shows another part than the picture was made for and no question for it
+/// is on its way: the worker took the picture for one that would be fitted.
+pub fn shown(vp: Viewport, asked: Viewport, refit: bool) -> Option<Viewport> {
     LATE.set(false);
+    if ASKED.get() == Some(asked) {
+        ASKED.set(None);
+    }
     if vp.width <= 0.0 {
         return None;
     }
@@ -190,6 +198,18 @@ pub fn forget() {
     SHOWN.set(None);
     LATE.set(false);
     PENDING.with(|p| *p.borrow_mut() = None);
+}
+
+/// What the canvas shows and what the picture on screen was made for, when the one holds for the
+/// other and nothing is asked or waiting: the window has come to rest on the right picture.
+#[cfg(test)]
+pub fn at_rest() -> Result<(Viewport, Viewport), String> {
+    let (want, asked, shown) = (WANT.get(), ASKED.get(), SHOWN.get());
+    let pending = PENDING.with(|p| *p.borrow());
+    match (want, shown) {
+        (Some(w), Some(s)) if near(&w, &s) && pending.is_none() && asked.is_none_or(|a| near(&w, &a)) => Ok((w, s)),
+        _ => Err(format!("the canvas shows {want:?}, the picture is for {shown:?}, asked {asked:?}, waiting {pending:?}")),
+    }
 }
 
 #[cfg(test)]
