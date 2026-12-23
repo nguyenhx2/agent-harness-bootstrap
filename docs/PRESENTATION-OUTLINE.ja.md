@@ -221,7 +221,7 @@ Codex のガードはパッチの見出しにあるパスを読み、Cursor の 
 
 | 指標 | 前 | 後 | 変化 |
 |---|---:|---:|---:|
-| Read path (bytes pulled into context) - コンテキストに読み込むバイト数 | 234,196 | 170,903 | -27% |
+| Read path (bytes pulled into context) - コンテキストに読み込むバイト数 | 234,196 | 171,491 | -27% |
 | Read path (files read) - 読むファイル数 | 24 | 13 | -46% |
 | Write path (bytes the model must author) - モデルが書くべきバイト数 | 95,064 | 9,456 | -90% |
 

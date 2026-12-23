@@ -118,9 +118,11 @@ evidence, not permission. A Weak or None finding pre-selects nothing (Cursor rea
 | Answer | flags | `{{TARGET_TOOLS}}` | Step 8 runs |
 |---|---|---|---|
 | Claude Code only | none | `Claude Code` | nothing - no port step |
-| Claude Code + Cursor | `target_cursor` | `Claude Code, Cursor` | `port.py --tool cursor` |
-| Claude Code + Codex | `target_codex` | `Claude Code, Codex` | `port.py --tool codex` |
-| All three | `target_cursor` + `target_codex` | `Claude Code, Cursor, Codex` | `port.py --tool all` |
+| + Cursor | `target_cursor` | `Claude Code, Cursor` | `port.py --tool cursor` |
+| + Codex | `target_codex` | `Claude Code, Codex` | `port.py --tool codex` |
+| + Antigravity | `target_antigravity` | `Claude Code, Antigravity` | `port.py --tool antigravity` |
+| + OpenCode | `target_opencode` | `Claude Code, OpenCode` | `port.py --tool opencode` |
+| Several | each flag | every name | one run, e.g. `port.py --tool codex,opencode` |
 
 Claude Code is always a target and has no flag: the harness is generated for it and the others are
 ports, so "Cursor only" cannot be produced. Changing targets later is a `vars.json` edit plus
@@ -128,13 +130,14 @@ ports, so "Cursor only" cannot be produced. Changing targets later is a `vars.js
 express default is the first row.
 
 **State the losses now, at the point of choosing:**
-- `maxTurns` has **no equivalent in either tool** - the circuit breaker on a looping agent is lost.
-- Per-seat `tools:` allowlists have **none either**; Cursor's `readonly` covers only the reviewer case.
-- Codex has **no path-scoped rules** - only nested `AGENTS.md`. The 7 unconditional rules survive as
-  prose; the 11 path-scoped ones become advice someone has to ask for.
-- `guard-agent-spawn` ports to neither; the roster becomes rules text, not an enforced control.
-- Cursor's ADR guard fires **after** the edit; Codex routes edits through `apply_patch`, so its ADR
-  guard is best-effort.
+- **OpenCode: nothing blocks a call** - no guard is written for it. It alone keeps turn limits and
+  denied tools; in the other three the circuit breaker on a looping agent and per-seat `tools:`
+  are lost (Cursor's `readonly` covers only the reviewer case).
+- Codex and OpenCode have **no path-scoped rules**. The 7 unconditional rules survive as prose; the
+  11 path-scoped ones become advice someone has to ask for.
+- `guard-agent-spawn` ports to none; the roster becomes rules text, not an enforced control.
+- Cursor's ADR guard fires **after** the edit.
+- Antigravity needs Python 3: without it every shell command, read and edit is refused.
 
 Prerequisite: Codex loads a project-local `.codex/` only when the project is trusted, and
 non-managed hooks need a hash-pinned review through `/hooks`; until then the ported guards are inert.
@@ -386,7 +389,7 @@ variable or flag; the remaining variables come from the analysis.
 | 1 project name, domain, purpose | `{{PROJECT_NAME}}`, `{{PROJECT_SLUG}}` (kebab-case of the name, used in `.env.example`), `{{DOMAIN}}`, `{{DOMAIN_DESCRIPTION}}` |
 | 2 docs language | `{{DOC_LANGUAGE}}` - recorded in `docs/README.md`; authored `docs/` prose only |
 | 3 specs exist | `{{FR_LIST}}` (from the specs, if any); otherwise the `spec-builder` handoff |
-| 3a target AI tools | flags `target_cursor`, `target_codex` (Claude Code has no flag); `{{TARGET_TOOLS}}`, recorded in `docs/context/tool-changelog.md`. Drives step 8, and `/harness-update` reads it instead of re-asking |
+| 3a target AI tools | flags `target_cursor`, `target_codex`, `target_antigravity`, `target_opencode` (Claude Code has no flag); `{{TARGET_TOOLS}}`, recorded in `docs/context/tool-changelog.md`. Drives step 8, and `/harness-update` reads it instead of re-asking |
 | 4 language/framework | `{{SOURCE_GLOBS}}` shape; `tech-stack.md` body; version from the lockfile (brownfield) or [`tech-presets.md`](tech-presets.md) (greenfield), never from memory |
 | 5 database + ORM | flag `db`, `{{ORM}}`, `{{DB_GLOBS}}` |
 | 6 providers / hosting / fallback / update cadence | `{{HOSTING}}`; fallback/cadence - no var, into `tech-stack.md` and `testing.md`'s provider-wrapper practice |
@@ -428,7 +431,7 @@ Flags are exactly: `purpose_code`, `purpose_research`, `purpose_strategy`, `purp
 `db`, `db_engineer`, `db_seeder`, `ai`, `audit`, `tdd`, `ddd`, `light`, `unit`, `e2e`, `tests`,
 `deploy_ask`, `long`, `team_pack`, `split_review`, `solo_review`, `merge_gate`,
 `hooks_strict`, `terse`, `rtk`, `pr_cli`, `gh_sync`, `gh_sync_ci`, `ci`, `ci_github`, `ci_gitlab`, `ci_deploy`, `ci_ts`, `ci_py`, `ci_go`, `ci_rust`,
-`target_cursor`, `target_codex`, `mixed_os`, and exactly one of `windows`/`posix`. `checker` is
+`target_cursor`, `target_codex`, `target_antigravity`, `target_opencode`, `mixed_os`, and exactly one of `windows`/`posix`. `checker` is
 derived, never written. `solo_review` does nothing: it is accepted for `vars.json` files from before 2.0.
 `ddd` is the default methodology; `tdd` is opt-in and `light` replaces both - never assumed. `tests`
 is derived: set it whenever `unit` or `e2e` is set, never alone.

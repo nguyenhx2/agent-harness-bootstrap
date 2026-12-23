@@ -118,7 +118,7 @@ The questions are numbered Q1-Q27 in `intake.md`, grouped into batches:
 
 | Batch | Asks | Why it matters |
 |---|---|---|
-| A - identity | Name, domain, docs language, whether specs exist, target AI tools | Sets the vocabulary of every file. No specs means a handoff to `spec-builder`, carrying the purpose flags. The target-tools answer is recorded (`target_cursor`, `target_codex`), so `/harness-update` re-ports without asking again |
+| A - identity | Name, domain, docs language, whether specs exist, target AI tools | Sets the vocabulary of every file. No specs means a handoff to `spec-builder`, carrying the purpose flags. The target-tools answer is recorded (a `target_*` flag for each of Cursor, Codex, Antigravity and OpenCode; in OpenCode nothing blocks a call), so `/harness-update` re-ports without asking again |
 | B - stack | Language and framework, DB and ORM, integrations and their fallback, product locales, authorization and tenancy, environments, dev OS | Decides which rules load, the `db` flag, and whether the Windows or POSIX hooks fire |
 | C - git and CI | Platform and CLI, commit identity, bots with merge rights, default branch, commit scopes | Feeds `guard-main-commit` and the PR/MR wording. An unflagged auto-merge bot bypasses the review gate |
 | D - quality and safety | Team shape, testing, methodology, data sensitivity and compliance regime, effort profile, history detail, operations posture, deploy rights | Sets roster size, whether `/test` ships (and `qa-test`, with the team pack), guardrail strictness, and whether deploy sits in `deny` or `ask` |

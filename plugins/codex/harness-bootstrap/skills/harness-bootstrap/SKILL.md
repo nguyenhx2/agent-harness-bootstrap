@@ -38,8 +38,8 @@ Report before anything else. Its mapping tables parameterize every later step.
 **1. Intake.** Follow [`reference/intake.md`](reference/intake.md): purpose first, then one
 pre-answered questionnaire of at most two `AskUserQuestion` calls, asked in the user's own language.
 Greenfield only: stack proposals come from [`reference/tech-presets.md`](reference/tech-presets.md);
-in brownfield the installed stack wins and that file stays unread. Detect the target
-tools (Cursor, Codex) with pass 9 of the analysis and confirm them (intake Q3a). **If no specs exist**
+in brownfield the installed stack wins and that file stays unread. Detect the target tools
+(Cursor, Codex, Antigravity, OpenCode) with pass 9 of the analysis and confirm them (intake Q3a). **If no specs exist**
 (intake Q3), invoke `spec-builder` through the `Skill` tool with the confirmed `purpose_*` flags
 before continuing; without the tool, state the exact handoff. Then echo a one-screen plan - created,
 kept, modified, and the roster with each seat's model and effort - and get confirmation before
@@ -83,7 +83,8 @@ Flags gate conditional assets and blocks: exactly one of `windows` / `posix`; th
 then `ui`, `db`, `db_engineer`, `db_seeder`, `ai`, `audit`, `tdd`, `ddd`, `light`, `unit`, `e2e`,
 `tests`, `deploy_ask`, `long`, `team_pack`, `split_review`, `solo_review`, `merge_gate`,
 `hooks_strict`, `terse`, `rtk`, `pr_cli`, `gh_sync`, `gh_sync_ci`, `ci`, `ci_github`, `ci_gitlab`,
-`ci_deploy`, `ci_ts`, `ci_py`, `ci_go`, `ci_rust`, `target_cursor`, `target_codex`, `mixed_os`.
+`ci_deploy`, `ci_ts`, `ci_py`, `ci_go`, `ci_rust`, `target_cursor`, `target_codex`,
+`target_antigravity`, `target_opencode`, `mixed_os`.
 What each one ships is in intake's vars table. The scaffolder refuses code-only flags without
 `purpose_code`, `gh_sync` without `pr_cli` on GitHub, `gh_sync_ci` without `gh_sync`, a `ci_*` flag
 without `ci`, `merge_gate` without `team_pack`; it derives `checker` and ignores `solo_review`.
@@ -133,8 +134,8 @@ not passed.
   when the repo declares 2+ modules and has at least 1 edge, else it says so and exits 0),
   `docs-graph.py --check` (orphan IDs; only when the repo has a spec workflow).
 
-**8. Port** when intake selected Cursor or Codex: `python scripts/port.py --target <repo> --tool
-cursor|codex|all`. It prints its own limits; relay them.
+**8. Port** when intake selected another tool: `python scripts/port.py --target <repo> --tool
+<cursor,codex,antigravity,opencode>`, the selected ones only. It prints its own limits; relay them.
 
 ## Quality gate
 
