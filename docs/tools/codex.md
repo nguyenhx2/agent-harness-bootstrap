@@ -4,7 +4,8 @@
 
 Codex does not run the skills. It runs the harness the skills produce. Its hook payload is
 **identical** to Claude Code's, so the porter registers the existing hooks directly in
-`.codex/hooks.json`, with no adapter.
+`.codex/hooks.json`, with no adapter. Agents, skills and commands become short files that point at
+the ones in `.claude/`.
 
 Codex reads `AGENTS.md` natively, root and nested, so no rule conversion runs. Be exact about what
 that buys: the scaffolded `AGENTS.md` **points at** `.claude/rules/`, it does not contain them.
@@ -20,8 +21,9 @@ it from the repo root:
 python ~/.claude/skills/harness-bootstrap/scripts/port.py --target . --tool codex
 ```
 
-Requires Python 3. `--tool all` sets up Cursor and Codex at once. Then complete the two
-prerequisites below, or nothing runs.
+Requires Python 3, and git on `PATH` when the hooks run. `--tool all` sets up Cursor and Codex at
+once. Add `--plan` to see every file first; nothing is written then. Complete the two prerequisites
+below, or no guard runs.
 
 ```mermaid
 flowchart TD
@@ -59,11 +61,22 @@ Until both are done the guards are present and inert. Check this before concludi
 | Path | What it does |
 |---|---|
 | `AGENTS.md` | Already generated. Codex reads it natively; the porter does not touch it |
-| `.codex/hooks.json` | Registers the existing `.claude/hooks/*` under PreToolUse: `Bash` runs `guard-main-commit`, `check-commit-msg` and `protect-secrets`; `apply_patch` runs `protect-secrets` |
+| `.codex/hooks.json` | Registers the existing `.claude/hooks/*` under PreToolUse: `Bash` runs `guard-main-commit`, `check-commit-msg`, `protect-secrets`, `guard-destructive` and `protect-harness`; `apply_patch` runs `protect-secrets`. A guard your harness does not have is not registered |
+| `.codex/agents/*.toml` | One per `.claude/agents/*.md`: name, description, and the instruction to read that file |
+| `.agents/skills/*/SKILL.md` | One per skill and one per command, pointing at the original. Codex calls its own custom prompts deprecated and points to skills |
+
+What was written is recorded in `.claude/harness.json`. Run the porter again after a change: it
+updates its own files, removes the ones whose source is gone, and leaves a file you edited alone
+(`CONFLICT`). `--check` exits 1 when something is out of date.
+
+`.agents/skills/` is a shared place: Antigravity, Cursor, OpenCode, Copilot and Gemini CLI read it
+too, so a tool that also reads `.claude/skills/` may list a skill twice. `--no-pointers` leaves the
+folder out, and is remembered.
 
 The hooks are the same `.sh` (or `.ps1`) files; nothing is rewritten. Codex registers a bare command
 string, so the porter resolves the interpreter (`bash`, `pwsh` or `powershell`) on the machine it
-runs on. Codex runs it in the session's current directory and names no project folder, so each command
+runs on. For `.sh` hooks it adds `commandWindows`, which starts them through git: git runs its own
+bash, while a bare `bash` on Windows is often WSL's, or missing. Codex runs a hook in the session's current directory and names no project folder, so each command
 first asks git for the way up to the repository root (`git rev-parse --show-cdup`). The harness must
 sit at the root of its git repository for that; outside git, start Codex in the project root.
 
@@ -73,17 +86,23 @@ sit at the root of its git repository for that; outside git, start Codex in the 
 |---|---|---|
 | `guard-main-commit` | `Bash` | Blocks a direct commit to the default branch |
 | `check-commit-msg` | `Bash` | Blocks a non-conventional or AI-attributed commit message |
-| `protect-secrets` | `Bash` + `apply_patch` | Blocks a secret read and a patch that touches secret material |
+| `protect-secrets` | `Bash` + `apply_patch` | Blocks a secret read, and a patch whose text names a `.env` file |
+| `guard-destructive` | `Bash` | Blocks a destructive command |
+| `protect-harness` | `Bash` | Blocks a shell command that writes to the guards or their registration |
 | `protect-adr` | not registered | Codex puts the edited path inside `tool_input.command`, and the hook reads `file_path` |
 | `AGENTS.md` | read natively | Advice; Codex self-complies with the rules it cannot enforce |
-| Every other hook | not ported | `guard-destructive`, the board guards, `guard-agent-spawn` and its ledger, the strict hooks stay Claude Code only |
+| Agent limits | not carried over | An agent's model, tool list and turn limit. The agent reads its own file and is told to keep to them |
+| Every other hook | not ported | The board guards, `guard-agent-spawn` and its ledger, the strict hooks stay Claude Code only |
 
-The Bash guards (secrets, commit target, commit message) are exact.
+The Bash guards see the same payload as in Claude Code.
 
 ## Honest limits
 
-- **No ADR guard.** Codex routes file edits through `apply_patch` with the path inside the command,
-  so an edit to an Accepted ADR is not blocked.
+- **A patch is read as text.** Codex routes file edits through `apply_patch` with the paths inside the
+  command. `protect-secrets` finds a `.env` name there: it also refuses a patch that only mentions
+  one, and it does not see a key file such as `server.pem`.
+- **No guard on an ADR or on the harness when they are edited by a patch.** An edit to an Accepted
+  ADR, to `.claude/hooks/` or to `.codex/hooks.json` goes through.
 - **The spawn boundary does not travel yet.** Codex ships `SubagentStart` and `SubagentStop` with an
   `agent_type` matcher, but its agent types come from an `[agents.<name>]` TOML table rather than
   markdown seats. The hook's roster check has nothing to match against unless the porter emits that
