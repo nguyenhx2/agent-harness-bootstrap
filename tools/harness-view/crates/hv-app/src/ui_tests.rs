@@ -1018,7 +1018,7 @@ fn several_copies_are_ticked_reviewed_and_confirmed_together() {
     // Without what the job started by the window found by itself, which comes whenever it is done.
     let asked = || {
         let sent = rx.try_iter().filter_map(|m| if let Cmd::Page(PageMsg::Skills(m)) = m.cmd { Some(m) } else { None });
-        sent.filter(|m| !matches!(m, Skills::Detected(_) | Skills::Busy(_))).collect::<Vec<_>>()
+        sent.filter(|m| !matches!(m, Skills::Detected(_) | Skills::Busy(_) | Skills::Kept(_))).collect::<Vec<_>>()
     };
     show("selected");
     asked();
@@ -1984,4 +1984,57 @@ fn a_narrow_table_gives_the_main_column_a_line_of_its_own() {
         let (_, cells) = at(1440.0);
         assert!((cells[0].1 - cells[1].1).abs() < 1.0, "{page}: two lines in a wide window");
     }
+}
+
+#[test]
+fn a_clean_up_is_chosen_confirmed_and_undone_from_the_page() {
+    use crate::jobs::skills::Job;
+    use hv_core::view::skills::Msg as Skills;
+    let (_sb, ui, rx) = window();
+    let jobs = pages::skills::jobs_asked_for();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 2400.0));
+    let show = |state: &str| {
+        show_preset(&ui, "skills", state);
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+    };
+    let asked = || {
+        let sent = rx.try_iter().filter_map(|m| if let Cmd::Page(PageMsg::Skills(m)) = m.cmd { Some(m) } else { None });
+        sent.filter(|m| matches!(m, Skills::Choose(..) | Skills::ReplaceLocal(..) | Skills::Confirmed)).collect::<Vec<_>>()
+    };
+    let press = |label: &str| labelled(&ui, AccessibleRole::Button, label).invoke_accessible_default_action();
+    show("copies");
+    press("Clean up...");
+    assert!(matches!(jobs.try_iter().last(), Some(Job::LookToClean { .. })));
+    // Only the proposed folder goes, and none before the button is pressed.
+    show("clean");
+    asked();
+    let g = ui.global::<crate::SkillsState>();
+    use slint::Model;
+    let copies: Vec<_> = g.get_plan_copies().iter().collect();
+    let changed = copies.iter().position(|c| c.path.contains("example")).unwrap();
+    g.invoke_set_replace_local(changed as i32, true);
+    assert!(asked().is_empty(), "a copy with the user's own changes was chosen");
+    assert!(jobs.try_iter().next().is_none());
+    press("Move 1 copy away");
+    assert!(matches!(&asked()[..], [Skills::Confirmed]));
+    let Some(Job::Clean(dirs)) = jobs.try_iter().last() else { panic!("nothing was confirmed") };
+    assert_eq!(dirs, [std::path::PathBuf::from("/home/user/.codex/skills/harness-bootstrap")]);
+    // Another choice is the clean-up's, not that of an update.
+    show("clean");
+    let other = copies.iter().position(|c| c.path.contains(".agents")).unwrap();
+    g.invoke_set_replace_local(other as i32, true);
+    assert!(matches!(&asked()[..], [Skills::Choose(d, true)] if d.to_string_lossy().contains(".agents")));
+    // Back again, and for good only after its own question.
+    show("copies");
+    labelled(&ui, AccessibleRole::Button, "Put back").invoke_accessible_default_action();
+    assert!(matches!(jobs.try_iter().last(), Some(Job::PutBack(id)) if id == "2"));
+    press("Delete them for good...");
+    let c = ui.global::<ConfirmDialogState>();
+    assert_eq!((ui.global::<Dialogs>().get_open().as_str(), c.get_items().row_count()), ("confirm", 2));
+    assert!(jobs.try_iter().next().is_none(), "deleted before the question was answered");
+    c.invoke_cancelled();
+    assert!(jobs.try_iter().next().is_none() && ui.global::<Dialogs>().get_open() == "");
+    press("Delete them for good...");
+    c.invoke_accepted();
+    assert!(matches!(jobs.try_iter().last(), Some(Job::Empty(ids)) if ids == ["2", "1"]));
 }
