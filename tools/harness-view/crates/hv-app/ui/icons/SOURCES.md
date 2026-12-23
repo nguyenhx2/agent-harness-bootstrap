@@ -27,13 +27,13 @@ Only the icons the app uses are here.
 | cog-6-tooth.svg | Navigation: Settings | ccsk |
 | information-circle.svg | Navigation: About; InfoBar "info"; StatusPill neutral | ccsk |
 | folder-open.svg | Open a repository | ccsk |
-| arrow-path.svg | Refresh, rescan; StatusPill "attention"; the status bar while installing | ccsk |
-| arrow-down-tray.svg | The status bar: an update to download | ccsk |
+| arrow-path.svg | Refresh, rescan; StatusPill "attention" | ccsk |
+| arrow-down-tray.svg | An update to download; install a skill | ccsk |
 | x-mark.svg | Close (dialogs, InfoBar) | ccsk |
 | check.svg | Done | ccsk |
 | check-circle.svg | InfoBar "success"; StatusPill "success" | ccsk |
 | x-circle.svg | StatusPill "critical" | ccsk |
-| exclamation-triangle.svg | InfoBar and Toast "caution"; StatusPill "caution"; errors in the status bar | ccsk |
+| exclamation-triangle.svg | InfoBar and Toast "caution"; StatusPill "caution"; errors | ccsk |
 | exclamation-circle.svg | InfoBar and Toast "critical" | Heroicons |
 | chevron-down.svg | Drop-downs; a column sorted descending; Snooze | ccsk |
 | chevron-up.svg | A column sorted ascending; Snooze open | ccsk |
@@ -55,6 +55,13 @@ Only the icons the app uses are here.
 | arrange.svg | Graph toolbar: arrange again | ccsk |
 | chevron-double-down.svg | Graph toolbar: expand all | Heroicons |
 | chevron-double-up.svg | Graph toolbar: collapse all | Heroicons |
+| bars-3.svg | The menu of a narrow window | Heroicons |
+| plus.svg | Open another folder | Heroicons |
+| arrow-uturn-left.svg | Reopen the folder closed last | Heroicons |
+| folder.svg | Show a folder; a folder of the harness list, a folded card | Heroicons |
+| pencil-square.svg | Edit; a folder with something not saved | Heroicons |
+| eye-slash.svg | Hide a type | Heroicons |
+| clipboard-document.svg | Copy | Heroicons |
 | cpu-chip.svg | A vendor without an icon of its own | Heroicons |
 | scale.svg | Graph kind: rule | Heroicons tag |
 | clipboard-document-list.svg | Graph kind: review checklist | Heroicons tag |
@@ -66,7 +73,6 @@ Only the icons the app uses are here.
 | book-open.svg | Graph kind: doc | Heroicons tag |
 | circle-stack.svg | Graph kind: state | Heroicons tag |
 | eye.svg | Graph toolbar: all lines | Heroicons tag |
-| folder.svg | A folder or folded card | Heroicons tag |
 
 ## Provider icons
 

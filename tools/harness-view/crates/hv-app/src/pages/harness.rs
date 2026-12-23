@@ -152,6 +152,13 @@ pub fn send_viewport(ctx: &Ctx, vp: Viewport) {
     });
 }
 
+/// Another folder is on screen: what was sent, and a move waiting for its frame, were for the one
+/// before.
+pub fn forget_viewport() {
+    SENT.with(|s| *s.borrow_mut() = None);
+    PENDING.with(|p| *p.borrow_mut() = None);
+}
+
 fn msg(m: Msg) -> Cmd {
     Cmd::Page(PageMsg::Harness(m))
 }

@@ -179,7 +179,7 @@ type の列挙は閉じている。
      "reason": "...",
      "registration": [{"event": "PostToolUse", "matcher": "Edit|Write",
                        "group_index": 0, "hook_index": 0,
-                       "hook": {"command": "bash .claude/hooks/specs-reminder.sh", "type": "command"}}]}
+                       "hook": {"command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/specs-reminder.sh\"", "type": "command"}}]}
   ]
 }
 ```
@@ -205,7 +205,7 @@ Harness View のみが書き出す。タイムスタンプは含まない。す�
 | `scores` | `{"overall", "categories": {<name>: {"score", "findings", "penalty", "label_ja", "derivation": [{"rubric", "count", "weight", "points"}]}}, "method", "not_measured"}` |
 | `worklist` | 検出結果のあるルールを価値の高い順に: `{"rubric", "check", "severity", "category", "title", "full", "fix", "names", "count", "effort", "points", "priority", "one_click", "overall_after", "gain", "keys"}` |
 | `statistics` | ノード、エッジ、モデル、ステータス、ルール、フックの件数 |
-| `findings` | 深刻な順に: `{"rubric", "check", "category", "severity", "weight", "effort", "title", "why", "fix", "node", "file", "line", "evidence", "key", "action"?}` |
+| `findings` | 深刻な順に: `{"rubric", "check", "category", "severity", "weight", "effort", "title", "why", "fix", "name", "extra", "node", "file", "line", "evidence", "key", "action"?}` |
 | `since` | 前回の評価がある場合のみ: `{"fixed", "new", "unchanged", "overall": {"from", "to"}, "categories", "graph"?}` |
 
 - `evidence` は `file:line` である。frontmatter のキーが欠けている場合、行はそのキーが
@@ -216,6 +216,9 @@ Harness View のみが書き出す。タイムスタンプは含まない。す�
 - `key` は 2 回の実行をまたいで検出結果を識別する (`check|node|name|extra`)。`since` は
   これで照合する。`since.graph` (アプリのみ) は `nodes_added`、
   `nodes_removed`、`edges_added`、`edges_removed` を列挙する。
+- `name` は検出結果の対象 (担当、ルール、タスク、ファイル)、`extra` は 2 つ目の値 (ツール、行、件数)
+  で、`title`、`why`、`fix` の文はこの 2 つから作られる。どちらも空のことがある。`key` の各部分は
+  それ自体が `|` を含みうるため、`key` から切り出さずにここから読む (2.1.0)。
 - `action` は `{"endpoint": "agent", "label", "label_ja", "body"}` で、行うべきロースター
   編集を 1.x の `POST /agent` と同じ形で表す (出力をバイト単位で安定させるためフィールドは残してあり、
   アプリは同じ書き込み経路でこれを適用する)。エージェントエディターが `body` のすべての値を
@@ -223,6 +226,46 @@ Harness View のみが書き出す。タイムスタンプは含まない。す�
 
 重み、effort、テキストは `crates/hv-core/src/rubric.rs` から生成される [RUBRIC.ja.md](RUBRIC.ja.md) にある。
 `harness-view rubric` は同じ表を出力する。
+
+## ツール (`tools --json`)
+
+`harness-view tools [path] --json` は、ハーネスがどの AI ツールに対応しているかを、リポジトリのファイルから
+出力します(ADR 0013)。アプリの `Snapshot.tools` は同じ値です。キーはソート済みで、タイムスタンプはありません。
+文はすべて英語で、接尾辞 `_ja` の付いた項目が日本語です。
+
+| 項目 | 内容 |
+|---|---|
+| `version` | `1` |
+| `table_version` | 事実の元になる表 `harness-bootstrap/assets/tools.json` のバージョン |
+| `root` | フォルダー |
+| `parts` | ハーネスの部分。表示順: `contract`、`rules`、`seats`、`skills`、`commands`、`guards`、`permissions` |
+| `harness` | 部分ごとの `count`(ファイル数。`guards` は呼び出しを止められるフックの数、`permissions` は拒否の項目数)と `paths` |
+| `tools` | ツールごとに 1 件、表の順 |
+
+`tools` の 1 件:
+
+| 項目 | 内容 |
+|---|---|
+| `id`、`name` | ツール |
+| `state`、`state_label` | `full`: 指示ファイルがすべて読まれ、置き場所のある部分がすべてそのまま読まれるか最新のコピーである。`partial`。`none`: このツールのためのものがリポジトリにない |
+| `reasons` | `full` でない理由を重要な順に: `id`、`count`、`text`。id: `no-contract`、`no-guard`、`edited`、`stale`、`can-add`、`unverified`、`own-guards`、`guards-if`、`warnings`、`own-files`、`not-set`、`native-if` |
+| `counts` | `can_add`(`port.py` が書けるがまだないファイル)、`stale`、`edited`、`limits`(`loss` のある部分。`full` でも数える) |
+| `recorded_target` | `docs/context/tool-changelog.md` の "Target AI tools" の行にこのツールがあるか。行がなければ `null`。状態には影響しない |
+| `docs` | `url`、`read`(ページを確認した日)、`version`(その日のツールのバージョン。ページに記載がなければ `null`) |
+| `machine` | ファイルのほかに各マシンで必要なもの: `id`、`text`。ファイルからは証明できない |
+| `parts` | 部分ごとに 1 件、`parts` の順 |
+
+その `parts` の 1 件:
+
+| 項目 | 内容 |
+|---|---|
+| `part` | 部分 |
+| `state`、`state_label` | `absent`(ハーネスにない)、`native`(そのまま読まれる)、`native_if`(`condition` の下で読まれる)、`generated`(移植スクリプトが作成し、最新)、`stale`、`edited`、`unverified`(移植スクリプトの印はあるが、最新だと示すものがない)、`own`(ツール専用のファイル。内容は未確認)、`missing`(移植スクリプトが書ける)、`not_set`(置き場所はあるが何もない)、`unsupported`(確認したページに置き場所の記載がない) |
+| `evidence` | すべてのファイル: `path`、`state`(`native`、`generated`、`stale`、`orphan`、`edited`、`unverified`、`own`、`missing`)、`from`(ハーネス側の元ファイル)、`shared`(複数のツールが読む場所) |
+| `warnings` | `id`、`path`、`detail`、`text`。id: `contract-not-read`、`contract-overridden`、`contract-too-long`、`guard-file-missing`、`hooks-off`、`import-off`、`rule-dropped`、`rule-not-copied`、`rule-too-long`、`unreadable`。警告のあるツールは `full` にならない |
+| `loss` | ツールが引き継がないもの: `id`、`text`。なければ `null` |
+| `condition` | `native_if` のとき `id`、`text`。それ以外は `null` |
+| `source` | 各社のページの `url`、そこからの `quote`、`stated`(ページに記載がなければ `false`) |
 
 ## バージョン管理
 

@@ -71,6 +71,8 @@ while ($root -and -not (Test-Path -LiteralPath (Join-Path $root '.claude/hooks/g
     $up = [System.IO.Path]::GetDirectoryName($root)
     $root = if ($up -and $up -ne $root) { $up } else { $null }
 }
+# The cwd is outside the project (a session that moved to another folder): this file's own tree.
+if (-not $root) { $root = [IO.Path]::GetDirectoryName([IO.Path]::GetDirectoryName($PSScriptRoot)) }
 # No harness in this repo: nothing to guard against, do not break other projects.
 if (-not $root -or -not (Test-Path -LiteralPath (Join-Path $root '.claude/agents') -PathType Container)) { exit 0 }
 $baseCwd = $root

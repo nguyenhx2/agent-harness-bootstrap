@@ -23,7 +23,7 @@ A second audience reads the same page in Japanese.
 
 ## Product Purpose
 
-Give an AI agent a repo it can actually understand, and a harness it cannot escape. The landing
+Give an AI agent a repo it can actually understand, and a harness that sets its direction. The landing
 page leads with that idea and lets the intro clip carry it, then earns it: the symptoms, what
 answers them, how work is routed, how the roster is sized, where a request is stopped, how the
 viewer reads it back, and only then how to install, run and tune it. Every section has to earn its

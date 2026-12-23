@@ -13,6 +13,7 @@ import { Palette } from "std-widgets.slint";
 import { Theme, Motion, InputMode } from "../common/theme.slint";
 import { Icon } from "../common/icon.slint";
 import { ActBtn } from "../common/button.slint";
+import { Menus } from "../common/menu.slint";
 import { GraphToolbar } from "toolbar.slint";
 import { ColumnHeading, GraphColumnData } from "heading.slint";
 import { GraphKey, GraphKeyRow } from "key.slint";
@@ -79,6 +80,11 @@ export component GraphCanvas inherits Rectangle {
     in-out property <float> zoom: 1;
     in-out property <length> pan-x;
     in-out property <length> pan-y;
+    // The user panned or zoomed since the last fit: a resize, another page or another folder then
+    // keeps their view, as long as it is of the same picture.
+    in-out property <bool> touched;
+    // The fit-key of the picture `zoom` and the pan belong to.
+    in-out property <int> fitted;
     // The node being dragged and how far; the page clears `drag-id` when the moved layout arrives.
     in-out property <string> drag-id;
     in-out property <length> drag-dx;
@@ -106,8 +112,14 @@ export component GraphCanvas inherits Rectangle {
     // Enter: open what is selected.
     callback enter();
 
-    // The user panned or zoomed since the last fit: a resize then keeps their view.
-    property <bool> touched;
+    // A menu is asked for, at a place in the window: of a node, or of the canvas with "".
+    callback menu(string, length, length);
+    // The same with the keyboard, for what is selected.
+    callback menu-key(length, length);
+    // "Fit the graph to the panel" of a menu.
+    property <int> fits: Menus.graph-fits;
+    changed fits => { root.fit(); }
+
     property <bool> dragging;
     property <length> start-x;
     property <length> start-y;
@@ -157,8 +169,17 @@ export component GraphCanvas inherits Rectangle {
         // Under headings the columns start at the top.
         root.pan-y = root.columns.length > 0 ? min(f.pan-y * 1px, -root.frame.y * f.zoom * 1px) : f.pan-y * 1px;
         root.touched = false;
+        root.fitted = root.fit-key;
         root.reveal();
         root.notify();
+    }
+
+    function settle() {
+        if (root.touched && root.fitted == root.fit-key) {
+            root.notify();
+        } else {
+            root.fit();
+        }
     }
 
     // Pan just enough to bring the selected node on screen, clear of the edges.
@@ -227,10 +248,10 @@ export component GraphCanvas inherits Rectangle {
     }
 
     init => {
-        root.fit();
+        root.settle();
     }
     changed fit-key => {
-        root.fit();
+        root.settle();
     }
     changed selected-box => {
         root.reveal();
@@ -299,6 +320,10 @@ export component GraphCanvas inherits Rectangle {
             height: root.stage-height;
             key-pressed(e) => {
                 InputMode.keyboard = true;
+                if (Menus.is-key(e)) {
+                    root.menu-key(root.absolute-position.x + Theme.space-5, root.absolute-position.y + Theme.space-5);
+                    return accept;
+                }
                 if (e.text == Key.LeftArrow) { root.step("left"); return accept; }
                 if (e.text == Key.RightArrow) { root.step("right"); return accept; }
                 if (e.text == Key.UpArrow) { root.step("up"); return accept; }
@@ -322,6 +347,13 @@ export component GraphCanvas inherits Rectangle {
             bg := TouchArea {
                 mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.grab;
                 pointer-event(e) => {
+                    if (e.button == PointerEventButton.right) {
+                        if (e.kind == PointerEventKind.up) {
+                            InputMode.keyboard = false;
+                            root.menu("", self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                        }
+                        return;
+                    }
                     if (e.kind == PointerEventKind.down) {
                         root.start-x = root.pan-x;
                         root.start-y = root.pan-y;
@@ -393,6 +425,13 @@ export component GraphCanvas inherits Rectangle {
                         }
                     }
                     pointer-event(e) => {
+                        if (e.button == PointerEventButton.right) {
+                            if (e.kind == PointerEventKind.up) {
+                                InputMode.keyboard = false;
+                                root.menu(n.id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                            }
+                            return;
+                        }
                         if (e.kind == PointerEventKind.down) {
                             root.drag-id = n.id;
                             root.drag-dx = 0;

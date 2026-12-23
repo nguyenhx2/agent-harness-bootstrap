@@ -11,6 +11,7 @@ import { Btn, ActBtn } from "../common/button.slint";
 import { FilterChip } from "../common/chip.slint";
 import { InfoBar } from "../common/infobar.slint";
 import { Icon } from "../common/icon.slint";
+import { Menus } from "../common/menu.slint";
 import { TipTrigger } from "../common/tip.slint";
 import { PaneSplitter } from "../common/splitter.slint";
 import { Selection, WindowSize } from "../globals.slint";
@@ -82,6 +83,9 @@ export global HarnessState {
     in-out property <float> zoom: 1;
     in-out property <length> pan-x;
     in-out property <length> pan-y;
+    // The user moved it, and the fit-key of the picture it was moved over (GraphCanvas).
+    in-out property <bool> touched;
+    in-out property <int> fitted;
     in-out property <string> drag-id;
     in-out property <length> drag-dx;
     in-out property <length> drag-dy;
@@ -355,10 +359,10 @@ export component HarnessPage inherits Rectangle {
         }
     }
     if HarnessState.status == 2: VerticalLayout {
-        padding: narrow ? 12px : 16px;
+        padding: WindowSize.page-pad;
         padding-bottom: 12px;
         spacing: 10px;
-        if !narrow: PageHeader {
+        PageHeader {
             title: @tr("Harness");
             subtitle: HarnessState.hidden-nodes > 0
                 ? @tr("{0} nodes shown, {1} hidden by the legend", HarnessState.total, HarnessState.hidden-nodes)
@@ -488,12 +492,16 @@ export component HarnessPage inherits Rectangle {
                     zoom <=> HarnessState.zoom;
                     pan-x <=> HarnessState.pan-x;
                     pan-y <=> HarnessState.pan-y;
+                    touched <=> HarnessState.touched;
+                    fitted <=> HarnessState.fitted;
                     drag-id <=> HarnessState.drag-id;
                     drag-dx <=> HarnessState.drag-dx;
                     drag-dy <=> HarnessState.drag-dy;
                     select(id) => {
                         root.open(id);
                     }
+                    menu(id, x, y) => { Menus.open(id == "" ? "canvas" : "node", id, x, y); }
+                    menu-key(x, y) => { Menus.open(HarnessState.selected == "" ? "canvas" : "node", HarnessState.selected, x, y); }
                     activate(id) => {
                         root.open(id);
                     }
@@ -549,6 +557,10 @@ export component HarnessPage inherits Rectangle {
                     }
                     find => {
                         search.focus();
+                    }
+                    // A node has the menu it has in the graph, with those of its file.
+                    menu(row, x, y) => {
+                        Menus.open(row.folder ? "group" : "node", row.key, x, y);
                     }
                 }
                 // Search results over the canvas, top left.

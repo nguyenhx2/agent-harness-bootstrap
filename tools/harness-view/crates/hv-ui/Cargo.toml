@@ -1,0 +1,20 @@
+[package]
+name = "hv-ui"
+version.workspace = true
+edition.workspace = true
+description = "The compiled window of the harness-view desktop app (crates/hv-app/ui)"
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+# Generated code only: a test build of it would be the long compile this crate exists to avoid.
+[lib]
+test = false
+doctest = false
+
+[dependencies]
+slint.workspace = true
+
+[build-dependencies]
+slint-build.workspace = true

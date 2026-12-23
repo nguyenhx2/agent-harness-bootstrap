@@ -4,7 +4,7 @@
 
 use hv_core::snapshot::SnapshotService;
 use hv_core::testkit::Sandbox;
-use hv_core::{assess, scan};
+use hv_core::{assess, scan, tools};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -23,6 +23,8 @@ fn step(svc: &mut SnapshotService, what: &str, changed: &[&str]) {
     let (graph, assessment) = clean(&root);
     assert!(*snap.graph_json == *graph, "{what}: the incremental graph differs from a clean scan");
     assert_eq!(scan::to_canonical_json(&snap.assessment), assessment, "{what}: the assessment differs");
+    let report = tools::to_json(&tools::detect(&scan::Files::new(&root)));
+    assert!(*snap.tools == report, "{what}: the report about tools differs");
 }
 
 fn write(root: &Path, rel: &str, text: &str) {

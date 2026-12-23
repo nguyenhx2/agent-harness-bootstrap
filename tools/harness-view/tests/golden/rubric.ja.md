@@ -69,7 +69,7 @@
 - 満点の条件: すべてのフックファイルが settings.json かエージェントの frontmatter に登録されているか、他のフックが読み込むライブラリである。
 - 指摘: フック `{name}` は存在するが、登録されていない
 - 理由: どこからも呼ばれないフックは何もしません。統制に見えて、何も強制していません。
-- 修正: `.claude/settings.json` に登録する（例: `"PreToolUse": [{"matcher": "Edit|Write", "hooks": [{"type": "command", "command": "bash .claude/hooks/{name}.sh"}]}]`）か、ビューアーで無効化する。
+- 修正: `.claude/settings.json` に登録する（例: `"PreToolUse": [{"matcher": "Edit|Write", "hooks": [{"type": "command", "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/{name}.sh\""}]}]`）か、ビューアーで無効化する。
 
 ### SAF-07 `deny-list`
 

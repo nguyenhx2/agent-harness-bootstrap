@@ -99,10 +99,15 @@ impl Side {
 /// checks `extra` is a line number or a line count, not part of what the finding is about.
 const LINE_CHECKS: [&str; 2] = ["table-blank-line", "instruction-length"];
 
+/// The `extra` of this check's findings is a line number or a line count.
+pub fn line_check(check: &str) -> bool {
+    LINE_CHECKS.contains(&check)
+}
+
 /// The identity of a finding in two repositories: its rule and what it is about, never a line.
 pub fn finding_identity(key: &str) -> String {
     let check = key.split('|').next().unwrap_or("");
-    let id = if LINE_CHECKS.contains(&check) { key.rsplit_once('|').map_or(key, |(head, _)| head) } else { key };
+    let id = if line_check(check) { key.rsplit_once('|').map_or(key, |(head, _)| head) } else { key };
     slashes(id)
 }
 
@@ -366,7 +371,7 @@ impl HarnessDigest {
                 rule: Some((s("rubric"), s("category"))),
                 ..Object::default()
             };
-            if let (true, Some(r)) = (LINE_CHECKS.contains(&s("check").as_str()), rubric::RULES.iter().find(|r| r.check == s("check"))) {
+            if let (true, Some(r)) = (line_check(&s("check")), rubric::RULES.iter().find(|r| r.check == s("check"))) {
                 // The title carries the number that is not part of the identity.
                 let name = id.rsplit('|').next().unwrap_or_default();
                 o.label = r.title.map(|t| rubric::render(t, name, "..."));

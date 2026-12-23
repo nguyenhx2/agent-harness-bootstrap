@@ -8,7 +8,8 @@ import { ListView, Palette } from "std-widgets.slint";
 import { ScrollThumb } from "../common/scroll.slint";
 import { Theme, InputMode } from "../common/theme.slint";
 import { Icon } from "../common/icon.slint";
-import { TipTrigger } from "../common/tip.slint";
+import { TipHost, TipTrigger } from "../common/tip.slint";
+import { Menus } from "../common/menu.slint";
 import { GraphLook } from "../graph/node.slint";
 
 export struct FileRow {
@@ -58,6 +59,7 @@ component FileLine inherits Rectangle {
     in property <bool> cursor;
     callback clicked();
     callback toggled();
+    callback menu(length, length);
     height: Theme.row-height;
     border-radius: Theme.radius-control;
     background: line.selected ? Theme.selected-fill : touch.has-hover ? Theme.subtle-hover : transparent;
@@ -84,6 +86,13 @@ component FileLine inherits Rectangle {
         mouse-cursor: pointer;
         clicked => {
             root.clicked();
+        }
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.up) {
+                InputMode.keyboard = false;
+                TipHost.shown = false;
+                root.menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
         }
     }
     HorizontalLayout {
@@ -185,6 +194,8 @@ export component FileTree inherits Rectangle {
     in property <int> at: -1;
     callback open-group(string, bool);
     callback picked(string);
+    // The menu of a row, at a place in the window.
+    callback menu(FileRow, length, length);
     // Ctrl+F.
     callback find();
 
@@ -257,6 +268,11 @@ export component FileTree inherits Rectangle {
             InputMode.keyboard = true;
             if (e.modifiers.control && e.text == "f") { root.find(); return accept; }
             if (root.rows.length == 0) { return reject; }
+            if (Menus.is-key(e)) {
+                TipHost.shown = false;
+                root.menu(root.rows[root.cursor], list.absolute-position.x + Theme.space-5, list.absolute-position.y + list.content-y + (root.cursor + 1) * root.row-h);
+                return accept;
+            }
             if (e.text == Key.DownArrow) { root.go(root.cursor + 1); return accept; }
             if (e.text == Key.UpArrow) { root.go(root.cursor - 1); return accept; }
             if (e.text == Key.Home) { root.go(0); return accept; }
@@ -317,6 +333,11 @@ export component FileTree inherits Rectangle {
                         }
                         toggled => {
                             root.act(i);
+                        }
+                        menu(x, y) => {
+                            keys.focus();
+                            root.cursor = i;
+                            root.menu(row, x, y);
                         }
                     }
                 }

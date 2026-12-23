@@ -255,6 +255,7 @@ pub fn snapshot() -> Snapshot {
         model: Arc::new(Graph::from_value(&graph)),
         graph: Arc::new(graph),
         assessment: Arc::new(assessment()),
+        tools: Arc::new(Value::Null),
         diagnostics: Vec::new(),
     }
 }

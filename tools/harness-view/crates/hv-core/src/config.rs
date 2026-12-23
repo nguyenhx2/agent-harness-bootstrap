@@ -22,8 +22,17 @@ pub struct Config {
     pub renderer: String,
     /// Most recent first, at most `MAX_RECENT`.
     pub recent_roots: Vec<PathBuf>,
+    /// The folder of the active tab, kept in step with it for an older version, which opens this
+    /// one; read only when there is no `open_tabs` (`Config::session`).
     pub last_root: Option<PathBuf>,
+    /// The open folders in tab order. `None`: written by a version without tabs; empty: the user
+    /// closed every tab.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub open_tabs: Option<Vec<TabPrefs>>,
+    /// The active one, by its place in `open_tabs`.
+    pub active_tab: usize,
     pub window: Option<WindowGeometry>,
+    /// The page of the active tab, or the last one shown with no folder open.
     pub last_page: String,
     pub update: UpdatePrefs,
     pub skills: SkillPrefs,
@@ -46,6 +55,8 @@ impl Default for Config {
             renderer: "default".into(),
             recent_roots: Vec::new(),
             last_root: None,
+            open_tabs: None,
+            active_tab: 0,
             window: None,
             last_page: String::new(),
             update: UpdatePrefs::default(),
@@ -56,6 +67,15 @@ impl Default for Config {
             repos: BTreeMap::new(),
         }
     }
+}
+
+/// One open folder.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TabPrefs {
+    pub root: PathBuf,
+    /// `PageId::as_str`.
+    pub page: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -181,6 +201,34 @@ impl Config {
         prefs.path = root.to_path_buf();
     }
 
+    /// The folders to open at start and which one is active. A config with no tab list (an older
+    /// version wrote it last) gives its last folder and page as the one tab.
+    pub fn session(&self) -> (Vec<TabPrefs>, usize) {
+        let listed = match &self.open_tabs {
+            Some(tabs) => tabs.clone(),
+            None => self.last_root.iter().map(|r| TabPrefs { root: r.clone(), page: self.last_page.clone() }).collect(),
+        };
+        let wanted = listed.get(self.active_tab).map(|t| t.root.clone());
+        let mut tabs: Vec<TabPrefs> = Vec::new();
+        for t in listed {
+            if !t.root.as_os_str().is_empty() && !tabs.iter().any(|x| x.root == t.root) {
+                tabs.push(t);
+            }
+        }
+        let active = tabs.iter().position(|t| Some(&t.root) == wanted.as_ref()).unwrap_or(0);
+        (tabs, active)
+    }
+
+    /// Keep the open folders, and the active one under the keys an older version reads.
+    pub fn set_session(&mut self, tabs: Vec<TabPrefs>, active: usize) {
+        self.last_root = tabs.get(active).map(|t| t.root.clone());
+        if let Some(t) = tabs.get(active) {
+            self.last_page = t.page.clone();
+        }
+        self.active_tab = active;
+        self.open_tabs = Some(tabs);
+    }
+
     /// The preferences of `root`, or the defaults.
     pub fn repo(&self, root: &Path) -> RepoPrefs {
         self.repos.get(&paths::root_id(root)).cloned().unwrap_or_else(|| RepoPrefs {
@@ -207,6 +255,62 @@ mod tests {
         assert!(c.update.enabled);
         assert!(!c.skills.auto_update);
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    fn tab(root: &str, page: &str) -> TabPrefs {
+        TabPrefs { root: root.into(), page: page.into() }
+    }
+
+    #[test]
+    fn the_open_tabs_survive_a_round_trip() {
+        let d = std::env::temp_dir().join(format!("hv-config-t-{}", std::process::id()));
+        let p = d.join("config.json");
+        let tabs = vec![tab("/a", "harness"), tab("/b", "plan"), tab("/c", "assess")];
+        Config::update_at(&p, |c| c.set_session(tabs.clone(), 1)).unwrap();
+        let c = Config::load_from(&p);
+        assert_eq!(c.session(), (tabs, 1));
+        // Every tab closed is not the same as a config from before tabs.
+        Config::update_at(&p, |c| c.set_session(Vec::new(), 0)).unwrap();
+        assert_eq!(Config::load_from(&p).session(), (Vec::new(), 0));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_config_of_2_0_becomes_one_tab_and_2_0_still_reads_ours() {
+        let old = r#"{"language": "ja", "last_root": "/work/a", "last_page": "maps", "recent_roots": ["/work/a", "/work/b"]}"#;
+        let c: Config = serde_json::from_str(old).unwrap();
+        assert_eq!(c.session(), (vec![tab("/work/a", "maps")], 0));
+        assert_eq!((c.language.as_str(), c.recent_roots.len()), ("ja", 2));
+        assert_eq!(Config::default().session(), (Vec::new(), 0));
+
+        // What 2.0 knows of the file: it ignores the rest and opens the active folder.
+        #[derive(Deserialize)]
+        struct Before {
+            last_root: Option<PathBuf>,
+            last_page: String,
+            recent_roots: Vec<PathBuf>,
+        }
+        let mut now = c.clone();
+        now.set_session(vec![tab("/work/a", "maps"), tab("/work/b", "plan")], 1);
+        let text = serde_json::to_string(&now).unwrap();
+        let b: Before = serde_json::from_str(&text).unwrap();
+        assert_eq!((b.last_root, b.last_page.as_str(), b.recent_roots.len()), (Some("/work/b".into()), "plan", 2));
+        // 2.0 saves without the keys it does not know, so its own last folder counts again.
+        let mut v: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let o = v.as_object_mut().unwrap();
+        o.remove("open_tabs");
+        o.remove("active_tab");
+        o.insert("last_root".into(), "/work/c".into());
+        let back: Config = serde_json::from_value(v).unwrap();
+        assert_eq!(back.session(), (vec![tab("/work/c", "plan")], 0));
+    }
+
+    #[test]
+    fn a_damaged_tab_list_is_repaired() {
+        let mut c = Config { open_tabs: Some(vec![tab("/a", ""), tab("", "plan"), tab("/a", "plan"), tab("/b", "")]), active_tab: 3, ..Config::default() };
+        assert_eq!(c.session(), (vec![tab("/a", ""), tab("/b", "")], 1));
+        c.active_tab = 99;
+        assert_eq!(c.session().1, 0);
     }
 
     #[test]

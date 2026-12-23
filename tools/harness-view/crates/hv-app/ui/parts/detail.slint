@@ -8,6 +8,7 @@ import { Spinner, Palette } from "std-widgets.slint";
 import { ScrollView } from "../common/scroll.slint";
 import { Theme } from "../common/theme.slint";
 import { Btn, ActBtn } from "../common/button.slint";
+import { MenuArea } from "../common/menu.slint";
 import { InfoBar } from "../common/infobar.slint";
 import { Icon } from "../common/icon.slint";
 import { TipTrigger } from "../common/tip.slint";
@@ -190,23 +191,30 @@ export component DetailPane inherits VerticalLayout {
             padding: 16px;
             spacing: 16px;
             alignment: start;
-            VerticalLayout {
-                spacing: 4px;
-                KindMark {
-                    kind: DetailState.kind;
-                    label: DetailState.kind-label;
+            Rectangle {
+                MenuArea {
+                    kind: "node";
+                    key: DetailState.id;
+                    label: DetailState.label;
                 }
-                Text {
-                    text: DetailState.label;
-                    font-size: Theme.text-subtitle;
-                    font-weight: 600;
-                    wrap: word-wrap;
-                    accessible-role: text;
-                }
-                if DetailState.disabled: Text {
-                    text: @tr("Disabled: parked in .claude/disabled/, not loaded by any tool.");
-                    color: Theme.caution;
-                    wrap: word-wrap;
+                VerticalLayout {
+                    spacing: 4px;
+                    KindMark {
+                        kind: DetailState.kind;
+                        label: DetailState.kind-label;
+                    }
+                    Text {
+                        text: DetailState.label;
+                        font-size: Theme.text-subtitle;
+                        font-weight: 600;
+                        wrap: word-wrap;
+                        accessible-role: text;
+                    }
+                    if DetailState.disabled: Text {
+                        text: @tr("Disabled: parked in .claude/disabled/, not loaded by any tool.");
+                        color: Theme.caution;
+                        wrap: word-wrap;
+                    }
                 }
             }
             if DetailState.can-toggle || DetailState.can-steps || DetailState.can-roster || DetailState.can-instruction: FlexboxLayout {

@@ -2,7 +2,7 @@
   <img src="docs/assets/readme-banner.png" alt="Agent Harness Bootstrap - the frame that lets AI agents operate autonomously, and safely" width="100%">
 </p>
 
-<p align="center"><b>Give an AI agent a repo it can actually understand, and a harness it cannot escape.</b></p>
+<p align="center"><b>Give an AI agent a repo it can actually understand, and a harness that sets its direction.</b></p>
 
 <p align="center"><b>English</b> · <a href="README.ja.md">日本語</a></p>
 

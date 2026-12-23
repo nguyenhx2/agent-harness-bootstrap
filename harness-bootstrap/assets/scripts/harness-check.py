@@ -14,6 +14,10 @@ Checks (each reports file:line and the fix):
   settings-json     .claude/settings.json parses.
   hook-missing      every hook script settings.json or a seat's `hooks:` frontmatter runs exists.
   hook-not-exec     ...and, on a POSIX machine, a registered .sh is executable.
+  hook-cwd          WARNING, never a failure: a hook command in settings.json, settings.local.json or
+                    a seat's `hooks:` names a .claude/ path relative to the current directory.
+                    Claude Code runs a hook wherever the session has moved to, so in a subfolder the
+                    script is not found: a guard then blocks everything or checks nothing.
   hook-unregistered every hook script in .claude/hooks/ is registered, or parked by harness-toggle
                     (parked hooks live in .claude/disabled/hooks/ and are not looked at).
   seat-frontmatter  every seat has tools, maxTurns, a real model and effort, no bypassPermissions,
@@ -158,6 +162,7 @@ CHECKS = {
     "settings-json": "settings.json parses",
     "hook-missing": "every registered hook script exists",
     "hook-not-exec": "registered .sh hooks are executable",
+    "hook-cwd": "no hook command depends on the current directory (warning)",
     "hook-unregistered": "every hook on disk is registered or parked",
     "seat-frontmatter": "seat frontmatter is complete and bounded",
     "review-readonly": "review seats are read-only",
@@ -182,7 +187,7 @@ CHECKS = {
 # session itself (spawn-allowlist ships it).
 BUILTIN_TYPES = ("Explore", "Plan", "general-purpose", "fork")
 # Checks that report but never fail the run.
-WARN_CHECKS = {"model-override"}
+WARN_CHECKS = {"model-override", "hook-cwd"}
 # Settings `env` keys that override the model or effort every seat pins in its frontmatter.
 MODEL_OVERRIDE_ENV = ("CLAUDE_CODE_SUBAGENT_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL_FORCE",
                       "CLAUDE_CODE_EFFORT_LEVEL", "CLAUDE_CODE_SUBAGENT_EFFORT")
@@ -292,6 +297,12 @@ def spawn_list(tools: list[str]) -> list[str]:
     return out
 
 
+# A .claude/ path that starts a word (after a space, a quote or `=`) is relative: a rooted one has
+# the project directory in front of it, as in "${CLAUDE_PROJECT_DIR}/.claude/hooks/x.sh".
+RELATIVE_PATH = re.compile(r"""(?:^|(?<=[\s"'=]))(?:\./)*\.claude/[^\s"']+""")
+# After one of these the path is right: `cd` to the project, or launcher.bash started from the root,
+# whose own argument names the hook and is looked up beside the launcher.
+ROOTED_FIRST = re.compile(r"""\bcd\s+["']?\$\{?CLAUDE_PROJECT_DIR|/\.claude/hooks/launcher\.bash["']?\s""")
 HOOK_PATH = re.compile(r"hooks/([A-Za-z0-9_-]+)\.(sh|ps1|py)\b")
 
 # The interpreter this harness names. The scaffolder renders it into settings.json's allow list as
@@ -412,6 +423,65 @@ def check_hooks(h: Harness, out: list[Finding]) -> None:
                     "control and enforces nothing",
                     f"register it in .claude/settings.json, or park it with `{h.py} "
                     f".claude/scripts/harness-toggle.py disable hook/{f.stem} --yes`"))
+
+
+def hook_objects(data: object) -> list[dict]:
+    """Every hook object of a settings file's `hooks` value; a malformed level is skipped."""
+    events = data.get("hooks") if isinstance(data, dict) else None
+    return [hk for groups in (events.values() if isinstance(events, dict) else [])
+            for g in (groups if isinstance(groups, list) else [])
+            for hk in ((g.get("hooks") if isinstance(g, dict) else None) or [])
+            if isinstance(hk, dict)]
+
+
+def relative_hook_path(command: str) -> str | None:
+    """-> the .claude/ path in a hook command that is resolved from the current directory, if any."""
+    cmd = command.replace("\\", "/")
+    m = RELATIVE_PATH.search(cmd)
+    if m is None or ROOTED_FIRST.search(cmd[:m.start()]):
+        return None
+    return m.group(0)
+
+
+def check_hook_cwd(h: Harness, out: list[Finding]) -> None:
+    def warn(p: pathlib.Path, line: int | None, path: str, powershell: bool) -> None:
+        clean = path[path.index(".claude/"):]
+        root = "${CLAUDE_PROJECT_DIR}" if powershell else "${CLAUDE_PROJECT_DIR:-.}"
+        out.append(Finding(
+            "hook-cwd", h.rel(p), line,
+            f"a hook runs {path} from the session's current directory, so it is not found once the "
+            "session has moved into a subfolder",
+            f'write the path as "{root}/{clean}", with the quotes'
+            + (" (escaped as \\\" in JSON)" if p.suffix == ".json" else "")
+            + "; /harness-update does it for the hooks this harness shipped"))
+
+    for name in ("settings.json", "settings.local.json"):
+        p = h.claude / name
+        if not p.is_file():
+            continue
+        text = h.text(p)
+        try:
+            data = json.loads(text)
+        except ValueError:
+            continue    # settings-json reports the main file; a broken local file loads nothing
+        seen: set[str] = set()      # one warning per script, however many events run it
+        for hk in hook_objects(data):
+            args = hk.get("args")
+            words = [str(hk.get("command", "")), *map(str, args if isinstance(args, list) else [])]
+            path = relative_hook_path(" ".join(words))
+            if path and path not in seen:
+                seen.add(path)
+                shell = f"{words[0]} {hk.get('shell', '')}".lower()
+                warn(p, find_line(text.replace("\\\\", "/"), path), path, "powershell" in shell or "pwsh" in shell)
+    for p in h.agents.values():
+        text = h.text(p)
+        fm = front(text)
+        if not re.search(r"^hooks:", fm, re.MULTILINE):
+            continue
+        for m in re.finditer(r"^[ \t-]*command:[ \t]*(.+)$", fm, re.MULTILINE):
+            path = relative_hook_path(m.group(1))
+            if path:
+                warn(p, find_line(text, m.group(1)), path, "powershell" in m.group(1).lower())
 
 
 def check_seats(h: Harness, out: list[Finding]) -> None:
@@ -961,7 +1031,7 @@ def walk(root: pathlib.Path):
 DELEGATED = {"check_board": "board", "check_skills": "skill-lint", "check_specs": "spec"}
 DETECTORS = (check_hooks, check_seats, check_tiers, check_refs, check_scripts, check_routing, check_purpose,
              check_nested, check_structure, check_instruction_length, check_board, check_skills, check_specs,
-             check_model_override)
+             check_model_override, check_hook_cwd)
 
 
 def run(root: pathlib.Path, stage: str = "full") -> list[Finding]:
@@ -985,9 +1055,26 @@ def run(root: pathlib.Path, stage: str = "full") -> list[Finding]:
 
 
 # ------------------------------------------------------------------------------ self-test
+# Hook commands that work from any directory, and ones that do not. The self-test runs both lists.
+GOOD_COMMANDS = (
+    'bash "${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/guard.sh"',
+    'powershell -NoProfile -File "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.ps1"',
+    'powershell -NoProfile -File "$env:CLAUDE_PROJECT_DIR\\.claude\\hooks\\guard.ps1"',
+    '"$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.sh',
+    'bash "${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/launcher.bash" .claude/hooks/guard.sh',
+    'cd "$CLAUDE_PROJECT_DIR" && bash .claude/hooks/guard.sh',
+    'bash "$HOME/.claude/hooks/mine.sh"', "bash ~/.claude/hooks/mine.sh", "echo hi",
+)
+RELATIVE_COMMANDS = (
+    "bash .claude/hooks/guard.sh", "bash ./.claude/hooks/guard.sh", ".claude/hooks/guard.sh",
+    'bash ".claude/hooks/guard.sh"',
+    "powershell -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/guard.ps1",
+    "powershell -NoProfile -File .claude\\hooks\\guard.ps1",
+    "bash .claude/hooks/launcher.bash .claude/hooks/guard.sh",
+)
 FIXTURE = {
     ".claude/settings.json": json.dumps({"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [
-        {"type": "command", "command": "bash .claude/hooks/guard.sh"}]}]}}, indent=2),
+        {"type": "command", "command": GOOD_COMMANDS[0]}]}]}}, indent=2),
     ".claude/hooks/guard.sh": "#!/usr/bin/env bash\nexit 0\n",
     ".claude/agents/orchestrator.md": (
         "---\nname: orchestrator\ndescription: d\ntools: Read, Agent(app-dev, code-reviewer)\n"
@@ -1044,6 +1131,14 @@ MUTANTS: tuple[tuple[str, dict[str, str | None]], ...] = (
     ("settings-json", {".claude/settings.json": "{ not json"}),
     ("hook-missing", {".claude/hooks/guard.sh": None,
                       ".claude/hooks/other.sh": "#!/bin/sh\n"}),
+    ("hook-cwd", {".claude/settings.local.json": json.dumps({"hooks": {"Stop": [{"hooks": [
+        {"type": "command", "command": RELATIVE_COMMANDS[0]}]}]}})}),
+    ("hook-cwd", {".claude/settings.local.json": json.dumps({"hooks": {"Stop": [{"hooks": [
+        {"type": "command", "command": "node", "args": [".claude/hooks/guard.sh"]}]}]}})}),
+    ("hook-cwd", {".claude/agents/app-dev.md": (
+        "---\nname: app-dev\ndescription: d\ntools: Read\nmodel: sonnet\neffort: medium\n"
+        "maxTurns: 40\nhooks:\n  PreToolUse:\n    - matcher: Bash\n      hooks:\n"
+        "        - type: command\n          command: bash .claude/hooks/guard.sh\n---\n")}),
     ("hook-unregistered", {".claude/hooks/stray.sh": "#!/bin/sh\n"}),
     ("seat-frontmatter", {".claude/agents/app-dev.md": (
         "---\nname: app-dev\ndescription: d\ntools: Read, Agent\nmodel: sonnet\neffort: medium\n"
@@ -1152,6 +1247,12 @@ def self_test() -> list[str]:
             DETECTORS = saved
         if got and not any(f.check == "spec" and "UTF-8" in f.message for f in got):
             dead.append("a crashing delegated checker was not reported as a `spec` finding")
+        for cmd in GOOD_COMMANDS:
+            if relative_hook_path(cmd):
+                dead.append(f"`hook-cwd` reports a command that works from any directory: {cmd}")
+        for cmd in RELATIVE_COMMANDS:
+            if not relative_hook_path(cmd):
+                dead.append(f"`hook-cwd` misses a command that needs the project root: {cmd}")
         # A warning reports but never fails: the exit code reads errors() only.
         d = base / "warn-only"
         _build(d, FIXTURE)

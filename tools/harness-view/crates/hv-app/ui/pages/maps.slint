@@ -10,6 +10,7 @@ import { PageHeader } from "../common/card.slint";
 import { Btn, ActBtn } from "../common/button.slint";
 import { FilterChip } from "../common/chip.slint";
 import { InfoBar } from "../common/infobar.slint";
+import { Menus } from "../common/menu.slint";
 import { Icon } from "../common/icon.slint";
 import { TipTrigger } from "../common/tip.slint";
 import { WindowSize } from "../globals.slint";
@@ -54,6 +55,9 @@ export global MapsState {
     in-out property <float> zoom: 1;
     in-out property <length> pan-x;
     in-out property <length> pan-y;
+    // The user moved it, and the fit-key of the picture it was moved over (GraphCanvas).
+    in-out property <bool> touched;
+    in-out property <int> fitted;
     in-out property <string> drag-id;
     in-out property <length> drag-dx;
     in-out property <length> drag-dy;
@@ -276,10 +280,10 @@ export component MapsPage inherits Rectangle {
         }
     }
     if MapsState.status == 2: VerticalLayout {
-        padding: narrow ? 12px : 16px;
+        padding: WindowSize.page-pad;
         padding-bottom: 12px;
         spacing: 10px;
-        if !narrow: PageHeader {
+        PageHeader {
             title: @tr("Maps");
             subtitle: !drawn ? MapsState.file
                 : MapsState.clustered ? @tr("{0}: {1} nodes and {2} edges, folded into {3} parts", MapsState.file, MapsState.file-nodes, MapsState.file-edges, MapsState.total)
@@ -356,12 +360,16 @@ export component MapsPage inherits Rectangle {
             zoom <=> MapsState.zoom;
             pan-x <=> MapsState.pan-x;
             pan-y <=> MapsState.pan-y;
+            touched <=> MapsState.touched;
+            fitted <=> MapsState.fitted;
             drag-id <=> MapsState.drag-id;
             drag-dx <=> MapsState.drag-dx;
             drag-dy <=> MapsState.drag-dy;
             select(id) => {
                 MapsState.select(id);
             }
+            menu(id, x, y) => { Menus.open(id == "" ? "canvas" : "map-node", id, x, y); }
+            menu-key(x, y) => { Menus.open(MapsState.selected == "" ? "canvas" : "map-node", MapsState.selected, x, y); }
             activate(id) => {
                 MapsState.select(id);
             }

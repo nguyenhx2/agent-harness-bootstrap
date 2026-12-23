@@ -43,6 +43,8 @@ pub struct State {
     pub centre: String,
     pub arrangement: Arrangement,
     pub metrics: Metrics,
+    /// Where the graph was left, for when its folder comes back on screen.
+    pub look: super::Canvas,
     cache: Mutex<Cache>,
 }
 
@@ -269,6 +271,11 @@ pub fn render(p: &Prepared, look: &Look) -> View {
 }
 
 impl State {
+    /// Forget what was read and laid out; it is made again when shown.
+    pub fn shed(&mut self) {
+        *self.cache.get_mut().unwrap_or_else(|e| e.into_inner()) = Cache::default();
+    }
+
     fn loads(&self, snap: &Snapshot) -> Vec<(Source, Loaded, Stamp)> {
         let mut c = self.cache.lock().unwrap_or_else(|e| e.into_inner());
         let mut out = Vec::new();

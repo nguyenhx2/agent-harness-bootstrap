@@ -173,8 +173,8 @@ pub const RULES: &[Rule] = &[
                "すべてのフックファイルが settings.json かエージェントの frontmatter に登録されているか、他のフックが読み込むライブラリである。"],
         why: ["A hook nothing invokes is inert; it looks like a control and enforces nothing.",
               "どこからも呼ばれないフックは何もしません。統制に見えて、何も強制していません。"],
-        fix: ["Register it in `.claude/settings.json`, e.g. `\"PreToolUse\": [{\"matcher\": \"Edit|Write\", \"hooks\": [{\"type\": \"command\", \"command\": \"bash .claude/hooks/{name}.sh\"}]}]`, or disable it in the viewer.",
-              "`.claude/settings.json` に登録する（例: `\"PreToolUse\": [{\"matcher\": \"Edit|Write\", \"hooks\": [{\"type\": \"command\", \"command\": \"bash .claude/hooks/{name}.sh\"}]}]`）か、ビューアーで無効化する。"],
+        fix: ["Register it in `.claude/settings.json`, e.g. `\"PreToolUse\": [{\"matcher\": \"Edit|Write\", \"hooks\": [{\"type\": \"command\", \"command\": \"bash \\\"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/{name}.sh\\\"\"}]}]`, or disable it in the viewer.",
+              "`.claude/settings.json` に登録する（例: `\"PreToolUse\": [{\"matcher\": \"Edit|Write\", \"hooks\": [{\"type\": \"command\", \"command\": \"bash \\\"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/{name}.sh\\\"\"}]}]`）か、ビューアーで無効化する。"],
     },
     Rule {
         id: "SAF-07", check: "deny-list", category: "Safety", sev: Sev::High, effort: 2,

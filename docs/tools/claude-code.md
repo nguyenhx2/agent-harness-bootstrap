@@ -60,6 +60,10 @@ flowchart TD
   bump; the hooks are the gate.
 - A blocking hook exits 2 to deny. Every blocking handler carries `onFailure: "block"` and a 30 s
   timeout, so a guard that crashes or hangs refuses the call rather than letting it through.
+- Claude Code runs a hook in the session's current directory, not the project root. Every shipped
+  command therefore starts from the project, as in
+  `bash "${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/protect-secrets.sh"`, and works after a `cd` into a
+  subfolder. Write your own hooks the same way; `harness-check.py` warns about one that does not.
 - Hooks on one event run in parallel. The git-only guards register with `"if": "Bash(*git *)"`, so a
   plain `ls` starts 2 hook processes rather than 4 on a default harness.
 
@@ -85,7 +89,7 @@ flowchart TD
 
 ## Verify it works
 
-Feed a known-bad payload to a hook and confirm it exits 2:
+From the project root, feed a known-bad payload to a hook and confirm it exits 2:
 
 ```bash
 echo '{"cwd":".","tool_name":"Bash","tool_input":{"command":"cat .env"}}' \

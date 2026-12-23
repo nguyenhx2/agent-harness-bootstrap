@@ -65,7 +65,7 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     }
     // Once a second: run the tracker only while the page is on screen and activity is on.
     let weak = ui.as_weak();
-    let tx = ctx.tx.clone();
+    let c = ctx.clone();
     let timer = slint::Timer::default();
     timer.start(slint::TimerMode::Repeated, std::time::Duration::from_secs(1), move || {
         let Some(ui) = weak.upgrade() else { return };
@@ -75,7 +75,7 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
             let l = l.borrow();
             (l.root.clone(), l.enabled)
         });
-        job::sync(&root, shown && enabled, &tx);
+        job::sync(&root, shown && enabled, &c.here());
     });
     LOCAL.with(|l| l.borrow_mut().timer = Some(timer));
 }
@@ -111,10 +111,9 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
 
     LOCAL.with(|l| {
         let mut l = l.borrow_mut();
-        if v.status != Status::Loading {
-            l.root = v.root.clone();
-            l.enabled = v.enabled;
-        }
+        // Loading: another folder, which has not said yet whether activity is on for it.
+        l.root = v.root.clone();
+        l.enabled = v.enabled;
         l.sources.sync(v.sources.iter().map(|x| ActSource { label: s(&x.label), path: s(&x.path) }).collect());
         l.sessions.sync(
             v.sessions

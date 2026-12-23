@@ -31,8 +31,17 @@ try {
     }
 
     $hookEvent = [string]$payload.hook_event_name
-    $rawCwd = ([string]$payload.cwd) -replace '\\', '/'
     $baseCwd = if ($payload.cwd) { [string]$payload.cwd } else { (Get-Location).Path }
+    # The harness root: the nearest directory, from the payload's cwd upward, that holds this hook, else
+    # the tree this file is in. A session that has moved into a subfolder is still in this harness.
+    $root = $baseCwd
+    while ($root -and -not [IO.File]::Exists([IO.Path]::Combine($root, '.claude/hooks/agent-trace.ps1'))) {
+        $root = [IO.Path]::GetDirectoryName($root)
+    }
+    if (-not $root) { $root = [IO.Path]::GetDirectoryName([IO.Path]::GetDirectoryName($PSScriptRoot)) }
+    $baseCwd = $root
+    # The project's own files are logged relative to the root.
+    $rawCwd = $baseCwd -replace '\\', '/'
     if (-not (Test-Path -LiteralPath (Join-Path $baseCwd '.claude') -PathType Container)) { exit 0 }
 
     switch -CaseSensitive ($hookEvent) {

@@ -2,8 +2,8 @@
 
 **English** · [日本語](PRESENTATION-OUTLINE.ja.md)
 
-**The talk in one line:** give an AI agent a repo it can actually understand, and a harness it
-cannot escape.
+**The talk in one line:** give an AI agent a repo it can actually understand, and a harness that
+sets its direction.
 **Repo:** [agent-harness-bootstrap](https://github.com/nguyenhx2/agent-harness-bootstrap)
 **Deck:** `presentation/index.html` - 26 slides, EN / VI / JA, follows this outline section by
 section. It is the visual for this script, not a second copy of it: if a claim changes, change both.
@@ -31,7 +31,7 @@ Say the two halves before anything else. Everything after this is one of them.
 | Half | What it means in the repo |
 |---|---|
 | **A repo it can actually understand** | A written contract with stable IDs. A team sized to what the repo is for. Rules that load only when they apply. Task state on disk, so a closed window loses nothing |
-| **A harness it cannot escape** | Hooks that exit 2 before the tool runs, and block when they themselves fail. A deny list, a tool allowlist per seat, a cap on how deep agents spawn. None of it asks the model to agree |
+| **A harness that sets its direction** | Hooks that exit 2 before the tool runs, and block when they themselves fail. A deny list, a tool allowlist per seat, a cap on how deep agents spawn. None of it asks the model to agree |
 
 **The line to land:** *"The problem is not that the model is not smart enough. It is that nothing
 around the model is engineered."*
@@ -225,7 +225,7 @@ drifts.
 
 | Metric | Before | After | Change |
 |---|---:|---:|---:|
-| Read path (bytes pulled into context) | 234,196 | 170,873 | -27% |
+| Read path (bytes pulled into context) | 234,196 | 170,903 | -27% |
 | Read path (files read) | 24 | 13 | -46% |
 | Write path (bytes the model must author) | 95,064 | 9,456 | -90% |
 

@@ -58,11 +58,13 @@ pub mod layout;
 pub mod markdown;
 pub mod ops;
 pub mod preview;
+pub mod prompt;
 pub mod providers;
 pub mod skills;
 pub mod steps;
 pub mod table;
 pub mod timeline;
+pub mod tools;
 pub mod update;
 pub mod usage;
 

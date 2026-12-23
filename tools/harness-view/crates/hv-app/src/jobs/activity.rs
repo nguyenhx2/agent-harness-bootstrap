@@ -4,33 +4,34 @@
 //! as `Feed::Activity`. Lives on the UI thread, which is the only one that knows what is on
 //! screen.
 
-use crate::worker::Cmd;
+use crate::worker::{Cmd, Post};
 use hv_core::activity::{Tracker, TrackerOptions};
 use hv_core::view::Feed;
+use hv_core::view::tabs::TabId;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::Sender;
 
 thread_local! {
-    static TRACKER: RefCell<Option<(PathBuf, Tracker)>> = const { RefCell::new(None) };
+    static TRACKER: RefCell<Option<(Option<TabId>, PathBuf, Tracker)>> = const { RefCell::new(None) };
 }
 
-/// Make the tracker match: one for `root` when `run`, none otherwise.
-pub fn sync(root: &Path, run: bool, worker: &Sender<Cmd>) {
+/// Make the tracker match: one for `root` when `run`, none otherwise. What it reads goes to the tab
+/// of `worker`, also when another is on screen by then.
+pub fn sync(root: &Path, run: bool, worker: &Post) {
     TRACKER.with(|t| {
         let mut t = t.borrow_mut();
-        let same = t.as_ref().is_some_and(|(r, _)| r == root);
+        let same = t.as_ref().is_some_and(|(tab, r, _)| r == root && *tab == worker.tab);
         if run && same {
             return;
         }
         // Dropping a tracker stops its thread and writes its cache once more.
         *t = None;
         if run && !root.as_os_str().is_empty() {
-            let tx = worker.clone();
+            let post = worker.clone();
             let started = Tracker::start(TrackerOptions { root: root.to_path_buf() }, move |snap| {
-                let _ = tx.send(Cmd::Feed(Feed::Activity(snap)));
+                post.send(Cmd::Feed(Feed::Activity(snap)));
             });
-            *t = started.map(|tr| (root.to_path_buf(), tr));
+            *t = started.map(|tr| (worker.tab, root.to_path_buf(), tr));
         }
     });
 }

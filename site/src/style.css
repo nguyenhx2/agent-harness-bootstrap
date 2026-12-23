@@ -77,7 +77,6 @@
   --night-lit: #1b2c5c;
   --on-night: #eef1fb;    /* 15.9:1 on the night */
   --on-night-2: #c9d4e2;  /* 12.0:1 */
-  --block-night: #ff8f74; /*  8.1:1 - the refusal word in the headline */
 
   /* The highlighter. One pale tint of the field, used only to bind a question to
      its answer in the symptoms list - the page's third background after film and
@@ -270,7 +269,7 @@ code, kbd, samp, pre { font-family: var(--mono); font-size: max(0.9em, 0.75rem);
 .brand { min-width: 0; }
 .mast-link { white-space: nowrap; }
 .brand b { font-weight: 500; }
-.brand span { color: var(--ink-3); }
+.brand span { color: var(--ink-3); white-space: nowrap; }
 
 .mast-link {
   display: inline-flex;
@@ -286,8 +285,10 @@ code, kbd, samp, pre { font-family: var(--mono); font-size: max(0.9em, 0.75rem);
 }
 .mast-link:hover { color: var(--ink); }
 .mast-link svg { flex: none; }
-/* On a phone the licence and the link icons go, so the name keeps two lines and clears the links. */
-@media (max-width: 27rem) { .brand span, .mast-link svg { display: none; } }
+/* When the name would share its row with too much, the licence goes first; on a phone the link icons
+   go too. */
+@media (max-width: 40rem) { .brand span { display: none; } }
+@media (max-width: 27rem) { .mast-link svg { display: none; } }
 
 /* ---------------------------------------------------------------- navigation */
 
@@ -411,9 +412,10 @@ html:not(.js) .toc { border-bottom: 1px solid var(--line); padding-bottom: 0.5re
   line-height: 1.6;
   color: var(--on-night-2);
 }
-/* The refusal word is one unit. Japanese breaks between characters, so without
-   this the verb splits across two lines and stops reading as a word. */
-.block-word { color: var(--block-night); white-space: nowrap; }
+/* The gold phrase stays whole in Japanese: that script breaks between characters, so without
+   this the phrase splits across two lines and stops reading as a word. */
+.live-word { color: var(--live); }
+:lang(ja) .live-word { white-space: nowrap; }
 .hero .sub { margin-top: var(--s-1); color: var(--ink-2); }
 .hero h1:lang(ja) { font-size: 1.55rem; line-height: 1.35; }
 

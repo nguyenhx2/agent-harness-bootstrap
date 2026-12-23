@@ -14,6 +14,7 @@ path = "src/main.rs"
 
 [dependencies]
 hv-core.workspace = true
+hv-ui.workspace = true
 png.workspace = true
 rfd.workspace = true
 slint.workspace = true
@@ -25,9 +26,7 @@ windows-sys.workspace = true
 hv-core = { workspace = true, features = ["testkit"] }
 i-slint-backend-testing.workspace = true
 serde_json.workspace = true
-
-[build-dependencies]
-slint-build.workspace = true
+zip.workspace = true
 
 [target.'cfg(windows)'.build-dependencies]
 winresource.workspace = true

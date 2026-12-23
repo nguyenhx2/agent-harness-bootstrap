@@ -128,7 +128,7 @@ pub struct View {
     pub progress: f32,
     /// The running version was withdrawn (shown even when the offer was skipped).
     pub withdrawn: bool,
-    /// The user skipped this offer; it is not announced in the status bar.
+    /// The user skipped this offer; it is not marked on the navigation.
     pub skipped: bool,
     pub can_install: bool,
     /// Why there is no Install button although there is an offer; empty when there is one.
@@ -145,7 +145,7 @@ pub struct View {
     pub enabled: bool,
     /// Why the switch above does nothing; empty when it works.
     pub enabled_note: String,
-    /// The status bar's `update-state`: "available", "downloading", "installing" or "".
+    /// The mark on About in the navigation: "available", "downloading", "installing" or "".
     pub status_bar: String,
     pub credits: Vec<Credit>,
 }
@@ -177,7 +177,7 @@ fn credits() -> Vec<Credit> {
 /// Whether an operation is running, which blocks an install (ADR 0004 point 5). Only a run
 /// still in progress counts: a finished, cancelled or refused one has released the repository.
 fn operation_running(env: &Env) -> bool {
-    env.operation.as_ref().is_some_and(|e| e.state == crate::ops::RunState::Running)
+    env.operations_running
 }
 
 fn offer_view(v: &mut View, o: &Offer, config: &Config) {

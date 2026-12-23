@@ -117,6 +117,14 @@ export component Btn inherits Rectangle {
     }
 }
 
+// A small mark on an icon: something new behind it.
+export component NewsDot inherits Rectangle {
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+    background: Theme.attention;
+}
+
 // A lighter button in three weights: "primary" (the accent fill: one per pane at most),
 // "standard" (the neutral control fill and a thin stroke, the stroke and icon turning accent
 // under the pointer or with the keyboard's focus) and "subtle" (no fill or stroke until hovered).
@@ -127,6 +135,8 @@ export component ActBtn inherits Rectangle {
     in property <string> kind: "standard";
     in property <bool> enabled: true;
     in property <string> tip;
+    // A dot on the icon: there is news behind it. The tip says what.
+    in property <bool> dot;
     callback clicked;
 
     property <bool> primary: kind == "primary";
@@ -192,6 +202,7 @@ export component ActBtn inherits Rectangle {
             root.clicked();
         }
     }
+    if root.dot: NewsDot { x: root.width - self.width - 4px; y: 4px; }
     if focus.has-focus && InputMode.keyboard: Rectangle {
         border-width: Theme.focus-ring-width;
         border-radius: Theme.radius-control;
@@ -213,6 +224,9 @@ export component RowAction inherits Rectangle {
     in property <string> label;
     in property <bool> enabled: true;
     in property <bool> danger;
+    // False inside a list that has its own key for it: the Tab key passes it by.
+    in property <bool> focusable: true;
+    out property <bool> hovered: touch.has-hover;
     callback clicked;
 
     width: 28px;
@@ -235,7 +249,7 @@ export component RowAction inherits Rectangle {
     }
 
     focus := FocusScope {
-        enabled: root.enabled;
+        enabled: root.enabled && root.focusable;
         key-pressed(e) => {
             InputMode.keyboard = true;
             if (e.text == " " || e.text == "\n") {

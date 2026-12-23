@@ -105,6 +105,13 @@ jobs:
           python scripts/check_ui_tokens.py --self-test
           python scripts/check_ui_tokens.py
 
+      # The table of what each AI tool reads is shown to users as fact. It has to quote its page or
+      # say "not stated", carry both languages, and agree with the files port.py really writes.
+      - name: The table of AI tools matches the porter and the tool pages
+        run: |
+          python scripts/check_tools_table.py --self-test
+          python scripts/check_tools_table.py
+
       - name: Figures in the docs must match what the scripts print
         run: python scripts/check_numbers.py
 
@@ -283,6 +290,7 @@ jobs:
           grep -q -- "--- POSIX (.sh) ---"    eval.log || { echo "::error::the POSIX half did not run";      exit 1; }
           grep -q -- "--- Windows (.ps1) ---" eval.log || { echo "::error::the PowerShell half did not run"; exit 1; }
           grep -q -- "--- Launcher (mixed_os)" eval.log || { echo "::error::the launcher run did not run"; exit 1; }
+          grep -q -- "--- Registered commands" eval.log || { echo "::error::the registered commands did not run"; exit 1; }
 
       - name: Benchmark - the harness must still scaffold clean
         run: python benchmark/benchmark.py
@@ -538,6 +546,7 @@ jobs:
           python eval/guardrail_eval.py $EVAL_ARGS 2>&1 | tee eval.log
           grep -q -- "--- POSIX (.sh) ---" eval.log || { echo "::error::the POSIX half did not run"; exit 1; }
           grep -q -- "--- Launcher (mixed_os)" eval.log || { echo "::error::the launcher run did not run"; exit 1; }
+          grep -q -- "--- Registered commands" eval.log || { echo "::error::the registered commands did not run"; exit 1; }
           grep -qF -- "$EXPECT" eval.log || { echo "::error::the shell this leg claims to test did not run (no '$EXPECT' in the log)"; exit 1; }
 
       - name: Every scaffolded harness must hang together

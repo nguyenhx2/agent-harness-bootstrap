@@ -1,0 +1,115 @@
+// What every page starts with, so a title, its facts and its buttons stand in the same place
+// whichever page is open:
+//
+//     VerticalLayout {
+//         padding: WindowSize.page-pad;
+//         spacing: Theme.space-4;
+//         PageHeader {
+//             title: "Skills";
+//             subtitle: "3 copies";      // one line of facts
+//             Btn { text: "Look again"; }     // the page's own buttons, on the right
+//         }
+//         ...
+//
+// Reload comes with it on the pages of a folder. Sections of a page have a `SectionTitle`.
+
+import { Theme } from "theme.slint";
+import { ActionBtn } from "menu.slint";
+import { Nav, Repo, WindowSize } from "../globals.slint";
+
+// The title (20 px), one line of facts under it, and the actions (the children) on the right of the
+// title. In a window under 640 px the actions go under the facts, where they have the whole width,
+// and Reload keeps its icon only.
+export component PageHeader inherits VerticalLayout {
+    in property <string> title;
+    // The facts of the page in one line: counts, a file, a state. Only a line longer than the page
+    // wraps.
+    in property <string> subtitle;
+    // A short mark after the title, e.g. BETA.
+    in property <string> tag;
+    // Reload scans the folder again; the pages of the app itself have nothing to scan.
+    in property <bool> reload: Nav.of-folder;
+    property <bool> narrow: WindowSize.width < Theme.narrow-below;
+    vertical-stretch: 0;
+    GridLayout {
+        HorizontalLayout {
+            row: 0;
+            col: 0;
+            horizontal-stretch: 1;
+            spacing: Theme.space-3;
+            alignment: start;
+            // As tall as a button also without one, so the page under it starts at the same place.
+            min-height: Theme.control-height;
+            Text {
+                text: root.title;
+                font-size: Theme.text-subtitle;
+                font-weight: Theme.weight-strong;
+                vertical-alignment: center;
+                wrap: word-wrap;
+                accessible-role: text;
+                accessible-label: root.title;
+            }
+            if root.tag != "": Rectangle {
+                cross-axis-self-alignment: center;
+                height: tag-text.preferred-height + 6px;
+                width: tag-text.preferred-width + 16px;
+                border-radius: self.height / 2;
+                background: Theme.info-caution-bg;
+                border-width: 1px;
+                border-color: Theme.caution;
+                tag-text := Text {
+                    text: root.tag;
+                    font-size: Theme.text-caption;
+                    font-weight: Theme.weight-strong;
+                    color: Theme.caution;
+                    accessible-role: none;
+                }
+            }
+        }
+        HorizontalLayout {
+            row: root.narrow ? 2 : 0;
+            col: root.narrow ? 0 : 1;
+            colspan: root.narrow ? 3 : 1;
+            horizontal-stretch: 0;
+            alignment: root.narrow ? start : end;
+            padding-top: root.narrow && actions.preferred-width > 0 ? Theme.space-2 : 0px;
+            actions := HorizontalLayout {
+                spacing: Theme.space-2;
+                @children
+            }
+        }
+        HorizontalLayout {
+            row: 0;
+            col: 2;
+            horizontal-stretch: 0;
+            padding-left: again.shown ? Theme.space-2 : 0px;
+            again := HorizontalLayout {
+                property <bool> shown: root.reload && Repo.open;
+                if self.shown: ActionBtn {
+                    act: "reload";
+                    compact: root.narrow;
+                    explain: @tr("Scan the repository again");
+                    enabled: !Repo.busy;
+                }
+            }
+        }
+        VerticalLayout {
+            row: 1;
+            col: 0;
+            colspan: 3;
+            if root.subtitle != "": Text {
+                text: root.subtitle;
+                font-size: Theme.text-caption;
+                color: Theme.muted-text;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
+// The title of one part of a page.
+export component SectionTitle inherits Text {
+    font-size: Theme.text-section;
+    font-weight: Theme.weight-strong;
+    wrap: word-wrap;
+}

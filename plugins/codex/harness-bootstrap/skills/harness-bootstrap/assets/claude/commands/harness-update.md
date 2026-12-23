@@ -43,7 +43,8 @@ Procedure:
    merge, and `CONFLICT` is the reconciliation queue - resolve each by hand (keep / adapt / take-new),
    never in bulk with `--force`. What was written is recorded in `.claude/harness.json`: commit it.
 {{/IF_PLUGIN}}   **`settings.json` is the one edited file it writes to, and only additively:** when it differs, the scaffolder registers every hook this version ships that the file does not yet
-   register (reported as `MERGED`), keeps every entry you wrote, re-registers nothing listed in
+   register (reported as `MERGED`), makes a shipped hook that an older version registered with a
+   relative path start from the project root, keeps every entry you wrote, re-registers nothing listed in
    `.claude/disabled.json`, and adds nothing on a second run. The rest of the file's differences
    stay in the CONFLICT queue for you.
 3. **Roster changes.**

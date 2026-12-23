@@ -182,8 +182,9 @@ read_payload
 # A PreToolUse call is only ever blocked when the state file exists, and it rarely does: one
 # different call deletes it. So answer "no state file" without the parser. The cwd decides where
 # the file is; a drive path (C:/x) is tried as given and under /mnt/c and /c, since telling which
-# one norm_path would pick costs a fork. Exit early only when one of those holds .claude/ and none
-# holds the state file; any doubt takes the full path.
+# one norm_path would pick costs a fork. Each is followed upward to the harness root, as below. Exit
+# early only when one of those roots exists and none holds the state file; any doubt takes the full
+# path.
 retry_fast_clear() {
   local c d rest t seen=0 lc=abcdefghijklmnopqrstuvwxyz uc=ABCDEFGHIJKLMNOPQRSTUVWXYZ
   local cands=()
@@ -196,11 +197,15 @@ retry_fast_clear() {
       d=${c%%:*}; rest=${c#*:}
       case $d in [A-Z]) t=${uc%%"$d"*}; d=${lc:${#t}:1} ;; esac
       cands=("$c" "/mnt/$d$rest" "/$d$rest") ;;
-    *) cands=("$c"); seen=1 ;;
+    *) cands=("$c") ;;
   esac
   for t in "${cands[@]}"; do
+    while [ -n "$t" ] && [ ! -f "$t/.claude/hooks/retry-budget.sh" ]; do
+      case $t in */*) t=${t%/*} ;; *) t= ;; esac
+    done
+    [ -n "$t" ] || continue
     [ -e "$t/.claude/state/retry-budget" ] && return 1
-    [ -d "$t/.claude" ] && seen=1
+    seen=1
   done
   [ "$seen" -eq 1 ]
 }
@@ -213,6 +218,14 @@ interrupt="${JF[3]}"
 base_cwd=$(norm_path "${JF[4]}")
 [ -z "$base_cwd" ] && base_cwd=$(pwd)
 [ -z "$tool" ] && exit 0
+# The harness root: the nearest directory, from the payload's cwd upward, that holds this hook, else
+# the tree this file is in. A session that has moved into a subfolder is still in this harness.
+root=$base_cwd
+while [ -n "$root" ] && [ ! -f "$root/.claude/hooks/retry-budget.sh" ]; do
+  case $root in */*) root=${root%/*} ;; *) root= ;; esac
+done
+[ -n "$root" ] || root=$(cd "${0%/*}/../.." 2>/dev/null && pwd)
+[ -n "$root" ] && base_cwd=$root
 [ -d "$base_cwd/.claude" ] || exit 0
 state="$base_cwd/.claude/state/retry-budget"
 sig=$(printf '%s\n%s' "$tool" "${JF[5]}" | cksum | tr -d ' \t')
