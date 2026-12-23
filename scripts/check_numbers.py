@@ -427,7 +427,7 @@ JA_COUNT_CHECKS = [
     ("agent count (ja, seats)", r"エージェント (\d{1,3}) 体(?!のうち)", "agents"),
     ("rule count (ja)",         _JA_NUM + r"ルール", "rules"),
     # The roster range in Japanese: "18体のうち3〜17体". The English range pattern needs "to" and
-    # "seats", so the Japanese figure (tailored-build.ja.svg) was never read at all.
+    # "seats", so a Japanese figure that carried one was never read at all.
     ("roster total (ja)",       r"(\d+) ?体のうち", "agents"),
     ("roster range low (ja)",   r"体のうち ?(\d+)(?:〜|~|から)\d+ ?体", "roster_min"),
     ("roster range high (ja)",  r"体のうち ?\d+(?:〜|~|から)(\d+) ?体", "roster_max"),

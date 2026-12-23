@@ -9,19 +9,19 @@ table under it. Section 7 is a command reference rather than a diagram.
 
 ## Legend
 
-**Green is free, purple is billed.** A green step is a script and costs no tokens; a purple one needs
-a model. `harness-bootstrap` moves as much work as it can from purple to green: its assets are real
+**Violet is free, blue is billed.** A violet step is a script and costs no tokens; a blue one needs
+a model. `harness-bootstrap` moves as much work as it can from blue to violet: its assets are real
 files that `scaffold.py` copies, not prose for a model to retype.
 
 ```mermaid
 flowchart LR
     D["Script: free"] ~~~ M["Model: billed"] ~~~ H["Human"] ~~~ G["Guardrail"] ~~~ A[/"File"/]
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
 
     class D det
     class M mod
@@ -55,10 +55,10 @@ flowchart TD
     Q -->|"no, start coding"| NOSPEC --> HB
     HB --> HARNESS --> RUN
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
 
     class SB,HB,NOSPEC mod
     class START,Q hum
@@ -122,10 +122,10 @@ flowchart TD
     PLAN -->|"changes"| IN
     PLAN -->|"yes"| NEXT
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
 
     class AN,IN,SBK,TT mod
     class CI,STACK,START,MODE,OK1,PLAN,UP,AU,BF,GF,NEXT hum
@@ -156,8 +156,8 @@ flowchart TD
     VARS[/"vars.json"/]
     DRY["scaffold.py --dry-run"]
     SC["scaffold.py"]
-    ADDED[/"ADDED"/]
-    KEPT[/"KEPT"/]
+    ADDED[/"ADDED, UPDATED"/]
+    KEPT[/"KEPT, YOURS"/]
     CONF[/"CONFLICT"/]
     MISS["Unresolved variable"]
     REC["Reconcile by hand"]
@@ -184,10 +184,10 @@ flowchart TD
     REC --> GAP
     GAP --> WIRE
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
 
     class ROSTER,LEAN,SPLIT,PACK,OTHER,SK,OS,REC,GAP,WIRE mod
     class DRY,SC,PY,LA,SH,PS det
@@ -233,10 +233,10 @@ flowchart TD
     GATE -->|"all green"| HC --> HK --> CI
     SM --> PORT --> DONE
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
 
     class GATE gate
     class FIX mod
@@ -290,10 +290,10 @@ flowchart TD
     VALID -->|"No"| KEEP
     VALID -->|"Yes"| OLD["Swap the saved version back"]
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
     class GET,WIN,ZIP,APPLY,BACK hum
     class CHECK,SWAP,UNDO,OLD det
     class OFFER,VERIFY,VALID gate
@@ -302,12 +302,12 @@ flowchart TD
 
 ### Where each artifact comes from
 
-The flowcharts are the procedure; the picture below is the *derivation*. The top panel shows which
-source each generated file traces back to - the codebase, the specs or an intake answer. The bottom
-panel shows how the generated pieces hold each other in check.
+The flowcharts are the procedure; the picture below is the *derivation*. Its upper part shows the
+three sources of every generated file: the codebase, the specs or an intake answer. Its lower part
+shows how the generated pieces hold each other in check.
 
 <p align="center">
-  <img src="assets/generation-and-constraint.svg" alt="Generation and mutual constraint: three sources converge into vars.json and scaffold.py, and the generated agents, rules, board and hooks then hold each other in check" width="820">
+  <img src="assets/generation-and-constraint.svg" alt="Three sources decide what a harness holds: your code, the contract and your answers. They are written into one file, vars.json. scaffold.py copies real files and fills in the values. The AI writes only the rest: who owns what, and your project's own rules. You settle conflicts, because a file you edited is never replaced. The result is the agents, rules, commands, guards and permissions, scripts and the task board. Below, how the parts keep each other in check: the main session does the work, a reviewer that cannot edit checks it, the task board counts only recorded checks, and claims are checked against git and the board. Guards and permissions hold for all of them, the main session included." width="820">
 </p>
 
 - **The model authors only what cannot be templated:** the routing table, each dev agent's scope and
@@ -319,7 +319,7 @@ panel shows how the generated pieces hold each other in check.
 ## 3. The scaffolder in detail
 
 `scripts/scaffold.py` is stdlib-only and makes the skill cheap: it copies real asset files instead of
-asking a model to regenerate them. It is all green apart from the red stops where it refuses to
+asking a model to regenerate them. It is all violet apart from the yellow stops where it refuses to
 guess.
 
 ### 3a. Each manifest entry
@@ -350,19 +350,22 @@ flowchart TD
     FIL -->|"yes"| REN --> EX
     EX -->|"no"| ADD
     EX -->|"identical"| KEPT
-    EX -->|"differs"| CON
+    EX -->|"differs"| REC{"Edited since written?"}
+    REC -->|"no"| UPD[/"UPDATED"/]
+    REC -->|"yes, nothing new"| YRS[/"YOURS"/]
+    REC -->|"yes, or no record"| CON
     EX -->|"settings.json"| MER
     REN -.->|"New graph-stale"| PARK["disabled/hooks/"] --> LED["disabled.json"]
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
 
-    class J,R,PARK,LED,VAL,NEXT,FIL,REN,EX det
+    class J,R,VAL,NEXT,FIL,REN,EX,REC det
     class START hum
     class BAD gate
-    class SKIP,OFF,ADD,KEPT,CON,MER art
+    class PARK,LED,SKIP,OFF,ADD,KEPT,UPD,YRS,CON,MER art
 ```
 
 | Outcome | Meaning |
@@ -418,8 +421,8 @@ flowchart TD
     COH -->|"no"| BAD
     COH -->|"yes"| OK
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
 
     class DONE,MOD,MISS,WR,AP,RE,RB,COH,OK det
     class FAIL,BAD gate
@@ -446,6 +449,10 @@ The scaffolder refuses three things on purpose:
 Re-running on an unchanged repo is idempotent: everything comes back `KEPT`.
 
 ## 4. One feature, end to end through the generated harness
+
+<p align="center">
+  <img src="assets/task-flow.svg" alt="You ask for a change. Its size decides the effort: a small edit goes straight to the work, and risky work, or work you want tracked, gets a task with criteria. The main session does the work with the rules of the files it touches. verify-plan.py reads the change and names the tests and reviews it needs. A risky change always gets an independent, read-only review; its findings go back to the work, for two rounds at most. You merge. On the way guards check each file read, edit and shell command, and the task board keeps the steps and results of a task on disk." width="830">
+</p>
 
 ### 4a. Pick the tier first
 
@@ -475,9 +482,9 @@ flowchart TD
     GU --> WORK
     WORK -.->|"Guarded only"| GATE
 
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
 
     class REQ,T hum
     class IN,DI,ST,WORK mod
@@ -762,9 +769,9 @@ flowchart TD
     E["Invalid source"] --> F["/spec-retract"] --> G["Flag gaps and block affected tasks"]
     H["Done task for a confirmed FR"] --> I["spec-check.py --evidence"]
     I --> J["Check each criterion against tests or task evidence"]
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
     class A,D,E,H art
     class B,F,G mod
     class C,I,J det
@@ -798,13 +805,11 @@ flowchart LR
     T -->|"inside a module"| MC --> W
     AS -.->|"never"| W
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
 
-    class CM,UR,DESC,SCH,W mod
-    class REV,PR,MC,BODY art
-    class AS,T det
+    class W mod
+    class CM,UR,DESC,SCH,REV,PR,MC,BODY,AS,T art
 ```
 
 `measure_context.py` counts the contract, unscoped rules and visible agent, command and skill descriptions at startup. It measures matching rules and nested instructions separately on first touch. Tool schemas and spawned agent bodies fall outside those totals.
@@ -853,9 +858,9 @@ the harness itself are in [`TUNING.md`](TUNING.md).
 flowchart LR
     P["Plan"] --> B["Build"] --> G["Gate"] --> S["Ship"] --> K["Keep memory"]
 
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
 
     class P,B,K mod
     class G gate

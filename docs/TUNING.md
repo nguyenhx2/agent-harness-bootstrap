@@ -41,7 +41,7 @@ deploy command, reset command and seats out of `.claude/` before proposing anyth
 
 ## Which command, by situation
 
-Blue is what you see or want, green a command that runs scripts and reports, purple a command where
+Green is what you see or want, violet a command that runs scripts and reports, blue a command where
 the model proposes a change and you confirm it.
 
 **Something went wrong.**
@@ -77,9 +77,9 @@ flowchart LR
     S8 --> DG
     S9 --> GATES
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
 
     class S1,S2,S3,S4,S5,S6,S7,S8,S9 hum
     class TUNE,PERM mod
@@ -125,8 +125,8 @@ flowchart LR
     W7 --> NEW
     NEW -->|"then"| WIRE
 
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
 
     class SY,CI,W1,W2,W3,W4,W5,W6,W7,W8,W9 hum
     class UPD,TUNE,WIRE,NEW,ING,RET mod

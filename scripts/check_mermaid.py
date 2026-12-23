@@ -82,8 +82,35 @@ def find_blocks(text: str) -> list[tuple[str, bool]]:
 TAGLIKE = re.compile(r"<(?!br\s*/?>)(?=[A-Za-z/])[^<>\n]{1,30}>")
 
 
+# One theme for every diagram: who acts has the same colour as in the figures of docs/assets
+# (docs/assets/src/README.md). A new colour is added here or nowhere.
+THEME = {
+    "det": "fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033",    # a script
+    "mod": "fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033",    # an AI model
+    "hum": "fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033",    # a person
+    "gate": "fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033",   # a guard
+    "art": "fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033",    # a file
+}
+
+
+def theme(src: str) -> list[str]:
+    """The class definitions are the shared ones, and every class a node uses is defined."""
+    problems, defined = [], set()
+    for n, line in enumerate(src.splitlines(), 1):
+        m = re.match(r"\s*classDef\s+(\S+)\s+(.*?)\s*$", line)
+        if m:
+            defined.add(m[1])
+            if THEME.get(m[1]) != m[2]:
+                problems.append(f"line {n}: `classDef {m[1]}` is not the shared one. Copy it from "
+                                f"THEME in scripts/check_mermaid.py.")
+    used = set(re.findall(r"^\s*class\s+[\w,]+\s+(\w+)\s*$", src, re.M)) | set(re.findall(r":::(\w+)", src))
+    problems += [f"the class `{c}` is used and never defined, so its nodes have no colour"
+                 for c in sorted(used - defined)]
+    return problems
+
+
 def lint(src: str) -> list[str]:
-    problems = []
+    problems = theme(src)
     for n, line in enumerate(src.splitlines(), 1):
         stripped = line.strip()
         if stripped.startswith(("%%", "classDef", "class ", "style ")):
@@ -162,6 +189,7 @@ SELF_TEST_MD = (
 )
 TAG = "flowchart LR\n  A[read <name>] --> B"
 SEMI = "sequenceDiagram\n  A->>B: one; two"
+THEMED = f"flowchart LR\n  A --> B:::det\n  classDef det {THEME['det']}\n  class A det"
 BROKEN = "flowchart LR\n  A --> --> B["
 
 
@@ -177,6 +205,12 @@ def self_test(npx: list[str] | None) -> list[str]:
         problems.append("lint misses a tag-shaped label, which GitHub refuses to render")
     if not lint(SEMI):
         problems.append("lint misses a ';' inside a message, which truncates the statement")
+    if theme(THEMED):
+        problems.append(f"theme flags the shared colours: {theme(THEMED)}")
+    if not theme(THEMED.replace("#7C3AED", "#2D6A4F")):
+        problems.append("theme misses a colour of its own")
+    if not theme(THEMED.replace("class A det", "class A mod")) or not theme(THEMED.replace(":::det", ":::mod")):
+        problems.append("theme misses a class that is used and not defined")
     if npx is not None:
         ok, err = render(CLEAN, npx)
         if not ok:
@@ -202,7 +236,7 @@ def main() -> int:
         for p in problems:
             print(f"  {p}")
         return 1
-    print("  self-test: fence, tag and ';' detectors fire"
+    print("  self-test: fence, tag, ';' and theme detectors fire"
           + (", the renderer accepts a valid diagram and refuses a broken one" if npx else
              " (renderer not exercised: node is not installed)"))
     if npx is None:

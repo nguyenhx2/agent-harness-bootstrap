@@ -8,10 +8,13 @@ draw.io's export is close but not shippable as it comes out:
     GitHub's dark theme while the text colours stayed put;
   - it draws an invisible hit-area rect behind every text cell, which the
     orphan-box check would read as an unconnected box;
-  - it has no <title> or <desc>, so a screen reader gets nothing.
+  - it has no <title> or <desc>, so a screen reader gets nothing;
+  - it embeds an icon as an <image> with a data: address, which is one more thing a
+    viewer may refuse to load.
 
-This script fixes all four. The title and description come from the
-`figure-title` and `figure-desc` attributes on the source's <diagram> element,
+This script fixes all five; an icon becomes the shapes it is made of, inline.
+The title and description come from the `figure-title` and `figure-desc`
+attributes on the source's <diagram> element,
 so the accessible text lives beside the drawing it describes. The output is a
 pure function of its two inputs - no timestamp - so a re-export is
 byte-identical.
@@ -25,6 +28,7 @@ Stdlib only, like every script here.
 """
 from __future__ import annotations
 
+import base64
 import pathlib
 import re
 import sys
@@ -40,6 +44,37 @@ def meta(source: pathlib.Path) -> tuple[str, str, str]:
     if not title or not desc:
         raise SystemExit(f"{source}: <diagram> needs figure-title and figure-desc attributes")
     return title, desc, diagram.get("id") or source.stem
+
+
+ICON = re.compile(r'<image ([^>]*?)(?:xlink:)?href="data:image/svg\+xml;base64,([^"]+)"([^>]*?)(?:/>|>\s*</image>)')
+# Presentation attributes an icon's root may carry; its other attributes are about a file of its own.
+KEPT = ("viewBox", "fill", "stroke", "stroke-width", "preserveAspectRatio")
+NOTICE = ("<!-- Icons: Heroicons v2.2.0, MIT, Copyright (c) Tailwind Labs, Inc. Logos name the tools they "
+          "belong to and are trademarks of their owners. See docs/assets/src/README.md. -->")
+
+
+def inline_icons(svg: str) -> str:
+    """Put the shapes of each embedded SVG icon where its <image> stands, with ids of their own."""
+    count = 0
+
+    def one(m: re.Match[str]) -> str:
+        nonlocal count
+        count += 1
+        icon = re.sub(r"<\?xml[^>]*\?>|<!--.*?-->|<title>.*?</title>", "",
+                      base64.b64decode(m[2]).decode("utf-8"), flags=re.S)
+        root = re.search(r"<svg\b([^>]*)>(.*)</svg>", icon, re.S)
+        if not root:
+            raise ValueError("an embedded icon is not an SVG")
+        shapes = root[2]
+        for name in re.findall(r'\bid="([^"]+)"', shapes):
+            for old, new in ((f'id="{name}"', f'id="i{count}-{name}"'), (f"url(#{name})", f"url(#i{count}-{name})")):
+                shapes = shapes.replace(old, new)
+        place = " ".join(re.findall(r'(?<![\w-])(?:x|y|width|height)="[^"]*"', m[1] + m[3]))
+        look = " ".join(f'{k}="{v}"' for k, v in re.findall(r'([\w-]+)="([^"]*)"', root[1]) if k in KEPT)
+        return f"<svg {place} {look}>{re.sub(r'>\s+<', '><', shapes.strip())}</svg>"
+
+    out = ICON.sub(one, svg)
+    return out.replace("</desc>", "</desc>" + NOTICE, 1) if count else out
 
 
 def clean(svg: str, title: str, desc: str, ident: str) -> str:
@@ -59,7 +94,7 @@ def clean(svg: str, title: str, desc: str, ident: str) -> str:
     head += (f' role="img" aria-labelledby="{ident}-title {ident}-desc">'
              f'<title id="{ident}-title">{escape(title)}</title>'
              f'<desc id="{ident}-desc">{escape(desc)}</desc>')
-    return head + body.rstrip() + "\n"
+    return inline_icons(head + body.rstrip() + "\n")
 
 
 def main(argv: list[str]) -> int:
