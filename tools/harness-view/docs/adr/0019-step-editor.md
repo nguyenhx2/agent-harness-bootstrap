@@ -80,8 +80,10 @@ list whose steps were all deleted stays in the dialog and can.
 
 - `Dialogs.open` stays "steps". A dialog can keep Esc for itself, and a menu may open over the steps
   dialog for a step only.
-- The Markdown of a step is drawn by the shared `MarkdownBlocks`, used in one component, so the
-  preview themes replace it in one place. A link in a step is not followed here: a click edits.
+- The Markdown of a step is drawn by the shared `MarkdownBlocks`, and the change by the
+  shared `CodeView`, so both follow the preview theme. In a step they are `still`: every line wraps,
+  no text can be selected and Tab passes them by, because a click edits. For the same reason a link
+  in a step is not followed.
 - The rows are not virtual. The longest shipped command has well under a hundred steps.
 - Typing with a Japanese input method was not tried: the headless tests have none. By the sources of
   winit 0.30.13 and Slint 1.19.1 the Enter that ends a composition arrives as a commit and not as a

@@ -919,9 +919,9 @@ mod tests {
             let starts = |words: &[&str]| words.iter().any(|w| label.starts_with(w));
             let need = if starts(&["Delete", "Remove", "Discard"]) {
                 Tone::Remove
-            } else if starts(&["Disable", "Turn off", "Stop"]) {
+            } else if starts(&["Disable", "Turn off", "Switch off", "Stop"]) {
                 Tone::Off
-            } else if starts(&["Enable", "Turn on", "Put back"]) {
+            } else if starts(&["Enable", "Turn on", "Switch on", "Put back"]) {
                 Tone::On
             } else {
                 Tone::Neutral

@@ -919,8 +919,15 @@ mod tests {
 
     /// Every command this repository ships.
     fn shipped() -> Vec<String> {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..");
-        let dirs = ["harness-bootstrap/assets/claude/commands", "harness-bootstrap/assets/audit/commands", "harness-bootstrap/commands", "spec-builder/assets/commands"];
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        // Each folder by its whole path from here: `scripts/ci_scope.py` reads these to know which
+        // change has to run these tests.
+        let dirs = [
+            "../../../../harness-bootstrap/assets/claude/commands",
+            "../../../../harness-bootstrap/assets/audit/commands",
+            "../../../../harness-bootstrap/commands",
+            "../../../../spec-builder/assets/commands",
+        ];
         let files = dirs.iter().flat_map(|d| std::fs::read_dir(root.join(d)).unwrap_or_else(|e| panic!("{d}: {e}")));
         files.map(|f| std::fs::read_to_string(f.unwrap().path()).unwrap()).collect()
     }

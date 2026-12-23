@@ -16,6 +16,20 @@ import { ScrollView } from "scroll.slint";
 // `asking`: a form with something unsaved in it was asked to close. "Discard changes?" stands over
 // the card until `keep` (the default: Enter, Esc) or `discard`.
 // `full` (narrow windows): the card takes the whole window.
+// Tab goes round inside: past the last control it comes to a `RingEnd` and from there to the start.
+component RingEnd inherits FocusScope {
+    callback round();
+    width: 0px;
+    height: 0px;
+    focus-on-click: false;
+    focus-gained(reason) => {
+        // Shift+Tab from the start puts the focus here itself, and the next one goes on backwards.
+        if (reason == FocusReason.tab-navigation) {
+            root.round();
+        }
+    }
+}
+
 export component MetaDialog inherits Rectangle {
     in property <bool> full;
     // As high as the window allows, however little is in it: an editor whose content grows.
@@ -74,6 +88,10 @@ export component MetaDialog inherits Rectangle {
                     root.close();
                     return accept;
                 }
+                if (e.text == Key.Backtab && keys.has-focus) {
+                    ring.focus();
+                    return accept;
+                }
                 reject
             }
             lay := VerticalLayout {
@@ -118,13 +136,20 @@ export component MetaDialog inherits Rectangle {
             }
         }
     }
+    ring := RingEnd {
+        round => { keys.focus(); }
+    }
     if root.asking: Rectangle {
         background: Theme.scrim;
         TouchArea { }
-        FocusScope {
+        asked := FocusScope {
             capture-key-pressed(e) => {
                 if (e.text == Key.Escape) {
                     root.keep();
+                    return accept;
+                }
+                if (e.text == Key.Backtab && asked.has-focus) {
+                    asked-ring.focus();
                     return accept;
                 }
                 reject
@@ -172,6 +197,9 @@ export component MetaDialog inherits Rectangle {
                     }
                 }
             }
+        }
+        asked-ring := RingEnd {
+            round => { asked.focus(); }
         }
     }
 }

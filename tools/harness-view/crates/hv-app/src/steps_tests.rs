@@ -414,14 +414,18 @@ fn a_step_is_shown_whole_and_the_field_grows_with_its_text() {
     let long = "a long step that goes on and on so that it does not fit on one line of the list at any width a window has here ".repeat(4);
     let mut b = Bench::new(&format!("1. {long}\n2. two\n"), 375.0, 900.0);
     let two = b.at("Step 2: two", 0.0).y;
-    assert!(b.row("Step 1: ").size().height > 150.0, "the step is cut");
+    let whole = b.row("Step 1: ").size().height;
+    assert!(whole > 150.0, "the step is cut");
     click(&b.ui, &b.row("Step 1: "), PointerEventButton::Left);
     b.pump();
     assert!(b.state().get_step_typing() > 0, "a click does not edit");
     let field = || ElementHandle::find_by_accessible_label(&b.ui, "Text of step 1").next().unwrap();
     let before = field().size().height;
     assert!(before > 150.0, "the field shows {before} of its text");
-    assert!((b.at("Step 2: two", 0.0).y - two).abs() < 60.0, "the list jumps when a step is edited");
+    // The source and the drawn text break at other words, and that differs with the letters of the
+    // system: a few lines, and never most of the step.
+    let moved = (b.at("Step 2: two", 0.0).y - two).abs();
+    assert!(moved < whole / 2.0, "the list jumps by {moved} when a step of {whole} is edited");
     for _ in 0..3 {
         b.ui.window().dispatch_event(WindowEvent::KeyPressed { text: Key::Shift.into() });
         press(&b.ui, Key::Return);
@@ -482,9 +486,32 @@ fn tab_stays_in_the_dialog_and_passes_a_code_block_by() {
         press(&b.ui, Key::Tab);
         walk.push(focused(&b.ui));
     }
-    let way = walk.join("\n  ");
-    assert!(walk.iter().any(|w| w.contains("StepList::")) && walk.iter().any(|w| w.contains("\"Save\"")), "the walk misses the list or Save:\n  {way}");
-    assert!(!walk.iter().any(|w| w.contains("BarItem") || w.contains("Nav") || w.contains("Tab::")), "Tab left the dialog:\n  {way}");
+    // Round and round, the same stops each time, and nothing of the window behind.
+    let ring = 1 + walk[1..].iter().position(|w| *w == walk[0]).unwrap_or_else(|| panic!("Tab never comes round:\n  {}", walk.join("\n  ")));
+    let way = walk[..ring].join("\n  ");
+    assert!(walk.iter().enumerate().all(|(i, w)| *w == walk[i % ring]), "each round is another:\n  {}", walk.join("\n  "));
+    for part in ["MetaDialog::keys", "StepList::keys", "CodeView::keys", "Btn::focus"] {
+        assert!(way.contains(part), "Tab misses {part}:\n  {way}");
+    }
+    let behind = |w: &String| w.contains("BarItem") || w.contains("Nav") || w == "nothing";
+    assert!(!walk.iter().any(behind), "Tab left the dialog:\n  {way}");
+    for _ in 0..30 {
+        press(&b.ui, Key::Backtab);
+        let at = focused(&b.ui);
+        assert!(!behind(&at), "Shift+Tab left the dialog: {at}");
+    }
+    // The question over the dialog is a ring of its own.
+    b.ui.global::<EditorState>().set_asking(true);
+    b.pump();
+    for key in [Key::Tab, Key::Backtab] {
+        for _ in 0..8 {
+            press(&b.ui, key);
+            let at = focused(&b.ui);
+            assert!(!behind(&at) && !at.contains("StepList") && !at.contains("CodeView"), "the focus left the question: {at}");
+        }
+    }
+    b.ui.global::<EditorState>().set_asking(false);
+    b.pump();
     b.ui.global::<EditorState>().invoke_step_undo();
     b.pump();
     assert_eq!(ElementHandle::find_by_accessible_label(&b.ui, "Code, sh").count(), 1);
