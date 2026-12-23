@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 This skill is released together with `spec-builder` under one repo version - see
 [`docs/RELEASING.md`](../docs/RELEASING.md).
 
+## [2.1.0] - YYYY-MM-DD
+
+### Added
+
+- **`assets/tools.json`:** what each of eight AI tools reads of a harness, what is lost, and the
+  vendor's page, a quote and the day it was read (#111). Harness View reads it. It is not scaffolded
+  into a repository.
+
 ## [2.0.2] - 2026-12-23
 
 A hook works from every directory of the project (#110).
