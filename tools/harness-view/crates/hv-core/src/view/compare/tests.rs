@@ -86,7 +86,7 @@ fn an_answer_for_a_reading_the_page_gave_up_is_dropped() {
     let v = t.give(Msg::Cancel(Which::A));
     assert_eq!((v.a.status, v.reads.len(), v.status), (SourceStatus::Stopped, 0, Status::Empty));
     t.give(Msg::Loaded(ticket, digest(&b)));
-    assert_eq!(t.view().a.status, SourceStatus::Stopped);
+    assert_eq!((t.view().a.status, t.view().a.score.as_str()), (SourceStatus::Stopped, ""), "a stopped reading was still taken");
     let v = t.give(Msg::Read(Some(Which::A)));
     assert_eq!(v.a.status, SourceStatus::Reading);
     assert_ne!(v.reads[0].0, ticket);
