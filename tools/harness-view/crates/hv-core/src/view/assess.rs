@@ -543,6 +543,7 @@ pub fn from_assessment(a: &Value, state: &State) -> View {
         counts: Counts { high: int(&counts, "high"), medium: int(&counts, "medium"), low: int(&counts, "low"), info: int(&counts, "info") },
         categories,
         fix_first,
+        works_with: Default::default(),
         chips: chips(&rows, &state.query.filter, tr("All"), &severities()),
         ticked: ticked.len(),
         ticked_hidden: ticked.difference(&shown).count(),

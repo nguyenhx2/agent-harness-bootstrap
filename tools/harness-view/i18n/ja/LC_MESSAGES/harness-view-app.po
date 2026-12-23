@@ -828,7 +828,7 @@ msgstr "別のレポートと比較"
 msgid "Compared with {}: overall {} before, {} now"
 msgstr "{} との比較: 総合スコアは以前 {}、現在 {}"
 
-#: crates/hv-app/ui/pages/tools.slint:164
+#: crates/hv-app/ui/pages/tools.slint:165
 msgid "Condition"
 msgstr "条件"
 
@@ -1054,7 +1054,7 @@ msgstr "呼び出し名"
 msgid "Docs graph"
 msgstr "ドキュメントグラフ"
 
-#: crates/hv-app/ui/pages/tools.slint:221
+#: crates/hv-app/ui/pages/tools.slint:222
 msgid "Documentation"
 msgstr "ドキュメント"
 
@@ -1438,7 +1438,7 @@ msgstr "状態ごとにまとめる"
 msgid "Guarded by"
 msgstr "保護しているもの"
 
-#: crates/hv-app/ui/pages/tools.slint:245
+#: crates/hv-app/ui/pages/tools.slint:248
 msgid "Guards"
 msgstr "ガード"
 
@@ -1594,7 +1594,7 @@ msgstr "既定ブランチへの直接コミットを防いでいます。"
 msgid "It carries the AI-governance ground rules."
 msgstr "AI ガバナンスの基本ルールが書かれています。"
 
-#: crates/hv-app/ui/pages/tools.slint:320
+#: crates/hv-app/ui/pages/tools.slint:277
 msgid "It does not have: {}"
 msgstr "このハーネスにないもの: {}"
 
@@ -1738,11 +1738,11 @@ msgstr "そのリンクを強調"
 msgid "Light, dark, or the same as the system."
 msgstr "ライト、ダーク、またはシステムと同じ。"
 
-#: crates/hv-app/ui/pages/tools.slint:168
+#: crates/hv-app/ui/pages/tools.slint:169
 msgid "Limit"
 msgstr "制限"
 
-#: crates/hv-app/ui/pages/tools.slint:246
+#: crates/hv-app/ui/pages/tools.slint:249
 msgid "Limits"
 msgstr "制限"
 
@@ -1770,11 +1770,11 @@ msgstr "出るリンク"
 msgid "List"
 msgstr "一覧"
 
-#: crates/hv-app/ui/pages/tools.slint:154
+#: crates/hv-app/ui/pages/tools.slint:155
 msgid "List all {} files"
 msgstr "{} 件のファイルをすべて表示"
 
-#: crates/hv-app/ui/pages/tools.slint:154
+#: crates/hv-app/ui/pages/tools.slint:155
 msgid "List by folder"
 msgstr "フォルダーごとに表示"
 
@@ -1810,7 +1810,7 @@ msgstr "インストール済みのスキルを探しています..."
 msgid "MCP servers"
 msgstr "MCP サーバー"
 
-#: crates/hv-app/ui/pages/tools.slint:244
+#: crates/hv-app/ui/pages/tools.slint:247
 msgid "Main reason"
 msgstr "主な理由"
 
@@ -2294,7 +2294,7 @@ msgstr "{} より古い"
 msgid "On a condition"
 msgstr "条件付き"
 
-#: crates/hv-app/ui/pages/tools.slint:211
+#: crates/hv-app/ui/pages/tools.slint:212
 msgid "On each computer"
 msgstr "各コンピューターで必要なこと"
 
@@ -2350,7 +2350,7 @@ msgstr "フォルダーを開く"
 msgid "Open a folder to run operations on it."
 msgstr "操作を実行するには、フォルダーを開いてください。"
 
-#: crates/hv-core/src/view/assess.rs:667
+#: crates/hv-core/src/view/assess.rs:668
 msgid "Open a folder to see how its harness scores."
 msgstr "ハーネスの評価を見るには、フォルダーを開いてください。"
 
@@ -2630,7 +2630,7 @@ msgstr "条件付きで読まれる"
 msgid "Reading"
 msgstr "読み取り"
 
-#: crates/hv-app/ui/pages/tools.slint:288
+#: crates/hv-app/ui/pages/tools.slint:312
 msgid "Reading the folder..."
 msgstr "フォルダーを読み取っています..."
 
@@ -3002,7 +3002,7 @@ msgstr "このフォルダーのセッション、エージェント、ツール
 msgid "Set up"
 msgstr "設定済み"
 
-#: crates/hv-app/ui/pages/tools.slint:322
+#: crates/hv-app/ui/pages/tools.slint:279
 msgid "Set up means that what this harness has reaches the tool. It does not mean that the harness is complete."
 msgstr "「設定済み」は、このハーネスにあるものがツールに届くという意味です。ハーネスに必要なものがそろっているという意味ではありません。"
 
@@ -3334,7 +3334,7 @@ msgstr "ファイルを置き換えられなかったため、何も変更して
 msgid "The first {} of {} lines are shown."
 msgstr "{}行目までを表示しています（全{}行）。"
 
-#: crates/hv-app/ui/pages/tools.slint:213
+#: crates/hv-app/ui/pages/tools.slint:214
 msgid "The folder does not show whether this is done."
 msgstr "済んでいるかどうかは、フォルダーからはわかりません。"
 
@@ -3422,7 +3422,7 @@ msgstr "直近1時間"
 msgid "The last rebuild failed"
 msgstr "前回の再構築に失敗しました"
 
-#: crates/hv-core/src/view/assess.rs:710
+#: crates/hv-core/src/view/assess.rs:711
 msgid "The last rebuild failed; this is the assessment from before it."
 msgstr "表示中の評価は失敗前のものです。"
 
@@ -3618,7 +3618,7 @@ msgstr "階層の表が、エージェントに作業を割り振る"
 msgid "The toolkit the window is drawn with."
 msgstr "ウィンドウの描画に使っているツールキット。"
 
-#: crates/hv-app/ui/pages/tools.slint:307
+#: crates/hv-app/ui/pages/tools.slint:331
 msgid "The tools cannot be shown"
 msgstr "ツールを表示できません"
 
@@ -3742,7 +3742,7 @@ msgstr "このフォルダーにはありません。"
 msgid "This folder has neither {0} nor {1}, the script that builds it. Update the harness with Harness Bootstrap, then run the command below in this folder."
 msgstr "このフォルダーには {0} も、それを作るスクリプト {1} もありません。Harness Bootstrap でハーネスを更新してから、このフォルダーで下のコマンドを実行してください。"
 
-#: crates/hv-core/src/view/assess.rs:680
+#: crates/hv-core/src/view/assess.rs:681
 msgid "This folder has no .claude/ folder, so there is no harness to assess."
 msgstr "このフォルダーには .claude/ フォルダーがないため、評価するハーネスがありません。"
 
@@ -3782,7 +3782,7 @@ msgstr "このフォルダーのハーネスには {} がありません。/harn
 msgid "This harness has no guards"
 msgstr "このハーネスにはガードがありません"
 
-#: crates/hv-app/ui/pages/tools.slint:319
+#: crates/hv-app/ui/pages/tools.slint:276
 msgid "This harness has: {}"
 msgstr "このハーネスにあるもの: {}"
 
@@ -4064,7 +4064,7 @@ msgstr "2つのフォルダーのハーネスの違いです。どちらも読�
 msgid "What differs that matters"
 msgstr "重要な違い"
 
-#: crates/hv-app/ui/pages/tools.slint:275
+#: crates/hv-app/ui/pages/tools.slint:299
 msgid "What each AI tool gets from the harness of this folder"
 msgstr "このフォルダーのハーネスから各 AI ツールに届くもの"
 
@@ -4915,7 +4915,7 @@ msgstr "{} はステップエディターで開けるコマンドではありま
 msgid "{} is not a regular file"
 msgstr "{} は通常のファイルではありません"
 
-#: crates/hv-core/src/view/assess.rs:642
+#: crates/hv-core/src/view/assess.rs:643
 msgid "{} is not a report written by harness-view assess --json."
 msgstr "{} は harness-view assess --json が書き出したレポートではありません。"
 

@@ -826,7 +826,7 @@ msgstr ""
 msgid "Compared with {}: overall {} before, {} now"
 msgstr ""
 
-#: crates/hv-app/ui/pages/tools.slint:164
+#: crates/hv-app/ui/pages/tools.slint:165
 msgid "Condition"
 msgstr ""
 
@@ -1052,7 +1052,7 @@ msgstr ""
 msgid "Docs graph"
 msgstr ""
 
-#: crates/hv-app/ui/pages/tools.slint:221
+#: crates/hv-app/ui/pages/tools.slint:222
 msgid "Documentation"
 msgstr ""
 
@@ -1436,7 +1436,7 @@ msgstr ""
 msgid "Guarded by"
 msgstr ""
 
-#: crates/hv-app/ui/pages/tools.slint:245
+#: crates/hv-app/ui/pages/tools.slint:248
 msgid "Guards"
 msgstr ""
 
@@ -1592,7 +1592,7 @@ msgstr ""
 msgid "It carries the AI-governance ground rules."
 msgstr ""
 
-#: crates/hv-app/ui/pages/tools.slint:320
+#: crates/hv-app/ui/pages/tools.slint:277
 msgid "It does not have: {}"
 msgstr ""
 
@@ -1736,11 +1736,11 @@ msgstr ""
 msgid "Light, dark, or the same as the system."
 msgstr ""
 
-#: crates/hv-app/ui/pages/tools.slint:168
+#: crates/hv-app/ui/pages/tools.slint:169
 msgid "Limit"
 msgstr ""
 
-#: crates/hv-app/ui/pages/tools.slint:246
+#: crates/hv-app/ui/pages/tools.slint:249
 msgid "Limits"
 msgstr ""
 
@@ -1768,11 +1768,11 @@ msgstr ""
 msgid "List"
 msgstr ""
 
-#: crates/hv-app/ui/pages/tools.slint:154
+#: crates/hv-app/ui/pages/tools.slint:155
 msgid "List all {} files"
 msgstr ""
 
-#: crates/hv-app/ui/pages/tools.slint:154
+#: crates/hv-app/ui/pages/tools.slint:155
 msgid "List by folder"
 msgstr ""
 
@@ -1808,7 +1808,7 @@ msgstr ""
 msgid "MCP servers"
 msgstr ""
 
-#: crates/hv-app/ui/pages/tools.slint:244
+#: crates/hv-app/ui/pages/tools.slint:247
 msgid "Main reason"
 msgstr ""
 
@@ -2292,7 +2292,7 @@ msgstr ""
 msgid "On a condition"
 msgstr ""
 
-#: crates/hv-app/ui/pages/tools.slint:211
+#: crates/hv-app/ui/pages/tools.slint:212
 msgid "On each computer"
 msgstr ""
 
@@ -2348,7 +2348,7 @@ msgstr ""
 msgid "Open a folder to run operations on it."
 msgstr ""
 
-#: crates/hv-core/src/view/assess.rs:667
+#: crates/hv-core/src/view/assess.rs:668
 msgid "Open a folder to see how its harness scores."
 msgstr ""
 
@@ -2628,7 +2628,7 @@ msgstr ""
 msgid "Reading"
 msgstr ""
 
-#: crates/hv-app/ui/pages/tools.slint:288
+#: crates/hv-app/ui/pages/tools.slint:312
 msgid "Reading the folder..."
 msgstr ""
 
@@ -3000,7 +3000,7 @@ msgstr ""
 msgid "Set up"
 msgstr ""
 
-#: crates/hv-app/ui/pages/tools.slint:322
+#: crates/hv-app/ui/pages/tools.slint:279
 msgid "Set up means that what this harness has reaches the tool. It does not mean that the harness is complete."
 msgstr ""
 
@@ -3332,7 +3332,7 @@ msgstr ""
 msgid "The first {} of {} lines are shown."
 msgstr ""
 
-#: crates/hv-app/ui/pages/tools.slint:213
+#: crates/hv-app/ui/pages/tools.slint:214
 msgid "The folder does not show whether this is done."
 msgstr ""
 
@@ -3420,7 +3420,7 @@ msgstr ""
 msgid "The last rebuild failed"
 msgstr ""
 
-#: crates/hv-core/src/view/assess.rs:710
+#: crates/hv-core/src/view/assess.rs:711
 msgid "The last rebuild failed; this is the assessment from before it."
 msgstr ""
 
@@ -3616,7 +3616,7 @@ msgstr ""
 msgid "The toolkit the window is drawn with."
 msgstr ""
 
-#: crates/hv-app/ui/pages/tools.slint:307
+#: crates/hv-app/ui/pages/tools.slint:331
 msgid "The tools cannot be shown"
 msgstr ""
 
@@ -3740,7 +3740,7 @@ msgstr ""
 msgid "This folder has neither {0} nor {1}, the script that builds it. Update the harness with Harness Bootstrap, then run the command below in this folder."
 msgstr ""
 
-#: crates/hv-core/src/view/assess.rs:680
+#: crates/hv-core/src/view/assess.rs:681
 msgid "This folder has no .claude/ folder, so there is no harness to assess."
 msgstr ""
 
@@ -3780,7 +3780,7 @@ msgstr ""
 msgid "This harness has no guards"
 msgstr ""
 
-#: crates/hv-app/ui/pages/tools.slint:319
+#: crates/hv-app/ui/pages/tools.slint:276
 msgid "This harness has: {}"
 msgstr ""
 
@@ -4062,7 +4062,7 @@ msgstr ""
 msgid "What differs that matters"
 msgstr ""
 
-#: crates/hv-app/ui/pages/tools.slint:275
+#: crates/hv-app/ui/pages/tools.slint:299
 msgid "What each AI tool gets from the harness of this folder"
 msgstr ""
 
@@ -4913,7 +4913,7 @@ msgstr ""
 msgid "{} is not a regular file"
 msgstr ""
 
-#: crates/hv-core/src/view/assess.rs:642
+#: crates/hv-core/src/view/assess.rs:643
 msgid "{} is not a report written by harness-view assess --json."
 msgstr ""
 

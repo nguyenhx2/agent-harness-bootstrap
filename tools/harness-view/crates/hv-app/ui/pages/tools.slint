@@ -8,6 +8,7 @@ import { PageHeader } from "../common/card.slint";
 import { Btn, ActBtn, LinkText } from "../common/button.slint";
 import { StatusPill } from "../common/chip.slint";
 import { InfoBar } from "../common/infobar.slint";
+import { ScrollView } from "../common/scroll.slint";
 import { ToolLogo, ToolTrademarks } from "../common/toollogo.slint";
 import { PaneSplitter } from "../common/splitter.slint";
 import { TableData, TablePane, DetailPane, EmptyNote, Fact, Facts, FileName } from "../common/tablepane.slint";
@@ -226,31 +227,34 @@ component Detail inherits DetailPane {
         }
     }
     for p in ToolsState.parts: PartOf { part: p; }
+    // Under the page in a wide window; here it takes no room from a narrow one.
+    if WindowSize.width < Theme.narrow-below: ToolTrademarks { }
+}
+
+component ToolList inherits TablePane {
+    data: ToolsState.table;
+    label: @tr("Tools");
+    search-hint: @tr("Search the tools");
+    columns: [
+        { title: @tr("Tool"), mark: "tool" },
+        { title: @tr("State"), mark: "state" },
+        // A narrow table says of the reason only whether the guards run, under the name of the
+        // tool; the open tool has it whole.
+        { title: @tr("Main reason"), gives: true, hide-below: 680px },
+        { title: @tr("Guards") },
+        { title: @tr("Limits") },
+    ];
+    opens: true;
+    open-key: ToolsState.detail.id;
+    menu: "tool";
+    ask(what, value) => { ToolsState.ask(what, value); }
+    open(k) => { ToolsState.open(k); }
 }
 
 component Tools inherits HorizontalLayout {
     property <bool> beside: WindowSize.width >= Theme.wide-from;
     property <bool> open: ToolsState.detail.id != "";
-    if !root.open || root.beside: TablePane {
-        horizontal-stretch: 1;
-        data: ToolsState.table;
-        label: @tr("Tools");
-        search-hint: @tr("Search the tools");
-        columns: [
-            { title: @tr("Tool"), mark: "tool" },
-            { title: @tr("State"), mark: "state" },
-            // A narrow table says of the reason only whether the guards run, under the name of the
-            // tool; the open tool has it whole.
-            { title: @tr("Main reason"), gives: true, hide-below: 680px },
-            { title: @tr("Guards") },
-            { title: @tr("Limits") },
-        ];
-        opens: true;
-        open-key: ToolsState.detail.id;
-        menu: "tool";
-        ask(what, value) => { ToolsState.ask(what, value); }
-        open(k) => { ToolsState.open(k); }
-    }
+    if !root.open || root.beside: ToolList { horizontal-stretch: 1; }
     if root.open && root.beside: PaneSplitter {
         pane-w <=> ToolsState.pane-w;
         min-w: 320px;
@@ -264,7 +268,28 @@ component Tools inherits HorizontalLayout {
     }
 }
 
+// What the harness has, said before any state.
+component Intro inherits VerticalLayout {
+    vertical-stretch: 0;
+    spacing: Theme.space-4;
+    VerticalLayout {
+        spacing: Theme.space-1;
+        Line { text: @tr("This harness has: {}", ToolsState.has); }
+        if ToolsState.lacks != "": Line { text: @tr("It does not have: {}", ToolsState.lacks); }
+        Line {
+            text: @tr("Set up means that what this harness has reaches the tool. It does not mean that the harness is complete.");
+            color: Theme.muted-text;
+        }
+    }
+    if ToolsState.no-guards != "": InfoBar {
+        severity: "caution";
+        title: ToolsState.no-guards;
+        message: ToolsState.no-guards-text;
+    }
+}
+
 export component ToolsPage inherits Rectangle {
+    property <bool> narrow: WindowSize.width < Theme.narrow-below;
     // On a narrow window the open tool has the page to itself.
     property <bool> whole: ToolsState.status == 2 && (ToolsState.detail.id == "" || WindowSize.width >= Theme.wide-from);
     VerticalLayout {
@@ -313,22 +338,21 @@ export component ToolsPage inherits Rectangle {
             title: @tr("The last rebuild failed");
             message: ToolsState.diagnostics;
         }
-        if root.whole: VerticalLayout {
-            vertical-stretch: 0;
-            spacing: Theme.space-1;
-            Line { text: @tr("This harness has: {}", ToolsState.has); }
-            if ToolsState.lacks != "": Line { text: @tr("It does not have: {}", ToolsState.lacks); }
-            Line {
-                text: @tr("Set up means that what this harness has reaches the tool. It does not mean that the harness is complete.");
-                color: Theme.muted-text;
+        if root.whole && !root.narrow: Intro { }
+        if ToolsState.status == 2 && !(root.whole && root.narrow): Tools { vertical-stretch: 1; }
+        if ToolsState.status == 2 && !root.narrow: ToolTrademarks { vertical-stretch: 0; }
+        // The list of a narrow window scrolls with all that belongs to it.
+        if root.whole && root.narrow: ScrollView {
+            vertical-stretch: 1;
+            content-width: self.visible-width;
+            VerticalLayout {
+                alignment: start;
+                padding-right: Theme.space-3;
+                spacing: Theme.space-4;
+                Intro { }
+                ToolList { }
+                ToolTrademarks { }
             }
         }
-        if root.whole && ToolsState.no-guards != "": InfoBar {
-            severity: "caution";
-            title: ToolsState.no-guards;
-            message: ToolsState.no-guards-text;
-        }
-        if ToolsState.status == 2: Tools { vertical-stretch: 1; }
-        if ToolsState.status == 2: ToolTrademarks { vertical-stretch: 0; }
     }
 }
