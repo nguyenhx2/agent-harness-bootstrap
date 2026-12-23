@@ -269,3 +269,26 @@ Decided before 2.0.0 was published, so no copy exists that follows the older rul
 - **The notes in the dialog** are the release body from GitHub's API, unsigned text shown as plain text;
   the manifest carries none. The dialog shows what is above the line `<!-- end of notes -->`, and the
   whole body when there is no such line. Nothing is decided from it.
+
+## Note (2.1, #113): the installed version is known, and Windows' list follows it
+
+- **What is installed is read, not remembered.** `OnDisk` asks the installed `harness-view` for its
+  version when the app starts, before each check, and when the file has changed (looked at every
+  half minute), so an update made by another window or by the command line shows too. One that does
+  not answer is read from the `VERSION` file beside it. Nothing is read while `.hv-swap` is there.
+- **Check 5 compares with the newer of the two**, the running version and the installed one. The
+  release that waits for a restart is not offered again, a newer one is, and the withdrawn notice is
+  about the version compared with. This only refuses more: nothing older than the running version
+  passes that did not before. After a rollback the version that still runs is not offered again
+  either.
+- **An install of the installed version is a refusal** (`AlreadyInstalled`), before anything is
+  downloaded, and no longer a success: only the caller decides that it is not an error.
+- **Restart** starts the program in the install folder, not the path the running one has now (the
+  swap renamed that). The new program says `ready` on its output once its window works; the old one
+  closes only then. A version without this (after a rollback) counts as started when it still runs
+  after ten seconds.
+- **Windows' list of apps** (`update/listed.rs`). After an install and a rollback, and at the app's
+  start for an update an older version made, `DisplayVersion` of our installer's entry is set to the
+  installed version, only when its `InstallLocation` is this folder and the copy is not portable.
+  Nothing reads it back: the installer compares the `VERSION` file and writes the whole entry again,
+  and its uninstaller does not look at it. A failure is a line in the log.
