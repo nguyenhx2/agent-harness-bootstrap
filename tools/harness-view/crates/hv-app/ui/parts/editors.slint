@@ -12,6 +12,7 @@ import { Disclosure } from "../common/form.slint";
 import { WindowSize } from "../globals.slint";
 import { Btn } from "../common/button.slint";
 import { InfoBar } from "../common/infobar.slint";
+import { TableData } from "../common/tablepane.slint";
 
 export struct DiffRow {
     // 0 same, 1 added, 2 removed, 3 skipped lines.
@@ -69,11 +70,16 @@ export global EditorState {
     in property <string> ref-kind;
     in property <string> ref-vendor;
     in property <[ChoiceItem]> ref-vendors;
-    in property <[ChoiceItem]> ref-entries;
+    // The entries of the chosen vendor and kind.
+    in property <TableData> ref-table;
+    // The entry in the form: its name, where it comes from, and whether it was taken from the list.
+    in property <string> ref-heading;
+    in property <string> ref-source;
+    in property <bool> ref-picked;
+    // Said once after a save.
+    in property <string> ref-saved;
     in property <[ChoiceItem]> ref-categories;
     in property <string> ref-category;
-    // The id is an entry of the list, so a save changes it.
-    in property <bool> ref-exists;
     in property <string> ref-id-problem;
     // What the save does, in words.
     in property <[string]> ref-summary;
@@ -103,6 +109,7 @@ export global EditorState {
     callback open-reference();
     callback ref-field(string, string);
     callback ref-pick(string);
+    callback ref-ask(string, string);
     callback text-edited(string);
     callback save();
     callback close();
@@ -193,13 +200,17 @@ export component EditorChanges inherits DialogPinned {
 
 // Close and Save, under the scrolling part of a dialog so they never scroll away.
 export component EditorButtons inherits DialogFoot {
+    in property <string> save-text: @tr("Save");
+    // The save takes something away.
+    in property <bool> danger;
     Btn {
         text: EditorState.nested ? @tr("Back to the seat") : @tr("Close");
         clicked => { EditorState.close(); }
     }
     Btn {
-        primary: true;
-        text: @tr("Save");
+        primary: !root.danger;
+        danger: root.danger;
+        text: root.save-text;
         enabled: EditorState.changed;
         clicked => { EditorState.save(); }
     }

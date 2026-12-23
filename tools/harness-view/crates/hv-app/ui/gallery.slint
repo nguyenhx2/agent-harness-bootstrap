@@ -1,0 +1,335 @@
+// Every shared control of ui/common in every state it has, on one page, for development only: what
+// a page is built from is looked at here in both themes, both languages and every width, and
+// src/gallery_tests.rs checks its layout. Not in a release build (dev.slint). The texts are samples,
+// long ones among them, and are not translated.
+//
+// A control that gains a state gains a case here, and a new control of ui/common that is neither here
+// nor in the short list of gallery.rs fails its test.
+
+import { Palette, LineEdit } from "std-widgets.slint";
+import { Theme } from "common/theme.slint";
+import { Btn, ActBtn, RowAction } from "common/button.slint";
+import { FilterChip, CountChip, StatusPill } from "common/chip.slint";
+import { InfoBar } from "common/infobar.slint";
+import { FormField, Disclosure, CodeBlock } from "common/form.slint";
+import { Picker, Segmented, ChoiceItem } from "common/picker.slint";
+import { CheckList, CheckGroup } from "common/checklist.slint";
+import { SettingsCard, AboutCard, FeatureRow, UpdateNotesView } from "common/card.slint";
+import { FitComboBox, LangPicker } from "common/combo.slint";
+import { NavItem } from "common/nav.slint";
+import { ProviderIcon } from "common/provider.slint";
+import { Field } from "common/field.slint";
+import { MetaDialog, DialogBody, DialogPinned, DialogFoot } from "common/dialog.slint";
+import { PageHeader, SectionTitle } from "common/page.slint";
+import { TableData, TablePane, PageTabs, DetailPane, Facts, EmptyNote, FileName } from "common/tablepane.slint";
+import { Toast } from "common/toast.slint";
+import { ScrollView } from "common/scroll.slint";
+import { TipLayer } from "common/tip.slint";
+import { MenuLayer } from "common/menu.slint";
+import { WindowSize } from "globals.slint";
+
+component Part inherits VerticalLayout {
+    in property <string> title;
+    spacing: Theme.space-3;
+    alignment: start;
+    SectionTitle { text: root.title; }
+    @children
+}
+
+component Wrap inherits FlexboxLayout {
+    spacing: Theme.space-3;
+    cross-axis-alignment: center;
+}
+
+global Samples {
+    out property <string> long: "a-rule-name-of-eighty-characters-that-nobody-shortened-because-it-says-everything";
+    out property <[ChoiceItem]> few: [{ value: "a", label: "Low" }, { value: "b", label: "Medium" }, { value: "c", label: "High" }];
+    out property <[ChoiceItem]> many: [
+        { value: "1", label: "Claude Fable", detail: "fable" }, { value: "2", label: "Claude Opus", detail: "opus" },
+        { value: "3", label: "Claude Sonnet", detail: "sonnet" }, { value: "4", label: "Claude Haiku", detail: "haiku" },
+        { value: "5", label: "Gemini 3 Pro Preview", detail: "gemini-3-pro-preview" }, { value: "6", label: "GLM 5.2", detail: "glm-5.2" },
+        { value: "7", label: "GLM 5 Turbo", detail: "glm-5-turbo" }, { value: "8", label: "GPT 5.6 Sol", detail: "gpt-5.6-sol" },
+        { value: "9", label: "GPT 5.6 Terra", detail: "gpt-5.6-terra" }, { value: "10", label: "GPT 5.6 Luna", detail: "gpt-5.6-luna" },
+        { value: "11", label: "GPT 5.3 Codex Spark", detail: "gpt-5.3-codex-spark" },
+    ];
+    out property <[CheckGroup]> tools: [
+        { name: "Reading", items: [{ value: "Read", label: "Read", on: true }, { value: "Glob", label: "Glob" }, { value: "NotebookRead", label: "NotebookRead" }] },
+        { name: "Web", items: [{ value: "WebFetch", label: "WebFetch", on: true }, { value: "WebSearch", label: "WebSearch" }] },
+    ];
+}
+
+component Buttons inherits Part {
+    title: "Buttons";
+    Wrap {
+        Btn { text: "Standard"; }
+        Btn { text: "Primary"; primary: true; }
+        Btn { text: "Remove"; danger: true; }
+        Btn { text: "With an icon"; icon: @image-url("icons/arrow-path.svg"); }
+        Btn { text: "Busy"; busy: true; }
+        Btn { text: "Off"; enabled: false; }
+        Btn { text: "Primary, off"; primary: true; enabled: false; }
+        Btn { text: "日本語のボタン"; }
+    }
+    Wrap {
+        ActBtn { text: "Copy prompt"; icon: @image-url("icons/clipboard-document.svg"); }
+        ActBtn { text: "Subtle"; kind: "subtle"; }
+        ActBtn { icon: @image-url("icons/arrow-path.svg"); tip: "Icon only"; }
+        ActBtn { icon: @image-url("icons/bars-3.svg"); tip: "With news"; dot: true; kind: "subtle"; }
+        ActBtn { text: "Off"; enabled: false; }
+        RowAction { icon: @image-url("icons/x-mark.svg"); label: "Close"; }
+        RowAction { icon: @image-url("icons/x-mark.svg"); label: "Delete"; danger: true; }
+        RowAction { icon: @image-url("icons/x-mark.svg"); label: "Close, off"; enabled: false; }
+        Disclosure { text: "Show the JSON"; }
+        Disclosure { text: "Open"; open: true; }
+        Disclosure { text: "Nothing to open"; enabled: false; }
+    }
+}
+
+component Chips inherits Part {
+    title: "Chips and marks";
+    Wrap {
+        CountChip { text: "All files"; count: 132; }
+        CountChip { text: "Your changes"; count: 56; on: true; }
+        CountChip { text: "Nothing"; count: 0; }
+        FilterChip { text: "Overview"; no-count: true; selected: true; }
+        FilterChip { text: "Findings"; count: 128; }
+        FilterChip { text: "Agent"; count: 20; has-dot: true; dot: Theme.kind-agent; }
+    }
+    Wrap {
+        StatusPill { status: "success"; label: "Done"; font-family: ""; }
+        StatusPill { status: "caution"; label: "Changed here"; font-family: ""; }
+        StatusPill { status: "critical"; label: "Not updated"; font-family: ""; }
+        StatusPill { status: "attention"; label: "Writing"; font-family: ""; }
+        StatusPill { status: "neutral"; label: "Waiting"; font-family: ""; }
+        StatusPill { status: "caution"; label: "1.20.0"; }
+    }
+    PageTabs {
+        tabs: [{ text: "Tasks", count: 130 }, { text: "Board check", count: 0 }, { text: "The plan as written", count: -1 }];
+        current: 1;
+    }
+}
+
+component Bars inherits Part {
+    title: "Bars, cards and toasts";
+    InfoBar { severity: "informational"; title: "Writing copy 2 of 3..."; }
+    InfoBar { severity: "success"; title: "Done"; message: "97 files written."; closable: true; }
+    InfoBar { severity: "caution"; title: "56 files changed here"; message: "They may hold your own edits, so they stay as they are and do not get this version's text."; action-text: "Show"; }
+    InfoBar { severity: "critical"; title: "Not saved"; message: Samples.long + "/" + Samples.long + "/SKILL.md changed after the plan was made."; }
+    SettingsCard {
+        icon: @image-url("icons/bolt.svg");
+        header: "A setting";
+        description: "What it does, in one sentence that is longer than the row of a narrow window has room for.";
+        stacked: WindowSize.stacked;
+        Btn { text: "Change"; }
+    }
+    AboutCard {
+        title: "A card with a title";
+        Facts { facts: [{ name: "Owner", value: "dev-agent" }, { name: "Waits for", value: "TASK-01, TASK-02" }]; }
+    }
+    EmptyNote {
+        title: "Nothing was run in this folder yet";
+        text: "Each run is listed here with its result.";
+        HorizontalLayout {
+            alignment: start;
+            Btn { text: "Open a folder"; primary: true; }
+        }
+    }
+    Toast { toast: { kind: "a", severity: "success", title: "Prompt copied", message: "3 findings, 2,410 characters." }; narrow: WindowSize.stacked; }
+}
+
+component Forms inherits Part {
+    title: "Forms";
+    FormField {
+        label: "Name shown";
+        help: "A line of help under the field.";
+        LineEdit { text: "Claude Opus"; accessible-label: "Name shown"; }
+    }
+    FormField {
+        label: "Model id";
+        error: "Only letters, digits, dash, underscore, dot and colon.";
+        LineEdit { text: "not an id"; accessible-label: "Model id"; }
+    }
+    Wrap {
+        Picker { label: "Model"; choices: Samples.many; value: "2"; }
+        Picker { label: "Empty"; choices: Samples.many; placeholder: "Not set"; }
+        Picker { label: "Off"; choices: Samples.few; value: "a"; enabled: false; }
+        Segmented { label: "Effort"; choices: Samples.few; value: "b"; }
+        Segmented { label: "Effort, off"; choices: Samples.few; value: "b"; enabled: false; }
+    }
+    CheckList {
+        groups: Samples.tools;
+        widest: "NotebookRead";
+        search-hint: "Search the tools";
+        count-text: "2 of 5 selected";
+        empty-text: "No tool matches.";
+        room: WindowSize.width - 2 * WindowSize.page-pad;
+    }
+    CodeBlock { text: "python harness-check.py --target C:/work/" + Samples.long; }
+}
+
+component Navigation inherits Part {
+    title: "Navigation, drop-downs and facts";
+    Wrap {
+        NavItem { text: "Harness"; icon: @image-url("icons/share.svg"); width: 200px; }
+        NavItem { text: "Selected"; icon: @image-url("icons/bolt.svg"); selected: true; width: 200px; }
+        NavItem { text: "Assess"; icon: @image-url("icons/bolt.svg"); badge: "12"; width: 200px; }
+        NavItem { text: "Activity"; icon: @image-url("icons/bolt.svg"); mark: "BETA"; width: 200px; }
+        NavItem { text: "Icon only"; icon: @image-url("icons/bolt.svg"); compact: true; mark: "BETA"; width: 48px; }
+    }
+    Wrap {
+        FitComboBox { label: "Renderer"; model: ["Automatic", "Software", "The longest choice of the list"]; current-index: 0; }
+        FitComboBox { label: "Renderer, off"; model: ["Automatic", "Software"]; current-index: 0; enabled: false; }
+        LangPicker { label: "Language"; model: [{ name: "English" }, { name: "日本語", font: "Yu Gothic UI" }]; current-index: 1; }
+        for v in ["claude", "openai", "gemini", "glm", "no drawing of this one"]: ProviderIcon { icon: v; width: 20px; height: 20px; }
+    }
+    Field { label: "File"; value: ".claude/hooks/" + Samples.long + ".sh"; mono: true; }
+    FileName { text: ".claude/rules/" + Samples.long + ".md"; file: "rule"; }
+    FeatureRow { icon: @image-url("icons/bolt.svg"); title: "A feature"; text: "What it is for, in one sentence."; }
+    UpdateNotesView { notes: [{ heading: "2.1.0", text: "Folder tabs, one table for every list." }, { heading: "2.0.2", text: "Hooks start from the root." }]; }
+}
+
+component DialogCase inherits Part {
+    title: "Dialogs";
+    in property <bool> asking;
+    Rectangle {
+        height: 440px;
+        clip: true;
+        MetaDialog {
+            width: 100%;
+            height: 100%;
+            title: "A dialog";
+            subtitle: ".claude/agents/dev-agent.md";
+            asking: root.asking;
+            DialogBody {
+                FormField {
+                    label: "Name shown";
+                    LineEdit { text: "Claude Opus"; accessible-label: "Name in a dialog"; }
+                }
+            }
+            DialogPinned {
+                Text { text: "Changes the model opus of Claude Code."; wrap: word-wrap; }
+            }
+            DialogFoot {
+                Btn { text: "Close"; }
+                Btn { text: "Save"; primary: true; }
+            }
+        }
+    }
+}
+
+component Tables inherits Part {
+    title: "Tables and details";
+    in property <TableData> grouped;
+    in property <TableData> ticked;
+    in property <TableData> none;
+    Rectangle {
+        height: 420px;
+        TablePane {
+            width: 100%;
+            height: 100%;
+            data: root.grouped;
+            label: "Grouped";
+            search-hint: "Search the files";
+            group-text: "Group by folder";
+            columns: [{ title: "File", gives: true }, { title: "What happens", status: true }];
+        }
+    }
+    Rectangle {
+        height: 420px;
+        TablePane {
+            width: 100%;
+            height: 100%;
+            data: root.ticked;
+            label: "Ticked";
+            search-hint: "Search the findings";
+            columns: [{ title: "Severity", mark: "severity" }, { title: "Finding", gives: true }, { title: "Rule", hide-below: 480px }];
+            pickable: true;
+            opens: true;
+            open-key: "2";
+            action: "Copy prompt";
+            action-icon: @image-url("icons/clipboard-document.svg");
+        }
+    }
+    Rectangle {
+        height: 300px;
+        TablePane {
+            width: 100%;
+            height: 100%;
+            data: root.none;
+            label: "Nothing matches";
+            search-hint: "Search the tasks";
+            columns: [{ title: "Task" }, { title: "Title", gives: true }];
+        }
+    }
+    Rectangle {
+        height: 260px;
+        DetailPane {
+            width: 100%;
+            height: 100%;
+            title: Samples.long;
+            Facts { facts: [{ name: "Rule", value: "SAF-10" }, { name: "Where", value: ".claude/hooks/" + Samples.long + ".sh" }]; }
+        }
+    }
+}
+
+export component GalleryWindow inherits Window {
+    // "light", "dark" or "" (as the system).
+    in property <string> theme;
+    in property <string> ui-font;
+    // One part alone: "buttons", "chips", "bars", "forms", "nav", "tables", "dialog" or "asking"; "" shows all but
+    // the dialogs, which take the focus and scroll the page to themselves.
+    in property <string> only;
+    in property <TableData> grouped;
+    in property <TableData> ticked;
+    in property <TableData> none;
+    title: "Gallery";
+    preferred-width: 1280px;
+    preferred-height: 800px;
+    background: Palette.background;
+    default-font-family: ui-font;
+    default-font-size: Theme.text-body;
+    function look() {
+        Palette.color-scheme = theme == "dark" ? ColorScheme.dark : theme == "light" ? ColorScheme.light : ColorScheme.unknown;
+        WindowSize.width = root.width;
+        WindowSize.height = root.height;
+    }
+    changed theme => { root.look(); }
+    changed width => { root.look(); }
+    changed height => { root.look(); }
+    init => { root.look(); }
+    view := ScrollView {
+        width: 100%;
+        height: 100%;
+        content-width: self.visible-width;
+        VerticalLayout {
+            alignment: start;
+            padding: WindowSize.page-pad;
+            spacing: Theme.space-5;
+            PageHeader {
+                title: "Shared controls";
+                subtitle: "Every control of ui/common in every state";
+                tag: "DEV";
+                back: "Back to somewhere";
+                reload: false;
+                Btn { text: "An action"; }
+                Btn { text: "The main one"; primary: true; }
+            }
+            if root.only == "" || root.only == "buttons": Buttons { }
+            if root.only == "" || root.only == "chips": Chips { }
+            if root.only == "" || root.only == "bars": Bars { }
+            if root.only == "" || root.only == "forms": Forms { }
+            if root.only == "" || root.only == "nav": Navigation { }
+            if root.only == "dialog" || root.only == "asking": DialogCase { asking: root.only == "asking"; }
+            if root.only == "" || root.only == "tables": Tables {
+                grouped: root.grouped;
+                ticked: root.ticked;
+                none: root.none;
+            }
+        }
+    }
+    MenuLayer { }
+    TipLayer {
+        width: 100%;
+        height: 100%;
+    }
+}

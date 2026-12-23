@@ -53,10 +53,8 @@ ALLOWED: dict[tuple[str, str], int] = {
     ("graph/toolbar.slint", "height"): 1,
     ("pages/harness.slint", "font-size"): 1,
     ("pages/harness.slint", "height"): 1,
-    ("pages/maps.slint", "border-radius"): 1,
     ("pages/maps.slint", "height"): 1,
     ("parts/detail.slint", "height"): 1,
-    ("parts/markdown.slint", "border-radius"): 1,
 }
 
 

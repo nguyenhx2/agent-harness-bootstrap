@@ -15,6 +15,7 @@
 
 import { Theme } from "theme.slint";
 import { ActionBtn } from "menu.slint";
+import { RowAction } from "button.slint";
 import { Nav, Repo, WindowSize } from "../globals.slint";
 
 // The title (20 px), one line of facts under it, and the actions (the children) on the right of the
@@ -27,6 +28,11 @@ export component PageHeader inherits VerticalLayout {
     in property <string> subtitle;
     // A short mark after the title, e.g. BETA.
     in property <string> tag;
+    // The page was opened from another one: what the button before the title goes back to ("Back to
+    // the skills"). Empty: a page of the navigation.
+    in property <string> back;
+    in property <bool> can-go-back: true;
+    callback go-back();
     // Reload scans the folder again; the pages of the app itself have nothing to scan.
     in property <bool> reload: Nav.of-folder;
     property <bool> narrow: WindowSize.width < Theme.narrow-below;
@@ -40,6 +46,16 @@ export component PageHeader inherits VerticalLayout {
             alignment: start;
             // As tall as a button also without one, so the page under it starts at the same place.
             min-height: Theme.control-height;
+            if root.back != "": VerticalLayout {
+                alignment: start;
+                padding-top: (Theme.control-height - 28px) / 2;
+                RowAction {
+                    icon: @image-url("../icons/chevron-left.svg");
+                    label: root.back;
+                    enabled: root.can-go-back;
+                    clicked => { root.go-back(); }
+                }
+            }
             Text {
                 text: root.title;
                 font-size: Theme.text-subtitle;
@@ -88,7 +104,7 @@ export component PageHeader inherits VerticalLayout {
                 if self.shown: ActionBtn {
                     act: "reload";
                     compact: root.narrow;
-                    explain: @tr("Scan the repository again");
+                    explain: @tr("Scan the folder again");
                     enabled: !Repo.busy;
                 }
             }

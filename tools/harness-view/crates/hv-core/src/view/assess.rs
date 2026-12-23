@@ -661,7 +661,7 @@ impl PageView for Page {
             Placeholder::Loading => View { status: Status::Loading, ..View::default() },
             Placeholder::NoRepository => View {
                 status: Status::Empty,
-                message: tr("Open a repository to see how its harness scores."),
+                message: tr("Open a folder to see how its harness scores."),
                 ..View::default()
             },
             Placeholder::Failed(why) => View { status: Status::Error, message: why, ..View::default() },

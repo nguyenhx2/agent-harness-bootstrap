@@ -128,9 +128,9 @@ fn copied(p: &Prompt, ok: bool) {
             "success",
             tr("Prompt copied"),
             if p.total == 1 {
-                trf("One finding, {} characters. Paste it into your AI agent, opened in this repository.", &[&chars])
+                trf("One finding, {} characters. Paste it into your AI agent, opened in this folder.", &[&chars])
             } else {
-                trf("{} findings, {} characters. Paste it into your AI agent, opened in this repository.", &[&p.total, &chars])
+                trf("{} findings, {} characters. Paste it into your AI agent, opened in this folder.", &[&p.total, &chars])
             },
             String::new(),
         );

@@ -26,7 +26,7 @@ Only the icons the app uses are here.
 | puzzle-piece.svg | Navigation: Skills | ccsk |
 | cog-6-tooth.svg | Navigation: Settings | ccsk |
 | information-circle.svg | Navigation: About; InfoBar "info"; StatusPill neutral | ccsk |
-| folder-open.svg | Open a repository | ccsk |
+| folder-open.svg | Open a folder | ccsk |
 | arrow-path.svg | Refresh, rescan; StatusPill "attention" | ccsk |
 | arrow-down-tray.svg | An update to download; install a skill | ccsk |
 | x-mark.svg | Close (dialogs, InfoBar) | ccsk |

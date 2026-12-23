@@ -4,6 +4,7 @@
 //! | Variable | Effect |
 //! |---|---|
 //! | `HV_DEV_PRESET=<page>[:<state>]` | open on that page in that preset (`assess:empty`, `dialog:repo`) |
+//! | `HV_DEV_PRESET=gallery[:<part>]` | every shared control in every state (src/gallery.rs) |
 //! | `HV_DEV_LANG`, `HV_DEV_THEME`, `HV_DEV_SIZE=<w>x<h>` | language, light or dark, window size |
 //! | `HV_DEV_BACKGROUND=1` | draw without showing a window on screen |
 //! | `HV_DEV_RENDERER=default` | with `HV_DEV_BACKGROUND`: the renderer a user gets, instead of the software one |
@@ -241,6 +242,7 @@ fn show_tab(ui: &AppWindow, tab: &str) {
                 g.invoke_open(k);
             }
         }
+        Some(PageId::Operations) => ui.global::<crate::OperationsState>().invoke_show_tab(n),
         Some(PageId::Activity) => ui.global::<crate::ActivityState>().invoke_show_tab(n),
         _ => {}
     }
@@ -317,17 +319,21 @@ pub fn snapshot_later(ui: &AppWindow, out: PathBuf) {
         if var("HV_DEV_OPEN").is_some_and(|o| o.starts_with("context:")) && ui.global::<crate::Menus>().get_opened() == 0 {
             return snapshot_again(&ui, out);
         }
-        match ui.window().take_snapshot() {
-            Ok(shot) => {
-                if let Err(e) = write_png(&out, shot.width(), shot.height(), shot.as_bytes()) {
-                    hv_core::log::error(format!("dev snapshot {}: {e}", out.display()));
-                    eprintln!("harness-view-app: snapshot failed: {e}");
-                }
-            }
-            Err(e) => eprintln!("harness-view-app: snapshot failed: {e}"),
-        }
+        write_snapshot(ui.window(), &out);
         let _ = slint::quit_event_loop();
     });
+}
+
+pub fn write_snapshot(window: &slint::Window, out: &std::path::Path) {
+    match window.take_snapshot() {
+        Ok(shot) => {
+            if let Err(e) = write_png(out, shot.width(), shot.height(), shot.as_bytes()) {
+                hv_core::log::error(format!("dev snapshot {}: {e}", out.display()));
+                eprintln!("harness-view-app: snapshot failed: {e}");
+            }
+        }
+        Err(e) => eprintln!("harness-view-app: snapshot failed: {e}"),
+    }
 }
 
 /// Zoom in to the end and out to the end, one wheel notch a frame about the middle of the window,

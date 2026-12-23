@@ -46,8 +46,7 @@ impl Ctx {
 
 /// The lookups of the shared pickers (ui/common/picker.slint): pure, and the same matching the
 /// tables use.
-fn wire_pickers(ui: &AppWindow) {
-    let g = ui.global::<Pick>();
+pub fn wire_pickers(g: &Pick) {
     g.on_match(|list: ModelRc<ChoiceItem>, query| {
         let hits: Vec<i32> = list
             .iter()
@@ -61,7 +60,7 @@ fn wire_pickers(ui: &AppWindow) {
 }
 
 pub fn wire(ui: &AppWindow, ctx: &Ctx) {
-    wire_pickers(ui);
+    wire_pickers(&ui.global::<Pick>());
     harness::wire(ui, ctx);
     detail::wire(ui, ctx);
     editors::wire(ui, ctx);

@@ -60,7 +60,8 @@ now, with Windows code signing and Apple notarisation later.
 7. A copy that runs a withdrawn version is told to update even if it skipped that release.
 8. Skills are installed and updated from the same manifest and only at the app's own version
    (invariant 6). Where Claude Code's own plugin command exists it is used; the verified zip is the
-   fallback. Skill auto-update is off by default.
+   fallback. Skill auto-update is off by default. What will be written is reviewed on a page of its
+   own before anything is (ADR 0014, point 9).
 9. The request carries `User-Agent: harness-view/<version>` and nothing about the user or the
    repository.
 10. The verifier is the `minisign-verify` crate. No cryptography is written here.

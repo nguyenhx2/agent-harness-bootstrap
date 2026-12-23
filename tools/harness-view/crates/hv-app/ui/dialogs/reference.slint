@@ -1,52 +1,140 @@
 // The reference editor (slice B2): the models and tools the seat editor offers. A change goes to
 // this repository's overlay (.claude/state/references.json), never to the shipped list
-// (hv_core::agentedit). ui/app.slint shows `ReferenceDialog` while `Dialogs.open == "reference"`.
+// (hv_core::agentedit). The list is on the left and the entry that is open in it on the right; in a
+// window with no room for both the list stands above the form. It stays open after a save, so
+// several entries can be corrected in one go. ui/app.slint shows `ReferenceDialog` while
+// `Dialogs.open == "reference"`.
 
 import { LineEdit } from "std-widgets.slint";
 import { Theme } from "../common/theme.slint";
 import { MetaDialog, DialogBody, DialogPinned } from "../common/dialog.slint";
 import { Btn } from "../common/button.slint";
 import { FormField, Disclosure, CodeBlock } from "../common/form.slint";
+import { InfoBar } from "../common/infobar.slint";
 import { Picker, Segmented } from "../common/picker.slint";
+import { TablePane } from "../common/tablepane.slint";
 import { EditorState, EditorProblem, EditorButtons } from "../parts/editors.slint";
+
+component EntryList inherits TablePane {
+    property <bool> tool: EditorState.ref-kind == "tool";
+    data: EditorState.ref-table;
+    label: root.tool ? @tr("Tools") : @tr("Models");
+    search-hint: root.tool ? @tr("Search the tools") : @tr("Search the models");
+    group-text: root.tool ? @tr("Group by kind") : "";
+    empty-text: @tr("This vendor has none yet. Fill in the form to add one.");
+    columns: root.tool
+        ? [{ title: @tr("Tool"), gives: true }, { title: @tr("What it does"), gives: true, hide-below: 560px }, { title: @tr("From") }]
+        : [{ title: @tr("Model"), gives: true }, { title: @tr("Id"), gives: true, hide-below: 480px }, { title: @tr("From") }];
+    opens: true;
+    open-key: EditorState.ref-picked ? EditorState.ref-id : "";
+    ask(what, value) => { EditorState.ref-ask(what, value); }
+    open(k) => { EditorState.ref-pick(k); }
+}
+
+component EntryForm inherits VerticalLayout {
+    property <bool> tool: EditorState.ref-kind == "tool";
+    property <bool> removes: EditorState.ref-op == "delete";
+    alignment: start;
+    spacing: Theme.space-4;
+    HorizontalLayout {
+        spacing: Theme.space-2;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text {
+                text: EditorState.ref-heading;
+                font-size: Theme.text-section;
+                font-weight: Theme.weight-strong;
+                wrap: word-wrap;
+            }
+            if EditorState.ref-source != "": Text {
+                text: EditorState.ref-source;
+                font-size: Theme.text-caption;
+                color: Theme.muted-text;
+            }
+        }
+        if EditorState.ref-picked: VerticalLayout {
+            alignment: start;
+            Btn {
+                icon: @image-url("../icons/plus.svg");
+                text: root.tool ? @tr("New tool") : @tr("New model");
+                clicked => { EditorState.ref-pick(""); }
+            }
+        }
+    }
+    if root.removes: InfoBar {
+        severity: "caution";
+        title: @tr("Remove {}?", EditorState.ref-heading);
+        message: @tr("The pickers of this folder no longer offer it. Seats that name it are not changed.");
+        action-text: @tr("Keep it");
+        action => { EditorState.ref-field("op", "upsert"); }
+    }
+    if !root.removes: FormField {
+        label: root.tool ? @tr("Tool name") : @tr("Model id");
+        error: EditorState.ref-id-problem;
+        LineEdit {
+            text <=> EditorState.ref-id;
+            read-only: EditorState.ref-picked;
+            accessible-label: root.tool ? @tr("Tool name") : @tr("Model id");
+            edited(t) => { EditorState.ref-field("id", t); }
+        }
+    }
+    if !root.removes && !root.tool: FormField {
+        label: @tr("Name shown");
+        LineEdit {
+            text <=> EditorState.ref-label;
+            accessible-label: @tr("Name shown");
+            edited(t) => { EditorState.ref-field("label", t); }
+        }
+    }
+    if !root.removes: FormField {
+        label: root.tool ? @tr("What it does") : @tr("Note");
+        LineEdit {
+            text <=> EditorState.ref-note;
+            accessible-label: root.tool ? @tr("What it does") : @tr("Note");
+            edited(t) => { EditorState.ref-field("note", t); }
+        }
+    }
+    if !root.removes && root.tool: FormField {
+        label: @tr("Group");
+        HorizontalLayout {
+            alignment: start;
+            Picker {
+                label: @tr("Group");
+                choices: EditorState.ref-categories;
+                value: EditorState.ref-category;
+                chosen(v) => { EditorState.ref-field("category", v); }
+            }
+        }
+    }
+    if !root.removes && EditorState.ref-picked: HorizontalLayout {
+        alignment: start;
+        Btn {
+            danger: true;
+            text: @tr("Remove...");
+            clicked => { EditorState.ref-field("op", "delete"); }
+        }
+    }
+}
 
 export component ReferenceDialog inherits MetaDialog {
     title: EditorState.title;
     subtitle: EditorState.file;
-    card-w: Theme.dialog-medium;
+    card-w: Theme.dialog-wide;
     asking: EditorState.asking;
     keep => { EditorState.keep-editing(); }
     discard => { EditorState.discard(); }
-    property <bool> tool: EditorState.ref-kind == "tool";
     property <bool> removes: EditorState.ref-op == "delete";
     property <bool> json;
-    body := DialogBody {
-        HorizontalLayout {
-            spacing: Theme.space-5;
-            alignment: start;
+    // Room for the list and the form beside each other.
+    property <bool> beside: root.content-w >= 640px;
+    DialogBody {
+        fill: true;
+        FlexboxLayout {
+            spacing-horizontal: Theme.space-5;
+            spacing-vertical: Theme.space-4;
             FormField {
-                label: @tr("Action");
-                Segmented {
-                    label: @tr("Action");
-                    choices: [{ value: "upsert", label: @tr("Add or change") }, { value: "delete", label: @tr("Remove") }];
-                    value: EditorState.ref-op;
-                    chosen(v) => { EditorState.ref-field("op", v); }
-                }
-            }
-            FormField {
-                label: @tr("Kind");
-                Segmented {
-                    label: @tr("Kind");
-                    choices: [{ value: "model", label: @tr("Model") }, { value: "tool", label: @tr("Tool") }];
-                    value: EditorState.ref-kind;
-                    chosen(v) => { EditorState.ref-field("kind", v); }
-                }
-            }
-        }
-        FormField {
-            label: @tr("Vendor");
-            HorizontalLayout {
-                alignment: start;
+                label: @tr("Vendor");
                 Picker {
                     label: @tr("Vendor");
                     choices: EditorState.ref-vendors;
@@ -54,82 +142,64 @@ export component ReferenceDialog inherits MetaDialog {
                     chosen(v) => { EditorState.ref-field("vendor", v); }
                 }
             }
-        }
-        FormField {
-            label: root.removes ? (root.tool ? @tr("Tool to remove") : @tr("Model to remove")) : root.tool ? @tr("Tool") : @tr("Model");
-            help: root.removes ? "" : EditorState.ref-entries.length == 0 ? @tr("This vendor has none yet: fill in the fields below.")
-                : @tr("Choose one to change it, or leave it empty to add a new one.");
-            HorizontalLayout {
-                alignment: start;
-                spacing: Theme.space-2;
-                Picker {
-                    label: root.tool ? @tr("Tool") : @tr("Model");
-                    choices: EditorState.ref-entries;
-                    value: EditorState.ref-exists ? EditorState.ref-id : "";
-                    enabled: EditorState.ref-entries.length > 0;
-                    placeholder: root.removes ? @tr("Choose one") : root.tool ? @tr("New tool") : @tr("New model");
-                    search-hint: root.tool ? @tr("Search the tools") : @tr("Search the models");
-                    chosen(v) => { EditorState.ref-pick(v); }
-                }
-                if EditorState.ref-exists && !root.removes: Btn {
-                    text: root.tool ? @tr("New tool") : @tr("New model");
-                    clicked => { EditorState.ref-pick(""); }
+            FormField {
+                label: @tr("Kind");
+                Segmented {
+                    label: @tr("Kind");
+                    choices: [{ value: "model", label: @tr("Models") }, { value: "tool", label: @tr("Tools") }];
+                    value: EditorState.ref-kind;
+                    chosen(v) => { EditorState.ref-field("kind", v); }
                 }
             }
         }
-        if !root.removes: FormField {
-            label: root.tool ? @tr("Tool name") : @tr("Model id");
-            error: EditorState.ref-id-problem;
-            LineEdit {
-                text <=> EditorState.ref-id;
-                accessible-label: root.tool ? @tr("Tool name") : @tr("Model id");
-                edited(t) => { EditorState.ref-field("id", t); }
-            }
-        }
-        if !root.removes && !root.tool: FormField {
-            label: @tr("Name shown");
-            LineEdit {
-                text <=> EditorState.ref-label;
-                accessible-label: @tr("Name shown");
-                edited(t) => { EditorState.ref-field("label", t); }
-            }
-        }
-        if !root.removes: FormField {
-            label: root.tool ? @tr("What it does") : @tr("Note");
-            LineEdit {
-                text <=> EditorState.ref-note;
-                accessible-label: root.tool ? @tr("What it does") : @tr("Note");
-                edited(t) => { EditorState.ref-field("note", t); }
-            }
-        }
-        if !root.removes && root.tool: FormField {
-            label: @tr("Group");
-            HorizontalLayout {
-                alignment: start;
-                Picker {
-                    label: @tr("Group");
-                    choices: EditorState.ref-categories;
-                    value: EditorState.ref-category;
-                    chosen(v) => { EditorState.ref-field("category", v); }
+        if root.beside: HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: Theme.space-5;
+            // As tall as the form needs and the window allows, not as the longest list.
+            Rectangle {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                preferred-width: 0px;
+                min-height: 340px;
+                preferred-height: 400px;
+                EntryList {
+                    width: 100%;
+                    height: 100%;
                 }
             }
+            EntryForm {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                preferred-width: 0px;
+            }
         }
+        if !root.beside: Rectangle {
+            vertical-stretch: 1;
+            min-height: 280px;
+            preferred-height: 280px;
+            EntryList {
+                width: 100%;
+                height: 100%;
+            }
+        }
+        if !root.beside: EntryForm { vertical-stretch: 0; }
         if EditorState.ref-change != "" && root.json: CodeBlock { text: EditorState.ref-change; }
     }
     DialogPinned {
-        Text {
-            text: @tr("What the save does");
-            font-weight: Theme.weight-strong;
+        if EditorState.ref-saved != "": InfoBar {
+            severity: "success";
+            title: EditorState.ref-saved;
         }
-        if EditorState.ref-summary.length == 0: Text {
-            text: @tr("Nothing yet.");
+        if EditorState.ref-saved == "" && EditorState.ref-summary.length == 0: Text {
+            text: @tr("No change yet.");
             color: Theme.muted-text;
         }
-        for l in EditorState.ref-summary: Text {
+        for l[i] in EditorState.ref-summary: Text {
             text: l;
+            font-weight: i == 0 ? Theme.weight-strong : Theme.weight-normal;
             wrap: word-wrap;
         }
-        if EditorState.ref-change != "": HorizontalLayout {
+        if EditorState.ref-summary.length > 0: HorizontalLayout {
             alignment: start;
             Disclosure {
                 text: @tr("Show the JSON");
@@ -138,5 +208,8 @@ export component ReferenceDialog inherits MetaDialog {
         }
         EditorProblem { }
     }
-    EditorButtons { }
+    EditorButtons {
+        save-text: root.removes ? @tr("Remove") : @tr("Save");
+        danger: root.removes;
+    }
 }

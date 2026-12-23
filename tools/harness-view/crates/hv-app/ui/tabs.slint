@@ -14,6 +14,10 @@ export struct TabItem {
     id: string,
     // The folder's name, with a parent when two have the same.
     name: string,
+    // The same name in two parts. Out of room, the first gives way and the second stays: it is
+    // what tells names that start alike apart. No second part for a name like no other.
+    head: string,
+    tail: string,
     path: string,
     active: bool,
     // Changed on disk while it was not on screen.
@@ -119,14 +123,26 @@ component FolderTab inherits Rectangle {
         padding-left: Theme.space-3;
         padding-right: 2px;
         spacing: Theme.space-2;
-        Text {
+        HorizontalLayout {
             horizontal-stretch: 1;
-            text: tab.name;
-            min-width: min(self.preferred-width, root.name-min);
-            font-weight: tab.active ? Theme.weight-strong : Theme.weight-normal;
-            overflow: elide;
-            vertical-alignment: center;
-            accessible-role: none;
+            Text {
+                horizontal-stretch: tab.tail == "" ? 1 : 0;
+                text: tab.head;
+                min-width: min(self.preferred-width, max(Theme.space-5, root.name-min - end.min-width));
+                font-weight: tab.active ? Theme.weight-strong : Theme.weight-normal;
+                overflow: elide;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+            end := Text {
+                horizontal-stretch: tab.tail == "" ? 0 : 1;
+                text: tab.tail;
+                min-width: min(self.preferred-width, root.name-min);
+                font-weight: tab.active ? Theme.weight-strong : Theme.weight-normal;
+                overflow: elide;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
         }
         if tab.mark != "": TabMark {
             tab: tab;
@@ -153,7 +169,7 @@ component FolderTab inherits Rectangle {
         border-color: Theme.focus-ring;
     }
     TipTrigger {
-        tip: (tab.failed != "" ? tab.failed : tab.path) + (tab.state != "" && tab.failed == "" ? "\n" + tab.state : "");
+        tip: tab.name + "\n" + (tab.failed != "" ? tab.failed : tab.path) + (tab.state != "" && tab.failed == "" ? "\n" + tab.state : "");
         hovered: touch.has-hover;
         ax: root.absolute-position.x;
         ay: root.absolute-position.y;
@@ -271,8 +287,8 @@ export component TabStrip inherits Rectangle {
             if root.count == 0: ActBtn {
                 kind: "subtle";
                 icon: @image-url("icons/folder-open.svg");
-                text: @tr("Open a repository");
-                tip: @tr("Choose the repository to look at");
+                text: @tr("Open a folder");
+                tip: @tr("Choose the folder to look at");
                 clicked => { TabsState.open(); }
             }
         }
@@ -307,7 +323,7 @@ export component FolderBar inherits Rectangle {
         if !root.open: ActBtn {
             kind: "subtle";
             icon: @image-url("icons/folder-open.svg");
-            text: @tr("Open a repository");
+            text: @tr("Open a folder");
             clicked => { TabsState.open(); }
         }
         if root.open: Rectangle {

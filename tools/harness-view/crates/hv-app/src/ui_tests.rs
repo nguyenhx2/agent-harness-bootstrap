@@ -23,11 +23,16 @@ thread_local! {
 /// The window, wired as app.rs wires it, and what it sends to the worker. Wiring reads the
 /// config (the Skills page does), so the window lives in a sandbox: without one, the test passed
 /// only while another test happened to hold a sandbox. Bind the sandbox first so it drops last.
-fn window() -> (hv_core::testkit::Sandbox, AppWindow, Receiver<Mail>) {
-    let sb = hv_core::testkit::Sandbox::new();
+/// The headless window system, once a thread.
+pub(crate) fn backend() {
     if !BACKEND.with(|b| b.replace(true)) {
         i_slint_backend_testing::init_no_event_loop();
     }
+}
+
+fn window() -> (hv_core::testkit::Sandbox, AppWindow, Receiver<Mail>) {
+    let sb = hv_core::testkit::Sandbox::new();
+    backend();
     let ui = AppWindow::new().unwrap();
     let (tx, rx) = channel();
     let ctx = Ctx { tx };
@@ -152,8 +157,8 @@ fn element(ui: &AppWindow, role: AccessibleRole, label: &str) -> ElementHandle {
 #[test]
 fn a_dialog_has_its_own_width_in_every_window() {
     let (_sb, ui, _rx) = window();
-    // The seat editor holds the longest rows; the reference editor the next narrower card.
-    for (preset, card) in [("roster", 880.0), ("reference", 720.0)] {
+    // Both hold two things beside each other or long rows, so both take the widest card.
+    for (preset, card) in [("roster", 880.0), ("reference", 880.0)] {
         apply(&ui, editors_preset(preset));
         for w in [480.0_f32, 1024.0, 1440.0, 2560.0] {
             ui.window().set_size(slint::LogicalSize::new(w, 900.0));
@@ -215,12 +220,11 @@ fn the_plan_table_sorts_folds_and_filters_through_hv_core() {
     sent(&rx);
     element(&ui, AccessibleRole::Button, "What happens").invoke_accessible_default_action();
     assert_eq!(sent(&rx), ["Sort(1)"]);
-    let table = ui.global::<crate::SkillsState>().get_table_lines();
+    let table = ui.global::<crate::SkillsState>().get_plan_files().lines;
     let group = table.iter().find(|l| l.group).expect("the plan is grouped");
-    let label = format!("{}, {} file{}", group.shown, group.count, if group.count == 1 { "" } else { "s" });
-    element(&ui, AccessibleRole::ListItem, &label).invoke_accessible_default_action();
+    element(&ui, AccessibleRole::ListItem, &group.spoken).invoke_accessible_default_action();
     assert_eq!(sent(&rx), [format!("Fold({:?})", group.key.as_str())]);
-    let chip = ui.global::<crate::SkillsState>().get_plan_chips().iter().nth(1).unwrap();
+    let chip = ui.global::<crate::SkillsState>().get_plan_files().chips.iter().nth(1).unwrap();
     element(&ui, AccessibleRole::Button, &format!("{} {}", chip.label, chip.count)).invoke_accessible_default_action();
     assert_eq!(sent(&rx), ["Filter(\"yours\")"]);
 }
@@ -1051,19 +1055,37 @@ fn several_copies_are_ticked_reviewed_and_confirmed_together() {
     let g = ui.global::<crate::SkillsState>();
     use slint::Model;
     let copies: Vec<_> = g.get_plan_copies().iter().collect();
-    assert_eq!(copies.iter().map(|c| c.failed).collect::<Vec<_>>(), [false, false, true]);
+    assert_eq!(copies.iter().map(|c| c.state.to_string()).collect::<Vec<_>>(), ["changed", "changed", "failed"]);
     g.invoke_set_replace_local(1, true);
     g.invoke_set_replace_local(2, true);
     assert!(matches!(&asked()[..], [Skills::ReplaceLocal(_, true)]), "a copy that cannot be updated has no choice");
-    g.invoke_confirm_plan();
+    // Back leaves it, and the ticks are the list's own.
+    labelled(&ui, AccessibleRole::Button, "Back to the skills").invoke_accessible_default_action();
+    assert!(matches!(&asked()[..], [Skills::CancelPlan]));
+    let writes = hv_core::view::preset("skills", "review").unwrap().into_iter().find_map(|v| if let Built::Skills(v) = v { v.plan.map(|p| p.writes) } else { None }).unwrap();
+    let write = format!("Write {writes} files");
+    labelled(&ui, AccessibleRole::Button, &write).invoke_accessible_default_action();
+    assert!(matches!(&asked()[..], [Skills::Confirmed]), "the page does not know that files are written now");
     let Some(Job::Apply(confirmed)) = jobs.try_iter().find(|j| matches!(j, Job::Apply(_))) else { panic!("nothing was confirmed") };
     let confirmed: Vec<_> = confirmed.iter().map(|(d, r)| (hv_core::paths::shown(d), *r)).collect();
     assert_eq!(confirmed, [(copies[0].path.replace('\u{2011}', "-"), false), (copies[1].path.replace('\u{2011}', "-"), true)]);
+    // While it is written there is no way out and nothing to press twice.
+    show("writing");
+    tick();
+    for b in ["Back to the skills", write.as_str()] {
+        assert_eq!(labelled(&ui, AccessibleRole::Button, b).accessible_enabled(), Some(false), "{b}");
+    }
+    // Afterwards every copy is there with what came of it, and those that failed can be tried again.
     show("results");
-    for r in g.get_results().iter() {
+    tick();
+    assert_eq!(g.get_plan_copies().row_count(), 3);
+    for r in g.get_plan_copies().iter() {
         assert!(shown(&ui, AccessibleRole::Groupbox, &r.name), "no result for {}", r.name);
     }
-    assert_eq!(g.get_results().row_count(), 3);
+    labelled(&ui, AccessibleRole::Button, "Try 2 copies again").invoke_accessible_default_action();
+    let Some(Job::Plan { copies: again, .. }) = jobs.try_iter().find(|j| matches!(j, Job::Plan { .. })) else { panic!("nothing was tried again") };
+    let again: Vec<_> = again.iter().map(|(d, _)| hv_core::paths::shown(d)).collect();
+    assert_eq!(again, [copies[1].path.replace('\u{2011}', "-"), copies[2].path.replace('\u{2011}', "-")]);
 }
 
 /// A folder is shown without its `\\?\` form, and asked for as it is.
@@ -1311,7 +1333,7 @@ fn the_plan_opens_a_task_and_activity_says_what_state_it_is_in() {
 
     let button = |label: &str| shown(&ui, AccessibleRole::Button, label);
     show_preset(&ui, "activity", "empty");
-    assert!(button("Turn on activity for this repository") && !button("Turn off"));
+    assert!(button("Turn on activity for this folder") && !button("Turn off"));
     show_preset(&ui, "activity", "nothing");
     assert!(shown(&ui, AccessibleRole::Groupbox, "Nothing yet") && button("Turn off"));
     show_preset(&ui, "activity", "idle");
@@ -1427,6 +1449,82 @@ fn many_folders_keep_their_mark_and_their_close_button_and_the_active_one_in_sig
     strip(&ui, vec![tab(1, "a"), tab(2, &name(2))], 1);
     let of = |n: &str| labelled(&ui, AccessibleRole::Tab, &unbroken(n)).size().width;
     assert!(of("a") < 80.0 && of(&name(2)) > 200.0, "{} {}", of("a"), of(&name(2)));
+}
+
+#[test]
+fn folders_that_start_alike_show_where_they_differ() {
+    let (_sb, ui, _rx) = window();
+    let name = |i: u64| format!("service-with-a-long-name-{i}");
+    let end = |w: f32, n: u64| {
+        ui.window().set_size(slint::LogicalSize::new(w, 800.0));
+        strip(&ui, (1..=n).map(|i| tab(i, &name(i))).collect(), 1);
+        let ends: Vec<f32> = ElementHandle::find_by_element_id(&ui, "FolderTab::end").map(|e| e.size().width).collect();
+        let tab = labelled(&ui, AccessibleRole::Tab, &unbroken(&name(2))).size().width;
+        (ends, tab)
+    };
+    let (whole, roomy) = end(1440.0, 2);
+    let (cut, tight) = end(1024.0, 12);
+    assert!(tight < roomy - 40.0, "the names are not shortened here: {tight} of {roomy}");
+    assert!(whole[1] > 5.0 && cut.len() >= 6, "{whole:?} {cut:?}");
+    for w in &cut[1..6] {
+        assert!(*w >= whole[1] - 0.5, "the end that differs is {w} px of {}", whole[1]);
+    }
+}
+
+#[test]
+fn the_review_of_a_skill_never_draws_the_files_over_the_copies() {
+    let (_sb, ui, _rx) = window();
+    for state in ["review", "writing", "results"] {
+        show_preset(&ui, "skills", state);
+        for w in [1440.0, 1024.0, 480.0, 375.0] {
+            ui.window().set_size(slint::LogicalSize::new(w, 860.0));
+            wait();
+            let of = |k: &str| ElementHandle::find_by_element_type_name(&ui, k).map(|e| (e.absolute_position(), e.size())).collect::<Vec<_>>();
+            let copies = of("CopyRow");
+            assert_eq!(copies.len(), 3, "{state} at {w} px");
+            for two in copies.windows(2) {
+                assert!(two[0].0.y + two[0].1.height <= two[1].0.y, "{state} at {w} px: one copy is drawn over the next");
+            }
+            // The words of a copy end inside its card, and the files start under the last one.
+            let words = ElementHandle::find_by_element_id(&ui, "CopyRow::lay").map(|e| e.size().height).collect::<Vec<_>>();
+            for ((_, card), text) in copies.iter().zip(&words) {
+                assert!(card.height + 0.5 >= *text, "{state} at {w} px: {} of {text} px", card.height);
+            }
+            let last = copies[2].0.y + copies[2].1.height;
+            let files = of("TablePane").iter().map(|t| t.0.y).fold(f32::MAX, f32::min);
+            assert!(last <= files, "{state} at {w} px: the files start at {files}, the copies end at {last}");
+        }
+    }
+}
+
+#[test]
+fn the_model_list_and_its_form_stand_beside_each_other_or_one_above_the_other() {
+    let (_sb, ui, rx) = window();
+    apply(&ui, editors_preset("reference"));
+    let of = |w: f32| {
+        ui.window().set_size(slint::LogicalSize::new(w, 900.0));
+        wait();
+        let one = |k: &str| {
+            let e = ElementHandle::find_by_element_type_name(&ui, k).next().unwrap_or_else(|| panic!("no {k} at {w} px"));
+            (e.absolute_position(), e.size())
+        };
+        (one("EntryList"), one("EntryForm"))
+    };
+    for w in [1440.0, 1024.0] {
+        let ((lp, ls), (fp, fs)) = of(w);
+        assert!(lp.x + ls.width <= fp.x && (lp.y - fp.y).abs() < 1.0, "at {w} px");
+        assert!((ls.width - fs.width).abs() < 1.0, "list {} form {}", ls.width, fs.width);
+    }
+    for w in [480.0, 375.0] {
+        let ((lp, ls), (fp, fs)) = of(w);
+        assert!(lp.y + ls.height <= fp.y && ls.width > w * 0.8 && fs.width > w * 0.8, "at {w} px");
+    }
+    // A line of the list is asked for by its id; hv-core decides whether an edit is in the way.
+    editor_msgs(&rx);
+    ui.global::<EditorState>().invoke_ref_pick("gpt-5.5".into());
+    ui.global::<EditorState>().invoke_ref_ask("search".into(), "luna".into());
+    let msgs = editor_msgs(&rx);
+    assert!(matches!(&msgs[..], [Msg::ReferencePick(id), Msg::ReferenceTable(_)] if id == "gpt-5.5"), "{msgs:?}");
 }
 
 #[test]

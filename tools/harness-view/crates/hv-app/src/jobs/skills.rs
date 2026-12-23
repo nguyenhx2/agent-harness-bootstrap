@@ -7,7 +7,7 @@
 //! that copy is left for the user to review on the page.
 
 use crate::worker::{Cmd, Post};
-use hv_core::i18n::trf;
+use hv_core::i18n::{tr, trf};
 use hv_core::skills::{self, Homes, Inventory, Plan, SkillError};
 use hv_core::update::{HttpFetch, Updater};
 use hv_core::view::skills::{Applied, Msg, Planned};
@@ -131,16 +131,19 @@ impl Runner {
         let several = pending.len();
         let mut applied = Vec::new();
         for (n, (mut p, (_, replace_local))) in pending.into_iter().zip(confirmed).enumerate() {
-            if several > 1 {
-                self.post(Msg::Busy(trf("Writing copy {} of {}...", &[&(n + 1), &several])));
-            }
+            self.post(Msg::Busy(match several {
+                1 => tr("Writing the files..."),
+                _ => trf("Writing copy {} of {}...", &[&(n + 1), &several]),
+            }));
             p.plan.replace_local = replace_local;
             let result = skills::apply_install(&p.plan, &p.top, &p.zip);
             match &result {
                 Ok(n) => hv_core::log::log(format!("skills: installed {} {} in {} ({n} files)", p.plan.skill, p.plan.version, hv_core::paths::shown(&p.plan.dir))),
                 Err(e) => hv_core::log::warn(format!("skills: {} not installed: {e:?}", hv_core::paths::shown(&p.plan.dir))),
             }
-            applied.push(Applied { dir: p.plan.dir, result });
+            let a = Applied { dir: p.plan.dir, result };
+            self.post(Msg::Wrote(a.clone()));
+            applied.push(a);
         }
         self.post(Msg::Done(applied));
         self.detect();

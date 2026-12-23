@@ -337,7 +337,7 @@ export component HarnessPage inherits Rectangle {
             Btn {
                 primary: true;
                 icon: @image-url("../icons/folder-open.svg");
-                text: @tr("Open a repository");
+                text: @tr("Open a folder");
                 clicked => {
                     HarnessState.open-repo();
                 }
@@ -350,9 +350,9 @@ export component HarnessPage inherits Rectangle {
         spacing: 16px;
         InfoBar {
             severity: "critical";
-            title: @tr("This repository cannot be drawn");
+            title: @tr("This folder cannot be drawn");
             message: HarnessState.message;
-            action-text: @tr("Open another repository");
+            action-text: @tr("Open another folder");
             action => {
                 HarnessState.open-repo();
             }

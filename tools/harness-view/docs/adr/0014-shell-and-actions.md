@@ -41,6 +41,19 @@ the only keyboard shortcuts were those of the graph.
 8. **What leaves the app stays harmless.** "Show in the file manager" names a path that was checked to
    be inside the folder and never opens the file itself. Copying gives plain text to the system's
    clipboard tool. Neither goes through a shell.
+9. **A skill install or update is reviewed on its own page**, not in a dialog. A plan is some hundred
+   files over several copies, which a dialog can only scroll. The page has the copies, the plan as the
+   shared table (added, changed, kept), one action that says how many files it writes, and the way
+   back, which keeps what was ticked. The same page shows the writing, and what was done and what was
+   not, copy by copy, with a second try for those that failed.
+10. **Models and tools stay a dialog**, because the seat editor opens it over itself and gets its
+    unsaved seat back. It has the list on the left and the form on the right, and it stays open after a
+    save. Another entry, kind or vendor asks before it takes the place of an unsaved one, by the same
+    question as closing.
+11. **The shared controls have a gallery** (`ui/gallery.slint`, `HV_DEV_PRESET=gallery`), in debug
+    builds only: `ui/dev.slint` is compiled there in place of `ui/app.slint`. Layout tests run over it,
+    so a control that gets another height, or is squeezed in a narrow window, fails before a page
+    shows it.
 
 ## Consequences
 
@@ -49,5 +62,7 @@ the only keyboard shortcuts were those of the graph.
   arm in `run`.
 - A menu takes one trip to the worker. The worker never does long work (ADR 0012 point 6), so that
   is not seen.
+- A later page about the tools a folder is set up for is one more line in `folder-pages`
+  (`ui/nav.slint`).
 - Dragging tabs, several windows and a command palette are not part of this. The registry is what a
   palette would list.

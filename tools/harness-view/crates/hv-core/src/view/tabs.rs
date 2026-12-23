@@ -67,9 +67,59 @@ pub fn names(roots: &[PathBuf]) -> Vec<String> {
         .collect()
 }
 
+/// Names that share this many letters read the same once a tab is narrow.
+const SAME_START: usize = 6;
+
+/// Where each name is cut when it has to be shortened: what is before the place gives way first,
+/// and what is after it, the part that tells the name from the ones that start alike, stays. The
+/// whole length for a name that starts like no other.
+pub fn cuts(names: &[String]) -> Vec<usize> {
+    let shared = |a: &str, b: &str| a.chars().zip(b.chars()).take_while(|(x, y)| x == y).map(|(x, _)| x.len_utf8()).sum::<usize>();
+    names
+        .iter()
+        .enumerate()
+        .map(|(i, name)| {
+            let same = names.iter().enumerate().filter(|(j, other)| *j != i && *other != name).map(|(_, other)| shared(name, other)).max().unwrap_or(0);
+            if name[..same].chars().count() < SAME_START {
+                return name.len();
+            }
+            // From the start of the word that differs, so "-14" and "-4" are read as they are.
+            let sep = |c: char| ['-', '_', ' ', '.', '/'].contains(&c);
+            // One name ends where the other goes on with a word of its own.
+            if name[same..].starts_with(sep) && name.len() > same + 1 {
+                return same + 1;
+            }
+            let word = name[..same].rfind(['-', '_', ' ', '.', '(', '/']).map(|at| if name[at..].starts_with('(') { at } else { at + 1 });
+            match word.filter(|at| *at < name.len()) {
+                Some(at) => at,
+                None if same < name.len() => same,
+                // It is the start of another name, and one word: its last letters say it ends here.
+                None => name.char_indices().rev().nth(3).map_or(0, |(at, _)| at),
+            }
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_shortened_name_keeps_the_part_that_differs() {
+        let tails = |l: &[&str]| {
+            let names: Vec<String> = l.iter().map(|n| n.to_string()).collect();
+            cuts(&names).iter().zip(&names).map(|(at, n)| n[*at..].to_string()).collect::<Vec<_>>()
+        };
+        assert_eq!(tails(&["service-with-a-long-name-4", "service-with-a-long-name-14", "docs"]), ["4", "14", ""]);
+        assert_eq!(tails(&["payments-api-prod", "payments-web-prod"]), ["api-prod", "web-prod"]);
+        assert_eq!(tails(&["example-repo (work)", "example-repo (home)"]), ["(work)", "(home)"]);
+        // One name is the start of the other, with and without words.
+        assert_eq!(tails(&["harness-view", "harness-view-site"]), ["view", "site"]);
+        assert_eq!(tails(&["harnessview", "harnessviewer"]), ["view", "er"]);
+        // Nothing alike, and letters of more than one byte.
+        assert_eq!(tails(&["api", "app", "site"]), ["", "", ""]);
+        assert_eq!(tails(&["請求管理システム開発", "請求管理システム検証"]), ["開発", "検証"]);
+    }
 
     #[test]
     fn equal_names_get_the_shortest_parent_that_tells_them_apart() {
