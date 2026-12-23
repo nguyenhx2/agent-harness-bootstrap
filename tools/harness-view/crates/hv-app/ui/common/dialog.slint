@@ -18,6 +18,12 @@ import { ScrollView } from "scroll.slint";
 // `full` (narrow windows): the card takes the whole window.
 export component MetaDialog inherits Rectangle {
     in property <bool> full;
+    // As high as the window allows, however little is in it: an editor whose content grows.
+    in property <bool> tall;
+    // Something inside has a use for Esc first (a field, a drag).
+    in property <bool> esc-inside;
+    // The content takes the focus itself, when the dialog opens and after the question.
+    in property <bool> own-focus;
     in property <string> title;
     in property <string> subtitle;
     in property <length> card-w: Theme.dialog-narrow;
@@ -28,14 +34,16 @@ export component MetaDialog inherits Rectangle {
     callback keep();
     callback discard();
     changed asking => {
-        if (!root.asking) {
+        if (!root.asking && !root.own-focus) {
             keys.focus();
         }
     }
     background: Theme.scrim;
     forward-focus: keys;
     init => {
-        keys.focus();
+        if (!root.own-focus) {
+            keys.focus();
+        }
     }
     TouchArea {
         clicked => {
@@ -45,7 +53,7 @@ export component MetaDialog inherits Rectangle {
     property <length> top: full ? 0px : clamp(root.height * 0.06, Theme.dialog-margin, 64px);
     card := Rectangle {
         width: full ? root.width : min(root.card-w, root.width - 2 * Theme.dialog-margin);
-        height: full ? root.height : min(lay.preferred-height, root.height - 2 * top);
+        height: full ? root.height : root.tall ? root.height - 2 * top : min(lay.preferred-height, root.height - 2 * top);
         x: (root.width - self.width) / 2;
         y: top;
         border-radius: full ? 0px : Theme.radius-card;
@@ -62,7 +70,7 @@ export component MetaDialog inherits Rectangle {
         TouchArea { }
         keys := FocusScope {
             capture-key-pressed(e) => {
-                if (e.text == Key.Escape) {
+                if (e.text == Key.Escape && !root.esc-inside) {
                     root.close();
                     return accept;
                 }

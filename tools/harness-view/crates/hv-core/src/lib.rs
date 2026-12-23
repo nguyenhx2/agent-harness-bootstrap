@@ -61,6 +61,7 @@ pub mod preview;
 pub mod prompt;
 pub mod providers;
 pub mod skills;
+pub mod stepedit;
 pub mod steps;
 pub mod table;
 pub mod timeline;

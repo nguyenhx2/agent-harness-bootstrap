@@ -30,7 +30,7 @@ pub(crate) fn backend() {
     }
 }
 
-fn window() -> (hv_core::testkit::Sandbox, AppWindow, Receiver<Mail>) {
+pub(crate) fn window() -> (hv_core::testkit::Sandbox, AppWindow, Receiver<Mail>) {
     let sb = hv_core::testkit::Sandbox::new();
     backend();
     let ui = AppWindow::new().unwrap();
@@ -84,7 +84,7 @@ fn editors_preset(name: &str) -> View {
     }
 }
 
-fn apply(ui: &AppWindow, v: View) {
+pub(crate) fn apply(ui: &AppWindow, v: View) {
     crate::state::with(|st| editors::apply(ui, st, v));
 }
 
@@ -97,7 +97,7 @@ fn editor_msgs(rx: &Receiver<Mail>) -> Vec<Msg> {
         .collect()
 }
 
-fn press(ui: &AppWindow, key: Key) {
+pub(crate) fn press(ui: &AppWindow, key: Key) {
     ui.window().dispatch_event(WindowEvent::KeyPressed { text: key.into() });
     ui.window().dispatch_event(WindowEvent::KeyReleased { text: key.into() });
 }
@@ -110,8 +110,12 @@ fn shown(ui: &AppWindow, role: AccessibleRole, label: &str) -> bool {
 #[test]
 fn esc_on_an_editor_asks_hv_core_and_a_draft_is_kept_until_it_is_discarded() {
     let (_sb, ui, rx) = window();
-    let v = editors_preset("steps");
+    let mut v = editors_preset("steps");
     assert_eq!(v.open, Open::Steps);
+    // From the list: in the field Esc leaves the field first (steps_tests).
+    v.steps.typing = 0;
+    v.steps.suggestions.clear();
+    v.steps.rows.iter_mut().for_each(|r| r.row.typing = false);
     apply(&ui, v.clone());
     assert_eq!(ui.global::<Dialogs>().get_open(), "steps");
     // The dialog is in the tree (and took the focus as it was created).
@@ -1488,7 +1492,7 @@ fn a_line_of_a_table_has_the_menu_of_what_it_shows() {
 }
 
 /// Press and release a mouse button in the middle of `e`.
-fn click(ui: &AppWindow, e: &ElementHandle, button: slint::platform::PointerEventButton) {
+pub(crate) fn click(ui: &AppWindow, e: &ElementHandle, button: slint::platform::PointerEventButton) {
     let (p, s) = (e.absolute_position(), e.size());
     let position = slint::LogicalPosition::new(p.x + s.width / 2.0, p.y + s.height / 2.0);
     ui.window().dispatch_event(WindowEvent::PointerMoved { position });
@@ -1497,7 +1501,7 @@ fn click(ui: &AppWindow, e: &ElementHandle, button: slint::platform::PointerEven
 }
 
 /// A key with Ctrl, and Shift.
-fn chord(ui: &AppWindow, key: &str, shift: bool) {
+pub(crate) fn chord(ui: &AppWindow, key: &str, shift: bool) {
     let held = |k: Key, down: bool| {
         let text = k.into();
         ui.window().dispatch_event(if down { WindowEvent::KeyPressed { text } } else { WindowEvent::KeyReleased { text } });
@@ -1514,7 +1518,7 @@ fn chord(ui: &AppWindow, key: &str, shift: bool) {
     held(Key::Control, false);
 }
 
-fn wait() {
+pub(crate) fn wait() {
     i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(50));
 }
 

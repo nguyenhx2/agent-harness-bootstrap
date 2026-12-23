@@ -222,7 +222,7 @@ export component DetailPane inherits VerticalLayout {
                 if DetailState.can-steps: ActBtn {
                     icon: @image-url("../icons/list-bullet.svg");
                     text: @tr("Edit steps");
-                    tip: @tr("Reorder, switch off or retitle the command's steps");
+                    tip: @tr("Write, move and switch off the command's steps");
                     clicked => { DetailState.edit-steps(); }
                 }
                 if DetailState.can-roster: ActBtn {

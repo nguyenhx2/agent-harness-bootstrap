@@ -15,6 +15,7 @@
 //! | `HV_DEV_OPEN=picker:<label>` | open the list of the picker with that label |
 //! | `HV_DEV_OPEN=tab:<n>[:open]` | on Assess, Plan, Tools and Activity: that tab, and the first line of its table opened, or `:<key>` for the line with that key |
 //! | `HV_DEV_OPEN=context:<x>,<y>:<kind>[:<key>]` | with a real folder: open the menu of that thing there |
+//! | `HV_DEV_OPEN=steps:<command id>[:<x>,<y>]` | with a real folder: the step editor of that command, and the menu of its first step there |
 //! | `HV_DEV_OPEN=pages` | open the navigation of a narrow window |
 //! | `HV_DEV_TABS=<n>` or `marks` | with a preset: that many folders in the strip, or one of each mark |
 //! | `HV_DEV_DATA_DIR=<text>` | show this as the data folder, so a picture names nobody's user folder |
@@ -326,6 +327,18 @@ pub fn snapshot_later(ui: &AppWindow, out: PathBuf) {
                 if let [x, y] = at[..] {
                     ui.global::<crate::Menus>().invoke_open(s(kind), s(key), x, y);
                 }
+            }
+            if let Some(of) = open.strip_prefix("steps:") {
+                // The id has a colon of its own: `cmd:deploy`.
+                let (id, at) = of.rsplit_once(':').filter(|(_, at)| at.contains(',')).unwrap_or((of, ""));
+                crate::actions::run(&ui, &hv_core::view::actions::Entry::new(hv_core::view::actions::Act::EditSteps, id));
+                let at: Vec<f32> = at.split(',').filter_map(|n| n.parse().ok()).collect();
+                let weak = ui.as_weak();
+                slint::Timer::single_shot(std::time::Duration::from_millis(400), move || {
+                    if let (Some(ui), [x, y]) = (weak.upgrade(), &at[..]) {
+                        ui.global::<crate::Menus>().invoke_open(s("step"), s("1"), *x, *y);
+                    }
+                });
             }
             if let Some(label) = open.strip_prefix("picker:") {
                 ui.global::<crate::Pick>().set_open_now(s(label));

@@ -599,22 +599,30 @@ deliberately narrow:
 
 ## Editing command steps
 
-Select a command and choose **Edit steps**. The dialog lists its numbered steps, one row each:
+Select a command and choose **Edit steps**. The command's steps are a list you write in, each shown
+whole and formatted, under the heading it stands under in the file:
 
-- **Reorder** - **Move up** and **Move down** on the row. A step only moves inside its own group, so
-  a precondition can never be moved into the procedure as an action.
-- **Switch off** - clear the step's checkbox. The save comments it out in place, wrapped in
-  `<!-- harness-view:disabled-step ... -->`; ticking it puts it back exactly where it was. The steps
-  still standing renumber around the gap.
-- **Retitle** - **Edit the step's text** opens the step's own text. **Apply** keeps it in the dialog,
-  **Cancel** drops it.
-- **Add** - write it under **New step**, then use **Add the new step here** under the group it
-  belongs to; it goes to the end of that group.
-- **Suggestions** - in the **New step** field, `@`, a backtick, a slash, `.claude/` or `docs/` offers
-  the names and files the graph knows: seats, rules, hooks, commands and their paths. A click takes
-  one.
-- **Save** - one write for everything changed. Above the buttons, the number of lines added and
-  removed stays in sight and opens into the diff.
+- **Write** - click a step, or press Enter on it, and type. **Enter** starts the next step, and in the
+  middle of a text it splits the step there. **Shift+Enter** is a new line; so is Enter inside a table,
+  a code block or a nested list, which would not survive being cut in two. **Backspace** in an empty
+  step removes it, **Esc** leaves the field and keeps the text.
+- **Move** - drag a step by its dots; a line shows where it lands. **Alt+Up** and **Alt+Down** do the
+  same from the keyboard and stop at the end of a list. Into another list of the file, such as from
+  Preconditions to Steps, a step goes only by a drag or by the entry of its menu that names the list.
+- **The menu** of a step (the three dots, a right click or the Menu key) moves it to the top or the
+  bottom, duplicates it, inserts one above or below, switches it off and deletes it. What is not
+  possible says why.
+- **Switch off** - the save comments the step out in place, wrapped in
+  `<!-- harness-view:disabled-step ... -->`; switching it on puts it back exactly where it was. The
+  steps still standing renumber around the gap.
+- **Undo** and **Redo** take back everything, deleted steps included, so nothing asks first. Undone to
+  the start, the file is as it was and there is nothing to save.
+- **Suggestions** - `@`, a backtick, a slash, `.claude/` or `docs/` offers, at the caret, the names and
+  files the graph knows: seats, rules, hooks, commands and their paths. The arrows choose, Enter or
+  Tab takes one.
+- **Save** - one write for everything changed. The change stands beside the steps, or in a narrow
+  window behind the line that counts it. When another program writes the file meanwhile, the editor
+  says so, shows the change against the new file, and lets you keep your steps or load the new file.
 
 Nothing reaches disk until Save.
 
@@ -634,8 +642,8 @@ procedure and records the intent. It does not stop a model that reads the raw
 file from seeing the text. It is a reversible edit, not an enforcement boundary -
 the enforcement boundary is still the toggle, which quarantines whole files
 out of the tree. A step whose own text contains `-->` cannot be wrapped at all;
-its checkbox is disabled up front, with a line under the step saying why, rather
-than writing a file whose comment block ends early.
+its **Switch off** is greyed out and says why, rather than writing a file whose
+comment block ends early.
 
 ### The write path
 

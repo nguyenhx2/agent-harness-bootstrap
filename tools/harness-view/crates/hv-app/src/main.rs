@@ -26,6 +26,8 @@ mod tabs;
 mod toasts;
 #[cfg(test)]
 mod ui_tests;
+#[cfg(test)]
+mod steps_tests;
 mod worker;
 mod workspace;
 
