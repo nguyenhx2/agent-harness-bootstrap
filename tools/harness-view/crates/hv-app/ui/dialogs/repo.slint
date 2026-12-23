@@ -48,8 +48,8 @@ component RecentRow inherits Rectangle {
 }
 
 export component RepoDialog inherits MetaDialog {
-    title: @tr("Open a repository");
-    subtitle: @tr("Choose the root folder of a repository that ran Harness\u{a0}Bootstrap: the folder that holds .claude/.");
+    title: @tr("Open a folder");
+    subtitle: @tr("Choose the folder Harness\u{a0}Bootstrap ran in: the one that holds .claude/.");
     DialogBody {
         gap: Theme.space-3;
         if RepoDialogState.problem != "": InfoBar {

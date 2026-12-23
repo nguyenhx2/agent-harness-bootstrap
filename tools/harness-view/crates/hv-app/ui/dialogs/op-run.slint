@@ -87,7 +87,7 @@ export component OpRunDialog inherits MetaDialog {
     DialogFoot {
         if !OperationsState.run-done: Btn {
             danger: true;
-            text: @tr("Cancel");
+            text: @tr("Stop");
             clicked => { OperationsState.cancel(); }
         }
         Btn {

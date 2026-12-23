@@ -298,7 +298,7 @@ pub fn sources(root: &Path) -> Vec<Source> {
     vec![
         src(tr("Hook verdicts written by this harness"), hooklog::path(root)),
         src(tr("Harness state: the verification ledger"), act::state::ledger_path(root)),
-        src(tr("Claude Code transcripts of this repository, and their agents' transcripts"), crate::paths::claude_projects_dir()),
+        src(tr("Claude Code transcripts of this folder, and their agents' transcripts"), crate::paths::claude_projects_dir()),
         src(tr("Claude Code's list of running sessions"), crate::paths::claude_sessions_dir()),
     ]
 }
@@ -504,7 +504,7 @@ impl PageView for Page {
             Placeholder::Loading => View { status: Status::Loading, ..View::default() },
             Placeholder::NoRepository => View {
                 status: Status::NoRepository,
-                message: tr("Open a repository to see its activity."),
+                message: tr("Open a folder to see its activity."),
                 enabled_repos: enabled_repos(&config, Path::new("")),
                 ..View::default()
             },
@@ -557,7 +557,7 @@ fn preset(on: bool, snap: Option<ActSnapshot>) -> View {
         vec![
             Source { label: tr("Hook verdicts written by this harness"), path: format!("{SAMPLE_ROOT}/.claude/state/hook-log.jsonl") },
             Source { label: tr("Harness state: the verification ledger"), path: format!("{SAMPLE_ROOT}/.claude/state/verify-ledger.jsonl") },
-            Source { label: tr("Claude Code transcripts of this repository, and their agents' transcripts"), path: "/home/user/.claude/projects".into() },
+            Source { label: tr("Claude Code transcripts of this folder, and their agents' transcripts"), path: "/home/user/.claude/projects".into() },
             Source { label: tr("Claude Code's list of running sessions"), path: "/home/user/.claude/sessions".into() },
         ]
     };

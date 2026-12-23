@@ -1,16 +1,17 @@
 // The Skills page (slice C2, ADR 0004 point 8): every copy of harness-bootstrap and spec-builder
-// per tool and scope against the app's version, the places they could still go, and the install
-// plan file by file before anything is written. Filled from hv_core::view::skills.
+// per tool and scope against the app's version, and the places they could still go. An install or an
+// update opens its review, a page of its own over this one: the plan file by file before anything is
+// written, then how far it is, then what came of each copy. Filled from hv_core::view::skills.
 
 import { ScrollView } from "../common/scroll.slint";
 import { Theme } from "../common/theme.slint";
 import { PageHeader, AboutCard } from "../common/card.slint";
 import { Btn } from "../common/button.slint";
 import { InfoBar } from "../common/infobar.slint";
-import { Menus, MenuArea } from "../common/menu.slint";
-import { CountChip, StatusPill } from "../common/chip.slint";
-import { Switch, LineEdit, CheckBox } from "std-widgets.slint";
-import { DataTable, TableLine } from "../common/table.slint";
+import { MenuArea } from "../common/menu.slint";
+import { StatusPill } from "../common/chip.slint";
+import { Switch } from "std-widgets.slint";
+import { TableData, TablePane, Tick } from "../common/tablepane.slint";
 import { Product, WindowSize } from "../globals.slint";
 
 export struct SkillRow {
@@ -35,24 +36,12 @@ export struct PlanCopy {
     name: string,
     path: string,
     summary: string,
-    failed: bool,
-    local-changes: int,
+    // "ready", "changed", "waiting", "writing", "done" or "failed", and the same in words.
+    state: string,
+    state-text: string,
+    // Files of it were changed here, and what happens to them is still open.
+    can-choose: bool,
     replace-local: bool,
-}
-
-// What came of one copy.
-export struct CopyResult {
-    name: string,
-    path: string,
-    text: string,
-    failed: bool,
-}
-
-export struct PlanChip {
-    key: string,
-    label: string,
-    count: int,
-    on: bool,
 }
 
 export global SkillsState {
@@ -62,58 +51,37 @@ export global SkillsState {
     in property <[SkillRow]> installs;
     in property <[SkillRow]> targets;
     in property <string> busy;
-    in property <string> message-title;
-    in property <string> message;
-    in property <bool> message-error;
     in property <bool> can-act: true;
     in property <bool> has-plan;
     in property <string> plan-title;
-    in property <string> plan-dir;
     in property <string> plan-summary;
+    // "asking", "writing", "done", "partly" or "failed".
+    in property <string> plan-phase;
+    in property <string> plan-outcome;
     in property <int> plan-local-changes;
+    in property <string> plan-local-text;
     in property <[PlanCopy]> plan-copies;
     in property <int> plan-writes;
+    // The copies that did not work out.
+    in property <int> plan-failed;
+    in property <TableData> plan-files;
     callback act(string);
     callback refresh();
     // The copies that can be ticked, and how many are.
     in property <int> selectable;
     in property <int> selected;
-    in property <[CopyResult]> results;
     callback pick(string, bool);
     callback pick-all(bool);
     callback update-selected();
     callback set-replace-local(int, bool);
     callback confirm-plan();
     callback cancel-plan();
-    // The plan's table of files (hv_core::table::View), and the counts that filter it.
-    in property <[PlanChip]> plan-chips;
-    in property <[TableLine]> table-lines;
-    in property <[string]> table-widest;
-    in-out property <string> table-search;
-    in property <bool> table-grouped;
-    in property <int> table-sort: -1;
-    in property <bool> table-descending;
-    in property <int> table-page;
-    in property <int> table-pages: 1;
-    in property <int> table-total;
-    in property <int> table-matched;
-    callback table-filter(string);
-    callback table-searched(string);
-    callback table-group(bool);
-    callback table-sort-by(int);
-    callback table-fold(string);
-    callback table-show-page(int);
-    callback table-clear();
+    // Plan the copies that did not work out again.
+    callback retry();
+    callback ask(string, string);
 }
 
-// A check box and a switch that keep following `on` after a click, which ends a plain binding of
-// `checked`.
-component Tick inherits CheckBox {
-    in property <bool> on;
-    checked: on;
-    changed on => { self.checked = self.on; }
-}
-
+// A switch that keeps following `on` after a click, which ends a plain binding of `checked`.
 component ReplaceSwitch inherits Switch {
     in property <bool> on;
     text: @tr("Replace my changes too");
@@ -253,24 +221,20 @@ component PickBar inherits FlexboxLayout {
     }
 }
 
-// One copy in a list of several: its name and folder on one line where they fit, then what happens
-// or happened to it.
+// One copy of the review: its name and folder on one line where they fit, then what happens or
+// happened to it.
 component CopyRow inherits Rectangle {
-    in property <string> name;
-    in property <string> path;
-    in property <string> status;
-    in property <string> status-text;
-    in property <string> text;
-    in property <bool> has-switch;
-    in property <bool> on;
+    in property <PlanCopy> copy;
     callback switched(bool);
     border-radius: Theme.radius-card;
     background: Theme.card;
     border-width: 1px;
     border-color: Theme.card-border;
     accessible-role: groupbox;
-    accessible-label: root.name;
-    VerticalLayout {
+    accessible-label: copy.name;
+    // Never less than its text, which wraps: a list that is out of room scrolls.
+    min-height: lay.preferred-height;
+    lay := VerticalLayout {
         padding: Theme.space-3;
         spacing: Theme.space-1;
         FlexboxLayout {
@@ -278,12 +242,12 @@ component CopyRow inherits Rectangle {
             spacing-vertical: Theme.space-1;
             cross-axis-alignment: center;
             Text {
-                text: root.name;
+                text: copy.name;
                 font-weight: Theme.weight-strong;
                 wrap: word-wrap;
             }
             Text {
-                text: root.path;
+                text: copy.path;
                 font-size: Theme.text-caption;
                 font-family: Theme.mono-font;
                 color: Theme.muted-text;
@@ -295,164 +259,120 @@ component CopyRow inherits Rectangle {
             spacing-vertical: Theme.space-1;
             cross-axis-alignment: center;
             StatusPill {
-                status: root.status;
-                label: root.status-text;
+                status: copy.state == "failed" ? "critical" : copy.state == "done" ? "success" : copy.state == "changed" ? "caution"
+                    : copy.state == "writing" ? "attention" : "neutral";
+                label: copy.state-text;
                 font-family: "";
                 min-width: self.preferred-width;
             }
             Text {
-                text: root.text;
+                text: copy.summary;
                 wrap: word-wrap;
             }
-            if root.has-switch: ReplaceSwitch {
-                on: root.on;
+            if copy.can-choose: ReplaceSwitch {
+                on: copy.replace-local;
                 toggled => { root.switched(self.checked); }
             }
         }
     }
 }
 
-component PlanActions inherits HorizontalLayout {
-    vertical-stretch: 0;
-    alignment: end;
-    spacing: Theme.space-2;
-    Btn {
-        text: @tr("Cancel");
-        enabled: SkillsState.busy == "";
-        clicked => { SkillsState.cancel-plan(); }
-    }
-    Btn {
-        primary: true;
-        icon: @image-url("../icons/arrow-down-tray.svg");
-        text: SkillsState.plan-writes == 0 ? @tr("Nothing to write") : @tr("Write {n} file" | "Write {n} files" % SkillsState.plan-writes);
-        enabled: SkillsState.plan-writes > 0 && SkillsState.busy == "";
-        busy: SkillsState.busy != "";
-        clicked => { SkillsState.confirm-plan(); }
-    }
-}
-
-// The plan of an install (ADR 0004 point 8): every file and what happens to it, before anything is
-// written. Your own changed files come first, the counts filter the table, and the button that
-// writes stays in sight. It takes the page until it is answered.
-component PlanPanel inherits Rectangle {
-    border-width: 1px;
-    border-color: Theme.stroke;
-    border-radius: Theme.radius-card;
-    background: Theme.surface;
-    accessible-role: groupbox;
-    accessible-label: SkillsState.plan-title;
-    in property <bool> stack;
+// The review of an install or an update (ADR 0004 point 8, ADR 0014): every file and what happens to
+// it, before anything is written. The header, with the one button that goes on, stays in sight. Your
+// own changed files come first, and what happens to them is said beside the choice. Afterwards the
+// same page says how it went; going back keeps the ticks of the list.
+component ReviewPage inherits Rectangle {
+    property <string> phase: SkillsState.plan-phase;
+    property <bool> over: phase == "done" || phase == "partly" || phase == "failed";
     property <bool> several: SkillsState.plan-copies.length > 1;
     VerticalLayout {
-        padding: Theme.space-4;
-        spacing: Theme.space-3;
-        VerticalLayout {
-            vertical-stretch: 0;
-            spacing: Theme.space-1;
-            // Several copies make a long page: their buttons stay in sight beside the title.
-            HorizontalLayout {
-                spacing: Theme.space-4;
-                Text {
-                    text: SkillsState.plan-title;
-                    font-size: Theme.text-subtitle;
-                    font-weight: Theme.weight-strong;
-                    vertical-alignment: center;
-                    wrap: word-wrap;
-                    horizontal-stretch: 1;
+        padding-top: WindowSize.page-pad;
+        spacing: Theme.space-4;
+        PageHeader {
+            padding-left: WindowSize.page-pad;
+            padding-right: WindowSize.page-pad;
+            title: SkillsState.plan-title;
+            subtitle: root.phase == "asking" ? SkillsState.plan-summary : "";
+            back: @tr("Back to the skills");
+            can-go-back: root.phase != "writing" && SkillsState.busy == "";
+            go-back => { SkillsState.cancel-plan(); }
+            if root.phase == "asking": Btn {
+                text: @tr("Cancel");
+                clicked => { SkillsState.cancel-plan(); }
+            }
+            if root.phase == "asking" || root.phase == "writing": Btn {
+                primary: true;
+                icon: @image-url("../icons/arrow-down-tray.svg");
+                text: SkillsState.plan-writes == 0 ? @tr("Nothing to write") : @tr("Write {n} file" | "Write {n} files" % SkillsState.plan-writes);
+                enabled: SkillsState.plan-writes > 0 && SkillsState.busy == "" && root.phase == "asking";
+                busy: root.phase == "writing";
+                clicked => { SkillsState.confirm-plan(); }
+            }
+            if root.over && SkillsState.plan-failed > 0: Btn {
+                icon: @image-url("../icons/arrow-path.svg");
+                text: @tr("Try {n} copy again" | "Try {n} copies again" % SkillsState.plan-failed);
+                enabled: SkillsState.busy == "";
+                busy: SkillsState.busy != "";
+                clicked => { SkillsState.retry(); }
+            }
+            if root.over: Btn {
+                primary: true;
+                text: @tr("Back to the skills");
+                enabled: SkillsState.busy == "";
+                clicked => { SkillsState.cancel-plan(); }
+            }
+        }
+        view := ScrollView {
+            content-width: self.visible-width;
+            VerticalLayout {
+                // Up to the edge of the window, so the scroll bar is beside the page and not on it.
+                padding-left: WindowSize.page-pad;
+                padding-right: WindowSize.page-pad;
+                padding-bottom: WindowSize.page-pad;
+                spacing: Theme.space-3;
+                if SkillsState.busy != "" || root.phase == "writing": InfoBar {
+                    severity: "informational";
+                    title: SkillsState.busy;
+                    message: root.phase == "writing" ? SkillsState.plan-outcome : "";
                 }
-                if root.several && !root.stack: PlanActions { horizontal-stretch: 0; }
-            }
-            if !root.several: Text {
-                text: SkillsState.plan-dir;
-                font-size: Theme.text-caption;
-                color: Theme.muted-text;
-                wrap: word-wrap;
-            }
-        }
-        Text {
-            text: SkillsState.plan-summary;
-            wrap: word-wrap;
-            vertical-stretch: 0;
-        }
-        if SkillsState.plan-local-changes > 0: InfoBar {
-            vertical-stretch: 0;
-            stacked: true;
-            severity: "caution";
-            title: @tr("{n} file changed here" | "{n} files changed here" % SkillsState.plan-local-changes);
-            message: @tr("They differ from this version and from what {} installed, so they may hold your own edits. They are kept unless you choose otherwise.", Product.name);
-        }
-        if SkillsState.plan-local-changes > 0 && !root.several: HorizontalLayout {
-            vertical-stretch: 0;
-            alignment: start;
-            ReplaceSwitch {
-                on: SkillsState.plan-copies[0].replace-local;
-                toggled => { SkillsState.set-replace-local(0, self.checked); }
-            }
-        }
-        if root.several: VerticalLayout {
-            vertical-stretch: 0;
-            spacing: Theme.space-2;
-            for c[i] in SkillsState.plan-copies: CopyRow {
-                name: c.name;
-                path: c.path;
-                text: c.summary;
-                status: c.failed ? "critical" : c.local-changes > 0 ? "caution" : "success";
-                status-text: c.failed ? @tr("Cannot be updated") : c.local-changes > 0 ? @tr("{n} file changed here" | "{n} files changed here" % c.local-changes) : @tr("Ready");
-                has-switch: c.local-changes > 0;
-                on: c.replace-local;
-                switched(on) => { SkillsState.set-replace-local(i, on); }
-            }
-        }
-        VerticalLayout {
-            vertical-stretch: 0;
-            FlexboxLayout {
-                spacing: Theme.space-2;
-                for c in SkillsState.plan-chips: CountChip {
-                    text: c.label;
-                    count: c.count;
-                    on: c.on;
-                    clicked => { SkillsState.table-filter(c.key); }
+                if SkillsState.busy == "" && root.over: InfoBar {
+                    severity: root.phase == "done" ? "success" : root.phase == "partly" ? "caution" : "critical";
+                    title: root.phase == "done" ? @tr("Done") : root.phase == "partly" ? @tr("Some copies were not updated") : @tr("Not updated");
+                    message: SkillsState.plan-outcome;
                 }
+                if root.phase == "asking" && SkillsState.plan-local-changes > 0: InfoBar {
+                    severity: "caution";
+                    title: @tr("{n} file changed here" | "{n} files changed here" % SkillsState.plan-local-changes);
+                    message: SkillsState.plan-local-text;
+                }
+                VerticalLayout {
+                    vertical-stretch: 0;
+                    spacing: Theme.space-2;
+                    for c[i] in SkillsState.plan-copies: CopyRow {
+                        copy: c;
+                        switched(on) => { SkillsState.set-replace-local(i, on); }
+                    }
+                }
+                if SkillsState.plan-files.total > 0: Rectangle {
+                    vertical-stretch: 1;
+                    min-height: 420px;
+                    preferred-height: 420px;
+                    TablePane {
+                        width: 100%;
+                        height: 100%;
+                        data: SkillsState.plan-files;
+                        label: @tr("Files of the plan");
+                        search-hint: @tr("Search the files");
+                        group-text: root.several ? @tr("Group by copy") : @tr("Group by folder");
+                        empty-text: @tr("This version has no files.");
+                        columns: [{ title: @tr("File"), gives: true }, { title: root.over ? @tr("What happened") : @tr("What happens"), status: true }];
+                        menu: "row";
+                        ask(what, value) => { SkillsState.ask(what, value); }
+                    }
+                }
+                if SkillsState.plan-files.total == 0: Rectangle { vertical-stretch: 1; }
             }
         }
-        HorizontalLayout {
-            vertical-stretch: 0;
-            spacing: Theme.space-4;
-            LineEdit {
-                horizontal-stretch: 1;
-                text <=> SkillsState.table-search;
-                placeholder-text: @tr("Search the files");
-                accessible-label: @tr("Search the files");
-                edited(t) => { SkillsState.table-searched(t); }
-            }
-            CheckBox {
-                horizontal-stretch: 0;
-                text: root.several ? @tr("Group by copy") : @tr("Group by folder");
-                checked: SkillsState.table-grouped;
-                toggled => { SkillsState.table-group(self.checked); }
-            }
-        }
-        DataTable {
-            vertical-stretch: 1;
-            label: @tr("Files of the plan");
-            columns: [{ title: @tr("File"), status: false }, { title: @tr("What happens"), status: true }];
-            widest: SkillsState.table-widest;
-            lines: SkillsState.table-lines;
-            grouped: SkillsState.table-grouped;
-            sort: SkillsState.table-sort;
-            descending: SkillsState.table-descending;
-            page: SkillsState.table-page;
-            pages: SkillsState.table-pages;
-            total: SkillsState.table-total;
-            matched: SkillsState.table-matched;
-            empty-text: @tr("This version has no files.");
-            sort-by(i) => { SkillsState.table-sort-by(i); }
-            fold(k) => { SkillsState.table-fold(k); }
-            show-page(n) => { SkillsState.table-show-page(n); }
-            clear => { SkillsState.table-clear(); }
-            menu(key, x, y) => { Menus.open("row", key, x, y); }
-        }
-        if !root.several || root.stack: PlanActions { }
     }
 }
 
@@ -464,50 +384,28 @@ component LookAgainBtn inherits Btn {
     clicked => { SkillsState.refresh(); }
 }
 
-export component SkillsPage inherits Rectangle {
+component SkillList inherits Rectangle {
     property <bool> stack: WindowSize.stacked;
     view := ScrollView {
         content-width: self.visible-width;
         page := VerticalLayout {
             padding: WindowSize.page-pad;
-            spacing: 16px;
-            alignment: SkillsState.has-plan ? stretch : start;
+            spacing: Theme.space-4;
+            alignment: start;
             PageHeader {
                 title: @tr("Skills");
                 subtitle: @tr("The copies of both skills in each tool, against this app's version {}", SkillsState.app-version);
                 LookAgainBtn { }
             }
             if SkillsState.busy != "": InfoBar {
-                stacked: root.stack;
                 severity: "informational";
                 title: SkillsState.busy;
             }
-            if SkillsState.message != "": InfoBar {
-                stacked: root.stack;
-                severity: SkillsState.message-error ? "critical" : "success";
-                title: SkillsState.message-title;
-                message: SkillsState.message;
-            }
-            if SkillsState.results.length > 0 && !SkillsState.has-plan: AboutCard {
-                title: @tr("What came of each copy");
-                for r in SkillsState.results: CopyRow {
-                    name: r.name;
-                    path: r.path;
-                    text: r.text;
-                    status: r.failed ? "critical" : "success";
-                    status-text: r.failed ? @tr("Not updated") : @tr("Done");
-                }
-            }
-            // As tall as what is left of the page; a low window scrolls to the buttons.
-            if SkillsState.has-plan: PlanPanel {
-                stack: root.stack;
-                vertical-stretch: 1;
-            }
-            if SkillsState.loading && !SkillsState.has-plan: Text {
+            if SkillsState.loading: Text {
                 text: @tr("Looking for installed skills...");
                 color: Theme.muted-text;
             }
-            if !SkillsState.loading && !SkillsState.has-plan: AboutCard {
+            if !SkillsState.loading: AboutCard {
                 title: @tr("Installed");
                 if SkillsState.installs.length == 0: Text {
                     text: @tr("Neither skill is installed in any tool {} knows.", Product.name);
@@ -523,7 +421,7 @@ export component SkillsPage inherits Rectangle {
                     act(k) => { SkillsState.act(k); }
                 }
             }
-            if !SkillsState.loading && !SkillsState.has-plan && SkillsState.targets.length > 0: AboutCard {
+            if !SkillsState.loading && SkillsState.targets.length > 0: AboutCard {
                 title: @tr("Not installed yet");
                 for r in SkillsState.targets: SkillItem {
                     item: r;
@@ -532,7 +430,7 @@ export component SkillsPage inherits Rectangle {
                     act(k) => { SkillsState.act(k); }
                 }
             }
-            if !SkillsState.has-plan: Text {
+            Text {
                 text: @tr("A skill is installed only at this app's version, from the release's signed manifest. The plan lists every file before anything is written; nothing is deleted.");
                 font-size: Theme.text-caption;
                 color: Theme.muted-text;
@@ -540,4 +438,9 @@ export component SkillsPage inherits Rectangle {
             }
         }
     }
+}
+
+export component SkillsPage inherits Rectangle {
+    if !SkillsState.has-plan: SkillList { }
+    if SkillsState.has-plan: ReviewPage { }
 }

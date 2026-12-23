@@ -125,7 +125,7 @@ component SourceChip inherits Rectangle {
         y: parent.height - 3px;
         height: 3px;
         width: 16px;
-        border-radius: 1.5px;
+        border-radius: self.height / 2;
         background: Palette.accent-background;
     }
     focus := FocusScope {
@@ -159,7 +159,7 @@ component CommandLine inherits Rectangle {
     border-radius: Theme.radius-card;
     border-width: 1px;
     border-color: Theme.code-border;
-    height: cmd.preferred-height + 16px;
+    height: cmd.preferred-height + 2 * Theme.space-2;
     HorizontalLayout {
         padding-left: 12px;
         padding-right: 12px;
@@ -258,7 +258,7 @@ export component MapsPage inherits Rectangle {
             Btn {
                 primary: true;
                 icon: @image-url("../icons/folder-open.svg");
-                text: @tr("Open a repository");
+                text: @tr("Open a folder");
                 clicked => {
                     MapsState.open-repo();
                 }
@@ -271,9 +271,9 @@ export component MapsPage inherits Rectangle {
         spacing: 16px;
         InfoBar {
             severity: "critical";
-            title: @tr("This repository cannot be mapped");
+            title: @tr("This folder cannot be mapped");
             message: MapsState.message;
-            action-text: @tr("Open another repository");
+            action-text: @tr("Open another folder");
             action => {
                 MapsState.open-repo();
             }

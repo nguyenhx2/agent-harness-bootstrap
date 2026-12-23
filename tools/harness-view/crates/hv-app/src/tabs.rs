@@ -13,7 +13,7 @@ use crate::worker::{Activated, Cmd, Post};
 use crate::{AppWindow, ConfirmDialogState, Dialogs, EditorState, HarnessState, MapsState, Nav, Repo, Selection, TabItem, TabsState, TipHost};
 use hv_core::i18n::{tr, trf};
 use hv_core::view::actions::state_words;
-use hv_core::view::tabs::{Tab, TabId};
+use hv_core::view::tabs::{self, Tab, TabId};
 use hv_core::view::{Canvas, HarnessLook};
 use hv_core::view::{Msg, editors};
 use slint::{CloseRequestResponse, ComponentHandle, Model};
@@ -171,11 +171,15 @@ pub fn refused(ui: &AppWindow, why: &str) {
 pub fn list(ui: &AppWindow, st: &mut UiState, tabs: &[Tab], active: Option<TabId>) {
     let g = ui.global::<TabsState>();
     g.set_active(s(active.map(|t| t.0.to_string()).unwrap_or_default()));
+    let cuts = tabs::cuts(&tabs.iter().map(|t| t.name.clone()).collect::<Vec<_>>());
     let item = |t: &Tab| {
         let state = state_words(t);
+        let cut = tabs.iter().position(|x| x.id == t.id).map_or(t.name.len(), |i| cuts[i]);
         TabItem {
             id: s(t.id.0.to_string()),
             name: txt(&t.name),
+            head: txt(&t.name[..cut]),
+            tail: txt(&t.name[cut..]),
             path: txt(&t.path),
             active: Some(t.id) == active,
             changed: t.changed,

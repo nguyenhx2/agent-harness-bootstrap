@@ -228,7 +228,7 @@ component Board inherits VerticalLayout {
                     primary: true;
                     icon: @image-url("../icons/clipboard-document.svg");
                     text: @tr("Copy prompt for the {n} finding" | "Copy prompt for all {n} findings" % PlanState.board-count);
-                    tip: @tr("One text that tells an AI agent what to fix in this repository and how to check it");
+                    tip: @tr("One text that tells an AI agent what to fix in this folder and how to check it");
                     clicked => { PlanState.copy(""); }
                 }
                 Btn {
@@ -285,7 +285,7 @@ export component PlanPage inherits Rectangle {
                 Btn {
                     primary: true;
                     icon: @image-url("../icons/folder-open.svg");
-                    text: @tr("Open a repository");
+                    text: @tr("Open a folder");
                     clicked => { PlanState.open-repo(); }
                 }
             }

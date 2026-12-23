@@ -11,6 +11,7 @@
 use super::Ctx;
 use crate::convert::{s, txt};
 use crate::state::{Rows, UiState};
+use crate::table::{self, Table};
 use crate::worker::Cmd;
 use crate::{AppWindow, ConfirmDialogState, DetailState, Dialogs, CheckGroup, ChoiceItem, DiffRow, EditorState, StepItem};
 use hv_core::i18n::{tr, trf};
@@ -25,7 +26,7 @@ struct EditorRows {
     steps: Rows<StepItem>,
     models: Rows<ChoiceItem>,
     efforts: Rows<ChoiceItem>,
-    entries: Rows<ChoiceItem>,
+    entries: Table,
     vendors: Rows<ChoiceItem>,
     files: Rows<SharedString>,
 }
@@ -69,7 +70,6 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
         g.set_steps(r.steps.model());
         g.set_models(r.models.model());
         g.set_efforts(r.efforts.model());
-        g.set_ref_entries(r.entries.model());
         g.set_ref_vendors(r.vendors.model());
     });
     let send = |ctx: &Ctx, m: Msg| ctx.send(Cmd::Page(PageMsg::Editors(m)));
@@ -165,6 +165,12 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     let c = ctx.clone();
     g.on_ref_pick(move |id| send(&c, Msg::ReferencePick(id.to_string())));
     let c = ctx.clone();
+    g.on_ref_ask(move |what, value| {
+        if let Some(m) = table::asked(&what, &value) {
+            send(&c, Msg::ReferenceTable(m));
+        }
+    });
+    let c = ctx.clone();
     g.on_tool_search(move |t| send(&c, Msg::RosterToolSearch(t.to_string())));
     let c = ctx.clone();
     g.on_tools_chosen(move |on| send(&c, Msg::RosterToolsChosen(on)));
@@ -225,10 +231,13 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_ref_kind(s(&r.kind));
     g.set_ref_vendor(s(&r.vendor));
     g.set_ref_category(s(&r.category));
-    g.set_ref_exists(r.exists);
+    g.set_ref_picked(r.picked);
+    g.set_ref_heading(txt(&r.heading));
+    g.set_ref_source(txt(&r.source));
+    g.set_ref_saved(txt(&r.saved));
     g.set_ref_id_problem(txt(&r.id_problem));
     g.set_ref_summary(ModelRc::new(VecModel::from(r.summary.iter().map(txt).collect::<Vec<_>>())));
-    let groups: Vec<_> = CATEGORIES.iter().map(|c| ChoiceItem { value: s(c), label: txt(&category_name(c)), ..ChoiceItem::default() }).collect();
+    let groups: Vec<_> = CATEGORIES.iter().map(|c| ChoiceItem { value: s(c), label: txt(category_name(c)), ..ChoiceItem::default() }).collect();
     g.set_ref_categories(ModelRc::new(VecModel::from(groups)));
     g.set_asking(v.asking);
     g.set_dirty(v.dirty);
@@ -238,7 +247,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_effort_value(s(chosen(&seat.efforts)));
     g.set_tools_chosen_only(seat.tools_chosen_only);
     g.set_tool_widest(txt(widest(seat.tools.iter().map(|t| t.label.as_str()))));
-    g.set_tool_count(txt(&trf("{} of {} selected", &[&seat.tools_on, &seat.tools.len()])));
+    g.set_tool_count(txt(trf("{} of {} selected", &[&seat.tools_on, &seat.tools.len()])));
     g.set_tool_groups(ModelRc::new(VecModel::from(
         seat.tool_groups
             .iter()
@@ -287,7 +296,7 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         rows.vendors.sync(
             r.vendor_choices.iter().map(|x| ChoiceItem { value: s(&x.id), label: txt(&x.name), icon: s(&x.icon), ..ChoiceItem::default() }).collect(),
         );
-        rows.entries.sync(choices(&v.reference.entries));
+        g.set_ref_table(rows.entries.data(&r.table, &r.chips, 0));
         rows.files.sync(v.toggle.as_ref().map(|t| t.files.iter().map(txt).collect()).unwrap_or_default());
     });
 

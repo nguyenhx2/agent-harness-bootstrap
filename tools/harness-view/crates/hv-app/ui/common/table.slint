@@ -227,6 +227,8 @@ export component DataTable inherits Rectangle {
     in property <string> open-key;
     in property <string> action;
     in property <image> action-icon;
+    // Off when the action means one line, not all of a group.
+    in property <bool> group-action: true;
     callback tick(string, bool);
     callback open(string);
     // The key of a line, or of a group (true).
@@ -466,7 +468,8 @@ export component DataTable inherits Rectangle {
                     return accept;
                 }
             }
-            if (root.action != "" && e.modifiers.control && (e.text == "c" || e.text == "C") && root.selected >= 0 && root.selected < root.lines.length) {
+            if (root.action != "" && e.modifiers.control && (e.text == "c" || e.text == "C") && root.selected >= 0 && root.selected < root.lines.length
+                && (root.group-action || !root.lines[root.selected].group)) {
                 root.act(root.lines[root.selected].key, root.lines[root.selected].group);
                 return accept;
             }
@@ -579,7 +582,7 @@ export component DataTable inherits Rectangle {
                         root.tick(l.key, !l.ticked);
                     }
                 }
-                if root.action != "": LineAction {
+                if root.action != "" && (!l.group || root.group-action): LineAction {
                     x: root.width - root.tail;
                     y: (parent.height - self.height) / 2;
                     width: root.tail - Theme.space-1;

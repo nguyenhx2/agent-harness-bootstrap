@@ -1233,7 +1233,7 @@ impl PageView for Page {
             Placeholder::Loading => View { status: Status::Loading, ..View::default() },
             Placeholder::NoRepository => View {
                 status: Status::Empty,
-                message: tr("Open a repository to see its harness as a graph."),
+                message: tr("Open a folder to see its harness as a graph."),
                 ..View::default()
             },
             Placeholder::Failed(why) => View { status: Status::Error, message: why, ..View::default() },

@@ -141,7 +141,7 @@ pub fn view(kind: Kind) -> View {
             s.a.reading = None;
             s.a.digest = Some(digest(A, 92));
             s.b.reading = None;
-            s.b.problem = trf("{} has no .claude/ folder. Choose the root of a repository that ran Harness Bootstrap.", &[&B]);
+            s.b.problem = trf("{} has no .claude/ in it. Choose the folder Harness Bootstrap ran in.", &[&B]);
             s
         }
         Kind::Normal => compared(),

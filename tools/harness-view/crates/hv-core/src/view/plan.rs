@@ -358,7 +358,7 @@ pub fn from_parts(p: &Preview, g: &Graph, assessment: &Value, state: &State, rea
         Preview::Missing(_) => {
             return View {
                 status: Status::NoPlan,
-                message: trf("This repository has no {}, so there is no plan to show.", &[&FILE]),
+                message: trf("This folder has no {}, so there is no plan to show.", &[&FILE]),
                 file: FILE.into(),
                 ..View::default()
             }
@@ -445,7 +445,7 @@ impl PageView for Page {
             Placeholder::Loading => View { status: Status::Loading, ..View::default() },
             Placeholder::NoRepository => View {
                 status: Status::Empty,
-                message: tr("Open a repository to see its master plan."),
+                message: tr("Open a folder to see its master plan."),
                 ..View::default()
             },
             Placeholder::Failed(why) => View { status: Status::Error, message: why, ..View::default() },
@@ -457,7 +457,7 @@ impl PageView for Page {
             ("loading", || Page::placeholder(Placeholder::Loading)),
             ("empty", || Page::placeholder(Placeholder::NoRepository)),
             ("normal", || preset(&State::default())),
-            ("error", || Page::placeholder(Placeholder::Failed(tr("The scan failed: the repository could not be read.")))),
+            ("error", || Page::placeholder(Placeholder::Failed(tr("The scan failed: the folder could not be read.")))),
             ("no-plan", || {
                 from_parts(&Preview::Missing(FILE.into()), &Graph::default(), &Value::Null, &State::default(), &|f| Preview::Missing(f.into()))
             }),
