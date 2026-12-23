@@ -47,7 +47,9 @@ fn expect_rebuild(rx: &mpsc::Receiver<()>, what: &str, edit: impl FnOnce()) {
 }
 
 fn expect_quiet(rx: &mpsc::Receiver<()>, what: &str, edit: impl FnOnce()) {
-    while rx.recv_timeout(Duration::from_millis(400)).is_ok() {}
+    // Longer than a debounce and a rebuild on a slow machine: a late echo of the edit before this one
+    // would look like the answer to this one.
+    while rx.recv_timeout(Duration::from_millis(2000)).is_ok() {}
     edit();
     assert!(
         rx.recv_timeout(Duration::from_millis(1500)).is_err(),
