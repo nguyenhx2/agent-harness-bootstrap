@@ -215,7 +215,6 @@ export component OperationsPage inherits Rectangle {
                 { title: @tr("Result"), mark: "state" },
                 { title: @tr("Exit code"), hide-below: 560px },
                 { title: @tr("Took"), hide-below: 420px },
-                { title: @tr("Ended") },
             ];
             menu: "row";
             ask(what, value) => { OperationsState.ask-runs(what, value); }

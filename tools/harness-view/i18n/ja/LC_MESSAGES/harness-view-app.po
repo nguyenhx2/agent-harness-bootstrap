@@ -184,11 +184,11 @@ msgstr "すべてのフォルダー"
 msgid "All open folders"
 msgstr "開いているすべてのフォルダー"
 
-#: crates/hv-core/src/view/operations.rs:382
+#: crates/hv-core/src/view/operations.rs:378
 msgid "All operations"
 msgstr "すべての操作"
 
-#: crates/hv-core/src/view/operations.rs:385
+#: crates/hv-core/src/view/operations.rs:381
 msgid "All runs"
 msgstr "すべての実行"
 
@@ -352,7 +352,7 @@ msgstr "ブロック中"
 msgid "Blue: a link of the node you point at or selected"
 msgstr "青: ポインターを合わせたノード、または選択したノードのリンク"
 
-#: crates/hv-core/src/view/operations.rs:199
+#: crates/hv-core/src/view/operations.rs:197
 msgid "Board and spec"
 msgstr "ボードと仕様"
 
@@ -360,7 +360,7 @@ msgstr "ボードと仕様"
 msgid "Board check"
 msgstr "ボードのチェック"
 
-#: crates/hv-core/src/view/operations.rs:500
+#: crates/hv-core/src/view/operations.rs:496
 msgid "Bring the harness to the skill's current version; conflicts need a person's judgment."
 msgstr "ハーネスをスキルの現在のバージョンに合わせます。競合の解消には人の判断が必要です。"
 
@@ -376,7 +376,7 @@ msgstr "キャンセル"
 msgid "Canceled"
 msgstr "中止"
 
-#: crates/hv-core/src/view/operations.rs:317
+#: crates/hv-core/src/view/operations.rs:314
 msgid "Cancelled"
 msgstr "キャンセル"
 
@@ -384,7 +384,7 @@ msgstr "キャンセル"
 msgid "Cannot be updated"
 msgstr "更新できません"
 
-#: crates/hv-core/src/view/operations.rs:381
+#: crates/hv-core/src/view/operations.rs:377
 msgid "Cannot run here"
 msgstr "ここでは実行不可"
 
@@ -404,7 +404,7 @@ msgstr "カテゴリ"
 msgid "Change"
 msgstr "変化"
 
-#: crates/hv-core/src/view/operations.rs:470
+#: crates/hv-core/src/view/operations.rs:466
 msgid "Change a task's state, with the note the state needs, and keep its board row in step."
 msgstr "タスクの状態を、その状態に必要なメモとともに変更し、ボードの行も合わせて更新します。"
 
@@ -456,7 +456,7 @@ msgstr "スキルをチェック"
 msgid "Check the spec"
 msgstr "仕様をチェック"
 
-#: crates/hv-core/src/view/operations.rs:513
+#: crates/hv-core/src/view/operations.rs:509
 msgid "Check the task board"
 msgstr "タスクボードをチェック"
 
@@ -464,7 +464,7 @@ msgstr "タスクボードをチェック"
 msgid "Checking for updates..."
 msgstr "更新を確認しています..."
 
-#: crates/hv-core/src/view/operations.rs:197
+#: crates/hv-core/src/view/operations.rs:195
 msgid "Checks"
 msgstr "チェック"
 
@@ -734,7 +734,7 @@ msgstr "説明"
 msgid "Did not run"
 msgstr "実行されませんでした"
 
-#: crates/hv-core/src/view/operations.rs:385
+#: crates/hv-core/src/view/operations.rs:381
 msgid "Did not succeed"
 msgstr "成功しなかったもの"
 
@@ -886,7 +886,7 @@ msgstr "有効にする"
 msgid "Enable {}?"
 msgstr "{} を有効にしますか?"
 
-#: crates/hv-app/ui/pages/operations.slint:218
+#: crates/hv-core/src/view/activity.rs:355
 msgid "Ended"
 msgstr "終了"
 
@@ -1430,7 +1430,7 @@ msgstr "モデル"
 msgid "Models and tools"
 msgstr "モデルとツール"
 
-#: crates/hv-core/src/view/operations.rs:485
+#: crates/hv-core/src/view/operations.rs:481
 msgid "Module edges from the source, written to the code map and its state file."
 msgstr "ソースからモジュール間のエッジを求め、コードマップとその状態ファイルに書き込みます。"
 
@@ -1442,7 +1442,7 @@ msgstr "下へ続く"
 msgid "More to the right"
 msgstr "右へ続く"
 
-#: crates/hv-core/src/view/operations.rs:469
+#: crates/hv-core/src/view/operations.rs:465
 msgid "Move a task"
 msgstr "タスクを移動"
 
@@ -1482,7 +1482,7 @@ msgstr "表示名"
 msgid "Needs Python 3"
 msgstr "Python 3 が必要"
 
-#: crates/hv-core/src/view/operations.rs:200
+#: crates/hv-core/src/view/operations.rs:198
 msgid "Needs a person"
 msgstr "人の手が必要"
 
@@ -1782,7 +1782,7 @@ msgstr "ここで変更できるのは .claude フォルダーの中のものだ
 msgid "Open a folder"
 msgstr "フォルダーを開く"
 
-#: crates/hv-core/src/view/operations.rs:443
+#: crates/hv-core/src/view/operations.rs:439
 msgid "Open a folder to run operations on it."
 msgstr "操作を実行するには、フォルダーを開いてください。"
 
@@ -2018,7 +2018,7 @@ msgstr "準備完了"
 msgid "Reason (kept in disabled.json)"
 msgstr "理由 (disabled.json に記録)"
 
-#: crates/hv-core/src/view/operations.rs:484
+#: crates/hv-core/src/view/operations.rs:480
 msgid "Rebuild the code map"
 msgstr "コードマップを再構築"
 
@@ -2038,7 +2038,7 @@ msgstr "最近の実行"
 msgid "Reconcile the board with the work that was really done."
 msgstr "ボードを、実際に行われた作業と突き合わせます。"
 
-#: crates/hv-core/src/view/operations.rs:319
+#: crates/hv-core/src/view/operations.rs:316
 msgid "Refused"
 msgstr "拒否"
 
@@ -2198,7 +2198,7 @@ msgstr "ハーネスをスキャンし、他のツールが読むグラフファ
 msgid "Score"
 msgstr "スコア"
 
-#: crates/hv-core/src/view/operations.rs:427
+#: crates/hv-core/src/view/operations.rs:423
 msgid "Scripts run with {}, from this app's own copies and never from the folder."
 msgstr "スクリプトは {} で、このアプリに同梱されたコピーから実行します。フォルダー内のものは実行しません。"
 
@@ -2482,7 +2482,7 @@ msgstr "直線"
 msgid "Straight runs with right‑angled turns"
 msgstr "直線と直角の曲がりで結ぶ"
 
-#: crates/hv-core/src/view/operations.rs:315
+#: crates/hv-core/src/view/operations.rs:312
 msgid "Succeeded"
 msgstr "成功"
 
@@ -2974,7 +2974,7 @@ msgstr "このバージョンにはファイルがありません。"
 msgid "This version was withdrawn"
 msgstr "このバージョンは取り下げられました"
 
-#: crates/hv-core/src/view/operations.rs:318
+#: crates/hv-core/src/view/operations.rs:315
 msgid "Timed out"
 msgstr "タイムアウト"
 
@@ -3075,7 +3075,7 @@ msgstr "選択したものを更新"
 msgid "Update status"
 msgstr "更新の状態"
 
-#: crates/hv-core/src/view/operations.rs:499
+#: crates/hv-core/src/view/operations.rs:495
 msgid "Update the harness"
 msgstr "ハーネスを更新"
 

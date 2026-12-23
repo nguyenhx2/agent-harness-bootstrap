@@ -1,5 +1,5 @@
 //! The operations log: one JSON line per run in `<data dir>/ops-log/<root id>.jsonl`, with the
-//! id, the arguments, the outcome, the exit code, the duration and when it ended (ADR 0006, point 8). Outside the
+//! id, the arguments, the outcome, the exit code and the duration (ADR 0006, point 8). Outside the
 //! repository, so running an operation never dirties its working tree by itself. A log that
 //! cannot be written never stops a run.
 
@@ -23,11 +23,6 @@ pub fn state_name(s: RunState) -> &'static str {
     }
 }
 
-/// Seconds since 1970.
-pub fn now() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
-}
-
 pub fn append(root: &Path, plan: &Plan, ev: &Event) {
     let line = json!({
         "id": plan.id,
@@ -35,7 +30,6 @@ pub fn append(root: &Path, plan: &Plan, ev: &Event) {
         "state": state_name(ev.state),
         "exit": ev.code,
         "duration_ms": ev.elapsed_ms,
-        "at": now(),
     });
     let line = serde_json::to_string(&crate::scan::sort_keys_deep(&line)).unwrap_or_default();
     let path = file(root);

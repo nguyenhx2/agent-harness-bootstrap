@@ -173,7 +173,7 @@ fn tokens_of(u: &crate::usage::Usage) -> String {
     if t.is_empty() { tr("unknown") } else { compact(t.total()) }
 }
 
-pub(super) fn ago(t: Option<Millis>, now: Millis) -> String {
+fn ago(t: Option<Millis>, now: Millis) -> String {
     let Some(t) = t else { return tr("unknown") };
     let s = now.saturating_sub(t) / 1000;
     match s {

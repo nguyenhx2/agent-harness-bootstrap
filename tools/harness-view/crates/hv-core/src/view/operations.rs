@@ -151,8 +151,6 @@ pub struct LogRow {
     pub state: String,
     pub code: Option<i64>,
     pub duration_ms: Option<u64>,
-    /// When it ended, in seconds since 1970; a run of an app before 2.1 does not say.
-    pub at: Option<u64>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -303,7 +301,6 @@ fn log_rows(root: &std::path::Path) -> Vec<LogRow> {
             state: v["state"].as_str().unwrap_or_default().into(),
             code: v["exit"].as_i64(),
             duration_ms: v["duration_ms"].as_u64(),
-            at: v["at"].as_u64(),
         })
         .collect()
 }
@@ -353,7 +350,7 @@ fn op_rows(groups: &[Group], python_missing: bool) -> Vec<Row> {
 }
 
 /// The table of the recent runs, newest first.
-fn run_rows(log: &[LogRow], now: u64) -> Vec<Row> {
+fn run_rows(log: &[LogRow]) -> Vec<Row> {
     log.iter()
         .enumerate()
         .map(|(n, l)| Row {
@@ -363,10 +360,9 @@ fn run_rows(log: &[LogRow], now: u64) -> Vec<Row> {
                 state_label(&l.state),
                 l.code.map(|c| c.to_string()).unwrap_or_default(),
                 l.duration_ms.map(seconds).unwrap_or_default(),
-                l.at.map(|at| super::activity::ago(Some((at * 1000) as _), (now * 1000) as _)).unwrap_or_default(),
             ],
             rank: n as i64,
-            order: vec![(2, l.code.unwrap_or(-1)), (3, l.duration_ms.map_or(-1, |d| d as i64)), (4, -(n as i64))],
+            order: vec![(2, l.code.unwrap_or(-1)), (3, l.duration_ms.map_or(-1, |d| d as i64))],
             filter: if state_tone(&l.state) == "critical" { "bad" } else { "good" }.into(),
             tone: state_tone(&l.state).into(),
             ..Row::default()
@@ -376,12 +372,12 @@ fn run_rows(log: &[LogRow], now: u64) -> Vec<Row> {
 
 impl View {
     /// The two tables from the lists, as `state` wants them.
-    fn tables(mut self, state: &State, now: u64) -> View {
+    fn tables(mut self, state: &State) -> View {
         let rows = op_rows(&self.groups, self.python_missing);
         let names = [("ready", tr("Ready")), ("person", tr("You run it")), ("unavailable", tr("Cannot run here"))];
         self.chips = chips(&rows, &state.table.filter, tr("All operations"), &names);
         self.table = table::view(&rows, &state.table, table::PAGE_SIZE);
-        let rows = run_rows(&self.log, now);
+        let rows = run_rows(&self.log);
         self.runs_chips = chips(&rows, &state.runs.filter, tr("All runs"), &[("bad", tr("Did not succeed"))]);
         self.runs = table::view(&rows, &state.runs, table::PAGE_SIZE);
         self.tab = state.tab;
@@ -434,7 +430,7 @@ impl PageView for Page {
             log: log_rows(&snap.root),
             ..View::default()
         }
-        .tables(state, crate::ops::log::now())
+        .tables(state)
     }
 
     fn placeholder(p: Placeholder) -> View {
@@ -449,10 +445,10 @@ impl PageView for Page {
             ("loading", || Page::placeholder(Placeholder::Loading)),
             ("empty", || Page::placeholder(Placeholder::NoRepository)),
             ("normal", preset_normal),
-            ("runs", || preset_normal().tables(&State { tab: Tab::Runs, ..State::default() }, SAMPLE_NOW)),
+            ("runs", || preset_normal().tables(&State { tab: Tab::Runs, ..State::default() })),
             ("no-runs", || {
                 let v = View { log: Vec::new(), ..preset_normal() };
-                v.tables(&State { tab: Tab::Runs, ..State::default() }, SAMPLE_NOW)
+                v.tables(&State { tab: Tab::Runs, ..State::default() })
             }),
             ("no-python", || {
                 let v = View {
@@ -460,7 +456,7 @@ impl PageView for Page {
                     python_missing: true,
                     ..preset_normal()
                 };
-                v.tables(&State::default(), SAMPLE_NOW)
+                v.tables(&State::default())
             }),
             ("error", || {
                 let mut v = preset_normal();
@@ -541,7 +537,6 @@ impl PageView for Page {
     }
 }
 
-const SAMPLE_NOW: u64 = 1_790_000_000;
 
 fn preset_normal() -> View {
     let catalog = Catalog::embedded();
@@ -561,14 +556,14 @@ fn preset_normal() -> View {
         groups,
         python: trf("Scripts run with {}, from this app's own copies and never from the folder.", &[&"py -3"]),
         log: vec![
-            LogRow { id: "code-graph".into(), state: "succeeded".into(), code: Some(0), duration_ms: Some(3200), at: Some(SAMPLE_NOW - 240) },
-            LogRow { id: "board-check".into(), state: "failed".into(), code: Some(1), duration_ms: Some(800), at: Some(SAMPLE_NOW - 7300) },
-            LogRow { id: "verify-plan".into(), state: "cancelled".into(), code: None, duration_ms: Some(61_000), at: Some(SAMPLE_NOW - 90_000) },
-            LogRow { id: "docs-graph".into(), state: "timed-out".into(), code: None, duration_ms: Some(120_000), at: None },
+            LogRow { id: "code-graph".into(), state: "succeeded".into(), code: Some(0), duration_ms: Some(3200) },
+            LogRow { id: "board-check".into(), state: "failed".into(), code: Some(1), duration_ms: Some(800) },
+            LogRow { id: "verify-plan".into(), state: "cancelled".into(), code: None, duration_ms: Some(61_000) },
+            LogRow { id: "docs-graph".into(), state: "timed-out".into(), code: None, duration_ms: Some(120_000) },
         ],
         ..View::default()
     }
-    .tables(&State::default(), SAMPLE_NOW)
+    .tables(&State::default())
 }
 
 #[cfg(test)]
@@ -594,7 +589,7 @@ mod tests {
         assert_eq!((cell(&v.table, "board-check", 2), cell(&v.table, "board-check", 3)), (tr("Reads only").as_str(), tr("Ready").as_str()));
         assert!(cell(&v.table, "code-graph", 2).contains("code-graph.md"), "what it writes is not said");
         // Without Python a script is not called ready; what needs none is as before.
-        let v = View { python_missing: true, ..v }.tables(&State::default(), SAMPLE_NOW);
+        let v = View { python_missing: true, ..v }.tables(&State::default());
         assert_eq!(cell(&v.table, "board-check", 3), tr("Needs Python 3"));
         assert_eq!(cell(&v.table, "harness-update", 3), tr("You run it"));
     }
@@ -619,12 +614,10 @@ mod tests {
         let sorted = |col: usize| {
             let mut st = State::default();
             st.runs.update(table::Msg::Sort(col));
-            names(&preset_normal().tables(&st, SAMPLE_NOW).runs)
+            names(&preset_normal().tables(&st).runs)
         };
         // 0.8 s before 3.2 s before 61 s before 120 s, which the text does not give.
         assert_eq!(sorted(3), ["board-check", "code-graph", "verify-plan", "docs-graph"]);
         assert_eq!(v.runs_chips[1].count, 2);
-        // A run of an older app has no time, and says nothing rather than something wrong.
-        assert_eq!(v.runs.lines[3].cells[4], "");
     }
 }

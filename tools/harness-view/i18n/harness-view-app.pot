@@ -182,11 +182,11 @@ msgstr ""
 msgid "All open folders"
 msgstr ""
 
-#: crates/hv-core/src/view/operations.rs:382
+#: crates/hv-core/src/view/operations.rs:378
 msgid "All operations"
 msgstr ""
 
-#: crates/hv-core/src/view/operations.rs:385
+#: crates/hv-core/src/view/operations.rs:381
 msgid "All runs"
 msgstr ""
 
@@ -350,7 +350,7 @@ msgstr ""
 msgid "Blue: a link of the node you point at or selected"
 msgstr ""
 
-#: crates/hv-core/src/view/operations.rs:199
+#: crates/hv-core/src/view/operations.rs:197
 msgid "Board and spec"
 msgstr ""
 
@@ -358,7 +358,7 @@ msgstr ""
 msgid "Board check"
 msgstr ""
 
-#: crates/hv-core/src/view/operations.rs:500
+#: crates/hv-core/src/view/operations.rs:496
 msgid "Bring the harness to the skill's current version; conflicts need a person's judgment."
 msgstr ""
 
@@ -374,7 +374,7 @@ msgstr ""
 msgid "Canceled"
 msgstr ""
 
-#: crates/hv-core/src/view/operations.rs:317
+#: crates/hv-core/src/view/operations.rs:314
 msgid "Cancelled"
 msgstr ""
 
@@ -382,7 +382,7 @@ msgstr ""
 msgid "Cannot be updated"
 msgstr ""
 
-#: crates/hv-core/src/view/operations.rs:381
+#: crates/hv-core/src/view/operations.rs:377
 msgid "Cannot run here"
 msgstr ""
 
@@ -402,7 +402,7 @@ msgstr ""
 msgid "Change"
 msgstr ""
 
-#: crates/hv-core/src/view/operations.rs:470
+#: crates/hv-core/src/view/operations.rs:466
 msgid "Change a task's state, with the note the state needs, and keep its board row in step."
 msgstr ""
 
@@ -454,7 +454,7 @@ msgstr ""
 msgid "Check the spec"
 msgstr ""
 
-#: crates/hv-core/src/view/operations.rs:513
+#: crates/hv-core/src/view/operations.rs:509
 msgid "Check the task board"
 msgstr ""
 
@@ -462,7 +462,7 @@ msgstr ""
 msgid "Checking for updates..."
 msgstr ""
 
-#: crates/hv-core/src/view/operations.rs:197
+#: crates/hv-core/src/view/operations.rs:195
 msgid "Checks"
 msgstr ""
 
@@ -732,7 +732,7 @@ msgstr ""
 msgid "Did not run"
 msgstr ""
 
-#: crates/hv-core/src/view/operations.rs:385
+#: crates/hv-core/src/view/operations.rs:381
 msgid "Did not succeed"
 msgstr ""
 
@@ -884,7 +884,7 @@ msgstr ""
 msgid "Enable {}?"
 msgstr ""
 
-#: crates/hv-app/ui/pages/operations.slint:218
+#: crates/hv-core/src/view/activity.rs:355
 msgid "Ended"
 msgstr ""
 
@@ -1428,7 +1428,7 @@ msgstr ""
 msgid "Models and tools"
 msgstr ""
 
-#: crates/hv-core/src/view/operations.rs:485
+#: crates/hv-core/src/view/operations.rs:481
 msgid "Module edges from the source, written to the code map and its state file."
 msgstr ""
 
@@ -1440,7 +1440,7 @@ msgstr ""
 msgid "More to the right"
 msgstr ""
 
-#: crates/hv-core/src/view/operations.rs:469
+#: crates/hv-core/src/view/operations.rs:465
 msgid "Move a task"
 msgstr ""
 
@@ -1480,7 +1480,7 @@ msgstr ""
 msgid "Needs Python 3"
 msgstr ""
 
-#: crates/hv-core/src/view/operations.rs:200
+#: crates/hv-core/src/view/operations.rs:198
 msgid "Needs a person"
 msgstr ""
 
@@ -1780,7 +1780,7 @@ msgstr ""
 msgid "Open a folder"
 msgstr ""
 
-#: crates/hv-core/src/view/operations.rs:443
+#: crates/hv-core/src/view/operations.rs:439
 msgid "Open a folder to run operations on it."
 msgstr ""
 
@@ -2016,7 +2016,7 @@ msgstr ""
 msgid "Reason (kept in disabled.json)"
 msgstr ""
 
-#: crates/hv-core/src/view/operations.rs:484
+#: crates/hv-core/src/view/operations.rs:480
 msgid "Rebuild the code map"
 msgstr ""
 
@@ -2036,7 +2036,7 @@ msgstr ""
 msgid "Reconcile the board with the work that was really done."
 msgstr ""
 
-#: crates/hv-core/src/view/operations.rs:319
+#: crates/hv-core/src/view/operations.rs:316
 msgid "Refused"
 msgstr ""
 
@@ -2196,7 +2196,7 @@ msgstr ""
 msgid "Score"
 msgstr ""
 
-#: crates/hv-core/src/view/operations.rs:427
+#: crates/hv-core/src/view/operations.rs:423
 msgid "Scripts run with {}, from this app's own copies and never from the folder."
 msgstr ""
 
@@ -2480,7 +2480,7 @@ msgstr ""
 msgid "Straight runs with right‑angled turns"
 msgstr ""
 
-#: crates/hv-core/src/view/operations.rs:315
+#: crates/hv-core/src/view/operations.rs:312
 msgid "Succeeded"
 msgstr ""
 
@@ -2972,7 +2972,7 @@ msgstr ""
 msgid "This version was withdrawn"
 msgstr ""
 
-#: crates/hv-core/src/view/operations.rs:318
+#: crates/hv-core/src/view/operations.rs:315
 msgid "Timed out"
 msgstr ""
 
@@ -3073,7 +3073,7 @@ msgstr ""
 msgid "Update status"
 msgstr ""
 
-#: crates/hv-core/src/view/operations.rs:499
+#: crates/hv-core/src/view/operations.rs:495
 msgid "Update the harness"
 msgstr ""
 
