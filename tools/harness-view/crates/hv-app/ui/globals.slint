@@ -63,6 +63,8 @@ export global Dialogs {
 export global Toasts {
     in property <[ToastView]> list;
     callback dismiss(int);
+    // Its first button.
+    callback act(int);
 }
 
 // The data folder of a portable copy (hv_core::paths::data_problem): why nothing can be saved,

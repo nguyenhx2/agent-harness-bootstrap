@@ -10,12 +10,12 @@
 //! in hv-app's `run`. The compiler asks for the first and the last.
 
 use super::harness::kind_label;
+use super::assess::rule_of_group;
 use super::tabs::{Tab, TabId};
 use super::{Env, PageId, PageView, States, detail, harness, skills};
 use crate::i18n::{current, tr, trf};
 use crate::layout::CLUSTER_PREFIX;
 use crate::model::{Node, NodeKind};
-use crate::prompt;
 use crate::snapshot::Snapshot;
 use serde_json::Value;
 
@@ -316,6 +316,8 @@ pub enum Target {
     File(String),
     /// A finding by the `key` of the assessment.
     Finding(String),
+    /// All findings of a rule, by its id or by the group of the table that starts with it.
+    Rule(String),
     /// A task by its id or its node's.
     Task(String),
     /// One copy of a skill, by the row's key on the Skills page.
@@ -341,6 +343,7 @@ impl Target {
             "group" if key.starts_with(':') => Target::Canvas,
             "group" => Target::File(key),
             "finding" => Target::Finding(key),
+            "rule" => Target::Rule(key),
             "task" => Target::Task(key),
             "skill" => Target::Copy(key),
             "row" => Target::Row(key),
@@ -417,6 +420,7 @@ pub fn menu(target: &Target, f: &Facts) -> Vec<Entry> {
         Target::Seat(id) => f.snap.model.node(id).filter(|n| n.kind == NodeKind::Agent).map(|n| node(n, f, false)).unwrap_or_default(),
         Target::File(rel) => file(rel, f, false),
         Target::Finding(key) => finding(key, f),
+        Target::Rule(key) => rule(rule_of_group(key), f),
         Target::Task(id) => task(id, f),
         Target::Copy(key) => copy(key, f),
         Target::Row(text) if text.is_empty() => Vec::new(),
@@ -608,15 +612,24 @@ fn finding(key: &str, f: &Facts) -> Vec<Entry> {
     let in_graph = f.snap.model.node(node).is_some();
     let ja = current() == "ja";
     let fix = if ja && !text("fix_ja").is_empty() { text("fix_ja") } else { text("fix") };
-    let p = prompt::build(&f.snap.assessment, &prompt::Pick::One(key.to_string()), &prompt::Options { ja, program: prompt::program(), ..Default::default() });
     let mut out = vec![
         Entry::new(Act::ShowInHarness, node).unless(!in_graph, || tr("It is not about one node.")),
-        Entry::new(Act::CopyPrompt, p.text).first(),
+        Entry::new(Act::CopyPrompt, key).first(),
         Entry::new(Act::CopyFix, fix),
         Entry::new(Act::CopyRule, text("rubric")),
     ];
     out.extend(file(text("file"), f, true));
     out
+}
+
+/// Every finding of one rule: a group of the findings table.
+fn rule(id: &str, f: &Facts) -> Vec<Entry> {
+    let all = f.snap.assessment.get("findings").and_then(Value::as_array);
+    let n = all.into_iter().flatten().filter(|x| x.get("rubric").and_then(Value::as_str) == Some(id)).count();
+    if n == 0 {
+        return Vec::new();
+    }
+    vec![Entry { label: trf("Copy a prompt that fixes {}", &[&id]), ..Entry::new(Act::CopyPrompt, id) }, Entry::new(Act::CopyRule, id)]
 }
 
 fn task(id: &str, f: &Facts) -> Vec<Entry> {
@@ -793,8 +806,11 @@ mod tests {
         for f in all {
             let m = b.menu("finding", f["key"].as_str().unwrap());
             assert_eq!(get(&m, Act::CopyRule).arg, f["rubric"].as_str().unwrap());
-            assert!(!get(&m, Act::CopyPrompt).arg.is_empty() && !get(&m, Act::CopyFix).arg.is_empty());
+            assert!(get(&m, Act::CopyPrompt).arg == f["key"].as_str().unwrap() && !get(&m, Act::CopyFix).arg.is_empty());
         }
+        // A group of the findings table is its rule.
+        assert_eq!(get(&b.menu("rule", "SAF-08 \u{b7} The deny list"), Act::CopyPrompt).arg, "SAF-08");
+        assert!(b.menu("rule", "SAF-01").is_empty(), "a rule without a finding has a menu");
         assert!(!all.is_empty() && b.menu("finding", "gone").is_empty());
         for key in ["TASK-01", "task:TASK-01"] {
             assert_eq!(get(&b.menu("task", key), Act::ShowInHarness).arg, "task:TASK-01");

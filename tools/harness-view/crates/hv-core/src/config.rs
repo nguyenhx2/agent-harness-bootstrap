@@ -43,6 +43,8 @@ pub struct Config {
     pub graph_all_lines: Option<bool>,
     /// How the harness list groups its nodes: "folder" or "kind".
     pub list_by: String,
+    /// The language of the prompts copied for an AI agent: "en" or "ja", whatever the window's is.
+    pub prompt_lang: String,
     /// Keyed by `paths::root_id`.
     pub repos: BTreeMap<String, RepoPrefs>,
 }
@@ -64,6 +66,7 @@ impl Default for Config {
             graph_lines: "curved".into(),
             graph_all_lines: None,
             list_by: "folder".into(),
+            prompt_lang: "en".into(),
             repos: BTreeMap::new(),
         }
     }

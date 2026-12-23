@@ -1087,6 +1087,211 @@ fn a_skill_is_asked_for_by_its_folder_and_not_by_the_path_shown() {
     assert_eq!(copies, [(row.place, row.skill_id)]);
 }
 
+fn show_preset(ui: &AppWindow, page: &str, state: &str) {
+    crate::state::with(|st| assert!(crate::dev::apply_preset(ui, st, page, state), "no preset {page}:{state}"));
+    pass(20);
+}
+
+fn pass(ms: u64) {
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(ms));
+}
+
+fn key(ui: &AppWindow, text: &str) {
+    ui.window().dispatch_event(WindowEvent::KeyPressed { text: text.into() });
+    ui.window().dispatch_event(WindowEvent::KeyReleased { text: text.into() });
+}
+
+fn assess_preset(state: &str) -> hv_core::view::assess::View {
+    match hv_core::view::preset("assess", state).unwrap().into_iter().next() {
+        Some(Built::Assess(v)) => v,
+        _ => panic!("no assess preset {state}"),
+    }
+}
+
+/// Every place that offers a prompt asks for its own findings, by key and never by row (#111).
+#[test]
+fn every_copy_button_asks_for_its_own_findings() {
+    use hv_core::view::assess::What;
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 1600.0));
+    let copied = || rx.try_iter().filter_map(|m| if let Cmd::CopyPrompt(w) = m.cmd { Some(w) } else { None }).collect::<Vec<_>>();
+    let click = |label: &str| labelled(&ui, AccessibleRole::Button, label).invoke_accessible_default_action();
+    let v = assess_preset("selected");
+    show_preset(&ui, "assess", "normal");
+    click(&format!("Copy prompt for all {} findings", v.findings.len()));
+    assert_eq!(copied(), [What::All]);
+    show_preset(&ui, "assess", "selected");
+    click(&format!("Copy prompt for the {} selected", v.ticked));
+    assert_eq!(copied(), [What::Ticked]);
+    let g = ui.global::<crate::AssessState>();
+    let lines: Vec<crate::TableLine> = g.get_findings().lines.iter().collect();
+    let line = lines.iter().find(|l| !l.group).unwrap();
+    click(&format!("Copy prompt: {}", line.spoken));
+    assert_eq!(copied(), [What::One(line.key.to_string())]);
+    let group = lines.iter().find(|l| l.group).unwrap();
+    click(&format!("Copy prompt: {}", group.spoken));
+    let rule = group.key.split(' ').next().unwrap().to_string();
+    assert_eq!(copied(), [What::Rule(rule)]);
+    // The detail beside the table has its own.
+    let d = v.detail.unwrap().finding.key;
+    assert_eq!(g.get_detail().key, d.as_str());
+    click("Copy prompt");
+    assert_eq!(copied(), [What::One(d)]);
+}
+
+/// The table can be worked without a mouse: the arrows, Space, Enter and Ctrl+C.
+#[test]
+fn the_findings_table_ticks_opens_and_copies_from_the_keyboard() {
+    use hv_core::view::assess::{Msg as Assess, What};
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    show_preset(&ui, "assess", "findings");
+    let lines: Vec<crate::TableLine> = ui.global::<crate::AssessState>().get_findings().lines.iter().collect();
+    assert!(lines[0].group && !lines[1].group);
+    // A click on the tick of the first line gives the table the keys.
+    let sent = || rx.try_iter().map(|m| m.cmd).collect::<Vec<_>>();
+    sent();
+    labelled(&ui, AccessibleRole::Checkbox, &format!("Select {}", lines[1].spoken)).invoke_accessible_default_action();
+    let got = sent();
+    assert!(matches!(&got[..], [Cmd::Page(PageMsg::Assess(Assess::Tick(k, true)))] if **k == *lines[1].key), "{} messages", got.len());
+    key(&ui, " ");
+    assert!(matches!(&sent()[..], [Cmd::Page(PageMsg::Assess(Assess::Tick(k, true)))] if **k == *lines[1].key), "Space does not tick");
+    key(&ui, "\n");
+    assert!(matches!(&sent()[..], [Cmd::Page(PageMsg::Assess(Assess::Open(k)))] if **k == *lines[1].key), "Enter does not open");
+    let ctrl = slint::SharedString::from(Key::Control);
+    ui.window().dispatch_event(WindowEvent::KeyPressed { text: ctrl.clone() });
+    key(&ui, "c");
+    ui.window().dispatch_event(WindowEvent::KeyReleased { text: ctrl });
+    assert!(matches!(&sent()[..], [Cmd::CopyPrompt(What::One(k))] if **k == *lines[1].key), "Ctrl+C does not copy the prompt");
+}
+
+/// What the toast says is what is on the clipboard: how many findings, what was left out, and the
+/// prompt itself when nothing could take it.
+#[test]
+fn the_toast_says_how_much_was_copied_and_offers_the_prompt_when_it_was_not() {
+    use crate::jobs::clipboard::fake;
+    use hv_core::prompt::Prompt;
+    let (_sb, ui, _rx) = window();
+    let toasts = || ui.global::<crate::Toasts>().get_list().iter().collect::<Vec<_>>();
+    let say = |included: usize, total: usize| {
+        crate::app::handle(&ui, Out::Prompt(Box::new(Prompt { text: format!("fix {included} of {total}"), included, total, chars: 1234 })));
+        pass(20);
+        toasts()
+    };
+    let plain = |t: &slint::SharedString| t.replace('\u{2011}', "-");
+    let t = say(12, 12);
+    assert_eq!(fake::TEXT.with(|t| t.borrow().clone()), "fix 12 of 12");
+    assert!(t.len() == 1 && t[0].severity == "success" && t[0].message.contains("12 findings") && t[0].message.contains("1,234"), "{t:?}");
+    // The limit left some out: it says so, and stays until it is dismissed.
+    let t = say(9, 12);
+    assert!(t.len() == 1 && t[0].severity == "caution" && t[0].title.contains("9 of 12") && t[0].message.contains("32,000"), "{t:?}");
+    pass(20_000);
+    assert_eq!(toasts().len(), 1);
+    // A confirmation goes by itself.
+    say(1, 1);
+    pass(20_000);
+    assert_eq!(toasts().len(), 0);
+    // Nothing took it: the text can still be read and copied by hand.
+    fake::BROKEN.with(|b| b.set(true));
+    let t = say(3, 3);
+    fake::BROKEN.with(|b| b.set(false));
+    assert!(t[0].severity == "critical" && plain(&t[0].action) == "Show the prompt", "{t:?}");
+    labelled(&ui, AccessibleRole::Button, "Show the prompt").invoke_accessible_default_action();
+    pass(20);
+    assert_eq!(ui.global::<Dialogs>().get_open(), "prompt");
+    assert_eq!(ui.global::<crate::PromptDialogState>().get_text(), "fix 3 of 3");
+    assert_eq!(toasts().len(), 0);
+    // Findings that went meanwhile are not a success.
+    let t = say(0, 0);
+    assert_eq!(t[0].severity, "caution");
+}
+
+/// The preview shows the text before anything is copied, copies what it shows, and closes with its
+/// page.
+#[test]
+fn the_preview_copies_what_it_shows() {
+    use crate::jobs::clipboard::fake;
+    use hv_core::view::assess::Msg as Assess;
+    let (_sb, ui, rx) = window();
+    fake::TEXT.with(|t| t.borrow_mut().clear());
+    show_preset(&ui, "assess", "prompt");
+    let p = assess_preset("prompt").preview.unwrap();
+    let g = ui.global::<crate::PromptDialogState>();
+    assert_eq!(ui.global::<Dialogs>().get_open(), "prompt");
+    assert_eq!(g.get_text(), p.text.as_str());
+    assert!(fake::TEXT.with(|t| t.borrow().is_empty()), "a preview copied it");
+    rx.try_iter().count();
+    g.invoke_copy();
+    assert_eq!(fake::TEXT.with(|t| t.borrow().clone()), p.text);
+    assert!(rx.try_iter().any(|m| matches!(m.cmd, Cmd::Page(PageMsg::Assess(Assess::Preview(None))))), "hv-core still shows it");
+    assert_eq!(ui.global::<Dialogs>().get_open(), "");
+    // Open for one folder, and another one comes on screen.
+    show_preset(&ui, "assess", "prompt");
+    show_preset(&ui, "assess", "normal");
+    assert_eq!(ui.global::<Dialogs>().get_open(), "");
+}
+
+/// A row opens the whole task; off, nothing yet, idle and running read differently.
+#[test]
+fn the_plan_opens_a_task_and_activity_says_what_state_it_is_in() {
+    use hv_core::view::plan::Msg as Plan;
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    show_preset(&ui, "plan", "normal");
+    let g = ui.global::<crate::PlanState>();
+    let line = g.get_tasks().lines.iter().find(|l| !l.group).unwrap();
+    labelled(&ui, AccessibleRole::ListItem, &line.spoken).invoke_accessible_default_action();
+    assert!(rx.try_iter().any(|m| matches!(m.cmd, Cmd::Page(PageMsg::Plan(Plan::Open(id))) if *id == *line.key)));
+    show_preset(&ui, "plan", "task");
+    assert!(shown(&ui, AccessibleRole::Groupbox, "TASK-01"));
+    assert!(g.get_detail_blocks().row_count() > 3, "the task file is not shown");
+
+    let button = |label: &str| shown(&ui, AccessibleRole::Button, label);
+    show_preset(&ui, "activity", "empty");
+    assert!(button("Turn on activity for this repository") && !button("Turn off"));
+    show_preset(&ui, "activity", "nothing");
+    assert!(shown(&ui, AccessibleRole::Groupbox, "Nothing yet") && button("Turn off"));
+    show_preset(&ui, "activity", "idle");
+    let says = |start: &str| ElementHandle::find_by_element_type_name(&ui, "NowBar").any(|e| e.accessible_label().is_some_and(|l| l.starts_with(start)));
+    assert!(says("Nothing is running."));
+    show_preset(&ui, "activity", "normal");
+    assert!(says("1 session is running, 1 agent at work"));
+}
+
+/// A right click, or the Menu key, on a line of a table asks for the menu of that finding, task or
+/// group, and its prompt is written by the worker like every other one.
+#[test]
+fn a_line_of_a_table_has_the_menu_of_what_it_shows() {
+    use hv_core::view::actions::{Act, Target};
+    use hv_core::view::assess::What;
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    show_preset(&ui, "assess", "findings");
+    let lines: Vec<crate::TableLine> = ui.global::<crate::AssessState>().get_findings().lines.iter().collect();
+    let asked = || rx.try_iter().find_map(|m| if let Cmd::Menu { target, .. } = m.cmd { Some(target) } else { None });
+    let right_click = |label: &str| {
+        let e = labelled(&ui, AccessibleRole::ListItem, label);
+        let (at, size) = (e.absolute_position(), e.size());
+        let position = slint::LogicalPosition::new(at.x + size.width / 2.0, at.y + size.height / 2.0);
+        let button = slint::platform::PointerEventButton::Right;
+        ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
+        ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+    };
+    right_click(&lines[1].spoken);
+    assert_eq!(asked(), Some(Target::Finding(lines[1].key.to_string())));
+    right_click(&lines[0].spoken);
+    assert_eq!(asked(), Some(Target::Rule(lines[0].key.to_string())));
+    // The Menu key works on the selected line.
+    labelled(&ui, AccessibleRole::Checkbox, &format!("Select {}", lines[1].spoken)).invoke_accessible_default_action();
+    press(&ui, Key::Menu);
+    assert_eq!(asked(), Some(Target::Finding(lines[1].key.to_string())));
+    let entry = |arg: &str| hv_core::view::actions::Entry { arg: arg.into(), ..hv_core::view::actions::Entry::new(Act::CopyPrompt, "") };
+    for (arg, what) in [(lines[1].key.as_str(), What::One(lines[1].key.to_string())), ("SAF-08", What::Rule("SAF-08".into()))] {
+        crate::actions::run(&ui, &entry(arg));
+        assert!(rx.try_iter().any(|m| matches!(m.cmd, Cmd::CopyPrompt(w) if w == what)), "{arg}");
+    }
+}
+
 /// Press and release a mouse button in the middle of `e`.
 fn click(ui: &AppWindow, e: &ElementHandle, button: slint::platform::PointerEventButton) {
     let (p, s) = (e.absolute_position(), e.size());
@@ -1482,4 +1687,27 @@ fn a_skill_copy_and_the_node_in_the_pane_have_their_menu_without_a_mouse() {
     let copies = menus("skills", "normal");
     assert!(copies.len() > 1 && copies.iter().all(|t| matches!(t, Target::Copy(k) if !k.is_empty())), "{copies:?}");
     assert!(matches!(&menus("detail", "normal")[..], [Target::Node(id)] if !id.is_empty()));
+}
+
+/// The file a finding or a task is about, and each rule to fix first, have their menu too, by the
+/// name on disk and without the line number.
+#[test]
+fn the_files_in_the_details_and_the_rules_to_fix_first_have_their_menu() {
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 1600.0));
+    let menus = |page: &str, state: &str| {
+        show_preset(&ui, page, state);
+        rx.try_iter().count();
+        for e in ElementHandle::find_by_element_type_name(&ui, "MenuArea").collect::<Vec<_>>() {
+            e.invoke_accessible_default_action();
+        }
+        asked(&rx).into_iter().map(|(t, _)| t).collect::<Vec<_>>()
+    };
+    let rules: Vec<Target> = assess_preset("normal").fix_first.iter().map(|f| Target::Rule(f.rubric.clone())).collect();
+    assert!(!rules.is_empty());
+    assert_eq!(menus("assess", "normal"), rules);
+    let place = assess_preset("selected").detail.unwrap().finding.evidence;
+    assert_eq!(place, ".claude/settings.json:23");
+    assert_eq!(menus("assess", "selected"), [Target::File(".claude/settings.json".into())]);
+    assert_eq!(menus("plan", "task"), [Target::File("docs/tasks/active/TASK-01.md".into())]);
 }

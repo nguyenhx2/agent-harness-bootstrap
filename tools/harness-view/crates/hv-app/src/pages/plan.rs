@@ -3,10 +3,12 @@
 use super::Ctx;
 use crate::convert::{int, s, txt};
 use crate::state::{Rows, UiState};
+use crate::table::{self, Table};
 use crate::worker::Cmd;
-use crate::{AppWindow, Dialogs, MdBlock, Nav, PlanCount, PlanFinding, PlanState, PlanTask, Selection};
-use hv_core::i18n::tr;
-use hv_core::view::plan::{Msg, Status, View};
+use crate::{AppWindow, Dialogs, Fact, MdBlock, Nav, PlanDetail, PlanState, Selection};
+use hv_core::i18n::{tr, trf};
+use hv_core::view::assess::{self, What};
+use hv_core::view::plan::{DRIFT, Detail, Msg, Status, Tab, View, status_label};
 use hv_core::view::{Msg as PageMsg, PageId};
 use slint::ComponentHandle;
 use std::cell::RefCell;
@@ -14,26 +16,15 @@ use std::cell::RefCell;
 #[derive(Default)]
 struct PlanRows {
     blocks: Rows<MdBlock>,
-    tasks: Rows<PlanTask>,
-    counts: Rows<PlanCount>,
-    board: Rows<PlanFinding>,
+    detail: Rows<MdBlock>,
+    plan_facts: Rows<Fact>,
+    file_facts: Rows<Fact>,
+    tasks: Table,
+    board: Table,
 }
 
 thread_local! {
     static ROWS: RefCell<PlanRows> = RefCell::new(PlanRows::default());
-}
-
-/// A board state in the UI language; anything the board does not define stays as written.
-fn status_label(status: &str) -> String {
-    match status {
-        "Planned" => tr("Planned"),
-        "Active" => tr("Active"),
-        "Blocked" => tr("Blocked"),
-        "Pending" => tr("Pending"),
-        "Done" => tr("Done"),
-        "Canceled" => tr("Canceled"),
-        other => other.to_string(),
-    }
 }
 
 pub fn wire(ui: &AppWindow, ctx: &Ctx) {
@@ -41,12 +32,43 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     ROWS.with(|r| {
         let r = r.borrow();
         g.set_blocks(r.blocks.model());
-        g.set_tasks(r.tasks.model());
-        g.set_counts(r.counts.model());
-        g.set_board(r.board.model());
+        g.set_detail_blocks(r.detail.model());
+        g.set_plan_facts(r.plan_facts.model());
+        g.set_file_facts(r.file_facts.model());
     });
     let c = ctx.clone();
-    g.on_set_filter(move |f| c.send(Cmd::Page(PageMsg::Plan(Msg::Filter(f.to_string())))));
+    let tell = move |m: Msg| c.send(Cmd::Page(PageMsg::Plan(m)));
+    let t = tell.clone();
+    g.on_show_tab(move |i| t(Msg::Show(Tab::from_index(i))));
+    let t = tell.clone();
+    g.on_ask(move |what, value| {
+        if let Some(m) = table::asked(&what, &value) {
+            t(Msg::Table(m));
+        }
+    });
+    let t = tell.clone();
+    g.on_ask_board(move |what, value| {
+        if let Some(m) = table::asked(&what, &value) {
+            t(Msg::BoardTable(m));
+        }
+    });
+    let t = tell.clone();
+    g.on_open(move |id| t(Msg::Open(id.to_string())));
+    let t = tell.clone();
+    g.on_show_drift(move || {
+        t(Msg::Show(Tab::Tasks));
+        t(Msg::Table(hv_core::table::Msg::Clear));
+        t(Msg::Table(hv_core::table::Msg::Filter(DRIFT.into())));
+    });
+    let c = ctx.clone();
+    g.on_copy(move |key| c.send(Cmd::CopyPrompt(if key.is_empty() { What::Board } else { What::One(key.to_string()) })));
+    let (c, weak) = (ctx.clone(), ui.as_weak());
+    g.on_assess(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        // The rules of the board start with this; the search looks at the rule too.
+        c.send(Cmd::Page(PageMsg::Assess(assess::Msg::Find("BRD-".into()))));
+        ui.global::<Nav>().invoke_navigate(PageId::Assess.index());
+    });
     let c = ctx.clone();
     g.on_open_link(move |h| c.send(Cmd::Page(PageMsg::Plan(Msg::OpenLink(h.to_string())))));
     let weak = ui.as_weak();
@@ -75,46 +97,32 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
     g.set_message(txt(&v.message));
     g.set_file(txt(&v.file));
     g.set_title(txt(&v.title));
-    g.set_total_tasks(int(v.total_tasks as i64));
-    g.set_filter(s(&v.filter));
+    g.set_tab(v.tab.index());
+    g.set_board_count(int(v.board.len() as i64));
+    g.set_drift(int(v.tasks.iter().filter(|t| t.drift).count() as i64));
     g.set_diagnostics(txt(v.diagnostics.join(" ")));
     ROWS.with(|r| {
         let r = r.borrow();
         r.blocks.sync(super::detail::md_blocks(&v.blocks));
-        r.tasks.sync(
-            v.tasks
-                .iter()
-                .map(|t| PlanTask {
-                    id: txt(&t.id),
-                    title: txt(&t.title),
-                    owner: txt(&t.owner),
-                    phase: txt(&t.phase),
-                    priority: txt(&t.priority),
-                    status: s(&t.status),
-                    status_label: txt(status_label(&t.status)),
-                    node: s(&t.node),
-                    file_status: txt(status_label(&t.file_status)),
-                    drift: t.drift,
-                })
-                .collect(),
-        );
-        r.counts.sync(
-            v.counts
-                .iter()
-                .map(|c| PlanCount { status: s(&c.status), label: txt(status_label(&c.status)), count: int(c.count as i64) })
-                .collect(),
-        );
-        r.board.sync(
-            v.board
-                .iter()
-                .map(|f| PlanFinding {
-                    severity: s(&f.severity),
-                    rubric: txt(&f.rubric),
-                    title: txt(&f.title),
-                    evidence: txt(&f.evidence),
-                    node: s(&f.node),
-                })
-                .collect(),
-        );
+        g.set_tasks(r.tasks.data(&v.table, &v.chips, 0));
+        g.set_board(r.board.data(&v.board_table, &v.board_chips, 1));
+        let none = Detail::default();
+        let d = v.detail.as_ref().unwrap_or(&none);
+        let t = &d.task;
+        g.set_detail(PlanDetail {
+            id: s(&t.id),
+            title: txt(&t.title),
+            status: s(&t.status),
+            status_label: txt(status_label(&t.status)),
+            drift: if t.drift { txt(trf("the task file says {}", &[&status_label(&t.file_status)])) } else { s("") },
+            node: s(&t.node),
+            file: txt(&d.file),
+            path: s(&d.file),
+            note: txt(&d.note),
+        });
+        let facts = [(tr("Owner"), &t.owner), (tr("Phase"), &t.phase), (tr("Priority"), &t.priority), (tr("Waits for"), &t.deps)];
+        r.plan_facts.sync(facts.into_iter().filter(|f| !f.1.is_empty()).map(|(name, value)| Fact { name: txt(name), value: txt(value) }).collect());
+        r.file_facts.sync(table::facts(&d.facts));
+        r.detail.sync(super::detail::md_blocks(&d.blocks));
     });
 }

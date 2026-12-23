@@ -62,6 +62,7 @@ Only the icons the app uses are here.
 | pencil-square.svg | Edit; a folder with something not saved | Heroicons |
 | eye-slash.svg | Hide a type | Heroicons |
 | clipboard-document.svg | Copy | Heroicons |
+| eye.svg | Preview | Heroicons |
 | cpu-chip.svg | A vendor without an icon of its own | Heroicons |
 | scale.svg | Graph kind: rule | Heroicons tag |
 | clipboard-document-list.svg | Graph kind: review checklist | Heroicons tag |
