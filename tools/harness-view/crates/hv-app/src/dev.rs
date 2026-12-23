@@ -9,10 +9,10 @@
 //! | `HV_DEV_SNAPSHOT=<file.png>` | write the window to that file, then exit |
 //! | `HV_DEV_OPEN=menu\|lines\|key` | open that menu of the graph toolbar, or the Key, before the snapshot |
 //! | `HV_DEV_OPEN=picker:<label>` | open the list of the picker with that label |
+//! | `HV_DEV_OPEN=tab:<n>[:open]` | on Assess, Plan and Activity: that tab, and the first line of its table opened |
 //! | `HV_DEV_OPEN=context:<x>,<y>:<kind>[:<key>]` | with a real folder: open the menu of that thing there |
 //! | `HV_DEV_OPEN=pages` | open the navigation of a narrow window |
 //! | `HV_DEV_TABS=<n>` or `marks` | with a preset: that many folders in the strip, or one of each mark |
-//! | `HV_DEV_OPEN=tab:<n>[:open]` | on Assess, Plan and Activity: that tab, and the first line of its table opened |
 //! | `HV_DEV_DATA_DIR=<text>` | show this as the data folder, so a picture names nobody's user folder |
 //!
 //! A preset fills the page from fixture data and starts no worker, so it never reads the machine.

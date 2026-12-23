@@ -1,10 +1,11 @@
 // The prompt for an AI agent, to be read before it is copied, and to be copied by hand when no
 // clipboard program could take it. ui/app.slint shows it while `Dialogs.open == "prompt"`.
 
-import { TextEdit } from "std-widgets.slint";
+import { Palette } from "std-widgets.slint";
 import { Theme } from "../common/theme.slint";
 import { MetaDialog, DialogPinned, DialogFoot } from "../common/dialog.slint";
 import { Btn } from "../common/button.slint";
+import { ScrollView } from "../common/scroll.slint";
 import { PromptLanguage } from "../pages/assess.slint";
 
 export global PromptDialogState {
@@ -28,14 +29,47 @@ export component PromptDialog inherits MetaDialog {
         vertical-stretch: 1;
         padding-left: Theme.space-5;
         padding-right: Theme.space-5;
-        TextEdit {
+        // Not a TextEdit: that one draws its scroll bar over the end of the lines.
+        Rectangle {
             vertical-stretch: 1;
             preferred-height: 480px;
             min-height: 160px;
-            read-only: true;
-            wrap: word-wrap;
-            text: PromptDialogState.text;
-            accessible-label: @tr("Prompt for an AI agent");
+            border-width: 1px;
+            border-color: input.has-focus ? Theme.focus-ring : Theme.stroke;
+            border-radius: Theme.radius-control;
+            clip: true;
+            view := ScrollView {
+                width: 100%;
+                height: 100%;
+                content-width: self.visible-width;
+                content-height: input.height + 2 * Theme.space-3;
+                input := TextInput {
+                    x: Theme.space-3;
+                    y: Theme.space-3;
+                    // The bar has the room at the end.
+                    width: view.visible-width - Theme.space-3 - Theme.space-5;
+                    height: self.preferred-height;
+                    single-line: false;
+                    read-only: true;
+                    wrap: word-wrap;
+                    text: PromptDialogState.text;
+                    font-size: Theme.text-body;
+                    color: Palette.foreground;
+                    selection-background-color: Palette.selection-background;
+                    selection-foreground-color: Palette.selection-foreground;
+                    accessible-label: @tr("Prompt for an AI agent");
+                    // The keys move the cursor, and the view follows it.
+                    cursor-position-changed(at) => {
+                        if (at.y + view.content-y < 0px) {
+                            view.content-y = min(0px, -at.y);
+                        } else if (at.y + at-line > view.visible-height - 2 * Theme.space-3 - view.content-y) {
+                            view.content-y = view.visible-height - at-line - 2 * Theme.space-3 - at.y;
+                        }
+                    }
+                    changed text => { view.content-y = 0px; }
+                    property <length> at-line: 1.5 * Theme.text-body;
+                }
+            }
         }
     }
     if PromptDialogState.live: DialogPinned {

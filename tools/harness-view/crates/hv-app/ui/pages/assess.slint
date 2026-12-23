@@ -10,10 +10,11 @@ import { WindowSize } from "../globals.slint";
 import { PageHeader, SectionTitle, AboutCard } from "../common/card.slint";
 import { Btn, ActBtn } from "../common/button.slint";
 import { CountChip } from "../common/chip.slint";
+import { MenuArea } from "../common/menu.slint";
 import { FitComboBox } from "../common/combo.slint";
 import { InfoBar } from "../common/infobar.slint";
 import { PaneSplitter } from "../common/splitter.slint";
-import { TableData, TablePane, Tick, PageTabs, DetailPane, EmptyNote } from "../common/tablepane.slint";
+import { TableData, TablePane, Tick, PageTabs, DetailPane, EmptyNote, FileName } from "../common/tablepane.slint";
 
 export struct AssessCategory {
     // What the search of the findings takes.
@@ -43,6 +44,8 @@ export struct AssessDetail {
     why: string,
     fix: string,
     evidence: string,
+    // The file of it, without the line.
+    file: string,
     node: string,
     done: string,
     same-rule: int,
@@ -250,41 +253,48 @@ component ScoreCard inherits AboutCard {
 
 component FixFirstCard inherits AboutCard {
     title: @tr("Fix these first");
-    for x[i] in AssessState.fix-first: HorizontalLayout {
-        spacing: Theme.space-3;
-        VerticalLayout {
-            horizontal-stretch: 1;
-            spacing: Theme.space-1;
-            HorizontalLayout {
-                spacing: Theme.space-2;
-                alignment: start;
-                Severity { severity: x.severity; }
-                Text {
-                    text: x.rubric;
-                    font-family: Theme.mono-font;
-                    vertical-alignment: center;
-                }
-                if WindowSize.width >= Theme.narrow-below: Text {
-                    text: @tr("{n} finding" | "{n} findings" % x.count) + " \u{b7} " + @tr("effort {}", x.effort) + " \u{b7} " + @tr("score after it {}", x.after);
-                    color: Theme.muted-text;
-                    vertical-alignment: center;
-                }
-            }
-            if WindowSize.width < Theme.narrow-below: Muted {
-                text: @tr("{n} finding" | "{n} findings" % x.count) + " \u{b7} " + @tr("effort {}", x.effort) + " \u{b7} " + @tr("score after it {}", x.after);
-            }
-            Text {
-                text: x.text;
-                wrap: word-wrap;
-            }
+    for x[i] in AssessState.fix-first: Rectangle {
+        MenuArea {
+            kind: "rule";
+            key: x.rubric;
+            label: x.rubric;
         }
-        VerticalLayout {
-            alignment: start;
-            ActBtn {
-                icon: @image-url("../icons/clipboard-document.svg");
-                text: WindowSize.width < Theme.narrow-below ? "" : @tr("Copy prompt");
-                tip: @tr("Copy a prompt that fixes {}", x.rubric);
-                clicked => { AssessState.copy("rule", x.rubric); }
+        HorizontalLayout {
+            spacing: Theme.space-3;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: Theme.space-1;
+                HorizontalLayout {
+                    spacing: Theme.space-2;
+                    alignment: start;
+                    Severity { severity: x.severity; }
+                    Text {
+                        text: x.rubric;
+                        font-family: Theme.mono-font;
+                        vertical-alignment: center;
+                    }
+                    if WindowSize.width >= Theme.narrow-below: Text {
+                        text: @tr("{n} finding" | "{n} findings" % x.count) + " \u{b7} " + @tr("effort {}", x.effort) + " \u{b7} " + @tr("score after it {}", x.after);
+                        color: Theme.muted-text;
+                        vertical-alignment: center;
+                    }
+                }
+                if WindowSize.width < Theme.narrow-below: Muted {
+                    text: @tr("{n} finding" | "{n} findings" % x.count) + " \u{b7} " + @tr("effort {}", x.effort) + " \u{b7} " + @tr("score after it {}", x.after);
+                }
+                Text {
+                    text: x.text;
+                    wrap: word-wrap;
+                }
+            }
+            VerticalLayout {
+                alignment: start;
+                ActBtn {
+                    icon: @image-url("../icons/clipboard-document.svg");
+                    text: WindowSize.width < Theme.narrow-below ? "" : @tr("Copy prompt");
+                    tip: @tr("Copy a prompt that fixes {}", x.rubric);
+                    clicked => { AssessState.copy("rule", x.rubric); }
+                }
             }
         }
     }
@@ -332,7 +342,6 @@ component Overview inherits ScrollView {
 component Part inherits VerticalLayout {
     in property <string> name;
     in property <string> text;
-    in property <bool> mono;
     spacing: Theme.space-1;
     Text {
         text: root.name;
@@ -342,7 +351,6 @@ component Part inherits VerticalLayout {
     }
     Text {
         text: root.text;
-        font-family: root.mono ? Theme.mono-font : "";
         wrap: word-wrap;
     }
 }
@@ -389,7 +397,19 @@ component FindingDetail inherits DetailPane {
     if d.why != "": Part { name: @tr("Why it matters"); text: d.why; }
     if d.fix != "": Part { name: @tr("Fix"); text: d.fix; }
     if d.done != "": Part { name: @tr("Done when"); text: d.done; }
-    if d.evidence != "": Part { name: @tr("Where"); text: d.evidence; mono: true; }
+    if d.evidence != "": VerticalLayout {
+        spacing: Theme.space-1;
+        Text {
+            text: @tr("Where");
+            font-size: Theme.text-caption;
+            font-weight: Theme.weight-strong;
+            color: Theme.muted-text;
+        }
+        FileName {
+            text: d.evidence;
+            file: d.file;
+        }
+    }
 }
 
 component Findings inherits HorizontalLayout {
