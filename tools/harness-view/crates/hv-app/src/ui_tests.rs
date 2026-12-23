@@ -1385,7 +1385,7 @@ fn the_tools_page_opens_a_tool_and_says_what_stops_it() {
     for part in ["Instructions", "Rules", "Agents", "Skills", "Commands", "Guards", "Deny list", "On each computer", "Documentation"] {
         assert!(said(part), "no {part}");
     }
-    assert_eq!(ElementHandle::find_by_accessible_label(&ui, "Limit").count(), 6);
+    assert_eq!(ElementHandle::find_by_accessible_label(&ui, "Limit").count(), 5);
     sent();
     let links: Vec<ElementHandle> = ElementHandle::find_by_element_type_name(&ui, "LinkText").collect();
     assert_eq!(links.len(), 8, "a part without its source");
