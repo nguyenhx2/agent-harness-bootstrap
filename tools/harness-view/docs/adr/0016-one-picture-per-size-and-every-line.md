@@ -72,7 +72,10 @@ What the numbers say:
    page, which draws in 3 ms, and with the software renderer too. It was measured while other
    builds kept the machine busy, on a window that is off screen, so it may be the load, the place of
    the window, or what the owner sees. The tables leave that time out; `HV_DEV_RESIZE` prints it as
-   `set=`.
+   `set=`. A second try to measure it on a quiet machine found none: for 40 minutes a compiler was
+   always running, and 40 changes taken meanwhile, at about a quarter of the processor in use, had
+   15 slow ones (53 to 462 ms). So the share rose with the load here, which does not say that a
+   quiet machine has none.
 
 ## Decision
 
@@ -95,10 +98,17 @@ What the numbers say:
    through an animation on every line. With the answer arriving in the same pass as the size, the
    animation on the lines started with every new set of them: 16 frames in 707 ms after the first
    maximise, in which nothing moved.
-6. **The scroll bar's animation stays.** It is inside std-widgets and cannot be switched off from
-   outside; taking it away means a scroll bar of our own in `ui/common/scroll.slint`, which every
-   page uses. It costs frames and moves nothing but the thumb. If the owner still sees a stutter on
-   Plan or Skills, this is the next thing to remove.
+6. **The scroll bar is ours, and nothing in it animates** (`ScrollBar` and `ScrollView` in
+   `ui/common/scroll.slint`). The animation is inside std-widgets and cannot be switched off from
+   outside, so the view is a `Flickable` with a bar of our own, and the list of the Harness page, a
+   std-widgets `ListView` for the sake of its rows, hides its bar and gets ours. The look is the
+   Fluent one, from tokens (`Theme.scroll-thumb`, `Theme.scroll-track`): a thumb of 2px, 3px on the
+   dark theme, 6px with a track and two arrows under the pointer, which now widens at once and not
+   over 150 ms. The wheel, a drag from anywhere on the bar and the arrows do what they did. The
+   first version of this ADR left the animation in; the owner kept seeing the stutter.
+
+   Still std-widgets, with the animated thumb: the `TextEdit` of three dialogs, and any `ListView`
+   that shows its own bar, which the test below refuses.
 
 ## Consequences
 
@@ -111,8 +121,12 @@ What the numbers say:
 | Harness, lines resting by choice | 23 / 22 | 23 / 22 | 1 / 1 | 1 / 1 | 1 / 1 |
 | Harness, every line, scale factor 1 | 26 / 20 | 26 / 20 | 1 / 1 | 1 / 1 | 1 / 1 |
 | Maps | 6 / 7 | 6 / 7 | 1 / 1 | 1 / 1 | 1 / 1 |
-| Plan | 14 / 14 | 235 / 231 | 7 / 8 | 0 | 0 |
-| Skills | 10 / 7 | 231 / 221 | 8 / 8 | 0 | 0 |
+| Plan, std-widgets scroll bar | 14 / 14 | 235 / 231 | 7 / 8 | 0 | 0 |
+| Plan, our scroll bar (decision 6) | 25 / 18 | 25 / 18 | 1 / 1 | 0 | 0 |
+| Skills, std-widgets scroll bar | 10 / 7 | 231 / 221 | 8 / 8 | 0 | 0 |
+| Skills, our scroll bar | 11 / 9 | 11 / 9 | 1 / 1 | 0 | 0 |
+| Harness as a list, 375 and 420 wide, std-widgets bar | 9 / 5 | 217 / 234 | 8 / 8 | 0 | 0 |
+| Harness as a list, our scroll bar | 15 / 9 | 15 / 9 | 1 / 1 | 0 | 0 |
 | Operations | 13 / 9 | 13 / 16 | 1 / 2 | 0 | 0 |
 | Tools | 10 / 8 | 10 / 8 | 1 / 1 | 0 | 0 |
 | Assess, Activity, Compare, Settings, About | 4 to 9 | 4 to 11 | 1 / 1 to 2 | 0 | 0 |
@@ -124,8 +138,13 @@ What the numbers say:
   first maximise of a run on the Harness page (35 to 53 ms), where the names of the nodes that come
   into view are drawn for the first time. At scale factor 1 that frame took 49 ms.
 - **No second jump** on Harness and Maps: the test below holds the picture still after its first
-  frame. Plan and Skills still draw seven or eight frames for a quarter of a second, for the thumb
-  of the scroll bar (decision 6).
+  frame.
+- **With our scroll bar every page draws one frame for a change of size**, where Plan, Skills and
+  the list of the Harness page drew seven or eight over a quarter of a second. The rows with our
+  bar were measured later, after the merge of other branches and while other builds ran, so
+  their milliseconds do not compare with the rows above them: that one frame was 3 to 8 ms longer
+  than the first frame before, and how much of that is the bar, the merge or the machine was not
+  separated. The count of frames does not depend on any of them.
 - **Every line costs about a millisecond of a frame while the graph moves**: a walk of 120 frames
   that zooms and pans at 2560x1392 has a median frame of 8 to 10 ms with all 511 lines and 7 to 9 ms
   without, and a longest frame of 31 to 40 ms against 27 to 35 ms, three runs each. With the
@@ -149,6 +168,10 @@ What the numbers say:
   worker builds for the fitted view. Seen red with that taken out.
 - `layout::tests::a_graph_rests_without_lines_only_when_asked` holds the default. Seen red with the
   rule of 150 put back.
+- `ui_tests::no_scroll_bar_animates` reads every file of `ui/`: `common/scroll.slint` has no
+  animation, no file takes the std-widgets `ScrollView`, and a file with a std-widgets `ListView`
+  hides its bar. Seen red with an animation put back on the bar.
+- `ui_tests::a_page_scrolls_by_the_wheel_and_by_a_drag_on_its_bar` holds what the bar does.
 
 **Proven here, and not.** Proven, off screen, with the release profile and the GPU renderer: the
 counts above and the times inside the program. Not proven, because it needs the window on a screen,

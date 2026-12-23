@@ -2,7 +2,7 @@
 //! the dialog sends, the way the worker does. `Bench::pump` is the worker's turn, so a test can also
 //! press keys before the answer is there.
 
-use crate::ui_tests::{apply, chord, click, press, wait, window};
+use crate::ui_tests::{apply, chord, click, focused, press, wait, window};
 use crate::worker::{Cmd, Mail};
 use crate::{AppWindow, Dialogs, EditorState};
 use hv_core::snapshot::{Snapshot, SnapshotService};
@@ -471,4 +471,27 @@ fn the_question_gives_the_keys_back_to_where_they_were() {
     assert!(!b.state().get_asking());
     b.key(Key::DownArrow);
     assert_eq!(b.steps()[1], "*2 beta");
+}
+
+#[test]
+fn tab_stays_in_the_dialog_and_passes_a_code_block_by() {
+    let mut b = Bench::new("1. Run:\n\n   ```sh\n   cargo test --workspace\n   ```\n2. two\n", 1440.0, 900.0);
+    b.key(Key::Delete);
+    let mut walk = Vec::new();
+    for _ in 0..30 {
+        press(&b.ui, Key::Tab);
+        walk.push(focused(&b.ui));
+    }
+    let way = walk.join("\n  ");
+    assert!(walk.iter().any(|w| w.contains("StepList::")) && walk.iter().any(|w| w.contains("\"Save\"")), "the walk misses the list or Save:\n  {way}");
+    assert!(!walk.iter().any(|w| w.contains("BarItem") || w.contains("Nav") || w.contains("Tab::")), "Tab left the dialog:\n  {way}");
+    b.ui.global::<EditorState>().invoke_step_undo();
+    b.pump();
+    assert_eq!(ElementHandle::find_by_accessible_label(&b.ui, "Code, sh").count(), 1);
+    let mut walk = Vec::new();
+    for _ in 0..30 {
+        press(&b.ui, Key::Tab);
+        walk.push(focused(&b.ui));
+    }
+    assert!(!walk.iter().any(|w| w.contains("CodeView::") && w.contains("Code, sh")), "a code block in a step is a stop:\n  {}", walk.join("\n  "));
 }

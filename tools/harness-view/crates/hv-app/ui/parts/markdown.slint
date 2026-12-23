@@ -100,6 +100,8 @@ component Table inherits Rectangle {
 
 export component MarkdownBlocks inherits VerticalLayout {
     in property <[MdBlock]> blocks;
+    // See CodeView.
+    in property <bool> still;
     callback link(string);
     // As in CodeView, for a drag over a code block that leaves the view.
     callback scroll-by(length);
@@ -162,6 +164,7 @@ export component MarkdownBlocks inherits VerticalLayout {
         if b.kind == 4 || b.kind == 8: CodeView {
             doc: b.code;
             numbered: false;
+            still: root.still;
             label: b.lang == "" ? @tr("Code") : @tr("Code, {}", b.lang);
             empty: @tr("An empty block.");
             scroll-by(d) => { root.scroll-by(d); }

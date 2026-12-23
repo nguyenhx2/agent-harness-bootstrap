@@ -20,7 +20,10 @@ import { EditorState, EditorChanges, EditorProblem, EditorButtons, DiffView, Ste
 component Prose inherits VerticalLayout {
     in property <[MdBlock]> blocks;
     alignment: center;
-    MarkdownBlocks { blocks: root.blocks; }
+    MarkdownBlocks {
+        blocks: root.blocks;
+        still: true;
+    }
 }
 
 // The step being typed. It is as high as its text, and the list scrolls to the caret.

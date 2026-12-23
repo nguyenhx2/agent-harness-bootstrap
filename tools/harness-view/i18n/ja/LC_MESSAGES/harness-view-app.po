@@ -284,11 +284,11 @@ msgstr "アクティビティ: オン"
 msgid "Activity on (open now)"
 msgstr "アクティビティ: オン (現在開いています)"
 
-#: crates/hv-app/ui/dialogs/steps.slint:224
+#: crates/hv-app/ui/dialogs/steps.slint:227
 msgid "Add a step"
 msgstr "ステップを追加"
 
-#: crates/hv-app/ui/dialogs/steps.slint:224
+#: crates/hv-app/ui/dialogs/steps.slint:227
 msgid "Add a step to {}"
 msgstr "{}にステップを追加"
 
@@ -308,7 +308,7 @@ msgstr "ここで追加または変更"
 msgid "Added to this harness: {}"
 msgstr "このハーネスに追加済み: {}"
 
-#: crates/hv-app/ui/parts/code.slint:250
+#: crates/hv-app/ui/parts/code.slint:253
 msgid "Added: "
 msgstr "追加: "
 
@@ -440,7 +440,7 @@ msgstr "このフォルダーの編集内容は保存されていません。タ
 msgid "An edit in {} is not saved. Save it or discard it, then close the window."
 msgstr "{} に保存されていない編集があります。保存または破棄してから、ウィンドウを閉じてください。"
 
-#: crates/hv-app/ui/parts/markdown.slint:166
+#: crates/hv-app/ui/parts/markdown.slint:169
 msgid "An empty block."
 msgstr "空のブロックです。"
 
@@ -484,7 +484,7 @@ msgstr "別の変更が実行中か、回答を待っています。"
 msgid "Another operation is still running on this folder."
 msgstr "このフォルダーでは別の操作がまだ実行中です。"
 
-#: crates/hv-app/ui/dialogs/steps.slint:564
+#: crates/hv-app/ui/dialogs/steps.slint:567
 msgid "Another program wrote it. The changes shown are against the new file: keep your steps and save over it, or load it and give up yours."
 msgstr "別のプログラムが書き換えました。表示中の差分は新しいファイルに対するものです。自分のステップを残して上書き保存するか、新しいファイルを読み込んで自分の変更を破棄してください。"
 
@@ -1004,7 +1004,7 @@ msgstr "{} を閉じますか?"
 msgid "Closes a sub-agent (and open descendants) that is no longer needed."
 msgstr "不要になったサブエージェントを、その配下も含めて閉じる。"
 
-#: crates/hv-app/ui/parts/markdown.slint:165
+#: crates/hv-app/ui/parts/markdown.slint:168
 msgid "Code"
 msgstr "コード"
 
@@ -1012,7 +1012,7 @@ msgstr "コード"
 msgid "Code graph"
 msgstr "コードグラフ"
 
-#: crates/hv-app/ui/parts/markdown.slint:165
+#: crates/hv-app/ui/parts/markdown.slint:168
 msgid "Code, {}"
 msgstr "コード、{}"
 
@@ -1056,7 +1056,7 @@ msgstr "コマンド"
 msgid "Commands"
 msgstr "コマンド"
 
-#: crates/hv-app/ui/parts/markdown.slint:209
+#: crates/hv-app/ui/parts/markdown.slint:212
 msgid "Comment: {}"
 msgstr "コメント: {}"
 
@@ -1446,7 +1446,7 @@ msgstr "ノードをドラッグ"
 msgid "Drag the background"
 msgstr "背景をドラッグ"
 
-#: crates/hv-app/ui/dialogs/steps.slint:160
+#: crates/hv-app/ui/dialogs/steps.slint:163
 msgid "Drag to move the step"
 msgstr "ドラッグしてステップを移動"
 
@@ -1562,11 +1562,11 @@ msgstr "暴言が続いた場合、またはあなたが求めて確認した場
 msgid "Enter"
 msgstr "Enter"
 
-#: crates/hv-app/ui/dialogs/steps.slint:600
+#: crates/hv-app/ui/dialogs/steps.slint:603
 msgid "Enter edits the chosen step. Drag a step by its dots to move it."
 msgstr "Enter で選択中のステップを編集。点をドラッグすると移動。"
 
-#: crates/hv-app/ui/dialogs/steps.slint:599
+#: crates/hv-app/ui/dialogs/steps.slint:602
 msgid "Enter: next step. Shift+Enter: new line. Esc: done."
 msgstr "Enter: 次のステップ。Shift+Enter: 改行。Esc: 完了。"
 
@@ -2270,7 +2270,7 @@ msgstr "編集を続ける"
 msgid "Keep it"
 msgstr "残す"
 
-#: crates/hv-app/ui/dialogs/steps.slint:576
+#: crates/hv-app/ui/dialogs/steps.slint:579
 msgid "Keep my steps"
 msgstr "自分のステップを残す"
 
@@ -2434,7 +2434,7 @@ msgstr "管理中のタスクを一覧にする。"
 msgid "Live"
 msgstr "実行中"
 
-#: crates/hv-app/ui/dialogs/steps.slint:572
+#: crates/hv-app/ui/dialogs/steps.slint:575
 msgid "Load the new file"
 msgstr "新しいファイルを読み込む"
 
@@ -2542,11 +2542,11 @@ msgstr "メニュー"
 msgid "Menu ({})"
 msgstr "メニュー ({})"
 
-#: crates/hv-app/ui/dialogs/steps.slint:290
+#: crates/hv-app/ui/dialogs/steps.slint:293
 msgid "Menu of step {}"
 msgstr "ステップ {} のメニュー"
 
-#: crates/hv-app/ui/dialogs/steps.slint:290
+#: crates/hv-app/ui/dialogs/steps.slint:293
 msgid "Menu of the step"
 msgstr "ステップのメニュー"
 
@@ -3119,7 +3119,7 @@ msgstr "無効"
 msgid "Occurrences"
 msgstr "件数"
 
-#: crates/hv-app/ui/dialogs/steps.slint:280
+#: crates/hv-app/ui/dialogs/steps.slint:283
 msgid "Off"
 msgstr "オフ"
 
@@ -3683,7 +3683,7 @@ msgstr "{} を削除しますか?"
 msgid "Remove..."
 msgstr "削除..."
 
-#: crates/hv-app/ui/parts/code.slint:250
+#: crates/hv-app/ui/parts/code.slint:253
 msgid "Removed: "
 msgstr "削除: "
 
@@ -4343,7 +4343,7 @@ msgstr "ステータス バー"
 msgid "Stays"
 msgstr "残します"
 
-#: crates/hv-app/ui/dialogs/steps.slint:225
+#: crates/hv-app/ui/dialogs/steps.slint:228
 msgid "Step that is off: {}"
 msgstr "オフのステップ: {}"
 
@@ -4351,11 +4351,11 @@ msgstr "オフのステップ: {}"
 msgid "Step {} of 3: {}"
 msgstr "ステップ {}/3: {}"
 
-#: crates/hv-app/ui/dialogs/steps.slint:225
+#: crates/hv-app/ui/dialogs/steps.slint:228
 msgid "Step {}: {}"
 msgstr "ステップ {}: {}"
 
-#: crates/hv-app/ui/dialogs/steps.slint:405
+#: crates/hv-app/ui/dialogs/steps.slint:408
 msgid "Steps"
 msgstr "ステップ"
 
@@ -4403,11 +4403,11 @@ msgstr "直線と直角の曲がりで結ぶ"
 msgid "Succeeded"
 msgstr "成功"
 
-#: crates/hv-app/ui/dialogs/steps.slint:66
+#: crates/hv-app/ui/dialogs/steps.slint:69
 msgid "Suggested: {}"
 msgstr "候補: {}"
 
-#: crates/hv-app/ui/dialogs/steps.slint:516
+#: crates/hv-app/ui/dialogs/steps.slint:519
 msgid "Suggestions"
 msgstr "候補"
 
@@ -4467,15 +4467,15 @@ msgstr "タスク"
 msgid "Text"
 msgstr "本文"
 
-#: crates/hv-app/ui/dialogs/steps.slint:64
+#: crates/hv-app/ui/dialogs/steps.slint:67
 msgid "Text of step {}"
 msgstr "ステップ {} の文面"
 
-#: crates/hv-app/ui/parts/code.slint:152
+#: crates/hv-app/ui/parts/code.slint:155
 msgid "Text of the file"
 msgstr "ファイルの本文"
 
-#: crates/hv-app/ui/dialogs/steps.slint:64
+#: crates/hv-app/ui/dialogs/steps.slint:67
 msgid "Text of the step"
 msgstr "ステップの文面"
 
@@ -4587,7 +4587,7 @@ msgstr "変更を加える前に、ダウンロードを署名付きのリリー
 msgid "The extra commands of the copy in the skills folder are not loaded: the plugin {} has the same name."
 msgstr "スキルフォルダーのコピーの追加コマンドは、プラグイン {} と名前が同じため読み込まれません。"
 
-#: crates/hv-app/ui/dialogs/steps.slint:563
+#: crates/hv-app/ui/dialogs/steps.slint:566
 msgid "The file changed on disk"
 msgstr "ディスク上のファイルが変わりました"
 
@@ -5079,11 +5079,11 @@ msgstr "{1} で {0} を使用しています。そこから読み込むツール
 msgid "This build has no release key, so it cannot verify an update."
 msgstr "このビルドにはリリース鍵がないため、更新を検証できません。"
 
-#: crates/hv-app/ui/dialogs/steps.slint:440
+#: crates/hv-app/ui/dialogs/steps.slint:443
 msgid "This command has no numbered steps to edit."
 msgstr "このコマンドには、編集できる番号付きのステップがありません。"
 
-#: crates/hv-app/ui/dialogs/steps.slint:440
+#: crates/hv-app/ui/dialogs/steps.slint:443
 msgid "This command has no numbered steps to edit:"
 msgstr "このコマンドには、編集できる番号付きのステップがありません:"
 
@@ -5103,7 +5103,7 @@ msgstr "このコピーはリンクかプラグインの一部なので、Harnes
 msgid "This file holds the table that sends work to a tier"
 msgstr "作業を階層に割り振る表が、このファイルにあります"
 
-#: crates/hv-app/ui/parts/code.slint:153
+#: crates/hv-app/ui/parts/code.slint:156
 msgid "This file is empty."
 msgstr "このファイルは空です。"
 
@@ -5549,11 +5549,11 @@ msgstr "サブエージェントが最終状態になるか、メッセージが
 msgid "Web"
 msgstr "Web"
 
-#: crates/hv-app/ui/dialogs/steps.slint:622
+#: crates/hv-app/ui/dialogs/steps.slint:625
 msgid "What a save changes"
 msgstr "保存で変わる内容"
 
-#: crates/hv-app/ui/dialogs/steps.slint:623
+#: crates/hv-app/ui/dialogs/steps.slint:626
 msgid "What a save changes: +{} -{}"
 msgstr "保存で変わる内容: +{} -{}"
 

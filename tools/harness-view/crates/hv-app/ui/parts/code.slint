@@ -149,6 +149,9 @@ export component CodeView inherits Rectangle {
     in property <bool> numbered: true;
     // Always broken to its width, whatever is chosen: a diff.
     in property <bool> always-wrap;
+    // Only shown, inside something that has the pointer and the keys itself (a step of the step
+    // editor): whole at any width, no selection and no stop of the Tab key.
+    in property <bool> still;
     in property <string> label: @tr("Text of the file");
     in property <string> empty: @tr("This file is empty.");
     // The part of the window it can be seen in, for a drag that leaves it.
@@ -160,7 +163,7 @@ export component CodeView inherits Rectangle {
     out property <int> total: root.size.rows;
     property <int> digits: Code.digits(root.doc);
     property <bool> is-diff: root.digits < 0;
-    property <bool> wraps: Code.wrap || root.always-wrap;
+    property <bool> wraps: Code.wrap || root.always-wrap || root.still;
     property <length> pad: Theme.space-2;
     property <length> row-h: Theme.code-row;
     property <length> gutter: root.is-diff ? 2 * Code.advance
@@ -283,7 +286,7 @@ export component CodeView inherits Rectangle {
     }
 
     touch := TouchArea {
-        enabled: root.size.rows > 0;
+        enabled: root.size.rows > 0 && !root.still;
         mouse-cursor: self.mouse-x < root.text-x ? default : text;
         pointer-event(e) => {
             if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
@@ -332,6 +335,7 @@ export component CodeView inherits Rectangle {
     }
 
     keys := FocusScope {
+        enabled: !root.still;
         focus-on-click: false;
         key-pressed(e) => {
             if (e.modifiers.control && (e.text == "a" || e.text == "A")) {

@@ -282,11 +282,11 @@ msgstr ""
 msgid "Activity on (open now)"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:224
+#: crates/hv-app/ui/dialogs/steps.slint:227
 msgid "Add a step"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:224
+#: crates/hv-app/ui/dialogs/steps.slint:227
 msgid "Add a step to {}"
 msgstr ""
 
@@ -306,7 +306,7 @@ msgstr ""
 msgid "Added to this harness: {}"
 msgstr ""
 
-#: crates/hv-app/ui/parts/code.slint:250
+#: crates/hv-app/ui/parts/code.slint:253
 msgid "Added: "
 msgstr ""
 
@@ -438,7 +438,7 @@ msgstr ""
 msgid "An edit in {} is not saved. Save it or discard it, then close the window."
 msgstr ""
 
-#: crates/hv-app/ui/parts/markdown.slint:166
+#: crates/hv-app/ui/parts/markdown.slint:169
 msgid "An empty block."
 msgstr ""
 
@@ -482,7 +482,7 @@ msgstr ""
 msgid "Another operation is still running on this folder."
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:564
+#: crates/hv-app/ui/dialogs/steps.slint:567
 msgid "Another program wrote it. The changes shown are against the new file: keep your steps and save over it, or load it and give up yours."
 msgstr ""
 
@@ -1002,7 +1002,7 @@ msgstr ""
 msgid "Closes a sub-agent (and open descendants) that is no longer needed."
 msgstr ""
 
-#: crates/hv-app/ui/parts/markdown.slint:165
+#: crates/hv-app/ui/parts/markdown.slint:168
 msgid "Code"
 msgstr ""
 
@@ -1010,7 +1010,7 @@ msgstr ""
 msgid "Code graph"
 msgstr ""
 
-#: crates/hv-app/ui/parts/markdown.slint:165
+#: crates/hv-app/ui/parts/markdown.slint:168
 msgid "Code, {}"
 msgstr ""
 
@@ -1054,7 +1054,7 @@ msgstr ""
 msgid "Commands"
 msgstr ""
 
-#: crates/hv-app/ui/parts/markdown.slint:209
+#: crates/hv-app/ui/parts/markdown.slint:212
 msgid "Comment: {}"
 msgstr ""
 
@@ -1444,7 +1444,7 @@ msgstr ""
 msgid "Drag the background"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:160
+#: crates/hv-app/ui/dialogs/steps.slint:163
 msgid "Drag to move the step"
 msgstr ""
 
@@ -1560,11 +1560,11 @@ msgstr ""
 msgid "Enter"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:600
+#: crates/hv-app/ui/dialogs/steps.slint:603
 msgid "Enter edits the chosen step. Drag a step by its dots to move it."
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:599
+#: crates/hv-app/ui/dialogs/steps.slint:602
 msgid "Enter: next step. Shift+Enter: new line. Esc: done."
 msgstr ""
 
@@ -2268,7 +2268,7 @@ msgstr ""
 msgid "Keep it"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:576
+#: crates/hv-app/ui/dialogs/steps.slint:579
 msgid "Keep my steps"
 msgstr ""
 
@@ -2432,7 +2432,7 @@ msgstr ""
 msgid "Live"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:572
+#: crates/hv-app/ui/dialogs/steps.slint:575
 msgid "Load the new file"
 msgstr ""
 
@@ -2540,11 +2540,11 @@ msgstr ""
 msgid "Menu ({})"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:290
+#: crates/hv-app/ui/dialogs/steps.slint:293
 msgid "Menu of step {}"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:290
+#: crates/hv-app/ui/dialogs/steps.slint:293
 msgid "Menu of the step"
 msgstr ""
 
@@ -3117,7 +3117,7 @@ msgstr ""
 msgid "Occurrences"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:280
+#: crates/hv-app/ui/dialogs/steps.slint:283
 msgid "Off"
 msgstr ""
 
@@ -3681,7 +3681,7 @@ msgstr ""
 msgid "Remove..."
 msgstr ""
 
-#: crates/hv-app/ui/parts/code.slint:250
+#: crates/hv-app/ui/parts/code.slint:253
 msgid "Removed: "
 msgstr ""
 
@@ -4341,7 +4341,7 @@ msgstr ""
 msgid "Stays"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:225
+#: crates/hv-app/ui/dialogs/steps.slint:228
 msgid "Step that is off: {}"
 msgstr ""
 
@@ -4349,11 +4349,11 @@ msgstr ""
 msgid "Step {} of 3: {}"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:225
+#: crates/hv-app/ui/dialogs/steps.slint:228
 msgid "Step {}: {}"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:405
+#: crates/hv-app/ui/dialogs/steps.slint:408
 msgid "Steps"
 msgstr ""
 
@@ -4401,11 +4401,11 @@ msgstr ""
 msgid "Succeeded"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:66
+#: crates/hv-app/ui/dialogs/steps.slint:69
 msgid "Suggested: {}"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:516
+#: crates/hv-app/ui/dialogs/steps.slint:519
 msgid "Suggestions"
 msgstr ""
 
@@ -4465,15 +4465,15 @@ msgstr ""
 msgid "Text"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:64
+#: crates/hv-app/ui/dialogs/steps.slint:67
 msgid "Text of step {}"
 msgstr ""
 
-#: crates/hv-app/ui/parts/code.slint:152
+#: crates/hv-app/ui/parts/code.slint:155
 msgid "Text of the file"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:64
+#: crates/hv-app/ui/dialogs/steps.slint:67
 msgid "Text of the step"
 msgstr ""
 
@@ -4585,7 +4585,7 @@ msgstr ""
 msgid "The extra commands of the copy in the skills folder are not loaded: the plugin {} has the same name."
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:563
+#: crates/hv-app/ui/dialogs/steps.slint:566
 msgid "The file changed on disk"
 msgstr ""
 
@@ -5077,11 +5077,11 @@ msgstr ""
 msgid "This build has no release key, so it cannot verify an update."
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:440
+#: crates/hv-app/ui/dialogs/steps.slint:443
 msgid "This command has no numbered steps to edit."
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:440
+#: crates/hv-app/ui/dialogs/steps.slint:443
 msgid "This command has no numbered steps to edit:"
 msgstr ""
 
@@ -5101,7 +5101,7 @@ msgstr ""
 msgid "This file holds the table that sends work to a tier"
 msgstr ""
 
-#: crates/hv-app/ui/parts/code.slint:153
+#: crates/hv-app/ui/parts/code.slint:156
 msgid "This file is empty."
 msgstr ""
 
@@ -5547,11 +5547,11 @@ msgstr ""
 msgid "Web"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:622
+#: crates/hv-app/ui/dialogs/steps.slint:625
 msgid "What a save changes"
 msgstr ""
 
-#: crates/hv-app/ui/dialogs/steps.slint:623
+#: crates/hv-app/ui/dialogs/steps.slint:626
 msgid "What a save changes: +{} -{}"
 msgstr ""
 
