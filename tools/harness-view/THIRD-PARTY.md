@@ -79,6 +79,51 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Preview themes - MIT
+
+The colours of previewed files (`crates/hv-core/src/themes.rs`) are taken from these published
+themes. Only colour values and type styles were taken, no code.
+
+| Theme | From | Commit |
+|---|---|---|
+| Light+, Dark+, Monokai, Solarized Light, Solarized Dark | [microsoft/vscode](https://github.com/microsoft/vscode) | f93fdeb454a0f0fafe5f310408cec48dd3b6f58a |
+| Monokai and Solarized, where VS Code has them from | [Colorsublime-Themes](https://github.com/Colorsublime/Colorsublime-Themes) | c10fdd8b144486b7a4f3cb4e2251c66df222a825 |
+| Solarized, the palette | [altercation/solarized](https://github.com/altercation/solarized) | 62f656a02f93c5190a8753159e34b385588d5ff3 |
+| GitHub Light, GitHub Dark | [primer/github-vscode-theme](https://github.com/primer/github-vscode-theme) | 1e960fb071d57598692ffa72dad62edceb18b229 |
+| Dracula | [dracula/visual-studio-code](https://github.com/dracula/visual-studio-code) | b50e62e320906d5f57a8bf05fd6ddf23b890d6dd |
+| Nord | [nordtheme/visual-studio-code](https://github.com/nordtheme/visual-studio-code) | 8ead09822c02d0d49d0f764104505e5a34d3689f |
+| One Dark | [Binaryify/OneDark-Pro](https://github.com/Binaryify/OneDark-Pro) | c2f18e25bd971c25dbbdb15df153d5fefd62b5cf |
+
+```text
+MIT License
+
+Copyright (c) 2015 - present Microsoft Corporation
+Copyright (c) 2015 Colorsublime.com
+Copyright (c) 2011 Ethan Schoonover
+Copyright (c) 2020 Primer
+Copyright (c) 2016 Dracula Theme
+Copyright (c) 2016-present Sven Greb
+Copyright (c) 2013-2022 Binaryify
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## Tool logos - CC0-1.0 and public domain
 
 The logos of the AI tools (`crates/hv-app/ui/logos/`) are unchanged copies from

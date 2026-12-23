@@ -117,6 +117,7 @@ window: {x, y, w, h, maximized}         last_page: string
 open_tabs: [{root: path, page: string}]  active_tab: index
 update:  {enabled: bool, skipped: version, remind_after: unix seconds}
 skills:  {auto_update: bool}
+preview_light, preview_dark: theme id   preview_numbers, preview_wrap: bool   (ADR 0017)
 repos:   { <root id>: {path, activity: bool, activity_text: bool, hidden_kinds: [string],
                        arrangement: "flow" | "force"} }
 ```
@@ -164,6 +165,7 @@ crates/hv-app/
     dev.rs                     HV_DEV_* handling, snapshot to PNG (debug builds only)
     gallery.rs                 the gallery of the shared controls and its layout tests (debug builds only)
     convert.rs                 view-model values to Slint values (colours by kind, icons, StyledText)
+    code.rs, statusbar.rs      previewed text in the colours of a theme; the status bar (ADR 0017)
     actions.rs                 what each action of `view::actions` does, once (ADR 0014)
     pages/{mod,harness,detail,editors,assess,plan,maps,activity,operations,skills,about}.rs
     pages/settings/{mod,general,updates,activity,skills}.rs
@@ -173,11 +175,12 @@ crates/hv-app/
     dev.slint, gallery.slint   what a debug build compiles instead: the window and the gallery
     tabs.slint                 the strip of open folders, and the bar that replaces it under 640 px
     nav.slint                  every page once, as a pane and as a menu (ADR 0014)
+    statusbar.slint            the bar at the lower edge of every page (ADR 0017)
     common/theme.slint         Theme, Motion, InputMode
     common/{icon,button,chip,nav,infobar,toast,combo,table,field,card,dialog,tip,splitter,page,menu}.slint
     globals.slint              Nav, Repo, Selection, Dialogs, Toasts, UpdateNews
     graph/{canvas,node,legend}.slint
-    parts/{detail,markdown,linetree}.slint
+    parts/{detail,markdown,frontmatter,code,themepicker}.slint
     pages/{harness,assess,plan,maps,activity,operations,skills,about,settings}.slint
     settings/{general,updates,activity,skills}.slint
     activity/{timeline,badges}.slint
