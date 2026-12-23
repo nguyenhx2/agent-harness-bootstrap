@@ -191,14 +191,28 @@ What the numbers say:
 - `ui_tests::the_graph_on_screen_is_that_of_the_view_on_screen_after_any_order_of_changes` runs a
   real worker on a fixture grown wider and taller than the window, and goes through every order of
   three of six changes (a selection, the detail panel, the window's size, a move, a zoom, another
-  arrangement), one order in three with a rest after each change and the others without. After each
-  order the window must come to rest with no question open, and the worker is asked beside the
-  window for exactly the view on screen: every node of its answer that reaches into the canvas must
-  be drawn. Then the same on Maps, and in two folders in two tabs. Seen red with both halves of the
-  correction taken out (the picture was for the left end, the canvas 459 units to the right), and
-  with the question kept after its answer. With only the selection left out of the fitted view it
-  stays green, because the canvas then asks a second time; that half is held by
+  arrangement), with the worker at three speeds: the window at rest after each change; the worker
+  slow, so that its answers come when all three changes are made and a change of size is not waited
+  for; and those late pictures handed over the newest first. After each order the window must come
+  to rest with no question open, and the worker is asked beside the window for exactly the view on
+  screen: its answer must be made for that view, and every node of it that reaches into the canvas
+  must be drawn, at the place this arrangement gives it. Then the same on Maps, and in two folders
+  in two tabs. Seen red with both halves of the correction taken out (the picture was for the left
+  end, the canvas 459 units to the right), and with the question kept after its answer. With only
+  the selection left out of the fitted view it stays green, because the canvas then asks a second
+  time; that half is held by
   `view::harness::tests::a_fitted_picture_is_built_where_the_selection_is`, seen red.
+
+  "At rest" is a stated condition and no length of time. The worker takes its mail in order and
+  answers in order, so the test sends it a question that changes nothing (the menu of the canvas)
+  and reads until that answer: everything sent before is answered by then. The window is at rest
+  after a round in which no picture came and no question is open. The first version waited three
+  quiet rounds of a few milliseconds instead, and on a slow CI machine called the window at rest
+  before the worker had answered a change of arrangement: its own question then got the picture of
+  that change, made for the fitted view, and the test failed with "the worker made the picture for
+  another view than the one on screen". Declaring rest before the worker's answer gives that same
+  failure in the first order, every time; the app was right, and is also right with the slow and
+  the out-of-order worker above.
 - `ui_tests::the_lines_of_the_graph_carry_no_animation_of_their_own` reads `canvas.slint`: the
   testing backend does not say that an animation runs, so the source is what is held. Seen red with
   the animation put back on the lines.
