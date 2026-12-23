@@ -56,7 +56,7 @@
 
   <rect x="594" y="112" width="288" height="66" rx="10" fill="#17203A" stroke="#3FA9A0" stroke-width="1.6"/>
   <text x="608" y="136" font-size="12.5" font-weight="700" fill="#E8EEF9">ロースター</text>
-  <text x="608" y="156" font-size="10.5" fill="#93A4C0">18席のうち1〜17席</text>
+  <text x="608" y="156" font-size="10.5" fill="#93A4C0">エージェント 18体のうち1〜17体</text>
   <text x="608" y="171" font-size="10.5" fill="#93A4C0">コード開発の既定は reviewer のみ</text>
 
   <rect x="594" y="188" width="288" height="66" rx="10" fill="#17203A" stroke="#3FA9A0" stroke-width="1.6"/>
@@ -101,7 +101,7 @@
   <text x="62" y="606" font-size="11" font-weight="700" fill="#E5575B">その結果</text>
   <g font-size="11" fill="#93A4C0">
     <text x="62" y="628">毎セッション、その全部にコンテキスト代を払う</text>
-    <text x="62" y="648">誰も呼ばない席と、どのパスにも一致しないルール</text>
+    <text x="62" y="648">誰も呼ばないエージェントと、どのパスにも一致しないルール</text>
     <text x="62" y="668">どこでも正しいが、ここでは役に立たない助言</text>
     <text x="62" y="688">何が要で何が飾りかを見分ける手段がない</text>
   </g>
@@ -131,6 +131,6 @@
   </g>
   <text x="686" y="718" font-size="11.5" font-style="italic" fill="#3FA9A0">最適化の対象は「適合」である。</text>
 
-  <text x="650" y="786" font-size="13" font-weight="700" fill="#E8EEF9" text-anchor="middle">誰も呼ばない席は、能力ではなくコストである。</text>
+  <text x="650" y="786" font-size="13" font-weight="700" fill="#E8EEF9" text-anchor="middle">誰も呼ばないエージェントは、能力ではなくコストである。</text>
   <text x="650" y="808" font-size="10.5" fill="#7C8AA6" text-anchor="middle">誰も使うよう言われていないスキルも、リポジトリのどのファイルにも一致しないルールも、同じことである。</text>
 </svg>

@@ -3,16 +3,16 @@
 [English](TUNING.md) · **日本語**
 
 `harness-bootstrap` は導入時に出発点となる姿勢を決めます。実際のプロジェクトはそこからずれていきます。デプロイの
-コマンドが信頼を得る、席がツールを必要とする、フックが正しい作業を止める、スキルが新しい資産を配布する、
+コマンドが信頼を得る、エージェントがツールを必要とする、フックが正しい作業を止める、スキルが新しい資産を配布する、
 モジュールマップが古くなる。以下のコマンドがそのずれを扱います。
 
-- **変えるのはデータで、フックのロジックではありません。** リスト、上限、席のフロントマター、`vars.json`、無効化の
+- **変えるのはデータで、フックのロジックではありません。** リスト、上限、エージェントのフロントマター、`vars.json`、無効化の
   台帳です。`.sh`/`.ps1` のフックを書き換えるのは調整ではなく、レビューを通す通常のコード変更です。
 - **デリバリーのコマンドは別の系統です。** `/new-task`、`/implement-fr`、`/test`、`/review-changes`、`/deploy`
   などは製品を作るもので、ハーネスを作るものではありません。説明は
   [`docs/FLOWS.ja.md` のセクション 7](FLOWS.ja.md#7-デリバリーコマンドをコマンドごとに) にあります。
 - **目安:** ダイヤル 1 つなら `/harness-tune` か `/agent-permissions`、統制 1 つのオン/オフは `/harness-toggle`、
-  構造の変更 (席、フラグ、新しい資産、範囲の見直し) は `/harness-update` です。
+  構造の変更 (エージェント、フラグ、新しい資産、範囲の見直し) は `/harness-update` です。
 
 ## コマンド一覧
 
@@ -26,18 +26,18 @@
 | [`/code-graph`](#code-graph) | モジュールマップがほしい、`code-graph.py --check` が失敗した、タスクがモジュールの境界をまたぐ | コミットされたモジュールマップ |
 | [`/docs-graph`](#docs-graph) | 仕様を編集したあと、孤立した ID や参照切れを探す | `.claude/state/docs-graph.json` のみ |
 | [`/harness-tune`](#harness-tune) | 実行記録に摩擦がある: ガードの誤検知、何も見つけないゲート、上限到達、デプロイの信頼の変化 | 最大 4 つのダイヤル。それぞれをチェックで証明 |
-| [`/harness-toggle`](#harness-toggle) | ルール、コマンド、フック、席の 1 つがこのリポジトリに合わず、戻せる形でオフにしたい | `.claude/disabled.json` と移動したファイル |
-| [`/agent-permissions`](#agent-permissions) | 席にツールが 1 つ足りない、または 1 つ多すぎる | 1 つの席の 1 つのツール |
-| [`/skill-wire`](#skill-wire) | 導入済みか作ったばかりのスキルを、ある席に事前読み込みさせたい | 1 つの席の `skills:` に名前 1 つ |
+| [`/harness-toggle`](#harness-toggle) | ルール、コマンド、フック、エージェントの 1 つがこのリポジトリに合わず、戻せる形でオフにしたい | `.claude/disabled.json` と移動したファイル |
+| [`/agent-permissions`](#agent-permissions) | エージェントにツールが 1 つ足りない、または 1 つ多すぎる | 1 つのエージェントの 1 つのツール |
+| [`/skill-wire`](#skill-wire) | 導入済みか作ったばかりのスキルを、あるエージェントに事前読み込みさせたい | 1 つのエージェントの `skills:` に名前 1 つ |
 | [`/new-skill`](#new-skill) | 同じワークフローを何度も説明し直していて、公開スキルに合うものがない | `.claude/skills/` の新しいスキル |
-| [`/harness-update`](#harness-update) | スキルの新バージョン、新しいモジュール、フラグの変更、席の追加や廃止 | 再スキャフォールド。編集済みのファイルは `CONFLICT` |
+| [`/harness-update`](#harness-update) | スキルの新バージョン、新しいモジュール、フラグの変更、エージェントの追加や廃止 | 再スキャフォールド。編集済みのファイルは `CONFLICT` |
 | [`/spec-ingest`](#spec-ingest) | 新しい情報源 (メモ、文字起こし、見つかった文書) を仕様に取り込む | 仕様のセクションとその波及先 |
 | [`/spec-retract`](#spec-retract) | 仕様の元になった情報源が誤り、または古いと分かった | ID を取り下げるか `OI-nn` に変える |
 | [`/gates`](#gates) (フラグ `ci`) | CI のゲートを手元で走らせる、または各ゲートがまだ失敗できるか確かめる | なし (その後 `.claude/gates.json` を編集する場合を除く) |
 
 プラグインとして導入すると、`harness-bootstrap` は `/new-skill` 以外の 8 つのハーネス用コマンドを
 `/harness-bootstrap:<command>` としても提供します。このコピーにはプロジェクト固有の値がないため、提案の前に
-デプロイのコマンド、リセットのコマンド、席を `.claude/` から読み取ります。
+デプロイのコマンド、リセットのコマンド、エージェントを `.claude/` から読み取ります。
 
 ## 状況から選ぶ
 
@@ -49,10 +49,10 @@
 ```mermaid
 flowchart LR
     S2["ゲートが何も見つけない"]
-    S3["席が maxTurns に達する"]
+    S3["エージェントが maxTurns に達する"]
     S1["フックが誤って止める"]
     S5["無効化したものが戻った"]
-    S4["席にツールが足りない"]
+    S4["エージェントにツールが足りない"]
     S6["タスクの状態が古い"]
     S7["境界マップが古い"]
     S8["タスクのない FR がある"]
@@ -96,12 +96,12 @@ flowchart LR
 flowchart LR
     W1["スキルの新バージョン"]
     W2["コードに新モジュール"]
-    W3["席の追加や廃止"]
+    W3["エージェントの追加や廃止"]
     W4["導入時のフラグを変更"]
     W5["デプロイを任せたい"]
     W8["仕様の新しい情報源"]
     W9["仕様の情報源が誤り"]
-    W6["席にスキルが必要"]
+    W6["エージェントにスキルが必要"]
     W7["同じ作業が繰り返す"]
 
     UPD["/harness-update"]
@@ -230,7 +230,7 @@ docs-graph: 42 docs, 118 IDs, 96 edges, 3 orphan(s) -> .claude/state/docs-graph.
 1 回たどり、順位を付けた提案を最大 4 つ、質問は 1 回、選ばれた変更を適用してそれぞれを証明します。証拠
 (欠けている情報源はレポートの 1 行になり、止まる理由にはなりません):
 
-- **実行のアーカイブ** (`.claude/state/history/`) - 使われない席、`maxTurns` で打ち切られた実行、1 つの席への偏り。
+- **実行のアーカイブ** (`.claude/state/history/`) - 使われないエージェント、`maxTurns` で打ち切られた実行、1 つのエージェントへの偏り。
 - **ブロックと拒否** - 正しい作業に反応するガード、手作業で迂回された deny の項目。
 - **リトライと試行の上限** - 上限が捕まえたループ。
 - **検証** - `verify-plan.py` のログの行: 毎回走って何も見つけないゲート、スキップされたあとで壊れた変更。
@@ -244,8 +244,8 @@ docs-graph: 42 docs, 118 IDs, 96 edges, 3 orphan(s) -> .claude/state/docs-graph.
 | デプロイの権限 | デプロイのコマンドを `permissions.deny` (人間のみ)、`ask`、または本番以外の変種を `allow` に |
 | 破壊的なコマンド | リセット、強制プッシュ、`rm -rf`、スタック固有のものの deny 項目 |
 | 起動の許可リスト | `.claude/hooks/spawn-allowlist` |
-| 上限 | 席ごとの `maxTurns`、`task-tracking.md` の試行上限 |
-| モデルと effort | 席の `effort:`、または `model-tiers.md` の段階、そのあと席の `model:` |
+| 上限 | エージェントごとの `maxTurns`、`task-tracking.md` の試行上限 |
+| モデルと effort | エージェントの `effort:`、または `model-tiers.md` の段階、そのあとエージェントの `model:` |
 | レビューのゲート | `verify-plan.py` が `.claude/verify-map.json` から読む起動条件 |
 | 履歴の詳しさ | `.claude/state/history-level` |
 | GitHub Projects との同期 (頼まれたときのみ) | `vars.json` の `gh_sync` 系フラグ。そのあと再スキャフォールドか prune |
@@ -266,7 +266,7 @@ Proposed: agent-with-approval (fly deploy moves from permissions.deny to permiss
 +  "ask":  ["Bash(fly deploy*)", ...]
 ```
 
-**変更ごとに証明します。** 権限の項目は JSON として読み、止めるべきペイロードを 1 つそのフックに通します。席、
+**変更ごとに証明します。** 権限の項目は JSON として読み、止めるべきペイロードを 1 つそのフックに通します。エージェント、
 上限、モデル、effort の編集は `harness-check.py`、ゲートの変更は `verify-plan.py --files` を通します。失敗した
 チェックはその変更だけを戻します。最後に `harness-check.py` (終了コード 0 が必須) を実行し、変更ごとに
 `tool-changelog.md` に 1 件記録します。
@@ -293,7 +293,7 @@ Proposed: agent-with-approval (fly deploy moves from permissions.deny to permiss
 
 ### `/harness-toggle`
 
-**何をするか。** ルール、コマンド、フック、エージェントの席を 1 つ、戻せる形でオフまたはオンにします。変更を
+**何をするか。** ルール、コマンド、フック、エージェントを 1 つ、戻せる形でオフまたはオンにします。変更を
 加えるのは `python .claude/scripts/harness-toggle.py` だけです。ファイルを `.claude/disabled/` に移し、
 `settings.json` の登録を外す (または戻す)、変更を `.claude/disabled.json` に記録します。
 Harness View はその項目を灰色で表示します。
@@ -310,16 +310,16 @@ disabled hook/protect-adr (1 registration(s) removed)
 
 | 段階 | 対象 | 無効にするには |
 |---|---|---|
-| HARD | フック `protect-secrets`、`guard-agent-spawn`、`protect-harness`。ルール `security-privacy`、`agent-guardrails`。コマンド `/review-changes`、`/spec-lock`。席 `orchestrator`、`code-reviewer`、`security-reviewer`、`reviewer`、`checker`、`spec-guardian` | `--confirm "disable <name>"` にその語句そのものが、ユーザー自身の言葉として入っていなければ終了コード 2 |
-| SOFT | フック `guard-main-commit`、`check-commit-msg`、`protect-adr`。ルール `ai-governance`、`ci`。その他すべての席 | ユーザーが確認したあとの `--yes` |
+| HARD | フック `protect-secrets`、`guard-agent-spawn`、`protect-harness`。ルール `security-privacy`、`agent-guardrails`。コマンド `/review-changes`、`/spec-lock`。エージェント `orchestrator`、`code-reviewer`、`security-reviewer`、`reviewer`、`checker`、`spec-guardian` | `--confirm "disable <name>"` にその語句そのものが、ユーザー自身の言葉として入っていなければ終了コード 2 |
+| SOFT | フック `guard-main-commit`、`check-commit-msg`、`protect-adr`。ルール `ai-governance`、`ci`。その他すべてのエージェント | ユーザーが確認したあとの `--yes` |
 
 `.claude/disabled.json` はコミットされ、`/harness-update` と `scaffold.py` の両方が読むので、無効にした項目は
-再実行で戻りません。席を休ませるのはトグルで、席の追加や廃止は `/harness-update` です。
+再実行で戻りません。エージェントを休ませるのはトグルで、エージェントの追加や廃止は `/harness-update` です。
 
 ### `/agent-permissions`
 
-**何をするか。** 1 つの席の 1 つのツールを付与または剥奪します:
-`/agent-permissions <agent> grant|revoke <Tool>`。席を読み、不変条件を確かめ、差分を示し、確認を取り、適用して
+**何をするか。** 1 つのエージェントの 1 つのツールを付与または剥奪します:
+`/agent-permissions <agent> grant|revoke <Tool>`。エージェントを読み、不変条件を確かめ、差分を示し、確認を取り、適用して
 `tool-changelog.md` に記録します。剥奪には不変条件の確認は要りません。
 
 ```text
@@ -332,24 +332,24 @@ Apply? [y/N]
 
 **拒否すること (上書きの確認は出しません):**
 
-- レビューの席 (`code-reviewer`、`security-reviewer`、`reviewer`、`spec-guardian`、`checker`) への `Edit` や
+- レビューのエージェント (`code-reviewer`、`security-reviewer`、`reviewer`、`spec-guardian`、`checker`) への `Edit` や
   `Write`。指摘を自動で適用したいなら、それは開発エージェントのタスクです。
-- オーケストレーター以外の席への `Agent`。2 つ目の起動元はスキャフォルダーもビルドで失敗させます。
-- ワイルドカードの付与。席には正確なツールを並べます。
+- オーケストレーター以外のエージェントへの `Agent`。2 つ目の起動元はスキャフォルダーもビルドで失敗させます。
+- ワイルドカードの付与。エージェントには正確なツールを並べます。
 - `model:` と `effort:` は権限ではありません。ロスターのファイルと `cost-model.md` を案内します。
 
-## 拡張: 席にスキルを
+## 拡張: エージェントにスキルを
 
 ### `/skill-wire`
 
-**何をするか。** `.claude/skills/` に導入済みか `/new-skill` で作ったスキルを 1 つ、ある席の `skills:` フロント
-マターに加えます。結び付けは能力の判断なので `/agent-permissions` と同じ形を取ります。スキルと席を読み、スキルの
+**何をするか。** `.claude/skills/` に導入済みか `/new-skill` で作ったスキルを 1 つ、あるエージェントの `skills:` フロント
+マターに加えます。結び付けは能力の判断なので `/agent-permissions` と同じ形を取ります。スキルとエージェントを読み、スキルの
 全ファイルを読み直し (導入後に `npx skills update` で変わっているかもしれない)、範囲が役割に合うか確かめ、差分を
-示して記録します。事前読み込みしたスキルは起動のたびに全文がかかるので、その席がほとんどの実行で使うものだけを
+示して記録します。事前読み込みしたスキルは起動のたびに全文がかかるので、そのエージェントがほとんどの実行で使うものだけを
 結び付けます。そのあと `skill-check.py` がそのスキルを孤立と報告しないことを確かめます。
 
 **使うとき:** `npx skills add <owner/repo>@<skill>` や `/new-skill` の直後、または導入済みのスキルが持つ能力を
-ある席が何度も必要とするとき。探し方の基準は `reference/skill-discovery.md` にあります。
+あるエージェントが何度も必要とするとき。探し方の基準は `reference/skill-discovery.md` にあります。
 
 ```text
 /skill-wire pdf-processing qa-test
@@ -358,9 +358,9 @@ Scope: report parsing fits qa-test's artifact checks.
   + skills: pdf-processing
 ```
 
-**拒否すること:** `.claude/`、`settings.json`、フックの編集を指示するスキル (どの席にも結び付けない)、
-`disable-model-invocation: true` のスキル (事前読み込みできない)、レビューの席への書き込みのあるスキル、
-オーケストレーター以外の席へのスキルを導入するスキル。結び付けは名前を足すだけで、手順をエージェント本体に
+**拒否すること:** `.claude/`、`settings.json`、フックの編集を指示するスキル (どのエージェントにも結び付けない)、
+`disable-model-invocation: true` のスキル (事前読み込みできない)、レビューのエージェントへの書き込みのあるスキル、
+オーケストレーター以外のエージェントへのスキルを導入するスキル。結び付けは名前を足すだけで、手順をエージェント本体に
 写すことはしません。
 
 ### `/new-skill`
@@ -408,7 +408,7 @@ Evidence it recurs: 4 release-note rewrites in the session logs. Create it? [yes
 
 **何をするか。** ブートストラップ済みのリポジトリでスキャフォルダーを、安全に何度でも再実行します:
 
-1. 変わった部分のコードを読み直し、モジュールと席の対応を更新します。
+1. 変わった部分のコードを読み直し、モジュールとエージェントの対応を更新します。
 2. 既存の `vars.json` で再スキャフォールドします (フラグを変えるなら先に更新。2.0 より前の
    ハーネスは、その前に一度、変えずに実行)。誰も編集していない
    ファイルは新しい内容になり (`UPDATED`)、編集したファイルは `CONFLICT` になって上書きされません。見分ける
@@ -431,14 +431,14 @@ Evidence it recurs: 4 release-note rewrites in the session logs. Create it? [yes
 Suggested: a dev-agent seat scoped to src/billing/, plus its routing row in the same change.
 ```
 
-**編成。** 1 席の編成になる前に作られたハーネスは、持っている席をすべて保ちます。実行は `Roster kept` と表示し、
-どの席も変えません。そのうえでコマンドが `reviewer` 1 席への移行を提案し (`--prune team_pack`、先にドライランを
+**編成。** 1 体の編成になる前に作られたハーネスは、持っているエージェントをすべて保ちます。実行は `Roster kept` と表示し、
+どのエージェントも変えません。そのうえでコマンドが `reviewer` 1 体への移行を提案し (`--prune team_pack`、先にドライランを
 表示)、承諾がなければ何もしません。移行はすべてか無しかです。編集されたファイルや `vars.json` の行が妨げになるときは
-何も書かず、解決することをそれぞれのコマンドとともに一覧にします。あとから席を増やすには、`vars.json` に `team_pack` を
+何も書かず、解決することをそれぞれのコマンドとともに一覧にします。あとからエージェントを増やすには、`vars.json` に `team_pack` を
 加えて再実行します。レビュアーが 1 人か 2 人かは `split_review` だけで決まります。
 
-席とそのルーティングの行は一緒に入るか、どちらも入らないかです。席を廃止するときは先に `/board-audit` を実行し、
-その席を担当とする Active のタスクが残っていないことを確かめます。**触らないもの:** `tech-stack.md`、
+エージェントとそのルーティングの行は一緒に入るか、どちらも入らないかです。エージェントを廃止するときは先に `/board-audit` を実行し、
+そのエージェントを担当とする Active のタスクが残っていないことを確かめます。**触らないもの:** `tech-stack.md`、
 `coding-standards.md`、範囲、そのほかコードや導入時の回答から導いたもの。これらは `CONFLICT` の列を通ります。
 
 ## 仕様の側
@@ -468,7 +468,7 @@ Applied: FR-22 added, NFR-09 updated, 3 glossary terms. docs-graph --check: 0 ne
 ```
 
 **書くもの:** セクション、`13-revision-history.md` の 1 行、ハーネスがあればその波及先 (用語集、ビジネス
-ルール、担当の席の FR 一覧、担当モジュールのない FR は Pending のタスク)。そのあと `docs-graph.py --check`、
+ルール、担当のエージェントの FR 一覧、担当モジュールのない FR は Pending のタスク)。そのあと `docs-graph.py --check`、
 `spec-check.py --write` (新しい FR は確認シートに未判断で載る)、`tool-changelog.md` への記録。**拒否すること:**
 手書きの内容の上書き、ID の振り直し、生の情報源を仕様の代わりにすること。
 
@@ -485,7 +485,7 @@ Blast radius: FR-14, FR-15 (only source), BR-07 (corroborated - stays), TASK-031
 FR-14, FR-15 -> Withdrawn. TASK-031, TASK-033 -> Blocked, human_gate: requirement withdrawn.
 ```
 
-**書くもの:** 改訂履歴の 1 行。取り下げた ID を担当の席から外し、それを実装中の Active のタスクを Blocked にし、
+**書くもの:** 改訂履歴の 1 行。取り下げた ID を担当のエージェントから外し、それを実装中の Active のタスクを Blocked にし、
 その情報源だけが定義した用語を係争中とし、`/spec-ingest` と同じチェックを再実行します。**拒否すること:**
 取り下げた ID の再利用、出典が消えたというだけで主張を削除すること。
 
@@ -498,6 +498,6 @@ FR-14, FR-15 -> Withdrawn. TASK-031, TASK-033 -> Blocked, human_gate: requiremen
 2. **起動するのはオーケストレーターだけ。** スキャフォルダーと `guard-agent-spawn` が強制します。
 3. **レビューのゲートは外せない。** 起動させるパスを絞れるだけです。
 
-関連: 各席の役割は [`roster.md`](../harness-bootstrap/reference/roster.md)、調整のコストは
+関連: 各エージェントの役割は [`roster.md`](../harness-bootstrap/reference/roster.md)、調整のコストは
 [`cost-model.md`](../harness-bootstrap/reference/cost-model.md)、`/board-audit` が照合するボードの仕組みは
 [`task-control.md`](../harness-bootstrap/reference/task-control.md)。

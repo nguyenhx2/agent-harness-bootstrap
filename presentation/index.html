@@ -777,7 +777,7 @@ const S = [
    t:{en:"A harness that sets its direction", vi:"Một harness dẫn nó đi đúng hướng", ja:"正しい方向へ導くハーネス"},
    d:{en:"{{g:hook|Hooks}} that {{g:exit2|exit 2}} before the tool runs, and block when they themselves fail. A deny list, a tool allowlist per seat, a cap on how deep agents spawn. None of it asks the model to agree.",
       vi:"{{g:hook|Hook}} {{g:exit2|exit 2}} trước khi tool kịp chạy, và vẫn chặn khi chính nó gặp lỗi. Deny list, allowlist tool cho từng vai, giới hạn độ sâu spawn agent. Không cái nào hỏi model có đồng ý không.",
-      ja:"ツール実行前に{{g:exit2|exit 2}}し、自身が失敗しても遮断する{{g:hook|フック}}。拒否リスト、席ごとのツール許可リスト、エージェント生成の深さ上限。どれもモデルの同意を求めません。"}}],
+      ja:"ツール実行前に{{g:exit2|exit 2}}し、自身が失敗しても遮断する{{g:hook|フック}}。拒否リスト、エージェントごとのツール許可リスト、エージェント生成の深さ上限。どれもモデルの同意を求めません。"}}],
  nav:{en:"Two halves", vi:"Hai nửa", ja:"2つの半分"}},
 
 /* ============ PART 1 - THE PROBLEM ============ */
@@ -882,7 +882,7 @@ const S = [
  cards:[
   {ic:"i-box", cls:"p", t:{en:"Code", vi:"Code", ja:"コード"},
    chips:["reviewer",{en:"team pack: opt-in", vi:"team pack: tuỳ chọn", ja:"チームパックは任意"}],
-   d:{en:"One read-only seat for code, security and acceptance criteria. The main session writes the code.", vi:"Một vai chỉ đọc cho code, bảo mật và tiêu chí chấp nhận. Phiên chính viết code.", ja:"読み取り専用の1席がコード・セキュリティ・受け入れ基準を見る。コードを書くのはメインセッション。"}},
+   d:{en:"One read-only seat for code, security and acceptance criteria. The main session writes the code.", vi:"Một vai chỉ đọc cho code, bảo mật và tiêu chí chấp nhận. Phiên chính viết code.", ja:"読み取り専用の1体がコード・セキュリティ・受け入れ基準を見る。コードを書くのはメインセッション。"}},
   {ic:"i-doc", cls:"g", t:{en:"Research", vi:"Nghiên cứu", ja:"リサーチ"},
    chips:["researcher","checker"],
    d:{en:"Every claim traced to a source that says it.", vi:"Mọi khẳng định truy được về nguồn nói điều đó.", ja:"すべての主張を、それを述べる出典まで辿る。"}},
@@ -894,7 +894,7 @@ const S = [
    d:{en:"Accurate against the source, links that resolve.", vi:"Chính xác so với nguồn, link phải mở được.", ja:"出典に照らして正確、リンクが解決する。"}}],
  note:{en:"Sized from evidence: a run installs 1 to 17 of the 18 seats, never all of them by default. Purposes combine, one <code>checker</code> serves every non-code purpose, and intake fits in at most two question batches.",
        vi:"Định cỡ từ bằng chứng: một lần chạy cài từ 1 đến 17 vai trong tổng số 18, không bao giờ cài hết theo mặc định. Các mục đích kết hợp được, một <code>checker</code> phục vụ mọi mục đích không phải code, và phần intake gói trong tối đa hai lượt hỏi.",
-       ja:"根拠から決めます。1回の実行で入るのは18席のうち1〜17席で、既定で全部入ることはありません。目的は組み合わせられ、コード以外の目的はすべて1つの <code>checker</code> が担い、質問は最大2回にまとまります。"},
+       ja:"根拠から決めます。1回の実行で入るのはエージェント 18体のうち1〜17体で、既定で全部入ることはありません。目的は組み合わせられ、コード以外の目的はすべて1つの <code>checker</code> が担い、質問は最大2回にまとまります。"},
  nav:{en:"1 · The team", vi:"1 · Đội hình", ja:"1 · チーム"}},
 
 /* 9 - Q1 skills */
@@ -902,7 +902,7 @@ const S = [
  title:{en:"Skills: find one, or make one, then wire it", vi:"Skill: tìm, hoặc tạo, rồi nối", ja:"スキル: 探す、なければ作る、そしてつなぐ"},
  sub:{en:"Nothing installs behind your back, and a skill no seat loads is reported, not ignored.",
       vi:"Không gì được cài sau lưng bạn, và skill không vai nào nạp sẽ bị báo cáo, không bị bỏ qua.",
-      ja:"知らないうちに何かが入ることはなく、どの席も読み込まないスキルは無視されず報告されます。"},
+      ja:"知らないうちに何かが入ることはなく、どのエージェントも読み込まないスキルは無視されず報告されます。"},
  cards:[
   {ic:"i-target", cls:"p", n:"1",
    t:{en:"Find", vi:"Tìm", ja:"探す"},
@@ -918,7 +918,7 @@ const S = [
    t:{en:"Wire", vi:"Nối", ja:"つなぐ"},
    d:{en:"<code>/skill-wire</code> adds it to the <code>skills:</code> preload of the seat that needs it. Harness View shows which skills sit on disk unwired.",
       vi:"<code>/skill-wire</code> thêm nó vào phần nạp sẵn <code>skills:</code> của vai cần nó. Harness View chỉ ra skill nào nằm trên đĩa mà chưa nối.",
-      ja:"<code>/skill-wire</code> が、必要とする席の <code>skills:</code> プリロードに追加します。Harness View は未配線のままディスクにあるスキルを示します。"}}],
+      ja:"<code>/skill-wire</code> が、必要とするエージェントの <code>skills:</code> プリロードに追加します。Harness View は未配線のままディスクにあるスキルを示します。"}}],
  nav:{en:"1 · Skills", vi:"1 · Skill", ja:"1 · スキル"}},
 
 /* 10 - Q2 routing tiers */
@@ -943,7 +943,7 @@ const S = [
  most:{en:"most work", vi:"phần lớn công việc", ja:"大半の作業"},
  note:{en:"Every seat pins its <code>model</code>, <code>effort</code>, <code>tools</code> and {{g:maxturns|maxTurns}}, and <code>settings.json</code> caps spawn depth and concurrent subagents, so a fan-out cannot run away.",
        vi:"Mọi vai đều cố định <code>model</code>, <code>effort</code>, <code>tools</code> và {{g:maxturns|maxTurns}}, và <code>settings.json</code> giới hạn độ sâu spawn và số subagent chạy đồng thời, nên việc toả nhánh không thể mất kiểm soát.",
-       ja:"すべての席が <code>model</code>・<code>effort</code>・<code>tools</code>・{{g:maxturns|maxTurns}} を固定し、<code>settings.json</code> が生成の深さと同時実行数に上限を設けるので、ファンアウトは暴走しません。"},
+       ja:"すべてのエージェントが <code>model</code>・<code>effort</code>・<code>tools</code>・{{g:maxturns|maxTurns}} を固定し、<code>settings.json</code> が生成の深さと同時実行数に上限を設けるので、ファンアウトは暴走しません。"},
  nav:{en:"2 · Routing tiers", vi:"2 · Các bậc", ja:"2 · ティア"}},
 
 /* 11 - Q2 verification and the ledger */
@@ -1032,7 +1032,7 @@ const S = [
  alt:{en:"Harness View drawing a harness as a live graph of agents, rules, hooks and commands", vi:"Harness View vẽ một harness thành graph trực tiếp gồm agent, rule, hook và command", ja:"Harness View がエージェント・ルール・フック・コマンドをライブグラフとして描いた画面"},
  side:[
   {ic:"i-flow", t:{en:"A live graph", vi:"Graph trực tiếp", ja:"ライブグラフ"}, d:{en:"Every agent, rule, hook, command and module, wired from the files themselves.", vi:"Mọi agent, rule, hook, command và module, nối từ chính các file.", ja:"エージェント・ルール・フック・コマンド・モジュールを、ファイル自体から配線。"}},
-  {ic:"i-grid", t:{en:"Toggles", vi:"Bật tắt", ja:"切替"}, d:{en:"Park a rule, hook or seat. A protected control needs a human to type the phrase.", vi:"Gác một rule, hook hay vai. Điều khiển được bảo vệ cần con người gõ câu xác nhận.", ja:"ルール・フック・席を停止。保護された制御は人間が合い言葉を打つ必要がある。"}},
+  {ic:"i-grid", t:{en:"Toggles", vi:"Bật tắt", ja:"切替"}, d:{en:"Park a rule, hook or seat. A protected control needs a human to type the phrase.", vi:"Gác một rule, hook hay vai. Điều khiển được bảo vệ cần con người gõ câu xác nhận.", ja:"ルール・フック・エージェントを停止。保護された制御は人間が合い言葉を打つ必要がある。"}},
   {ic:"i-clock", t:{en:"Run history", vi:"Lịch sử chạy", ja:"実行履歴"}, d:{en:"<code>agent-history</code> archives every finished subagent run; <code>agent-trace</code> logs which rule loaded and why.", vi:"<code>agent-history</code> lưu mọi lần subagent chạy xong; <code>agent-trace</code> ghi rule nào được nạp và vì sao.", ja:"<code>agent-history</code> が全サブエージェント実行を保存し、<code>agent-trace</code> がどのルールがなぜ読まれたかを記録。"}},
   {ic:"i-target", t:{en:"<code>harness-check.py</code>", vi:"<code>harness-check.py</code>", ja:"<code>harness-check.py</code>"}, d:{en:"Proves every cross-link points at something real.", vi:"Chứng minh mọi liên kết chéo trỏ tới thứ có thật.", ja:"すべての相互参照が実在するものを指すことを証明。"}}],
  nav:{en:"6 · Control", vi:"6 · Kiểm soát", ja:"6 · 制御"}},
@@ -1047,7 +1047,7 @@ const S = [
  alt:{en:"The Harness View Assess view, with per-category bars and the findings list", vi:"Trang Assess của Harness View, với thanh điểm theo hạng mục và danh sách phát hiện", ja:"Harness View の評価ページ。カテゴリ別のバーと所見一覧"},
  side:[
   {ic:"i-chart", t:{en:"Fix these first", vi:"Sửa cái này trước", ja:"まずこれを直す"}, d:{en:"Findings grouped by rule, ordered by weight x count / effort.", vi:"Phát hiện gom theo luật, xếp theo trọng số x số lượng / công sức.", ja:"所見をルールごとにまとめ、重み x 件数 / 手間で並べる。"}},
-  {ic:"i-target", t:{en:"From finding to fix", vi:"Từ phát hiện tới chỗ sửa", ja:"指摘から修正へ"}, d:{en:"Change a seat in the editor, or copy one prompt that has your AI agent fix the findings.", vi:"Sửa một vai trong trình sửa, hoặc sao chép một prompt để AI agent của bạn sửa các phát hiện.", ja:"エディターで席を変更するか、AIエージェントに修正を任せるプロンプトをコピー。"}},
+  {ic:"i-target", t:{en:"From finding to fix", vi:"Từ phát hiện tới chỗ sửa", ja:"指摘から修正へ"}, d:{en:"Change a seat in the editor, or copy one prompt that has your AI agent fix the findings.", vi:"Sửa một vai trong trình sửa, hoặc sao chép một prompt để AI agent của bạn sửa các phát hiện.", ja:"エディターでエージェントを変更するか、AIエージェントに修正を任せるプロンプトをコピー。"}},
   {ic:"i-clock", t:{en:"Since a saved report", vi:"Từ một báo cáo đã lưu", ja:"保存したレポートからの変化"}, d:{en:"Score before and after, findings fixed and new.", vi:"Điểm trước và sau, phát hiện đã sửa và mới.", ja:"前後のスコア、解消した所見と新しい所見。"}},
   {ic:"i-doc", t:{en:"A published rubric", vi:"Rubric công khai", ja:"公開ルーブリック"}, d:{en:"Six categories, each with its own arithmetic, a rule ID, <code>file:line</code> evidence and the fix.", vi:"Sáu hạng mục, mỗi hạng mục có phép tính riêng, mã luật, bằng chứng <code>file:line</code> và cách sửa.", ja:"6カテゴリそれぞれに計算式、ルールID、<code>file:line</code> の証拠、修正方法。"}}],
  note:{en:"Captured on a real harness of 219 nodes and 655 edges; the rubric scores the harness 98/100.",
@@ -1122,7 +1122,7 @@ const S = [
   {cls:"b", t:{en:"Hooks, exit 2", vi:"Hooks, exit 2", ja:"フック、exit 2"},
    d:{en:"What it cannot do, checked before the tool runs, and blocked if the guard fails", vi:"Cái nó không được làm, kiểm trước khi tool chạy, và chặn nếu guard lỗi", ja:"できないこと。実行前に判定し、ガードが失敗しても遮断"}},
   {cls:"c", t:{en:"Tool allowlist", vi:"Tool allowlist", ja:"ツール許可リスト"},
-   d:{en:"What it cannot reach: judges hold no Edit, and no seat spawns unless you opt into the orchestrator", vi:"Cái nó không với tới: vai đánh giá không có Edit, và không vai nào tự spawn trừ khi bạn chọn orchestrator", ja:"届かないもの: 審査役は Edit を持たず、オーケストレーターを選ばない限り、どの席も別の席を起動しない"}},
+   d:{en:"What it cannot reach: judges hold no Edit, and no seat spawns unless you opt into the orchestrator", vi:"Cái nó không với tới: vai đánh giá không có Edit, và không vai nào tự spawn trừ khi bạn chọn orchestrator", ja:"届かないもの: 審査役は Edit を持たず、オーケストレーターを選ばない限り、どのエージェントも別のエージェントを起動しない"}},
   {cls:"d", t:{en:"{{g:maxturns|maxTurns}}, spawn depth", vi:"{{g:maxturns|maxTurns}}, độ sâu spawn", ja:"{{g:maxturns|maxTurns}}、生成の深さ"},
    d:{en:"Stops a loop or a fan-out before it runs away", vi:"Chặn vòng lặp hay toả nhánh trước khi mất kiểm soát", ja:"ループやファンアウトを暴走前に止める"}}],
  note:{en:"One honest limit: the deny list is prefix matching and re-ordering defeats it. It is a speed bump; the hooks are the gate.",
@@ -1211,7 +1211,7 @@ const S = [
   {l:{en:"<mark>-29%</mark> bytes the model must read to bootstrap", vi:"<mark>-29%</mark> byte model phải đọc để bootstrap", ja:"ブートストラップでモデルが読むバイト数 <mark>-29%</mark>"}, src:"benchmark/benchmark.py"},
   {l:{en:"<mark>-90%</mark> bytes the model must author", vi:"<mark>-90%</mark> byte model phải tự viết ra", ja:"モデルが書くバイト数 <mark>-90%</mark>"}, src:"benchmark/benchmark.py"},
   {l:{en:"<mark>67% of rule content</mark> stays out of the default session", vi:"<mark>67%</mark> nội dung rule nằm ngoài phiên mặc định", ja:"既定セッションの外に置かれるのは<mark>ルール本文の67%</mark>"}, src:"benchmark/benchmark.py"},
-  {l:{en:"<mark>18 agents, 18 rules, 26 commands, 27 hooks</mark> ship; a run installs 1 to 17 of the 18 seats", vi:"<mark>18 agent, 18 rule, 26 command, 27 hook</mark> được phát hành; mỗi lần chạy cài 1 đến 17 vai", ja:"<mark>18エージェント、18ルール、26コマンド、27フック</mark>を同梱。1回の実行で入るのは18席のうち1〜17席"}, src:"harness-bootstrap/assets/"},
+  {l:{en:"<mark>18 agents, 18 rules, 26 commands, 27 hooks</mark> ship; a run installs 1 to 17 of the 18 seats", vi:"<mark>18 agent, 18 rule, 26 command, 27 hook</mark> được phát hành; mỗi lần chạy cài 1 đến 17 vai", ja:"<mark>18エージェント、18ルール、26コマンド、27フック</mark>を同梱。1回の実行で入るのはエージェント 18体のうち1〜17体"}, src:"harness-bootstrap/assets/"},
   {l:{en:"<mark>569/569</mark> guardrail eval cases per hook flavour", vi:"<mark>569/569</mark> ca eval guardrail cho mỗi bản hook", ja:"フック形式ごとのガードレール評価 <mark>569/569</mark>"}, src:"eval/guardrail_eval.py"}],
  note:{en:"Byte counts are exact, counted from disk. Token figures are estimated at 3.6 characters per token. <code>scripts/check_numbers.py</code> holds every place a figure appears.",
        vi:"Số byte là chính xác, đếm từ đĩa. Số token là ước tính ở mức 3,6 ký tự mỗi token. <code>scripts/check_numbers.py</code> giữ mọi nơi một con số xuất hiện.",
