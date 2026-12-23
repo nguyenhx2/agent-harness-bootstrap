@@ -102,7 +102,7 @@ msgstr ""
 msgid "Action"
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:164
+#: crates/hv-core/src/view/plan.rs:168
 msgid "Active"
 msgstr ""
 
@@ -302,7 +302,7 @@ msgstr ""
 msgid "Back to the left"
 msgstr ""
 
-#: crates/hv-app/ui/common/tablepane.slint:217
+#: crates/hv-app/ui/common/tablepane.slint:220
 msgid "Back to the list"
 msgstr ""
 
@@ -342,7 +342,7 @@ msgstr ""
 msgid "Board and spec"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:204
+#: crates/hv-app/ui/pages/plan.slint:210
 msgid "Board check"
 msgstr ""
 
@@ -358,7 +358,7 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:168
+#: crates/hv-core/src/view/plan.rs:172
 msgid "Canceled"
 msgstr ""
 
@@ -514,7 +514,7 @@ msgstr ""
 msgid "Close the detail pane (Esc)"
 msgstr ""
 
-#: crates/hv-app/ui/common/tablepane.slint:232
+#: crates/hv-app/ui/common/tablepane.slint:235
 msgid "Close the details"
 msgstr ""
 
@@ -716,7 +716,7 @@ msgstr ""
 msgid "Did not run"
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:354
+#: crates/hv-core/src/view/plan.rs:393
 msgid "Differs from its file"
 msgstr ""
 
@@ -1048,7 +1048,7 @@ msgstr ""
 msgid "Group by rule"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:153
+#: crates/hv-app/ui/pages/plan.slint:159
 msgid "Group by status"
 msgstr ""
 
@@ -1124,7 +1124,7 @@ msgstr ""
 msgid "Id"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:122
+#: crates/hv-app/ui/pages/plan.slint:128
 msgid "In the plan"
 msgstr ""
 
@@ -1312,7 +1312,7 @@ msgstr ""
 msgid "Live"
 msgstr ""
 
-#: crates/hv-app/ui/common/table.slint:368
+#: crates/hv-app/ui/common/table.slint:375
 msgid "Loading..."
 msgstr ""
 
@@ -1332,7 +1332,7 @@ msgstr ""
 msgid "Maps"
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:367
+#: crates/hv-core/src/view/plan.rs:406
 msgid "Master plan"
 msgstr ""
 
@@ -1472,7 +1472,7 @@ msgstr ""
 msgid "Next folder"
 msgstr ""
 
-#: crates/hv-app/ui/common/table.slint:644
+#: crates/hv-app/ui/common/table.slint:659
 msgid "Next page"
 msgstr ""
 
@@ -1480,7 +1480,7 @@ msgstr ""
 msgid "No"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:198
+#: crates/hv-app/ui/pages/plan.slint:204
 msgid "No Board health finding: every task has a status, and the board agrees with its files."
 msgstr ""
 
@@ -1504,7 +1504,7 @@ msgstr ""
 msgid "No editor is open."
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:220
+#: crates/hv-core/src/view/plan.rs:259
 msgid "No file of this task was found in docs/tasks, so there is only what the plan says."
 msgstr ""
 
@@ -1548,11 +1548,11 @@ msgstr ""
 msgid "No repository has activity on"
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:169
+#: crates/hv-core/src/view/plan.rs:173
 msgid "No status"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:127
+#: crates/hv-app/ui/pages/plan.slint:133
 msgid "No task file to show"
 msgstr ""
 
@@ -1644,7 +1644,7 @@ msgstr ""
 msgid "Nothing is running. The last activity was {}."
 msgstr ""
 
-#: crates/hv-app/ui/common/table.slint:368
+#: crates/hv-app/ui/common/table.slint:375
 msgid "Nothing matches the search and the filter."
 msgstr ""
 
@@ -1744,7 +1744,7 @@ msgstr ""
 msgid "Open a repository to see its harness as a graph."
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:409
+#: crates/hv-core/src/view/plan.rs:448
 msgid "Open a repository to see its master plan."
 msgstr ""
 
@@ -1776,7 +1776,7 @@ msgstr ""
 msgid "Open the download page"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:230
+#: crates/hv-app/ui/pages/plan.slint:236
 msgid "Open them on the Assess page"
 msgstr ""
 
@@ -1816,15 +1816,15 @@ msgstr ""
 msgid "Overview"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:159
+#: crates/hv-app/ui/pages/plan.slint:165
 msgid "Owner"
 msgstr ""
 
-#: crates/hv-app/ui/common/table.slint:628
+#: crates/hv-app/ui/common/table.slint:643
 msgid "Page {} of {}"
 msgstr ""
 
-#: crates/hv-app/ui/common/table.slint:628
+#: crates/hv-app/ui/common/table.slint:643
 msgid "Page {} of {}, {} of {} match"
 msgstr ""
 
@@ -1840,11 +1840,11 @@ msgstr ""
 msgid "Part of agent-harness-bootstrap. The third-party notices in every download list the work of others it contains."
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:166
+#: crates/hv-core/src/view/plan.rs:170
 msgid "Pending"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:160
+#: crates/hv-app/ui/pages/plan.slint:166
 msgid "Phase"
 msgstr ""
 
@@ -1856,7 +1856,7 @@ msgstr ""
 msgid "Plan the verification"
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:163
+#: crates/hv-core/src/view/plan.rs:167
 msgid "Planned"
 msgstr ""
 
@@ -1884,11 +1884,11 @@ msgstr ""
 msgid "Previous folder"
 msgstr ""
 
-#: crates/hv-app/ui/common/table.slint:637
+#: crates/hv-app/ui/common/table.slint:652
 msgid "Previous page"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:161
+#: crates/hv-app/ui/pages/plan.slint:167
 msgid "Priority"
 msgstr ""
 
@@ -1944,7 +1944,7 @@ msgstr ""
 msgid "Reading the maps..."
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:270
+#: crates/hv-app/ui/pages/plan.slint:276
 msgid "Reading the plan..."
 msgstr ""
 
@@ -2148,7 +2148,7 @@ msgstr ""
 msgid "Search the sessions"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:152
+#: crates/hv-app/ui/pages/plan.slint:158
 msgid "Search the tasks"
 msgstr ""
 
@@ -2192,7 +2192,7 @@ msgstr ""
 msgid "Select it and show its details. A click on the background clears that"
 msgstr ""
 
-#: crates/hv-app/ui/common/table.slint:526
+#: crates/hv-app/ui/common/table.slint:533
 msgid "Select {}"
 msgstr ""
 
@@ -2244,7 +2244,7 @@ msgstr ""
 msgid "Severity"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:187
+#: crates/hv-app/ui/pages/plan.slint:193
 msgid "Show"
 msgstr ""
 
@@ -2252,7 +2252,7 @@ msgstr ""
 msgid "Show a task's words on request"
 msgstr ""
 
-#: crates/hv-app/ui/common/table.slint:377
+#: crates/hv-app/ui/common/table.slint:384
 msgid "Show all {}"
 msgstr ""
 
@@ -2360,7 +2360,7 @@ msgstr ""
 msgid "State"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:158
+#: crates/hv-app/ui/pages/plan.slint:164
 msgid "Status"
 msgstr ""
 
@@ -2400,7 +2400,7 @@ msgstr ""
 msgid "TIERS"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:156
+#: crates/hv-app/ui/pages/plan.slint:162
 msgid "Task"
 msgstr ""
 
@@ -2408,7 +2408,7 @@ msgstr ""
 msgid "Task of {}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:151
+#: crates/hv-app/ui/pages/plan.slint:157
 msgid "Tasks"
 msgstr ""
 
@@ -2444,7 +2444,7 @@ msgstr ""
 msgid "The archive holds an unexpected entry: {}"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:191
+#: crates/hv-app/ui/pages/plan.slint:197
 msgid "The assessment has no finding about the board."
 msgstr ""
 
@@ -2452,7 +2452,7 @@ msgstr ""
 msgid "The board disagrees with itself about this task"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:197
+#: crates/hv-app/ui/pages/plan.slint:203
 msgid "The board is consistent"
 msgstr ""
 
@@ -2576,19 +2576,19 @@ msgstr ""
 msgid "The new version starts the next time you open {}."
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:109
+#: crates/hv-app/ui/pages/plan.slint:115
 msgid "The plan and the task file disagree"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:302
+#: crates/hv-app/ui/pages/plan.slint:308
 msgid "The plan as written"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:289
+#: crates/hv-app/ui/pages/plan.slint:295
 msgid "The plan cannot be shown"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:154
+#: crates/hv-app/ui/pages/plan.slint:160
 msgid "The plan has no task index with a Task and a Status column."
 msgstr ""
 
@@ -2632,7 +2632,7 @@ msgstr ""
 msgid "The rules"
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:421
+#: crates/hv-core/src/view/plan.rs:460
 msgid "The scan failed: the repository could not be read."
 msgstr ""
 
@@ -2832,7 +2832,7 @@ msgstr ""
 msgid "This repository has neither {0} nor {1}, the script that builds it. Update the harness with Harness Bootstrap, then run the command below from the repository root."
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:322
+#: crates/hv-core/src/view/plan.rs:361
 msgid "This repository has no {}, so there is no plan to show."
 msgstr ""
 
@@ -2872,7 +2872,7 @@ msgstr ""
 msgid "This version was withdrawn"
 msgstr ""
 
-#: crates/hv-app/ui/pages/plan.slint:157
+#: crates/hv-app/ui/pages/plan.slint:163
 msgid "Title"
 msgstr ""
 
@@ -3065,7 +3065,7 @@ msgstr ""
 msgid "Waiting for output."
 msgstr ""
 
-#: crates/hv-app/src/pages/plan.rs:123
+#: crates/hv-app/src/pages/plan.rs:124
 msgid "Waits for"
 msgstr ""
 
@@ -3582,7 +3582,7 @@ msgstr ""
 msgid "the default"
 msgstr ""
 
-#: crates/hv-app/src/pages/plan.rs:117
+#: crates/hv-app/src/pages/plan.rs:118
 msgid "the task file says {}"
 msgstr ""
 
@@ -3651,7 +3651,7 @@ msgid "{n} agent at work"
 msgid_plural "{n} agents at work"
 msgstr[0] ""
 
-#: crates/hv-app/ui/common/table.slint:438
+#: crates/hv-app/ui/common/table.slint:445
 msgid "{n} file"
 msgid_plural "{n} files"
 msgstr[0] ""
@@ -3671,7 +3671,7 @@ msgid "{n} session is running"
 msgid_plural "{n} sessions are running"
 msgstr[0] ""
 
-#: crates/hv-app/ui/pages/plan.slint:186
+#: crates/hv-app/ui/pages/plan.slint:192
 msgid "{n} task has another status in its own file"
 msgid_plural "{n} tasks have another status in their own file"
 msgstr[0] ""
@@ -3708,7 +3708,7 @@ msgstr ""
 msgid "{} characters"
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:226
+#: crates/hv-core/src/view/plan.rs:265
 msgid "{} could not be read."
 msgstr ""
 
@@ -3796,7 +3796,7 @@ msgstr ""
 msgid "{} is still running in this folder. Closing the tab stops it."
 msgstr ""
 
-#: crates/hv-core/src/view/plan.rs:225
+#: crates/hv-core/src/view/plan.rs:264
 msgid "{} is {} KB, over what the preview reads."
 msgstr ""
 
@@ -3848,11 +3848,11 @@ msgstr ""
 msgid "{}+"
 msgstr ""
 
-#: crates/hv-app/ui/common/table.slint:61
+#: crates/hv-app/ui/common/table.slint:63
 msgid "{}, sorted ascending"
 msgstr ""
 
-#: crates/hv-app/ui/common/table.slint:61
+#: crates/hv-app/ui/common/table.slint:63
 msgid "{}, sorted descending"
 msgstr ""
 

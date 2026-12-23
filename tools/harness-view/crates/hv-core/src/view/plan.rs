@@ -186,15 +186,16 @@ fn task_table_rows(tasks: &[Task], filter: &str) -> Vec<Row> {
     };
     let row = |(i, t): (usize, &Task)| {
         let label = status_label(&t.status);
-        let said = if t.drift { format!("{label} \u{b7} {}", trf("the task file says {}", &[&status_label(&t.file_status)])) } else { label.clone() };
+        let note = if t.drift { trf("the task file says {}", &[&status_label(&t.file_status)]) } else { String::new() };
         Row {
             key: t.id.clone(),
-            cells: vec![t.id.clone(), t.title.clone(), said, t.owner.clone(), t.phase.clone(), t.priority.clone()],
+            cells: vec![t.id.clone(), t.title.clone(), label.clone(), t.owner.clone(), t.phase.clone(), t.priority.clone()],
             rank: look(&t.status) * 100_000 + i as i64,
             order: vec![(2, look(&t.status))],
             filter: if t.drift && filter == DRIFT { DRIFT.into() } else { t.status.clone() },
             group: label,
             tone: t.status.clone(),
+            note,
             ..Row::default()
         }
     };
@@ -543,6 +544,10 @@ mod tests {
         assert_eq!(v.chips.iter().filter(|c| !c.key.is_empty() && c.key != DRIFT).map(|c| c.count).sum::<usize>(), 100);
         let drift = v.tasks.iter().filter(|t| t.drift).count();
         assert!(drift > 0);
+        // Such a row has the short status of the others; the words are its note.
+        let all = view(Query { search: "the task file says".into(), ..Query::default() });
+        let noted: Vec<_> = all.table.lines.iter().filter(|l| !l.group).collect();
+        assert!(noted.len() == drift && noted.iter().all(|l| !l.note.is_empty() && !l.cells[2].contains("says")), "{noted:?}");
         assert_eq!(v.chips.last().map(|c| (c.key.as_str(), c.count)), Some((DRIFT, drift)));
         let f = view(Query { filter: DRIFT.into(), ..Query::default() });
         assert_eq!(f.table.matched, drift);

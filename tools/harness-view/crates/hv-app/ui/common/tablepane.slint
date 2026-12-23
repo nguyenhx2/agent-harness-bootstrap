@@ -26,6 +26,8 @@ export struct TableData {
     chips: [TableChip],
     search: string,
     grouped: bool,
+    // Some line has a note.
+    noted: bool,
     sort: int,
     descending: bool,
     page: int,
@@ -131,6 +133,7 @@ export component TablePane inherits VerticalLayout {
         widest: root.data.widest;
         lines: root.data.lines;
         grouped: root.data.grouped;
+        noted: root.data.noted;
         sort: root.data.sort;
         descending: root.data.descending;
         page: root.data.page;

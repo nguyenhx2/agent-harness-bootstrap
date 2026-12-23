@@ -29,6 +29,7 @@ impl Table {
             chips: self.chips.model(),
             search: s(&v.search),
             grouped: v.grouped,
+            noted: v.lines.iter().any(|l| !l.note.is_empty()),
             sort: v.sort,
             descending: v.desc,
             page: v.page as i32,
@@ -44,7 +45,7 @@ fn line(l: &Line, name: usize) -> TableLine {
     let spoken = if l.group {
         format!("{}, {}", l.key, l.count)
     } else {
-        let rest = l.cells.iter().enumerate().filter(|(i, c)| *i != name && !c.is_empty()).map(|(_, c)| c.as_str());
+        let rest = l.cells.iter().enumerate().filter(|(i, _)| *i != name).map(|(_, c)| c).chain([&l.note]).filter(|c| !c.is_empty()).map(String::as_str);
         l.cells.get(name).map(String::as_str).into_iter().chain(rest).collect::<Vec<_>>().join(", ")
     };
     TableLine {
@@ -53,6 +54,7 @@ fn line(l: &Line, name: usize) -> TableLine {
         shown: txt(&l.key),
         cells: ModelRc::new(VecModel::from(l.cells.iter().map(txt).collect::<Vec<_>>())),
         tone: s(&l.tone),
+        note: txt(&l.note),
         count: l.count as i32,
         folded: l.folded,
         ticked: l.ticked,

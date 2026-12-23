@@ -42,6 +42,8 @@ export struct TableLine {
     cells: [string],
     // "success", "caution", "attention" or "neutral" (Theme.status-color).
     tone: string,
+    // What is odd about the state: a mark after it in the "board" column, this in the tooltip.
+    note: string,
     count: int,
     folded: bool,
     ticked: bool,
@@ -204,6 +206,8 @@ export component DataTable inherits Rectangle {
     in property <[string]> widest;
     in property <[TableLine]> lines;
     in property <bool> grouped;
+    // Some line of this page has a note.
+    in property <bool> noted;
     in property <int> sort: -1;
     in property <bool> descending;
     in property <int> page;
@@ -239,7 +243,7 @@ export component DataTable inherits Rectangle {
         return i >= columns.length || columns[i].hide-below > root.width;
     }
     pure function extra(i: int) -> length {
-        return (columns[i].status || columns[i].mark != "" ? icon-w : 0px) + (i == 0 ? indent : 0px);
+        return (columns[i].status || columns[i].mark != "" ? icon-w : 0px) + (columns[i].mark == "board" && noted ? icon-w : 0px) + (i == 0 ? indent : 0px);
     }
     // What each column needs: its longest text or its title, and the space around it.
     property <length> need-0: hidden(0) ? 0px : max(m0.preferred-width + extra(0), h0.preferred-width + 16px) + Theme.space-2 + Theme.space-5;
@@ -595,10 +599,18 @@ export component DataTable inherits Rectangle {
                                 horizontal-stretch: 1;
                                 accessible-role: none;
                             }
+                            if c.mark == "board" && l.note != "": Icon {
+                                width: 14px;
+                                height: 14px;
+                                cross-axis-self-alignment: center;
+                                tint: Theme.caution;
+                                source: @image-url("../icons/exclamation-triangle.svg");
+                            }
                         }
                         // In a group the name is the file's own; the tooltip has the whole path.
                         TipTrigger {
                             tip: !touch.has-hover || touch.mouse-x < parent.x || touch.mouse-x > parent.x + parent.width ? ""
+                                : c.mark == "board" && l.note != "" ? cell.text + " \u{b7} " + l.note
                                 : n == 0 && root.grouped && !root.opens ? l.shown : parent.cut ? cell.text : "";
                             hovered: self.tip != "";
                             ax: parent.absolute-position.x;

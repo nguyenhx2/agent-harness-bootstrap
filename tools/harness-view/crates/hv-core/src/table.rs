@@ -29,6 +29,8 @@ pub struct Row {
     pub group: String,
     /// How the status is drawn: "success", "caution", "attention" or "neutral".
     pub tone: String,
+    /// What is odd about its status, in words: a mark beside it, with this in the tooltip.
+    pub note: String,
 }
 
 /// What the user asked of a table: kept in the page's state.
@@ -96,6 +98,8 @@ pub struct Line {
     /// A group's header has one cell, its name.
     pub cells: Vec<String>,
     pub tone: String,
+    /// `Row::note`.
+    pub note: String,
     /// Ticked by the user (`View::tick`).
     pub ticked: bool,
     /// The rows of a group that match.
@@ -133,7 +137,7 @@ pub fn matches(text: &str, query: &str) -> bool {
 pub fn matching<'a>(rows: &'a [Row], q: &Query) -> Vec<&'a Row> {
     rows.iter()
         .filter(|r| q.filter.is_empty() || r.filter == q.filter)
-        .filter(|r| matches(&r.cells.join("\n"), &q.search))
+        .filter(|r| matches(&format!("{}\n{}", r.cells.join("\n"), r.note), &q.search))
         .collect()
 }
 
@@ -220,7 +224,7 @@ pub fn view(rows: &[Row], q: &Query, page_size: usize) -> View {
                 if q.grouped && !r.short.is_empty() && !cells.is_empty() {
                     cells[0] = r.short.clone();
                 }
-                lines.push(Line { key: r.key.clone(), cells, tone: r.tone.clone(), ..Line::default() });
+                lines.push(Line { key: r.key.clone(), cells, tone: r.tone.clone(), note: r.note.clone(), ..Line::default() });
             }
         }
     }
