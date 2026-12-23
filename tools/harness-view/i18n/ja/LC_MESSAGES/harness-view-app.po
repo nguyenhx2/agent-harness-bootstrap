@@ -172,7 +172,7 @@ msgstr "リンク。矢印は、参照・実行・開始する側から、され
 msgid "A linked folder; Harness View does not write through links."
 msgstr "リンクされたフォルダーです。Harness View はリンク先には書き込みません。"
 
-#: crates/hv-app/ui/statusbar.slint:196
+#: crates/hv-app/ui/statusbar.slint:203
 msgid "A new version is installed and waits for a restart. Opens About."
 msgstr "新しいバージョンのインストールが済み、再起動を待っています。「バージョン情報」を開きます。"
 
@@ -296,7 +296,7 @@ msgstr "ここで追加または変更"
 msgid "Added to this harness: {}"
 msgstr "このハーネスに追加済み: {}"
 
-#: crates/hv-app/ui/parts/code.slint:249
+#: crates/hv-app/ui/parts/code.slint:250
 msgid "Added: "
 msgstr "追加: "
 
@@ -2078,7 +2078,7 @@ msgstr "制限"
 msgid "Limits"
 msgstr "制限"
 
-#: crates/hv-app/ui/parts/themepicker.slint:214
+#: crates/hv-app/ui/parts/themepicker.slint:223
 msgid "Line numbers"
 msgstr "行番号"
 
@@ -2983,11 +2983,11 @@ msgstr "プレビュー"
 msgid "Preview theme"
 msgstr "プレビューのテーマ"
 
-#: crates/hv-app/ui/parts/themepicker.slint:154
+#: crates/hv-app/ui/parts/themepicker.slint:163
 msgid "Preview theme for the dark look"
 msgstr "ダークの表示で使うプレビューのテーマ"
 
-#: crates/hv-app/ui/parts/themepicker.slint:154
+#: crates/hv-app/ui/parts/themepicker.slint:163
 msgid "Preview theme for the light look"
 msgstr "ライトの表示で使うプレビューのテーマ"
 
@@ -3207,7 +3207,7 @@ msgstr "{} を削除しますか?"
 msgid "Remove..."
 msgstr "削除..."
 
-#: crates/hv-app/ui/parts/code.slint:249
+#: crates/hv-app/ui/parts/code.slint:250
 msgid "Removed: "
 msgstr "削除: "
 
@@ -3339,7 +3339,7 @@ msgstr "ファイルの SHA-256"
 msgid "Same as the system"
 msgstr "システムと同じ"
 
-#: crates/hv-app/ui/parts/themepicker.slint:211
+#: crates/hv-app/ui/parts/themepicker.slint:220
 msgid "Sample"
 msgstr "見本"
 
@@ -3675,6 +3675,10 @@ msgstr "ソフトウェア (GPU 不要)"
 msgid "Software drawing works without a GPU driver. Takes effect the next time the app starts."
 msgstr "ソフトウェア描画は GPU ドライバーなしで動作します。次にアプリを起動したときに反映されます。"
 
+#: crates/hv-app/ui/parts/themepicker.slint:17
+msgid "Some colours of this theme, such as its comments, are hard to read: their contrast is under 4.5 to 1."
+msgstr "このテーマには、コメントなど、読みにくい色があります。コントラスト比が 4.5 対 1 を下回ります。"
+
 #: crates/hv-app/ui/pages/skills.slint:412
 msgid "Some copies were not moved"
 msgstr "移動されなかったコピーがあります"
@@ -3711,7 +3715,7 @@ msgstr "状態"
 msgid "Status"
 msgstr "状態"
 
-#: crates/hv-app/ui/statusbar.slint:121
+#: crates/hv-app/ui/statusbar.slint:127
 msgid "Status bar"
 msgstr "ステータス バー"
 
@@ -3811,7 +3815,7 @@ msgstr "タスクと計画"
 msgid "Text"
 msgstr "本文"
 
-#: crates/hv-app/ui/parts/code.slint:151
+#: crates/hv-app/ui/parts/code.slint:152
 msgid "Text of the file"
 msgstr "ファイルの本文"
 
@@ -4283,7 +4287,7 @@ msgstr "文中でコマンド、エージェント、フックの名前を挙げ
 msgid "The text of this file cannot be shown."
 msgstr "このファイルの本文は表示できません。"
 
-#: crates/hv-app/ui/statusbar.slint:168
+#: crates/hv-app/ui/statusbar.slint:174
 msgid "The theme of previewed files. Opens the list of themes."
 msgstr "プレビューするファイルのテーマです。テーマの一覧を開きます。"
 
@@ -4319,7 +4323,7 @@ msgstr "一つ前のバージョンがまだ動いています。終了してか
 msgid "The version it replaced is kept for a rollback."
 msgstr "置き換えた前のバージョンは、元に戻せるように残してあります。"
 
-#: crates/hv-app/ui/statusbar.slint:189
+#: crates/hv-app/ui/statusbar.slint:195
 msgid "The version of the app. Opens About."
 msgstr "アプリのバージョンです。「バージョン情報」を開きます。"
 
@@ -4335,7 +4339,7 @@ msgstr "テーマ"
 msgid "There is a newer copy in {}, but {} may read only this one. Update it instead."
 msgstr "{} に新しいコピーがありますが、{} が読むのはこのコピーだけかもしれません。削除せずに更新してください。"
 
-#: crates/hv-app/ui/statusbar.slint:196
+#: crates/hv-app/ui/statusbar.slint:203
 msgid "There is a newer version of the app. Opens About."
 msgstr "アプリの新しいバージョンがあります。「バージョン情報」を開きます。"
 
@@ -4411,7 +4415,7 @@ msgstr "このコピーはリンクかプラグインの一部なので、Harnes
 msgid "This file holds the table that sends work to a tier"
 msgstr "作業を階層に割り振る表が、このファイルにあります"
 
-#: crates/hv-app/ui/parts/code.slint:152
+#: crates/hv-app/ui/parts/code.slint:153
 msgid "This file is empty."
 msgstr "このファイルは空です。"
 
@@ -4993,7 +4997,7 @@ msgstr "選択したノードの線に付く言葉"
 msgid "Works with"
 msgstr "対応ツール"
 
-#: crates/hv-app/ui/parts/themepicker.slint:219
+#: crates/hv-app/ui/parts/themepicker.slint:228
 msgid "Wrap long lines"
 msgstr "長い行を折り返す"
 
@@ -5298,6 +5302,10 @@ msgstr "フォルダーを探しています"
 msgid "low"
 msgstr "低"
 
+#: crates/hv-app/src/code.rs:326
+msgid "low contrast"
+msgstr "低コントラスト"
+
 #: crates/hv-app/ui/pages/assess.slint:151
 msgid "medium"
 msgstr "中"
@@ -5497,10 +5505,6 @@ msgstr "設定"
 #: crates/hv-core/src/view/harness.rs:432
 msgid "skill"
 msgstr "スキル"
-
-#: crates/hv-app/src/code.rs:321
-msgid "some faint colours"
-msgstr "薄い色あり"
 
 #: crates/hv-core/src/view/harness.rs:470
 msgid "sources"

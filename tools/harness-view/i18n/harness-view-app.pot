@@ -170,7 +170,7 @@ msgstr ""
 msgid "A linked folder; Harness View does not write through links."
 msgstr ""
 
-#: crates/hv-app/ui/statusbar.slint:196
+#: crates/hv-app/ui/statusbar.slint:203
 msgid "A new version is installed and waits for a restart. Opens About."
 msgstr ""
 
@@ -294,7 +294,7 @@ msgstr ""
 msgid "Added to this harness: {}"
 msgstr ""
 
-#: crates/hv-app/ui/parts/code.slint:249
+#: crates/hv-app/ui/parts/code.slint:250
 msgid "Added: "
 msgstr ""
 
@@ -2076,7 +2076,7 @@ msgstr ""
 msgid "Limits"
 msgstr ""
 
-#: crates/hv-app/ui/parts/themepicker.slint:214
+#: crates/hv-app/ui/parts/themepicker.slint:223
 msgid "Line numbers"
 msgstr ""
 
@@ -2981,11 +2981,11 @@ msgstr ""
 msgid "Preview theme"
 msgstr ""
 
-#: crates/hv-app/ui/parts/themepicker.slint:154
+#: crates/hv-app/ui/parts/themepicker.slint:163
 msgid "Preview theme for the dark look"
 msgstr ""
 
-#: crates/hv-app/ui/parts/themepicker.slint:154
+#: crates/hv-app/ui/parts/themepicker.slint:163
 msgid "Preview theme for the light look"
 msgstr ""
 
@@ -3205,7 +3205,7 @@ msgstr ""
 msgid "Remove..."
 msgstr ""
 
-#: crates/hv-app/ui/parts/code.slint:249
+#: crates/hv-app/ui/parts/code.slint:250
 msgid "Removed: "
 msgstr ""
 
@@ -3337,7 +3337,7 @@ msgstr ""
 msgid "Same as the system"
 msgstr ""
 
-#: crates/hv-app/ui/parts/themepicker.slint:211
+#: crates/hv-app/ui/parts/themepicker.slint:220
 msgid "Sample"
 msgstr ""
 
@@ -3673,6 +3673,10 @@ msgstr ""
 msgid "Software drawing works without a GPU driver. Takes effect the next time the app starts."
 msgstr ""
 
+#: crates/hv-app/ui/parts/themepicker.slint:17
+msgid "Some colours of this theme, such as its comments, are hard to read: their contrast is under 4.5 to 1."
+msgstr ""
+
 #: crates/hv-app/ui/pages/skills.slint:412
 msgid "Some copies were not moved"
 msgstr ""
@@ -3709,7 +3713,7 @@ msgstr ""
 msgid "Status"
 msgstr ""
 
-#: crates/hv-app/ui/statusbar.slint:121
+#: crates/hv-app/ui/statusbar.slint:127
 msgid "Status bar"
 msgstr ""
 
@@ -3809,7 +3813,7 @@ msgstr ""
 msgid "Text"
 msgstr ""
 
-#: crates/hv-app/ui/parts/code.slint:151
+#: crates/hv-app/ui/parts/code.slint:152
 msgid "Text of the file"
 msgstr ""
 
@@ -4281,7 +4285,7 @@ msgstr ""
 msgid "The text of this file cannot be shown."
 msgstr ""
 
-#: crates/hv-app/ui/statusbar.slint:168
+#: crates/hv-app/ui/statusbar.slint:174
 msgid "The theme of previewed files. Opens the list of themes."
 msgstr ""
 
@@ -4317,7 +4321,7 @@ msgstr ""
 msgid "The version it replaced is kept for a rollback."
 msgstr ""
 
-#: crates/hv-app/ui/statusbar.slint:189
+#: crates/hv-app/ui/statusbar.slint:195
 msgid "The version of the app. Opens About."
 msgstr ""
 
@@ -4333,7 +4337,7 @@ msgstr ""
 msgid "There is a newer copy in {}, but {} may read only this one. Update it instead."
 msgstr ""
 
-#: crates/hv-app/ui/statusbar.slint:196
+#: crates/hv-app/ui/statusbar.slint:203
 msgid "There is a newer version of the app. Opens About."
 msgstr ""
 
@@ -4409,7 +4413,7 @@ msgstr ""
 msgid "This file holds the table that sends work to a tier"
 msgstr ""
 
-#: crates/hv-app/ui/parts/code.slint:152
+#: crates/hv-app/ui/parts/code.slint:153
 msgid "This file is empty."
 msgstr ""
 
@@ -4991,7 +4995,7 @@ msgstr ""
 msgid "Works with"
 msgstr ""
 
-#: crates/hv-app/ui/parts/themepicker.slint:219
+#: crates/hv-app/ui/parts/themepicker.slint:228
 msgid "Wrap long lines"
 msgstr ""
 
@@ -5296,6 +5300,10 @@ msgstr ""
 msgid "low"
 msgstr ""
 
+#: crates/hv-app/src/code.rs:326
+msgid "low contrast"
+msgstr ""
+
 #: crates/hv-app/ui/pages/assess.slint:151
 msgid "medium"
 msgstr ""
@@ -5494,10 +5502,6 @@ msgstr ""
 
 #: crates/hv-core/src/view/harness.rs:432
 msgid "skill"
-msgstr ""
-
-#: crates/hv-app/src/code.rs:321
-msgid "some faint colours"
 msgstr ""
 
 #: crates/hv-core/src/view/harness.rs:470

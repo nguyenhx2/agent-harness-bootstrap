@@ -50,7 +50,7 @@ Three facts bound the design:
    Line numbers are ours, so they are lifted to 4.5 in every theme.
 6. **Two choices are kept** (`preview_light`, `preview_dark` in `config.json`), one for each look of
    the app, and the look decides which one is used. The list for a look holds the themes of that look
-   first. A theme with a class under 4.5 to 1 says "some faint colours" in the list.
+   first. A theme with a class under 4.5 to 1 says "low contrast" in the list.
    Bold and italic come from the theme. Both have the advance of the upright letter in the faces we
    use; the measuring element takes the widest of them, so a face where they differ still fits.
 

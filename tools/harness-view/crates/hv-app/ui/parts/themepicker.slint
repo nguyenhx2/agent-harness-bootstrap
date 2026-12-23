@@ -5,6 +5,7 @@
 
 import { Palette, Switch } from "std-widgets.slint";
 import { Theme, InputMode } from "../common/theme.slint";
+import { TipTrigger } from "../common/tip.slint";
 import { Icon } from "../common/icon.slint";
 import { ScrollView } from "../common/scroll.slint";
 import { Code, CodeView, PreviewTheme } from "code.slint";
@@ -13,6 +14,7 @@ component Line inherits Rectangle {
     in property <PreviewTheme> item;
     in property <bool> hot;
     in property <bool> kept;
+    property <string> why: item.note == "" ? "" : @tr("Some colours of this theme, such as its comments, are hard to read: their contrast is under 4.5 to 1.");
     callback entered();
     callback chosen();
     height: Theme.row-height;
@@ -21,7 +23,7 @@ component Line inherits Rectangle {
     background: root.hot ? Theme.selected-fill : transparent;
     accessible-role: list-item;
     accessible-label: item.name;
-    accessible-description: item.note;
+    accessible-description: root.why;
     accessible-item-selected: root.hot;
     accessible-action-default => { root.chosen(); }
     lay := HorizontalLayout {
@@ -65,7 +67,14 @@ component Line inherits Rectangle {
             accessible-role: none;
         }
     }
-    TouchArea {
+    TipTrigger {
+        tip: root.why;
+        hovered: touch.has-hover;
+        ax: root.absolute-position.x;
+        ay: root.absolute-position.y;
+        ah: root.height;
+    }
+    touch := TouchArea {
         mouse-cursor: pointer;
         // Not `has-hover`: a list that opens under a resting pointer changes nothing.
         moved => {

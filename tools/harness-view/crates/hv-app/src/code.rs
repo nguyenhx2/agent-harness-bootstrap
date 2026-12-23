@@ -323,7 +323,7 @@ fn open(ui: &AppWindow, dark: bool) {
     let row = |t: &&'static Theme| PreviewTheme {
         id: s(t.id),
         name: txt(t.name),
-        note: if t.readable() { s("") } else { txt(tr("some faint colours")) },
+        note: if t.readable() { s("") } else { txt(tr("low contrast")) },
         ground: color(t.ground),
         text: color(t.text()),
         accent: color(t.color(Class::Keyword)),
@@ -380,7 +380,7 @@ fn show(ui: &AppWindow) {
 
 /// A few lines with most of what a theme colours.
 fn sample() -> ModelRc<SharedString> {
-    thread_local!(static SAMPLE: Arc<Code> = Arc::new(Code::new(Lang::Python, "# Count the open tasks\nimport sys\n\ndef count(path, most=100):\n    text = open(path).read()\n    return text.count(\"[ ]\\n\")\n")));
+    thread_local!(static SAMPLE: Arc<Code> = Arc::new(Code::new(Lang::Python, "# Count the lines\nimport sys\n\ndef count(path, most=100):\n    text = open(path).read()\n    return text.count(\"\\n\")\n")));
     SAMPLE.with(doc)
 }
 
