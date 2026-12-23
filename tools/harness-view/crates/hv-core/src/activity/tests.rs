@@ -160,6 +160,12 @@ fn the_cache_never_holds_prompt_text_and_text_is_read_only_on_request() {
     assert_eq!(lines::read_text(&task, false), None, "the text switch is off");
     let text = lines::read_text(&task, true).unwrap();
     assert!(text.contains("DESC-MARKER") && text.contains("TASKPROMPT-MARKER"));
+    // A long task is shown to its end.
+    let long = format!("{}THE-END", "word ".repeat(2000));
+    std::fs::write(&w.transcript, w.opening().replace("TASKPROMPT-MARKER", &long)).unwrap();
+    let mut store = ActivityStore::default();
+    let task = w.tick(&mut store).unwrap().sessions[0].agents[0].task.clone().unwrap();
+    assert!(lines::read_text(&task, true).unwrap().ends_with(&long));
 }
 
 #[test]

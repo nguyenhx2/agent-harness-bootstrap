@@ -226,7 +226,7 @@
       "label": "lead",
       "meta": {
         "background": "maybe",
-        "description": ">",
+        "description": "folded text",
         "hooks": [
           "PreToolUse Bash -> guard",
           "Stop -> prompt: check it"

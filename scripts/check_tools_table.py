@@ -39,7 +39,7 @@ KINDS = {"native", "native_if", "generated", "own", "none"}
 TEXTS = ("losses", "machine", "warnings")
 CELL_KEYS = {"kind", "source", "stated", "quote", "loss", "paths", "fallback", "imports", "overridden_by",
              "max_bytes", "max_bytes_key", "triggers", "each_max_bytes", "files", "each", "to", "also",
-             "condition", "off", "names_from"}
+             "condition", "off", "names_from", "needs"}
 # A path of the table: a relative path, `*` inside a name, `**` for any folders, `#key` inside a file.
 PATH = re.compile(r"(?!/)(?!.*\.\.)[A-Za-z0-9._*/-]+(#[A-Za-z_.]+)?")
 JAPANESE = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]")
@@ -93,6 +93,8 @@ def shape(t: dict) -> list[str]:
                 bad.append(f"{where}: `condition` belongs to `native_if`, and only there")
             if (kind == "generated") != bool("files" in cell or ("each" in cell and "to" in cell)):
                 bad.append(f"{where}: `files`, or `each` and `to`, belong to `generated`, and only there")
+            if (kind == "generated" and part == "guards") != ("needs" in cell):
+                bad.append(f"{where}: `needs` names the guards of which the porter needs one, and belongs only there")
             if (kind == "none") == bool(cell.get("paths")):
                 bad.append(f"{where}: `none` has no paths, and every other kind has")
             for d, w in [(cell, where), (cell.get("also"), where + "/also")]:
@@ -126,38 +128,53 @@ def predicted(tool: dict, sources: list[str]) -> set[str]:
     for cell in tool["parts"].values():
         out.update(cell.get("files", []))
         if "each" in cell and "to" in cell:
-            folder, pattern = cell["each"].rsplit("/", 1)
+            want = cell["each"].split("/")
             for s in sources:
-                head, name = s.rsplit("/", 1)
-                if head == folder and fnmatch.fnmatchcase(name, pattern):
-                    out.add(cell["to"].replace("{stem}", name.rsplit(".", 1)[0]))
+                have = s.split("/")
+                if len(have) == len(want) and all(map(fnmatch.fnmatchcase, have, want)):
+                    # A skill is a folder: its name is the folder's.
+                    stem = have[-2] if have[-1] == "SKILL.md" else have[-1].rsplit(".", 1)[0]
+                    out.add(cell["to"].replace("{stem}", stem))
     return out
 
 
-def ported() -> tuple[list[str], dict[str, set[str]]]:
-    """Run the porter on a small harness, once per tool: its sources, and the files it wrote."""
+def ported() -> tuple[list[str], dict[str, set[str]], dict[str, set[str]]]:
+    """Run the porter on a small harness, once per tool: its sources, the files it wrote, and the
+    sentences and guards it names."""
     spec = importlib.util.spec_from_file_location("port", PORT)
     assert spec and spec.loader
     port = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(port)
+    sys.modules["port"] = port           # dataclasses look their module up
+    sys.path.insert(0, str(PORT.parent))  # it imports the engine beside it
+    try:
+        spec.loader.exec_module(port)
+    finally:
+        sys.path.remove(str(PORT.parent))
     sources = [".claude/rules/api.md", ".claude/rules/testing.md", ".claude/agents/dev.md",
                ".claude/commands/deploy.md", ".claude/skills/notes/SKILL.md"]
     guards = ["protect-secrets", "guard-main-commit", "check-commit-msg"]
     wrote: dict[str, set[str]] = {}
-    for tool in ("codex", "cursor"):
+    for tool in port.TOOLS:
         with tempfile.TemporaryDirectory(prefix="hb-tools-table-") as d:
             root = pathlib.Path(d)
             for s in sources + [f".claude/hooks/{g}.sh" for g in guards]:
                 (root / s).parent.mkdir(parents=True, exist_ok=True)
-                (root / s).write_text("---\nname: x\n---\n# X\n", encoding="utf-8")
+                (root / s).write_text("---\nname: x\ndescription: x\n---\n# X\n", encoding="utf-8")
             wrote[tool] = {p.relative_to(root).as_posix() for _, p in port.port_all(root, tool)}
-    return sources, wrote
+    # Every guard a tool's cell may need, and every reason the porter gives, are read from its text.
+    said = {"guards": {*port.BASH_HOOKS, *port.FILE_HOOKS},
+            "reasons": set(re.findall(r'"((?:skip|rule)-[a-z-]+)"', PORT.read_text(encoding="utf-8")))}
+    return sources, wrote, said
 
 
-def porter(t: dict, sources: list[str], wrote: dict[str, set[str]]) -> list[str]:
-    bad = []
+def porter(t: dict, sources: list[str], wrote: dict[str, set[str]], said: dict[str, set[str]]) -> list[str]:
+    bad = [f"port.py gives the reason `{r}`, and `warnings` has no sentence for it"
+           for r in sorted(said["reasons"] - set(t["warnings"]))]
     for tool in t["tools"]:
         want, have = predicted(tool, sources), wrote.get(tool["id"], set())
+        needs = set(tool["parts"]["guards"].get("needs", []))
+        if needs and needs | {"protect-adr"} != said["guards"]:
+            bad.append(f"{tool['id']}/guards: `needs` and the guards port.py knows are not the same")
         bad += [f"{tool['id']}: the table says port.py writes {p}, and it does not" for p in sorted(want - have)]
         bad += [f"{tool['id']}: port.py writes {p}, and the table does not know it" for p in sorted(have - want)]
     return bad
@@ -218,7 +235,7 @@ def online(t: dict) -> list[str]:
     return bad
 
 
-def self_test(t: dict, sources: list[str], wrote: dict[str, set[str]]) -> list[str]:
+def self_test(t: dict, sources: list[str], wrote: dict[str, set[str]], said: dict[str, set[str]]) -> list[str]:
     """Plant a fault per rule; each one has to be reported."""
     def cell(x: dict, tool: str, part: str) -> dict:
         return next(o for o in x["tools"] if o["id"] == tool)["parts"][part]
@@ -233,7 +250,7 @@ def self_test(t: dict, sources: list[str], wrote: dict[str, set[str]]) -> list[s
     fault("a missing part", lambda x: x["tools"][1]["parts"].pop("seats"), shape, "`seats` is missing")
     fault("an unknown kind", lambda x: cell(x, "codex", "seats").update(kind="full"), shape, "unknown kind")
     fault("a misspelled key", lambda x: cell(x, "codex", "seats").update(losss="x"), shape, "unknown key")
-    fault("a loss that is not said", lambda x: cell(x, "codex", "seats").pop("loss"), shape, "say what is lost")
+    fault("a loss that is not said", lambda x: cell(x, "devin", "seats").pop("loss"), shape, "say what is lost")
     fault("a loss with no sentence", lambda x: x["losses"].pop("own-place"), shape, "not in `losses`")
     fault("a sentence nobody uses", lambda x: x["losses"].update(spare=x["losses"]["own-place"]), shape, "no tool uses it")
     fault("a missing translation", lambda x: x["losses"]["own-place"].update(ja="not translated"), shape, "its Japanese")
@@ -246,14 +263,20 @@ def self_test(t: dict, sources: list[str], wrote: dict[str, set[str]]) -> list[s
     fault("a tool with no name to look for", lambda x: x["tools"][0].update(called=[]), shape, "calls the tool")
     fault("a path outside the repository", lambda x: cell(x, "codex", "seats").update(paths=["../x"]), shape, "inside the repository")
     fault("a generated part with no files", lambda x: cell(x, "codex", "guards").pop("files"), shape, "belong to `generated`")
-    fault("paths of a part that has none", lambda x: cell(x, "codex", "commands").update(paths=["x"]), shape, "has no paths")
+    fault("paths of a part that has none", lambda x: cell(x, "cursor", "commands").update(paths=["x"]), shape, "has no paths")
 
     def port(x: dict) -> list[str]:
-        return porter(x, sources, wrote)
+        return porter(x, sources, wrote, said)
 
     fault("a renamed target", lambda x: cell(x, "cursor", "rules").update(to=".cursor/rules/{stem}.md"), port, "and it does not")
     fault("a file the table lost", lambda x: cell(x, "codex", "guards").update(files=[]), port, "does not know it")
     fault("a file nobody writes", lambda x: cell(x, "codex", "guards")["files"].append(".codex/x"), port, "and it does not")
+
+    fault("a skill folder with another name", lambda x: cell(x, "codex", "skills").update(to=".agents/skills/x{stem}/SKILL.md"), port, "and it does not")
+    fault("a tool the porter does nothing for", lambda x: cell(x, "opencode", "seats").update(to="x/{stem}.md"), port, "and it does not")
+    fault("a guard the porter does not know", lambda x: cell(x, "codex", "guards")["needs"].append("spare"), port, "`needs` and")
+    fault("guards with no `needs`", lambda x: cell(x, "cursor", "guards").pop("needs"), shape, "`needs` names")
+    fault("a reason with no sentence", lambda x: x["warnings"].pop("skip-glob"), port, "no sentence for it")
 
     page = "## What lands\n\n| Path | What |\n|---|---|\n| `{}` | x |\n\n## Next\n\n| `elsewhere` | y |\n"
     if not pages(t, {"codex.md": page.format(".codex/other.json")}):
@@ -277,11 +300,11 @@ def main() -> int:
         problems = online(t)
         print("\n".join(problems) or "tools table: every quote is still on its page")
         return 1 if problems else 0
-    sources, wrote = ported()
+    sources, wrote, said = ported()
     docs = {p.name: p.read_text(encoding="utf-8") for p in sorted(DOCS.glob("*.md"))}
-    problems = shape(t) or porter(t, sources, wrote) + pages(t, docs)
+    problems = shape(t) or porter(t, sources, wrote, said) + pages(t, docs)
     # The faults are planted into the real table, so a broken table is reported first.
-    problems = problems or [f"self-test: {b}" for b in self_test(t, sources, wrote)]
+    problems = problems or [f"self-test: {b}" for b in self_test(t, sources, wrote, said)]
     if problems:
         print(f"tools table: {len(problems)} problem(s)")
         print("\n".join(f"  {p}" for p in problems))

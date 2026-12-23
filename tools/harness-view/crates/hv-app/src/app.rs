@@ -156,6 +156,7 @@ pub fn run(path: Option<PathBuf>) -> Result<(), slint::PlatformError> {
         _worker = Some(worker);
     }
 
+    crate::restart::tell_ready();
     if let Some(out) = dev.snapshot.clone() {
         if dev.preset.is_some() {
             dev::snapshot_later(&ui, out);
@@ -231,6 +232,7 @@ pub(crate) fn handle(ui: &AppWindow, out: Out) {
             apply_language(ui, used);
             ui.global::<DataFolder>().set_problem(txt(hv_core::paths::data_problem().unwrap_or_default()));
         }
+        Out::Saved(done) => crate::restart::saved(ui, done),
         Out::Prompt(p) => crate::toasts::copy_prompt(ui, *p),
         Out::Recent(list) => crate::state::with(|st| {
             st.recent.sync(list.iter().map(|p| s(hv_core::paths::shown(p))).collect());

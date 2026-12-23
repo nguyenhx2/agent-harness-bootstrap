@@ -21,10 +21,14 @@ use std::cell::Cell;
 
 /// The confirmation purpose of closing a tab that would lose something.
 const CLOSE: &str = "close-tab";
+/// The same for the whole window.
+const LEAVE: &str = "close-window";
 
 thread_local! {
     /// The tab the close question is about, whatever is on screen when it is answered.
     static ASKED: Cell<Option<TabId>> = const { Cell::new(None) };
+    /// The question about the window came from "Restart" and not from its close button.
+    static TO_RESTART: Cell<bool> = const { Cell::new(false) };
 }
 
 fn id(text: &str) -> Option<TabId> {
@@ -97,7 +101,27 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     let c = ctx.clone();
     g.on_retry(move || c.send(Cmd::Reload));
     let (c, w) = (ctx.clone(), ui.as_weak());
-    ui.window().on_close_requested(move || w.upgrade().map_or(CloseRequestResponse::HideWindow, |ui| closing(&ui, &c)));
+    ui.window().on_close_requested(move || match w.upgrade() {
+        Some(ui) if !may_leave(&ui, &c, false) => CloseRequestResponse::KeepWindowShown,
+        _ => CloseRequestResponse::HideWindow,
+    });
+    let c = ctx.clone();
+    crate::confirm::register(
+        LEAVE,
+        move |ui| {
+            crate::confirm::close(ui);
+            // An edit may have begun in the folder behind the question.
+            if !saved_everywhere(ui, &c) {
+                return;
+            }
+            if TO_RESTART.get() {
+                crate::restart::go(ui);
+            } else {
+                leave(ui);
+            }
+        },
+        crate::confirm::close,
+    );
     let w = ui.as_weak();
     g.on_dismiss(move || {
         if let Some(ui) = w.upgrade() {
@@ -144,24 +168,70 @@ pub fn ask_close(ui: &AppWindow, tab: TabId, name: &str, running: Option<&str>, 
     ui.global::<Dialogs>().set_open(s("confirm"));
 }
 
-/// The window is asked to close. It stays while any folder holds something unsaved: closing the
-/// editor asks "Discard changes?", in its own folder, which comes on screen for it.
-fn closing(ui: &AppWindow, ctx: &Ctx) -> CloseRequestResponse {
+/// Whether the window may close now, or be replaced by the new program (`restart`). When it would
+/// lose something it asks, and the answer goes on from there.
+pub fn may_leave(ui: &AppWindow, ctx: &Ctx, restart: bool) -> bool {
+    if !saved_everywhere(ui, ctx) {
+        return false;
+    }
+    let busy: Vec<String> = ui.global::<TabsState>().get_tabs().iter().filter(|t| t.running).map(|t| t.name.to_string()).collect();
+    if busy.is_empty() {
+        return true;
+    }
+    TO_RESTART.set(restart);
+    // An editor with nothing typed in it would come back over the question.
+    ctx.send(Cmd::Page(Msg::Editors(editors::Msg::Close)));
+    crate::confirm::close(ui);
+    let c = ui.global::<ConfirmDialogState>();
+    c.set_purpose(s(LEAVE));
+    c.set_title(s(if restart { tr("Restart Harness View?") } else { tr("Close Harness View?") }));
+    c.set_message(txt(trf("An operation is still running in {}. Closing the window stops it.", &[&busy.join(", ")])));
+    c.set_confirm_text(s(if restart { tr("Restart") } else { tr("Close the window") }));
+    c.set_danger(true);
+    ui.global::<Dialogs>().set_open(s("confirm"));
+    false
+}
+
+/// Close the window, once what runs in it was stopped, or after five seconds.
+pub fn leave(ui: &AppWindow) {
+    crate::jobs::ops::cancel_all();
+    let (weak, timer) = (ui.as_weak(), std::rc::Rc::new(slint::Timer::default()));
+    let (kept, start) = (timer.clone(), std::time::Instant::now());
+    let gone = move || {
+        let Some(ui) = weak.upgrade() else { return true };
+        let over = !crate::jobs::ops::any() || start.elapsed().as_secs() >= 5;
+        if over && let Err(e) = ui.hide() {
+            hv_core::log::warn(format!("close the window: {e}"));
+        }
+        over
+    };
+    if !gone() {
+        timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(50), move || {
+            if gone() {
+                kept.stop();
+            }
+        });
+    }
+}
+
+/// No folder holds an edit that is not saved. Else the window stays: closing the editor asks
+/// "Discard changes?", in its own folder, which comes on screen for it.
+pub fn saved_everywhere(ui: &AppWindow, ctx: &Ctx) -> bool {
     let close = || Cmd::Page(Msg::Editors(editors::Msg::Close));
     let g = ui.global::<TabsState>();
     let shown = g.get_active();
     let drafts: Vec<TabItem> = g.get_tabs().iter().filter(|t| t.draft).collect();
     if ui.global::<EditorState>().get_dirty() || drafts.iter().any(|t| t.id == shown) {
         ctx.send(close());
-        return CloseRequestResponse::KeepWindowShown;
+        return false;
     }
-    let Some((t, tab)) = drafts.iter().find_map(|t| Some((t, id(&t.id)?))) else { return CloseRequestResponse::HideWindow };
+    let Some((t, tab)) = drafts.iter().find_map(|t| Some((t, id(&t.id)?))) else { return true };
     // An editor on screen with nothing typed in it would hold its folder there.
     ctx.send(close());
     change(ui, ctx, Cmd::Activate(tab));
     Post { tab: Some(tab), ..ctx.here() }.send(close());
     refused(ui, &trf("An edit in {} is not saved. Save it or discard it, then close the window.", &[&t.name]));
-    CloseRequestResponse::KeepWindowShown
+    false
 }
 
 pub fn refused(ui: &AppWindow, why: &str) {

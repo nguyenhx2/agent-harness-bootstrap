@@ -19,6 +19,7 @@ mod gallery;
 mod jobs;
 mod on_screen;
 mod pages;
+mod restart;
 mod state;
 mod table;
 mod tabs;
@@ -50,6 +51,7 @@ fn no_window(e: &dyn std::fmt::Display) -> String {
 }
 
 fn main() {
+    restart::note_asked();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--version" || a == "-V") {
         attach_console();
@@ -62,6 +64,7 @@ fn main() {
         return;
     }
     let path = args.iter().find(|a| !a.starts_with('-')).map(std::path::PathBuf::from);
+    let _data = dev::own_data_folder();
     hv_core::log::log(format!("app start {}", hv_core::VERSION));
     if let Err(e) = app::run(path) {
         hv_core::log::error(format!("the window could not start: {e}"));

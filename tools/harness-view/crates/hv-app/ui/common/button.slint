@@ -119,10 +119,14 @@ export component Btn inherits Rectangle {
 
 // A small mark on an icon: something new behind it.
 export component NewsDot inherits Rectangle {
-    width: 8px;
-    height: 8px;
-    border-radius: 4px;
-    background: Theme.attention;
+    // A ring: something is ready and waits, where the full dot says that there is something to get.
+    in property <bool> ring;
+    width: ring ? 10px : 8px;
+    height: self.width;
+    border-radius: self.width / 2;
+    border-width: ring ? 2px : 0px;
+    border-color: Theme.success;
+    background: ring ? Theme.pane : Theme.attention;
 }
 
 // A lighter button in three weights: "primary" (the accent fill: one per pane at most),
@@ -137,6 +141,7 @@ export component ActBtn inherits Rectangle {
     in property <string> tip;
     // A dot on the icon: there is news behind it. The tip says what.
     in property <bool> dot;
+    in property <bool> dot-ready;
     callback clicked;
 
     property <bool> primary: kind == "primary";
@@ -202,7 +207,7 @@ export component ActBtn inherits Rectangle {
             root.clicked();
         }
     }
-    if root.dot: NewsDot { x: root.width - self.width - 4px; y: 4px; }
+    if root.dot: NewsDot { ring: root.dot-ready; x: root.width - self.width - 4px; y: 4px; }
     if focus.has-focus && InputMode.keyboard: Rectangle {
         border-width: Theme.focus-ring-width;
         border-radius: Theme.radius-control;
