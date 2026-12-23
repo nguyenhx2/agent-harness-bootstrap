@@ -99,9 +99,10 @@ export global Theme {
     out property <color> info-success-bg: dark ? #1b3d22 : #dff6dd;
     out property <color> info-critical-bg: dark ? #442726 : #fde7e9;
     out property <color> info-neutral-bg: dark ? #ffffff0d : #f6f6f6;
-    // The thumb drawn over a std-widgets scroll bar (common/scroll.slint); its own is 8% white in
-    // dark, which nobody sees.
-    out property <color> scroll-thumb: dark ? #ffffff8b : transparent;
+    // The thumb of a scroll bar and the track under the pointer (common/scroll.slint). The Fluent
+    // thumb is 8% white in dark, which nobody sees; light is its own colour.
+    out property <color> scroll-thumb: dark ? #ffffff8b : #00000073;
+    out property <color> scroll-track: dark ? #2c2c2c : #f0f0f0;
     // Buttons (Fluent control fill and stroke).
     out property <color> control-fill: dark ? #ffffff0f : #ffffffb3;
     out property <color> control-hover: dark ? #ffffff15 : #f9f9f980;
