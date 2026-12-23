@@ -79,6 +79,15 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Tool logos - CC0-1.0 and public domain
+
+The logos of the AI tools (`crates/hv-app/ui/logos/`) are unchanged copies from
+[gilbarbara/logos](https://github.com/gilbarbara/logos) at commit 875d71c (CC0-1.0) and, for the
+full logos of Antigravity and GitHub Copilot, from Wikimedia Commons (public domain, PD-textlogo).
+`crates/hv-app/ui/logos/SOURCES.md` in the source tree lists each file.
+
+Claude and Claude Code are trademarks of Anthropic, PBC. Codex and OpenAI are trademarks of OpenAI. Antigravity and Gemini are trademarks of Google LLC. OpenCode is a trademark of Anomaly. Cursor is a trademark of Anysphere, Inc. GitHub Copilot is a trademark of GitHub, Inc. Windsurf and Devin are trademarks of their owner. Harness View shows each logo only to name the tool a harness file is for. No owner endorses or sponsors Harness View. The licence of each file covers the drawing, not the mark.
+
 ## Rust crates
 
 Both executables link the crates listed in `Cargo.lock`, each under its own licence (MIT,
