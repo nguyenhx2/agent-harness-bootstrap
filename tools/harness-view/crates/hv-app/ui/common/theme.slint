@@ -37,6 +37,11 @@ export global Theme {
     out property <length> text-caption: 12px;
     out property <length> text-body: 14px;
     out property <length> text-section: 16px;
+    // Between the two, for the second heading of a document.
+    out property <length> text-heading: 18px;
+    // Previewed files, and the height of a line of them (parts/code.slint).
+    out property <length> text-code: 13px;
+    out property <length> code-row: 20px;
     out property <length> text-subtitle: 20px;
     out property <length> text-title: 28px;
     out property <int> weight-normal: 400;
@@ -58,18 +63,23 @@ export global Theme {
     out property <length> control-height: 32px;
     out property <length> row-height: 32px;
     out property <length> header-height: 36px;
+    // The bar along the lower edge of the window.
+    out property <length> status-height: 26px;
 
     // Dialog widths: a question, a form, a form with a list or a text. Never wider than the window
     // less `dialog-margin` a side (common/dialog.slint).
     out property <length> dialog-narrow: 560px;
     out property <length> dialog-medium: 720px;
     out property <length> dialog-wide: 880px;
+    // An editor with two columns, in a window that has the room.
+    out property <length> dialog-page: 1360px;
     out property <length> dialog-margin: 16px;
 
     // Status colours (Fluent): blue, amber, green, red, grey. Never used alone: an icon and a
-    // word go with each.
+    // word go with each. Amber on light is a shade under Fluent's #9d5d00, so it can be read on the
+    // selected row of a menu too.
     out property <color> attention: dark ? #60cdff : #005fb7;
-    out property <color> caution: dark ? #fce100 : #9d5d00;
+    out property <color> caution: dark ? #fce100 : #955800;
     out property <color> success: dark ? #6ccb5f : #0f7b0f;
     out property <color> critical: dark ? #ff99a4 : #c42b1c;
     out property <color> neutral: dark ? #9d9d9d : #6e6e6e;
@@ -91,9 +101,10 @@ export global Theme {
     out property <color> info-success-bg: dark ? #1b3d22 : #dff6dd;
     out property <color> info-critical-bg: dark ? #442726 : #fde7e9;
     out property <color> info-neutral-bg: dark ? #ffffff0d : #f6f6f6;
-    // The thumb drawn over a std-widgets scroll bar (common/scroll.slint); its own is 8% white in
-    // dark, which nobody sees.
-    out property <color> scroll-thumb: dark ? #ffffff8b : transparent;
+    // The thumb of a scroll bar and the track under the pointer (common/scroll.slint). The Fluent
+    // thumb is 8% white in dark, which nobody sees; light is its own colour.
+    out property <color> scroll-thumb: dark ? #ffffff8b : #00000073;
+    out property <color> scroll-track: dark ? #2c2c2c : #f0f0f0;
     // Buttons (Fluent control fill and stroke).
     out property <color> control-fill: dark ? #ffffff0f : #ffffffb3;
     out property <color> control-hover: dark ? #ffffff15 : #f9f9f980;
@@ -217,6 +228,16 @@ export global Theme {
         if (s == "Pending") { return board-pending; }
         if (s == "Done") { return board-done; }
         return board-canceled;
+    }
+
+    // The tone of a button or a menu entry (ADR 0014, point 12; hv_core::view::actions::Tone):
+    // "remove" deletes or loses something, "off" switches something off or parks it, "on" switches
+    // it on, anything else is neutral. The colour of the icon and the text, never of the fill.
+    public pure function tone-color(tone: string) -> color {
+        if (tone == "remove") { return critical; }
+        if (tone == "off") { return caution; }
+        if (tone == "on") { return success; }
+        return Palette.foreground;
     }
 
     // A status key: "success" | "caution" | "critical" | "attention" | anything else neutral.

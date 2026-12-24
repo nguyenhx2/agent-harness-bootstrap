@@ -28,7 +28,7 @@ The eval's own known-bad payloads, sent to a generated harness and to a bare rep
 identical files and git history; the only difference is `.claude/`.
 
 ```mermaid
-%%{init: {"xyChart": {"height": 260, "width": 640}, "themeVariables": {"xyChart": {"plotColorPalette": "#2D6A4F"}}}}%%
+%%{init: {"xyChart": {"height": 260, "width": 640}, "themeVariables": {"xyChart": {"plotColorPalette": "#A16207"}}}}%%
 xychart-beta horizontal
     title "Known-bad payloads blocked, of 88"
     x-axis ["Bare repo", "harness-bootstrap"]
@@ -86,7 +86,7 @@ The measurable part is context. A rule without `paths:` frontmatter loads into e
 every agent. A path-scoped rule loads only when a matching file is touched.
 
 ```mermaid
-%%{init: {"xyChart": {"height": 260, "width": 640}, "themeVariables": {"xyChart": {"plotColorPalette": "#5A189A"}}}}%%
+%%{init: {"xyChart": {"height": 260, "width": 640}, "themeVariables": {"xyChart": {"plotColorPalette": "#2563EB"}}}}%%
 xychart-beta horizontal
     title "Rule bytes, by when they load"
     x-axis ["Every session", "Only on a match"]
@@ -117,7 +117,7 @@ repository. Baseline A measures enforcement, not judgment.
 ## Process - what a session carries and what one change costs
 
 ```mermaid
-%%{init: {"xyChart": {"height": 260, "width": 640}, "themeVariables": {"xyChart": {"plotColorPalette": "#1D3557"}}}}%%
+%%{init: {"xyChart": {"height": 260, "width": 640}, "themeVariables": {"xyChart": {"plotColorPalette": "#7C3AED"}}}}%%
 xychart-beta horizontal
     title "Simulated mission: review and suite runs"
     x-axis ["Without the ledger", "With the ledger"]
@@ -165,8 +165,8 @@ either direction. A benchmark that only ever improves is a marketing document.
 - **Baseline A imports the eval's payload suite** rather than re-declaring it, so the safety figure
   cannot drift from the suite. It runs the `.sh` flavour and is skipped with a message if `bash` is
   unavailable.
-- **Baseline A counts only the 123 must-block payloads** of the eval's hook suite. The eval's full
-  589 cases per flavor include must-allow cases and the scaffold, ledger and toggle suites, which
+- **Baseline A counts only the 125 must-block payloads** of the eval's hook suite. The eval's full
+  591 cases per flavor include must-allow cases and the scaffold, ledger and toggle suites, which
   measure other properties and are not safety wins.
 - **The bare repo is built from the same fixtures** and then has `.claude/` removed. Without the
   `.env` or the ADR, "nothing was blocked" would be trivially true.

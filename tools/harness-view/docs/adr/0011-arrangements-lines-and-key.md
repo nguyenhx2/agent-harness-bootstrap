@@ -50,3 +50,20 @@ arrangement and of line style, expand and collapse, and a Key.
   pass.
 - In a dense harness the mind map shows many links that are not part of its tree. Selecting a node
   fades them, and folding types removes most of them.
+
+## Note (2026-12-23): every line is drawn until the user rests the graph
+
+2.1.0 drew no line of a graph with more than 150 links until a node was pointed at
+(`layout::QUIET_ABOVE`), and the eye button of the toolbar brought them all. The reason was their
+cost. ADR 0016 measured it: on the GPU renderer the lines of the 511-link sample cost about one
+millisecond of a ten-millisecond frame, because the scene holds only the lines that cross the canvas
+and each style is one path.
+
+So the decision is now:
+
+8. **Every line is drawn by default**, whatever their number. The eye button rests the graph, which
+   then draws only the lines of the node pointed at or selected, and "Show all" brings them back. A
+   choice the user made (`Config::graph_all_lines`) is kept, in both directions.
+9. **The software renderer is the exception.** It draws a frame with the 511 lines in about a quarter
+   of a second, so with it a graph of more than 150 links (`layout::MANY_LINES`) still rests until
+   the user asks for the lines, and hides them while the graph moves, as before.

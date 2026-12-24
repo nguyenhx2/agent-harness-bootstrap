@@ -4,6 +4,7 @@
 import { CheckBox, LineEdit } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { ChoiceItem } from "picker.slint";
+import { TipTrigger } from "tip.slint";
 
 export struct CheckGroup {
     name: string,
@@ -109,14 +110,27 @@ export component CheckList inherits VerticalLayout {
             vertical-alignment: center;
             accessible-role: none;
         }
-        for it[i] in g.items: CheckBox {
+        for it[i] in g.items: over := TouchArea {
             x: root.heads + mod(i, root.cols) * root.cell;
             y: parent.head-h + floor(i / root.cols) * root.line;
             width: min(root.cell - Theme.space-2, root.room - root.heads);
             height: root.line;
-            text: it.label;
-            checked: it.on;
-            toggled => { root.toggled(it.value, self.checked); }
+            box := CheckBox {
+                width: 100%;
+                height: 100%;
+                text: it.label;
+                checked: it.on;
+                accessible-description: it.tip;
+                toggled => { root.toggled(it.value, self.checked); }
+            }
+            // The std CheckBox takes the focus from the keyboard only.
+            TipTrigger {
+                tip: it.tip;
+                hovered: over.has-hover || box.has-focus;
+                ax: over.absolute-position.x;
+                ay: over.absolute-position.y;
+                ah: over.height;
+            }
         }
     }
 }

@@ -35,8 +35,8 @@ flowchart TD
     H -->|"exit 0"| OK
     A -->|"no interpreter"| D
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
     class E,A,OK det
     class H,D gate
 ```
@@ -53,6 +53,10 @@ project, so a session that works in a subfolder is guarded too.
 A guard that cannot execute answers **deny**, never allow: it does not know the answer.
 
 ## What lands
+
+<p align="center">
+  <img src="../assets/harness-ports.svg" alt="A table of seven parts of a harness and five AI tools. Claude Code: Instructions works, Rules by file works, Guards works, Deny rules works, Agents works, Skills works, Commands works. Codex: Instructions works, Rules by file no, Guards in part, Deny rules no, Agents in part, Skills in part, Commands in part. Antigravity: Instructions works, Rules by file works, Guards in part, Deny rules no, Agents in part, Skills in part, Commands in part. OpenCode: Instructions works, Rules by file no, Guards no, Deny rules no, Agents in part, Skills works, Commands in part. Cursor: Instructions works, Rules by file works, Guards in part, Deny rules no, Agents in part, Skills works, Commands no." width="830">
+</p>
 
 | Path | What it does |
 |---|---|

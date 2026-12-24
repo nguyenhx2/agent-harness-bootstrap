@@ -171,9 +171,9 @@
     <div class="wrap">
       <p class="sub">コード、調査、戦略、ドキュメントのどのリポジトリにも。安全性の下限はシェルスクリプトと終了コードなので、モデルを入れ替えても動きません。</p>
       <dl class="record">
-        <div><dt>ガードレール評価</dt><dd><b>589/589</b> <span class="u-quiet">フック形式ごと、厳格フック有効</span></dd></div>
+        <div><dt>ガードレール評価</dt><dd><b>591/591</b> <span class="u-quiet">フック形式ごと、厳格フック有効</span></dd></div>
         <div><dt>ライセンス</dt><dd><b>AGPL-3.0</b> <span class="u-quiet">商用含め無償</span></dd></div>
-        <div><dt>最新版</dt><dd><b>v2.1.0</b> <span class="u-quiet">バイナリ同梱</span></dd></div>
+        <div><dt>最新版</dt><dd><b>v2.2.0</b> <span class="u-quiet">バイナリ同梱</span></dd></div>
         <div><dt>移植アダプタ</dt><dd><b>34/34</b> <span class="u-quiet">Cursor と Codex</span></dd></div>
       </dl>
     </div>
@@ -428,6 +428,7 @@
           <p class="rd__t">ディスク上のハーネスを読み取って描画します。モデルは介在しません。</p>
           <ul>
             <li>すべての配線を示すグラフと、その元になるファイルのツリー</li>
+            <li>タスクの計画のツリーと、各タスクが待っているもの</li>
             <li>決定的な採点と、名指しされた検出結果</li>
           </ul>
           <p class="rd__out"><span>書き出し</span> スコアと、問題ごとに名指しされた検出結果</p>
@@ -871,7 +872,7 @@
       </ul>
 
       <p class="note">モデルには一切問い合わせません。ガードレールはシェルスクリプトと終了コードなので、結果がモデルに左右されることはありません。安いモデルで変わるのは作業の質とレビューの深さ、すなわち上限であり、この評価はそれを測っていません。</p>
-      <p class="src">厳格・長期セッション・データベースのフックを有効にしたハーネスで、フック形式ごとに 589/589 - <code>py -3.13 eval/guardrail_eval.py</code> で自分で再実行できます</p>
+      <p class="src">厳格・長期セッション・データベースのフックを有効にしたハーネスで、フック形式ごとに 591/591 - <code>py -3.13 eval/guardrail_eval.py</code> で自分で再実行できます</p>
     </div>
   </section>
 
@@ -923,7 +924,7 @@
 
           <rect class="n-box" x="44" y="262" width="252" height="44" rx="3"/>
           <text class="n-code" x="56" y="279">WRITE BACK - ON YOUR CLICK</text>
-          <text class="n-name" x="56" y="293">トグル / ステップ / ロースター</text>
+          <text class="n-name" x="56" y="293">トグル / ステップ / エージェント</text>
           <text class="n-sub" x="56" y="303">ファイル名のみ、リポジトリ内</text>
         </svg>
       </div>
@@ -954,17 +955,25 @@
           <h3><svg aria-hidden="true"><use href="#i-lens"/></svg>ボードの食い違いを名指し</h3>
           <p>フォルダ、状態、ボードの行が食い違うタスクはグラフ上で <code>DRIFT</code> と表示され、ボード健全性の減点になります。</p>
         </li>
+        <li>
+          <h3><svg aria-hidden="true"><use href="#i-steps"/></svg>計画をツリーで</h3>
+          <p>フェーズ、そのタスク、各タスクが待っているものを表示します。タスク、エージェント、要件、ファイルはすべてリンクです。</p>
+        </li>
+        <li>
+          <h3><svg aria-hidden="true"><use href="#i-eye"/></svg>ファイルを色分け表示</h3>
+          <p>プレビューには行番号と、VS Code でおなじみのテーマの配色が付きます。テーマはステータスバーで選べます。ステータスバーにはスコアと、フォルダを読み込んだ時刻も出ます。</p>
+        </li>
       </ul>
 
       <div class="shots">
         <figure class="shot">
           <img src="docs/assets/harness-view-flow-ja.png" width="1440" height="900" loading="lazy" decoding="async"
-               alt="実在プロジェクトの Harness View グラフ。見出しの付いた列に、あなたとゲート、指示ファイル、ルール、コマンド、エージェントが並ぶ。上に種類ごとのアイコンが付いた凡例、下にツールバーがある">
-          <figcaption><b>グラフ</b>には、列で並べる配置からマインドマップまで五つの配置と、四つの線の種類があります。すべての色、バッジ、線の意味は「図の見方」で確認でき、ノードにポインターを合わせると、つながりが表示されます。モックではなく実在のハーネスです。ノード 219、エッジ 655。</figcaption>
+               alt="実在プロジェクトの Harness View グラフ。見出しの付いた列に、あなたとゲート、指示ファイル、ルール、コマンド、エージェントが並ぶ。上に種類ごとのアイコンが付いた凡例、下にツールバーとステータスバーがある">
+          <figcaption><b>グラフ</b>には、列で並べる配置からマインドマップまで五つの配置と、四つの線の種類があり、すべてのリンクを描きます。すべての色、バッジ、線の意味は「図の見方」で確認でき、ノードにポインターを合わせると、そのリンクが光ります。モックではなく実在のハーネスです。ノード 219、エッジ 655。</figcaption>
         </figure>
         <figure class="shot">
           <img src="docs/assets/harness-view-assess-ja.png" width="1440" height="900" loading="lazy" decoding="async"
-               alt="Harness View の評価ページ。実在ハーネスを 100 点満点中 98 点と採点し、対応する AI ツール、先に直す中程度 1 件と軽微 2 件の指摘とそれぞれのプロンプトをコピーするボタン、カテゴリ別バーの先頭を表示">
+               alt="Harness View の評価ページ。実在ハーネスを 100 点満点中 98 点と採点し、対応する AI ツール、先に直す中程度 1 件と軽微 2 件の指摘とそれぞれのプロンプトをコピーするボタンを表示">
           <figcaption><b>評価</b>は素朴なルールエンジンで、実在のハーネスを 98/100 と採点し、その導出をカテゴリごとに見せます。減点にはそれぞれ、ルール、根拠、直し方が付きます。「プロンプトをコピー」を使うと、検出結果を一つの文章にまとめて AI エージェントに渡せます。</figcaption>
         </figure>
       </div>

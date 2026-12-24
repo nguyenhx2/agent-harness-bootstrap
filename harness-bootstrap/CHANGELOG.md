@@ -6,6 +6,26 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 This skill is released together with `spec-builder` under one repo version - see
 [`docs/RELEASING.md`](../docs/RELEASING.md).
 
+## [2.2.0] - 2026-12-24
+
+### Added
+
+- **`references/models-and-tools.json` says in one sentence what each tool of Claude Code does** (#119), in
+  English and Japanese, and puts the tools in clearer groups. Harness View shows them.
+
+### Fixed
+
+- **An id with a letter, such as `TASK-048b`, is a task of its own** (#118) in `task.py`, `board-check.py`,
+  `gh-sync.py` and `verify-plan.py`. It was skipped or taken for `TASK-048`.
+- **`guard-agent-spawn` wants the very task that a dispatch names** (#118). `TASK-048b` passed when only
+  `TASK-048` was active, and `TASK-12` when only `TASK-123` was.
+- **`reference/control-surfaces.md` lists `/spec-lock` and the `checker` agent** among what is enforced
+  (#121).
+
+### Changed
+
+- The diagrams of the reference files share one set of colours (#121).
+
 ## [2.1.0] - 2026-12-23
 
 ### Added

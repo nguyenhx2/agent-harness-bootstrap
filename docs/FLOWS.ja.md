@@ -8,19 +8,19 @@
 
 ## 凡例
 
-**緑は無料、紫は課金。** 緑の手順はスクリプトでトークンを使いません。紫の手順はモデルが必要です。
-`harness-bootstrap` は作業をできるだけ紫から緑へ移します。資産は `scaffold.py` がコピーする本物のファイルで、
+**紫は無料、青は課金。** 紫の手順はスクリプトでトークンを使いません。青の手順はモデルが必要です。
+`harness-bootstrap` は作業をできるだけ青から紫へ移します。資産は `scaffold.py` がコピーする本物のファイルで、
 モデルが書き写す散文ではありません。
 
 ```mermaid
 flowchart LR
     D["スクリプト: 無料"] ~~~ M["モデル: 課金"] ~~~ H["人"] ~~~ G["ガードレール"] ~~~ A[/"ファイル"/]
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
 
     class D det
     class M mod
@@ -53,10 +53,10 @@ flowchart TD
     Q -->|"いいえ、すぐ実装"| NOSPEC --> HB
     HB --> HARNESS --> RUN
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
 
     class SB,HB,NOSPEC mod
     class START,Q hum
@@ -118,10 +118,10 @@ flowchart TD
     PLAN -->|"変更"| IN
     PLAN -->|"はい"| NEXT
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
 
     class AN,IN,SBK,TT mod
     class CI,STACK,START,MODE,OK1,PLAN,UP,AU,BF,GF,NEXT hum
@@ -151,8 +151,8 @@ flowchart TD
     VARS[/"vars.json"/]
     DRY["scaffold.py --dry-run"]
     SC["scaffold.py"]
-    ADDED[/"ADDED"/]
-    KEPT[/"KEPT"/]
+    ADDED[/"ADDED, UPDATED"/]
+    KEPT[/"KEPT, YOURS"/]
     CONF[/"CONFLICT"/]
     MISS["未解決の変数"]
     REC["手で調整"]
@@ -179,10 +179,10 @@ flowchart TD
     REC --> GAP
     GAP --> WIRE
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
 
     class ROSTER,LEAN,SPLIT,PACK,OTHER,SK,OS,REC,GAP,WIRE mod
     class DRY,SC,PY,LA,SH,PS det
@@ -228,10 +228,10 @@ flowchart TD
     GATE -->|"すべて合格"| HC --> HK --> CI
     SM --> PORT --> DONE
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
 
     class GATE gate
     class FIX mod
@@ -285,10 +285,10 @@ flowchart TD
     VALID -->|"いいえ"| KEEP
     VALID -->|"はい"| OLD["保存していた<br/>旧版に戻す"]
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
     class GET,WIN,ZIP,APPLY,BACK hum
     class CHECK,SWAP,UNDO,OLD det
     class OFFER,VERIFY,VALID gate
@@ -301,7 +301,7 @@ flowchart TD
 インテークの回答 - にさかのぼるかを示します。下段は、生成されたもの同士がどう抑え合うかを示します。
 
 <p align="center">
-  <img src="assets/generation-and-constraint.svg" alt="生成と相互の制約: 3 つのソースが vars.json と scaffold.py に集まり、生成されたエージェント、ルール、ボード、フックが互いを抑える" width="820">
+  <img src="assets/generation-and-constraint.ja.svg" alt="ハーネスの中身は三つの元から決まります。あなたのコード、契約、あなたの回答です。決定は vars.json という一つのファイルに書かれます。scaffold.py が実ファイルをコピーし、値を入れます。AI が書くのは残りだけで、担当の割り当てとプロジェクト固有のルールです。編集したファイルは置き換えないので、衝突はあなたが決めます。結果は、エージェント、ルール、コマンド、ガードと権限、スクリプト、タスクボードです。下段は部品どうしの抑え合いです。メインセッションが作業し、編集できないレビュアーが確認し、タスクボードは記録した検証だけを数え、報告は git とボードに照らして確かめます。ガードと権限は、メインセッションも含めてすべてに効きます。" width="820">
 </p>
 
 - **モデルが書くのは、テンプレートにできないものだけです。** ルーティング表、各開発エージェントの範囲、
@@ -313,7 +313,7 @@ flowchart TD
 ## 3. スキャフォルダの詳細
 
 `scripts/scaffold.py` は標準ライブラリだけで動き、スキルを安くしているものです。モデルに再生成させる代わりに、
-本物の資産ファイルをコピーします。推測を拒む赤い停止点を除けば、すべて緑です。
+本物の資産ファイルをコピーします。推測を拒む黄色い停止点を除けば、すべて紫です。
 
 ### 3a. マニフェストの各エントリ
 
@@ -343,19 +343,22 @@ flowchart TD
     FIL -->|"はい"| REN --> EX
     EX -->|"ない"| ADD
     EX -->|"同一"| KEPT
-    EX -->|"差分あり"| CON
+    EX -->|"差分あり"| REC{"書いたあと編集された?"}
+    REC -->|"いいえ"| UPD[/"UPDATED"/]
+    REC -->|"はい、新しい内容なし"| YRS[/"YOURS"/]
+    REC -->|"はい、または記録なし"| CON
     EX -->|"settings.json"| MER
     REN -.->|"graph-stale 初回"| PARK["disabled/hooks/"] --> LED["disabled.json"]
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
 
-    class J,R,PARK,LED,VAL,NEXT,FIL,REN,EX det
+    class J,R,VAL,NEXT,FIL,REN,EX,REC det
     class START hum
     class BAD gate
-    class SKIP,OFF,ADD,KEPT,CON,MER art
+    class PARK,LED,SKIP,OFF,ADD,KEPT,UPD,YRS,CON,MER art
 ```
 
 | 結果 | 意味 |
@@ -408,8 +411,8 @@ flowchart TD
     COH -->|"いいえ"| BAD
     COH -->|"はい"| OK
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
 
     class DONE,MOD,MISS,WR,AP,RE,RB,COH,OK det
     class FAIL,BAD gate
@@ -433,6 +436,10 @@ flowchart TD
 変更のないリポジトリで再実行しても冪等で、すべて `KEPT` になります。
 
 ## 4. 生成されたハーネスを通る 1 つの機能
+
+<p align="center">
+  <img src="assets/task-flow.ja.svg" alt="あなたが変更を頼みます。大きさで手間が決まり、小さな編集はすぐ作業に入り、リスクのある作業や記録したい作業は基準のあるタスクになります。メインセッションが、触れるファイルのルールに従って作業します。verify-plan.py が変更を読み、必要なテストとレビューを選びます。リスクのある変更は必ず、読み取り専用の独立したレビューを受け、指摘は最大二回まで作業に戻ります。マージするのはあなたです。途中ではガードがファイルの読み取り、編集、シェルのコマンドを確認し、タスクボードがタスクの手順と結果をディスクに残します。" width="830">
+</p>
 
 ### 4a. まずティアを選ぶ
 
@@ -461,9 +468,9 @@ flowchart TD
     GU --> WORK
     WORK -.->|"Guarded のみ"| GATE
 
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
 
     class REQ,T hum
     class IN,DI,ST,WORK mod
@@ -741,9 +748,9 @@ flowchart TD
     E["誤りのある資料"] --> F["/spec-retract"] --> G["不明点を記録し、関連タスクを停止"]
     H["確定した FR の完了タスク"] --> I["spec-check.py --evidence"]
     I --> J["各基準をテストまたはタスクの証跡と照合"]
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
     class A,D,E,H art
     class B,F,G mod
     class C,I,J det
@@ -777,13 +784,11 @@ flowchart LR
     T -->|"モジュール内"| MC --> W
     AS -.->|"決して入らない"| W
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
 
-    class CM,UR,DESC,SCH,W mod
-    class REV,PR,MC,BODY art
-    class AS,T det
+    class W mod
+    class CM,UR,DESC,SCH,REV,PR,MC,BODY,AS,T art
 ```
 
 `measure_context.py` は起動時の契約、無条件のルール、表示対象のエージェント、コマンド、スキルの説明文を集計します。ファイルの初回参照時に一致するルールと配下の指示は別に集計します。ツールのスキーマと起動したエージェント本体は集計対象外です。
@@ -832,9 +837,9 @@ flowchart LR
 flowchart LR
     P["計画"] --> B["実装"] --> G["ゲート"] --> S["出荷"] --> K["記憶を保つ"]
 
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
 
     class P,B,K mod
     class G gate

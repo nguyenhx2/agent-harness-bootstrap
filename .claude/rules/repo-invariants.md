@@ -49,11 +49,13 @@ byte cold-misses the cache on every future run and makes every diff noise.
 `tools/harness-view` shows another repository's file contents in a window. Everything from disk
 reaches Slint only as a plain string property (a `Text` value) or through
 `StyledText::from_markdown`; it is never used as a translation format string and never becomes
-Slint source. No HTML is built from it anywhere: the 1.x browser page (`innerHTML`, `createElement`
-and `textContent`) was removed with `serve` in 2.0.0. A link opens only when it is `https?://` or a
-file inside the repository root. Grep before believing this still holds - and grep only tells the
-truth if the file is text, which is why a raw control byte in a source file is treated as a defect
-(`scripts/check_js.py` checks the JavaScript that remains).
+Slint source. Coloured code takes a third route, interpolation: the text is a plain argument put
+into a format of colours and placeholders, and the module `code::compose` in `hv-app/src/code.rs` is
+the only place that builds such a format. No HTML is built from it anywhere: the 1.x browser page
+(`innerHTML`, `createElement` and `textContent`) was removed with `serve` in 2.0.0. A link opens
+only when it is `https?://` or a file inside the repository root. Grep before believing this still
+holds - and grep only tells the truth if the file is text, which is why a raw control byte in a
+source file is treated as a defect (`scripts/check_js.py` checks the JavaScript that remains).
 
 ## 6. Two skills, one version
 

@@ -16,8 +16,28 @@ import { ScrollView } from "scroll.slint";
 // `asking`: a form with something unsaved in it was asked to close. "Discard changes?" stands over
 // the card until `keep` (the default: Enter, Esc) or `discard`.
 // `full` (narrow windows): the card takes the whole window.
+// Tab goes round inside: past the last control it comes to a `RingEnd` and from there to the start.
+component RingEnd inherits FocusScope {
+    callback round();
+    width: 0px;
+    height: 0px;
+    focus-on-click: false;
+    focus-gained(reason) => {
+        // Shift+Tab from the start puts the focus here itself, and the next one goes on backwards.
+        if (reason == FocusReason.tab-navigation) {
+            root.round();
+        }
+    }
+}
+
 export component MetaDialog inherits Rectangle {
     in property <bool> full;
+    // As high as the window allows, however little is in it: an editor whose content grows.
+    in property <bool> tall;
+    // Something inside has a use for Esc first (a field, a drag).
+    in property <bool> esc-inside;
+    // The content takes the focus itself, when the dialog opens and after the question.
+    in property <bool> own-focus;
     in property <string> title;
     in property <string> subtitle;
     in property <length> card-w: Theme.dialog-narrow;
@@ -28,14 +48,16 @@ export component MetaDialog inherits Rectangle {
     callback keep();
     callback discard();
     changed asking => {
-        if (!root.asking) {
+        if (!root.asking && !root.own-focus) {
             keys.focus();
         }
     }
     background: Theme.scrim;
     forward-focus: keys;
     init => {
-        keys.focus();
+        if (!root.own-focus) {
+            keys.focus();
+        }
     }
     TouchArea {
         clicked => {
@@ -45,7 +67,7 @@ export component MetaDialog inherits Rectangle {
     property <length> top: full ? 0px : clamp(root.height * 0.06, Theme.dialog-margin, 64px);
     card := Rectangle {
         width: full ? root.width : min(root.card-w, root.width - 2 * Theme.dialog-margin);
-        height: full ? root.height : min(lay.preferred-height, root.height - 2 * top);
+        height: full ? root.height : root.tall ? root.height - 2 * top : min(lay.preferred-height, root.height - 2 * top);
         x: (root.width - self.width) / 2;
         y: top;
         border-radius: full ? 0px : Theme.radius-card;
@@ -62,8 +84,12 @@ export component MetaDialog inherits Rectangle {
         TouchArea { }
         keys := FocusScope {
             capture-key-pressed(e) => {
-                if (e.text == Key.Escape) {
+                if (e.text == Key.Escape && !root.esc-inside) {
                     root.close();
+                    return accept;
+                }
+                if (e.text == Key.Backtab && keys.has-focus) {
+                    ring.focus();
                     return accept;
                 }
                 reject
@@ -110,13 +136,20 @@ export component MetaDialog inherits Rectangle {
             }
         }
     }
+    ring := RingEnd {
+        round => { keys.focus(); }
+    }
     if root.asking: Rectangle {
         background: Theme.scrim;
         TouchArea { }
-        FocusScope {
+        asked := FocusScope {
             capture-key-pressed(e) => {
                 if (e.text == Key.Escape) {
                     root.keep();
+                    return accept;
+                }
+                if (e.text == Key.Backtab && asked.has-focus) {
+                    asked-ring.focus();
                     return accept;
                 }
                 reject
@@ -151,7 +184,7 @@ export component MetaDialog inherits Rectangle {
                         alignment: end;
                         spacing: Theme.space-2;
                         Btn {
-                            danger: true;
+                            tone: "remove";
                             text: @tr("Discard");
                             clicked => { root.discard(); }
                         }
@@ -165,6 +198,9 @@ export component MetaDialog inherits Rectangle {
                 }
             }
         }
+        asked-ring := RingEnd {
+            round => { asked.focus(); }
+        }
     }
 }
 
@@ -177,6 +213,14 @@ export component DialogBody inherits Rectangle {
     preferred-height: lay.preferred-height;
     min-height: min(120px, lay.preferred-height);
     vertical-stretch: 1;
+    // Scroll as far as it takes to show this part of the window (the line with the caret).
+    public function reveal(y: length, h: length) {
+        if (y < view.absolute-position.y) {
+            view.content-y += view.absolute-position.y - y;
+        } else if (y + h > view.absolute-position.y + root.height) {
+            view.content-y -= y + h - view.absolute-position.y - root.height;
+        }
+    }
     view := ScrollView {
         width: 100%;
         height: 100%;

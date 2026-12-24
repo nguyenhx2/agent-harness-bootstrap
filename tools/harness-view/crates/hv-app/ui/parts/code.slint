@@ -1,0 +1,389 @@
+// A text in the colours of the chosen theme (ADR 0017): files, JSON, code blocks, diffs. The text,
+// its lines and its colours stay in Rust (src/code.rs); a `doc` is the handle to one. A view makes
+// only the rows the window can show, and Rust breaks the lines, so no row ever wraps by itself.
+//
+// `look` counts the changes of theme and font: every call below takes it, so a new theme redraws
+// the rows on screen and nothing else.
+
+import { Palette } from "std-widgets.slint";
+import { Theme, InputMode } from "../common/theme.slint";
+import { TipHost } from "../common/tip.slint";
+import { WindowSize } from "../globals.slint";
+
+export struct CodeRow {
+    text: styled-text,
+    // The same without colours, read out.
+    spoken: string,
+    // "" on a row that goes on.
+    number: string,
+    // 0 the same, 1 added, 2 removed, 3 a remark in place of lines left out.
+    sign: int,
+    // The first row of its line.
+    starts: bool,
+    // Columns before the text.
+    indent: float,
+}
+
+export struct CodeSize {
+    rows: int,
+    // Of the longest row.
+    columns: float,
+}
+
+// Where the selection stands in a row, in columns.
+export struct CodeSpan {
+    from: float,
+    to: float,
+}
+
+export struct PreviewTheme {
+    id: string,
+    name: string,
+    // What to know before choosing it; "" for nothing.
+    note: string,
+    ground: color,
+    text: color,
+    accent: color,
+}
+
+export global Code {
+    in property <int> look;
+    // The colours of the theme on screen.
+    in property <color> ground: #ffffff;
+    in property <color> text: #000000;
+    in property <color> number: #707070;
+    in property <color> border: #d6d6d6;
+    in property <color> selection: #add6ff;
+    in property <color> added: #0f7b0f;
+    in property <color> removed: #c42b1c;
+    // The name of the theme of this look, and of both.
+    in property <string> name;
+    in property <string> light-name;
+    in property <string> dark-name;
+    in property <bool> numbers: true;
+    in property <bool> wrap: true;
+    // The advance of a letter, measured once for the window (`CodeMeasure`).
+    in-out property <length> advance: 8px;
+    // A text to show in the picker, whatever page is behind it.
+    in property <[string]> sample;
+
+    pure callback size([string], int, int) -> CodeSize;
+    // The digits of its last line number; -1 for a diff, which has signs instead.
+    pure callback digits([string]) -> int;
+    pure callback row([string], int, int, int) -> CodeRow;
+    pure callback selected([string], int, int, int, int, int) -> CodeSpan;
+    // The place in the text at a column of a row, in bytes.
+    pure callback place([string], int, int, float, int) -> int;
+    // The start or the end of the word at a place.
+    pure callback word([string], int, bool) -> int;
+    pure callback length-of([string]) -> int;
+    callback copy([string], int, int);
+    // How wide a letter, a full-width character and an emoji are drawn.
+    callback measured(length, length, length);
+    // The window's look changed.
+    callback dark(bool);
+    callback set-numbers(bool);
+    callback set-wrap(bool);
+
+    // The picker. `for-dark`: which of the two choices it is for.
+    in property <bool> picking;
+    in property <bool> for-dark;
+    in property <[PreviewTheme]> themes;
+    // The one kept, and the one shown now.
+    in property <int> kept;
+    in property <int> hot;
+    callback pick(bool);
+    callback try(int);
+    callback keep();
+    callback cancel();
+}
+
+component Probe inherits Text {
+    font-family: Theme.mono-font;
+    font-size: Theme.text-code;
+}
+
+// Measures the face of code: place it once in the window. Nothing of it is seen.
+export component CodeMeasure inherits Rectangle {
+    width: 0px;
+    height: 0px;
+    visible: false;
+    narrow := Probe { text: "iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii"; }
+    wide := Probe { text: "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"; }
+    strong := Probe { text: "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"; font-weight: 700; }
+    leaning := Probe { text: "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"; font-italic: true; }
+    kanji := Probe { text: "漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢"; }
+    kana := Probe { text: "ああああああああああああああああ"; }
+    emoji := Probe { text: "🚀🚀🚀🚀🚀🚀🚀🚀"; }
+    // Without a monospaced face the widest letter counts for every one.
+    property <length> letter: max(narrow.preferred-width, wide.preferred-width, strong.preferred-width, leaning.preferred-width) / 32;
+    property <length> full: max(kanji.preferred-width, kana.preferred-width) / 16;
+    property <length> picture: emoji.preferred-width / 8;
+    property <length> all: letter + full + picture;
+    function tell() {
+        Code.advance = max(1px, root.letter);
+        Code.measured(root.letter, root.full, root.picture);
+    }
+    changed all => { root.tell(); }
+    init => { root.tell(); }
+}
+
+// The text of one row.
+export component CodeText inherits StyledText {
+    in property <CodeRow> said;
+    in property <int> cols;
+    // Far more than the row needs: this element breaks lines at its width, and the lines are broken
+    // already.
+    width: (2 * root.cols + 100) * Code.advance;
+    vertical-alignment: center;
+    text: said.text;
+    default-font-family: said.sign == 3 ? "" : Theme.mono-font;
+    default-font-size: Theme.text-code;
+    default-color: said.sign == 3 ? Code.number : Code.text;
+    accessible-role: none;
+}
+
+export component CodeView inherits Rectangle {
+    in property <[string]> doc;
+    // Line numbers, where they are on.
+    in property <bool> numbered: true;
+    // Always broken to its width, whatever is chosen: a diff.
+    in property <bool> always-wrap;
+    // Only shown, inside something that has the pointer and the keys itself (a step of the step
+    // editor): whole at any width, no selection and no stop of the Tab key.
+    in property <bool> still;
+    in property <string> label: @tr("Text of the file");
+    in property <string> empty: @tr("This file is empty.");
+    // The part of the window it can be seen in, for a drag that leaves it.
+    in property <length> view-top: 0px;
+    in property <length> view-bottom: WindowSize.height - Theme.status-height;
+    // Move what holds this view by so much: a drag past the edge.
+    callback scroll-by(length);
+
+    out property <int> total: root.size.rows;
+    property <int> digits: Code.digits(root.doc);
+    property <bool> is-diff: root.digits < 0;
+    property <bool> wraps: Code.wrap || root.always-wrap || root.still;
+    property <length> pad: Theme.space-2;
+    property <length> row-h: Theme.code-row;
+    property <length> gutter: root.is-diff ? 2 * Code.advance
+        : root.numbered && Code.numbers ? (max(2, root.digits) + 2) * Code.advance : 0px;
+    property <length> text-x: root.pad + root.gutter;
+    property <length> text-w: root.width - root.text-x - root.pad;
+    property <int> cols: root.wraps ? max(8, floor(root.text-w / Code.advance)) : 1000;
+    property <CodeSize> size: Code.size(root.doc, root.cols, Code.look);
+
+    // Sideways, when lines are not wrapped.
+    property <length> most-shift: max(0px, root.size.columns * Code.advance - root.text-w);
+    property <length> wanted-shift;
+    property <length> shift: root.wraps ? 0px : clamp(root.wanted-shift, 0px, root.most-shift);
+
+    // The rows there are: those the window can show, by steps of sixteen, so a window that changes
+    // its height does not make them again. A row keeps its line while others move past it.
+    property <int> slots: min(root.size.rows, 16 * (ceil(WindowSize.height / root.row-h / 16) + 1));
+    property <int> first: clamp(floor((0px - root.absolute-position.y - root.pad) / root.row-h) - 4, 0, max(0, root.size.rows - root.slots));
+
+    // The selection, as places in the text: it outlives another theme, width or wrapping.
+    in-out property <int> anchor;
+    in-out property <int> caret;
+    changed doc => {
+        root.anchor = 0;
+        root.caret = 0;
+        root.wanted-shift = 0px;
+    }
+    // The pointer of a drag, in the window.
+    property <length> drag-x;
+    property <length> drag-y;
+    property <bool> dragging: touch.pressed;
+    function at-pointer() -> int {
+        return Code.place(root.doc, root.cols,
+            clamp(floor((root.drag-y - root.absolute-position.y - root.pad) / root.row-h), 0, max(0, root.size.rows - 1)),
+            (root.drag-x - root.absolute-position.x - root.text-x + root.shift) / Code.advance, Code.look);
+    }
+    public function select-all() {
+        root.anchor = 0;
+        root.caret = Code.length-of(root.doc);
+    }
+    public function copy() {
+        if (root.anchor != root.caret) {
+            Code.copy(root.doc, min(root.anchor, root.caret), max(root.anchor, root.caret));
+        }
+    }
+
+    height: root.size.rows == 0 ? nothing.preferred-height + 2 * root.pad : root.size.rows * root.row-h + 2 * root.pad;
+    min-width: 0px;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    border-radius: Theme.radius-card;
+    border-width: 1px;
+    border-color: Code.border;
+    background: Code.ground;
+    accessible-role: groupbox;
+    accessible-label: root.label;
+    forward-focus: keys;
+
+    nothing := Text {
+        visible: root.size.rows == 0;
+        x: root.pad;
+        y: root.pad;
+        width: root.width - 2 * root.pad;
+        text: root.empty;
+        color: Code.number;
+        wrap: word-wrap;
+    }
+
+    Rectangle {
+        x: 1px;
+        y: 1px;
+        width: root.width - 2px;
+        height: root.height - 2px;
+        clip: true;
+        for slot in root.slots: line := Rectangle {
+            property <int> n: root.first + mod(slot - mod(root.first, root.slots) + root.slots, root.slots);
+            property <CodeRow> info: Code.row(root.doc, root.cols, self.n, Code.look);
+            property <CodeSpan> chosen: root.anchor == root.caret ? { from: 0, to: 0 }
+                : Code.selected(root.doc, root.cols, self.n, min(root.anchor, root.caret), max(root.anchor, root.caret), Code.look);
+            x: -1px;
+            y: root.pad + self.n * root.row-h - 1px;
+            width: root.width;
+            height: root.row-h;
+            background: info.sign == 1 ? Code.added.with-alpha(0.14) : info.sign == 2 ? Code.removed.with-alpha(0.14) : transparent;
+            accessible-role: text;
+            accessible-label: (info.sign == 1 ? @tr("Added: ") : info.sign == 2 ? @tr("Removed: ") : "") + info.spoken;
+            if line.chosen.to > line.chosen.from: Rectangle {
+                x: root.text-x - root.shift + line.chosen.from * Code.advance;
+                width: (line.chosen.to - line.chosen.from) * Code.advance;
+                height: 100%;
+                background: Code.selection;
+            }
+            CodeText {
+                x: root.text-x - root.shift + line.info.indent * Code.advance;
+                height: root.row-h;
+                said: line.info;
+                cols: root.cols;
+            }
+            // The numbers stand still over a text moved sideways.
+            if root.gutter > 0px && root.shift > 0px: Rectangle {
+                x: 0px;
+                width: root.text-x;
+                height: 100%;
+                background: Code.ground;
+            }
+            if root.gutter > 0px && line.info.starts: Text {
+                x: root.pad;
+                width: root.gutter - (root.is-diff ? 1 : 2) * Code.advance;
+                height: 100%;
+                text: !root.is-diff ? line.info.number : line.info.sign == 1 ? "+" : line.info.sign == 2 ? "-" : line.info.sign == 3 ? "\u{2026}" : "";
+                font-family: Theme.mono-font;
+                font-size: Theme.text-code;
+                color: line.info.sign == 1 ? Code.added : line.info.sign == 2 ? Code.removed : Code.number;
+                horizontal-alignment: root.is-diff ? left : right;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.size.rows > 0 && !root.still;
+        mouse-cursor: self.mouse-x < root.text-x ? default : text;
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                InputMode.keyboard = false;
+                TipHost.shown = false;
+                keys.focus();
+                root.drag-x = self.absolute-position.x + self.mouse-x;
+                root.drag-y = self.absolute-position.y + self.mouse-y;
+                root.caret = root.at-pointer();
+                if (!e.modifiers.shift) {
+                    root.anchor = root.caret;
+                }
+            }
+        }
+        moved => {
+            root.drag-x = self.absolute-position.x + self.mouse-x;
+            root.drag-y = self.absolute-position.y + self.mouse-y;
+            root.caret = root.at-pointer();
+        }
+        double-clicked => {
+            root.anchor = Code.word(root.doc, root.caret, false);
+            root.caret = Code.word(root.doc, root.caret, true);
+        }
+        scroll-event(e) => {
+            if (root.most-shift > 0px && !root.wraps && (e.delta-x != 0px || e.modifiers.shift)) {
+                root.wanted-shift = clamp(root.shift - (e.delta-x != 0px ? e.delta-x : e.delta-y), 0px, root.most-shift);
+                return accept;
+            }
+            reject
+        }
+    }
+
+    // A drag held past an edge goes on.
+    property <length> over: root.drag-y > root.view-bottom ? root.drag-y - root.view-bottom : root.drag-y < root.view-top ? root.drag-y - root.view-top : 0px;
+    property <length> aside: root.wraps ? 0px : root.drag-x > root.absolute-position.x + root.width ? 24px : root.drag-x < root.absolute-position.x + root.text-x ? -24px : 0px;
+    Timer {
+        interval: 40ms;
+        running: root.dragging && (root.over != 0px || (root.aside != 0px && root.most-shift > 0px));
+        triggered => {
+            if (root.over != 0px) {
+                root.scroll-by(clamp(root.over, -60px, 60px));
+            }
+            root.wanted-shift = clamp(root.shift + root.aside, 0px, root.most-shift);
+            root.caret = root.at-pointer();
+        }
+    }
+
+    keys := FocusScope {
+        enabled: !root.still;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.modifiers.control && (e.text == "a" || e.text == "A")) {
+                root.select-all();
+                return accept;
+            }
+            if (e.modifiers.control && (e.text == "c" || e.text == "C" || e.text == Key.Insert) && root.anchor != root.caret) {
+                root.copy();
+                return accept;
+            }
+            if (root.most-shift > 0px && (e.text == Key.RightArrow || e.text == Key.LeftArrow)) {
+                InputMode.keyboard = true;
+                root.wanted-shift = clamp(root.shift + (e.text == Key.RightArrow ? 8 : -8) * Code.advance, 0px, root.most-shift);
+                return accept;
+            }
+            reject
+        }
+    }
+
+    // The bar of a text wider than its place, at the lower edge of what can be seen of it.
+    if !root.wraps && root.most-shift > 0px: Rectangle {
+        property <length> track: root.width - root.text-x - Theme.space-1;
+        x: root.text-x;
+        y: clamp(root.view-bottom - root.absolute-position.y - self.height - Theme.space-1, 0px, root.height - self.height - 2px);
+        width: self.track;
+        height: 10px;
+        thumb := Rectangle {
+            width: max(32px, parent.track * root.text-w / (root.text-w + root.most-shift));
+            x: (parent.track - self.width) * (root.shift / root.most-shift);
+            y: 3px;
+            height: 4px;
+            border-radius: self.height / 2;
+            background: Code.number.with-alpha(slide.has-hover || slide.pressed ? 0.9 : 0.5);
+        }
+        slide := TouchArea {
+            function go() {
+                root.wanted-shift = clamp((self.mouse-x - thumb.width / 2) / max(1px, parent.track - thumb.width), 0, 1) * root.most-shift;
+            }
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down) { self.go(); }
+            }
+            moved => { self.go(); }
+        }
+    }
+
+    if keys.has-focus && InputMode.keyboard: Rectangle {
+        border-width: Theme.focus-ring-width;
+        border-radius: Theme.radius-card;
+        border-color: Theme.focus-ring;
+    }
+}

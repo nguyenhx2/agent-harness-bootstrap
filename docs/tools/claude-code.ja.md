@@ -49,9 +49,9 @@ flowchart TD
     D -->|"前方一致"| X
     D -->|"一致なし"| T --> A
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
     class C,T det
     class D,P,X gate
     class A art
@@ -98,8 +98,8 @@ echo '{"cwd":".","tool_name":"Bash","tool_input":{"command":"cat .env"}}' \
 ```
 
 Windows では `.ps1` のフックを使い、`$?` ではなく必ず `$LASTEXITCODE` を確認します。全体を確かめる
-には、このリポジトリの `python eval/guardrail_eval.py` が、本物の生成ハーネスに 589 のペイロードを
-撃ち込み 589/589 を期待します。そのハーネスは `hooks_strict`、`long`、`db` を有効にしているので、
+には、このリポジトリの `python eval/guardrail_eval.py` が、本物の生成ハーネスに 591 のペイロードを
+撃ち込み 591/591 を期待します。そのハーネスは `hooks_strict`、`long`、`db` を有効にしているので、
 既定のインストールにはもっと少ないフックしかありません。ツール自体でも、`.env` を読もうとしたり
 `main` にコミットしようとしたりして、それぞれがブロックされることを確かめてください。
 

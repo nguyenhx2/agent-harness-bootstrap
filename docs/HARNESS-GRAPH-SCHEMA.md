@@ -11,11 +11,11 @@ flowchart LR
     HV["harness-view scan"] --> J[/"harness-graph.json"/]
     J --> V["Harness View"]
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
     class HV det
     class J art
     class V hum
@@ -27,7 +27,7 @@ flowchart LR
   `tools/harness-view/tests/golden/` and `cargo test` compares them byte for byte.
 - **Readers**: the Harness View viewer (the graph on its Harness page). No agent, hook or command of a
   generated harness reads the file, so a machine without Harness View loses nothing it needs: agents
-  read the sources (`AGENTS.md`, seat frontmatter, `.claude/settings.json`) and `harness-check.py`
+  read the sources (`AGENTS.md`, agent frontmatter, `.claude/settings.json`) and `harness-check.py`
   reports links that do not resolve.
 - **Contract**: a reader tolerates unknown extra keys; a writer keeps every guarantee below.
 
@@ -45,11 +45,11 @@ flowchart TD
     AG -->|"reviews"| GT["Merge request"]
     GT -->|"escalates"| HU
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
     class HU hum
     class CM,AG mod
     class ST,HK,RU,GT gate
@@ -101,14 +101,14 @@ The full sets are in the [Nodes](#nodes) and [Edges](#edges) tables.
 - `rule`: `scoped` (bool - has `paths:` frontmatter), `paths`? (first globs, max 8, values
   unquoted - surrounding single/double quotes from the frontmatter are stripped), `description`?
 - `review`: `description`? only, and no `meta` without one. A checklist under `.claude/review/`
-  (since 2.0.0) that the reviewing seats open before a diff. It is its own type and not a `rule`
+  (since 2.0.0) that the reviewing agents open before a diff. It is its own type and not a `rule`
   with a marker because nothing loads it into a session: a consumer that adds up unconditional
   rules, or draws `gates` from them, would count it wrongly
 - `command`: `description`? only (same rule as the agent one)
-- `hook`: `registered` (bool - registered by settings.json or by a seat's own frontmatter
+- `hook`: `registered` (bool - registered by settings.json or by an agent's own frontmatter
   `hooks:`), `event`? and `matcher`? (the first registration, settings.json first), `events`?
-  (every distinct `"<Event> <matcher>"`, when there is more than one), `scope`? (the seats that
-  register it, when settings.json does not - it fires only while that seat runs),
+  (every distinct `"<Event> <matcher>"`, when there is more than one), `scope`? (the agents that
+  register it, when settings.json does not - it fires only while that agent runs),
   `blocking`? (true when any registration is on `PreToolUse` or `PermissionRequest`, the
   events that gate a tool call), `library`? (true when the hook is not
   registered but a registered hook sources it, like a shared `_lib.sh`; it is a helper, not a
@@ -119,7 +119,7 @@ The full sets are in the [Nodes](#nodes) and [Edges](#edges) tables.
   orchestrator-kit board also carry `mission`?, `attempts`?, `board` and `drift`? - see "Task
   board" in `tools/harness-view/SCHEMA.md`.
 - `module`: `files` (int) AND `owner` (agent name from code-graph.json, `"-"` when unowned)
-- `skill`: `description`? (frontmatter `description:`, same rule as the agent one), `own_agents`? (int) and `own_scripts`? (int) when the skill ships its own `agents/` or `scripts/` directory. Those files are internal to the skill and are deliberately NOT emitted as harness nodes: they are not roster seats.
+- `skill`: `description`? (frontmatter `description:`, same rule as the agent one), `own_agents`? (int) and `own_scripts`? (int) when the skill ships its own `agents/` or `scripts/` directory. Those files are internal to the skill and are deliberately NOT emitted as harness nodes: they are not agents of the roster.
 - `instruction`: `tools` (the tools that read the file), `source` (where that is documented),
   `verified` (bool - whether it is sourced at all) and `note`?; `tiers`? (the "How much process a
   change gets" table, parsed out of whichever instruction file states it) and `edit`? (what the
@@ -140,8 +140,8 @@ Inventory rules:
   disk gets NO node - the `runs` edge is kept dangling on purpose, and the HTML viewer renders
   the missing endpoint as a greyed "(missing)" stub so the broken reference is diagnosable.
 - **Skills**: EVERY `.claude/skills/<slug>/SKILL.md` is a node. Only INSTALLED skills get an
-  edge; a seat declaring a skill that is not installed is reported by `harness-view assess`
-  (`skill-wire-missing`), which reads the seat files directly.
+  edge; an agent declaring a skill that is not installed is reported by `harness-view assess`
+  (`skill-wire-missing`), which reads the agent files directly.
 - **Tasks**: EVERY `TASK-*.md` under `docs/tasks/**`, and under the task board
   (`.agent-base/tasks/`, or `env.TASK_BOARD_DIR` in settings.json), is a node; a `TASKS.md`
   row with no file is a node without `file`; `references` edges are added
@@ -167,7 +167,7 @@ A name counts only when it is written as a name on purpose:
 
 A single dictionary word in prose never counts. That rule is load-bearing: five agents in
 one real harness contain the word "performance" ("performance budgets") while the skill of
-that name is wired to no seat, so word matching would invent five wires. A path is a harness
+that name is wired to no agent, so word matching would invent five wires. A path is a harness
 path only when its directory sits right after `.claude/` or opens the word, so
 `.cursor/rules/x.md` and a skill's private `scripts/` folder resolve to nothing. A bare name
 resolves to one kind, agent before skill before hook (before rule, in a span); commands are
@@ -200,21 +200,21 @@ The edge type is named by what the two ends are:
 | Edge type | Meaning | Typical direction |
 |---|---|---|
 | `gates` | an unconditional rule constrains an agent | rule -> agent |
-| `triggers` | settings.json, or a seat's own frontmatter, registers a hook | settings -> hook, agent -> hook |
+| `triggers` | settings.json, or an agent's own frontmatter, registers a hook | settings -> hook, agent -> hook |
 | `enforces` | a hook names the rule it enforces | hook -> rule |
-| `reviews` | a review seat gates the merge request: the scaffolder's reviewer names, `checker`, `editor`, or a name ending `reviewer`, `-checker`, `auditor`, `critic` or `verifier` | agent -> gate:merge-request |
+| `reviews` | a review agent gates the merge request: the scaffolder's reviewer names, `checker`, `editor`, or a name ending `reviewer`, `-checker`, `auditor`, `critic` or `verifier` | agent -> gate:merge-request |
 | `escalates` | the gate hands the decision to a person | gate:merge-request -> human |
 | `invokes` | a human runs a slash command, or a file points at one | human -> command, any -> command |
 | `runs` | a file executes a script; from a command, every `.claude/scripts/<name>.py` it references counts even when the file is missing | any -> script |
-| `spawns` | a seat can start another: exactly the seats `Agent(a, b)` names, else every other seat for `orchestrator` or a bare `Agent`/`Task` grant | agent -> agent |
+| `spawns` | an agent can start another: exactly the agents `Agent(a, b)` names, else every other agent for `orchestrator` or a bare `Agent`/`Task` grant | agent -> agent |
 | `owns` | a dev agent owns a code module, or owns a task (its `owner:` frontmatter) | agent -> module, agent -> task |
 | `references` | module imports module, or a task names a module | module -> module, task -> module |
 | `uses` | a file names a skill it reaches for | agent, command, rule, skill, instruction -> skill |
-| `cites` | a file points at a rule, or at a review checklist (from a seat: the seat reads it) | any -> rule, any -> review |
-| `briefs` | an instruction file names a seat | instruction -> agent |
+| `cites` | a file points at a rule, or at a review checklist (from an agent: the agent reads it) | any -> rule, any -> review |
+| `briefs` | an instruction file names an agent | instruction -> agent |
 | `imports` | an instruction file `@`-imports another | instruction -> instruction |
-| `routes` | a routing-tier row names the seat that runs it | instruction -> agent |
-| `delegates` | a file hands work to a seat (a command starts it, an agent passes to it) | command, agent, skill -> agent |
+| `routes` | a routing-tier row names the agent that runs it | instruction -> agent |
+| `delegates` | a file hands work to an agent (a command starts it, an agent passes to it) | command, agent, skill -> agent |
 | `sources` | a hook loads a shared helper | hook -> hook |
 | `refers` | any other named reference | hook -> any, rule -> agent, review -> agent |
 

@@ -595,14 +595,14 @@ BUDGET_OK = re.compile(r"BUDGET:[ \t]*\S")
 # The task a dispatch is charged to: an explicit `TASK: TASK-NNN` line, or the code the brief
 # starts with (orchestrator.md: every brief starts with the TASK code). A code mentioned further
 # down - "unlike TASK-004" - is context, not the owner. Numbers are normalised, so TASK-1, TASK-001
-# and TASK-0001 are one task.
-TASK_FIELD = re.compile(r"(?im)^\s*TASK:\s*TASK-(\d{1,5})\b")
-TASK_LEAD = re.compile(r"\A\s*(?:\*\*)?TASK-(\d{1,5})\b")
+# and TASK-0001 are one task; TASK-001b is another one (task.py).
+TASK_FIELD = re.compile(r"(?im)^\s*TASK:\s*TASK-(\d{1,5})((?-i:[a-z])?)\b")
+TASK_LEAD = re.compile(r"\A\s*(?:\*\*)?TASK-(\d{1,5})([a-z]?)\b")
 
 
 def brief_task(prompt: str) -> str | None:
     m = TASK_FIELD.search(prompt) or TASK_LEAD.match(prompt)
-    return f"TASK-{int(m.group(1)):03d}" if m else None
+    return f"TASK-{int(m.group(1)):03d}{m.group(2)}" if m else None
 
 
 def read_payload(raw: bytes) -> dict:
@@ -1199,7 +1199,8 @@ def ledger_self_test() -> list[str]:
             dead.append("7. the human budget override did not let one through")
         for prompt, want in (("Fix the login form.\nTASK: TASK-7\nGoal: x", "TASK-007"),
                              ("review this, unlike TASK-004", None),
-                             ("TASK-12: run the suite", "TASK-012")):
+                             ("TASK-12: run the suite", "TASK-012"),
+                             ("TASK-12b: run the suite", "TASK-012b")):
             if brief_task(prompt) != want:
                 dead.append(f"7. brief_task({prompt!r}) is not {want}")
         # 9. A pure rename lists the new path only, and its earlier pass carries over by content.

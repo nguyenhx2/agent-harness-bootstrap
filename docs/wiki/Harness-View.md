@@ -37,13 +37,13 @@ flowchart TD
     D[/"disabled.json"/]
 
     R --> S --> G
-    G --> V
-    G --> A
+    R --> V
+    R --> A
     V --> T --> L["Lock and recover"] --> J["toggle-journal.json"] --> D
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
     class S,V,A,L det
     class T hum
     class R,G,J,D art
@@ -67,20 +67,24 @@ app is the one that can fail a build.
 - **Graph** draws every part of the harness and how it is wired. Five arrangements: Organized
   (columns by type, each with a heading that folds it), Hierarchical, Mind map, Graph and Free, where
   you drag the nodes yourself. Four line styles, zoom, and folding by type sit in the toolbar below it.
-  A graph with more than 150 links shows those of the node you point at; **Show all** brings them all.
+  Every link is drawn. The eye button rests the graph, which then shows the links of the node you point
+  at; **Show all** brings them all back.
 - **Key** explains every node colour, badge and line of the graph.
 - **List** shows the same nodes as a tree of files, by folder or by kind.
-- **Plan** appears when the folder has `docs/tasks/master-plan.md`: its tasks as a table, the file of
-  the chosen task beside it, and the board check. A task whose own file has another status is marked.
+- **Plan** appears when the folder has `docs/tasks/master-plan.md`: its tasks as a tree by
+  phase, status, owner or priority, with the progress of each group and what a task waits for under it. The
+  chosen task stands beside it, and every task, agent, requirement and file it names is a link; **Back**
+  returns. A task whose own file has another status, tasks that wait for each other, and a dependency that
+  is not there are marked. The board check has a tab of its own.
 
 Almost every node is a file. Click it for the real content, formatted or raw.
 
 ## What you can edit
 
-- **Edit seat**, on an agent: the model from a searchable list, the effort as a row of choices, the
+- **Edit agent**, on an agent: the model from a searchable list, the effort as a row of choices, the
   description, and the tools as a list with a search, groups and "Selected only". **Edit models and
-  tools** changes what those lists offer, for this repository, and keeps the seat's draft.
-- **Edit steps**, on a command: move a step up or down, switch it off, retitle it or add one.
+  tools** changes what those lists offer, for this repository, and keeps the agent's draft.
+- **Edit steps**, on a command: write its steps as a list, drag them, switch one off, undo any of it.
 - **Edit file**, on an instruction file: the text, with the changes as a second view.
 
 A save shows what it changes first. Closing an editor with something unsaved in it asks "Discard
@@ -99,6 +103,10 @@ A right click, the Menu key or Shift+F10 opens a menu on a tab, a node, a file, 
 skill. The shortcuts are in the
 [README](https://github.com/nguyenhx2/agent-harness-bootstrap/blob/main/tools/harness-view/README.md#menus-and-shortcuts).
 
+- **The status bar** on every page says when the folder was read, its score, and whether activity is on.
+  A click opens the page behind the item.
+- **Previews** of code and data have colours and line numbers. Choose one of ten themes in the status bar
+  or in Settings; the page shows each theme while you point at it.
 - **Activity** is off until you turn it on for a folder. It says whether something runs now, and lists
   the sessions and what the hooks decided. It keeps no prompt, reply or tool output.
 - **Operations** runs only the scripts the app shipped with, never the folder's copy, and shows the plan
@@ -138,16 +146,16 @@ Each names its rule id, the evidence as `file:line`, why it matters and a concre
 Typical findings:
 
 - a rule loaded in every session that matches no file
-- an agent seat with no module, or a module with no owner
+- an agent with no module, or a module with no owner
 - a skill installed but wired to nothing
 - a hook that ships but is not registered in `settings.json`
 - an agent with no explicit `model` or `effort`, which silently bills at the caller's tier
 - a reviewer that holds `Edit` or `Write`
 - a task whose owner does not exist
-- a research or documentation repo with no read-only seat checking its deliverables
+- a research or documentation repo with no read-only agent checking its deliverables
 
 Against three real harnesses it scored the generated one 99 and two hand-maintained ones 79 and 64,
-mostly for eighteen rules loading in every session and seats renamed without the board following.
+mostly for eighteen rules loading in every session and agents renamed without the board following.
 
 ## Which AI tools it works with
 

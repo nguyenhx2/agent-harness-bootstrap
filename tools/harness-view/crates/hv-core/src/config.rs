@@ -18,6 +18,12 @@ pub struct Config {
     pub language: String,
     /// "system", "light" or "dark".
     pub theme: String,
+    /// The themes of previewed files (`themes`), for the light and for the dark look of the window.
+    pub preview_light: String,
+    pub preview_dark: String,
+    /// Line numbers beside a previewed file, and long lines broken to the width there is.
+    pub preview_numbers: bool,
+    pub preview_wrap: bool,
     /// "default" or "software".
     pub renderer: String,
     /// Most recent first, at most `MAX_RECENT`.
@@ -39,7 +45,7 @@ pub struct Config {
     /// How every graph draws its lines: "curved", "elbow", "rounded" or "straight".
     pub graph_lines: String,
     /// Every link of a harness graph at once, or only those of the node pointed at or selected.
-    /// Not chosen yet (`None`): by the number of links (`layout::quiet`).
+    /// Not chosen yet (`None`): every link, but for the software renderer (`layout::quiet`).
     pub graph_all_lines: Option<bool>,
     /// How the harness list groups its nodes: "folder" or "kind".
     pub list_by: String,
@@ -54,6 +60,10 @@ impl Default for Config {
         Config {
             language: "system".into(),
             theme: "system".into(),
+            preview_light: crate::themes::LIGHT.into(),
+            preview_dark: crate::themes::DARK.into(),
+            preview_numbers: true,
+            preview_wrap: true,
             renderer: "default".into(),
             recent_roots: Vec::new(),
             last_root: None,
@@ -133,6 +143,13 @@ pub struct RepoPrefs {
     /// (`view::tree`): folders with a trailing slash, or a name after a colon.
     pub collapsed_folders: BTreeSet<String>,
     pub expanded_folders: BTreeSet<String>,
+    /// The Plan page (ADR 0018): how its tasks are grouped and sorted ("" until chosen), what the user
+    /// opened and closed (`view::plan::tree::Folds`), and the width of the preview, 0 until it was moved.
+    pub plan_group: String,
+    pub plan_sort: String,
+    pub plan_open: BTreeSet<String>,
+    pub plan_closed: BTreeSet<String>,
+    pub plan_pane: u32,
     /// "organized", "hierarchical", "mind-map", "graph" or "free".
     pub arrangement: String,
 }
@@ -148,6 +165,11 @@ impl Default for RepoPrefs {
             folds_chosen: false,
             collapsed_folders: BTreeSet::new(),
             expanded_folders: BTreeSet::new(),
+            plan_group: String::new(),
+            plan_sort: String::new(),
+            plan_open: BTreeSet::new(),
+            plan_closed: BTreeSet::new(),
+            plan_pane: 0,
             arrangement: "organized".into(),
         }
     }
@@ -171,6 +193,12 @@ pub const HIDDEN_AT_FIRST: [&str; 3] = ["module", "script", "task"];
 pub const MAX_RECENT: usize = 10;
 
 impl Config {
+    /// Whether the window is drawn by the software renderer: chosen in the settings, or asked for
+    /// with `HV_RENDERER=software`.
+    pub fn software_renderer(&self) -> bool {
+        self.renderer == "software" || std::env::var("HV_RENDERER").is_ok_and(|v| v == "software")
+    }
+
     /// The saved config, or the defaults when there is none or it does not parse.
     pub fn load() -> Config {
         Self::load_from(&paths::config_file())

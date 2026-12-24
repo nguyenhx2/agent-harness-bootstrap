@@ -66,7 +66,7 @@ export component NavList inherits Flickable {
         for p in root.folder-pages: VerticalLayout {
             // Plan is listed only when the folder has a master plan.
             if p.page != 2 || Nav.has-plan: VerticalLayout {
-                padding-bottom: 2px;
+                padding-bottom: root.plain ? 0px : 2px;
                 NavItem {
                     compact: root.compact;
                     icon: p.icon;

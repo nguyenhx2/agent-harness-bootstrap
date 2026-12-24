@@ -11,6 +11,7 @@ pub use hv_ui::*;
 
 mod actions;
 mod app;
+mod code;
 mod confirm;
 mod convert;
 mod dev;
@@ -21,11 +22,15 @@ mod on_screen;
 mod pages;
 mod restart;
 mod state;
+mod statusbar;
 mod table;
 mod tabs;
 mod toasts;
+mod viewport;
 #[cfg(test)]
 mod ui_tests;
+#[cfg(test)]
+mod steps_tests;
 mod worker;
 mod workspace;
 

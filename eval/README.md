@@ -4,9 +4,9 @@
 
 ## Result
 
-`python eval/guardrail_eval.py` -> **589/589 correct (336 must-block, 253 must-allow).**
+`python eval/guardrail_eval.py` -> **591/591 correct (338 must-block, 253 must-allow).**
 
-With `--flavor ps1` the same payloads also run through the `.ps1` hooks, for **1178/1178** across both
+With `--flavor ps1` the same payloads also run through the `.ps1` hooks, for **1182/1182** across both
 flavours. CI runs both.
 
 The guardrails are hooks and `settings.json` deny rules: shell scripts, exit codes and glob matching.
@@ -27,9 +27,9 @@ flowchart LR
     B -->|"yes"| OK
     B -->|"no"| F
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
     class S,P,OK det
     class B,F gate
     class H art
@@ -53,7 +53,7 @@ strict-class guard it ships by default, and its own suite proves that on a harne
 without `hooks_strict`. The research and docs purposes get their own scaffolds inside the run,
 because adding them to `VARS` would change the roster the other suites rely on.
 
-Read "589/589" as "589/589 on this flag set", never as a property of every install.
+Read "591/591" as "591/591 on this flag set", never as a property of every install.
 
 ### Which interpreter runs the hooks
 

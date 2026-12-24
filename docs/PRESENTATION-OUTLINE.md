@@ -58,10 +58,11 @@ Close on the quote slide: *speed creates the advantage; control gets us to the d
 ## 2. The answer (3 min) - slides 5-6
 
 **Slide 5 is the overview diagram** (`docs/assets/harness-overview.svg`, the Japanese deck shows
-`harness-overview.ja.svg`). Walk it left to right: what you bring flows into `spec-builder`, which
-writes one contract; `harness-bootstrap` reads that contract **and the codebase itself** and builds
-six parts (rules, hooks, an agent roster, routing, skills, verification); the work writes state to
-disk (task board, run history, checkpoints); Harness View reads the harness and that state.
+`harness-overview.ja.svg`). Walk it from top to bottom: what you know can go to `spec-builder`, which is optional
+and writes one contract; `harness-bootstrap` reads **the codebase itself**, and the contract if there
+is one; you approve its plan; then the harness is written (rules, guards, agents, skills and commands,
+checks, a task board). Claude Code works inside it, `port.py` adds files for the other AI tools, and
+Harness View shows, scores and changes it.
 
 **Slide 6:** agent = application, harness = operating system, SDK = building blocks, model = CPU.
 With a framework the developer writes the orchestration; with a harness the model makes the plan
@@ -145,9 +146,10 @@ invented content. `spec-check.py` regenerates both views and fails when either f
 ### Q6. "I want to understand and control how the agents work." - slide 15
 
 Harness View reads what is on disk with no model in the loop: a live graph of every agent, rule,
-hook, command and module; several projects open at once, and a comparison of two of them; toggles that park a rule, hook or seat (a protected control needs a human
-to type the phrase); run history from `agent-history`, and `agent-trace` for which rule loaded and
-why; `harness-check.py` proves every cross-link points at something real.
+hook, command and module; the task plan as a tree with links; files in the colours of a theme you
+choose; a status bar on every page; several projects open at once, and a comparison of two of them;
+toggles that park a rule, hook or agent (a protected control needs a human to type the phrase); run
+history from `agent-history`, and `agent-trace` for which rule loaded and why; `harness-check.py` proves every cross-link points at something real.
 
 ### Q7. "Once built, it is too much to check, and the score is vague." - slide 16
 
@@ -214,7 +216,7 @@ starting agents is not carried over to either.
 ## 5. Proof (4 min) - slides 22-24
 
 **The safety floor (slide 22):** `eval/guardrail_eval.py` scaffolds a real harness per hook flavour
-and fires 589 payloads at it: 336 must-block, 253 must-allow, 589/589 correct for `.sh` and for
+and fires 591 payloads at it: 338 must-block, 253 must-allow, 591/591 correct for `.sh` and for
 `.ps1`, with `hooks_strict`, `long` and `db` on. No model is consulted. The port adapter self-test
 is 34/34. *"A cheap model cannot commit a secret. Not because it knows better, but because the hook
 exits 2 and the tool call never happens."* Then the honest limit: this is the floor, not the
@@ -225,13 +227,13 @@ drifts.
 
 | Metric | Before | After | Change |
 |---|---:|---:|---:|
-| Read path (bytes pulled into context) | 234,196 | 171,491 | -27% |
+| Read path (bytes pulled into context) | 234,196 | 171,137 | -27% |
 | Read path (files read) | 24 | 13 | -46% |
 | Write path (bytes the model must author) | 95,064 | 9,456 | -90% |
 
 - 67% of rule content kept out of the default session
 - 18 agents, 18 rules, 26 commands, 27 hooks; a run installs 1 to 17 of the 18 seats
-- Guardrail eval 589/589 per hook flavour
+- Guardrail eval 591/591 per hook flavour
 
 Byte counts are exact; token figures are estimated at 3.6 chars per token.
 
@@ -314,7 +316,7 @@ Checked by `scripts/check_numbers.py`; re-run it rather than editing a figure by
 
 - 18 agents (+1 dev-agent template), 18 rules, 26 commands, 27 hooks; a run installs 1 to 17 of the 18 seats
 - 7 unconditional rules, 11 path-scoped; 67% of rule content stays out of the default session
-- Guardrail eval 589/589 (336 must-block, 253 must-allow) per hook flavour with `hooks_strict`, `long` and `db` on, no model consulted; port adapter 34/34
+- Guardrail eval 591/591 (338 must-block, 253 must-allow) per hook flavour with `hooks_strict`, `long` and `db` on, no model consulted; port adapter 34/34
 - spec-builder: 6 core sections, up to 8 optional
 - Four routing tiers: Inline, Direct, Standard, Guarded - the main session does the work at every tier, and the orchestrator is opt-in
 - Five task states: `Planned`, `Active`, `Blocked`, `Pending`, `Done`

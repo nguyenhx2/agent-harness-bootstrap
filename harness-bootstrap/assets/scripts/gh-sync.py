@@ -87,14 +87,16 @@ BOARD_GATE = True            # board-check.py must pass before a sync (the self-
 CAPS = {"labels": 20, "blockedBy": 20, "assignees": 10}
 DONE_WORDS = {"done", "complete", "completed", "closed"}
 
+# TASK-048b is a task of its own, split off TASK-048. task.py and board-check.py read the same shape.
+CODE = r"TASK-\d+(?:[a-z](?![0-9A-Za-z]))?"
 MARKER_RE = re.compile(
-    r"^<!-- harness-sync:v1 repo=(\S+) kind=(task|phase) id=(TASK-\d+|PHASE-\S+) rev=(\d+) "
+    rf"^<!-- harness-sync:v1 repo=(\S+) kind=(task|phase) id=({CODE}|PHASE-\S+) rev=(\d+) "
     r"status=(\w+|-) title=([0-9a-f]{12}) body=([0-9a-f]{12}) closed=([01]) -->$")
 BEGIN = ("<!-- harness-sync:begin generated from docs/tasks; edits between these markers are "
          "overwritten -->")
 END = "<!-- harness-sync:end -->"
 NOTE_RE = re.compile(r"^<!-- harness-sync:note kind=\S+ id=\S+ about=\S+ rev=\d+ -->$")
-TASK_RE = re.compile(r"^TASK-\d+$")
+TASK_RE = re.compile(rf"^{CODE}$")
 TOKEN_RE = re.compile(r"(gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,})")
 # An Authorization header gh prints with GH_DEBUG, and credentials inside a URL.
 AUTH_RE = re.compile(r"(?i)\b(authorization\s*[:=]\s*)(?:(?:bearer|token|basic)\s+)?[^\s\"',;]+")
@@ -158,7 +160,9 @@ def code_num(key: str) -> tuple:
     if not m:
         return (2, 0, key)
     tail = m.group(2)
-    return (0 if m.group(1) == "PHASE" else 1, int(tail) if tail.isdigit() else 10**9, tail)
+    # TASK-048b stands right after TASK-048.
+    n = tail if tail.isdigit() else tail[:-1] if m.group(1) == "TASK" and TASK_RE.match(key) else ""
+    return (0 if m.group(1) == "PHASE" else 1, int(n) if n else 10**9, tail)
 
 
 def load_task_module():
@@ -558,7 +562,7 @@ class Local:
         T, b = self.T, self.board
         files: dict[str, list[pathlib.Path]] = {}
         for p in b.files():
-            m = re.match(r"^(TASK-\d+)", p.name)
+            m = re.match(rf"^({CODE})", p.name)
             if m:
                 files.setdefault(m.group(1), []).append(p)
         self.tasks, self.collisions = {}, {}
@@ -2451,6 +2455,39 @@ def _self_test(dead: list[str]) -> None:
     m1 = dump_map({"schema": 1, "repo_id": "R", "project_id": "P", "phases": {},
                    "tasks": {"TASK-010": {"rev": 1}, "TASK-9": {"rev": 2}}})
     ok(m1.index('"TASK-9"') < m1.index('"TASK-010"'), "map entries are not sorted by numeric code")
+
+    # -- a code with a letter is a task of its own ----------------------------------------------
+    ok(sorted(["TASK-049", "TASK-048b", "TASK-9", "TASK-048"], key=code_num)
+       == ["TASK-9", "TASK-048", "TASK-048b", "TASK-049"], "TASK-048b does not sort after TASK-048")
+    s = Scn()
+    try:
+        split = s.file("TASK-001").read_text(encoding="utf-8")
+        split = split.replace("TASK-001", "TASK-001b").replace("Split billing", "Split refunds")
+        split = re.sub(r"(?m)^deps:.*$", "deps: TASK-001", split)
+        (s.root / "docs/tasks/active/TASK-001b-split-refunds.md").write_text(split, encoding="utf-8")
+        p3 = s.file("TASK-003")
+        p3.write_text(re.sub(r"(?m)^deps:.*$", "deps: TASK-001b", p3.read_text(encoding="utf-8")),
+                      encoding="utf-8")
+        index = s.root / "docs/tasks/master-plan.md"
+        rows = index.read_text(encoding="utf-8").split("\n")
+        at = next(i for i, l in enumerate(rows) if l.startswith("| TASK-001 "))
+        rows.insert(at + 1, rows[at].replace("TASK-001", "TASK-001b").replace("Split billing", "Split refunds"))
+        index.write_text("\n".join(rows), encoding="utf-8")
+        rc, out = s.run("push")
+        got = set(s.map()["tasks"])
+        ok(rc == 0 and got == {"TASK-001", "TASK-001b", "TASK-002", "TASK-003"},
+           f"TASK-001b is not a task of its own: {rc} {sorted(got)} {out[-300:]}")
+        if "TASK-001b" in got:
+            ok(s.issue("TASK-001b")["title"] == "TASK-001b: Split refunds", "TASK-001b title not pushed")
+            ok({b["id"] for b in s.issue("TASK-003")["blockedBy"]["nodes"]} == {s.node("TASK-001b")},
+               "a dependency on TASK-001b was not pushed as blockedBy")
+            mk = parse_body(s.issue("TASK-001b")["body"])["marker"]
+            ok(mk is not None and mk["id"] == "TASK-001b", "the marker of TASK-001b is not read back")
+            nsent = len(s.gh.sent)
+            rc, out = s.run("sync")
+            ok(rc == 0 and len(s.gh.sent) == nsent, f"a second sync with TASK-001b sent something: {out[-300:]}")
+    finally:
+        s.close()
 
     # -- B0: the first push creates everything; unmanaged issues are only listed ----------------
     s = Scn()

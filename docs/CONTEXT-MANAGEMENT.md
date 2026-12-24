@@ -43,7 +43,7 @@ end discards it; a crash takes it along. So the design question becomes:
 
 Four tiers. Arena's two are both RAM; the two below them hold the state of the work.
 
-<img src="assets/memory-hierarchy.svg" alt="The four memory tiers: always-RAM, lazy-RAM, disk, and archive, with what each costs and what survives compaction">
+<img src="assets/memory-hierarchy.svg" alt="Four places. Always loaded, in every request: AGENTS.md, the rules for every session, the names of agents and skills; after a compaction the instructions and these rules are loaded again. Loaded with a matching file: rules for a kind of file and the notes of one module; lost on a compaction, back with the next matching file. These two are in the AI's memory, which is limited and can be lost at any moment. Below that line are files. On disk and in git: the task board and one file per task with goal, criteria, decisions and next step; kept through a compaction, a crash and a new computer. Archive of runs: what each finished agent was asked and what it answered; kept on this computer only.">
 
 | Tier | What lives there | When it loads | After a compaction |
 |---|---|---|---|
@@ -105,6 +105,7 @@ Direct and Standard work does not: its record is the commit and the report.
 
 - **`docs/tasks/master-plan.md`**, the board: one row per task with ID, title, owner, dependencies,
   priority, phase and status. The board allocates task IDs, never the brief.
+  An ID may end in one lowercase letter: `TASK-048b` is a task of its own, not `TASK-048`.
 - **`docs/tasks/<state>/TASK-NNN-<slug>.md`**, one file per task from `docs/templates/TASK.md`:
   status, goal, inputs, acceptance criteria, decisions and blockers, a **checkpoint** (next step,
   last green commit, open questions) and the **session log**. Older log rows fold into
@@ -131,9 +132,9 @@ stateDiagram-v2
     Active --> Done
     Done --> [*]
 
-    classDef art fill:#495057,stroke:#212529,color:#F8F9FA
-    classDef gate fill:#9D0208,stroke:#370617,color:#FFBA08
-    classDef det fill:#2D6A4F,stroke:#081C15,color:#D8F3DC
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
     class Planned,Active,Pending art
     class Blocked gate
     class Done det
@@ -226,7 +227,7 @@ anyone but the agent that did it.
 
 ## 3. The resume protocol
 
-<img src="assets/crash-resume.svg" alt="The resume protocol: session-start scan of docs/tasks/active, rebuild from board and session log, verify against git, reconcile orphaned worktrees, then continue">
+<img src="assets/crash-resume.svg" alt="The main session works and writes each finished step to the task file. Then the session ends: a crash, a closed window or a full memory. Lost are the conversation and what nobody wrote down. Kept are your files and commits, the task with its criteria, log and next step, the board and the archive of runs. A new session picks it up with /task-resume. First make sure the old session is over, because two sessions on one task do the work twice. Second, read the task from disk: next step, open criteria, last results. Third, compare it with git. Fourth, settle the differences: finish or report open work, never discard it. Fifth, go on from the next step and write each step down again.">
 
 ### Session start: scan before accepting a mission
 
@@ -295,9 +296,9 @@ flowchart LR
     M -->|"yes"| F["Finished:<br/>do not resume"]
     M -->|"no"| C["Crashed:<br/>reconcile, resume"]
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef hum fill:#1D3557,stroke:#0B1B2B,stroke-width:1px,color:#A8DADC
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef hum fill:#ECFDF5,stroke:#0F766E,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
     class S hum
     class M det
     class F det

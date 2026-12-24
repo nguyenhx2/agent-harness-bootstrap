@@ -44,6 +44,8 @@ fn lane_b_presets_draw_at_every_width() {
         ("plan:normal", "en", 1440, 900),
         ("plan:no-plan", "ja", 375, 800),
         ("plan:filtered", "en", 1024, 768),
+        ("plan:problems", "ja", 1024, 768),
+        ("plan:task", "en", 375, 800),
         ("detail:normal", "ja", 1024, 768),
         ("editors:steps", "en", 1440, 900),
         ("editors:steps", "ja", 375, 800),

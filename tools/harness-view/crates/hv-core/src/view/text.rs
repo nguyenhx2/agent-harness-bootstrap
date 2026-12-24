@@ -45,6 +45,62 @@ fn hyphens_held(text: &str) -> String {
 /// become non-breaking under the same rule as `unbroken`; a link destination is left exactly as
 /// it was, so the link still opens what it named.
 pub fn unbroken_md(md: &str) -> String {
+    held(md, false)
+}
+
+/// `unbroken_md` for a cell of a table, where room is short: a long path, address or name in a
+/// code span may break after a slash, a comma, an opening brace, and a dot between two names.
+/// The last dot of a name holds (`AGENTS.md`, `cloudflare.com`), and so does one beside a digit.
+pub fn cell_md(md: &str) -> String {
+    held(md, true)
+}
+
+fn natural_breaks(code: &str) -> String {
+    let c: Vec<char> = code.chars().collect();
+    let mut out = String::with_capacity(code.len() + 8);
+    for (i, &x) in c.iter().enumerate() {
+        out.push(x);
+        let next = c.get(i + 1);
+        let name = |c: Option<&char>| c.is_some_and(|c| c.is_alphabetic() || *c == '_');
+        let breaks = match x {
+            '/' | ',' | '{' => next.is_some_and(|n| *n != x && !n.is_whitespace()),
+            '.' => i > 0 && name(c.get(i - 1)) && name(next) && c[i + 1..].iter().take_while(|c| !c.is_whitespace() && **c != '/').any(|c| *c == '.'),
+            _ => false,
+        };
+        if breaks {
+            out.push('\u{200b}');
+        }
+    }
+    out
+}
+
+/// How many letters wide a text is; a full-width character is two.
+pub fn letters(text: &str) -> usize {
+    unicode_width::UnicodeWidthStr::width(text)
+}
+
+/// How the columns of a table give way when the pane is narrower than the table: how much of the
+/// missing width each one takes, by the width its longest text would like (any unit, and `pane`
+/// in the same). A column that would like no more than an equal share gives nothing, so short ones stay
+/// on one line; the others share what is left by their content. The layout holds each column at its
+/// longest word, whatever is asked of it here.
+pub fn give_way(likes: &[f32], pane: f32) -> Vec<f32> {
+    let mut long: Vec<usize> = (0..likes.len()).collect();
+    let mut room = pane;
+    loop {
+        let share = room / long.len().max(1) as f32;
+        let (short, rest): (Vec<_>, Vec<_>) = long.iter().partition(|&&i| likes[i] <= share);
+        room -= short.iter().map(|&i| likes[i]).sum::<f32>();
+        long = rest;
+        if short.is_empty() {
+            break;
+        }
+    }
+    let all: f32 = long.iter().map(|&i| likes[i]).sum();
+    (0..likes.len()).map(|i| if long.contains(&i) { (likes[i] * (1.0 - room / all)).max(0.0) } else { 0.0 }).collect()
+}
+
+fn held(md: &str, cell: bool) -> String {
     let c: Vec<char> = md.chars().collect();
     let joins = |k: usize| c.get(k).is_some_and(|n| !n.is_whitespace());
     let mut out = String::with_capacity(md.len() + 4);
@@ -98,7 +154,10 @@ pub fn unbroken_md(md: &str) -> String {
                 match close {
                     Some(e) => {
                         out.extend(&c[i..body]);
-                        out.push_str(&unbroken(&c[body..e].iter().collect::<String>()));
+                        // The face of inline code may have no U+2011, and one from another face breaks the
+                        // frame round the code in two. A joiner behind the hyphen holds the line as well.
+                        let code = unbroken(&c[body..e].iter().collect::<String>()).replace('\u{2011}', "-\u{2060}");
+                        out.push_str(&if cell { natural_breaks(&code) } else { code });
                         out.extend(&c[e..e + n]);
                         i = e + n;
                     }
@@ -164,7 +223,7 @@ pub fn code_quoted(text: &str, ja: bool) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{code_quoted, unbroken, unbroken_md};
+    use super::{cell_md, code_quoted, give_way, unbroken, unbroken_md};
     use crate::markdown::escape;
 
     /// The ASCII hyphens left: each is a place a line may break.
@@ -200,13 +259,36 @@ mod tests {
         let md = format!("{} `code-reviewer` [{}](https://example.com/a-b){}", escape("run guard-agent-spawn"), escape("the x-y page"), escape(" - end"));
         let u = unbroken_md(&md);
         assert!(u.contains("guard\u{2011}agent\u{2011}spawn"), "{u}");
-        assert!(u.contains("`code\u{2011}reviewer`"), "{u}");
+        assert!(u.contains("`code-\u{2060}reviewer`"), "{u}");
         assert!(u.contains("x\u{2011}y"), "{u}");
         assert!(u.contains("(https://example.com/a-b)"), "the link destination changed: {u}");
         // The prose dash before a space keeps its escape and stays breakable.
         assert!(u.contains("\\- end"), "{u}");
         // A literal backslash before a hyphen is still a backslash.
         assert_eq!(unbroken_md(&escape("a\\-b")), "a\\\\\u{2011}b");
+    }
+
+    #[test]
+    fn code_in_a_cell_breaks_at_natural_points_only() {
+        let at = |code: &str| cell_md(&format!("`{code}`")).replace('\u{2060}', "").replace('\u{200b}', "|");
+        assert_eq!(at("https://developers.cloudflare.com/api/"), "`https://|developers.|cloudflare.com/|api/`");
+        assert_eq!(at("{a,b}"), "`{|a,|b}`");
+        assert_eq!(at("hv_core.view.text"), "`hv_core.|view.text`");
+        for whole in ["AGENTS.md", "v1.24.0", "code-reviewer", "...", "a, b"] {
+            assert_eq!(at(whole), format!("`{whole}`"));
+        }
+        assert!(!cell_md("a/b.c.d").contains('\u{200b}') && !unbroken_md("`a/b`").contains('\u{200b}'));
+    }
+
+    #[test]
+    fn the_long_columns_give_way_and_the_short_ones_do_not() {
+        let whole = |likes: &[f32], pane| give_way(likes, pane).iter().map(|w| w.round()).collect::<Vec<_>>();
+        assert_eq!(whole(&[10.0, 90.0], 50.0), [0.0, 50.0]);
+        assert_eq!(whole(&[10.0, 60.0, 120.0], 100.0), [0.0, 30.0, 60.0]);
+        // 30 is a short one only once the 10 is out of the way.
+        assert_eq!(whole(&[10.0, 33.0, 200.0], 76.0), [0.0, 0.0, 167.0]);
+        assert_eq!(whole(&[10.0, 20.0], 100.0), [0.0, 0.0]);
+        assert!(whole(&[], 100.0).is_empty());
     }
 
     #[test]

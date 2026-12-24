@@ -70,7 +70,8 @@ pub(super) fn board_has_index(root: &Path, board: Option<&str>) -> bool {
     board.map(|b| root.join(b).join("TASKS.md").is_file()).unwrap_or(false)
 }
 
-/// `TASK-007-fix-login` -> `TASK-007`: the id task.sh keys the index by.
+/// `TASK-007-fix-login` -> `TASK-007`, the id a board keys its index by. One letter right after the
+/// number is of the id: `TASK-048b-fix-login` -> `TASK-048b`.
 pub fn task_id(stem: &str) -> String {
     let digits: String = stem
         .strip_prefix("TASK-")
@@ -79,8 +80,30 @@ pub fn task_id(stem: &str) -> String {
         .take_while(|c| c.is_ascii_digit())
         .collect();
     if digits.is_empty() {
-        stem.to_string()
-    } else {
-        format!("TASK-{digits}")
+        return stem.to_string();
+    }
+    let short = format!("TASK-{digits}");
+    let mut rest = stem.get(short.len()..).unwrap_or_default().chars();
+    match (rest.next(), rest.next()) {
+        (Some(c), None | Some('-' | '_')) if c.is_ascii_alphabetic() => format!("{short}{c}"),
+        _ => short,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::task_id;
+
+    #[test]
+    fn a_letter_after_the_number_is_of_the_id() {
+        for (stem, id) in [
+            ("TASK-007-fix-login", "TASK-007"),
+            ("TASK-048b-fix-login", "TASK-048b"),
+            ("TASK-048b", "TASK-048b"),
+            ("TASK-048bis-x", "TASK-048"),
+            ("notes", "notes"),
+        ] {
+            assert_eq!(task_id(stem), id, "{stem}");
+        }
     }
 }

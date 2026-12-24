@@ -1,35 +1,47 @@
-// The Plan page: the tasks of docs/tasks/master-plan.md as a table with the whole task beside it,
-// the board check, and the plan as it is written. Data comes from hv_core::view::plan through
-// `PlanState`; nothing here decides anything.
+// The Plan page (ADR 0018): the tasks of docs/tasks/master-plan.md as a tree with the preview of one
+// beside it, the board check, and the plan as it is written. Data comes from hv_core::view::plan
+// through `PlanState`; nothing here decides anything.
 
-import { Spinner, Palette } from "std-widgets.slint";
+import { LineEdit, Spinner, Palette } from "std-widgets.slint";
 import { ScrollView } from "../common/scroll.slint";
 import { Theme } from "../common/theme.slint";
 import { PageHeader } from "../common/card.slint";
 import { Btn, ActBtn } from "../common/button.slint";
+import { CountChip } from "../common/chip.slint";
+import { FitComboBox } from "../common/combo.slint";
 import { InfoBar } from "../common/infobar.slint";
 import { PaneSplitter } from "../common/splitter.slint";
-import { TableData, TablePane, PageTabs, DetailPane, EmptyNote, Fact, Facts, FileName } from "../common/tablepane.slint";
+import { TableData, TableChip, TablePane, PageTabs, DetailPane, EmptyNote, FileName } from "../common/tablepane.slint";
 import { WindowSize } from "../globals.slint";
-import { MarkdownBlocks, MdBlock } from "../parts/markdown.slint";
+import { MdBlock } from "../parts/markdown.slint";
+import { FileBody } from "../parts/filebody.slint";
+import { FactList, FactRow } from "../parts/facts.slint";
+import { PlanTree, PlanRow, PlanWidest, StateDot } from "../parts/plantree.slint";
 
-// The task beside the table; an empty `id`: none.
+// The preview beside the tree; an empty `id`: none.
 export struct PlanDetail {
     id: string,
     // The first sentence of the title, and all of it when there is more.
     title: string,
     text: string,
+    // Empty for a file that is no task.
     status: string,
     // The status word in the UI language.
     status-label: string,
     // "the task file says Done", or empty.
     drift: string,
+    // What is wrong with what it waits for, a line each.
+    problems: string,
     node: string,
     file: string,
     // `file` as it is on disk, for its menu.
     path: string,
+    // Only one section of the file is shown.
+    section: bool,
     // Why there is no text of the file.
     note: string,
+    // Something was shown before it.
+    back: bool,
 }
 
 export global PlanState {
@@ -40,12 +52,28 @@ export global PlanState {
     in property <string> title;
     // 0 tasks, 1 board check, 2 the plan as written.
     in property <int> tab;
-    in property <TableData> tasks;
+    // The folder: another one brings its own search text.
+    in property <string> of;
+    in property <[PlanRow]> rows;
+    in property <PlanWidest> widest;
+    in property <int> at: -1;
+    in property <[TableChip]> chips;
+    in property <string> search;
+    // 0 phase, 1 status, 2 owner, 3 priority, 4 none.
+    in property <int> group;
+    in property <int> sort: -1;
+    in property <bool> descending;
+    in property <int> total;
+    in property <int> matched;
+    // The search or the filter leaves some out.
+    in property <bool> narrowed;
+    // Where the tasks are from, or that the search was cleared.
+    in property <string> notice;
     in property <PlanDetail> detail;
-    // What the plan says of the task, and the head of its file.
-    in property <[Fact]> plan-facts;
-    in property <[Fact]> file-facts;
+    in property <[FactRow]> facts;
     in property <[MdBlock]> detail-blocks;
+    // The text of a file that is not Markdown.
+    in property <[string]> detail-code;
     in property <TableData> board;
     in property <int> board-count;
     // Tasks whose own file has another status than the plan.
@@ -54,9 +82,20 @@ export global PlanState {
     in property <string> diagnostics;
     in-out property <length> pane-w: 480px;
     callback show-tab(int);
-    callback ask(string, string);
+    callback find(string);
+    callback filter(string);
+    callback clear();
+    callback sort-by(int);
+    callback group-by(int);
+    callback fold(string, bool);
+    callback fold-all(bool);
     callback ask-board(string, string);
-    callback open(string);
+    // Follow a link from this group of the tree.
+    callback open(string, string);
+    callback close();
+    callback back();
+    callback whole-file();
+    callback pane(length);
     callback jump(string);
     callback open-link(string);
     callback open-repo();
@@ -74,33 +113,38 @@ component StateMark inherits HorizontalLayout {
     in property <string> label;
     spacing: Theme.space-2;
     alignment: start;
-    Rectangle {
-        cross-axis-self-alignment: center;
-        width: 10px;
-        height: 10px;
-        border-radius: self.height / 2;
-        background: root.status == "Planned" ? transparent : Theme.board-color(root.status);
-        border-width: root.status == "Planned" ? 1.5px : 0px;
-        border-color: Theme.neutral;
-    }
+    StateDot { cross-axis-self-alignment: center; status: root.status; }
     Text {
         text: root.label;
         vertical-alignment: center;
     }
 }
 
-component PartTitle inherits Text {
-    font-size: Theme.text-caption;
-    font-weight: Theme.weight-strong;
-    color: Theme.muted-text;
-    wrap: word-wrap;
-}
-
-component TaskDetail inherits DetailPane {
+component Preview inherits DetailPane {
     property <PlanDetail> d: PlanState.detail;
     // The title goes under it: it can take several lines, and it scrolls with the rest.
     title: d.id;
-    Text {
+    if d.back || d.node != "" || d.section: FlexboxLayout {
+        spacing: Theme.space-2;
+        if d.back: ActBtn {
+            kind: "subtle";
+            icon: @image-url("../icons/arrow-uturn-left.svg");
+            text: @tr("Back");
+            tip: @tr("Back to what was shown before");
+            clicked => { PlanState.back(); }
+        }
+        if d.section: ActBtn {
+            icon: @image-url("../icons/document-text.svg");
+            text: @tr("Show the whole file");
+            clicked => { PlanState.whole-file(); }
+        }
+        if d.node != "": ActBtn {
+            icon: @image-url("../icons/share.svg");
+            text: @tr("Show in the harness");
+            clicked => { PlanState.jump(d.node); }
+        }
+    }
+    if d.title != "": Text {
         text: d.title;
         font-weight: Theme.weight-strong;
         wrap: word-wrap;
@@ -109,79 +153,169 @@ component TaskDetail inherits DetailPane {
         text: d.text;
         wrap: word-wrap;
     }
-    StateMark { status: d.status; label: d.status-label; }
+    if d.status-label != "": StateMark { status: d.status; label: d.status-label; }
+    if d.problems != "": InfoBar {
+        severity: "caution";
+        title: @tr("Something is wrong with what it waits for");
+        message: d.problems;
+    }
     if d.drift != "": InfoBar {
         severity: "caution";
         title: @tr("The plan and the task file disagree");
         message: d.drift;
     }
-    if d.node != "": HorizontalLayout {
-        alignment: start;
-        Btn {
-            icon: @image-url("../icons/share.svg");
-            text: @tr("Show in the harness");
-            clicked => { PlanState.jump(d.node); }
-        }
-    }
-    VerticalLayout {
-        spacing: Theme.space-2;
-        PartTitle { text: @tr("In the plan"); }
-        Facts { facts: PlanState.plan-facts; }
+    if PlanState.facts.length > 0: FactList {
+        facts: PlanState.facts;
+        go(to) => { PlanState.open-link(to); }
+        link(u) => { PlanState.open-link(u); }
     }
     if d.note != "": InfoBar {
         severity: "informational";
-        title: @tr("No task file to show");
+        title: @tr("No file to show");
         message: d.note;
     }
-    if d.file != "" && d.note == "": VerticalLayout {
-        spacing: Theme.space-2;
-        FileName {
-            text: d.file;
-            file: d.path;
+    if d.file != "": FileName {
+        text: d.file;
+        file: d.path;
+    }
+    if d.file != "" && d.note == "": FileBody {
+        blocks: PlanState.detail-blocks;
+        code: PlanState.detail-code;
+        view-top: root.view-top;
+        view-bottom: root.view-bottom;
+        scroll-by(d) => { root.scroll-by(d); }
+        link(u) => { PlanState.open-link(u); }
+    }
+}
+
+component Grouping inherits HorizontalLayout {
+    spacing: Theme.space-2;
+    horizontal-stretch: 0;
+    Text {
+        text: @tr("Group by");
+        vertical-alignment: center;
+    }
+    combo := FitComboBox {
+        property <int> given: PlanState.group;
+        label: @tr("Group by");
+        model: [@tr("Phase"), @tr("Status"), @tr("Owner"), @tr("Priority"), @tr("Nothing")];
+        current-index: PlanState.group;
+        changed given => { self.current-index = self.given; }
+        selected => { PlanState.group-by(self.current-index); }
+    }
+    ActBtn {
+        kind: "subtle";
+        icon: @image-url("../icons/chevron-double-down.svg");
+        tip: @tr("Expand all");
+        clicked => { PlanState.fold-all(true); }
+    }
+    ActBtn {
+        kind: "subtle";
+        icon: @image-url("../icons/chevron-double-up.svg");
+        tip: @tr("Collapse all");
+        clicked => { PlanState.fold-all(false); }
+    }
+}
+
+component TaskList inherits VerticalLayout {
+    // No room for the search and the grouping beside each other.
+    in property <bool> tight;
+    spacing: Theme.space-3;
+    if PlanState.chips.length > 1: VerticalLayout {
+        vertical-stretch: 0;
+        FlexboxLayout {
+            spacing: Theme.space-2;
+            for c in PlanState.chips: CountChip {
+                text: c.label;
+                count: c.count;
+                on: c.on;
+                clicked => { PlanState.filter(c.key); }
+            }
         }
-        if PlanState.file-facts.length > 0: Facts { facts: PlanState.file-facts; }
-        Rectangle { height: Theme.space-1; }
-        MarkdownBlocks {
-            blocks: PlanState.detail-blocks;
-            link(u) => { PlanState.open-link(u); }
+    }
+    HorizontalLayout {
+        vertical-stretch: 0;
+        spacing: Theme.space-3;
+        search := LineEdit {
+            // What is typed is not written over while the answer to an earlier key is on its way.
+            property <string> of: PlanState.of;
+            property <string> given: PlanState.search;
+            horizontal-stretch: 1;
+            height: Theme.control-height;
+            text: PlanState.search;
+            placeholder-text: @tr("Search the tasks");
+            accessible-label: @tr("Search the tasks");
+            changed of => { self.text = PlanState.search; }
+            changed given => {
+                if (!self.has-focus || PlanState.search == "") {
+                    self.text = PlanState.search;
+                }
+            }
+            edited(t) => { PlanState.find(t); }
         }
+        if !root.tight: Grouping { }
+    }
+    if root.tight: HorizontalLayout {
+        vertical-stretch: 0;
+        Grouping { }
+        Rectangle { }
+    }
+    if PlanState.notice != "": InfoBar {
+        severity: "informational";
+        message: PlanState.notice;
+    }
+    if PlanState.narrowed: HorizontalLayout {
+        vertical-stretch: 0;
+        spacing: Theme.space-3;
+        Text {
+            text: @tr("{0} of {1} tasks", PlanState.matched, PlanState.total);
+            color: Theme.muted-text;
+            vertical-alignment: center;
+            horizontal-stretch: 0;
+        }
+        ActBtn {
+            kind: "subtle";
+            text: @tr("Show all {}", PlanState.total);
+            clicked => { PlanState.clear(); }
+        }
+        Rectangle { }
+    }
+    tree := PlanTree {
+        vertical-stretch: 1;
+        rows: PlanState.rows;
+        widest: PlanState.widest;
+        at: PlanState.at;
+        grouped: PlanState.group != 4;
+        with-phase: PlanState.group != 0;
+        sort: PlanState.sort;
+        descending: PlanState.descending;
+        empty-text: PlanState.total == 0 ? @tr("The plan lists no tasks, and docs/tasks has no task files.") : @tr("Nothing matches the search and the filter.");
+        fold(k, open) => { PlanState.fold(k, open); }
+        picked(r) => { PlanState.open(r.go, r.group); }
+        sort-by(i) => { PlanState.sort-by(i); }
+        find => { search.focus(); }
     }
 }
 
 component Tasks inherits HorizontalLayout {
     property <bool> beside: WindowSize.width >= Theme.wide-from;
     property <bool> open: PlanState.detail.id != "";
-    if !root.open || root.beside: TablePane {
+    if !root.open || root.beside: TaskList {
         horizontal-stretch: 1;
-        data: PlanState.tasks;
-        label: @tr("Tasks");
-        search-hint: @tr("Search the tasks");
-        group-text: @tr("Group by status");
-        empty-text: @tr("The plan has no task index with a Task and a Status column.");
-        columns: [
-            { title: @tr("Task") },
-            { title: @tr("Title"), gives: true },
-            { title: @tr("Status"), mark: "board", gives: true },
-            { title: @tr("Owner"), hide-below: 640px },
-            { title: @tr("Phase"), hide-below: 820px },
-            { title: @tr("Priority"), hide-below: 820px },
-        ];
-        opens: true;
-        open-key: PlanState.detail.id;
-        menu: "task";
-        ask(what, value) => { PlanState.ask(what, value); }
-        open(k) => { PlanState.open(k); }
+        // By the window: the width of the list follows from what is in it. The navigation has 240 px.
+        tight: (root.open && root.beside ? WindowSize.width - PlanState.pane-w - 240px : WindowSize.width) < 640px;
     }
     if root.open && root.beside: PaneSplitter {
         pane-w <=> PlanState.pane-w;
         min-w: 320px;
         max-w: root.width * 0.6;
         tip: @tr("Drag to resize the details");
+        released(w) => { PlanState.pane(w); }
     }
-    if root.open: TaskDetail {
+    if root.open: Preview {
         width: root.beside ? min(PlanState.pane-w, root.width * 0.6) : root.width;
         back: !root.beside;
-        close => { PlanState.open(""); }
+        close => { PlanState.close(); }
     }
 }
 
@@ -244,11 +378,15 @@ component Board inherits VerticalLayout {
 component Written inherits ScrollView {
     // Wrapped text prefers its unwrapped width; the page follows the window instead.
     content-width: self.visible-width;
+    function by(d: length) {
+        self.content-y = clamp(self.content-y - d, min(0px, self.visible-height - self.content-height), 0px);
+    }
     VerticalLayout {
         alignment: start;
         padding-right: Theme.space-3;
-        MarkdownBlocks {
+        FileBody {
             blocks: PlanState.blocks;
+            scroll-by(d) => { root.by(d); }
             link(u) => { PlanState.open-link(u); }
         }
     }
@@ -303,7 +441,7 @@ export component PlanPage inherits Rectangle {
         }
         if PlanState.status == 3: PageTabs {
             tabs: [
-                { text: @tr("Tasks"), count: PlanState.tasks.total },
+                { text: @tr("Tasks"), count: PlanState.total },
                 { text: @tr("Board check"), count: PlanState.board-count },
                 { text: @tr("The plan as written"), count: -1 },
             ];

@@ -12,6 +12,10 @@ publish = false
 name = "harness-view-app"
 path = "src/main.rs"
 
+[features]
+# The development variables of src/dev.rs in a release build, for measuring (ADR 0016). Never shipped.
+dev = []
+
 [dependencies]
 hv-core.workspace = true
 hv-ui.workspace = true
@@ -25,6 +29,7 @@ windows-sys.workspace = true
 [dev-dependencies]
 hv-core = { workspace = true, features = ["testkit"] }
 i-slint-backend-testing.workspace = true
+i-slint-core.workspace = true
 serde_json.workspace = true
 zip.workspace = true
 

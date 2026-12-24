@@ -7,7 +7,7 @@
       "kind": "script",
       "group": "check",
       "title": "Check the harness",
-      "summary": "Every link between the harness's parts points at something real: seats, hooks, rules, commands, skills, the board and the spec.",
+      "summary": "Every link between the harness's parts points at something real: agents, hooks, rules, commands, skills, the board and the spec.",
       "script": "harness-check.py",
       "argv": [["--target", "{root}", "--bundled-only"], ["--stage", "{stage}"]],
       "args": [
@@ -57,7 +57,7 @@
       "script": "verify-plan.py",
       "argv": [["--target", "{root}"], ["--task", "{task}"]],
       "args": [
-        {"name": "task", "type": "id", "pattern": "^TASK-[0-9]{1,6}$", "required": false, "label": "Task"}
+        {"name": "task", "type": "id", "pattern": "^TASK-[0-9]{1,6}[a-z]?$", "required": false, "label": "Task"}
       ],
       "writes": [],
       "requires": [".claude"],
@@ -170,7 +170,7 @@
       "script": "task.py",
       "argv": [["--target", "{root}", "move", "{task}", "{state}"], ["--note", "{note}"], ["--who", "harness-view"]],
       "args": [
-        {"name": "task", "type": "id", "pattern": "^TASK-[0-9]{1,6}$", "required": true, "label": "Task"},
+        {"name": "task", "type": "id", "pattern": "^TASK-[0-9]{1,6}[a-z]?$", "required": true, "label": "Task"},
         {"name": "state", "type": "enum", "values": ["Planned", "Active", "Blocked", "Pending", "Done"], "required": true, "label": "State"},
         {"name": "note", "type": "text", "max": 500, "required": false, "label": "Note"}
       ],
@@ -197,7 +197,7 @@
       "kind": "handoff",
       "group": "handoff",
       "title": "Tune the harness",
-      "summary": "Rescope seats, rules and hooks to how the repository is really worked.",
+      "summary": "Rescope agents, rules and hooks to how the repository is really worked.",
       "command": "claude \"/harness-tune\"",
       "args": [],
       "writes": [],

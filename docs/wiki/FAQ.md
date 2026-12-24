@@ -46,10 +46,10 @@ flowchart TD
     R[/"Rule in context"/] -.->|"advice"| M["Model decides"]
     M --> C
 
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
     class M mod
     class H,B gate
     class C,T det
@@ -69,8 +69,8 @@ path that fails in a subfolder, and nothing you wrote is changed or removed.
 
 ## Why so few agents? Other kits ship far more.
 
-That is the point. See [[Tailored Build]]. A seat nobody routes work to is a context bill and a
-harder routing table, not capability in reserve. A run installs 1 to 17 of the 18 seats. A code
+That is the point. See [[Tailored Build]]. An agent nobody routes work to is a context bill and a
+harder routing table, not capability in reserve. A run installs 1 to 17 of the 18 agents. A code
 repo gets one, the read-only `reviewer`; the orchestrator, dev agents and other specialists are an
 opt-in team pack, because the measured result was the same without them.
 
@@ -112,16 +112,17 @@ processes rather than 4 on a default harness.
 ## Is this over-engineering for a small project?
 
 Possibly, and the questionnaire has a lightweight answer for that: minimal ceremony, no methodology
-rule, the review gate kept. The default code build is one seat, the read-only `reviewer`, and a research
+rule, the review gate kept. The default code build is one agent, the read-only `reviewer`, and a research
 or documentation repo gets two. Small work is also never forced through the orchestrator: the main
 session does the work at every tier, and the orchestrator is installed only if you opt in. If that is still too much,
 delete `.claude/`.
 
 ## Does it send my code anywhere?
 
-The skills and the tool run locally, and Harness View makes no network calls. What your Claude
-Code session sends is between you and your provider; the harness adds nothing, and the
-`model-policy` rule lets you write down which data classes may reach which provider.
+The skills and the tool run locally, and Harness View sends nothing about your project. It goes online
+only to look for a new release and to download an update; `HARNESS_VIEW_NO_UPDATE=1` turns the
+automatic check off. What your Claude Code session sends is between you and your provider; the harness
+adds nothing, and the `model-policy` rule lets you write down which data classes may reach which provider.
 
 ## How do I know a claim on this wiki is true?
 

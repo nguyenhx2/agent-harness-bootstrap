@@ -1,8 +1,8 @@
 //! The Maps page: callbacks to `view::maps::Msg`, and the view into `MapsState`. The canvas
-//! models and the viewport throttle are shared with the Harness page.
+//! models are shared with the Harness page.
 
 use super::Ctx;
-use super::harness::{SceneRows, send_viewport};
+use super::harness::SceneRows;
 use crate::convert::{int, s, txt};
 use crate::state::{Rows, UiState};
 use crate::worker::Cmd;
@@ -57,8 +57,12 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     g.on_set_lines(move |l| c.send(msg(Msg::SetLines(l.to_string()))));
     let c = ctx.clone();
     g.on_metrics(move |cell, upper, wide| c.send(msg(Msg::Metrics(Metrics { cell, upper, wide, ..Metrics::default() }))));
-    let c = ctx.clone();
-    g.on_viewport(move |x, y, width, height, zoom| send_viewport(&c, Viewport { x, y, width, height, zoom }));
+    let (c, weak) = (ctx.clone(), ui.as_weak());
+    g.on_viewport(move |x, y, width, height, zoom| {
+        if let Some(ui) = weak.upgrade() {
+            crate::viewport::send(&ui, &c, Viewport { x, y, width, height, zoom });
+        }
+    });
     let weak = ui.as_weak();
     g.on_open_repo(move || {
         if let Some(ui) = weak.upgrade() {
@@ -103,5 +107,10 @@ pub fn apply(ui: &AppWindow, _st: &mut UiState, v: View) {
         );
         r.expanded.sync(v.expanded.iter().map(s).collect());
     });
-    g.set_fit_key((v.fit_key as u32) as i32);
+    let key = (v.fit_key as u32) as i32;
+    let refit = g.get_fitted() != key;
+    g.set_fit_key(key);
+    if let Some(again) = crate::viewport::shown(v.viewport, v.asked, refit) {
+        g.invoke_viewport(again.x, again.y, again.width, again.height, again.zoom);
+    }
 }

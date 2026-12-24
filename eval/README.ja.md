@@ -4,9 +4,9 @@
 
 ## 結果
 
-`python eval/guardrail_eval.py` -> **589/589 正解 (must-block 336、must-allow 253)。**
+`python eval/guardrail_eval.py` -> **591/591 正解 (must-block 336、must-allow 253)。**
 
-`--flavor ps1` を付けると同じペイロードを `.ps1` フックにも流し、両方の種類で **1178/1178** です。
+`--flavor ps1` を付けると同じペイロードを `.ps1` フックにも流し、両方の種類で **1182/1182** です。
 CI は両方を実行します。
 
 ガードレールはフックと `settings.json` の拒否ルール、つまりシェルスクリプト、終了コード、glob の
@@ -27,9 +27,9 @@ flowchart LR
     B -->|"はい"| OK
     B -->|"いいえ"| F
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
     class S,P,OK det
     class B,F gate
     class H art
@@ -53,7 +53,7 @@ flowchart LR
 スイートが確かめています。調査とドキュメントの目的は実行の中で別のハーネスを生成します。`VARS` に
 加えると、他のスイートが頼る編成が変わるためです。
 
-"589/589" は「このフラグ集合で 589/589」と読み、すべてのインストールの性質とは読まないでください。
+"591/591" は「このフラグ集合で 591/591」と読み、すべてのインストールの性質とは読まないでください。
 
 ### どのインタプリタがフックを実行するか
 

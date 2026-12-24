@@ -6,7 +6,7 @@ use crate::convert::{s, txt};
 use crate::pages::Ctx;
 use crate::state;
 use crate::worker::{Cmd, Post};
-use crate::{ActionLook, Actions, AppWindow, Dialogs, Echo, HarnessState, MapsState, MenuRow, Menus, Nav, Selection, SkillsState, TabsState};
+use crate::{ActionLook, Actions, AppWindow, Dialogs, Echo, EditorState, HarnessState, MapsState, MenuRow, Menus, Nav, Selection, SkillsState, TabsState};
 use crate::{jobs, tabs};
 use hv_core::i18n::{tr, trf};
 use hv_core::view::actions::{Act, Entry, Target, shortcut};
@@ -53,7 +53,7 @@ pub fn wire(ui: &AppWindow, ctx: &Ctx) {
     let g = ui.global::<Actions>();
     g.on_look(|act, _| {
         let Some(spec) = Act::parse(&act).map(Act::spec) else { return ActionLook::default() };
-        ActionLook { label: s(spec.label), icon: s(spec.icon), keys: s(spec.keys.map(|k| k.shown()).unwrap_or_default()) }
+        ActionLook { label: s(spec.label), icon: s(spec.icon), keys: s(spec.keys.map(|k| k.shown()).unwrap_or_default()), tone: s(spec.tone.as_str()) }
     });
     let w = ui.as_weak();
     g.on_run(move |act| {
@@ -114,7 +114,10 @@ fn send(cmd: Cmd) {
 
 /// The worker answered `Cmd::Menu`: open it, unless it is empty or a dialog came in between.
 pub fn show(ui: &AppWindow, entries: Vec<Entry>, at: (f32, f32)) {
-    if entries.is_empty() || !ui.global::<Dialogs>().get_open().is_empty() {
+    // Under a dialog nothing has a menu; in the step editor its own steps have one.
+    let dialog = ui.global::<Dialogs>().get_open();
+    let steps = dialog == "steps" && entries.iter().all(|e| e.act.of_steps());
+    if entries.is_empty() || !(dialog.is_empty() || steps) {
         return;
     }
     let rows = entries
@@ -128,7 +131,7 @@ pub fn show(ui: &AppWindow, entries: Vec<Entry>, at: (f32, f32)) {
                 note: txt(&e.note),
                 why: txt(&e.why),
                 checked: e.checked,
-                danger: spec.danger,
+                tone: s(spec.tone.as_str()),
                 first: e.first,
             }
         })
@@ -257,5 +260,23 @@ pub fn run(ui: &AppWindow, e: &Entry) {
             said(ui, tr("Copied"));
         }
         Act::Reveal | Act::Terminal => hand(e.act, arg),
+        Act::Undo => ui.global::<EditorState>().invoke_step_undo(),
+        Act::Redo => ui.global::<EditorState>().invoke_step_redo(),
+        Act::StepList => {
+            if let Some((id, list)) = arg.split_once(':') {
+                let act = format!("{}:{list}", e.act.as_str());
+                ui.global::<EditorState>().invoke_step_do(id.parse().unwrap_or(0), s(act));
+            }
+        }
+        Act::StepUp
+        | Act::StepDown
+        | Act::StepTop
+        | Act::StepBottom
+        | Act::StepDuplicate
+        | Act::StepAbove
+        | Act::StepBelow
+        | Act::StepOff
+        | Act::StepOn
+        | Act::StepDelete => ui.global::<EditorState>().invoke_step_do(arg.parse().unwrap_or(0), s(e.act.as_str())),
     }
 }

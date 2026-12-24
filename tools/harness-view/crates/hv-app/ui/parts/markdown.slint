@@ -5,6 +5,8 @@
 
 import { Palette } from "std-widgets.slint";
 import { Theme } from "../common/theme.slint";
+import { ScrollBar } from "../common/scroll.slint";
+import { CodeView } from "code.slint";
 
 // One row of a table.
 export struct MdRow {
@@ -12,7 +14,7 @@ export struct MdRow {
 }
 
 // kind: 0 heading, 1 paragraph, 2 list entry, 3 task entry, 4 code, 5 table, 6 quote, 7 rule,
-// 8 raw HTML (shown as its text).
+// 8 raw HTML (shown as its text), 9 an HTML comment.
 export struct MdBlock {
     kind: int,
     level: int,
@@ -20,15 +22,25 @@ export struct MdBlock {
     marker: string,
     done: bool,
     text: styled-text,
-    code: string,
+    // A comment's words.
+    note: string,
+    // The room above it: 0 none (the first), 1 little (the next entry of a list), 2 a paragraph,
+    // 3 a heading.
+    above: int,
+    // The text of a code block (CodeView).
+    code: [string],
+    // The language written at a code block.
+    lang: string,
     // Cell alignment per column: 0 none or left, 1 centre, 2 right.
     align: [int],
     header: [styled-text],
+    // How many letters wide the longest text of each column is.
+    letters: [int],
     rows: [MdRow],
 }
 
 component Prose inherits StyledText {
-    in property <length> size: 14px;
+    in property <length> size: Theme.text-body;
     callback link(string);
     default-font-size: size;
     default-color: Palette.foreground;
@@ -38,46 +50,153 @@ component Prose inherits StyledText {
     }
 }
 
-component CodeBox inherits Rectangle {
-    in property <string> code;
-    border-radius: Theme.radius-card;
-    border-width: 1px;
-    border-color: Theme.code-border;
-    background: Theme.code-bg;
+component TableCell inherits Rectangle {
+    in property <styled-text> text;
+    in property <int> align;
+    in property <bool> heading;
+    // The first and the last of a heading follow the corners of the table's frame, which does not
+    // clip (see Table).
+    in property <bool> first;
+    in property <bool> last;
+    callback link(string);
+    background: root.heading ? Theme.selected-fill : transparent;
+    border-top-left-radius: root.heading && root.first ? Theme.radius-card : 0px;
+    border-top-right-radius: root.heading && root.last ? Theme.radius-card : 0px;
+    if !root.heading: Rectangle {
+        y: 0px;
+        height: 1px;
+        background: Theme.stroke;
+    }
     VerticalLayout {
-        padding: 10px;
-        Text {
-            text: root.code;
-            font-family: Theme.mono-font;
-            font-size: Theme.text-body;
-            color: Theme.code-text;
-            wrap: word-wrap;
+        padding: Theme.space-2;
+        padding-left: Theme.space-3;
+        padding-right: Theme.space-3;
+        Prose {
+            text: root.text;
+            size: root.heading ? Theme.text-caption : Theme.text-body;
+            default-color: root.heading ? Theme.muted-text : Palette.foreground;
+            horizontal-alignment: root.align == 2 ? TextHorizontalAlignment.right
+                : root.align == 1 ? TextHorizontalAlignment.center : TextHorizontalAlignment.left;
+            link(u) => { root.link(u); }
+        }
+    }
+}
+
+export global Tables {
+    // How the columns share what is missing of the pane's width (hv_core::view::text::give_way).
+    pure callback give-way([int], length) -> [float];
+}
+
+// A table is as wide as its columns like, and never wider than the pane. With less room the columns
+// give way, each down to its longest word. When not even the words fit side by side, the table moves
+// sideways in its frame, by the bar under it or by the wheel with Shift.
+//
+// The frame has round corners and does not clip (ADR 0016): the GPU renderer draws what a rounded
+// clip holds into a picture of its own, all of it and not the part in view. A table of 127 rows cost
+// 25 to 45 ms of every frame after a change of size that way, and came out black. The rows are
+// clipped by the Flickable, which has square corners and costs nothing, so the renderer leaves out
+// the rows that are not on screen.
+component Table inherits Rectangle {
+    in property <MdBlock> b;
+    callback link(string);
+    property <[float]> gives: Tables.give-way(b.letters, root.width);
+    property <bool> wide: grid.min-width > root.width;
+    // The pane decides the width, not the table.
+    min-width: 0px;
+    preferred-width: 0px;
+    height: frame.height;
+    vertical-stretch: 0;
+    frame := Rectangle {
+        x: 0px;
+        y: 0px;
+        width: min(root.width, grid.preferred-width);
+        height: grid.preferred-height + (root.wide ? bar.height : 0px);
+        border-radius: Theme.radius-card;
+        border-width: 1px;
+        border-color: Theme.stroke;
+        view := Flickable {
+            x: 0px;
+            y: 0px;
+            width: 100%;
+            height: grid.preferred-height;
+            interactive: false;
+            content-width: grid.width;
+            content-height: self.height;
+            // The lines lie under the cells: each is as high as its row's cells need.
+            grid := GridLayout {
+                x: 0px;
+                y: 0px;
+                width: max(frame.width, self.min-width);
+                height: self.preferred-height;
+                padding: 1px;
+                Row {
+                    for h[i] in b.header: TableCell {
+                        text: h;
+                        heading: true;
+                        first: i == 0;
+                        last: i == b.header.length - 1;
+                        align: b.align[i];
+                        horizontal-stretch: root.gives[i];
+                        link(u) => { root.link(u); }
+                    }
+                }
+                for r in b.rows: Row {
+                    for c[i] in r.cells: TableCell {
+                        text: c;
+                        align: b.align[i];
+                        horizontal-stretch: root.gives[i];
+                        link(u) => { root.link(u); }
+                    }
+                }
+            }
+        }
+        bar := ScrollBar {
+            y: parent.height - self.height;
+            width: 100%;
+            height: 14px;
+            horizontal: true;
+            maximum: root.wide ? view.content-width - view.width : 0px;
+            page-size: view.width;
+            value <=> view.content-x;
         }
     }
 }
 
 export component MarkdownBlocks inherits VerticalLayout {
     in property <[MdBlock]> blocks;
+    // See CodeView.
+    in property <bool> still;
     callback link(string);
-    spacing: 10px;
+    // As in CodeView, for a drag over a code block that leaves the view.
+    callback scroll-by(length);
     for b in root.blocks: VerticalLayout {
-        if b.kind == 0: Prose {
-            text: b.text;
-            size: b.level <= 1 ? 22px : b.level == 2 ? 18px : b.level == 3 ? 16px : 14px;
-            accessible-role: text;
-            link(u) => { root.link(u); }
+        padding-top: b.above == 0 ? 0px : b.above == 1 ? Theme.space-1 : b.above == 2 ? Theme.space-3 : Theme.space-5;
+        if b.kind == 0: VerticalLayout {
+            spacing: Theme.space-1;
+            Prose {
+                text: b.text;
+                size: b.level <= 1 ? Theme.text-subtitle : b.level == 2 ? Theme.text-heading : b.level == 3 ? Theme.text-section : Theme.text-body;
+                default-color: b.level >= 5 ? Theme.muted-text : Palette.foreground;
+                accessible-role: text;
+                link(u) => { root.link(u); }
+            }
+            if b.level <= 2: Rectangle {
+                height: 1px;
+                background: Theme.stroke;
+            }
         }
         if b.kind == 1: Prose {
             text: b.text;
             link(u) => { root.link(u); }
         }
         if b.kind == 2 || b.kind == 3: HorizontalLayout {
-            padding-left: b.depth * 20px;
-            spacing: 8px;
+            padding-left: Theme.space-2 + b.depth * Theme.space-5;
+            spacing: Theme.space-2;
             if b.kind == 2: Text {
-                text: b.marker == "-" ? "\u{2022}" : b.marker;
+                text: b.marker != "-" ? b.marker : mod(b.depth, 2) == 0 ? "\u{2022}" : "\u{25e6}";
                 horizontal-stretch: 0;
-                min-width: self.preferred-width;
+                min-width: max(Theme.space-3, self.preferred-width);
+                horizontal-alignment: right;
                 color: Theme.muted-text;
             }
             if b.kind == 3: Rectangle {
@@ -106,56 +225,51 @@ export component MarkdownBlocks inherits VerticalLayout {
                 link(u) => { root.link(u); }
             }
         }
-        if b.kind == 4 || b.kind == 8: CodeBox {
-            code: b.code;
+        if b.kind == 4 || b.kind == 8: CodeView {
+            doc: b.code;
+            numbered: false;
+            still: root.still;
+            label: b.lang == "" ? @tr("Code") : @tr("Code, {}", b.lang);
+            empty: @tr("An empty block.");
+            scroll-by(d) => { root.scroll-by(d); }
         }
-        // A table as wide as its columns need, not the page.
-        if b.kind == 5: HorizontalLayout {
-          alignment: start;
-          Rectangle {
-            border-radius: Theme.radius-card;
-            border-width: 1px;
-            border-color: Theme.stroke;
-            GridLayout {
-                padding: 8px;
-                spacing-horizontal: 16px;
-                spacing-vertical: 6px;
-                Row {
-                    for h in b.header: StyledText {
-                        text: h;
-                        default-font-size: Theme.text-caption;
-                        default-color: Theme.muted-text;
-                    }
-                }
-                for r in b.rows: Row {
-                    for c[i] in r.cells: Prose {
-                        text: c;
-                        size: 13px;
-                        horizontal-alignment: b.align[i] == 2 ? TextHorizontalAlignment.right
-                            : b.align[i] == 1 ? TextHorizontalAlignment.center : TextHorizontalAlignment.left;
-                        link(u) => { root.link(u); }
-                    }
-                }
-            }
-          }
+        if b.kind == 5: Table {
+            b: b;
+            link(u) => { root.link(u); }
         }
         if b.kind == 6: HorizontalLayout {
-            spacing: 10px;
-            padding-left: (b.depth - 1) * 12px;
+            spacing: Theme.space-3;
+            padding-left: (b.depth - 1) * Theme.space-4;
             Rectangle {
                 width: 3px;
                 horizontal-stretch: 0;
-                background: Theme.stroke;
+                border-radius: self.width / 2;
+                background: Palette.accent-background.with-alpha(0.5);
             }
-            Prose {
-                text: b.text;
-                default-color: Theme.muted-text;
-                link(u) => { root.link(u); }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                padding-top: Theme.space-1;
+                padding-bottom: Theme.space-1;
+                Prose {
+                    text: b.text;
+                    default-color: Theme.muted-text;
+                    link(u) => { root.link(u); }
+                }
             }
         }
         if b.kind == 7: Rectangle {
             height: 1px;
             background: Theme.stroke;
+        }
+        // Not for the reader of the file, so it does not stand out; it is all there.
+        if b.kind == 9: Text {
+            text: b.note;
+            font-size: Theme.text-caption;
+            font-italic: true;
+            color: Theme.muted-text;
+            wrap: word-wrap;
+            accessible-role: text;
+            accessible-label: @tr("Comment: {}", b.note);
         }
     }
 }

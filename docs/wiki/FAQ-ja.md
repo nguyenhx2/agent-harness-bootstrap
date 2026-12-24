@@ -47,10 +47,10 @@ flowchart TD
     R[/"コンテキスト内のルール"/] -.->|"助言"| M["モデルが判断"]
     M --> C
 
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
     class M mod
     class H,B gate
     class C,T det
@@ -120,7 +120,9 @@ flowchart TD
 
 ## コードをどこかに送りますか?
 
-スキルもツールもローカルで動き、Harness View はネットワーク通信をしません。Claude Code の
+スキルもツールもローカルで動き、Harness View はプロジェクトの情報を何も送りません。
+ネットワークを使うのは、新しいリリースを確認するときと、更新をダウンロードするときだけです。
+自動の確認は `HARNESS_VIEW_NO_UPDATE=1` でオフにできます。Claude Code の
 セッションが何を送るかはあなたとプロバイダーの間の話で、ハーネスは何も足しません。`model-policy`
 ルールで、どのデータ区分をどのプロバイダーに送ってよいかを書き留められます。
 

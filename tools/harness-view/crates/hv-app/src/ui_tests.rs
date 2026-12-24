@@ -30,7 +30,7 @@ pub(crate) fn backend() {
     }
 }
 
-fn window() -> (hv_core::testkit::Sandbox, AppWindow, Receiver<Mail>) {
+pub(crate) fn window() -> (hv_core::testkit::Sandbox, AppWindow, Receiver<Mail>) {
     let sb = hv_core::testkit::Sandbox::new();
     backend();
     let ui = AppWindow::new().unwrap();
@@ -42,7 +42,7 @@ fn window() -> (hv_core::testkit::Sandbox, AppWindow, Receiver<Mail>) {
     (sb, ui, rx)
 }
 
-fn tab(id: u64, name: &str) -> Tab {
+pub(crate) fn tab(id: u64, name: &str) -> Tab {
     Tab {
         id: TabId(id),
         name: name.into(),
@@ -84,7 +84,7 @@ fn editors_preset(name: &str) -> View {
     }
 }
 
-fn apply(ui: &AppWindow, v: View) {
+pub(crate) fn apply(ui: &AppWindow, v: View) {
     crate::state::with(|st| editors::apply(ui, st, v));
 }
 
@@ -97,21 +97,25 @@ fn editor_msgs(rx: &Receiver<Mail>) -> Vec<Msg> {
         .collect()
 }
 
-fn press(ui: &AppWindow, key: Key) {
+pub(crate) fn press(ui: &AppWindow, key: Key) {
     ui.window().dispatch_event(WindowEvent::KeyPressed { text: key.into() });
     ui.window().dispatch_event(WindowEvent::KeyReleased { text: key.into() });
 }
 
 /// Whether an element with this accessible role and label is in the window now.
-fn shown(ui: &AppWindow, role: AccessibleRole, label: &str) -> bool {
+pub(crate) fn shown(ui: &AppWindow, role: AccessibleRole, label: &str) -> bool {
     ElementHandle::find_by_accessible_label(ui, label).any(|e| e.accessible_role() == Some(role))
 }
 
 #[test]
 fn esc_on_an_editor_asks_hv_core_and_a_draft_is_kept_until_it_is_discarded() {
     let (_sb, ui, rx) = window();
-    let v = editors_preset("steps");
+    let mut v = editors_preset("steps");
     assert_eq!(v.open, Open::Steps);
+    // From the list: in the field Esc leaves the field first (steps_tests).
+    v.steps.typing = 0;
+    v.steps.suggestions.clear();
+    v.steps.rows.iter_mut().for_each(|r| r.row.typing = false);
     apply(&ui, v.clone());
     assert_eq!(ui.global::<Dialogs>().get_open(), "steps");
     // The dialog is in the tree (and took the focus as it was created).
@@ -148,7 +152,7 @@ fn esc_on_an_editor_asks_hv_core_and_a_draft_is_kept_until_it_is_discarded() {
     assert_eq!(ui.global::<Dialogs>().get_open(), "");
 }
 
-fn element(ui: &AppWindow, role: AccessibleRole, label: &str) -> ElementHandle {
+pub(crate) fn element(ui: &AppWindow, role: AccessibleRole, label: &str) -> ElementHandle {
     ElementHandle::find_by_accessible_label(ui, label)
         .find(|e| e.accessible_role() == Some(role))
         .unwrap_or_else(|| panic!("no {role:?} {label:?}"))
@@ -375,7 +379,7 @@ fn middle(e: &ElementHandle) -> f32 {
     e.absolute_position().y + e.size().height / 2.0
 }
 
-fn labelled(ui: &AppWindow, role: AccessibleRole, label: &str) -> ElementHandle {
+pub(crate) fn labelled(ui: &AppWindow, role: AccessibleRole, label: &str) -> ElementHandle {
     ElementHandle::find_by_accessible_label(ui, label).find(|e| e.accessible_role() == Some(role)).unwrap_or_else(|| panic!("no {role:?} {label}"))
 }
 
@@ -602,6 +606,95 @@ fn message_bars_and_scroll_thumbs_can_be_read_in_both_themes() {
     }
 }
 
+/// The words of a toned button, on every ground it stands on, at rest, under the pointer and pressed.
+#[test]
+fn the_tone_of_a_button_can_be_read_in_both_themes() {
+    let (_sb, ui, _rx) = window();
+    for theme in ["dark", "light"] {
+        ui.set_theme(theme.into());
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+        let t = ui.global::<crate::Theme>();
+        assert_eq!(t.get_dark(), theme == "dark", "the theme did not change");
+        let neutral = t.invoke_tone_color("".into());
+        let page = if theme == "dark" { slint::Color::from_rgb_u8(0x1c, 0x1c, 0x1c) } else { slint::Color::from_rgb_u8(0xfa, 0xfa, 0xfa) };
+        for tone in ["remove", "off", "on"] {
+            let ink = t.invoke_tone_color(tone.into());
+            assert_ne!(ink, neutral, "{tone} has no colour");
+            for (ground, g) in [
+                ("page", page),
+                ("pane", t.get_pane()),
+                ("dialog", t.get_surface()),
+                ("menu", t.get_flyout()),
+                ("caution bar", t.get_info_caution_bg()),
+                ("critical bar", t.get_info_critical_bg()),
+                ("success bar", t.get_info_success_bg()),
+            ] {
+                let mut fills = vec![("a button", t.get_control_fill()), ("under the pointer", t.get_control_hover()), ("pressed", t.get_control_pressed())];
+                if ground == "menu" {
+                    fills = vec![("a row", g), ("the row", t.get_selected_fill()), ("pressed", t.get_subtle_pressed())];
+                }
+                for (state, fill) in fills {
+                    let [r, gr, b] = over(fill, g);
+                    let under = slint::Color::from_rgb_f32(r, gr, b);
+                    let c = contrast(over(ink, under), over(under, under));
+                    assert!(c >= 4.5, "{theme} {tone} on the {ground}, {state}: {c:.2}");
+                }
+            }
+        }
+    }
+}
+
+/// A field shows a description whole, and its dialog is the one thing that scrolls.
+#[test]
+fn a_description_is_shown_whole_and_grows_with_its_text() {
+    let (_sb, ui, _rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 1800.0));
+    let mut v = editors_preset("roster");
+    let height = |ui: &AppWindow| {
+        pass(50);
+        labelled(ui, AccessibleRole::TextInput, "Description").size().height
+    };
+    let line = |n: usize| (0..n).map(|i| format!("Line {i} of a description.")).collect::<Vec<_>>().join("\n");
+    v.roster.description = line(1);
+    apply(&ui, v.clone());
+    let one = height(&ui);
+    ui.global::<EditorState>().set_description(line(8).into());
+    let eight = height(&ui);
+    assert!(eight > one + 40.0, "8 lines got {eight}, one got {one}");
+    assert!(!shown(&ui, AccessibleRole::Button, "Show all of the text"), "8 lines are folded");
+    ui.global::<EditorState>().set_description(line(60).into());
+    assert!(height(&ui) <= 0.4 * 1800.0 + 1.0, "60 lines push the tools out of sight");
+    labelled(&ui, AccessibleRole::Button, "Show all of the text").invoke_accessible_default_action();
+    assert!(height(&ui) > 60.0 * 15.0, "the rest does not show");
+}
+
+/// The tooltip comes with the pointer and with the keyboard's focus.
+#[test]
+fn a_tool_says_what_it_does_under_the_pointer_and_with_the_keyboard() {
+    let (_sb, ui, _rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 1400.0));
+    apply(&ui, editors_preset("roster"));
+    pass(50);
+    let tip = || ui.global::<crate::TipHost>();
+    let bash = labelled(&ui, AccessibleRole::Checkbox, "Bash");
+    let at = slint::LogicalPosition::new(bash.absolute_position().x + 30.0, middle(&bash));
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position: at });
+    pass(700);
+    assert!(tip().get_shown(), "no tooltip under the pointer");
+    assert_eq!(tip().get_text(), "Runs shell commands in your environment.");
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position: slint::LogicalPosition::new(2.0, 2.0) });
+    pass(50);
+    assert!(!tip().get_shown(), "the tooltip stays");
+    for _ in 0..40 {
+        press(&ui, Key::Tab);
+        pass(700);
+        if tip().get_shown() && tip().get_text() == "Reads the contents of files." {
+            return;
+        }
+    }
+    panic!("the keyboard never got the tooltip of Read");
+}
+
 fn harness_msgs(rx: &Receiver<Mail>) -> Vec<hv_core::view::harness::Msg> {
     rx.try_iter()
         .filter_map(|m| match m.cmd {
@@ -779,14 +872,35 @@ fn a_heading_names_its_column_and_folds_it() {
     let canvas = ElementHandle::find_by_element_type_name(&ui, "GraphCanvas").next().unwrap().absolute_position();
     let position = slint::LogicalPosition::new(canvas.x + 3.0, canvas.y + 200.0);
     let button = slint::platform::PointerEventButton::Left;
-    let found = (1..40).any(|n| {
-        ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
-        ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
-        (0..n).for_each(|_| press(&ui, Key::Tab));
-        press(&ui, Key::Space);
-        !folds().is_empty()
-    });
-    assert!(found, "no heading is reached by Tab");
+    // Space is pressed on a heading and on nothing else. This used to press it after every number
+    // of Tabs until a column folded: on the way it opened the menu of the arrangements, the click
+    // that closed the menu left the focus on its button, and the walk from there ended on the
+    // status bar, where on Linux, one stop further than on Windows, Space left the page.
+    ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
+    ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+    let mut walk = vec![focused(&ui)];
+    assert!(walk[0].contains("GraphCanvas::keys"), "a click on the graph gave the focus to {}", walk[0]);
+    while walk.len() < 40 && !walk[walk.len() - 1].contains("ColumnHeading::") {
+        press(&ui, Key::Tab);
+        walk.push(focused(&ui));
+    }
+    let way = walk.join("\n  ");
+    assert!(walk[walk.len() - 1].contains("ColumnHeading::"), "no heading is reached by Tab from the graph. The focus went to:\n  {way}");
+    // After the buttons of the graph itself, and before anything outside it.
+    assert!(walk[1..walk.len() - 1].iter().all(|w| w.contains("ActBtn::") || w.contains("ToolBtn::")), "Tab left the graph before its headings:\n  {way}");
+    folds();
+    press(&ui, Key::Space);
+    assert_eq!(folds().len(), 1, "Space on a heading did not fold its column. The focus went to:\n  {way}");
+}
+
+/// What has the focus: the names and ids of the item's elements, its label, and where it is. The
+/// testing backend has no word for it, so this asks Slint's window.
+pub(crate) fn focused(ui: &AppWindow) -> String {
+    let Some(item) = i_slint_core::window::WindowInner::from_pub(ui.window()).focus_item.borrow().upgrade() else { return "nothing".into() };
+    let names: Vec<String> = item.element_type_names_and_ids(0).unwrap_or_default().iter().map(|(t, id)| format!("{t} {id}")).collect();
+    let label = item.accessible_string_property(i_slint_core::accessibility::AccessibleStringProperty::Label).unwrap_or_default();
+    let at = item.map_to_window(Default::default());
+    format!("{} {label:?} at {:.0},{:.0}", names.join(" < "), at.x, at.y)
 }
 
 /// With the software renderer the many lines wait while the graph moves, and then come back.
@@ -1172,16 +1286,16 @@ fn a_comparison_is_narrowed_opened_and_followed_through_hv_core() {
     assert_eq!((mail.tab, ui.global::<crate::Nav>().get_page()), (Some(TabId(2)), PageId::Compare.index()));
 }
 
-fn show_preset(ui: &AppWindow, page: &str, state: &str) {
+pub(crate) fn show_preset(ui: &AppWindow, page: &str, state: &str) {
     crate::state::with(|st| assert!(crate::dev::apply_preset(ui, st, page, state), "no preset {page}:{state}"));
     pass(20);
 }
 
-fn pass(ms: u64) {
+pub(crate) fn pass(ms: u64) {
     i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(ms));
 }
 
-fn key(ui: &AppWindow, text: &str) {
+pub(crate) fn key(ui: &AppWindow, text: &str) {
     ui.window().dispatch_event(WindowEvent::KeyPressed { text: text.into() });
     ui.window().dispatch_event(WindowEvent::KeyReleased { text: text.into() });
 }
@@ -1273,7 +1387,7 @@ fn the_toast_says_how_much_was_copied_and_offers_the_prompt_when_it_was_not() {
         (e.size().height, e.absolute_position().y + e.size().height, ui.window().size().to_logical(ui.window().scale_factor()).height)
     };
     let (high, bottom, window) = shape();
-    assert!(high > 60.0 && high < 200.0 && bottom <= window && bottom > window - 40.0, "{high} px high, down to {bottom} of {window}");
+    assert!(high > 60.0 && high < 200.0 && bottom <= window - 26.0 && bottom > window - 66.0, "{high} px high, down to {bottom} of {window}");
     // The limit left some out: it says so, and stays until it is dismissed.
     let t = say(9, 12);
     assert!(t.len() == 1 && t[0].severity == "caution" && t[0].title.contains("9 of 12") && t[0].message.contains("32,000"), "{t:?}");
@@ -1331,11 +1445,12 @@ fn the_plan_opens_a_task_and_activity_says_what_state_it_is_in() {
     ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
     show_preset(&ui, "plan", "normal");
     let g = ui.global::<crate::PlanState>();
-    let line = g.get_tasks().lines.iter().find(|l| !l.group).unwrap();
+    let line = g.get_rows().iter().find(|r| r.kind == 1).unwrap();
     labelled(&ui, AccessibleRole::ListItem, &line.spoken).invoke_accessible_default_action();
-    assert!(rx.try_iter().any(|m| matches!(m.cmd, Cmd::Page(PageMsg::Plan(Plan::Open(id))) if *id == *line.key)));
+    let sent: Vec<_> = rx.try_iter().filter_map(|m| if let Cmd::Page(PageMsg::Plan(m)) = m.cmd { Some(m) } else { None }).collect();
+    assert!(matches!(&sent[..], [Plan::In(g), Plan::OpenLink(to)] if *g == "phase:1" && *to == *line.go && to.starts_with("hv:task/")));
     show_preset(&ui, "plan", "task");
-    assert!(shown(&ui, AccessibleRole::Groupbox, "TASK-01"));
+    assert!(shown(&ui, AccessibleRole::Groupbox, &unbroken("TASK-01")));
     assert!(g.get_detail_blocks().row_count() > 3, "the task file is not shown");
 
     let button = |label: &str| shown(&ui, AccessibleRole::Button, label);
@@ -1488,7 +1603,7 @@ fn a_line_of_a_table_has_the_menu_of_what_it_shows() {
 }
 
 /// Press and release a mouse button in the middle of `e`.
-fn click(ui: &AppWindow, e: &ElementHandle, button: slint::platform::PointerEventButton) {
+pub(crate) fn click(ui: &AppWindow, e: &ElementHandle, button: slint::platform::PointerEventButton) {
     let (p, s) = (e.absolute_position(), e.size());
     let position = slint::LogicalPosition::new(p.x + s.width / 2.0, p.y + s.height / 2.0);
     ui.window().dispatch_event(WindowEvent::PointerMoved { position });
@@ -1497,7 +1612,7 @@ fn click(ui: &AppWindow, e: &ElementHandle, button: slint::platform::PointerEven
 }
 
 /// A key with Ctrl, and Shift.
-fn chord(ui: &AppWindow, key: &str, shift: bool) {
+pub(crate) fn chord(ui: &AppWindow, key: &str, shift: bool) {
     let held = |k: Key, down: bool| {
         let text = k.into();
         ui.window().dispatch_event(if down { WindowEvent::KeyPressed { text } } else { WindowEvent::KeyReleased { text } });
@@ -1514,11 +1629,11 @@ fn chord(ui: &AppWindow, key: &str, shift: bool) {
     held(Key::Control, false);
 }
 
-fn wait() {
+pub(crate) fn wait() {
     i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(50));
 }
 
-fn strip(ui: &AppWindow, tabs: Vec<Tab>, active: u64) {
+pub(crate) fn strip(ui: &AppWindow, tabs: Vec<Tab>, active: u64) {
     crate::app::handle(ui, Out::Tabs { tabs, active: Some(TabId(active)) });
     wait();
 }
@@ -1877,7 +1992,7 @@ fn restarting_loses_nothing_and_a_program_that_does_not_start_keeps_the_window()
 fn a_page_title_stands_at_the_same_place_on_every_page() {
     let (_sb, ui, _rx) = window();
     for w in [480.0, 1024.0, 1700.0] {
-        ui.window().set_size(slint::LogicalSize::new(w, 900.0));
+        ui.window().set_size(slint::LogicalSize::new(w, 1100.0));
         let mut at = Vec::new();
         for (page, title) in [("harness", "Harness"), ("maps", "Maps"), ("operations", "Operations"), ("skills", "Skills"), ("settings", "Settings"), ("about", "About"), ("compare", "Compare"), ("tools", "Tools")] {
             crate::state::with(|st| assert!(crate::dev::apply_preset(&ui, st, page, "normal")));
@@ -2067,7 +2182,6 @@ fn column_widths(ui: &AppWindow) -> Vec<f32> {
 fn the_main_column_of_every_table_takes_all_the_room_that_is_left() {
     let (_sb, ui, _rx) = window();
     for (page, state, columns, main) in [
-        ("plan", "normal", 6, 1),
         ("plan", "board", 4, 1),
         ("assess", "findings", 5, 1),
         ("assess", "compare", 3, 1),
@@ -2104,22 +2218,22 @@ fn a_long_value_on_another_page_takes_nothing_from_the_titles_here() {
     use hv_core::table::{view, Query, Row};
     let (_sb, ui, _rx) = window();
     ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
-    show_preset(&ui, "plan", "normal");
+    show_preset(&ui, "assess", "findings");
     let table = crate::table::Table::default();
     let widths = |status_here: &str, status_later: &str| {
         let row = |i: usize| Row {
             key: format!("T-{i}"),
-            cells: [format!("T-{i:02}"), "a title that is a paragraph ".repeat(20), if i == 55 { status_later } else { status_here }.into(), "dev".into(), "1".into(), "P1".into()].into(),
+            cells: [format!("T-{i:02}"), "a title that is a paragraph ".repeat(20), if i == 55 { status_later } else { status_here }.into(), "dev".into(), "here".into()].into(),
             rank: i as i64,
             ..Row::default()
         };
         let v = view(&(0..60).map(row).collect::<Vec<_>>(), &Query::default(), 50);
-        ui.global::<crate::PlanState>().set_tasks(table.data(&v, &[], 1));
+        ui.global::<crate::AssessState>().set_findings(table.data(&v, &[], 1));
         pass(20);
         column_widths(&ui)
     };
     let short = widths("Active", "Active");
-    assert_eq!(short.len(), 6);
+    assert_eq!(short.len(), 5);
     assert_eq!(widths("Active", "Done, and the task file says it is Active"), short);
     // On this page it is shown whole, and the title gives the room.
     let long = widths("Done, and the task file says it is Active", "Active");
@@ -2132,7 +2246,7 @@ fn a_long_value_on_another_page_takes_nothing_from_the_titles_here() {
 fn a_narrow_table_gives_the_main_column_a_line_of_its_own() {
     let (_sb, ui, _rx) = window();
     let place = |e: &ElementHandle| (e.absolute_position().x, e.absolute_position().y, e.size().width);
-    for (page, state, main, under) in [("plan", "normal", 1, 2), ("assess", "findings", 1, 1), ("compare", "normal", 0, 2), ("operations", "normal", 0, 1), ("tools", "normal", 0, 3)] {
+    for (page, state, main, under) in [("assess", "findings", 1, 1), ("compare", "normal", 0, 2), ("operations", "normal", 0, 1), ("tools", "normal", 0, 3)] {
         let at = |width: f32| {
             ui.window().set_size(slint::LogicalSize::new(width, 2400.0));
             show_preset(&ui, page, state);
@@ -2236,4 +2350,817 @@ fn a_path_the_maps_page_has_no_room_for_is_whole_in_its_tooltip() {
     let long = format!("src/{}end.rs", "a-folder/".repeat(20));
     assert_eq!(hover(&long), long);
     assert_eq!(hover("src/a.rs"), "", "a path in full needs no tooltip");
+}
+
+fn plan_msgs(rx: &Receiver<Mail>) -> Vec<hv_core::view::plan::Msg> {
+    rx.try_iter().filter_map(|m| if let Cmd::Page(PageMsg::Plan(m)) = m.cmd { Some(m) } else { None }).collect()
+}
+
+/// Of a plan of thousands of rows only those on screen are built, and one far down comes into view.
+#[test]
+fn the_tree_of_the_plan_builds_only_the_rows_in_view() {
+    let (_sb, ui, _rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    show_preset(&ui, "plan", "open");
+    let Some(Built::Plan(mut v)) = hv_core::view::preset("plan", "open").unwrap().into_iter().find(|v| matches!(v, Built::Plan(_))) else { panic!() };
+    v.tree.rows = v.tree.rows.iter().cycle().take(3000).cloned().enumerate().map(|(i, r)| hv_core::view::plan::tree::Row { name: format!("row {i}"), ..r }).collect();
+    let show = |at| {
+        let v = hv_core::view::plan::View { at, ..v.clone() };
+        crate::state::with(|st| pages::plan::apply(&ui, st, v));
+        (0..4).for_each(|_| pass(20));
+        ElementHandle::find_by_element_type_name(&ui, "PlanLine").filter_map(|e| e.accessible_label()).collect::<Vec<_>>()
+    };
+    let rows = show(None);
+    assert!(rows.len() > 5 && rows.len() < 60, "{} rows are built", rows.len());
+    assert!(show(Some(2500)).iter().any(|l| l.contains("row 2500")), "the chosen row is not in view");
+}
+
+/// A long title takes more lines and is never cut, and the row grows with it.
+#[test]
+fn a_long_title_of_the_plan_takes_the_lines_it_needs() {
+    let (_sb, ui, _rx) = window();
+    show_preset(&ui, "plan", "open");
+    let Some(Built::Plan(mut v)) = hv_core::view::preset("plan", "open").unwrap().into_iter().find(|v| matches!(v, Built::Plan(_))) else { panic!() };
+    v.tree.rows.iter_mut().for_each(|r| r.title = "paging to exhaustion, retry with a fallback ".repeat(8));
+    crate::state::with(|st| pages::plan::apply(&ui, st, v.clone()));
+    for width in [1440.0, 1024.0, 375.0] {
+        ui.window().set_size(slint::LogicalSize::new(width, 900.0));
+        (0..4).for_each(|_| pass(20));
+        let rows = ElementHandle::find_by_element_type_name(&ui, "PlanLine").collect::<Vec<_>>();
+        // One line is 40 at most; two lines are 48 in the narrower letters of macOS.
+        assert!(rows.iter().all(|r| r.size().height > 44.0), "at {width}: {:?}", rows.iter().map(|r| r.size().height).collect::<Vec<_>>());
+        let mut ends = rows.iter().map(|r| (r.absolute_position().y, r.size().height)).collect::<Vec<_>>();
+        ends.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert!(ends.windows(2).all(|w| (w[0].0 + w[0].1 - w[1].0).abs() < 1.0), "at {width} the rows stand on each other");
+    }
+    // The chosen row stays in view when the rows grow with less width.
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    v.tree.rows = v.tree.rows.iter().cycle().take(60).cloned().enumerate().map(|(i, r)| hv_core::view::plan::tree::Row { name: format!("row {i}."), ..r }).collect();
+    v.at = Some(40);
+    crate::state::with(|st| pages::plan::apply(&ui, st, v));
+    for width in [1440.0, 1000.0, 700.0] {
+        ui.window().set_size(slint::LogicalSize::new(width, 900.0));
+        (0..4).for_each(|_| pass(20));
+        let row = ElementHandle::find_by_element_type_name(&ui, "PlanLine").find(|e| e.accessible_label().is_some_and(|l| l.contains("row 40.")));
+        let (y, h) = row.map(|e| (e.absolute_position().y, e.size().height)).unwrap_or((-1.0, 0.0));
+        assert!(y > 100.0 && y + h <= 900.0, "at {width} the chosen row is at {y}, {h} high");
+    }
+}
+
+/// The title has the room; with less of it the phase, the priority and the owner go, and in a narrow
+/// window a row has two lines. The id and the status are there at every width.
+#[test]
+fn a_row_of_the_plan_gives_up_its_lesser_columns_first() {
+    let (_sb, ui, _rx) = window();
+    let headings = |width: f32| {
+        ui.window().set_size(slint::LogicalSize::new(width, 900.0));
+        show_preset(&ui, "plan", "no-phases");
+        pass(20);
+        ElementHandle::find_by_element_type_name(&ui, "ColumnHeader").filter(|e| e.size().width > 1.0 && e.size().height > 1.0).filter_map(|e| e.accessible_label()).map(|l| l.to_string()).collect::<Vec<_>>()
+    };
+    assert_eq!(headings(1440.0), ["Task", "Title", "Status", "Owner", "Priority", "Phase"]);
+    let row = |ui: &AppWindow| ElementHandle::find_by_element_type_name(ui, "PlanLine").next().unwrap().size().height;
+    let wide = row(&ui);
+    let few = headings(840.0);
+    assert_eq!(few[..3], ["Task", "Title", "Status"]);
+    assert!(headings(375.0).is_empty() && row(&ui) > wide + 10.0);
+}
+
+#[test]
+fn the_tree_of_the_plan_works_from_the_keyboard() {
+    use hv_core::view::plan::{tree::Col, Msg as Plan};
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    show_preset(&ui, "plan", "normal");
+    labelled(&ui, AccessibleRole::Button, "Title").invoke_accessible_default_action();
+    labelled(&ui, AccessibleRole::Button, "Expand all").invoke_accessible_default_action();
+    assert!(matches!(&plan_msgs(&rx)[..], [Plan::Sort(Col::Title), Plan::FoldAll(true)]));
+    let first = ElementHandle::find_by_element_type_name(&ui, "PlanLine").next().unwrap();
+    let at = slint::LogicalPosition::new(first.absolute_position().x + 200.0, middle(&first));
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position: at });
+    for e in [WindowEvent::PointerPressed { position: at, button: slint::platform::PointerEventButton::Left }, WindowEvent::PointerReleased { position: at, button: slint::platform::PointerEventButton::Left }] {
+        ui.window().dispatch_event(e);
+    }
+    // A click on a group closes it; the keyboard is there then.
+    assert!(matches!(&plan_msgs(&rx)[..], [Plan::Fold(k, false)] if k == "phase:1"));
+    press(&ui, Key::LeftArrow);
+    assert!(matches!(&plan_msgs(&rx)[..], [Plan::Fold(k, false)] if k == "phase:1"));
+    press(&ui, Key::DownArrow);
+    press(&ui, Key::RightArrow);
+    assert!(matches!(&plan_msgs(&rx)[..], [Plan::Fold(k, true)] if k == "task:TASK-01"));
+    key(&ui, "\n");
+    assert!(matches!(&plan_msgs(&rx)[..], [Plan::In(_), Plan::OpenLink(to)] if to.starts_with("hv:task/")));
+    press(&ui, Key::Menu);
+    pass(20);
+    assert_eq!(asked(&rx).into_iter().map(|a| a.0).collect::<Vec<_>>(), [Target::Task("task:TASK-01".into())]);
+}
+
+/// What a fact names is a chip: a click goes there, a right click has the menu of it, and one that is
+/// not in the harness is no button. In the head of a file as in the facts of a node.
+#[test]
+fn a_chip_of_the_facts_leads_to_what_it_names() {
+    for head in [false, true] {
+        a_chip_leads(head);
+    }
+}
+
+fn a_chip_leads(head: bool) {
+    use hv_core::view::facts::{Chip, Fact, Said};
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 900.0));
+    show_preset(&ui, "detail", "normal");
+    let gone = Chip { missing: "not here".into(), ..Chip::text("gone") };
+    let facts = [Fact::new("skills", Said::Chips(vec![Chip::node("pdf", "skill:pdf", "skill"), gone]))];
+    let rows = slint::ModelRc::new(slint::VecModel::from(pages::detail::fact_rows(&facts)));
+    let d = ui.global::<crate::DetailState>();
+    let (facts, rows) = if head { (Default::default(), rows) } else { (rows, Default::default()) };
+    d.set_facts(facts);
+    d.set_head(rows);
+    pass(20);
+    assert_eq!(shown(&ui, AccessibleRole::Groupbox, "Front matter"), head);
+    assert!(shown(&ui, AccessibleRole::Button, "pdf") && !shown(&ui, AccessibleRole::Button, "gone") && shown(&ui, AccessibleRole::Text, "gone"));
+    let chip = labelled(&ui, AccessibleRole::Button, "pdf");
+    rx.try_iter().count();
+    chip.invoke_accessible_default_action();
+    assert_eq!(ui.global::<crate::Selection>().get_node(), "skill:pdf");
+    let position = slint::LogicalPosition::new(chip.absolute_position().x + 10.0, middle(&chip));
+    let button = slint::platform::PointerEventButton::Right;
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position });
+    ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
+    ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+    assert_eq!(asked(&rx).into_iter().map(|a| a.0).collect::<Vec<_>>(), [Target::Node("skill:pdf".into())]);
+}
+
+/// The links of the app in the plan as written and in the preview are clicked as text, and tell the
+/// page where they lead.
+#[test]
+fn a_link_in_a_text_of_the_plan_goes_where_it_says() {
+    use hv_core::view::plan::Msg;
+    let (_sb, ui, rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 1600.0));
+    show_preset(&ui, "plan", "written");
+    let g = ui.global::<crate::PlanState>();
+    let written: Vec<crate::MdBlock> = slint::Model::iter(&g.get_blocks()).collect();
+    let clicked = |place: &str| {
+        let body = ElementHandle::find_by_element_type_name(&ui, "FileBody").next().expect("no text");
+        let (p, s) = (body.absolute_position(), body.size());
+        rx.try_iter().count();
+        for y in (0..(s.height as i32).min(1500 - p.y as i32)).step_by(10) {
+            for x in (4..s.width as i32).step_by(12) {
+                let position = slint::LogicalPosition::new(p.x + x as f32, p.y + y as f32);
+                let button = slint::platform::PointerEventButton::Left;
+                ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
+                ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+                if plan_msgs(&rx).iter().any(|m| matches!(m, Msg::OpenLink(l) if l.starts_with("hv:"))) {
+                    return;
+                }
+            }
+        }
+        panic!("no link in {place}");
+    };
+    clicked("the plan as written");
+    show_preset(&ui, "plan", "task");
+    // The file of the task in the fixture names nothing.
+    g.set_detail_blocks(slint::ModelRc::new(slint::VecModel::from(written)));
+    pass(20);
+    clicked("the preview");
+}
+
+/// The parts of a table on the page: its own box, and each cell from left to right, row by row.
+fn table_parts(ui: &AppWindow) -> (ElementHandle, Vec<ElementHandle>) {
+    let table = ElementHandle::find_by_element_type_name(ui, "Table").next().expect("no table");
+    let mut cells: Vec<_> = ElementHandle::find_by_element_type_name(ui, "TableCell").collect();
+    cells.sort_by(|a, b| {
+        let (a, b) = (a.absolute_position(), b.absolute_position());
+        a.y.total_cmp(&b.y).then(a.x.total_cmp(&b.x))
+    });
+    (table, cells)
+}
+
+/// The widths of the columns in sight: a cell that is scrolled away is not among the elements.
+fn columns(ui: &AppWindow) -> Vec<f32> {
+    let cells = table_parts(ui).1;
+    let top = cells[0].absolute_position().y;
+    cells.iter().filter(|c| c.absolute_position().y == top).map(|c| c.size().width).collect()
+}
+
+/// Turn the wheel over the table with Shift held. macOS itself makes a sideways wheel of that, so
+/// Slint turns the axes on the other systems only.
+fn sideways(ui: &AppWindow, by: f32) {
+    let at = table_parts(ui).0.absolute_position();
+    let position = slint::LogicalPosition::new(at.x + 60.0, at.y + 20.0);
+    let text: slint::SharedString = slint::platform::Key::Shift.into();
+    let (delta_x, delta_y) = if cfg!(target_os = "macos") { (by, 0.0) } else { (0.0, by) };
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position });
+    ui.window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+    ui.window().dispatch_event(WindowEvent::PointerScrolled { position, delta_x, delta_y });
+    ui.window().dispatch_event(WindowEvent::KeyReleased { text });
+    pass(400);
+}
+
+/// Show `md` as the plan as written, in a pane of exactly this width.
+fn table_in(ui: &AppWindow, md: &str, pane: f32) {
+    let blocks = pages::detail::md_blocks(&hv_core::markdown::parse(md));
+    ui.global::<crate::PlanState>().set_blocks(slint::ModelRc::new(slint::VecModel::from(blocks)));
+    let mut size = 1000.0;
+    // The navigation goes at some widths, so look again.
+    for _ in 0..6 {
+        ui.window().set_size(slint::LogicalSize::new(size, 900.0));
+        pass(20);
+        let off = pane - table_parts(ui).0.size().width;
+        if off.abs() < 0.01 {
+            return;
+        }
+        size += off;
+    }
+    panic!("no window gives a pane of {pane}");
+}
+
+/// A table is never wider than its pane while its longest words fit side by side, no word is broken,
+/// and it is as wide as it likes where there is room (the owner lost the last column of one).
+#[test]
+fn a_table_shares_its_pane_and_moves_sideways_only_when_its_words_do_not_fit() {
+    let (_sb, ui, _rx) = window();
+    show_preset(&ui, "plan", "written");
+    // Each table, the longest words of its columns, and the panes too narrow for those in every font.
+    let tables: [(&str, &[&str], &[f32]); 4] = [
+        (
+            "| Source | How to retrieve | Use for |\n|--|--|--|\n| Cloudflare docs | `cloudflare-docs` search tool or `https://developers.cloudflare.com/` | Limits, pricing, API reference, compatibility dates/flags |\n| Product changelogs | `https://developers.cloudflare.com/changelog/` | Recent changes to limits, features, deprecations |\n",
+            &["changelogs", "`cloudflare.com/`", "compatibility"],
+            &[],
+        ),
+        ("| 項目 | 説明 |\n|--|--|\n| スコアカード | ハーネスの構成を確認し、見つかった問題を重要度の順に一覧で表示します。 |\n| 計画 | タスクの状態と担当のエージェントを表示します。 |\n", &["スコアカード", "エージェントを"], &[]),
+        (
+            "| One | Two | Three | Four |\n|--|--|--|--|\n| internationalization | misunderstandings here | characteristically | incomprehensibilities |\n",
+            &["internationalization", "misunderstandings", "characteristically", "incomprehensibilities"],
+            &[340.0, 420.0],
+        ),
+        ("| Key | Value |\n|--|--|\n| one | two |\n", &["one", "two"], &[]),
+    ];
+    for (md, words, narrow) in tables {
+        // What a column needs for its longest word: a table of that word alone.
+        let needs: Vec<f32> = words
+            .iter()
+            .map(|w| {
+                table_in(&ui, &format!("| x |\n|--|\n| {w} |\n"), 900.0);
+                table_parts(&ui).1[1].size().width
+            })
+            .collect();
+        table_in(&ui, md, 1500.0);
+        let likes = columns(&ui);
+        for pane in [340.0, 420.0, 900.0] {
+            table_in(&ui, md, pane);
+            let (table, cells) = table_parts(&ui);
+            let mut now = columns(&ui);
+            if now.len() < words.len() {
+                // The columns at the other end.
+                sideways(&ui, -5000.0);
+                let end = columns(&ui);
+                now.extend(&end[end.len() - (words.len() - now.len())..]);
+            }
+            let sum: f32 = now.iter().sum();
+            for (i, need) in needs.iter().enumerate() {
+                assert!(now[i] >= need - 0.5, "{} is broken at {pane}: {} of {need}", words[i], now[i]);
+            }
+            // The letters of each system decide: the first table fits a pane of 340 on Windows, not on Linux.
+            let least = needs.iter().sum::<f32>() + 2.0;
+            let scrolls = least > pane;
+            assert!(scrolls || !narrow.contains(&pane), "{words:?} fit {pane} with {least}");
+            let bars = |ui: &AppWindow| ElementHandle::find_by_element_type_name(ui, "ScrollBar").filter(|b| b.size().height == 14.0 && b.absolute_position().y > table.absolute_position().y && b.absolute_position().y < table.absolute_position().y + table.size().height).count();
+            assert_eq!(sum > pane, scrolls, "{words:?}: {sum} in {pane}");
+            assert_eq!(bars(&ui), usize::from(scrolls), "{words:?} at {pane}");
+            let low = cells.iter().map(|c| c.absolute_position().y + c.size().height).fold(0.0, f32::max);
+            let bar = if scrolls { 14.0 } else { 0.0 };
+            assert!(low <= table.absolute_position().y + table.size().height - bar + 0.5, "the last row is covered at {pane}");
+            if likes.iter().sum::<f32>() + 2.0 <= pane {
+                assert!(now.iter().zip(&likes).all(|(a, b)| (a - b).abs() < 0.5), "there is room for {likes:?} in {pane}, and it is {now:?}");
+            } else if !scrolls {
+                assert!(sum >= pane - 3.0, "{sum} of {pane} is used: {now:?}");
+            }
+        }
+    }
+    // A short column stays on its line while a long one can give way.
+    let long = "word ".repeat(60);
+    let md = |text: &str| format!("| Name | Text |\n|--|--|\n| two words | {text} |\n");
+    table_in(&ui, &md("word"), 900.0);
+    let first = table_parts(&ui).1[0].size().width;
+    table_in(&ui, &md(&long), 420.0);
+    assert!((table_parts(&ui).1[0].size().width - first).abs() < 0.5);
+}
+
+/// The wheel with Shift moves a table that is too wide sideways, to its last column and no further;
+/// without Shift the page goes on scrolling over it.
+#[test]
+fn a_table_too_wide_for_its_pane_moves_by_the_wheel_with_shift() {
+    let (_sb, ui, _rx) = window();
+    show_preset(&ui, "plan", "written");
+    let row = "| internationalization | misunderstandings | characteristically | incomprehensibilities |\n";
+    table_in(&ui, &format!("| One | Two | Three | Four |\n|--|--|--|--|\n{}", row.repeat(60)), 420.0);
+    let place = || {
+        let (table, cells) = table_parts(&ui);
+        let right = cells.iter().map(|c| c.absolute_position().x + c.size().width).fold(0.0, f32::max);
+        (table.absolute_position(), table.size().width, cells[0].absolute_position(), right)
+    };
+    let (table, width, cell, _) = place();
+    let position = slint::LogicalPosition::new(table.x + 100.0, table.y + 200.0);
+    sideways(&ui, -40.0);
+    let moved = place();
+    assert!((moved.2.x - (cell.x - 40.0)).abs() < 0.5 && moved.0.y == table.y, "{} to {}", cell.x, moved.2.x);
+    sideways(&ui, -5000.0);
+    let end = place();
+    assert!((end.3 - (table.x + width)).abs() < 3.0, "the last column ends at {} in {}", end.3, table.x + width);
+    ui.window().dispatch_event(WindowEvent::PointerScrolled { position, delta_x: 0.0, delta_y: -60.0 });
+    pass(400);
+    assert!((place().0.y - (table.y - 60.0)).abs() < 0.5, "the page does not scroll over a table");
+}
+
+/// The head of a file loses nothing on the way to the window: an empty value says so, and a comment
+/// and a nested block are there.
+#[test]
+fn the_head_of_a_file_is_shown_whole() {
+    let (_sb, ui, _rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 1600.0));
+    show_preset(&ui, "detail", "normal");
+    let g = hv_core::model::Graph::default();
+    let facts: Vec<_> = hv_core::frontmatter::fields("model: opus # the large one\nnone: []\nblank:\n# a remark\nhooks:\n  Stop: x\n").iter().map(|f| hv_core::view::facts::of_field(&g, "", f)).collect();
+    ui.global::<crate::DetailState>().set_head(slint::ModelRc::new(slint::VecModel::from(pages::detail::fact_rows(&facts))));
+    pass(20);
+    for text in ["opus", "the large one", "empty list", "empty", "a remark"] {
+        assert!(shown(&ui, AccessibleRole::Text, text), "{text}");
+    }
+    let blocks: Vec<_> = ElementHandle::find_by_element_type_name(&ui, "CodeView").filter_map(|e| e.accessible_label()).collect();
+    assert!(blocks.iter().any(|l| l == "Hooks"), "{blocks:?}");
+}
+
+/// The window with the real worker behind it, as app.rs starts it, on the Harness page of the
+/// fixture. The worker's answers come through the returned channel when nothing waits for them.
+fn window_with_worker() -> (hv_core::testkit::Sandbox, AppWindow, crate::worker::Worker, Receiver<Out>) {
+    window_with_worker_on(|_| {})
+}
+
+/// The same, on a fixture that `grow` has added to first.
+fn window_with_worker_on(grow: impl Fn(&std::path::Path)) -> (hv_core::testkit::Sandbox, AppWindow, crate::worker::Worker, Receiver<Out>) {
+    let sb = hv_core::testkit::Sandbox::new();
+    let root = sb.repo("fixture");
+    grow(&root);
+    // Windows reports the first read of new directories as a change of them.
+    hv_core::snapshot::SnapshotService::open(&root).unwrap();
+    backend();
+    let ui = AppWindow::new().unwrap();
+    let answers = std::sync::Arc::new(crate::viewport::Answers::default());
+    crate::viewport::answers(Some(answers.clone()));
+    // The counts below must not depend on how fast this machine is.
+    crate::viewport::patience(std::time::Duration::from_secs(20));
+    let (otx, orx) = channel();
+    let worker = crate::worker::Worker::spawn(hv_core::config::Config::default(), true, move |out| {
+        if let Some(out) = answers.offer(out) {
+            let _ = otx.send(out);
+        }
+    });
+    let ctx = Ctx { tx: worker.tx.clone() };
+    pages::wire(&ui, &ctx);
+    crate::app::wire_shell(&ui, &ctx, true);
+    ui.window().set_size(slint::LogicalSize::new(1280.0, 800.0));
+    ui.show().unwrap();
+    ui.global::<crate::Nav>().set_page(PageId::Harness.index());
+    ctx.send(Cmd::SetPage(PageId::Harness));
+    ctx.send(Cmd::Open(root));
+    (sb, ui, worker, orx)
+}
+
+/// Where every node of the graph is drawn, and how large.
+fn picture(ui: &AppWindow) -> Vec<(String, [i32; 4])> {
+    let mut nodes: Vec<_> = ElementHandle::find_by_element_type_name(ui, "GraphNode")
+        .map(|e| {
+            let (p, s) = (e.absolute_position(), e.size());
+            (e.accessible_label().unwrap_or_default().to_string(), [p.x, p.y, s.width, s.height].map(|v| (v * 10.0).round() as i32))
+        })
+        .collect();
+    nodes.sort();
+    nodes
+}
+
+/// Maximising and restoring (ADR 0016): the worker is asked once, its one answer is on screen
+/// before the first frame at the new size, and nothing moves after that. A second
+/// question means a second picture, which is the jump a person sees.
+#[test]
+fn a_change_of_size_asks_the_worker_once_and_draws_one_picture() {
+    let (_sb, ui, _worker, orx) = window_with_worker();
+    let g = ui.global::<crate::HarnessState>();
+    // What the worker sends when nothing waits for it, and time for the window to take it in.
+    let settle = |ms: u64| {
+        let end = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+        while std::time::Instant::now() < end {
+            for out in orx.try_iter() {
+                crate::app::handle(&ui, out);
+            }
+            pass(20);
+            let _ = picture(&ui);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    };
+    let start = std::time::Instant::now();
+    while !(g.get_status() == 2 && !picture(&ui).is_empty()) {
+        assert!(start.elapsed().as_secs() < 30, "the fixture's graph never came");
+        settle(50);
+    }
+    settle(400);
+    assert!(!g.get_quiet(), "every line is drawn until the user chooses otherwise");
+    let mut seen = Vec::new();
+    for (w, h) in [(2048.0, 1113.0), (1280.0, 800.0), (2048.0, 1113.0), (1280.0, 800.0)] {
+        let before = picture(&ui);
+        crate::dev::VIEWPORTS.set(0);
+        crate::dev::APPLIED.set(0);
+        ui.window().set_size(slint::LogicalSize::new(w, h));
+        // What runs before the first frame at the new size, and nothing else.
+        pass(1);
+        let first = picture(&ui);
+        assert_ne!(first, before, "{w}x{h}: the graph did not follow the window");
+        assert_eq!((crate::dev::VIEWPORTS.get(), crate::dev::APPLIED.get()), (1, 1), "{w}x{h}: questions to the worker and answers shown before the first frame");
+        settle(300);
+        assert_eq!(picture(&ui), first, "{w}x{h}: the picture moved after its first frame");
+        assert_eq!((crate::dev::VIEWPORTS.get(), crate::dev::APPLIED.get()), (1, 1), "{w}x{h}: questions to the worker and answers shown in all");
+        seen.push(first);
+    }
+    assert_eq!((&seen[0], &seen[1]), (&seen[2], &seen[3]), "the same size gives the same picture");
+    crate::viewport::answers(None);
+}
+
+/// The lines of the graph have no animation of their own (ADR 0016): one on every line starts with
+/// every new set of lines from the worker, and the GPU renderer then draws the whole window for
+/// each of its steps, with nothing moving. The pulse of a trace is one property of the canvas.
+#[test]
+fn the_lines_of_the_graph_carry_no_animation_of_their_own() {
+    let canvas = include_str!("../ui/graph/canvas.slint");
+    let lines = canvas.split_once("for e in root.edges: Path {").expect("the lines of the canvas").1;
+    let lines = &lines[..lines.find("\n            }").expect("the end of a line")];
+    assert!(!lines.contains("animate"), "a line of the graph animates:\n{lines}");
+    assert!(canvas.contains("animate lit {"), "the pulse of a trace has no animation left");
+}
+
+/// No scroll bar animates (ADR 0016). The thumb of the std-widgets bar animates its length, and
+/// the GPU renderer draws the whole window for every step: seven or eight frames after each change
+/// of the window's size, with nothing moving. So the bar is ours (`common/scroll.slint`), it has no
+/// animation, no page takes the std-widgets `ScrollView`, and a std-widgets `ListView` hides its
+/// own bar. The testing backend does not say that an animation runs, so the source is what is held.
+#[test]
+fn no_scroll_bar_animates() {
+    fn walk(dir: &std::path::Path, found: &mut Vec<(String, String)>) {
+        for entry in std::fs::read_dir(dir).expect("the ui folder").flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(&path, found);
+            } else if path.extension().is_some_and(|e| e == "slint") {
+                found.push((path.display().to_string(), std::fs::read_to_string(&path).expect("a slint file")));
+            }
+        }
+    }
+    let mut files = Vec::new();
+    walk(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ui"), &mut files);
+    assert!(files.len() > 40, "the ui folder was not read: {} files", files.len());
+    let mut bars = 0;
+    for (name, text) in &files {
+        let std_names: Vec<&str> = text.lines().filter(|l| l.contains("\"std-widgets.slint\"")).flat_map(|l| l.split(|c: char| !c.is_alphanumeric())).collect();
+        assert!(!std_names.contains(&"ScrollView"), "{name} takes the std-widgets ScrollView, whose thumb animates");
+        if std_names.contains(&"ListView") {
+            assert!(text.contains("vertical-scrollbar-policy: always-off;"), "{name} shows the bar of a std-widgets ListView, whose thumb animates");
+        }
+        if name.replace('\\', "/").ends_with("common/scroll.slint") {
+            bars += 1;
+            assert!(text.contains("export component ScrollBar") && text.contains("export component ScrollView"), "the scroll bar moved out of {name}");
+            let code: String = text.lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
+            assert!(!code.contains("animate"), "{name} animates");
+        }
+    }
+    assert_eq!(bars, 1, "common/scroll.slint was not found");
+}
+
+/// The scroll bar of `common/scroll.slint` does what the std-widgets one did: the wheel scrolls
+/// the page, a drag on the bar scrolls it by the share of the track, and neither goes past an end.
+#[test]
+fn a_page_scrolls_by_the_wheel_and_by_a_drag_on_its_bar() {
+    let (_sb, ui, _rx) = window();
+    ui.window().set_size(slint::LogicalSize::new(1440.0, 420.0));
+    show_preset(&ui, "settings", "normal");
+    let top = |ui: &AppWindow| labelled(ui, AccessibleRole::Groupbox, "Language").absolute_position().y;
+    let start = top(&ui);
+    let over_page = slint::LogicalPosition::new(700.0, 300.0);
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position: over_page });
+    ui.window().dispatch_event(WindowEvent::PointerScrolled { position: over_page, delta_x: 0.0, delta_y: -40.0 });
+    let wheeled = top(&ui);
+    assert!((start - wheeled - 40.0).abs() < 0.5, "the wheel moved the page from {start} to {wheeled}");
+    // The bar is the last 14px of the page; a drag begins anywhere on it.
+    let button = slint::platform::PointerEventButton::Left;
+    let on_bar = |y: f32| slint::LogicalPosition::new(1440.0 - 7.0, y);
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position: on_bar(200.0) });
+    ui.window().dispatch_event(WindowEvent::PointerPressed { position: on_bar(200.0), button });
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position: on_bar(230.0) });
+    ui.window().dispatch_event(WindowEvent::PointerReleased { position: on_bar(230.0), button });
+    let dragged = top(&ui);
+    assert!(dragged < wheeled - 30.0, "a drag of 30px on the bar moved the page from {wheeled} to {dragged}");
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position: over_page });
+    ui.window().dispatch_event(WindowEvent::PointerScrolled { position: over_page, delta_x: 0.0, delta_y: 100_000.0 });
+    assert!((top(&ui) - start).abs() < 0.5, "the page went past its top: {} and not {start}", top(&ui));
+    // To the end and back: an element that is scrolled out of view is not found, so the end is
+    // told by the way back, which is as long as the way there.
+    ui.window().dispatch_event(WindowEvent::PointerScrolled { position: over_page, delta_x: 0.0, delta_y: -100_000.0 });
+    ui.window().dispatch_event(WindowEvent::PointerScrolled { position: over_page, delta_x: 0.0, delta_y: 20.0 });
+    ui.window().dispatch_event(WindowEvent::PointerScrolled { position: over_page, delta_x: 0.0, delta_y: 100_000.0 });
+    assert!((top(&ui) - start).abs() < 0.5, "the page did not come back from its end: {} and not {start}", top(&ui));
+}
+
+/// Seats, commands, rules and skills enough that the graph is wider and taller than a window.
+fn many_files(root: &std::path::Path) {
+    let claude = root.join(".claude");
+    for i in 0..40 {
+        let write = |rel: String, text: String| {
+            let path = claude.join(rel);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        write(format!("agents/seat-{i:02}.md"), format!("---\nname: seat-{i:02}\ndescription: Seat {i}.\nskills: far-{i:02}\n---\n\nUses the skill far-{i:02}.\n"));
+        write(format!("commands/do-{i:02}.md"), format!("---\ndescription: Command {i}.\n---\n\nAsk seat-{i:02}.\n"));
+        write(format!("rules/rule-{i:02}.md"), format!("# Rule {i}\n\nFor seat-{i:02}.\n"));
+        write(format!("skills/far-{i:02}/SKILL.md"), format!("---\nname: far-{i:02}\ndescription: Skill {i}.\n---\n\n# Far {i}\n"));
+    }
+}
+
+/// The picture on screen is the one of the part of the graph on screen, whatever came before and
+/// in whatever order: a selection, a change of the window's size, a move, a zoom, the detail panel
+/// opening and closing (ADR 0016). The worker makes a picture that will be fitted for its fitted
+/// view and not for the one asked; while the canvas took its question for answered by that, a node
+/// selected at the far end of a wide graph stood in a column without nodes.
+#[test]
+fn the_graph_on_screen_is_that_of_the_view_on_screen_after_any_order_of_changes() {
+    use hv_core::layout::Viewport;
+    let (sb, ui, worker, orx) = window_with_worker_on(many_files);
+    let g = ui.global::<crate::HarnessState>();
+    let canvas = |ui: &AppWindow| {
+        let c = ElementHandle::find_by_element_type_name(ui, "GraphCanvas").next()?;
+        Some((c.absolute_position(), c.size()))
+    };
+    let drain = |ui: &AppWindow| {
+        let mut n = 0;
+        for out in orx.try_iter() {
+            crate::app::handle(ui, out);
+            n += 1;
+        }
+        pass(20);
+        // What a frame does: the canvas is laid out, so it sees its new size.
+        let _ = canvas(ui);
+        n
+    };
+    // Everything the worker says until it has done all it was sent before this call. The worker
+    // takes its mail in order and answers in order, so the answer to a question sent last, one that
+    // changes nothing (the menu of the canvas at a place no pointer has), comes after every answer
+    // to what was sent before. No time is waited for: a slow machine only makes this take longer.
+    let marks = Cell::new(0.0f32);
+    let said = |what: &str| -> Vec<Out> {
+        marks.set(marks.get() + 1.0);
+        let mark = (-9000.0, marks.get());
+        worker.tx.send(Mail { tab: crate::state::shown(), cmd: Cmd::Menu { target: Target::Canvas, at: mark } }).unwrap();
+        let mut all = Vec::new();
+        loop {
+            let out = orx.recv_timeout(std::time::Duration::from_secs(60)).unwrap_or_else(|_| panic!("{what}: the worker did not get through its mail"));
+            if matches!(&out, Out::Menu { at, .. } if *at == mark) {
+                return all;
+            }
+            all.push(out);
+        }
+    };
+    // Hand them to the window, and let it do what it does before a frame.
+    let take = |ui: &AppWindow, outs: Vec<Out>| -> usize {
+        let built = outs.iter().filter(|o| matches!(o, Out::Built { .. })).count();
+        for out in outs {
+            crate::app::handle(ui, out);
+        }
+        pass(20);
+        let _ = canvas(ui);
+        pass(20);
+        built
+    };
+    // Until the worker has answered everything the window sent, the window has taken that in, and
+    // it had nothing more to ask: a round in which no picture came and no question is open.
+    let rest = |ui: &AppWindow, what: &str| -> (Viewport, Viewport) {
+        for _ in 0..50 {
+            let built = take(ui, said(what));
+            if let (0, Ok(at)) = (built, crate::viewport::at_rest()) {
+                return at;
+            }
+        }
+        panic!("{what}: the window never came to rest: {:?}", crate::viewport::at_rest());
+    };
+    let start = std::time::Instant::now();
+    while !(g.get_status() == 2 && !picture(&ui).is_empty()) {
+        assert!(start.elapsed().as_secs() < 30, "the graph never came");
+        drain(&ui);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    rest(&ui, "start");
+    // The nodes of the picture on screen, and where each stands in its arrangement.
+    let ids = |ui: &AppWindow, maps: bool| -> std::collections::BTreeMap<String, (f32, f32)> {
+        let nodes = if maps { ui.global::<crate::MapsState>().get_nodes() } else { ui.global::<crate::HarnessState>().get_nodes() };
+        nodes.iter().map(|n| (n.id.to_string(), (n.x, n.y))).collect()
+    };
+    // What the worker draws for exactly this viewport, asked beside the window: every node of it
+    // that reaches into the canvas is on screen.
+    let check = |ui: &AppWindow, what: &str, maps: bool| {
+        let (want, _) = rest(ui, what);
+        // The worker has nothing left to say, so what it says now is the answer to this.
+        worker.tx.send(Mail { tab: crate::state::shown(), cmd: Cmd::Viewport(want) }).unwrap();
+        let mut answer = None;
+        for out in said(what) {
+            let scene = match &out {
+                Out::Built { views, .. } => views.iter().find_map(|v| match v {
+                    Built::Harness(h) if !maps && h.asked == want => Some((h.scene.nodes.clone(), h.viewport)),
+                    Built::Maps(m) if maps && m.asked == want => Some((m.scene.nodes.clone(), m.viewport)),
+                    _ => None,
+                }),
+                _ => None,
+            };
+            match scene {
+                Some(s) if answer.is_none() => answer = Some(s),
+                _ => crate::app::handle(ui, out),
+            }
+        }
+        let (nodes, made_for) = answer.unwrap_or_else(|| panic!("{what}: the worker did not answer for {want:?}"));
+        assert_eq!(made_for, want, "{what}: the worker made the picture for another view than the one on screen");
+        let on_screen = ids(ui, maps);
+        let (right, under) = (want.x + want.width / want.zoom, want.y + want.height / want.zoom);
+        let in_view = || nodes.iter().filter(|n| n.x < right && n.x + n.w > want.x && n.y < under && n.y + n.h > want.y);
+        let missing: Vec<&str> = in_view().filter(|n| !on_screen.contains_key(&n.id)).map(|n| n.id.as_str()).collect();
+        assert!(missing.is_empty(), "{what}: in view at {want:?} and not drawn: {missing:?}");
+        // Drawn where this arrangement has them, not where the one before had.
+        let astray: Vec<&str> = in_view().filter(|n| on_screen.get(&n.id).is_some_and(|at| (at.0 - n.x).abs() > 0.5 || (at.1 - n.y).abs() > 0.5)).map(|n| n.id.as_str()).collect();
+        assert!(astray.is_empty(), "{what}: drawn at the place of another picture: {astray:?}");
+        assert!(!nodes.is_empty(), "{what}: the view at {want:?} is empty");
+        // And the canvas is where it said it is.
+        if !maps {
+            let g = ui.global::<crate::HarnessState>();
+            let at = (-g.get_pan_x() / g.get_zoom(), g.get_zoom());
+            assert!((at.0 - want.x).abs() < 1.0 && (at.1 - want.zoom).abs() < 1e-3, "{what}: the canvas is at {at:?} and said {want:?}");
+            // A node just selected, or one of a picture just fitted, is brought into view; later
+            // the user may move away from it.
+            let selected = g.get_selected().to_string();
+            let brought = what.ends_with("\"select\"]") || what.ends_with("\"arrange\"]");
+            assert!(!brought || selected.is_empty() || on_screen.contains_key(&selected), "{what}: {selected} is selected and not drawn");
+        }
+    };
+    let ops: [(&str, &dyn Fn(&AppWindow)); 6] = [
+        ("select", &|ui| {
+            let g = ui.global::<crate::HarnessState>();
+            g.invoke_select(if g.get_selected() == "skill:far-39" { "agent:seat-00" } else { "skill:far-39" }.into());
+        }),
+        ("panel", &|ui| {
+            let g = ui.global::<crate::HarnessState>();
+            g.set_pane_open(!g.get_pane_open());
+        }),
+        ("size", &|ui| {
+            let wide = ui.window().size().to_logical(1.0).width > 1100.0;
+            ui.window().set_size(if wide { slint::LogicalSize::new(900.0, 620.0) } else { slint::LogicalSize::new(1500.0, 900.0) });
+        }),
+        ("move", &|ui| {
+            let g = ui.global::<crate::HarnessState>();
+            g.set_touched(true);
+            g.set_pan_x(g.get_pan_x() - 260.0);
+            g.set_pan_y(g.get_pan_y() - 140.0);
+        }),
+        ("zoom", &|ui| {
+            let Some((p, s)) = canvas(ui) else { return };
+            let position = slint::LogicalPosition::new(p.x + s.width / 2.0, p.y + s.height / 2.0);
+            ui.window().dispatch_event(WindowEvent::PointerMoved { position });
+            ui.window().dispatch_event(WindowEvent::PointerScrolled { position, delta_x: 0.0, delta_y: 120.0 });
+            let g = ui.global::<crate::HarnessState>();
+            g.set_touched(true);
+            g.set_zoom(g.get_zoom() * if g.get_zoom() > 1.2 { 0.6 } else { 1.3 });
+        }),
+        // Another arrangement is another picture, which the canvas fits again.
+        ("arrange", &|ui| {
+            let g = ui.global::<crate::HarnessState>();
+            g.invoke_set_arrangement(if g.get_arrangement() == "organized" { "hierarchical" } else { "organized" }.into());
+        }),
+    ];
+    // Every order of every three of the six, with the worker at three speeds. One order in three,
+    // the window is at rest after each change. In the next the worker is slow: its answers come
+    // when all three changes are made, to a window that has moved on, and a change of size is not
+    // waited for. In the third those late pictures come the newest first, which the window must
+    // sort out by itself (`pages::apply` drops a picture older than the one it shows).
+    let mut order = Vec::new();
+    fn orders(left: &mut Vec<usize>, taken: &mut Vec<usize>, out: &mut Vec<Vec<usize>>) {
+        if taken.len() == 3 {
+            out.push(taken.clone());
+            return;
+        }
+        for i in 0..left.len() {
+            let x = left.remove(i);
+            taken.push(x);
+            orders(left, taken, out);
+            taken.pop();
+            left.insert(i, x);
+        }
+    }
+    orders(&mut (0..ops.len()).collect(), &mut Vec::new(), &mut order);
+    assert_eq!(order.len(), 120);
+    let mut moved = 0;
+    for (n, seq) in order.iter().enumerate() {
+        let names: Vec<&str> = seq.iter().map(|&i| ops[i].0).collect();
+        crate::viewport::patience(if n % 3 == 0 { std::time::Duration::from_secs(20) } else { std::time::Duration::ZERO });
+        for &i in seq {
+            ops[i].1(&ui);
+            if n % 3 == 0 {
+                rest(&ui, &format!("{names:?} after {}", ops[i].0));
+            } else {
+                // The window goes on without the worker.
+                pass(20);
+                let _ = canvas(&ui);
+                pass(20);
+            }
+        }
+        if n % 3 != 0 {
+            let mut late = said(&format!("{names:?}, late"));
+            if n % 3 == 2 {
+                let mut built: Vec<Out> = Vec::new();
+                let mut at = Vec::new();
+                for (i, o) in std::mem::take(&mut late).into_iter().enumerate() {
+                    if matches!(o, Out::Built { .. }) {
+                        at.push(i);
+                        built.push(o);
+                    } else {
+                        late.push(o);
+                    }
+                }
+                for i in at {
+                    late.insert(i, built.pop().unwrap());
+                }
+            }
+            take(&ui, late);
+        }
+        crate::viewport::patience(std::time::Duration::from_secs(20));
+        check(&ui, &format!("order {n} {names:?}"), false);
+        moved += (crate::viewport::at_rest().unwrap().0.x > 50.0) as usize;
+    }
+    assert!(moved > 20, "the view was away from the left end after {moved} orders only: the graph fits the window");
+    // Maps has the same canvas and its own picture.
+    ui.global::<crate::Nav>().invoke_navigate(PageId::Maps.index());
+    for step in 0..6 {
+        ui.window().set_size(if step % 2 == 0 { slint::LogicalSize::new(900.0, 620.0) } else { slint::LogicalSize::new(1500.0, 900.0) });
+        if step >= 3 {
+            let m = ui.global::<crate::MapsState>();
+            m.set_pan_x(m.get_pan_x() - 120.0);
+        }
+        if ui.global::<crate::MapsState>().get_nodes().row_count() > 0 {
+            check(&ui, &format!("maps, step {step}"), true);
+        } else {
+            drain(&ui);
+        }
+    }
+    ui.global::<crate::Nav>().invoke_navigate(PageId::Harness.index());
+    check(&ui, "back on the Harness page", false);
+    // A second folder in a second tab, and back: each has its own picture and its own view.
+    let other = sb.dir.join("repos").join("second");
+    hv_core::testkit::copy_as_committed(&sb.dir.join("repos").join("fixture"), &other);
+    worker.tx.send(Mail { tab: None, cmd: Cmd::Open(other) }).unwrap();
+    let start = std::time::Instant::now();
+    while ui.global::<crate::TabsState>().get_tabs().row_count() < 2 {
+        assert!(start.elapsed().as_secs() < 30, "the second folder never came");
+        drain(&ui);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    for round in 0..4 {
+        let tabs = ui.global::<crate::TabsState>().get_tabs();
+        let id = tabs.row_data(round % 2).unwrap().id;
+        ui.global::<crate::TabsState>().invoke_activate(id);
+        let start = std::time::Instant::now();
+        let on = |ui: &AppWindow| ui.global::<crate::TabsState>().get_tabs().row_data(round % 2).is_some_and(|t| t.active);
+        while !on(&ui) {
+            assert!(start.elapsed().as_secs() < 30, "tab {round} never came");
+            drain(&ui);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        // A folder opens on the page it had; the graph is on this one.
+        ui.global::<crate::Nav>().invoke_navigate(PageId::Harness.index());
+        while crate::viewport::at_rest().is_err() || ui.global::<crate::HarnessState>().get_status() != 2 || picture(&ui).is_empty() {
+            assert!(start.elapsed().as_secs() < 30, "the graph of tab {round} never came: {:?}", crate::viewport::at_rest());
+            drain(&ui);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        ops[round % ops.len()].1(&ui);
+        check(&ui, &format!("tab {} of two, round {round}", round % 2), false);
+    }
+    crate::viewport::answers(None);
+}
+
+/// A Markdown table has round corners without a rounded clip (ADR 0016): the GPU renderer draws
+/// what a rounded clip holds into a picture of its own, the rows out of view with the others, on
+/// every frame after a change of size. The plan as written, 127 rows, took 29 to 54 ms a frame
+/// that way and its table came out black. The testing backend draws nothing, so the source is held.
+#[test]
+fn a_markdown_table_is_not_drawn_through_a_rounded_clip() {
+    let source = include_str!("../ui/parts/markdown.slint");
+    let table = source.split_once("\ncomponent Table ").expect("the table of markdown.slint").1;
+    let table = &table[..table.find("\nexport component ").expect("the end of the table")];
+    let code: String = table.lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
+    assert!(!code.contains("clip:"), "the table clips by itself:\n{code}");
+    assert!(code.contains("Flickable {"), "nothing clips the rows of a table");
+    assert!(source.contains("border-top-left-radius") && source.contains("border-top-right-radius"), "the heading of a table does not follow its frame's corners");
 }

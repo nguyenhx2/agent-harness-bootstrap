@@ -28,10 +28,10 @@ flowchart TD
     style LOCAL fill:transparent,stroke:#888
     style CI fill:transparent,stroke:#888
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef mod fill:#5A189A,stroke:#240046,stroke-width:1px,color:#E0AAFF
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef mod fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
     class B,C mod
     class P,Z,N,X,A det
     class V,G gate
@@ -46,7 +46,7 @@ reaches the user.
 | File | Why it matters | Checked by |
 |---|---|---|
 | `harness-bootstrap/SKILL.md`, `spec-builder/SKILL.md` (`version:`) | An installed skill identifies itself | `validate_release.py`, `package.py --check` |
-| `tools/harness-view/Cargo.toml` | Compiled into the binary (`--version`, Windows VERSIONINFO, page footer) | `validate_release.py`, the `binaries` job |
+| `tools/harness-view/Cargo.toml` | Compiled into the binary (`--version`, Windows VERSIONINFO, the status bar and About page) | `validate_release.py`, the `binaries` job |
 | `tools/harness-view/Cargo.lock` | The `binaries` job builds `--locked`; a stale lock fails every platform after the tag is pushed. Run `cargo update --workspace` | `validate_release.py` |
 | `.claude-plugin/marketplace.json` | The only field a `/plugin update` reads; without the bump, plugin users never get the release | `validate_release.py X.Y.Z` |
 | `plugins/` (generated) | The Cursor, Codex and Agent Plugins copies of the skills | `build_plugins.py --check` |

@@ -10,24 +10,12 @@ export carries a DOCTYPE that `scripts/check_svg.py` refuses, theme styles that 
 GitHub's dark theme, and no `<title>` or `<desc>`.
 
 ```sh
-"C:/Program Files/draw.io/draw.io.exe" -x -f svg --svg-theme light -o raw.svg docs/assets/src/harness-overview.drawio
-python scripts/drawio_clean.py docs/assets/src/harness-overview.drawio raw.svg docs/assets/harness-overview.svg
-
-"C:/Program Files/draw.io/draw.io.exe" -x -f svg --svg-theme light -o raw.svg docs/assets/src/harness-overview.ja.drawio
-python scripts/drawio_clean.py docs/assets/src/harness-overview.ja.drawio raw.svg docs/assets/harness-overview.ja.svg
-
-"C:/Program Files/draw.io/draw.io.exe" -x -f svg --svg-theme light -o raw.svg docs/assets/src/security-layers.drawio
-python scripts/drawio_clean.py docs/assets/src/security-layers.drawio raw.svg docs/assets/security-layers.svg
-
-"C:/Program Files/draw.io/draw.io.exe" -x -f svg --svg-theme light -o raw.svg docs/assets/src/security-layers.ja.drawio
-python scripts/drawio_clean.py docs/assets/src/security-layers.ja.drawio raw.svg docs/assets/security-layers.ja.svg
-
-"C:/Program Files/draw.io/draw.io.exe" -x -f svg --svg-theme light -o raw.svg docs/assets/src/control-layers.drawio
-python scripts/drawio_clean.py docs/assets/src/control-layers.drawio raw.svg docs/assets/control-layers.svg
-
-"C:/Program Files/draw.io/draw.io.exe" -x -f svg --svg-theme light -o raw.svg docs/assets/src/harness-architecture.drawio
-python scripts/drawio_clean.py docs/assets/src/harness-architecture.drawio raw.svg docs/assets/harness-architecture.svg
-
+for name in harness-overview security-layers task-flow harness-ports generation-and-constraint memory-hierarchy crash-resume harness-architecture; do
+  for f in "$name" "$name.ja"; do
+    "C:/Program Files/draw.io/draw.io.exe" -x -f svg --svg-theme light -o raw.svg "docs/assets/src/$f.drawio"
+    python scripts/drawio_clean.py "docs/assets/src/$f.drawio" raw.svg "docs/assets/$f.svg"
+  done
+done
 python scripts/check_svg.py
 ```
 
@@ -39,5 +27,26 @@ The accessible title and description are not drawn. They live in the `figure-tit
 `figure-desc` attributes on each source's `<diagram>` element, and `drawio_clean.py` copies them
 into the SVG. Change the drawing and you change those too.
 
-The PNG (`docs/assets/harness-overview.png`) is a preview export:
-`draw.io.exe -x -f png -s 2 -o docs/assets/harness-overview.png docs/assets/src/harness-overview.drawio`.
+## Style
+
+- The card is light and 830 px wide, which is the width of a README on GitHub: drawn one to one, so
+  no text is smaller than 13 px there.
+- A box's colour says who acts, as in the Mermaid diagrams: green a person, blue an AI model, violet a
+  script, yellow a guard, red the settings, grey a file. A dashed edge means "only sometimes".
+- The icon says what kind of part it is, with the app's own icon in the app's own colour. No coloured
+  bar beside a box.
+- Every figure exists in English and in Japanese.
+
+## Icons and logos
+
+An icon is an image shape in the source: its style holds `image=data:image/svg+xml,` and the base64 of
+an SVG file (draw.io drops the `;base64` of such an address because `;` ends a style entry). Copy an
+icon that is already in a figure, or insert one from `tools/harness-view/crates/hv-app/ui/icons/` with
+its `currentColor` replaced. `drawio_clean.py` puts the shapes inline, so the SVG loads nothing.
+
+The icons are [Heroicons](https://heroicons.com) v2.2.0, Copyright (c) Tailwind Labs, Inc., MIT
+licence. The logos of the AI tools are drawings from
+[gilbarbara/logos](https://github.com/gilbarbara/logos) (CC0-1.0). They only name the tools; Claude
+Code is a trademark of Anthropic, PBC, Codex of OpenAI, Antigravity of Google LLC, OpenCode of Anomaly
+and Cursor of Anysphere, Inc. No owner endorses or sponsors this project. The licence texts are in
+[`THIRD-PARTY.md`](../../../tools/harness-view/THIRD-PARTY.md).

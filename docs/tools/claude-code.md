@@ -48,9 +48,9 @@ flowchart TD
     D -->|"prefix match"| X
     D -->|"no match"| T --> A
 
-    classDef det fill:#2D6A4F,stroke:#081C15,stroke-width:1px,color:#D8F3DC
-    classDef gate fill:#9D0208,stroke:#370617,stroke-width:1px,color:#FFBA08
-    classDef art fill:#495057,stroke:#212529,stroke-width:1px,color:#F8F9FA
+    classDef det fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#172033
+    classDef gate fill:#FEFCE8,stroke:#A16207,stroke-width:1.5px,color:#172033
+    classDef art fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#172033
     class C,T det
     class D,P,X gate
     class A art
@@ -97,8 +97,8 @@ echo '{"cwd":".","tool_name":"Bash","tool_input":{"command":"cat .env"}}' \
 ```
 
 On Windows use the `.ps1` hook and check `$LASTEXITCODE`, never `$?`. For the full sweep, the repo
-ships `python eval/guardrail_eval.py`, which fires 589 payloads at a real generated harness and
-expects 589/589. That harness has `hooks_strict`, `long` and `db` on, so a default install carries
+ships `python eval/guardrail_eval.py`, which fires 591 payloads at a real generated harness and
+expects 591/591. That harness has `hooks_strict`, `long` and `db` on, so a default install carries
 fewer hooks. In the tool itself, try to read `.env` or commit to `main` and confirm each is blocked.
 
 ## See also

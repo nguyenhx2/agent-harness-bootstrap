@@ -11,6 +11,10 @@ use crate::snapshot::Snapshot;
 pub enum Msg {
     SetTheme(String),
     SetRenderer(String),
+    /// The theme of previews for the dark or the light look (`themes`).
+    SetPreview { dark: bool, id: String },
+    SetPreviewNumbers(bool),
+    SetPreviewWrap(bool),
 }
 
 #[derive(Debug, Default)]
@@ -97,6 +101,11 @@ impl PageView for Page {
             Msg::SetRenderer(r) if ["default", "software"].contains(&r.as_str()) => {
                 Config::update(|c| c.renderer = r).map(|_| ())
             }
+            Msg::SetPreview { dark, id } if crate::themes::THEMES.iter().any(|t| t.id == id) => {
+                Config::update(|c| if dark { c.preview_dark = id } else { c.preview_light = id }).map(|_| ())
+            }
+            Msg::SetPreviewNumbers(on) => Config::update(|c| c.preview_numbers = on).map(|_| ()),
+            Msg::SetPreviewWrap(on) => Config::update(|c| c.preview_wrap = on).map(|_| ()),
             _ => Ok(()),
         };
         if let Err(e) = r {

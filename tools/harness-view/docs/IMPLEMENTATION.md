@@ -1,6 +1,6 @@
 # harness-view 2.0 - implementation plan
 
-The build plan for issue #86 (decision record #54). The decisions are in `docs/adr/0001` to `0014`;
+The build plan for issue #86 (decision record #54). The decisions are in `docs/adr`;
 this file is what an implementer follows. Where this file and an ADR disagree, the ADR wins and
 this file gets fixed.
 
@@ -96,10 +96,14 @@ The edition change is its own commit after the move (`cargo fix --edition`, then
 | `snapshot` | `Snapshot { generation, root, graph: Arc<Value>, graph_json: Arc<str>, model: Arc<Graph>, assessment: Arc<Value>, diagnostics }`, `SnapshotService::open(root)`, `.current()`, `.rebuild(changed: &[PathBuf])`, `CoreError` | S1; internals A3 |
 | `watch` | `Watcher::start(root, on_change: impl Fn(Vec<PathBuf>))`, debounced 300 ms, covers `.claude/`, `docs/`, `.agent-base/`, the instruction files and module `CLAUDE.md` files, ignores `.claude/state/`, reports watcher errors as a change of everything | S1 |
 | `view` | `trait PageView`, `Env`, one submodule per page (section 6), `presets()` per page | S1 stubs |
+| `code`, `themes` | the text of a file as lines with classed spans, broken into rows; the ten preview themes (ADR 0017) | 2.2 (#117) |
+| `frontmatter` | `fields(&str) -> Vec<Field>`: the head of a file as values, for showing | 2.2 (#117) |
+| `view::status` | what the status bar says (ADR 0017) | 2.2 (#117) |
+| `view::plan::{read, tree}`, `view::links`, `view::facts` | the tasks, phases and dependencies of a plan, its tree, the app's own links, and the facts of a node (ADR 0018) | 2.2 (#118) |
 | `layout` | `GraphInput`, `Metrics`, `Arrangement { Organized, Hierarchical, MindMap, Graph, Free }`, `LineStyle { Curved, Elbow, Rounded, Straight }`, `How`, `layout()`, `drawn()`, `fit()`, `Layout`, `NodeBox`, `EdgePath`, `visible(&Layout, viewport) -> Vec<usize>`, `trace(&Graph, id)`, `cluster()` | A1 |
 | `graphs` | readers for `code-graph.json` and `docs-graph.json` into `GraphInput` | A2 |
 | `markdown` | `parse(&str) -> Vec<Block>`; `Block { Heading, Paragraph, ListItem, Code, Table, Quote, Rule, TaskItem }`, inline text kept as Markdown source for `StyledText` | B1 |
-| `preview` | `read(root, rel) -> Preview` with the access boundary and a size cap; `Preview { Markdown, Json, Yaml, Text, Binary, TooLarge }`; JSON and YAML as an indented line model | B1 |
+| `preview` | `read(root, rel) -> Preview` with the access boundary and a size cap; `Preview { Markdown, Json, Text, Binary, TooLarge, Refused, Missing }`; the text as `Arc<Code>`, for JSON also in its tidy form | B1 |
 | `steps` | port of `ui-steps.js` layers 1 and 2: `parse`, `serialize`, `reorder`, `set_enabled`, `retitle`, `insert`, completion contexts and suggestion ranking | B2 |
 | `ops` | `Catalog::embedded()`, `Operation`, `Kind { Native, Script, Handoff }`, `Arg`, `Confirm { None, Soft, Hard }`, `plan()`, `Plan`, `apply(plan, on_event)`, `Event`, `Cancel`, `python()`, `bundle::ensure()`, `log::append()` | B3 |
 | `update` | `check(&dyn Fetch) -> Status`, `Status`, `Manifest`, `Artifact`, `verify(manifest, sig, keys)`, `download`, `apply`, `rollback`, `can_self_update()`, `is_newer`, `trait Fetch`, `HttpFetch`, `PUBLIC_KEYS` | C1 |
@@ -117,8 +121,13 @@ window: {x, y, w, h, maximized}         last_page: string
 open_tabs: [{root: path, page: string}]  active_tab: index
 update:  {enabled: bool, skipped: version, remind_after: unix seconds}
 skills:  {auto_update: bool}
+preview_light, preview_dark: theme id   preview_numbers, preview_wrap: bool   (ADR 0017)
 repos:   { <root id>: {path, activity: bool, activity_text: bool, hidden_kinds: [string],
-                       arrangement: "flow" | "force"} }
+                       folded_kinds: [string], folds_chosen: bool,
+                       collapsed_folders, expanded_folders: [string],
+                       plan_group, plan_sort: string, plan_open, plan_closed: [string],
+                       plan_pane: number,                                      (ADR 0018)
+                       arrangement: "organized" | "hierarchical" | "mind-map" | "graph" | "free"} }
 ```
 
 `PageView`, the contract every page implements in `hv_core::view::<page>`:
@@ -164,24 +173,28 @@ crates/hv-app/
     dev.rs                     HV_DEV_* handling, snapshot to PNG (debug builds only)
     gallery.rs                 the gallery of the shared controls and its layout tests (debug builds only)
     convert.rs                 view-model values to Slint values (colours by kind, icons, StyledText)
+    viewport.rs                what the canvas asks the worker for; a new size waits for the answer (ADR 0016)
+    code.rs, statusbar.rs      previewed text in the colours of a theme; the status bar (ADR 0017)
     actions.rs                 what each action of `view::actions` does, once (ADR 0014)
-    pages/{mod,harness,detail,editors,assess,plan,maps,activity,operations,skills,about}.rs
+    pages/{mod,harness,detail,editors,assess,tools,plan,maps,activity,operations,compare,skills,about}.rs
     pages/settings/{mod,general,updates,activity,skills}.rs
-    jobs/{mod,activity,ops,update}.rs   background threads that post a Feed
+    jobs/{mod,activity,clipboard,compare,ops,skills,tools,update}.rs   background threads that post a Feed
   ui/
     app.slint                  AppWindow: folders, navigation, `if Nav.page == N` per page, dialogs, menus, tips
     dev.slint, gallery.slint   what a debug build compiles instead: the window and the gallery
     tabs.slint                 the strip of open folders, and the bar that replaces it under 640 px
     nav.slint                  every page once, as a pane and as a menu (ADR 0014)
+    statusbar.slint            the bar at the lower edge of every page (ADR 0017)
     common/theme.slint         Theme, Motion, InputMode
-    common/{icon,button,chip,nav,infobar,toast,combo,table,field,card,dialog,tip,splitter,page,menu}.slint
+    common/{icon,button,chip,nav,infobar,toast,combo,table,tablepane,field,form,card,checklist,dialog,tip,
+            splitter,scroll,page,picker,menu,provider,toollogo}.slint
     globals.slint              Nav, Repo, Selection, Dialogs, Toasts, UpdateNews
-    graph/{canvas,node,legend}.slint
-    parts/{detail,markdown,linetree}.slint
-    pages/{harness,assess,plan,maps,activity,operations,skills,about,settings}.slint
+    graph/{canvas,node,heading,legend,key,toolbar}.slint
+    parts/{detail,editors,facts,filebody,filetree,markdown,code,plantree,themepicker}.slint
+    pages/{harness,assess,tools,tooladd,plan,maps,activity,operations,compare,skills,about,settings}.slint
     settings/{general,updates,activity,skills}.slint
     activity/{timeline,badges}.slint
-    dialogs/{repo,confirm,steps,roster,reference,instruction,update,op-plan,op-run}.slint
+    dialogs/{repo,confirm,steps,roster,reference,instruction,prompt,update,op-plan,op-run}.slint
     icons/*.svg                Heroicons outline, only the ones used
 ```
 
@@ -201,13 +214,13 @@ a new `VecModel` on a refresh.
 | Page | Shows | Data source | Parity with 1.x | Slice |
 |---|---|---|---|---|
 | Harness | the harness graph in five arrangements and four line styles (ADR 0011), its toolbar and its Key (`view::key`), types folded into one card each, legend with type filters, search, trace of the selected node, event and status badges, disabled and drift marks, the live overlay when activity is on | `Snapshot.model`, `layout`, `RepoPrefs`, `activity::Snapshot` | Flow, Graph | A1 |
-| Detail pane (in Harness) | the selected node: facts table, its file rendered (Markdown, JSON, YAML, raw toggle), links to neighbours, Disable or Enable, Edit steps, Edit roster, Reference | `preview`, `markdown`, `Snapshot` | file preview, toggles | B1 |
-| Editors (dialogs) | command steps (reorder inside a group, off and on, retitle, insert with completion), roster (model, effort, tools, description), reference overrides, instruction files; each shows the diff and saves through an operation | `steps`, `agentedit`, `instruction`, `toggle` | step, roster, reference, instruction editing | B2 |
+| Detail pane (in Harness) | the selected node: its facts, whose names are links (`view::facts`, ADR 0018), its file (rendered Markdown with a raw toggle, or text in colour, ADR 0017), links to neighbours, Disable or Enable, Edit steps, Edit roster, Reference | `preview`, `markdown`, `Snapshot` | file preview, toggles | B1 |
+| Editors (dialogs) | command steps (a list edited in place, with undo: ADR 0019), roster (model, effort, tools, description), reference overrides, instruction files; each shows the diff and saves through an operation | `steps`, `agentedit`, `instruction`, `toggle` | step, roster, reference, instruction editing | B2 |
 | Assess | score and category bars, which AI tools the harness works with (each opens on the Tools page), "fix these first", findings with severity and a jump to the node, what changed since a saved report, the rubric | `Snapshot.assessment`, `assess::diff`, `rubric` | Assess, rubric | S1 |
 | Tools | what the harness has, and per AI tool its state in words, the main reason, its guards and its limits; the open one with every part: files, limits, conditions, what each computer needs, the vendor's page and the day it was read (ADR 0013); a page over it for adding a tool, updating its files and undoing that, with every file before and after (`view::tools::add`, `jobs::tools`) | `Snapshot.tools`, `tools::port` | new | 2.1 (#111) |
-| Plan | `docs/tasks/master-plan.md` rendered, task status glyphs, board check result | `preview`, `markdown`, graph task nodes | Master plan | B1 |
+| Plan | the tasks of `docs/tasks/master-plan.md` as a tree of phases, tasks and dependencies, a preview with links and a way back (`view::plan`, ADR 0018); the board check; the plan as written | `preview`, `markdown`, graph task nodes | Master plan | B1, 2.2 (#118) |
 | Maps | code-graph and docs-graph on the shared canvas, clustered when large, stale notice with the command that rebuilds it | `graphs`, `layout` | replaces `graph-html.py` | A2 |
-| Activity | the opt-in screen; then live sessions, agents by seat, model and effort, tools, tokens and estimated cost, context fill, gate and hook verdicts, a timeline with lanes | `activity`, `usage`, `costs`, `timeline` | new | C3 |
+| Activity | the opt-in screen; then live sessions, agents by name, model and effort, tools, tokens and estimated cost, context fill, gate and hook verdicts, a timeline with lanes | `activity`, `usage`, `costs`, `timeline` | new | C3 |
 | Operations | the catalogue grouped by purpose, each with what it writes; the plan before a run; live output, exit code, stop; the recent runs | `ops` | new | B3 |
 | Skills | per tool and scope: installed version of each skill against the app's version, install or update of several copies at once, reviewed on its own page: the plan as a table, the writing, what was done and what was not | `skills`, `update` | new | C2 |
 | Compare | two folders chosen from the open tabs, the recent ones or a dialog; what differs that matters, every difference by kind and state in the shared table, both sides of the open one with the lines that differ; read-only | `compare`, a scan of each folder on a thread of `jobs/compare.rs` | new | 2.1 (#108) |
@@ -265,7 +278,8 @@ pub enum Cmd {
 - Language change: `slint::select_bundled_translation`, `i18n::set_language`, then a rebuild of
   the current page so Rust-built text follows.
 - Graph pan and zoom: the canvas sends `Viewport`, throttled to one per frame; the worker answers
-  with the visible node set only, no new layout.
+  with the visible node set only, no new layout. A new size asks at once and waits up to 50 ms, so the
+  first frame has the picture of that size (ADR 0016).
 
 ## 8. Cache layer
 
